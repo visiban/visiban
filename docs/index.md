@@ -18,8 +18,8 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 - **Per-swimlane limits <span class="vb-version" title="Added in 1.3">1.3+</span>.** Give a swimlane its own [WIP and weight limits](features/swimlanes.md#swimlane-limits).
 - **Typed row fields <span class="vb-version" title="Added in 1.2">1.2+</span>.** Keep what you know about each customer or project on its swimlane.
 - **Every move is on the record.** Visiban keeps a permanent audit trail of every card movement.
-- **[Analytics](features/analytics.md)** *(beta)*. Card counts, velocity, average cycle time, a dwell-time heatmap, and stalled cards, all from the movement history.
-- **Flow charts and bottlenecks <span class="vb-version" title="Added in 1.3">1.3+</span>.** Analytics *(beta)* adds charts for cycle time, throughput, cumulative flow and WIP age, a bottleneck panel, and a [Swimlanes view](features/analytics.md#swimlanes-view) that compares lanes.
+- **[Analytics](features/analytics.md)**. Card counts, velocity, average cycle time, a dwell-time heatmap, and stalled cards, all from the movement history.
+- **Flow charts and bottlenecks <span class="vb-version" title="Added in 1.3">1.3+</span>.** Analytics adds charts for cycle time, throughput, cumulative flow and WIP age, a bottleneck panel, and a [Swimlanes view](features/analytics.md#swimlanes-view) that compares lanes.
 - **Blocked cards <span class="vb-version" title="Added in 1.3">1.3+</span>.** [Mark what is stuck](features/blocked-cards.md), so blockers show on the board.
 - **Open source and self-hosted.** Apache 2.0, running on your own infrastructure.
 - **Bring your own AI with the MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>.** Any AI agent you already run can query and update the board through a token you issue. Visiban ships the [interface](features/mcp-server.md), not a model, so nothing leaves your install.
@@ -37,7 +37,7 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 | [Installation](getting-started/installation.md) | Get up and running with Docker or locally |
 | [First boot](getting-started/first-boot.md) | Bootstrap your first site admin |
 | [Roles & Permissions](features/rbac/roles.md) | Understand who can do what |
-| [Analytics](features/analytics.md) | Summary and analytics views (beta) |
+| [Analytics](features/analytics.md) | Summary and analytics views |
 | [Notifications](features/notifications.md) | Assignment and staleness alerts |
 | [Real-time Updates](features/realtime.md) | WebSocket live sync |
 | [Board Sharing](features/board-settings.md#board-sharing) | Public read-only share links |
