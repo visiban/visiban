@@ -370,7 +370,7 @@ Visiban exposes a Model Context Protocol server (`/mcp`) so an MCP-compatible AI
 
 ---
 
-## Analytics *(beta)*
+## Analytics
 
 - **Dwell-time heatmap** — how long cards spend in each column; coloring is threshold-based: green (well under threshold), yellow (within the warning band), red (at or above threshold)
 - **Per-sub-column medians** (since 1.3) — a column split into sub-columns opens in the heatmap table into each swimlane's median time per sub-column; Export CSV carries the same columns
