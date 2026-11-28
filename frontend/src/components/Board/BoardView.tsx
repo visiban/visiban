@@ -4012,6 +4012,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onSetUpDimensions={isAdmin ? openCardFields : undefined}
             onClearFilters={() => { setFilters(EMPTY_FILTER); setActiveFilterId(null); }}
             userDateFormat={userDateFormat}
+            phone={isPhone}
           />
         </SectionErrorBoundary>
       ) : (

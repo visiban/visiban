@@ -39,6 +39,8 @@ export interface DimensionMatrixViewProps {
   userDateFormat?: string;
   /** Epoch ms "now"; tests pin it. */
   now?: number;
+  /** Below 640 px the matrix is a list with one dimension in focus (#1924 "Phone"). */
+  phone?: boolean;
 }
 
 type SortChoice = "board" | "attention" | "sitting" | `${number}:age` | `${number}:state`;
@@ -49,7 +51,7 @@ type SortChoice = "board" | "attention" | "sitting" | `${number}:age` | `${numbe
  * the server (#2652), so page two continues page one's order and the header counts cover every matching card.
  */
 export default function DimensionMatrixView({
-  board, isAdmin, filters, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, refreshKey = 0, userDateFormat, now: nowProp,
+  board, isAdmin, filters, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, refreshKey = 0, userDateFormat, now: nowProp, phone = false,
 }: DimensionMatrixViewProps) {
   const allDims = useMemo(
     () => board.custom_field_definitions.filter(isDimensionField).sort((a, b) => a.position - b.position),
@@ -62,6 +64,7 @@ export default function DimensionMatrixView({
   const [peek, setPeek] = useState<{ rowId: number; fieldId: number | null } | null>(null);
   const [focus, setFocus] = useState({ row: 0, col: 0 });
   const [notice, setNotice] = useState("");
+  const [phoneFocusId, setPhoneFocusId] = useState<number | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const focusAfterLoad = useRef<number | null>(null);
 
@@ -252,6 +255,27 @@ export default function DimensionMatrixView({
 
       {keyVisible && <MatrixKey />}
 
+      {phone ? (
+        <PhoneMatrixList
+          dims={dims}
+          focusId={phoneFocusId ?? dims[0]?.id ?? null}
+          onFocusDim={setPhoneFocusId}
+          status={status}
+          rows={rows}
+          total={total}
+          counts={counts}
+          groupLabel={sortGroup.group === "column" ? "grouped by column" : sortGroup.group === "lane" ? "grouped by swimlane" : "not grouped"}
+          groupOf={(r) => (sortGroup.group === "column" ? columnName(r.column) : sortGroup.group === "lane" ? laneName(r.swimlane) : null)}
+          now={now}
+          threshold={threshold}
+          ownerInitials={(id) => { const u = id != null ? memberById.get(id) : undefined; return u ? getInitials(u) : null; }}
+          onOpenCard={onOpenCard}
+          onRetry={retry}
+          hasMore={!!data?.next_cursor}
+          moreStatus={moreStatus}
+          onMore={requestMore}
+        />
+      ) : (
       <div className="relative flex-1 min-h-0 overflow-auto" data-testid="matrix-scroll">
         <div
           ref={gridRef}
@@ -362,8 +386,9 @@ export default function DimensionMatrixView({
           </div>
         )}
       </div>
+      )}
 
-      {peekRow && (
+      {peekRow && !phone && (
         <DimensionMatrixPeek
           card={peekCard ?? { id: peekRow.id, title: peekRow.title, description: "", custom_field_values: [], dimension_plans: [] }}
           fieldId={peek?.fieldId ?? null}
@@ -655,6 +680,111 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "✓", open: "○", not_applicable: "–", not_set: "◌" };
+
+/**
+ * The phone matrix (#1924 "Phone"): dimension chips pick the one in focus; each card shows that dimension's cell in
+ * full and the others as text marks (✓ done, ○ open, – n/a, ◌ not set). Tapping a card opens its card detail.
+ */
+function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, counts, groupLabel, groupOf, now, threshold, ownerInitials, onOpenCard, onRetry, hasMore, moreStatus, onMore }: {
+  dims: CustomFieldDefinition[];
+  focusId: number | null;
+  onFocusDim: (id: number) => void;
+  status: "loading" | "ready" | "error";
+  rows: DimensionMatrixRow[];
+  total: number;
+  counts: Record<string, DimensionMatrixCounts>;
+  groupLabel: string;
+  groupOf: (r: DimensionMatrixRow) => string | null;
+  now: number;
+  threshold: number;
+  ownerInitials: (id: number | null) => string | null;
+  onOpenCard: (id: number) => void;
+  onRetry: () => void;
+  hasMore: boolean;
+  moreStatus: "idle" | "loading" | "error";
+  onMore: () => void;
+}) {
+  const focused = dims.find((d) => d.id === focusId) ?? dims[0];
+  let lastGroup: string | null = null;
+  return (
+    <div data-testid="matrix-phone" className="flex-1 min-h-0 overflow-y-auto">
+      <div role="group" aria-label="Dimension in focus" className="flex gap-2 overflow-x-auto px-4 py-2">
+        {dims.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            aria-pressed={d.id === focused?.id}
+            onClick={() => onFocusDim(d.id)}
+            className={`shrink-0 h-11 px-3 text-sm rounded border focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${d.id === focused?.id ? "border-primary-soft text-info font-medium bg-surface" : "border-line-strong text-fg-secondary bg-surface"}`}
+          >
+            {d.name}
+          </button>
+        ))}
+      </div>
+      {focused && <p className="px-4 text-xs text-fg-secondary">{countsLine(counts[String(focused.id)]) || "Counts loading"}</p>}
+      {status === "ready" && (
+        <p className="px-4 py-1 text-xs text-fg-secondary">Showing {total} {total === 1 ? "card" : "cards"} · {groupLabel} · {focused?.name} in focus</p>
+      )}
+      {status === "loading" && <p className="px-4 py-3 text-sm text-fg-secondary">Loading cards…</p>}
+      {status === "error" && (
+        <div role="alert" className="px-4 py-3 flex items-center gap-2 text-sm text-fg">
+          Couldn&apos;t load the matrix
+          <button type="button" className={SECONDARY} onClick={onRetry}>Try again</button>
+        </div>
+      )}
+      <ul className="px-4 pb-4 space-y-2">
+        {status === "ready" && rows.map((r) => {
+          const g = groupOf(r);
+          const head = g != null && g !== lastGroup ? g : null;
+          lastGroup = g;
+          const cell = focused ? r.dimensions[String(focused.id)] : undefined;
+          const days = cell ? cellAgeDays(cell, r, now) : null;
+          const stale = cell ? isCellStale(cell, days, threshold) : false;
+          const others = dims.filter((d) => d.id !== focused?.id);
+          return (
+            <Fragment key={r.id}>
+              {head && <li className="pt-2 text-xs font-semibold text-fg-secondary">{head}</li>}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenCard(r.id)}
+                  className="w-full text-left bg-surface border border-line rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                >
+                  <span className="block text-sm font-medium text-fg">{r.title}</span>
+                  {cell && focused && (
+                    <span className="flex items-center gap-1.5 text-sm text-fg-secondary">
+                      <ResolutionMark res={cell.resolution} />
+                      {focused.name}: {cellStateName(cell)} · {cell.lane_rule ? "Lane rule" : ageText(days)}
+                      {stale && <span className="text-warning font-semibold">stale</span>}
+                      {cellShowsOwner(cell) && !cell.lane_rule && <span>· {ownerInitials(cell.owner_id) ?? "Unassigned"}</span>}
+                    </span>
+                  )}
+                  {others.length > 0 && (
+                    <span className="block text-xs text-fg-muted">
+                      {others.map((d) => {
+                        const c = r.dimensions[String(d.id)];
+                        return c ? `${TEXT_MARK[c.resolution]} ${d.name}` : null;
+                      }).filter(Boolean).join("  ")}
+                    </span>
+                  )}
+                </button>
+              </li>
+            </Fragment>
+          );
+        })}
+      </ul>
+      {status === "ready" && hasMore && (
+        <div className="px-4 pb-4">
+          <button type="button" className={SECONDARY} onClick={onMore} disabled={moreStatus === "loading"}>
+            {moreStatus === "error" ? "Retry" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
+          </button>
         </div>
       )}
     </div>

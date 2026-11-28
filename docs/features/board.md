@@ -314,10 +314,11 @@ Public share links show no parent line. On a phone the picker opens as a full-sc
 - **Large boards.** The matrix loads 50 cards at a time; **Show 50 more** continues in the same order and moves focus to the first new row. If a page fails to load, the loaded rows stay and **Retry** takes its place. Many dimensions scroll sideways inside the matrix with the card column pinned.
 - **Drill-down.** Selecting a cell opens a peek panel over the matrix, without moving the grid: the card's lane and column, title, first description line and attention line, then **Dimensions** with "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the total). The dimension you opened shows In this state, Owner (or Unassigned), Next action and Target date ("Nov 20, passed"); the others are one line each. **Previous** and **Next** step through the rows, **Open card** opens the card sheet for edits, and **Back to matrix** or Escape closes the peek and returns focus to the cell.
 - **States.** "No cards match these filters" keeps the headers and offers **Clear filters** and a one-click remove of the last count filter. While loading, the headers draw from the field list and the rows are placeholders. "Couldn't load the matrix" offers **Try again** and **Back to Cards**.
+- **On a phone.** Below 640 px the matrix is a list: dimension buttons pick the one in focus, with its counts and "Showing 40 cards · grouped by column · Security review in focus" under them. Each card shows the focused dimension's state, age and owner in full and the others as marks (✓ done, ○ open, – not applicable, ◌ not set); tapping a card opens its card detail.
 - **Keyboard and screen readers.** The matrix is a read-only grid with one Tab stop: arrow keys move by cell, Home and End go to the row's ends, Ctrl+Home and Ctrl+End to the first and last cells, Page Up and Page Down move about ten rows (Page Down on the last loaded row loads the next page), and Enter or Space opens the peek. Group header rows are skipped. Each cell is announced as dimension, state, resolution, age, stale, owner, what it blocks, then the card.
 
 !!! note "Not in this release"
-    The phone list layout below 640 px, nested child rows, and the Filter panel's other rows (due date, blocked, lanes, custom fields) in the matrix are not yet available; on a phone the matrix scrolls sideways.
+    Nested child rows, and the Filter panel's other rows (due date, blocked, lanes, custom fields) in the matrix, are not yet available.
 
 ## Extension sections in card details
 
