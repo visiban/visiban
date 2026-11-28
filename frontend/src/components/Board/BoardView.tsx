@@ -3859,9 +3859,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       )}
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
-          Not on phones yet: the phone sheet is #2702, and the row would push the first card below the fold. */}
-      {view === "board" && !childrenMode && !isPhone && board.columns.length > 0 && board.swimlanes.length > 1 && (
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} />
+          Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
+      {view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 1 && (
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} />
       )}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
       {allLanesFilteredOut && (

@@ -3,9 +3,12 @@ import type { Swimlane } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { buttonClasses } from "../Page/buttonClasses";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import {
   laneSortAccessibleName,
+  ordinal,
   laneSortRuleText,
   laneSortSummary,
   newLaneSort,
@@ -28,7 +31,12 @@ interface Props {
   isAdmin: boolean;
   /** Lanes the lane filters hide (they keep their sorted place). */
   hiddenLaneCount: number;
+  /** Persists a new board order (the same call the drag reorder makes). Phones only: it backs Move up / Move down (#2702). */
+  onReorderLanes?: (orderedIds: number[]) => void;
+  /** Board member count, for "Moving a lane changes it for all N members." */
+  memberCount?: number;
 }
+
 
 const focusRing = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 rounded shrink-0 underline-offset-2 hover:underline ${focusRing}`;
@@ -42,34 +50,69 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * switch; the slot above the helper sentence is left free for "My view"
  * (#2705). "Save as board order" (#2699) is not part of this control yet.
  */
-export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount }: Props) {
+export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount }: Props) {
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const isPhone = useIsPhoneViewport();
+  // "reorder" swaps the sheet body for the Move up / Move down list (#2702); never leaves a stale mode behind.
+  const [mode, setMode] = useState<"sort" | "reorder">("sort");
+  const [lastMoved, setLastMoved] = useState<number | null>(null);
+  const [undoOrder, setUndoOrder] = useState<number[] | null>(null);
   const popoverId = `lane-order-${useId().replace(/:/g, "")}`;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const pinnedCount = sort?.pins.length ?? 0;
   const summary = laneSortSummary(sort, options, pinnedCount);
   const rule = sort ? laneSortRuleText(sort, options, pinnedCount) : "";
 
-  const close = (refocus: boolean) => { setOpen(false); if (refocus) triggerRef.current?.focus(); };
-  useDropdownEscape(open, () => setOpen(false), triggerRef);
+  const close = (refocus: boolean) => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoOrder(null); if (refocus) triggerRef.current?.focus(); };
+  useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef);
+  // Below sm the popover is a modal bottom sheet: Tab is trapped and focus returns to the Lanes control (#2702).
+  useFocusTrap(panelRef, open && isPhone, () => triggerRef.current);
+  useEffect(() => {
+    if (!open || !isPhone) return;
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") close(true); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, isPhone]);
   useEffect(() => {
     if (!open) return;
     const outside = (t: Node) => !panelRef.current?.contains(t) && !triggerRef.current?.contains(t);
-    const onDown = (e: MouseEvent) => { if (outside(e.target as Node)) setOpen(false); };
+    // On a phone the scrim closes it (and returns focus), so a press outside is not handled here.
+    const onDown = (e: MouseEvent) => { if (!isPhone && outside(e.target as Node)) setOpen(false); };
     // Tabbing out closes it too; the inner menus are in-flow (no portalMenu), so they count as inside.
-    const onFocusIn = (e: FocusEvent) => { if (outside(e.target as Node)) setOpen(false); };
+    const onFocusIn = (e: FocusEvent) => { if (!isPhone && outside(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("focusin", onFocusIn);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("focusin", onFocusIn);
     };
-  }, [open]);
-  // Non-modal dialog: move focus inside on open so it is announced and reachable (ux-review, #2698).
+  }, [open, isPhone]);
+  // Move focus inside on open so it is announced and reachable (ux-review, #2698).
   useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
+
+  const canReorder = isAdmin && !sort && !!onReorderLanes;
+  const startReorder = () => { setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
+  const move = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (!onReorderLanes || target < 0 || target >= lanes.length) return;
+    const ids = lanes.map((l) => l.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(target, 0, moved);
+    setUndoOrder(lanes.map((l) => l.id));
+    setLastMoved(moved);
+    onReorderLanes(ids);
+    announce(`${lanes[index].name} moved ${delta < 0 ? "up" : "down"}. Now ${ordinal(target + 1)} of ${lanes.length} lanes.`);
+  };
+  const undo = () => {
+    if (!undoOrder || !onReorderLanes) return;
+    onReorderLanes(undoOrder);
+    setUndoOrder(null);
+    setLastMoved(null);
+    announce("Last move undone.");
+  };
 
   /** Apply a change at once (there is no Apply button) and announce it. */
   const apply = (next: LaneSort | null) => {
@@ -109,7 +152,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           aria-label={laneSortAccessibleName(sort, options, pinnedCount)}
           title={rule || undefined}
           onClick={() => setOpen((v) => !v)}
-          className={`border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
+          className={`border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 max-sm:w-full max-sm:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
             sort ? "bg-primary-emphasis/20 border-primary-soft text-fg" : "bg-surface border-line-strong text-fg-secondary hover:border-line-emphasis"
           }`}
         >
@@ -132,16 +175,23 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
       )}
       {/* Always mounted so "sorted" / "cleared" / pin results are announced reliably. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
+      {open && <div aria-hidden="true" data-lane-order-scrim className="sm:hidden fixed inset-0 z-40 bg-backdrop/60" onClick={() => close(true)} />}
       {open && (
         <div
           ref={panelRef}
           id={popoverId}
           role="dialog"
+          aria-modal={isPhone || undefined}
+          data-variant={isPhone ? "sheet" : "popover"}
           tabIndex={-1}
           aria-labelledby={`${popoverId}-title`}
-          className="absolute left-3 top-full mt-1 z-40 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm"
+          className="absolute left-3 top-full mt-1 z-40 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]"
         >
+          <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
           <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>
+          {mode === "reorder" ? (
+            <ReorderList lanes={lanes} memberCount={memberCount} lastMoved={lastMoved} onMove={move} onBack={() => { setMode("sort"); setLastMoved(null); setUndoOrder(null); }} />
+          ) : (<>
           {/* Phase B (#2705): the "Who sees this order" switch goes here. */}
           <p className="text-xs text-fg-secondary">
             {sort
@@ -190,16 +240,54 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
                   </div>
                 </fieldset>
               )}
-              <PinControls lanes={lanes} pins={sort.pins} onToggle={togglePin} />
+              <PinControls lanes={lanes} pins={sort.pins} onToggle={togglePin} forceList={isPhone} />
             </>
           )}
-          <div className="flex items-center justify-between gap-2 border-t border-line pt-2">
-            {!isAdmin ? <span className="text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span />}
-            <button type="button" className={buttonClasses("quiet")} onClick={() => close(true)}>Done</button>
+          {canReorder && (
+            <button type="button" data-reorder-lanes className={`sm:hidden ${buttonClasses("secondary")} max-sm:min-h-11`} onClick={startReorder}>Reorder lanes</button>
+          )}
+          </>)}
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0">
+            {mode === "reorder"
+              ? <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11`} disabled={!undoOrder} onClick={undo}>Undo</button>
+              : !isAdmin ? <span className="text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span />}
+            <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11`} onClick={() => close(true)}>Done</button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** The phone alternative to dragging a lane: one Move up and one Move down button per lane (#2702). */
+function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
+  lanes: readonly Swimlane[];
+  memberCount?: number;
+  lastMoved: number | null;
+  onMove: (index: number, delta: -1 | 1) => void;
+  onBack: () => void;
+}) {
+  const who = memberCount && memberCount > 0 ? `all ${memberCount} members` : "everyone";
+  const btn = `min-h-11 min-w-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${focusRing}`;
+  return (
+    <>
+      <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 self-start`} onClick={onBack}>Back to lane order</button>
+      <p className="text-xs text-fg-secondary">{`This is the board order. Moving a lane changes it for ${who}.`}</p>
+      <ul className="flex flex-col gap-1" aria-label="Lanes in board order">
+        {lanes.map((l, i) => {
+          const first = i === 0;
+          const last = i === lanes.length - 1;
+          return (
+            <li key={l.id} data-moved={lastMoved === l.id || undefined} className={`flex items-center gap-2 rounded border px-2 ${lastMoved === l.id ? "border-primary-soft ring-1 ring-primary-emphasis" : "border-line"}`}>
+              <span className="min-w-0 flex-1 truncate text-fg">{l.name}</span>
+              <button type="button" data-move="up" aria-disabled={first || undefined} aria-label={first ? `Move ${l.name} up, already first` : `Move ${l.name} up`} className={btn} onClick={() => { if (!first) onMove(i, -1); }}><span aria-hidden="true">↑</span></button>
+              <button type="button" data-move="down" aria-disabled={last || undefined} aria-label={last ? `Move ${l.name} down, already last` : `Move ${l.name} down`} className={btn} onClick={() => { if (!last) onMove(i, 1); }}><span aria-hidden="true">↓</span></button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -307,11 +395,11 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   );
 }
 
-function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pins: readonly number[]; onToggle: (lane: Swimlane) => void }) {
+function PinControls({ lanes, pins, onToggle, forceList }: { lanes: readonly Swimlane[]; pins: readonly number[]; onToggle: (lane: Swimlane) => void; forceList?: boolean }) {
   const pinSet = new Set(pins);
   const pinned = lanes.filter((l) => pinSet.has(l.id));
   const heading = `Pinned to the top (${pinned.length})`;
-  if (lanes.length <= LANE_PIN_CHIPS_MAX) {
+  if (lanes.length <= LANE_PIN_CHIPS_MAX && !forceList) {
     return (
       <div role="group" aria-label={heading}>
         <span aria-hidden="true" className="block text-xs font-medium text-fg-secondary mb-1">{heading}</span>
