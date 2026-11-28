@@ -1889,3 +1889,13 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(email.className).not.toContain('truncate')
   })
 })
+
+// #2722 — the Swimlane fields name wraps instead of truncating, in the editable list and the read-only list.
+describe('Swimlane fields names are not truncated (#2722)', () => {
+  it.each([true, false])('wraps the field name (isAdmin=%s)', (isAdmin) => {
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([makeDef({ id: 1, name: 'A very long field name that would have been cut short', position: 0 })])} isAdmin={isAdmin} onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
+    const name = screen.getByText('A very long field name that would have been cut short', { selector: 'span[title]' })
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
+  })
+})

@@ -427,3 +427,14 @@ describe('BoardSettingsPoliciesSection docs link (#2593)', () => {
     expect(screen.getByRole('link', { name: 'Learn more about entry criteria, opens docs' })).toHaveAttribute('href', docsUrl('column-policies'))
   })
 })
+
+// #2722 — a long column name wraps instead of truncating, so its full text is reachable without hover.
+describe('Policies column names are not truncated (#2722)', () => {
+  it('wraps the column name and keeps the title', () => {
+    renderSection({ columns: [col(1, 'A very long column name that would have been cut short on a phone', null)] })
+    const name = screen.getByText('A very long column name that would have been cut short on a phone', { selector: 'span.block' })
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
+    expect(name).toHaveAttribute('title', 'A very long column name that would have been cut short on a phone')
+  })
+})

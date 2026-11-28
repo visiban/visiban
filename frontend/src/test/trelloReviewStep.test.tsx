@@ -158,3 +158,15 @@ describe('TrelloReviewStep', () => {
     expect(screen.getByText(/will be imported as archived/)).toBeInTheDocument()
   })
 })
+
+// #2722 — a long Trello list name wraps instead of truncating, so its full text is reachable without hover.
+describe('TrelloReviewStep list names (#2722)', () => {
+  it('wraps the list name and keeps the title', () => {
+    render(<Harness preview={makePreview()} />)
+    const lists = screen.getByRole('group', { name: 'Trello lists' })
+    const name = within(lists).getByText('To Do')
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
+    expect(name).toHaveAttribute('title', 'To Do')
+  })
+})
