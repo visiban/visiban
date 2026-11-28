@@ -150,6 +150,46 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
                 self.assertEqual(mv.from_gates_passed, gates)
                 self.assertEqual(mv.from_gates_open, 0)
 
+    def test_every_demo_board_with_sub_columns_has_gated_movement_fields(self):
+        _seed(demo_site=True)
+        checked = 0
+        for board in Board.objects.all():
+            if not SubColumn.objects.filter(column__board=board).exists():
+                continue
+            if not board.cards.filter(title__contains=HISTORY_TITLE_MARK).exists():
+                continue
+            stages = {
+                c.name for c in board.columns.all()
+                if SubColumn.objects.filter(column=c).count() > 1
+            }
+            with self.subTest(board.name):
+                self._assert_gated_movement_fields(board, stages)
+                checked += 1
+        self.assertGreaterEqual(checked, 7)
+
+    def test_every_history_block_has_its_blocked_and_unblocked_activity(self):
+        """block_card / unblock_card write one activity beside each CardBlock row (#2759)."""
+        from boards.models import CardActivity, CardBlock
+
+        _seed(demo_site=True)
+        total = 0
+        for board in Board.objects.all():
+            history = board.cards.filter(title__contains=HISTORY_TITLE_MARK)
+            for block in CardBlock.objects.filter(card__in=history):
+                total += 1
+                with self.subTest(f"{board.name}: {block.card_title}"):
+                    blocked = CardActivity.objects.filter(
+                        card=block.card, event_type=CardActivity.EventType.BLOCKED,
+                        created_at=block.blocked_at,
+                    )
+                    unblocked = CardActivity.objects.filter(
+                        card=block.card, event_type=CardActivity.EventType.UNBLOCKED,
+                        created_at=block.unblocked_at,
+                    )
+                    self.assertEqual(blocked.count(), 1)
+                    self.assertEqual(unblocked.count(), 1)
+        self.assertGreater(total, 0)
+
     def test_software_team_review_moves_carry_gate_counts(self):
         _seed(demo_site=True)
         self._assert_gated_movement_fields(Board.objects.get(name="Software Team"), {"Review"})
