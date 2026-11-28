@@ -20,7 +20,7 @@ export interface LaneSort {
   /** false = the field type's default (first-listed) direction. */
   reverse: boolean;
   /** Tie-breaker, in its own default direction (no direction control). */
-  then: LaneSortKey | null;
+  thenBy: LaneSortKey | null;
   /** Lanes with no value: last (default, in both directions) or first. */
   emptyFirst: boolean;
   /** Pinned lane ids; they ignore the sort and keep board order among themselves. */
@@ -32,7 +32,7 @@ export interface LaneSort {
 export const LANE_SORT_PARAMS = {
   key: "lsort",
   dir: "lsort_dir",
-  then: "lsort_then",
+  thenBy: "lsort_then",
   empty: "lsort_empty",
   pins: "lsort_pins",
   keep: "lsort_keep",
@@ -45,8 +45,8 @@ const MAX_PINS = 200;
 export function parseLaneSortParams(params: URLSearchParams): LaneSort | null {
   const key = params.get(LANE_SORT_PARAMS.key);
   if (!key || !KEY_RE.test(key)) return null;
-  const thenRaw = params.get(LANE_SORT_PARAMS.then);
-  const then = thenRaw && KEY_RE.test(thenRaw) && thenRaw !== key ? thenRaw : null;
+  const thenRaw = params.get(LANE_SORT_PARAMS.thenBy);
+  const thenBy = thenRaw && KEY_RE.test(thenRaw) && thenRaw !== key ? thenRaw : null;
   const pins = [...new Set((params.get(LANE_SORT_PARAMS.pins) ?? "")
     .split(",")
     .filter((s) => /^\d{1,10}$/.test(s))
@@ -54,7 +54,7 @@ export function parseLaneSortParams(params: URLSearchParams): LaneSort | null {
   return {
     key,
     reverse: params.get(LANE_SORT_PARAMS.dir) === "r",
-    then,
+    thenBy,
     emptyFirst: params.get(LANE_SORT_PARAMS.empty) === "first",
     pins,
     keepSorted: params.get(LANE_SORT_PARAMS.keep) !== "0",
@@ -67,7 +67,7 @@ export function writeLaneSortParams(params: URLSearchParams, sort: LaneSort | nu
   if (!sort) return params;
   params.set(LANE_SORT_PARAMS.key, sort.key);
   if (sort.reverse) params.set(LANE_SORT_PARAMS.dir, "r");
-  if (sort.then) params.set(LANE_SORT_PARAMS.then, sort.then);
+  if (sort.thenBy) params.set(LANE_SORT_PARAMS.thenBy, sort.thenBy);
   if (sort.emptyFirst) params.set(LANE_SORT_PARAMS.empty, "first");
   if (sort.pins.length) params.set(LANE_SORT_PARAMS.pins, sort.pins.join(","));
   if (!sort.keepSorted) params.set(LANE_SORT_PARAMS.keep, "0");
@@ -75,7 +75,7 @@ export function writeLaneSortParams(params: URLSearchParams, sort: LaneSort | nu
 }
 
 export function newLaneSort(key: LaneSortKey): LaneSort {
-  return { key, reverse: false, then: null, emptyFirst: false, pins: [], keepSorted: true };
+  return { key, reverse: false, thenBy: null, emptyFirst: false, pins: [], keepSorted: true };
 }
 
 type Kind = "text" | "number" | "date" | "dropdown" | "multi_select" | "checkbox" | "health" | "count" | "wip" | "sum";
@@ -245,13 +245,13 @@ export interface LaneSortResult {
 export function sortLanes(lanes: readonly Swimlane[], sort: LaneSort, options: readonly LaneSortOption[], ctx: LaneSortContext): LaneSortResult {
   const main = options.find((o) => o.key === sort.key);
   if (!main) return { ordered: [...lanes], noValueIds: new Set(), noValuesYet: false };
-  const then = sort.then ? options.find((o) => o.key === sort.then) ?? null : null;
+  const thenBy = sort.thenBy ? options.find((o) => o.key === sort.thenBy) ?? null : null;
   const boardIndex = new Map(lanes.map((l, i) => [l.id, i]));
   const pinSet = new Set(sort.pins);
   const pinned = lanes.filter((l) => pinSet.has(l.id));
   const rest = lanes.filter((l) => !pinSet.has(l.id));
   const ranks = new Map(lanes.map((l) => [l.id, rankOf(l, main, ctx)]));
-  const thenRanks = then ? new Map(lanes.map((l) => [l.id, rankOf(l, then, ctx)])) : null;
+  const thenRanks = thenBy ? new Map(lanes.map((l) => [l.id, rankOf(l, thenBy, ctx)])) : null;
   const noValueIds = new Set(lanes.filter((l) => ranks.get(l.id) === null).map((l) => l.id));
   const withValue = rest.filter((l) => !noValueIds.has(l.id));
   const empty = rest.filter((l) => noValueIds.has(l.id));
@@ -280,7 +280,7 @@ function summaryDirection(opt: LaneSortOption, reverse: boolean): string {
 
 /** The number of rules the closed summary does not show: tie-breaker, any pins (one), no-value-first. */
 export function laneSortExtraCount(sort: LaneSort, pinnedCount: number, main: LaneSortOption | undefined): number {
-  return (sort.then ? 1 : 0) + (pinnedCount > 0 ? 1 : 0) + (sort.emptyFirst && main && !main.alwaysHasValue ? 1 : 0);
+  return (sort.thenBy ? 1 : 0) + (pinnedCount > 0 ? 1 : 0) + (sort.emptyFirst && main && !main.alwaysHasValue ? 1 : 0);
 }
 
 /** Visible summary of the closed control. */
@@ -296,8 +296,8 @@ export function laneSortRuleText(sort: LaneSort, options: readonly LaneSortOptio
   const main = options.find((o) => o.key === sort.key);
   if (!main) return "";
   const parts = [`${main.label}, ${main.directions[sort.reverse ? 1 : 0]}.`];
-  const then = sort.then ? options.find((o) => o.key === sort.then) : undefined;
-  if (then) parts.push(`Then ${then.label}, ${then.directions[0]}.`);
+  const thenBy = sort.thenBy ? options.find((o) => o.key === sort.thenBy) : undefined;
+  if (thenBy) parts.push(`Then ${thenBy.label}, ${thenBy.directions[0]}.`);
   if (pinnedCount > 0) parts.push(`${pinnedCount} ${pinnedCount === 1 ? "lane" : "lanes"} pinned.`);
   if (!main.alwaysHasValue) parts.push(`Lanes with no value ${sort.emptyFirst ? "first" : "last"}.`);
   return parts.join(" ");
