@@ -10,8 +10,8 @@
 // Two modes.
 //
 // Prototype mode (default): old = docs/<section>/*.md in the working tree,
-// new = docs-site/src/content/docs/<section>/, anchors resolved against the
-// BUILT page in docs-site/dist/ (run `npm run build` first). With no section
+// new = docs-site/drafts/<section>/ (the #1271 Smart Brevity prototype, kept
+// for #2020 to port into docs/), anchors from its Markdown. With no section
 // it checks the root page (docs/index.md) and getting-started.
 //   node scripts/check-rewrite-facts.mjs [section ...]
 //
@@ -57,12 +57,12 @@ function loadPair(docsPath) {
     const p = join(repo, 'docs', docsPath)
     return { old, neu: existsSync(p) ? readFileSync(p, 'utf8') : null }
   }
-  const stem = join(site, 'src/content/docs', docsPath.replace(/\.md$/, ''))
+  const stem = join(site, 'drafts', docsPath.replace(/\.md$/, ''))
   const nf = [stem + '.md', stem + '.mdx'].find(existsSync)
   return { old, neu: nf ? readFileSync(nf, 'utf8') : null }
 }
 function newIds(docsPath, neu) {
-  if (base) return new Set([...anchorsOf(neu), ...shimIds(neu)])
+  return new Set([...anchorsOf(neu), ...shimIds(neu)])
   const rel = pageKey(docsPath) === 'index' ? '' : pageKey(docsPath)
   const html = join(site, 'dist', rel, 'index.html')
   if (!existsSync(html)) {

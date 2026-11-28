@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import SwimlaneRow from '../components/Board/SwimlaneRow'
 import BoardSettingsSwimlaneFieldsTab from '../components/Board/BoardSettingsSwimlaneFieldsTab'
 import SwimlaneFieldEditRow from '../components/Board/SwimlaneFieldEditRow'
+import { laneToggleState } from '../utils/laneBand'
 import { mergeSwimlaneFromBroadcast } from '../utils/swimlaneMerge'
 import type { BoardFull, CardDensity, Card, Column, Swimlane, SwimlaneCustomFieldDefinition, User } from '../types'
 
@@ -1778,7 +1779,7 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     const defs = [makeDef({ id: 1, name: 'ARR', position: 0, is_admin_only: true })]
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
     const lock = screen.getByLabelText('Admin-only field')
-    const name = screen.getByText('ARR', { selector: 'span.truncate' })
+    const name = screen.getByText('ARR', { selector: 'span.break-words' })
     expect(lock.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -1847,5 +1848,54 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
       expect(await screen.findByText('nope')).toBeInTheDocument()
       expect(screen.getByTestId('swimlane-details-counter')).toHaveTextContent('7 / 9')
     })
+  })
+})
+
+describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
+  const bandDefs = (n: number) => Array.from({ length: n }, (_, i) => makeDef({ id: i + 1, name: `B${i}`, position: i, band_visibility: 'band' }))
+
+  it('laneToggleState counts fields, says "Show details" at N=0, and shows for a team row or a one-line band', () => {
+    expect(laneToggleState(3, 0, 2)).toEqual({ show: true, text: 'Show 3 more' })
+    expect(laneToggleState(0, 1, 1)).toEqual({ show: true, text: 'Show details' })
+    expect(laneToggleState(0, 0, 3)).toEqual({ show: true, text: 'Show details' })
+    expect(laneToggleState(0, 0, 2).show).toBe(false)
+  })
+
+  it('the Preview draws "Show details" at N=0 on a one-line band, with a chevron, and no toggle on a short one', () => {
+    const { unmount } = render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(3))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
+    const toggle = screen.getByTestId('swimlane-tier-preview-toggle')
+    expect(toggle).toHaveTextContent('Show details')
+    expect(toggle.querySelector('svg')).not.toBeNull()
+    unmount()
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(bandDefs(2))} isAdmin onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
+    expect(screen.queryByTestId('swimlane-tier-preview-toggle')).toBeNull()
+  })
+
+  it('opening the band toggle lifts the lane name and email truncation, and the email carries a title', async () => {
+    const defs = [
+      makeDef({ id: 1, name: 'Owner', position: 0, band_visibility: 'band' }),
+      makeDef({ id: 2, name: 'Notes', position: 1, band_visibility: 'details' }),
+    ]
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'Diane' }] }), defs)
+    const name = screen.getByTestId('swimlane-name')
+    const email = screen.getByTestId('swimlane-contact-email')
+    expect(email).toHaveAttribute('title', 'ops@acme.test')
+    expect(name.className).toContain('truncate')
+    expect(email.className).toContain('truncate')
+    await userEvent.click(screen.getByTestId('swimlane-fields-toggle'))
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
+    expect(email.className).toContain('break-all')
+    expect(email.className).not.toContain('truncate')
+  })
+})
+
+// #2722 — the Swimlane fields name wraps instead of truncating, in the editable list and the read-only list.
+describe('Swimlane fields names are not truncated (#2722)', () => {
+  it.each([true, false])('wraps the field name (isAdmin=%s)', (isAdmin) => {
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard([makeDef({ id: 1, name: 'A very long field name that would have been cut short', position: 0 })])} isAdmin={isAdmin} onFieldsUpdated={vi.fn()} onUpdateBoardSettings={vi.fn()} />)
+    const name = screen.getByText('A very long field name that would have been cut short', { selector: 'span[title]' })
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
   })
 })

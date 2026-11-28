@@ -311,8 +311,8 @@ export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenC
               >
                 <Chevron open={open} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm text-fg truncate" title={col.name}>{col.name}</span>
-                  <span className="block text-xs text-fg-muted truncate" title={summary}>{summary}</span>
+                  <span className="block text-sm text-fg break-words" title={col.name}>{col.name}</span>
+                  <span className="block text-xs text-fg-muted min-w-0 break-words" title={summary}>{summary}</span>
                 </span>
                 {hiddenColumnIds.includes(col.id) && (
                   <span className="text-xs px-1.5 py-0.5 rounded bg-surface-hover text-fg-secondary shrink-0">Hidden</span>

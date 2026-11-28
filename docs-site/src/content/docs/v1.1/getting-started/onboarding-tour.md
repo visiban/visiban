@@ -1,5 +1,6 @@
 ---
 title: "Onboarding Tour"
+lastUpdated: false
 ---
 
 > **Added in 1.1**

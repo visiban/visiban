@@ -510,8 +510,8 @@ its jobs.
 
 **Read required-job status on the newest pipeline, not the top-level status.**
 Two things make a main pipeline's top-level status wrong for this gate. First,
-`docs-deploy` stays `manual` on a merge that touched no docs, so the pipeline
-never reads `success`. Second, a newer merge (another session's, or a human's)
+a `manual` job left unplayed (`seed-demo-data`, `nightly-load-test`) keeps the
+pipeline from ever reading `success`. Second, a newer merge (another session's, or a human's)
 auto-cancels a running main pipeline's interruptible jobs (#2421), so a
 superseded pipeline ends `canceled` without being red. Main is linear, so the
 newest main push pipeline tests a superset of `$MAINSHA`. When the merge's own

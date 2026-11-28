@@ -1,0 +1,43 @@
+---
+// The /next/ build only: every page says it documents unreleased changes, and
+// links the same page in the newest release (#2019). The release builds use
+// starlight-versions' Banner override instead.
+import Default from '@astrojs/starlight/components/Banner.astro'
+import { versions } from '../../docs-versions.mjs'
+import { newestGA } from '../../scripts/version-slugs.mjs'
+import { existsSync } from 'node:fs'
+import { builtVersions, pagePath, pageSources } from '../../scripts/version-menu.mjs'
+
+const built = builtVersions(versions)
+const latest = newestGA(built)
+const page = pagePath(Astro.url.pathname, built)
+// A page added since the release links the release's home page instead.
+// scripts/build-site.mjs runs astro with docs-site/ as the working directory.
+const inLatest = pageSources(process.cwd(), existsSync)(latest.slug, page)
+const href = inLatest ? `/${page}` : '/'
+---
+
+<!-- data-pagefind-ignore: like Starlight's own banner, kept out of the search index. -->
+<div class="vb-next-banner" data-pagefind-ignore>
+  You're reading the development docs: unreleased changes on <code>main</code>. <a href={href}
+    >{inLatest ? `See this page in ${latest.label}, the latest release.` : `Go to ${latest.label}, the latest release.`}</a
+  >
+</div>
+<Default><slot /></Default>
+
+<style>
+  .vb-next-banner {
+    background-color: var(--sl-color-orange-low);
+    box-shadow: var(--sl-shadow-sm);
+    color: var(--sl-color-orange-high);
+    line-height: var(--sl-line-height-headings);
+    padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .vb-next-banner a,
+  .vb-next-banner code {
+    color: var(--sl-color-orange-high);
+  }
+</style>

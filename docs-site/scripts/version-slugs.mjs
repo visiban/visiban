@@ -57,3 +57,14 @@ export function assertVersions(versions) {
     }
   }
 }
+
+/**
+ * The newest GA minor in a newest-first list: what the site root serves
+ * (#2019 decision: `/` is the newest GA release). Throws when there is none,
+ * because the root build has nothing to serve.
+ */
+export function newestGA(versions) {
+  const ga = versions.find(({ slug }) => /^v\d+\.\d+$/.test(slug))
+  if (!ga) throw new Error('docs-versions.mjs lists no GA minor (vMAJOR.MINOR): the site root has nothing to serve')
+  return ga
+}

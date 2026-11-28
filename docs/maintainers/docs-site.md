@@ -1,0 +1,108 @@
+# Docs Site
+
+docs.visiban.com is built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) from `docs-site/`, and published by GitLab Pages. It replaced mkdocs-material and mike in 1.3 (#2019). This page is the runbook: how it is built, how a release cuts a version, and how to recover when that fails.
+
+## What serves what
+
+| URL | Serves | Built from |
+|---|---|---|
+| `/` | The newest GA release | Its archived snapshot, `docs-site/src/content/docs/<slug>/` |
+| `/vX.Y/` | That release, at a stable address | `docs-site/src/content/docs/vX.Y/` |
+| `/next/` | Unreleased docs from `main` | `docs/` |
+| `/latest/*` | Permanent redirect to `/*` | `docs-site/public/_redirects` |
+
+Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version, or the version's home page when it has no such page. `/next/` is a separate build, so `starlight-versions`' own dropdown cannot list it; `docs-site/src/components/VersionSelect.astro` replaces it, from `docs-site/scripts/version-menu.mjs`. Every `/next/` page also carries a banner saying it documents unreleased changes, with a link to the latest release. The build logs a `starlight-versions` warning that a `<ThemeSelect>` override is already defined; that is this dropdown, and is expected.
+
+Every other URL mike published (all 22 full-version directories, such as `/v1.2.0/` and `/v1.1.0-rc.2/`, plus the 1.0 line) redirects to the matching version in `docs-site/public/_redirects`, keeping the rest of the path. `v1.0` was redirected rather than backfilled.
+
+**Where to write:**
+
+- **New and changed docs go in `docs/`,** as before. The build converts them; see `docs-site/scripts/mkdocs-convert.mjs` for the syntax it understands. `!!!` admonitions, `=== "Tab"` blocks, relative `.md` links and `#anchor` links keep working.
+- **A new page needs a sidebar entry** in `docs-site/sidebar.mjs`. `npm run check:sidebar` fails on a page that is missing from it, or listed twice.
+- **A fix to the released docs goes in the snapshot,** `docs-site/src/content/docs/vX.Y/`. Every `main` pipeline rebuilds and republishes `/` and `/vX.Y/` from it, so the fix is live once it merges. Fix `docs/` too if `main` has the same problem.
+
+## Build and preview locally
+
+Node 22.12 or later:
+
+```bash
+cd docs-site
+npm ci
+npm run build      # both builds, assembled in dist/
+npm run check      # every check CI runs on the build
+npm run dev        # /next/ only, at http://localhost:4321/next/
+```
+
+`npm run build` runs `scripts/build-site.mjs`. It stages each build's content in `.stage/<target>/` and builds it into `dist-<target>/`, then assembles `dist/`, with `/next/` inside it.
+
+## Cutting a version at release
+
+`scripts/release.sh` does this for every GA minor (`vX.Y.0`), before the release commit:
+
+```bash
+cd docs-site && npm ci && npm run cut -- v1.3 v1.3.0
+```
+
+The cut:
+
+1. Converts `docs/` into `src/content/docs/v1.3/`.
+2. Records `sidebar.mjs` as `src/content/versions/v1.3.json`.
+3. Adds `v1.3` at the top of `docs-versions.mjs`.
+
+From the next deploy on, `/` serves 1.3 and `/v1.2/` keeps serving 1.2. Review the snapshot as generated output in the release MR. Pre-releases and patch releases don't cut a version.
+
+### When a cut fails
+
+The cut writes into a temporary directory and renames it into place only when every page is written. So a failed cut leaves the tree as it was, with no partial `v1.3/` and no `docs-versions.mjs` entry. Fix the cause, which `npm run check:mdx` usually names, and rerun the same command.
+
+If a partial state does reach a branch anyway, such as a `docs-versions.mjs` entry without its snapshot, the build fails loudly. It names the missing directory or JSON file and doesn't publish a half-cut version. To recover:
+
+```bash
+cd docs-site
+rm -rf src/content/docs/v1.3 src/content/versions/v1.3.json
+git checkout -- docs-versions.mjs
+npm run cut -- v1.3 v1.3.0
+```
+
+`--replace` rebuilds an existing snapshot from `docs/`. Use it only on the release branch, before the tag, because it overwrites any fixes made to that snapshot.
+
+## Re-pinning v1.2 before the cutover merges
+
+Until this site replaces mike, mike keeps redeploying `/v1.2.0/` from `main`. The v1.2 snapshot must match mike's last deploy, so every anchor a reader bookmarked still resolves. **Repeat this right before the #2019 MR merges:**
+
+```bash
+git fetch origin gh-pages
+git log --format=%s origin/gh-pages | grep -m1 ' to v1.2.0 '   # "Deployed <sha> to v1.2.0 ..."
+cd docs-site
+node scripts/snapshot-from-tag.mjs <sha> v1.2 --replace
+```
+
+Then set `source:` for v1.2 in `docs-versions.mjs` to that sha. A re-snapshot drops the link fixes made to `docs/` on this branch (`architecture/decisions.md`, `features/board.md` and `features/index.md` link to anchors `main` doesn't have), so carry those three lines over from the previous snapshot. Rerun `npm run build && npm run check` until `check:links` reports 0 broken and `check:version-anchors` reports every v1.2 anchor resolving.
+
+## Checks
+
+Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it:
+
+- **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
+- **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
+- **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves. It checks only the versions the build contains (`.stage/built-versions.json`) that mike published. CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`. Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`. `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
+- **`npm run check:sidebar`:** every page is in the sidebar exactly once.
+- **`npm run check:last-updated`:** the built pages show "Last updated" with the right date. On `/next/` it is the last commit of the page's `docs/` source. On `/` and `/vX.Y/` it is the last commit of the snapshot file, so the cut, or a later re-pin or fix. `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
+- **`npm test`:** the version-slug guard, the publish decision and release lookup, the anchor model, the rewrite fact check, the converter and the version cut, each with negative controls. The cut suite (`npm run test:cut`) runs the real `cut-version.mjs` on a throwaway copy of the site: a write that fails midway leaves no partial directory, a rerun refuses an existing slug without `--replace`, and the entry added to `docs-versions.mjs` passes the slug and order guard.
+
+## Deploy
+
+`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch. On `main`, the first step of `docs-build` is the release lookup, `node scripts/release-lookup.mjs`. It asks two questions through `scripts/resolve-docs-version.sh --require-tag`: is the newest listed version's release published, and is the release that `.env.example` names (`APP_VERSION`) published? It runs before the dependencies are installed, reads `GITLAB_API_TOKEN`, and writes the answers to `.stage/release-lookup.json`. The job then unsets that variable, so the install, the build and the checks run in a minimal environment and read the file instead of asking again. A `main` build with no lookup file, or with one written for another version list or `APP_VERSION`, fails.
+
+A deploy replaces the whole site, so `pages` publishes only a build that is not older than what is live. `docs-build` decides, in `docs-site/scripts/publish-decision.mjs`, and writes the reason to `publish-decision.txt`:
+
+- **On `main`,** two kinds of build are not published, and in both the tag pipeline publishes instead:
+    - A build that left out the newest listed version, because its release is not published yet. That is the release merge of a GA minor (`X.Y.0`).
+    - A complete build whose `.env.example` names a release that has no tag yet, or whose tag guard has not succeeded. That is the release merge of a patch, which re-pins the install pages of an already listed `/vX.Y/`, or of a pre-release, whose pins `/next/` would show.
+
+    A docs push between releases publishes, because `.env.example` then names a published release. While a release stays refused by its tag guard, docs pushes to `main` build but do not publish.
+- **On a tag,** only the newest release tag publishes. A re-run of an older tag's pipeline, or a patch on an older line, does not.
+
+A skip exits 3. GitLab shows it as an allowed failure, nothing deploys, and the release guard tolerates it. The job log names the reason. Any other `pages` failure is a real one. Whether a live Pages deploy behaves this way is verified in #2734.
+
+The `gh-pages` branch that mike wrote to is **frozen**. Nothing writes it. Only `check:version-anchors` and its `--write-fixtures` read it, and only when it is fetched. Keep it for one release cycle as an archive, then delete it (#2731).

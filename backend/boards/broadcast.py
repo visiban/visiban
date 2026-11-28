@@ -73,6 +73,14 @@ EVT_SWIMLANE_CUSTOM_FIELD_CREATED = "swimlane_custom_field.created"
 EVT_SWIMLANE_CUSTOM_FIELD_UPDATED = "swimlane_custom_field.updated"
 EVT_SWIMLANE_CUSTOM_FIELD_DELETED = "swimlane_custom_field.deleted"
 EVT_SWIMLANE_CUSTOM_FIELD_REORDERED = "swimlane_custom_field.reordered"
+# Additive (#2712): ``{swimlane_custom_fields: [...]}``, every definition one
+# write changed, sent once ahead of the same rows' ``swimlane_custom_field.updated``
+# events. Today only materializing a board's tiers sends it: a client that applied
+# those rows one event at a time would resolve each intermediate mixed board, where
+# a still-unset Band field takes a Details slot and can push the last field to
+# Hidden for one event. A new name, not a new shape of ``.updated`` (one row,
+# frozen) or ``.reordered`` (an order change, which webhook consumers act on).
+EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED = "swimlane_custom_field.bulk_updated"
 
 EVT_CARD_CREATED = "card.created"
 EVT_CARD_UPDATED = "card.updated"
@@ -178,6 +186,7 @@ BOARD_CHANNEL_EVENTS: frozenset[str] = frozenset({
     EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
     EVT_SWIMLANE_CUSTOM_FIELD_DELETED,
     EVT_SWIMLANE_CUSTOM_FIELD_REORDERED,
+    EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
     EVT_CARD_CREATED,
     EVT_CARD_UPDATED,
     EVT_CARD_DELETED,

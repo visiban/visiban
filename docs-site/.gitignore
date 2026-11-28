@@ -1,4 +1,7 @@
-# Astro build output and caches
+.stage/
 dist/
+dist-ga/
+dist-next/
 .astro/
 node_modules/
+publish-decision.txt
