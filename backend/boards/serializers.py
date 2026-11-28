@@ -3794,6 +3794,49 @@ def _last_moved_at(card):
     return last[0] if last else None
 
 
+def _annotate_entry_override(qs):
+    """Annotate the card's latest entry-requirements override (#2656).
+
+    ``_entry_override_at`` / ``_entry_override_reason`` come from the newest
+    ``CardOverride`` of kind ``entry_requirements`` written for the card's
+    *current* column, so the card face can say "Overridden · N unmet" without
+    a request. A correlated subquery in the main SELECT, like
+    ``_annotate_last_move`` (#1883): no per-card query, and the
+    ``override_card_created_idx`` (card, -created_at) index serves it. A card
+    moved on to another column has no override there until one is written.
+    Idempotent like its neighbors.
+    """
+    if "_entry_override_at" in qs.query.annotations:
+        return qs
+    from .models import CardOverride as _CO
+    latest = _CO.objects.filter(
+        card=_db_models.OuterRef("pk"),
+        column=_db_models.OuterRef("column_id"),
+        kind=_CO.Kind.ENTRY_REQUIREMENTS,
+    ).order_by("-created_at", "-id")
+    return qs.annotate(
+        _entry_override_at=_db_models.Subquery(latest.values("created_at")[:1]),
+        _entry_override_reason=_db_models.Subquery(latest.values("reason")[:1]),
+    )
+
+
+def _entry_override(card):
+    """``(created_at, reason)`` of the card's current-column entry override, or
+    ``(None, "")`` (#2656). Reads the ``_annotate_entry_override`` annotation;
+    a card from a hand-built queryset runs the same expression for itself, so
+    a missed queryset is slow, never wrong (the ``_column_entered_at`` contract).
+    """
+    if not hasattr(card, "_entry_override_at"):
+        row = (
+            _annotate_entry_override(Card.objects.filter(pk=card.pk))
+            .values_list("_entry_override_at", "_entry_override_reason")
+            .first()
+        ) or (None, None)
+        card._entry_override_at, card._entry_override_reason = row
+    at = card._entry_override_at
+    return at, (card._entry_override_reason or "") if at is not None else ""
+
+
 def _column_entered_at(card):
     """Start of the card's open visit to its column, or ``None`` (#459).
 
@@ -4072,6 +4115,8 @@ def _card_queryset(qs, stale_cutoff=None):
     # The planned clock (#2371) is annotated on every card read, not only with
     # a stale_cutoff, so the per-row fallbacks need no query of their own.
     qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
+    # The entry override (#2656) rides the main SELECT too: 0 extra queries.
+    qs = _annotate_entry_override(qs)
     if stale_cutoff is not None:
         qs = _annotate_is_stale(qs, stale_cutoff)
     return qs
@@ -4884,6 +4929,18 @@ class CardSerializer(serializers.ModelSerializer):
     )
     is_stale = serializers.SerializerMethodField()
     blocker_count = serializers.SerializerMethodField()
+    entry_override_at = serializers.SerializerMethodField(
+        help_text=(
+            "When the card was last moved past the entry requirements of its current "
+            "column with an override (Block or Hard, `force=true`), or null. Read-only (#2656)."
+        ),
+    )
+    entry_override_reason = serializers.SerializerMethodField(
+        help_text=(
+            "The reason recorded with that override; `\"\"` when `entry_override_at` is null. "
+            "Read-only (#2656)."
+        ),
+    )
     is_blocked = serializers.SerializerMethodField(
         help_text=(
             "True when the card is blocked manually (`blocked_at` is set) or by at "
@@ -4913,6 +4970,10 @@ class CardSerializer(serializers.ModelSerializer):
             # change only through POST .../block/ and .../unblock/, which
             # record the CardBlock row and activity a PATCH would skip.
             "is_blocked", "blocked_at", "blocked_reason",
+            # Entry override (#2656). Additive, read-only: the latest
+            # entry-requirements CardOverride for the card's current column.
+            # Never on PublicCardSerializer (an allow-list).
+            "entry_override_at", "entry_override_reason",
             # Gated stages (#1102). Additive; read-only here — it changes only
             # through the move endpoint, which records each gate crossed.
             "gates_passed",
@@ -5108,6 +5169,12 @@ class CardSerializer(serializers.ModelSerializer):
 
     def get_is_blocked(self, obj) -> bool:
         return _is_blocked(obj)
+
+    def get_entry_override_at(self, obj) -> datetime.datetime | None:
+        return _entry_override(obj)[0]
+
+    def get_entry_override_reason(self, obj) -> str:
+        return _entry_override(obj)[1]
 
     def get_checklist_total(self, obj) -> int:
         return len(_card_checklist_items(obj))
