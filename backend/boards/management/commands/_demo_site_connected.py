@@ -60,8 +60,8 @@ SOFTWARE = "Software Team"
 # --- The overlay board (#2599) ----------------------------------------------
 
 #: How many generated deals land in each column of the overlay board, on top
-#: of the sample's 46 cards: 135 in all, the largest board on the site (Software
-#: Team has 122). Validate and Commercial end over their limits (8 and 3, from
+#: of the sample's 46 cards: 135 in all, the largest board on the site (Visiban
+#: Demo Board has 122; Software Team 90). Validate and Commercial end over their limits (8 and 3, from
 #: the sample); the limits below sit at or above their counts (Discover holds
 #: 16 of its 16).
 OVERLAY_COLUMN_COUNTS = {
@@ -406,7 +406,8 @@ def _override(acts, card, actor, kinds, reason):
 #: Commercial without a next step, so Block holds them; ``warned`` entered
 #: Commit (Warn) without a champion, so its move carries the Warn record;
 #: ``forced`` is in Commercial without a next step because an admin forced it
-#: past the Block requirement, with a reason.
+#: past the Block requirement and the WIP limit, with a reason (one override
+#: per kind, as the move service writes them).
 ENTRY_REQUIREMENT_CASES = (
     ("Validate", "Next step", "held"),
     ("Validate", "Next step", "held"),
@@ -416,7 +417,7 @@ ENTRY_REQUIREMENT_CASES = (
 
 
 def _seed_entry_requirement_cases(board, new, users, acts):
-    """Held cards, a Warn record and an entry-requirements override on the overlay (#2599).
+    """Held cards, a Warn record and a forced move on the overlay (#2599).
 
     Generated deals only, first by id in their column, so no case collides with
     the sample cards that carry the WIP overrides. The unmet lists come from
@@ -447,15 +448,28 @@ def _seed_entry_requirement_cases(board, new, users, acts):
             type(movement).objects.filter(pk=movement.pk).update(entry_unmet=unmet)
             continue
         reason = "Customer committed to the next step on the call; the CRM update is pending."
-        CardOverride.objects.create(
-            card=card, board_id=card.board_id, card_uid=card.uid, card_title=card.title, column=column,
-            column_name=column.name, column_uid=column.uid, kind=CardOverride.Kind.ENTRY_REQUIREMENTS,
-            trigger=CardOverride.Trigger.MOVE, actor_basis=CardOverride.ActorBasis.ADMIN, reason=reason,
-            unmet=snapshot(unmet), movement=movement, actor=users["admin"], created_at=movement.moved_at,
-        )
+        # A real admin force writes one row per tripped kind (cards.py): Commercial is
+        # also over its Block WIP limit, so the wip row comes first, then the entry
+        # requirement row with the evaluator's snapshot, and one activity row names both.
+        kinds = (CardOverride.Kind.WIP, CardOverride.Kind.ENTRY_REQUIREMENTS)
+        unmet_by_kind = {
+            CardOverride.Kind.WIP: [
+                {"kind": "wip", "scope": "column", "uid": column.uid, "limit": column.wip_limit}
+            ],
+            CardOverride.Kind.ENTRY_REQUIREMENTS: snapshot(unmet),
+        }
+        CardOverride.objects.bulk_create([
+            CardOverride(
+                card=card, board_id=card.board_id, card_uid=card.uid, card_title=card.title, column=column,
+                column_name=column.name, column_uid=column.uid, kind=kind, trigger=CardOverride.Trigger.MOVE,
+                actor_basis=CardOverride.ActorBasis.ADMIN, reason=reason, unmet=unmet_by_kind[kind],
+                movement=movement, actor=users["admin"], created_at=movement.moved_at,
+            )
+            for kind in kinds
+        ])
         acts.add(
             card, CardActivity.EventType.OVERRIDE_USED, movement.moved_at + datetime.timedelta(seconds=1),
-            users["admin"], CardOverride.ActorBasis.ADMIN, CardOverride.Kind.ENTRY_REQUIREMENTS, item_text=reason,
+            users["admin"], CardOverride.ActorBasis.ADMIN, ",".join(kinds), item_text=reason,
         )
 
 

@@ -2412,8 +2412,18 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertTrue(CustomFieldSet.objects.filter(board=board).exists(), name)
             self.assertTrue(ColumnEntryRequirement.objects.filter(column__board=board).exists(), name)
             self.assertIn(board.health_status, ("on_track", "at_risk", "off_track"), name)
-            # Every card carries the board's plain fields, except the one left empty on purpose.
-            self.assertTrue(CustomFieldValue.objects.filter(card__board=board).exists(), name)
+            # Every card carries every plain field of its board, except the (card, field)
+            # pairs left empty on purpose (``held``).
+            from boards.management.commands._demo_site_data import _STRUCTURE
+
+            held = set(_STRUCTURE[name].get("held", ()))
+            self.assertTrue(held, name)
+            plain = list(CustomFieldDefinition.objects.filter(board=board, is_dimension=False))
+            filled = set(CustomFieldValue.objects.filter(card__board=board).values_list("card__title", "field_definition__name"))
+            missing = {
+                (card.title, field.name) for card in board.cards.all() for field in plain
+            } - filled
+            self.assertEqual(missing, held, name)
         impl = Board.objects.get(name="Customer Implementation")
         self.assertTrue(StageTrack.objects.filter(column__board=impl, column__name="UAT").exists())
         self.assertTrue(impl.columns.exclude(weight_limit=None).exists())
@@ -2431,6 +2441,28 @@ class DemoSiteBoardStructureTests(TestCase):
             for c in Column.objects.exclude(entry_enforcement=None).select_related("board")
         }
         self.assertEqual(seeded, modes)
+        # The exact rows per column: dropping one or changing an operator or operand fails.
+        from decimal import Decimal
+
+        expected_rows = {
+            (OVERLAY, "Commercial"): [("Deal value", "filled", None), ("Next step", "filled", None)],
+            (OVERLAY, "Commit"): [("Champion", "filled", None), ("Win probability", "gte", Decimal("75"))],
+            ("Customer Implementation", "UAT"): [("Go-live date", "filled", None), ("Environment", "filled", None)],
+            ("Customer Implementation", "Live"): [("Implementation", "set_complete", None)],
+            ("Platform Program", "In Delivery"): [("Initiative", "set_complete", None)],
+        }
+        for (board_name, column_name), rows in expected_rows.items():
+            actual = [
+                (
+                    (r.field_set.name if r.operator == "set_complete" else r.field_definition.name),
+                    r.operator,
+                    None if r.operand is None else Decimal(str(r.operand)),
+                )
+                for r in ColumnEntryRequirement.objects.filter(
+                    column__board__name=board_name, column__name=column_name
+                ).select_related("field_definition", "field_set").order_by("position")
+            ]
+            self.assertEqual(actual, rows, (board_name, column_name))
         for req in ColumnEntryRequirement.objects.select_related("field_definition", "field_set", "column"):
             # Requirements live only on columns that evaluate them.
             self.assertIn((req.column.board.name, req.column.name), modes)
@@ -2472,6 +2504,11 @@ class DemoSiteBoardStructureTests(TestCase):
         self.assertEqual(movement.entry_unmet[0]["requirement_uid"], commit.entry_requirements.get(position=0).uid)
 
         override = CardOverride.objects.get(kind=CardOverride.Kind.ENTRY_REQUIREMENTS)
+        # A real admin force writes one row per tripped kind: Commercial is over its WIP
+        # limit too, so the same card carries a wip row and one activity naming both.
+        wip_row = CardOverride.objects.get(card=override.card, kind=CardOverride.Kind.WIP)
+        self.assertEqual(wip_row.movement_id, override.movement_id)
+        self.assertEqual(wip_row.reason, override.reason)
         commercial = board.columns.get(name="Commercial")
         self.assertEqual(override.card.column_id, commercial.pk)
         self.assertTrue(override.reason)
@@ -2482,7 +2519,7 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertEqual(item["kind"], "entry_requirements")
             self.assertIn(item["requirement_uid"], uids)
         row = override.card.activities.get(event_type=CardActivity.EventType.OVERRIDE_USED)
-        self.assertEqual((row.to_value, row.item_text), ("entry_requirements", override.reason))
+        self.assertEqual((row.to_value, row.item_text), ("wip,entry_requirements", override.reason))
 
     def test_needed_at_columns_and_staged_columns_exist_on_their_boards(self):
         from boards.management.commands._demo_site_connected import LINKS

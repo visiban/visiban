@@ -1066,7 +1066,7 @@ BOARDS = [
 # cards are the linked children Children mode counts, so they stay hand-written.
 # ``held`` names (card, field) values left empty on purpose, so a card reads as
 # held back by the next column's entry requirements.
-# Not seeded, because the feature is not on main: a board time zone (#2051).
+# Not seeded: a board time zone (the demo boards use the site default).
 
 _FILLER_AGES = (0, 1, 2, 4, 5, 6, 1, 2, 9, 0, 5, 1, 2, 4)
 _FILLER_DUES = (None, 2, None, 5, None, -2, 0, None, 9, None, 1, None, -1, 4)
