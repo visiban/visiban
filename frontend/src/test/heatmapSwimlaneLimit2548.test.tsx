@@ -119,5 +119,36 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       expect(await screen.findByTestId('export-csv-failed')).toHaveTextContent('Export failed. Try again.')
       expect(blobs).toHaveLength(0)
     })
+
+    it('ignores a second click while the full export is in flight, then re-enables', async () => {
+      let resolveFull: (v: AnalyticsData) => void = () => {}
+      mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => (
+        args[4] === undefined ? new Promise<AnalyticsData>((r) => { resolveFull = r }) : Promise.resolve(capped)
+      ))
+      renderTable()
+      await screen.findByTestId('dwell-swimlanes-note')
+      const button = screen.getByRole('button', { name: 'Export CSV' })
+      fireEvent.click(button)
+      fireEvent.click(button)
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(1)
+      resolveFull(full)
+      await vi.waitFor(() => expect(blobs).toHaveLength(1))
+      await vi.waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+    })
+
+    it('re-enables the export button after a failed fetch', async () => {
+      mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => (
+        args[4] === undefined ? Promise.reject(new Error('boom')) : Promise.resolve(capped)
+      ))
+      renderTable()
+      await screen.findByTestId('dwell-swimlanes-note')
+      const button = screen.getByRole('button', { name: 'Export CSV' })
+      fireEvent.click(button)
+      expect(await screen.findByTestId('export-csv-failed')).toBeInTheDocument()
+      expect(button).not.toHaveAttribute('aria-disabled')
+      fireEvent.click(button)
+      await vi.waitFor(() => expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(2))
+    })
   })
 })

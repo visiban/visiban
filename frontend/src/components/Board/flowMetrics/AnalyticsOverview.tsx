@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
@@ -170,12 +170,18 @@ export default function AnalyticsOverview({
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
+  const [exporting, setExporting] = useState(false);
+  // The ref is the guard (a second click in the same tick still sees the old state); the state only drives aria-disabled.
+  const exportingRef = useRef(false);
   const exportHeatmap = async (data: AnalyticsData) => {
+    if (exportingRef.current) return;
     setExportFailed(false);
     if (!rowsCapped(data)) {
       exportCsv(data, mode);
       return;
     }
+    exportingRef.current = true;
+    setExporting(true);
     try {
       const full = await getBoardAnalytics(
         boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
@@ -183,6 +189,9 @@ export default function AnalyticsOverview({
       exportCsv(full, mode);
     } catch {
       setExportFailed(true);
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
     }
   };
 
@@ -202,7 +211,8 @@ export default function AnalyticsOverview({
           <button
             type="button"
             onClick={() => { void exportHeatmap(exportable); }}
-            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            aria-disabled={exporting || undefined}
+            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
           >
             Export CSV
           </button>

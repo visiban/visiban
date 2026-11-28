@@ -11,10 +11,16 @@ is unchanged.
 import datetime
 import json
 
-from django.test import SimpleTestCase
+from unittest import mock
 
-from boards.models import Card, Swimlane
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase
+from rest_framework.test import APIClient
+
+from boards.models import Board, Card, Swimlane
 from boards.tests.test_flow_metrics import EndpointFixture
+from boards.services import flow_metrics
+from boards.services.analytics_admission import AnalyticsTooLarge
 from boards.views.analytics import _cut_swimlane_rows
 
 LANES = 1000
@@ -136,6 +142,26 @@ class AnalyticsSwimlaneLimitTests(EndpointFixture):
         self.assertEqual([sw["id"] for sw in body["swimlanes"]], [self.late_lane.id])
         self.assertEqual(body["swimlanes_total"], 1)
         self.assertFalse(body["sampled"])
+
+    def test_limit_does_not_open_the_board_to_a_non_member(self):
+        # #1075: the same 404 as a missing board, with `limit` set.
+        client = APIClient()
+        client.force_authenticate(get_user_model().objects.create_user(username="limit_outsider", password="pw"))
+        resp = client.get(f"/api/v1/boards/{self.board.pk}/analytics/", {"days": "90", "limit": "10"})
+        self.assertEqual(resp.status_code, 404)
+        self.assertNotIn("swimlanes", resp.json())
+
+    def test_a_swimlane_of_another_board_is_refused_under_a_limit(self):
+        other = Board.objects.create(name="Other", owner=self.user)
+        foreign = Swimlane.objects.create(board=other, name="Foreign", position=0)
+        body = self.get({"days": "90", "limit": "10", "swimlane_id": str(foreign.id)}, status=400).json()
+        self.assertNotIn("swimlanes", body)
+
+    def test_an_over_budget_request_is_still_refused_under_a_limit(self):
+        with mock.patch.object(flow_metrics, "load_recent_dwell", side_effect=AnalyticsTooLarge()):
+            resp = self.client.get(f"/api/v1/boards/{self.board.pk}/analytics/", {"days": "90", "limit": "10"})
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp.json(), AnalyticsTooLarge().body())
 
     def test_measured_sizes(self):
         """Not an assertion of a number: the sizes printed with ``-s`` for the MR."""
