@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
+import CardPeekPopover from "../components/Card/CardPeekPopover";
 import { buildKeyFacts } from "../utils/cardKeyFacts";
 import * as panel from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
@@ -299,5 +300,51 @@ describe("CardDimensionsSection (#2617)", () => {
   it("uses 'done' and never 'satisfied' in its copy", () => {
     const { container } = renderSection(makeCard({ 1: "Approved" }));
     expect(container.textContent?.toLowerCase()).not.toContain("satisfied");
+  });
+});
+
+describe("hover peek Dimensions row (#2617)", () => {
+  const peek = (card: Card, laneIds?: number[], definitions: CustomFieldDefinition[] = defs) =>
+    render(
+      <CardPeekPopover
+        card={{ ...card, title: "T", labels: [], assignee: null, due_date: null, priority: "medium", updated_at: "2026-11-01T00:00:00Z", created_at: "2026-11-01T00:00:00Z" } as unknown as Card}
+        anchorRect={new DOMRect(10, 10, 100, 50)}
+        onMouseEnter={vi.fn()}
+        onMouseLeave={vi.fn()}
+        customFieldDefinitions={definitions}
+        userTimezone="UTC"
+        laneNotApplicableIds={laneIds}
+      />,
+    );
+
+  it("names the count, at most two attention lines with owner, and 'and N more open'", () => {
+    const plans = [
+      plan(1, { target_date: "2020-01-01", owner: user(1, "Marcus Hale") }),
+      plan(2, { target_date: "2020-02-01" }),
+      plan(3, { target_date: "2020-03-01" }),
+    ];
+    peek(makeCard({ 4: "Approved" }, plans));
+    const row = screen.getByTestId("card-peek-dimensions");
+    expect(row).toHaveTextContent("1 of 4 done · 3 need attention");
+    expect(row).toHaveTextContent("Legal review: open, target Jan 1 passed, Marcus Hale");
+    expect(row).toHaveTextContent("Security: open, target Feb 1 passed, Unassigned");
+    expect(row).not.toHaveTextContent("Budget: open");
+    expect(row).toHaveTextContent("and 1 more open");
+  });
+
+  it("is absent on a board with no dimensions, and the lane rule keeps a track off the attention lines", () => {
+    peek(makeCard({}), undefined, [def(1, "Plain", { is_dimension: false })]);
+    expect(screen.queryByTestId("card-peek-dimensions")).not.toBeInTheDocument();
+  });
+
+  it("applies the swimlane not-applicable rule", () => {
+    peek(makeCard({}, [plan(1, { target_date: "2020-01-01" })]), [1]);
+    expect(screen.getByTestId("card-peek-dimensions")).toHaveTextContent("0 of 3 done");
+    expect(screen.getByTestId("card-peek-dimensions")).not.toHaveTextContent("Legal review");
+  });
+
+  it("peekDimensions is null without dimensions and 'not applicable' when all are", () => {
+    expect(panel.peekDimensions(makeCard({}), [], undefined, "2026-11-25")).toBeNull();
+    expect(panel.peekDimensions(makeCard({}), defs, [1, 2, 3, 4], "2026-11-25")?.summary).toBe("not applicable");
   });
 });

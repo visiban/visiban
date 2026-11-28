@@ -197,3 +197,34 @@ export function valueChangeText(a: CardActivity): string {
   const who = a.actor ? userDisplayName(a.actor) : "Someone";
   return `${a.from_value || "none"} to ${a.to_value || "none"} · ${who}`;
 }
+
+export interface PeekDimensions {
+  /** "2 of 4 done · 1 needs attention", or "not applicable" when every dimension is. */
+  summary: string;
+  /** At most two lines naming what needs attention. */
+  attention: string[];
+  /** Open dimensions not named above, for "and N more open". */
+  moreOpen: number;
+}
+
+/** The hover peek's Dimensions row (#2617), shared by the popover and the phone sheet. Null when the board has none. */
+export function peekDimensions(
+  card: Pick<Card, "custom_field_values" | "dimension_plans">,
+  definitions: CustomFieldDefinition[],
+  laneNotApplicableIds: number[] | undefined,
+  today: string,
+): PeekDimensions | null {
+  const blocks = sortDimensionBlocks(buildDimensionBlocks(card, definitions, { not_applicable_field_ids: laneNotApplicableIds }, today));
+  if (blocks.length === 0) return null;
+  const needing = blocks.filter((b) => b.needsAttention);
+  const named = needing.slice(0, 2);
+  const open = blocks.filter((b) => b.state === "open");
+  return {
+    summary: readinessLine(readiness(blocks)),
+    attention: named.map((b) => {
+      const owner = b.plan?.owner ? userDisplayName(b.plan.owner) : "Unassigned";
+      return `${b.def.name}: open, target ${shortDate(b.plan!.target_date!)} passed, ${owner}`;
+    }),
+    moreOpen: open.length - named.length,
+  };
+}

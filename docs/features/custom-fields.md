@@ -488,5 +488,7 @@ Each dimension is a block with its state (Open, Done, Not applicable), its curre
 
 Each block also shows "Plan updated by {person}, {date}", "Last value change" and a **Value history (n)** list of the 5 most recent value changes (plan edits are listed in the card's History, not here). A viewer sees the same information as plain text. If a swimlane marks a track not applicable, the chip reads "Not applicable in {lane}", the track never needs attention, the card's own value is kept, and the plan stays editable but collapsed.
 
+The card's hover peek and its phone sheet carry a **Dimensions** row: the same count, up to two lines naming what needs attention (for example "Legal review: open, target Nov 20 passed, Marcus Hale"), then "and N more open".
+
 **Plans in export, import and MCP.** *Added in 1.3* (#2704). The JSON board export carries each card's plans under `dimension_plans`, keyed by dimension name, and JSON import restores them. An owner is matched the same way a card's assignee is: only against people the importer can already see; an owner who can't be matched imports as Unassigned, never as a guessed user. A malformed entry, or one naming no imported dimension, is dropped. CSV export and import and board templates do not carry plans. The MCP server's `set_dimension_plan` tool sets a plan (see [MCP server](mcp-server.md)), so plans can be set at scale.
 

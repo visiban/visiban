@@ -202,4 +202,5 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 4. **Capped history disclosure.** "Value history (n)" shows the 5 most recent entries, then "Showing the 5 most recent of n value changes. See all in History" linking to the History tab. Value changes only; plan edits are not in it.
 5. **Key fact with tone.** The Readiness fact is `KeyFact.tone` "warning" (icon and words), "success" (check), "quiet" (all not applicable) or neutral; at most one fact per tone. Its name is the full sentence and activating it focuses the Dimensions heading.
 6. **Lane override note.** The chip reads "Not applicable in {lane}"; the body says the card's own value is kept; the track never needs attention; the plan stays editable.
-7. **Not yet built (tracked in #2617):** the concurrent-edit notice (Keep mine / Use theirs; never overwrite a draft) and the hover-peek Dimensions row.
+7. **Hover peek row.** `PeekDimensionsRow` (`card-peek-dimensions`) is shared by the hover popover and the phone sheet: the count line, at most two attention lines with the warning icon, then "and N more open". The popover receives the lane's not-applicable ids from `BoardCell` through `CardItem` (`laneNotApplicableIds`).
+8. **Not yet built (tracked in #2617):** the concurrent-edit notice (Keep mine / Use theirs; never overwrite a draft).

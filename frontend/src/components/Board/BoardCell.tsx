@@ -228,6 +228,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         onOpenMenu={onOpenCardMenu}
         contextTarget={contextTargetCardId === card.id}
         trackStates={trackStatesById.get(card.id)}
+        laneNotApplicableIds={swimlane.not_applicable_field_ids}
         gateProgress={subColumns.length >= 2 ? gateProgressById.get(card.id) ?? null : null}
       />
   );
