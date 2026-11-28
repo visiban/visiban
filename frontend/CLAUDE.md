@@ -202,6 +202,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Issue board lens (read-only external data)** — Issue Board Lens and other read-only external-data views: read-only cells, links and provenance. → `frontend/ui-conventions/board-grid.md`
 - **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
+- **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
 
 ### Card face — `frontend/ui-conventions/cards.md`
 
