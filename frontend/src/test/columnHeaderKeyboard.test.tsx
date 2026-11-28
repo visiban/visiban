@@ -402,3 +402,22 @@ describe('ColumnHeader entry requirements menu item (#1923)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Entry requirements…' })).toBeNull()
   })
 })
+
+describe('ColumnHeader name wrap state on the admin rename path (#2646)', () => {
+  it('a rename that ends by input blur leaves the name truncated, not stuck in the focused/wrapped state', async () => {
+    vi.mocked(updateColumn).mockResolvedValue({ ...column, name: 'Backlog' })
+    const user = userEvent.setup()
+    renderHeader()
+    const nameBtn = screen.getByRole('button', { name: /^Backlog/ })
+    act(() => nameBtn.focus())
+    expect(nameBtn.className).toContain('whitespace-normal')
+    await user.keyboard('{Enter}')
+    const input = screen.getByDisplayValue('Backlog')
+    // The button unmounted while focused, so its onBlur never fired; the input's blur commits.
+    fireEvent.blur(input)
+    await waitFor(() => expect(screen.queryByDisplayValue('Backlog')).toBeNull())
+    const after = screen.getByRole('button', { name: /^Backlog/ })
+    expect(after.className).toContain('truncate')
+    expect(after.className).not.toContain('whitespace-normal')
+  })
+})

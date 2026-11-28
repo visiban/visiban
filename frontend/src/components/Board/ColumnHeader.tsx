@@ -110,6 +110,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const meterPct = hasLimit ? Math.min(100, (cardCount / column.wip_limit!) * 100) : 0;
 
   const startRenaming = () => {
+    setNameShown(false); // the rename button unmounts while focused, so its onBlur never fires
     setDraft(column.name);
     setRenaming(true);
   };
