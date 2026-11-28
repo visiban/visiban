@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
-import type { Swimlane } from '../types'
+import type { Swimlane, SwimlaneCustomFieldDefinition } from '../types'
 import LaneOrderControl from '../components/Board/LaneOrderControl'
 import { ordinal } from '../utils/laneSort'
 import { useLaneSort } from '../hooks/useLaneSort'
@@ -17,20 +17,23 @@ const lane = (id: number, name: string) =>
   ({ id, name, position: id, custom_field_values: [], wip_limit: null, limit_column_ids: null, effective_health_status: null }) as unknown as Swimlane
 const initial = [lane(1, 'Alpha'), lane(2, 'Bravo'), lane(3, 'Charlie')]
 
-function Harness({ isAdmin = true, onPersist }: { isAdmin?: boolean; onPersist?: (ids: number[]) => void }) {
+const region = { id: 8, name: 'Region', field_type: 'text', choices: [], is_admin_only: false } as unknown as SwimlaneCustomFieldDefinition
+type Extra = { hidden?: number; filterNotice?: boolean; sorted?: boolean; onDismissFilter?: () => void }
+
+function Harness({ isAdmin = true, onPersist, hidden = 0, filterNotice = false, sorted = false, onDismissFilter }: { isAdmin?: boolean; onPersist?: (ids: number[]) => void } & Extra) {
   const [lanes, setLanes] = useState(initial)
   const [searchParams, setSearchParams] = useSearchParams()
-  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: sorted ? [region] : [], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const reorder = (ids: number[]) => {
     onPersist?.(ids)
     setLanes(ids.map((id) => lanes.find((l) => l.id === id) ?? initial.find((l) => l.id === id)!))
   }
-  return <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={0} memberCount={5} onReorderLanes={reorder} />
+  return <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden} memberCount={5} onReorderLanes={reorder} filterNotice={filterNotice ? { text: 'Lane Bravo no longer matches your lane filters.', onEdit: () => {}, onDismiss: onDismissFilter ?? (() => {}) } : null} />
 }
 
 const setup = (props: Parameters<typeof Harness>[0] = {}) => {
   const user = userEvent.setup()
-  render(<MemoryRouter initialEntries={['/b/1?view=board']}><Harness {...props} /></MemoryRouter>)
+  render(<MemoryRouter initialEntries={[props.sorted ? '/b/1?view=board&lsort=f:8' : '/b/1?view=board']}><Harness {...props} /></MemoryRouter>)
   return user
 }
 const trigger = () => screen.getByRole('button', { name: /^Lanes: Board order/ })
@@ -125,5 +128,98 @@ describe('Lane order bottom sheet (#2702)', () => {
 
   it('formats ordinals', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map((n) => ordinal(n))).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd'])
+  })
+
+  it('swipes down on the sheet header to dismiss it and returns focus, but not for a short or sideways drag (#2702)', async () => {
+    const user = setup()
+    await user.click(trigger())
+    const grab = document.querySelector('[data-sheet-grab]') as HTMLElement
+    fireEvent.touchStart(grab, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(grab, { changedTouches: [{ clientX: 100, clientY: 130 }] })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.touchStart(grab, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(grab, { changedTouches: [{ clientX: 260, clientY: 180 }] })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.touchStart(grab, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(grab, { changedTouches: [{ clientX: 104, clientY: 190 }] })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('does not dismiss when the scrolling body is dragged', async () => {
+    const user = setup()
+    await user.click(trigger())
+    const body = screen.getByRole('radio', { name: /^Board order/ })
+    fireEvent.touchStart(body, { touches: [{ clientX: 100, clientY: 100 }] })
+    fireEvent.touchEnd(body, { changedTouches: [{ clientX: 100, clientY: 300 }] })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shows a short Reset on phones with the full accessible name', async () => {
+    setup({ sorted: true })
+    const reset = screen.getByRole('button', { name: 'Reset to board order' })
+    expect(reset).toHaveTextContent('Reset to board orderReset')
+    expect(within(reset).getByText('Reset')).toHaveClass('sm:hidden')
+  })
+})
+
+describe('One status line on phones (#2702)', () => {
+  const lines = () => Array.from(document.querySelectorAll<HTMLElement>('[data-status-line]'))
+  const collapsed = (el: HTMLElement) => /max-sm:hidden/.test(el.className)
+
+  it('shows only the most recent line and opens the others from "2 more", which becomes "Show less"', async () => {
+    const user = setup({ sorted: true, hidden: 1, filterNotice: true })
+    expect(lines().map((l) => l.dataset.statusLine).sort()).toEqual(['beside', 'filter', 'notice'])
+    const visible = lines().filter((l) => !collapsed(l) && !l.querySelector('.max-sm\\:sr-only'))
+    expect(visible.map((l) => l.dataset.statusLine)).toEqual(['filter'])
+    const more = screen.getByRole('button', { name: '2 more status messages' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveClass('sm:hidden')
+    expect(more).toHaveTextContent('2 more')
+    // Opening announces nothing: the live regions' text does not change.
+    const live = () => screen.getAllByRole('status').map((r) => r.textContent).join('|')
+    const before = live()
+    await user.click(more)
+    expect(live()).toBe(before)
+    const less = screen.getByRole('button', { name: 'Show less: hide 2 status messages' })
+    expect(less).toHaveFocus()
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    expect(lines().some((l) => collapsed(l))).toBe(false)
+    expect(screen.getByText('Sorting 2 of 3 lanes. 1 are hidden by lane filters.')).toBeVisible()
+    await user.click(less)
+    expect(screen.getByRole('button', { name: '2 more status messages' })).toHaveFocus()
+    expect(collapsed(lines().find((l) => l.dataset.statusLine === 'beside')!)).toBe(true)
+  })
+
+  it('has no toggle when only one line applies', () => {
+    setup()
+    expect(screen.queryByRole('button', { name: /more status messages/ })).toBeNull()
+    expect(lines().filter((l) => collapsed(l))).toHaveLength(0)
+  })
+
+  it('closes by itself when a line stops applying, and focus moves to the Lanes control if the button had it', async () => {
+    const user = userEvent.setup()
+    function Toggle() {
+      const [on, setOn] = useState(true)
+      return <><button type="button" data-drop onClick={() => setOn(false)}>drop</button><Harness filterNotice={on} /></>
+    }
+    render(<MemoryRouter initialEntries={['/b/1?view=board']}><Toggle /></MemoryRouter>)
+    await user.click(screen.getByRole('button', { name: '1 more status message' }))
+    expect(screen.getByRole('button', { name: 'Show less: hide 1 status message' })).toHaveFocus()
+    fireEvent.click(document.querySelector('[data-drop]') as HTMLElement)
+    expect(screen.queryByRole('button', { name: /status message/ })).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('does not steal focus when the toggle goes away and it did not have focus', async () => {
+    const user = userEvent.setup()
+    function Toggle() {
+      const [on, setOn] = useState(true)
+      return <><button type="button" data-drop onClick={() => setOn(false)}>drop</button><Harness filterNotice={on} /></>
+    }
+    render(<MemoryRouter initialEntries={['/b/1?view=board']}><Toggle /></MemoryRouter>)
+    await user.click(screen.getByRole('button', { name: '1 more status message' }))
+    await user.click(document.querySelector('[data-drop]') as HTMLElement)
+    expect(trigger()).not.toHaveFocus()
   })
 })

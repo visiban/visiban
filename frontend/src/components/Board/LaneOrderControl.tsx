@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useSwipeDownDismiss } from "../../hooks/useSwipeDownDismiss";
 import type { Swimlane } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { buttonClasses } from "../Page/buttonClasses";
@@ -35,6 +36,12 @@ interface Props {
   onReorderLanes?: (orderedIds: number[]) => void;
   /** Board member count, for "Moving a lane changes it for all N members." */
   memberCount?: number;
+  /**
+   * The lane-filter notice BoardView owns (#2205). It is passed in so that on a
+   * phone it joins this control's status lines and only one line shows (#2702).
+   * Its live-region announcement stays in BoardView.
+   */
+  filterNotice?: { text: string; onEdit: () => void; onDismiss: () => void } | null;
 }
 
 
@@ -50,7 +57,7 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * switch; the slot above the helper sentence is left free for "My view"
  * (#2705). "Save as board order" (#2699) is not part of this control yet.
  */
-export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount }: Props) {
+export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice }: Props) {
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -60,6 +67,10 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const [mode, setMode] = useState<"sort" | "reorder">("sort");
   const [lastMoved, setLastMoved] = useState<number | null>(null);
   const [undoOrder, setUndoOrder] = useState<number[] | null>(null);
+  // Phones show one status line; the rest open from "N more" (#2702).
+  const [linesOpen, setLinesOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const moreHadFocus = useRef(false);
   const popoverId = `lane-order-${useId().replace(/:/g, "")}`;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const pinnedCount = sort?.pins.length ?? 0;
@@ -67,6 +78,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const rule = sort ? laneSortRuleText(sort, options, pinnedCount) : "";
 
   const close = (refocus: boolean) => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoOrder(null); if (refocus) triggerRef.current?.focus(); };
+  const swipe = useSwipeDownDismiss(() => close(true));
   useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef);
   // Below sm the popover is a modal bottom sheet: Tab is trapped and focus returns to the Lanes control (#2702).
   useFocusTrap(panelRef, open && isPhone, () => triggerRef.current);
@@ -140,6 +152,18 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   else if (notice?.kind === "then_deleted") { noticeText = `The field "${notice.field}" was deleted. Ties now follow the board order.`; noticeDismiss = true; }
   else if (sort && main && noValuesYet) { noticeText = `No lane has a ${main.label} yet, so lanes are in board order.`; noticeChoose = true; }
 
+  // Status lines, most recent first: the lane-filter notice, this control's own notice, then the
+  // standing sentence. Below sm only the first shows; sm and up show them all.
+  const lineKeys = [filterNotice ? "filter" : null, noticeText ? "notice" : null, "beside"].filter((k): k is string => !!k);
+  const extraLines = lineKeys.length - 1;
+  const lineCls = (key: string, collapsed = "max-sm:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
+  // When only one line is left the panel closes itself; focus must not fall to the page.
+  useEffect(() => {
+    if (extraLines > 0 || !linesOpen) return;
+    setLinesOpen(false);
+    if (moreHadFocus.current) { moreHadFocus.current = false; triggerRef.current?.focus(); }
+  }, [extraLines, linesOpen]);
+
   return (
     <div data-lane-order className="relative flex flex-col gap-1 px-3 py-1.5 bg-surface border-b border-line shrink-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -158,22 +182,48 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
         >
           {summary}
         </button>
-        <span className="text-xs text-fg-secondary">{besideText}</span>
+        <span data-status-line="beside" className={`text-xs text-fg-secondary ${lineCls("beside")}`}>{besideText}</span>
         {sort && (
-          <button type="button" className={linkButton} onClick={() => apply(null)}>
-            Reset to board order
+          <button type="button" aria-label="Reset to board order" className={linkButton} onClick={() => apply(null)}>
+            <span className="max-sm:hidden">Reset to board order</span>
+            <span aria-hidden="true" className="sm:hidden">Reset</span>
           </button>
         )}
       </div>
-      {noticeText && (
-        // role=status: a fallback can appear with no user action (a field deleted while looking, a link).
-        <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-fg-secondary" data-lane-order-notice>
-          <span className="min-w-0">{noticeText}</span>
-          {noticeChoose && <button type="button" className={linkButton} onClick={chooseAnother}>Choose another field</button>}
-          {noticeDismiss && <button type="button" className={linkButton} onClick={dismissNotice}>Dismiss</button>}
+      {filterNotice && (
+        // The text is announced by BoardView's live region; this is the visible copy.
+        <div data-status-line="filter" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("filter")}`}>
+          <span aria-hidden="true" className="min-w-0">{filterNotice.text}</span>
+          <button type="button" className={linkButton} onClick={filterNotice.onEdit}>Edit lane filters</button>
+          <button type="button" aria-label="Dismiss notice" onClick={filterNotice.onDismiss} className={`w-6 h-6 max-sm:w-11 max-sm:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 ${focusRing}`}><span aria-hidden="true">×</span></button>
         </div>
       )}
-      {/* Always mounted so "sorted" / "cleared" / pin results are announced reliably. */}
+      {noticeText && (
+        // role=status: a fallback can appear with no user action (a field deleted while looking, a link).
+        // Collapsed on a phone the text is clipped (sr-only), not removed, so it is still announced once;
+        // its buttons are removed so focus never lands on something invisible.
+        <div role="status" data-status-line="notice" className="flex flex-wrap items-center gap-2 text-xs text-fg-secondary" data-lane-order-notice>
+          <span className={`min-w-0 ${lineCls("notice", "max-sm:sr-only")}`}>{noticeText}</span>
+          {noticeChoose && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={chooseAnother}>Choose another field</button>}
+          {noticeDismiss && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={dismissNotice}>Dismiss</button>}
+        </div>
+      )}
+      {extraLines > 0 && (
+        <button
+          ref={moreRef}
+          type="button"
+          data-status-more
+          aria-expanded={linesOpen}
+          aria-label={linesOpen ? `Show less: hide ${extraLines} status ${extraLines === 1 ? "message" : "messages"}` : `${extraLines} more status ${extraLines === 1 ? "message" : "messages"}`}
+          onFocus={() => { moreHadFocus.current = true; }}
+          onBlur={(e) => { if (e.relatedTarget) moreHadFocus.current = false; }}
+          onClick={() => setLinesOpen((v) => !v)}
+          className={`sm:hidden self-start text-xs text-fg-secondary underline underline-offset-2 px-2 min-h-11 rounded ${focusRing}`}
+        >
+          <span aria-hidden="true">{linesOpen ? "Show less" : `${extraLines} more`}</span>
+        </button>
+      )}
+      {/* Always mounted so "sorted" / "cleared" / pin results are announced reliably. Opening the status panel announces nothing. */}
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
       {open && <div aria-hidden="true" data-lane-order-scrim className="sm:hidden fixed inset-0 z-40 bg-backdrop/60" onClick={() => close(true)} />}
       {open && (
@@ -188,7 +238,11 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           className="absolute left-3 top-full mt-1 z-40 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-surface shadow-lg p-3 flex flex-col gap-3 text-sm max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:mt-0 max-sm:w-auto max-sm:max-w-none max-sm:max-h-[85dvh] max-sm:z-50 max-sm:rounded-b-none max-sm:p-0 max-sm:gap-0 max-sm:overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)]"
         >
           <div className="flex flex-col gap-3 sm:contents max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:p-3">
-          <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>
+          {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
+          <div data-sheet-grab className="max-sm:-mx-3 max-sm:-mt-3 max-sm:px-3 max-sm:pt-2 max-sm:touch-pan-x" {...swipe}>
+            <div aria-hidden="true" className="sm:hidden mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
+            <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>
+          </div>
           {mode === "reorder" ? (
             <ReorderList lanes={lanes} memberCount={memberCount} lastMoved={lastMoved} onMove={move} onBack={() => { setMode("sort"); setLastMoved(null); setUndoOrder(null); }} />
           ) : (<>

@@ -3335,6 +3335,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
   // EVERY view branch below. Always mounted so the text swap is announced.
+  // The Lanes control (#2698) also owns the lane-filter notice's visible copy, so a phone shows one status line (#2702).
+  const laneOrderShown = view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 1;
   const cardActionNotice = (
     <div className="sr-only">
       <p role="status" aria-live="polite" aria-atomic="true" data-testid="card-action-status">{cardActionAnnouncement}</p>
@@ -3847,7 +3849,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </div>
       {/* #2205 — a lane that stopped matching the lane filters (useLaneFilterNotice).
           The text is announced through the live region above; this row is the visible copy. */}
-      {laneNotice && (
+      {laneNotice && !laneOrderShown && (
         <div className="flex items-center gap-2 px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
           <span aria-hidden="true" className="min-w-0">{laneNotice}</span>
           <button type="button" onClick={() => openLaneFilters()} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
@@ -3860,8 +3862,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
-      {view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 1 && (
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} />
+      {laneOrderShown && (
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} />
       )}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
       {allLanesFilteredOut && (
