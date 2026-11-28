@@ -133,6 +133,7 @@ describe('Child board preview well (#2736)', () => {
     expect(getBoardMovements).toHaveBeenCalledWith(7, { page_size: '5' })
     expect(within(well()).getByText('Whole board · Preview of Payments API')).toBeInTheDocument()
     expect(within(well()).getByTestId('preview-updated')).toHaveTextContent(/^Updated \d\d:\d\d$/)
+    expect(within(well()).getByTestId('preview-live')).toHaveTextContent(/^Preview loaded, updated \d\d:\d\d$/)
 
     await userEvent.click(toggle())
     expect(screen.queryByRole('region', { name: 'Preview of Payments API' })).not.toBeInTheDocument()
@@ -174,6 +175,7 @@ describe('Child board preview well (#2736)', () => {
     const skeleton = within(well()).getByTestId('preview-skeleton')
     expect(skeleton).toHaveTextContent('Loading preview…')
     expect(skeleton.innerHTML).not.toMatch(/animate-/)
+    expect(within(well()).getByTestId('preview-live')).toHaveTextContent('Loading preview…')
     expect(within(well()).getByText('Whole board · Preview of Payments API')).toBeInTheDocument()
     expect(within(well()).getByRole('link', { name: /Open board/ })).toBeInTheDocument()
   })
@@ -192,8 +194,10 @@ describe('Child board preview well (#2736)', () => {
     vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 5 })
     renderTab()
     await userEvent.click(toggle())
-    const status = await within(well()).findByRole('status')
-    expect(status).toHaveTextContent("Couldn't load the preview. Check your connection and try again.")
+    const status = await within(well()).findByText("Couldn't load the preview. Check your connection and try again.")
+    expect(status).toHaveAttribute('role', 'status')
+    // Said once: the persistent region stays empty while the error line speaks.
+    expect(within(well()).getByTestId('preview-live')).toBeEmptyDOMElement()
     let resolve!: (b: BoardFull) => void
     vi.mocked(getBoardFull).mockReturnValueOnce(new Promise((r) => { resolve = r }))
     const retry = within(well()).getByRole('button', { name: 'Retry' })

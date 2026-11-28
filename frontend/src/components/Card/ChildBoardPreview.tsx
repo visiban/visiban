@@ -108,14 +108,14 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
         )}
         <div className="flex flex-col gap-1">
           <p className={s.blockedLeads ? "text-sm text-fg-secondary" : "text-sm font-semibold text-fg"}>{s.done} of {s.total} done · {s.pct}%</p>
-          <div role="img" aria-label={`${s.done} of ${s.total} done`} className="h-1.5 w-full rounded bg-surface-hover overflow-hidden">
+          <div aria-hidden="true" className="h-1.5 w-full rounded bg-surface-hover overflow-hidden">
             <span className="block h-full bg-success" style={{ width: `${s.pct}%` }} />
           </div>
         </div>
         <ul aria-label={`Columns on ${boardName}`} data-testid={chips ? "preview-column-chips" : "preview-column-tiles"} className={chips ? "flex flex-wrap gap-1.5" : "grid gap-2 grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]"}>
           {s.columns.map((c) => (
             chips ? (
-              <li key={c.id} className={`rounded-full border px-2 py-0.5 text-xs bg-surface ${c.wip ? "border-warning text-warning" : "border-line text-fg-secondary"}`}>
+              <li key={c.id} title={c.name} className={`max-w-full truncate rounded-full border px-2 py-0.5 text-xs bg-surface ${c.wip ? "border-warning text-warning" : "border-line text-fg-secondary"}`}>
                 {c.name} {c.count}{c.wip && ` · ${c.wip}`}
               </li>
             ) : (
@@ -151,7 +151,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
             <ul className="flex flex-col gap-0.5" data-testid="preview-moves">
               {moves.map((m) => (
                 <li key={m.id} className="text-sm text-fg-secondary">
-                  <strong className="font-medium text-fg">{m.card_title}</strong>
+                  <span className="font-medium text-fg">{m.card_title}</span>
                   {m.from_column_name ? ` ${m.from_column_name} → ${m.to_column_name}` : ` → ${m.to_column_name}`}
                   {` · ${actorName(m)} · `}
                   <time dateTime={m.moved_at} title={shortAge(m.moved_at, now)}>{moveTime(m.moved_at, userTimezone)}</time>
@@ -179,7 +179,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
       className="flex flex-col gap-3 rounded-lg border border-dashed border-line-boundary bg-sunken p-3"
     >
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="inline-flex items-center rounded border border-info/40 px-1.5 py-0.5 text-xs font-semibold text-info">Whole board · Preview of {boardName}</span>
+        <span className="inline-flex items-center min-w-0 max-w-full break-words rounded border border-info/40 px-1.5 py-0.5 text-xs font-semibold text-info">Whole board · Preview of {boardName}</span>
         <span className="flex-1" />
         {data && status !== "unavailable" && !showError && (
           <>
@@ -190,6 +190,10 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
           </>
         )}
       </div>
+      {/* aria-busy alone is silent: one persistent region says loading and loaded; the error line speaks for itself. */}
+      <p role="status" className="sr-only" data-testid="preview-live">
+        {status === "unavailable" || showError ? "" : loading ? "Loading preview…" : data ? `Preview loaded, updated ${clockTime(data.fetchedAt, userTimezone)}` : ""}
+      </p>
       {body}
       {status !== "unavailable" && (
         <div className="flex items-center gap-3 flex-wrap justify-end">
