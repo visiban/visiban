@@ -11,18 +11,22 @@ interface Props {
   onDismiss: () => void;
   /** The board's field definitions, so a bound reads in its field's format (#2718). */
   fields?: UnmetFields;
+  /** "Fill in" opens EntryResolveDialog's fill step (#2571); without it, the card opens. */
+  onFillIn?: (warning: EntryWarning) => void;
 }
 
 /**
  * The Warn-mode notice (#1923, owner decision 2026-11-24): the move went
  * through, and the server's `entry_unmet` says what the card still lacks.
  * A non-blocking `warning` toast for 12 s with one action, "Fill in", which
- * opens the card (the full fill-in dialog is #2571). Renders nothing.
+ * opens EntryResolveDialog's fill step (#2571), or the card when the host has no dialog. Renders nothing.
  */
-export default function EntryWarnToast({ warning, onDismiss, fields }: Props) {
+export default function EntryWarnToast({ warning, onDismiss, fields, onFillIn }: Props) {
   const { notify, dismiss } = useToast();
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
+  const fillRef = useRef(onFillIn);
+  fillRef.current = onFillIn;
   // Read when a warning arrives; a board update's fresh array must not re-raise the toast.
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
@@ -39,7 +43,8 @@ export default function EntryWarnToast({ warning, onDismiss, fields }: Props) {
       action: {
         label: "Fill in",
         onAction: () => {
-          window.dispatchEvent(new CustomEvent("visiban:open-card", { detail: { cardId: warning.cardId } }));
+          if (fillRef.current) fillRef.current(warning);
+          else window.dispatchEvent(new CustomEvent("visiban:open-card", { detail: { cardId: warning.cardId } }));
           dismiss(ENTRY_WARN_TOAST_KEY);
           dismissRef.current();
         },
