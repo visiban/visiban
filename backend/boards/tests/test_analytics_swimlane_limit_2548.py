@@ -9,7 +9,6 @@ is unchanged.
 """
 
 import datetime
-import json
 
 from unittest import mock
 
@@ -124,6 +123,19 @@ class AnalyticsSwimlaneLimitTests(EndpointFixture):
         for sw in capped["swimlanes"]:
             self.assertEqual({k: v for k, v in sw.items() if k != "stalled_cards_total"}, full_rows[sw["id"]])
 
+    def test_the_cut_ranks_by_hot_cells_when_no_card_is_stalled(self):
+        # stalled_days=90 leaves the 20-day card unstalled, so the late lane can only
+        # be kept by its `high` age cell (mean 20 days against the threshold of 1).
+        # It also pins that the heat flags are set on every row before the cut.
+        # The age cell reads the card's entry into its column, so give it one.
+        card = Card.objects.get(swimlane=self.late_lane)
+        self.row(card, None, self.backlog, 20)
+        body = self.get({"days": "90", "stalled_days": "90", "limit": "10"}).json()
+        late = next(sw for sw in self.get({"days": "90", "stalled_days": "90"}).json()["swimlanes"] if sw["id"] == self.late_lane.id)
+        self.assertEqual(late["stalled_cards"], [])
+        self.assertIn("high", late["age_heat_level"].values())
+        self.assertIn(self.late_lane.id, [sw["id"] for sw in body["swimlanes"]])
+
     def test_headline_numbers_are_computed_from_every_lane(self):
         full = self.get({"days": "90"}).json()
         capped = self.get({"days": "90", "limit": "1"}).json()
@@ -162,9 +174,3 @@ class AnalyticsSwimlaneLimitTests(EndpointFixture):
             resp = self.client.get(f"/api/v1/boards/{self.board.pk}/analytics/", {"days": "90", "limit": "10"})
         self.assertEqual(resp.status_code, 422)
         self.assertEqual(resp.json(), AnalyticsTooLarge().body())
-
-    def test_measured_sizes(self):
-        """Not an assertion of a number: the sizes printed with ``-s`` for the MR."""
-        plain = len(self.get({"days": "90"}).content)
-        capped = len(self.get({"days": "90", "limit": "300"}).content)
-        print(json.dumps({"lanes": self.lane_count, "uncapped_bytes": plain, "limit_300_bytes": capped}))

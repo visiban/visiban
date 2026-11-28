@@ -1659,9 +1659,9 @@ _EXIT_IDLE_PROBE_PATH = "metrics/wip-age/"
 # What each exit-run record's ``status`` says (#2595), so a refusal is never read as an error or a
 # timeout, nor any of them as a measurement. Only ``measured`` can pass a bar.
 #   measured: the figure was measured (it may still be over its bar).
-#   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap), or
-#             503 analytics_timeout (the request ran past the server's ANALYTICS_MAX_SECONDS bound, #2644)
-#             (ANALYTICS_MAX_MOVEMENTS). Recorded with value null and still FAILS the bar: the bar is
+#   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap,
+#             ANALYTICS_MAX_MOVEMENTS), or 503 analytics_timeout (the request ran past the server's
+#             ANALYTICS_MAX_SECONDS bound, #2644). Recorded with value null and still FAILS the bar: the bar is
 #             about this board, and the server did not answer for it.
 #   timeout:  no response within EXIT_READ_TIMEOUT_SECONDS.
 #   error:    anything else, including a 503 analytics_busy on a single-request check (it runs alone,
