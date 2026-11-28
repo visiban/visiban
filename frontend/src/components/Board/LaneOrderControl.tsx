@@ -164,7 +164,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const besideText = !sort
     ? "Everyone sees this order."
     : hiddenLaneCount > 0
-      ? `Sorting ${shown} of ${lanes.length} lanes. ${hiddenLaneCount} are hidden by lane filters.`
+      ? `Sorting ${shown} of ${lanes.length} lanes. ${hiddenLaneCount} ${hiddenLaneCount === 1 ? "is" : "are"} hidden by lane filters.`
       : "Not saved as board order. Only you see this sort.";
 
   let noticeText: string | null = null;
@@ -185,8 +185,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const lineCls = (key: string, collapsed = "max-sm:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
   // When only one line is left the panel closes itself; focus must not fall to the page.
   useEffect(() => {
-    if (extraLines > 0 || !linesOpen) return;
-    setLinesOpen(false);
+    if (extraLines > 0) return;
+    if (linesOpen) setLinesOpen(false);
     if (moreHadFocus.current) { moreHadFocus.current = false; triggerRef.current?.focus(); }
   }, [extraLines, linesOpen]);
 
@@ -242,7 +242,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           aria-expanded={linesOpen}
           aria-label={linesOpen ? `Show less: hide ${extraLines} status ${extraLines === 1 ? "message" : "messages"}` : `${extraLines} more status ${extraLines === 1 ? "message" : "messages"}`}
           onFocus={() => { moreHadFocus.current = true; }}
-          onBlur={(e) => { if (e.relatedTarget) moreHadFocus.current = false; }}
+          onBlur={() => { moreHadFocus.current = false; }}
           onClick={() => setLinesOpen((v) => !v)}
           className={`sm:hidden self-start text-xs text-fg-secondary underline underline-offset-2 px-2 min-h-11 rounded ${focusRing}`}
         >

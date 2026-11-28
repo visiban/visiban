@@ -165,7 +165,12 @@ describe('LaneOrderControl (#2698)', () => {
 
   it('says how many lanes the lane filters hide', () => {
     renderAt('/b/1?lsort=name', { hidden: 1 })
-    expect(screen.getByText('Sorting 2 of 3 lanes. 1 are hidden by lane filters.')).toBeInTheDocument()
+    expect(screen.getByText('Sorting 2 of 3 lanes. 1 is hidden by lane filters.')).toBeInTheDocument()
+  })
+
+  it('says "are hidden" when more than one lane is hidden', () => {
+    renderAt('/b/1?lsort=name', { hidden: 2 })
+    expect(screen.getByText('Sorting 1 of 3 lanes. 2 are hidden by lane filters.')).toBeInTheDocument()
   })
 
   it('collapses more than 8 fields into a keyboard-operable searchable picker', async () => {

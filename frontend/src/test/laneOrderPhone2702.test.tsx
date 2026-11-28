@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
@@ -235,7 +235,7 @@ describe('One status line on phones (#2702)', () => {
     expect(less).toHaveFocus()
     expect(less).toHaveAttribute('aria-expanded', 'true')
     expect(lines().some((l) => collapsed(l))).toBe(false)
-    expect(screen.getByText('Sorting 2 of 3 lanes. 1 are hidden by lane filters.')).toBeVisible()
+    expect(screen.getByText('Sorting 2 of 3 lanes. 1 is hidden by lane filters.')).toBeVisible()
     await user.click(less)
     expect(screen.getByRole('button', { name: '2 more status messages' })).toHaveFocus()
     expect(collapsed(lines().find((l) => l.dataset.statusLine === 'beside')!)).toBe(true)
@@ -270,6 +270,34 @@ describe('One status line on phones (#2702)', () => {
     fireEvent.click(document.querySelector('[data-drop]') as HTMLElement)
     expect(screen.queryByRole('button', { name: /status message/ })).toBeNull()
     expect(trigger()).toHaveFocus()
+  })
+
+  it('moves focus to the Lanes control when the focused "N more" disappears while collapsed (#2702)', () => {
+    function Toggle() {
+      const [on, setOn] = useState(true)
+      return <><button type="button" data-drop onClick={() => setOn(false)}>drop</button><Harness filterNotice={on} /></>
+    }
+    render(<MemoryRouter initialEntries={['/b/1?view=board']}><Toggle /></MemoryRouter>)
+    const more = screen.getByRole('button', { name: '1 more status message' })
+    act(() => more.focus())
+    expect(more).toHaveFocus()
+    fireEvent.click(document.querySelector('[data-drop]') as HTMLElement)
+    expect(screen.queryByRole('button', { name: /status message/ })).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('does not move focus after a blur with no related target, then a later line change (#2702)', () => {
+    function Toggle() {
+      const [on, setOn] = useState(true)
+      return <><button type="button" data-drop onClick={() => setOn(false)}>drop</button><Harness filterNotice={on} /></>
+    }
+    render(<MemoryRouter initialEntries={['/b/1?view=board']}><Toggle /></MemoryRouter>)
+    const more = screen.getByRole('button', { name: '1 more status message' })
+    act(() => more.focus())
+    act(() => more.blur())
+    fireEvent.click(document.querySelector('[data-drop]') as HTMLElement)
+    expect(screen.queryByRole('button', { name: /status message/ })).toBeNull()
+    expect(trigger()).not.toHaveFocus()
   })
 
   it('does not steal focus when the toggle goes away and it did not have focus', async () => {
