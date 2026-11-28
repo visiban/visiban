@@ -1,4 +1,4 @@
-import type { UnavailableChildBoard } from "../../types";
+import type { ChildBoardOptions, UnavailableChildBoard } from "../../types";
 /**
  * "Showing 100 of 240 boards" (#2449): the child board options lists are capped at 100 by name, and the
  * server says how many qualify in all. Null when the list is complete, or from a server that sends no total.
@@ -6,6 +6,32 @@ import type { UnavailableChildBoard } from "../../types";
 export function boardsCapLine(shown: number, total: number | undefined): string | null {
   if (typeof total !== "number" || total <= shown) return null;
   return `Showing ${shown} of ${total} boards, by name.`;
+}
+
+/**
+ * "Showing 100 of 130 boards that can't take children yet, by name." (#2720): the `unavailable` list is capped like
+ * `boards`, and `unavailable_total` counts it all. Same wording rule as `boardsCapLine`; null when the list is
+ * complete or the server sends no total.
+ */
+export function unavailableCapLine(shown: number, total: number | undefined): string | null {
+  if (typeof total !== "number" || total <= shown) return null;
+  return `Showing ${shown} of ${total} boards that can't take children yet, by name.`;
+}
+
+/**
+ * The boards Link existing offers when the parent has no fixed child board and no default (#2721). Linking an
+ * existing card creates nothing, so the link write (`resolve_link_child_board`) checks only the tier and the viewer's
+ * role, never the first column. `unavailable` holds the same tier and role (member or higher) as `boards`, so a
+ * `first_column_closed` board there is one the link write accepts. A board with no column or no swimlane is left
+ * out: a card needs both, so it holds nothing to link. The server enforces access on every link either way; this
+ * only stops the chooser hiding a board the write would take. By name, as the server sorts.
+ */
+export function linkableChildBoards(o: Pick<ChildBoardOptions, "boards" | "unavailable">): { id: number; name: string }[] {
+  const rows = [
+    ...o.boards.map((b) => ({ id: b.id, name: b.name })),
+    ...(o.unavailable ?? []).filter((u) => u.reason === "first_column_closed").map((u) => ({ id: u.id, name: u.name })),
+  ];
+  return rows.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id - b.id);
 }
 
 /**

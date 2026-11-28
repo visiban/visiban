@@ -793,10 +793,13 @@ def _child_rule_failure(board):
 
 
 def _split_child_rule(candidates, roles, allowed_roles):
-    """``candidates`` the viewer holds one of ``allowed_roles`` on, as (qualifying boards, unavailable rows).
+    """``candidates`` the viewer holds one of ``allowed_roles`` on, as (qualifying boards, unavailable rows, unavailable total).
 
     Unavailable rows are ``{"id", "name", "reason"}`` (#2719), at most
-    :data:`CHILD_BOARD_OPTIONS_LIMIT`, in the candidates' (name) order. A board
+    :data:`CHILD_BOARD_OPTIONS_LIMIT`, in the candidates' (name) order; the
+    total counts them all before the cap (#2720), so a client can say "more
+    not shown" instead of truncating silently, as ``boards_total`` lets it
+    for ``boards``. A board
     the viewer holds a lesser role on, or none, is in neither: the chooser
     never names a board the viewer could not add to even once it is fixed.
     """
@@ -809,7 +812,7 @@ def _split_child_rule(candidates, roles, allowed_roles):
             qualifying.append(b)
         else:
             unavailable.append({"id": b.pk, "name": b.name, "reason": reason})
-    return qualifying, unavailable[:CHILD_BOARD_OPTIONS_LIMIT]
+    return qualifying, unavailable[:CHILD_BOARD_OPTIONS_LIMIT], len(unavailable)
 
 
 def child_board_options_for_viewer(parent, user):
@@ -841,7 +844,12 @@ def child_board_options_for_viewer(parent, user):
       at most :data:`CHILD_BOARD_OPTIONS_LIMIT`. The chooser lists them
       disabled with the reason, so a board the viewer just made (with no
       lane) does not vanish without a word. Parent-tier boards and the
-      parent's own board are never in it.
+      parent's own board are never in it. Every reason is creation-only: the
+      link write (:func:`resolve_link_child_board`) checks none of them, so
+      Link existing also offers the ``first_column_closed`` ones (#2721).
+    * ``unavailable_total`` (since 1.3, #2720): how many boards fail the rule
+      in all; ``unavailable`` holds at most
+      :data:`CHILD_BOARD_OPTIONS_LIMIT` of them.
     * ``default_team`` (#2211): the parent's lane team as ``{"swimlane":
       {"id", "name"}, "member_ids"}`` (active members still listed as
       non-viewers on the parent board, team order), or None when none are.
@@ -864,6 +872,7 @@ def child_board_options_for_viewer(parent, user):
     out = {
         "fixed_board": None, "default": None, "boards": [], "can_set_default": False,
         "boards_total": 0, "disabled_reason": None, "default_team": None, "unavailable": [],
+        "unavailable_total": 0,
     }
     if user is None or not getattr(user, "is_authenticated", False):
         return out
@@ -915,7 +924,7 @@ def child_board_options_for_viewer(parent, user):
         .order_by(Lower("name"), "pk")
     )
     roles = get_board_roles(user, candidates) if candidates else {}
-    qualifying, out["unavailable"] = _split_child_rule(candidates, roles, LINK_WRITE_ROLES)
+    qualifying, out["unavailable"], out["unavailable_total"] = _split_child_rule(candidates, roles, LINK_WRITE_ROLES)
     rows = []
     for b in qualifying:
         role = roles[b.pk]
@@ -968,17 +977,18 @@ def default_child_board_options_for_admin(board, user):
     boards. Same rule the write's validator applies, so the select never offers
     a board the PATCH would refuse.
 
-    Returns ``{"boards": [...], "boards_total": N, "unavailable": [...]}``
-    (#2449, #2719): at most
+    Returns ``{"boards": [...], "boards_total": N, "unavailable": [...],
+    "unavailable_total": M}`` (#2449, #2719, #2720): at most
     :data:`CHILD_BOARD_OPTIONS_LIMIT` boards by name, and how many qualify in
     all. ``board``'s current default child board, when it qualifies here, is
     always in the page (:func:`_options_page`). ``unavailable`` lists the
     child-tier boards the viewer administers that fail the rule, with the
-    reason, as in :func:`child_board_options_for_viewer`. Empty when the viewer is not ADMIN on ``board`` or there is no viewer
+    reason, as in :func:`child_board_options_for_viewer`, capped the same way,
+    and ``unavailable_total`` counts them all. Empty when the viewer is not ADMIN on ``board`` or there is no viewer
     (#1075 fail closed). Flat in the number of boards: one candidate query and
     one ``get_board_roles`` batch.
     """
-    out = {"boards": [], "boards_total": 0, "unavailable": []}
+    out = {"boards": [], "boards_total": 0, "unavailable": [], "unavailable_total": 0}
     if user is None or not getattr(user, "is_authenticated", False):
         return out
     admin_roles = (BoardMembership.Role.ADMIN, SITE_ADMIN)
@@ -990,11 +1000,11 @@ def default_child_board_options_for_admin(board, user):
         .order_by(Lower("name"), "pk")
     )
     roles = get_board_roles(user, candidates) if candidates else {}
-    qualifying, unavailable = _split_child_rule(candidates, roles, admin_roles)
+    qualifying, unavailable, unavailable_total = _split_child_rule(candidates, roles, admin_roles)
     rows = [{"id": b.pk, "name": b.name} for b in qualifying]
     return {
         "boards": _options_page(rows, board.default_child_board_id), "boards_total": len(rows),
-        "unavailable": unavailable,
+        "unavailable": unavailable, "unavailable_total": unavailable_total,
     }
 
 

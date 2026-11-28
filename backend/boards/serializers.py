@@ -4645,6 +4645,11 @@ _UNAVAILABLE_HELP = (
     "whose cards can have children."
 )
 
+_UNAVAILABLE_TOTAL_HELP = (
+    "Since 1.3 (#2720): how many boards fail the rule in all; `unavailable` holds at most 100 "
+    "of them. Greater than the length of `unavailable` when the list was cut."
+)
+
 
 class DefaultChildBoardOptionsSerializer(serializers.Serializer):
     """``GET /boards/{id}/default-child-board-options/``."""
@@ -4652,6 +4657,7 @@ class DefaultChildBoardOptionsSerializer(serializers.Serializer):
     boards = ChildBoardRefSerializer(many=True)
     boards_total = serializers.IntegerField()
     unavailable = UnavailableChildBoardSerializer(many=True, help_text=_UNAVAILABLE_HELP)
+    unavailable_total = serializers.IntegerField(help_text=_UNAVAILABLE_TOTAL_HELP)
 
 
 class BoardDeleteImpactSerializer(serializers.Serializer):
@@ -4700,6 +4706,7 @@ class ChildBoardOptionsSerializer(serializers.Serializer):
     disabled_reason = serializers.CharField(allow_null=True, help_text='"parent_archived" or null.')
     default_team = ChildDefaultTeamSerializer(allow_null=True)
     unavailable = UnavailableChildBoardSerializer(many=True, help_text=_UNAVAILABLE_HELP)
+    unavailable_total = serializers.IntegerField(help_text=_UNAVAILABLE_TOTAL_HELP)
 
 
 class CardChildLabelSerializer(serializers.Serializer):

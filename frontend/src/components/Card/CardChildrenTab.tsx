@@ -23,6 +23,7 @@ import Avatar from "../Common/Avatar";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
+import { linkableChildBoards } from "./childBoardOptionsCap";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
 
 type Segment = "done" | "doing" | "blocked" | "todo" | "planned";
@@ -195,7 +196,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         return;
       }
       const fixed = o.fixed_board && !o.fixed_board.hidden ? [{ id: o.fixed_board.id, name: o.fixed_board.name }] : null;
-      const boards = fixed ?? (o.default ? [o.default] : o.boards.map((b) => ({ id: b.id, name: b.name })));
+      // #2721: the link write's rule, not Add child's creation rule (a closed first column still links).
+      const boards = fixed ?? (o.default ? [o.default] : linkableChildBoards(o));
       if (boards.length === 0) setLinkError("There is no board you can link children from.");
       else setLinkBoards(boards);
     } catch {
