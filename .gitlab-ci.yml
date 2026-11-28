@@ -3624,6 +3624,7 @@ script-tests:
     # pre-tool-agent-budget.sh is a Claude Code PreToolUse hook, not a CI gate (macrodream/blueprint#352, #2564).
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-agent-budget.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/resolve-docs-version.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/resolve-docs-version.sh --self-test  # gate-selftest-parity (#2019)
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
@@ -3831,6 +3832,9 @@ frontend-test:
         - backend/boards/tests/fixtures/filter_state_keys.json
         # helpLink.test.tsx reads it: the Help-link version segment must match (#2612).
         - scripts/resolve-docs-version.sh
+        # helpLink.test.tsx also reads the published slugs and the slug pattern
+        # from docs-site/ (docs-versions.mjs, scripts/version-slugs.mjs, #2019).
+        - docs-site/**/*
         # Every other file a test reads from outside frontend/ (#2613).
         # ciFrontendTestPaths.test.ts fails when a new read is not listed here,
         # and reads this file itself, hence the first entry.
