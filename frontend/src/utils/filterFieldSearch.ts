@@ -47,12 +47,24 @@ export interface SearchContext {
   laneFields: readonly LaneFieldLike[];
   cards: readonly Pick<Card, "custom_field_values">[];
   lanes: readonly LaneFilterLane[];
+  /** #2693 — assignee / label / priority options, from the same lists the panel's editors render. Absent: none searched. */
+  builtins?: readonly BuiltinFacetOptions[];
   /** Absent reads as non-admin. */
   isAdmin?: boolean;
   /** `resolveLaneTiers(defs, cap)`; a field with no entry (a built-in) is not hidden. */
   tiers?: ReadonlyMap<number, LaneTier>;
   /** Display text of a stored value (dates, numbers); defaults to the raw text. */
   format?: (scope: FieldScope, field: { id: LaneFieldKey; field_type: string }, raw: string) => string;
+}
+
+/** #2693 — the built-in facets whose values are searchable: assignee, label, priority. */
+export type BuiltinFacet = "assignee" | "label" | "priority";
+
+/** One built-in facet with the options its editor already renders (ids as the filter stores them, as text). */
+export interface BuiltinFacetOptions {
+  facet: BuiltinFacet;
+  name: string;
+  options: readonly { id: string; label: string; count: number }[];
 }
 
 export interface NameHit {
@@ -77,6 +89,8 @@ export interface ValueHit {
   /** Loaded cards (card scope) or lanes (lane scope) holding the value. */
   count: number;
   hiddenOnBand: boolean;
+  /** Set for an assignee / label / priority value; `raw` is then the option id as text and `fieldId` is unused. */
+  builtin?: BuiltinFacet;
   /** The field's choices in definition order, for choice-type fields; lets a merge keep that order. */
   choices?: string[];
 }
@@ -112,6 +126,19 @@ export function parseShorthand(query: string): { field: string; value: string } 
   const field = query.slice(0, at).trim();
   if (!field) return null;
   return { field, value: query.slice(at + 1).trim() };
+}
+
+/** Stable list key for a value hit; built-in hits share no field id, so the facet leads. */
+export const valueHitKey = (h: ValueHit): string => `${h.builtin ?? h.scope}:${h.fieldId}:${h.raw}`;
+
+function builtinHits(b: BuiltinFacetOptions, q: string): ValueHit[] {
+  const hits: ValueHit[] = [];
+  for (const o of b.options) {
+    if (matchRange(o.label, q) === null) continue;
+    hits.push({ kind: "value", scope: "card", fieldId: 0, fieldName: b.name, fieldType: "builtin", raw: o.id, label: o.label, count: o.count, hiddenOnBand: false, builtin: b.facet });
+    if (hits.length >= MAX_VALUES_PER_FIELD) break;
+  }
+  return hits;
 }
 
 interface Candidate {
@@ -206,18 +233,20 @@ export function searchFields(query: string, scope: SearchScope, ctx: SearchConte
   const none: SearchResult = { names: [], values: [], titleQuery: null, shorthand: null };
   if (!q) return none;
   const fields = candidates(ctx, scope);
+  const builtins = scope === "lane" ? [] : ctx.builtins ?? [];
   const short = parseShorthand(q);
   if (short) {
     const named = fields.filter((c) => matchRange(c.name, short.field) !== null);
-    if (named.length > 0) {
+    const namedBuiltins = builtins.filter((b) => matchRange(b.name, short.field) !== null);
+    if (named.length > 0 || namedBuiltins.length > 0) {
       if (!short.value) return { names: named.map((element) => toName(element)), values: [], titleQuery: null, shorthand: short };
-      const values = named.flatMap((c) => valueHits(ctx, c, short.value)).slice(0, MAX_VALUE_HITS);
+      const values = [...namedBuiltins.flatMap((b) => builtinHits(b, short.value)), ...named.flatMap((c) => valueHits(ctx, c, short.value))].slice(0, MAX_VALUE_HITS);
       return { names: [], values, titleQuery: null, shorthand: short };
     }
     // No field called that: fall through and treat the colon as ordinary text.
   }
   const names = fields.filter((c) => matchRange(c.name, q) !== null).map((element) => toName(element));
-  const values = fields.flatMap((c) => valueHits(ctx, c, q)).slice(0, MAX_VALUE_HITS);
+  const values = [...builtins.flatMap((b) => builtinHits(b, q)), ...fields.flatMap((c) => valueHits(ctx, c, q))].slice(0, MAX_VALUE_HITS);
   return { names, values, titleQuery: scope === "lane" ? null : q, shorthand: null };
 }
 
@@ -232,6 +261,18 @@ function toName(c: Candidate): NameHit {
  * rule joined with "and", skipped when an identical rule is already there.
  */
 export function applyValueHit(filters: FilterState, hit: ValueHit): FilterState {
+  if (hit.builtin === "assignee") {
+    const id = Number(hit.raw);
+    return filters.assigneeIds.includes(id) ? filters : { ...filters, assigneeIds: [...filters.assigneeIds, id] };
+  }
+  if (hit.builtin === "label") {
+    const id = Number(hit.raw);
+    return filters.labelIds.includes(id) ? filters : { ...filters, labelIds: [...filters.labelIds, id] };
+  }
+  if (hit.builtin === "priority") {
+    const p = hit.raw as FilterState["priorities"][number];
+    return filters.priorities.includes(p) ? filters : { ...filters, priorities: [...filters.priorities, p] };
+  }
   if (hit.scope === "card") {
     const id = hit.fieldId as number;
     const prev = filters.customFields[id];

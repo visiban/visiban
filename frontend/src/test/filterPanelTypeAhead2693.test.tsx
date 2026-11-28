@@ -12,10 +12,12 @@ const cv = (field_definition: number, value: string) => ({ field_definition, val
 const def = (id: number, name: string, choices: string[]) => ({ id, name, field_type: 'dropdown', choices, position: id, show_on_card: false })
 const lane = (id: number, name: string, choices: string[]) => ({ id, uid: `u${id}`, name, field_type: 'dropdown', choices, position: id, show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'hidden' })
 
+const LAURA = { id: 11, username: 'laura', email: 'laura@example.com', first_name: 'Laura', last_name: 'Bennett', display_name: 'Laura Bennett' }
+
 function board(): BoardFull {
   return {
-    id: 7, uid: 'b7', name: 'B', columns: [], labels: [], members: [], current_user_role: 'admin',
-    cards: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title: `card ${i}`, description: '', assignee: null, labels: [], custom_field_values: [cv(1, ['Expansion', 'Expansion', 'Renewal', 'Expansion Plus', 'Expansion Pro', 'Expansion Max'][i])] })) as never,
+    id: 7, uid: 'b7', name: 'B', columns: [], labels: [{ id: 5, name: 'Backend', color: '#2563eb' }], members: [{ user: LAURA, role: 'member' }], current_user_role: 'admin',
+    cards: Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title: `card ${i}`, description: '', assignee: i === 0 ? LAURA : null, labels: i === 0 ? [{ id: 5, name: 'Backend', color: '#2563eb' }] : [], priority: i === 0 ? 'urgent' : 'low', custom_field_values: [cv(1, ['Expansion', 'Expansion', 'Renewal', 'Expansion Plus', 'Expansion Pro', 'Expansion Max'][i])] })) as never,
     swimlanes: [{ id: 1, name: 'Acme', custom_field_values: [cv(60, 'gold')] }] as never,
     custom_field_definitions: [def(1, 'Deal type', ['Expansion', 'Renewal', 'Expansion Plus', 'Expansion Pro', 'Expansion Max']), def(2, 'Expansion owner', ['Pat'])],
     swimlane_custom_field_definitions: [lane(60, 'Tier', ['gold', 'silver'])],
@@ -125,5 +127,43 @@ describe('Filter panel type-ahead (#2693)', () => {
     await u.click(screen.getByRole('button', { name: /Deal type is Renewal/ }))
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('filter-panel')).toBeInTheDocument()
+  })
+
+  it('searches assignee values and Enter applies one, noted and recorded in Recent', async () => {
+    const u = userEvent.setup()
+    const onChange = await openPanel(u)
+    await u.type(box(), 'laura')
+    expect(within(screen.getByRole('list', { name: 'Matching values' })).getByRole('button', { name: /Assignee is Laura Bennett/ })).toBeInTheDocument()
+    await u.keyboard('{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ assigneeIds: [11] }))
+    expect(screen.getByTestId('filter-added-note')).toHaveTextContent('Assignee: Laura Bennett added. 1 of 6 cards.')
+    expect(loadRecent(7, 3)).toEqual([{ kind: 'assignee', value: '11' }])
+  })
+
+  it('field:value syntax narrows to the assignee field', async () => {
+    const u = userEvent.setup()
+    await openPanel(u)
+    await u.type(box(), 'assignee:lau')
+    expect(within(screen.getByRole('list', { name: 'Matching values' })).getByRole('button', { name: /Assignee is Laura Bennett/ })).toBeInTheDocument()
+  })
+
+  it('searches label values and Enter applies one', async () => {
+    const u = userEvent.setup()
+    const onChange = await openPanel(u)
+    await u.type(box(), 'backe')
+    expect(screen.getByRole('button', { name: /Label is Backend/ })).toBeInTheDocument()
+    await u.keyboard('{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ labelIds: [5] }))
+    expect(screen.getByTestId('filter-added-note')).toHaveTextContent('Label: Backend added. 1 of 6 cards.')
+  })
+
+  it('searches priority values and Enter applies one', async () => {
+    const u = userEvent.setup()
+    const onChange = await openPanel(u)
+    await u.type(box(), 'urgen')
+    expect(screen.getByRole('button', { name: /Priority is Urgent/ })).toBeInTheDocument()
+    await u.keyboard('{Enter}')
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ priorities: ['urgent'] }))
+    expect(screen.getByTestId('filter-added-note')).toHaveTextContent('Priority: Urgent added. 1 of 6 cards.')
   })
 })

@@ -21,7 +21,7 @@ import { FILTER_BAR_SHORTCUT } from "./filterBarToggle";
 import { resolveLaneTiers } from "../../utils/laneBand";
 import { DEFAULT_LANE_DETAILS_CAP } from "../../utils/laneBand";
 import { filterCards } from "../../utils/filterCards";
-import { applyValueHit, matchRange, searchFields, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
+import { applyValueHit, matchRange, searchFields, valueHitKey, type BuiltinFacetOptions, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
 import DimensionFilterEditor from "./DimensionFilterEditor";
@@ -548,11 +548,19 @@ export default function FilterPanel({
     () => resolveLaneTiers(board.swimlane_custom_field_definitions ?? [], board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP),
     [board.swimlane_custom_field_definitions, board.lane_details_cap],
   );
+  // #2693 — the same option lists the Assignee, Label and Priority editors render, so a value is searchable
+  // exactly where it can be picked. Unassigned is a choice of the editor, not a person, so it is left out.
+  const builtins = useMemo<BuiltinFacetOptions[]>(() => [
+    { facet: "assignee", name: "Assignee", options: assigneeUsers.map((u) => ({ id: String(u.id), label: userDisplayName(u), count: counts.assignee.get(String(u.id)) ?? 0 })) },
+    { facet: "label", name: "Label", options: board.labels.map((l) => ({ id: String(l.id), label: l.name, count: counts.label.get(String(l.id)) ?? 0 })) },
+    { facet: "priority", name: "Priority", options: PRIORITY_OPTIONS.map((o) => ({ id: o.value, label: o.label, count: counts.priority.get(o.value) ?? 0 })) },
+  ], [assigneeUsers, board.labels, counts]);
   // Lane fields come from laneFilterFields (admin-only ones already dropped for a non-admin), never the raw definitions.
   const result = useMemo(
     () => searchFields(query, scope, {
       cardFields: customDefs,
       laneFields: laneFields as { id: number | "name" | "contact_email" | "health_status"; name: string; field_type: string; is_admin_only: boolean; position: number; choices?: string[] }[],
+      builtins,
       cards: board.cards,
       lanes: board.swimlanes,
       isAdmin: isBoardAdmin,
@@ -562,7 +570,7 @@ export default function FilterPanel({
         return def ? formatCustomFieldValue(def, raw, userDateFormat) : raw;
       },
     }),
-    [query, scope, customDefs, laneFields, board.cards, board.swimlanes, board.swimlane_custom_field_definitions, isBoardAdmin, tiers, userDateFormat],
+    [query, scope, builtins, customDefs, laneFields, board.cards, board.swimlanes, board.swimlane_custom_field_definitions, isBoardAdmin, tiers, userDateFormat],
   );
   // The built-in and card-field rows narrow by name exactly as before; lane fields come from the search.
   const showNames = !result.shorthand || result.shorthand.value === "";
@@ -738,7 +746,7 @@ export default function FilterPanel({
     ? [
       ...visibleRows.map((r) => `row:${r.id}`),
       ...laneNameHits.map((h) => `lane:${h.fieldId}`),
-      ...(showValues ? valueHits.map((h) => `val:${h.scope}:${h.fieldId}:${h.raw}`) : []),
+      ...(showValues ? valueHits.map((h) => `val:${valueHitKey(h)}`) : []),
       ...(showValues && result.titleQuery ? ["title"] : []),
     ]
     : [
@@ -1113,12 +1121,12 @@ export default function FilterPanel({
           <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Values matching &ldquo;{result.shorthand ? result.shorthand.value : query.trim()}&rdquo;</h3>
           <ul aria-label="Matching values" className="space-y-0.5">
             {valueHits.map((h) => (
-              <li key={`${h.scope}:${h.fieldId}:${h.raw}`}>
+              <li key={valueHitKey(h)}>
                 <button
                   type="button"
                   id={h === valueHits[0] ? `${id}-first-value` : undefined}
                   onClick={() => addValue(h)}
-                  {...roving(`val:${h.scope}:${h.fieldId}:${h.raw}`)}
+                  {...roving(`val:${valueHitKey(h)}`)}
                   className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
