@@ -952,7 +952,11 @@ class SwimlaneTeamMember(models.Model):
     its cards (Add child) are pre-assigned to its first eligible member, who is
     notified (``services.cards.create_card``). Limited to the board's listed,
     active, non-viewer members when written (the serializer, re-checked under
-    the board lock in ``boards.services.swimlane_team.set_team``). Removing a
+    the board lock in ``boards.services.swimlane_team.set_team``). The JSON
+    import (#2761) is the exception: it matches usernames against the
+    visible-user pool only, so it can write rows for people not (yet) on the
+    new board; those stay inert until a reader's filter
+    (``swimlane_team.listed_team_ids``) passes them. Removing a
     member from the board deletes their rows on that board's lanes
     (``BoardViewSet.remove_member``). A row is not rewritten when its person is
     demoted to viewer or loses access another way, so every reader filters on
