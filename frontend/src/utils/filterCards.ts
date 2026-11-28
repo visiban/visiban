@@ -10,6 +10,7 @@ import { isNumberFilterActive, matchesNumberFilter } from "./numberFilter";
 import { matchesParentFilter, matchesParentLaneFilter } from "./parentFilter";
 import { activeDueDate } from "./plannedFields";
 import { matchesPlannedFilter } from "./plannedFilter";
+import { matchesEntryFilter } from "./entryFilter";
 import { isDimensionFilterActive, matchesDimensionFilter, type DimensionFilterContext } from "./dimensionFilter";
 
 /**
@@ -39,7 +40,8 @@ export function hasActiveClientFilters(filters: FilterState): boolean {
     (filters.trackStates?.length ?? 0) > 0 ||
     filters.parentFilter !== undefined ||
     filters.parentLaneFilter !== undefined ||
-    filters.plannedFilter !== undefined
+    filters.plannedFilter !== undefined ||
+    filters.entryFilter !== undefined
   );
 }
 
@@ -157,7 +159,10 @@ export function filterCards(
   // #2653 — the board's staleness threshold and "now" for a dimension's Stale
   // filter; with stageContext it resolves the Resolution and Unassigned filters
   // too. Omitted means an active dimension key matches nothing.
-  dimensionClock?: { stalenessThresholdDays: number; now: number }
+  dimensionClock?: { stalenessThresholdDays: number; now: number },
+  // #2656 — unmet entry-requirement counts per card id (BoardView computes them
+  // once per board revision). Omitted means an active Entry filter matches nothing.
+  entryUnmetByCard?: ReadonlyMap<number, number>,
 ): number[] {
   const todayStr = todayOverride ?? getTodayStr();
   const nextWeekStr = getNextWeekStr(todayStr);
@@ -200,6 +205,8 @@ export function filterCards(
       if (filters.blockedOnly && !isCardBlocked(card)) return false;
       // #2550 — the Planned filter, on the card's own planned state.
       if (!matchesPlannedFilter(card, filters.plannedFilter)) return false;
+      // #2656 — the Entry requirements facet.
+      if (!matchesEntryFilter(card, filters.entryFilter, entryUnmetByCard)) return false;
 
       if (filters.dueDate !== null) {
         if (filters.dueDate === "none" && card.due_date !== null) return false;

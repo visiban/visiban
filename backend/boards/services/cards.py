@@ -273,7 +273,7 @@ def record_overrides(outcome, *, card, actor, trigger, movement=None, column=Non
     assigned_by_id = (
         card.assigned_by_id if outcome.actor_basis == CardOverride.ActorBasis.ASSIGNEE else None
     )
-    CardOverride.objects.bulk_create([
+    rows = CardOverride.objects.bulk_create([
         CardOverride(
             card=card, board_id=card.board_id, card_uid=card.uid, card_title=card.title,
             column=column, column_name=column.name, column_uid=column.uid,
@@ -284,6 +284,11 @@ def record_overrides(outcome, *, card, actor, trigger, movement=None, column=Non
         )
         for kind in outcome.forced
     ])
+    for row in rows:
+        if row.kind == CardOverride.Kind.ENTRY_REQUIREMENTS:
+            # The card face's "Overridden · N unmet" (#2656): park the row just
+            # written so a render of this instance needs no override query.
+            card._entry_override_at, card._entry_override_reason = row.created_at, row.reason
     CardActivity.objects.create(
         card=card, event_type=CardActivity.EventType.OVERRIDE_USED,
         from_value=outcome.actor_basis, to_value=",".join(outcome.forced),
@@ -1139,6 +1144,9 @@ def create_card(
             notify_assignee and _assigned_notification_recipient(card, actor, board)
         )
         movement.save()
+        # A card created in this request has no earlier override (#2656);
+        # record_overrides parks the one it writes, if any.
+        card._entry_override_at, card._entry_override_reason = None, ""
         override = record_overrides(
             outcome, card=card, actor=actor, trigger=CardOverride.Trigger.CREATE,
             movement=movement, column=column,

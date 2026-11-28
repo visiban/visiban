@@ -249,7 +249,7 @@ Modals, focus containment, dropdown primitives and the shared toast region.
 
 - **Modals and dialogs** — Read before adding or editing any modal, dialog, drawer or inline confirm: modal spec, focus handoff when a control unmounts itself, confirm dialogs and dialog footers. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Toasts (#2060, #1438)** — One shared toast region (`ToastProvider`); placement, timing, stacking and announcement. → `frontend/ui-conventions/overlays-and-menus.md`
-- **Move-blocked toast (MoveBlockedToast)** — Card move refusals use `MoveBlockedToast`, a persistent assertive `blocked` toast. → `frontend/ui-conventions/overlays-and-menus.md`
+- **Move-blocked toast (MoveBlockedToast)** — Card move refusals use `MoveBlockedToast`, a persistent assertive `blocked` toast. Only it may carry two actions ("Fill in and move" first, #2571). → `frontend/ui-conventions/overlays-and-menus.md`
 - **Post-import notice (ImportSkippedToast)** — The post-import summary is an informational `info` toast, never amber. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Common dropdown primitives** — Use the shared dropdown primitives in `components/Common/`; never re-implement them inline. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Admin offboarding modal** — Destructive admin actions with preconditions use a dedicated modal, not `ConfirmDialog`. → `frontend/ui-conventions/overlays-and-menus.md`
@@ -285,7 +285,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Color swatch pickers** — Any row of color swatches uses the shared `ColorSwatchPicker`; never hand-roll swatch buttons. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board Settings tab bar (#1140)** — Board Settings field-list rows: type labels never wrap; tab bar and row layout. → `frontend/ui-conventions/controls-and-settings.md`
-- **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. → `frontend/ui-conventions/controls-and-settings.md`
+- **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. On the board (#2656), a Block or Hard entry verdict suppresses the policy pill and its confirm. → `frontend/ui-conventions/controls-and-settings.md`
 - **Withheld row actions and refusal reasons (#1785)** — A row action withheld for a policy reason keeps the reason visible on the row. → `frontend/ui-conventions/controls-and-settings.md`
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`

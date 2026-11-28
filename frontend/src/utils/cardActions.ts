@@ -16,6 +16,7 @@ import { PRIORITY_COLORS } from "../constants/colors";
 import { demoReason, DEMO_CARD_FOOTER_NOTE } from "../constants/demoCopy";
 import { blockedElapsedMs, formatBlockedDuration, isManuallyBlocked } from "./blockedState";
 import { failureReason } from "./moveFailure";
+import { entryRefusal } from "../components/Board/moveBlockedMessages";
 import { isAssignableMember } from "./assignableMembers";
 import { stageSubColumns } from "./stages";
 
@@ -418,6 +419,8 @@ export interface CardActionResult<T> {
   failed: number;
   /** `{failed} of {total} cards could not be {verb} — {reason}.`, or null on full success. */
   failureMessage: string | null;
+  /** Bulk move only (#2571): the cards an entry-requirements column refused. Counted in `failed`. */
+  held?: Card[];
 }
 
 function summarize<T>(done: T[], total: number, verb: string, reasons: Set<string>): CardActionResult<T> {
@@ -449,20 +452,41 @@ export async function moveCardsToColumn(boardId: number, cards: Card[], column: 
   if (ctx?.movesPaused) return summarize<Card>([], cards.length, "moved", new Set([MOVES_PAUSED_REASON.toLowerCase()]));
   const { sendable, clause } = partitionRefused(cards, "move", ctx);
   const done: Card[] = [];
+  const held: Card[] = [];
   const reasons = new Set<string>(clause ? [clause] : []);
   for (const card of sendable) {
     try {
       // `gates_passed` only for a chosen sub-column; omitted is the server default (#1102).
+      // Never `force`: a bulk move does not override, whoever runs it (#2571).
       const result = await moveCard(boardId, card.id, {
         column_id: column.id, swimlane_id: card.swimlane, position: 9999,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
       });
       done.push(result.card);
     } catch (err) {
-      reasons.add(failureReason(err, REFUSAL_CLAUSE.move));
+      // Held, not failed: an entry refusal is the card's own state, and one
+      // summary names them all instead of a toast per card (#2571). A
+      // self-assigned card is held like any other: the bulk path has no override.
+      if (entryRefusal(err)) held.push(card);
+      else reasons.add(failureReason(err, REFUSAL_CLAUSE.move));
     }
   }
-  return summarize(done, cards.length, "moved", reasons);
+  if (held.length === 0) return summarize(done, cards.length, "moved", reasons);
+  return { ...heldSummary(done, held, cards.length, column.name, reasons), held };
+}
+
+/**
+ * "3 moved, 2 held at Proposal: entry requirements not met." (#2571), then the
+ * usual failure sentence for any card refused for another reason.
+ */
+export function heldSummary<T>(done: T[], held: Card[], total: number, columnName: string, reasons: Set<string>): CardActionResult<T> {
+  const failed = total - done.length;
+  const other = failed - held.length;
+  const lead = `${done.length} moved, ${held.length} held at ${columnName}: entry requirements not met.`;
+  const tail = other > 0
+    ? ` ${other} of ${total} ${plural(total)} could not be moved — ${reasons.size === 1 ? [...reasons][0] : "for more than one reason"}.`
+    : "";
+  return { done, failed, failureMessage: lead + tail };
 }
 
 async function settleEach<T>(

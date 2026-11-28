@@ -2388,6 +2388,34 @@ describe('BoardView', () => {
       expect(screen.getByText(/Over column 'Review', swimlane 'Customer A'\. /)).toBeInTheDocument()
     })
 
+    it('a predicted Block entry refusal suppresses the policy pill text and the confirm modal (#2656, #1101)', async () => {
+      const amount = { id: 1, uid: 'amt', name: 'Amount', field_type: 'number', field_set: null }
+      const base = policyBoard('confirm')
+      const board = makeBoard({
+        columns: [
+          base.columns[0],
+          {
+            ...base.columns[1], entry_enforcement: 'block',
+            entry_requirements: [{ uid: 'r1', field_uid: 'amt', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 }],
+          } as never,
+        ],
+        cards: base.cards,
+        custom_field_definitions: [amount] as never,
+        custom_field_sets: [] as never,
+      })
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      mockBoardContextValue = defaultContext({ board, moveCard })
+      render(<BoardView {...defaultProps()} />)
+      // The live region reads the entry verdict and never the policy's criteria.
+      hover(1, 'cell:11:20')
+      expect(screen.queryByText(/Entry criteria for/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Over column 'Review', swimlane 'Customer A'\. /)).toBeInTheDocument()
+      // The drop goes straight to the server (which refuses it); no checklist dialog opens first.
+      await drop(1, 'cell:11:20')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
+    })
+
     it('a drop on a sub-column sends gates_passed; leaving a stage with gates open warns, never blocks (#2278)', async () => {
       const moveCard = vi.fn().mockResolvedValue({ ok: true })
       const subs = [{ id: 1, uid: 's1', position: 0, name: 'Doing' }, { id: 2, uid: 's2', position: 1, name: 'Ready' }]

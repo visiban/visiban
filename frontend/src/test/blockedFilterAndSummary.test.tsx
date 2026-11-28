@@ -153,6 +153,10 @@ describe('Blocked only filter (#1149)', () => {
     expect(result.current.hydrateFilter(saved({ blockedOnly: true })).blockedOnly).toBe(true)
     expect(result.current.hydrateFilter(saved({})).blockedOnly).toBe(false)
     expect(result.current.hydrateFilter(saved({ blockedOnly: 'yes' })).blockedOnly).toBe(false)
+    // #2656 — the Entry requirements facet round-trips; an unknown value is dropped (Any).
+    expect(result.current.hydrateFilter(saved({ entryFilter: 'unmet' })).entryFilter).toBe('unmet')
+    expect(result.current.hydrateFilter(saved({ entryFilter: 'overridden' })).entryFilter).toBe('overridden')
+    expect(result.current.hydrateFilter(saved({ entryFilter: 'bogus' }))).not.toHaveProperty('entryFilter')
   })
 })
 

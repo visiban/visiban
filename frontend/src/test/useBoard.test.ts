@@ -3800,7 +3800,7 @@ describe('useBoard entry requirements (#1923)', () => {
     expect(result.current.pendingMoveCardId).toBe(100)
   })
 
-  it('a Hard refusal offers no retry', async () => {
+  it('a Hard refusal keeps the move for "Fill in and move", never for force (#2571)', async () => {
     mockGetBoardFull.mockResolvedValue(makeBoard())
     mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
       code: 'entry_requirements_unmet', detail: 'x', column_name: 'To Do', mode: 'hard', unmet, also: [],
@@ -3809,7 +3809,68 @@ describe('useBoard entry requirements (#1923)', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
     await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
     expect(result.current.moveError).toMatchObject({ code: 'entry_requirements_unmet', mode: 'hard', also: [] })
-    expect(result.current.pendingMoveCardId).toBeUndefined()
+    expect(result.current.pendingMoveCardId).toBe(100)
+  })
+
+  const blockRefusal = () => ({ response: { status: 409, data: {
+    code: 'entry_requirements_unmet', detail: 'x', column_name: 'To Do', mode: 'block', unmet, also: [],
+  } } })
+
+  it('retryMoveCard sends the refused move again without force and clears the refusal (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    const card = makeBoard().cards.find((c: { id: number }) => c.id === 100)
+    mockMoveCard.mockResolvedValueOnce({ card: { ...card, column: 10, version: 99 } })
+    let outcome: unknown
+    await act(async () => { outcome = await result.current.retryMoveCard!() })
+    expect(outcome).toEqual({ ok: true })
+    expect(mockMoveCard).toHaveBeenLastCalledWith(expect.anything(), 100, expect.objectContaining({ column_id: 10 }), false)
+    expect(result.current.moveError).toBeNull()
+  })
+
+  it('retryMoveCard keeps a second entry refusal for the dialog (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    const first = result.current.moveError
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    let outcome: { ok: boolean; surfaced?: boolean } | undefined
+    await act(async () => { outcome = await result.current.retryMoveCard!() as typeof outcome })
+    expect(outcome).toMatchObject({ ok: false })
+    expect(outcome?.surfaced).toBeUndefined()
+    expect(result.current.moveError).toBe(first)
+  })
+
+  it('retryMoveCard raises a WIP refusal as its own toast and keeps it forceable (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+      code: 'wip_limit_exceeded', detail: 'x', column_name: 'To Do', current_count: 2, wip_limit: 2,
+    } } })
+    let outcome: { ok: boolean; surfaced?: boolean } | undefined
+    await act(async () => { outcome = await result.current.retryMoveCard!() as typeof outcome })
+    expect(outcome).toMatchObject({ ok: false, surfaced: true })
+    expect(result.current.moveError).toMatchObject({ code: 'wip_limit_exceeded' })
+    expect(result.current.pendingMoveCardId).toBe(100)
+  })
+
+  it('retryMoveCard without a refused move reports a failure and sends nothing (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    mockMoveCard.mockClear()
+    let outcome: { ok: boolean } | undefined
+    await act(async () => { outcome = await result.current.retryMoveCard!() })
+    expect(outcome?.ok).toBe(false)
+    expect(mockMoveCard).not.toHaveBeenCalled()
   })
 
   it('a hard WIP refusal carries the entry requirement the server put in also', async () => {

@@ -3,7 +3,7 @@
 #
 #   /          the newest GA release (docs-versions.mjs: its first GA entry)
 #   /vX.Y/     that release, at a stable address; mike's minor aliases, so no
-#              rule is needed for /v1.2/ and /v1.1/
+#              rule is needed for /v1.2/, /v1.1/ and /v1.0/
 #   /next/     unreleased docs from main: a real build, never redirected
 #
 # Splat rules keep the rest of the path, so a deep link lands on the same page
@@ -34,15 +34,13 @@
 /v1.1.0-rc.2/*       /v1.1/:splat    301
 /v1.1.0-rc.1/*       /v1.1/:splat    301
 
-# 1.0 line: redirected, not backfilled (#2019 decision). It goes to the
-# current release's page at the same path; 302 because that target moves.
-/v1.0/*              /:splat         302
-/v1.0.0/*            /:splat         302
-/v1.0.0-rc.11/*      /:splat         302
-/v1.0.0-rc.10/*      /:splat         302
-/v1.0.0-rc.9/*       /:splat         302
-/v1.0.0-rc.8/*       /:splat         302
-/v1.0.0-rc.6/*       /:splat         302
-/v1.0.0-rc.5/*       /:splat         302
-/v1.0.0-rc.4/*       /:splat         302
-/v1.0.0-rc.3/*       /:splat         302
+# 1.0 line -> /v1.0/
+/v1.0.0/*            /v1.0/:splat    301
+/v1.0.0-rc.11/*      /v1.0/:splat    301
+/v1.0.0-rc.10/*      /v1.0/:splat    301
+/v1.0.0-rc.9/*       /v1.0/:splat    301
+/v1.0.0-rc.8/*       /v1.0/:splat    301
+/v1.0.0-rc.6/*       /v1.0/:splat    301
+/v1.0.0-rc.5/*       /v1.0/:splat    301
+/v1.0.0-rc.4/*       /v1.0/:splat    301
+/v1.0.0-rc.3/*       /v1.0/:splat    301

@@ -6,6 +6,8 @@ import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchor
 import { isCardBlocked } from "../../utils/blockedState";
 import { parentFilterAvailable, parentFilterLabel, parentFilterOptions, parentLaneFilterLabel, parentLaneFilterOptions, type ParentFilter } from "../../utils/parentFilter";
 import { plannedFilterAvailable, plannedFilterLabel, type PlannedFilter } from "../../utils/plannedFilter";
+import { entryFilterLabel, type EntryFilter } from "../../utils/entryFilter";
+import { boardHasEntryRequirements, cardEntryUnmetCount } from "../../utils/entryRequirements";
 import { choiceColor, explicitChoiceColor, formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, summarizeLaneFilter } from "../../utils/laneFilter";
@@ -153,7 +155,7 @@ const chipText = (row: Row): string => (row.parts && row.parts.length > 2 ? `${r
 /** The phone Filter panel's leading rows (#2370 fix A10). */
 const PHONE_ROW_ORDER: readonly RowId[] = ["assignee", "parent", "parentLane", "planned", "dueDate"];
 
-type RowId = "search" | "assignee" | "label" | "priority" | "dueDate" | "planned" | "blocked" | "parent" | "parentLane" | "subColumn" | "trackState" | "lanes" | `cf:${number}`;
+type RowId = "search" | "assignee" | "label" | "priority" | "dueDate" | "planned" | "blocked" | "entry" | "parent" | "parentLane" | "subColumn" | "trackState" | "lanes" | `cf:${number}`;
 interface Row {
   id: RowId;
   label: string;
@@ -447,6 +449,11 @@ export default function FilterPanel({
     rows.push({ id: "planned", label: "Planned", value, ariaLabel: `Planned filter: ${value ?? "Any"}` });
   }
   rows.push({ id: "blocked", label: "Blocked", value: filters.blockedOnly ? "Blocked only" : null });
+  // #2656 — the Entry requirements row, offered only when some column has a mode set (or while it is active).
+  if (boardHasEntryRequirements(board.columns) || filters.entryFilter !== undefined) {
+    const value = entryFilterLabel(filters.entryFilter);
+    rows.push({ id: "entry", label: "Entry requirements", value, ariaLabel: `Entry requirements filter: ${value ?? "Any"}` });
+  }
   // #2209 — the Parent row, on a child-tier board with linked cards (or while the filter is active).
   if (parentFilterAvailable(board, filters.parentFilter)) {
     rows.push({ id: "parent", label: "Parent", value: parentFilterLabel(filters.parentFilter, board.cards) });
@@ -858,6 +865,31 @@ export default function FilterPanel({
             ))}
           </div>
         );
+      case "entry": {
+        // Counts follow the blockedCount pattern: live cards on the whole board.
+        const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
+        let unmetCount = 0;
+        let overriddenCount = 0;
+        for (const c of board.cards) {
+          if (c.archived_at || cardEntryUnmetCount(c, board.columns, board.swimlanes, ctx) === 0) continue;
+          unmetCount += 1;
+          if (c.entry_override_at) overriddenCount += 1;
+        }
+        const setEntry = (v: EntryFilter | undefined) => {
+          const { entryFilter: _dropped, ...rest } = filters;
+          onChange(v === undefined ? rest : { ...rest, entryFilter: v });
+        };
+        return (
+          <div role="radiogroup" aria-label="Entry requirements">
+            {([[undefined, "Any"], ["unmet", `Unmet entry requirements (${unmetCount})`], ["overridden", `Overridden (${overriddenCount})`]] as const).map(([v, label]) => (
+              <label key={v ?? "any"} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
+                <input type="radio" name={`${id}-entry`} checked={filters.entryFilter === v} onChange={() => setEntry(v)} className="accent-primary" />
+                {label}
+              </label>
+            ))}
+          </div>
+        );
+      }
       case "planned": {
         const setPlanned = (v: PlannedFilter | undefined) => {
           const { plannedFilter: _dropped, ...rest } = filters;

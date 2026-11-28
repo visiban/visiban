@@ -99,7 +99,7 @@ t('public/_redirects never redirects /next/ (negative control: the spike rule)',
   assert.ok(rules('/next/*   /:splat   302\n').some(([from]) => from.startsWith('/next')))
 })
 
-t('every mike version directory redirects to its minor, or to the root for 1.0', () => {
+t('every mike version directory redirects to its minor', () => {
   const mike = ['v1.2.0', 'v1.2.0-rc.1', 'v1.2.0-beta.3', 'v1.2.0-beta.2', 'v1.2.0-beta.1', 'v1.2.0-alpha.4', 'v1.2.0-alpha.3', 'v1.2.0-alpha.2', 'v1.2.0-alpha.1',
     'v1.1.0', 'v1.1.0-rc.3', 'v1.1.0-rc.2', 'v1.1.0-rc.1',
     'v1.0.0', 'v1.0.0-rc.11', 'v1.0.0-rc.10', 'v1.0.0-rc.9', 'v1.0.0-rc.8', 'v1.0.0-rc.6', 'v1.0.0-rc.5', 'v1.0.0-rc.4', 'v1.0.0-rc.3']
@@ -109,7 +109,8 @@ t('every mike version directory redirects to its minor, or to the root for 1.0',
     const rule = rules(redirects).find(([from]) => from === `/${dir}/*`)
     assert.ok(rule, `no rule for /${dir}/`)
     const minor = /^v\d+\.\d+/.exec(dir)[0]
-    assert.equal(rule[1], slugs.has(minor) ? `/${minor}/:splat` : '/:splat', dir)
+    assert.equal(rule[1], `/${minor}/:splat`, dir)
+    assert.ok(slugs.has(minor), `${minor} is not an archived version`)
   }
 })
 
@@ -298,6 +299,7 @@ t('astro build gets no *_TOKEN variable', () => {
 const menuVersions = [
   { slug: 'v1.2', label: 'v1.2' },
   { slug: 'v1.1', label: 'v1.1' },
+  { slug: 'v1.0', label: 'v1.0' },
 ]
 const menuLatest = { slug: 'v1.2', label: 'v1.2' }
 const hrefs = (menu) => menu.map(({ href }) => href)
@@ -307,17 +309,17 @@ t('version menu: /next/ is first, then the latest release, then each version', (
   const menu = versionMenu('/administration/sso/', 'ga', menuVersions, menuLatest)
   assert.deepEqual(
     menu.map(({ label }) => label),
-    [NEXT_LABEL, 'v1.2 (latest)', 'v1.2', 'v1.1'],
+    [NEXT_LABEL, 'v1.2 (latest)', 'v1.2', 'v1.1', 'v1.0'],
   )
-  assert.deepEqual(hrefs(menu), ['/next/administration/sso/', '/administration/sso/', '/v1.2/administration/sso/', '/v1.1/administration/sso/'])
+  assert.deepEqual(hrefs(menu), ['/next/administration/sso/', '/administration/sso/', '/v1.2/administration/sso/', '/v1.1/administration/sso/', '/v1.0/administration/sso/'])
   assert.deepEqual(picked(menu), ['latest'])
 })
 
 t('version menu: every entry keeps the page path, from any version', () => {
-  const want = ['/next/a/b/', '/a/b/', '/v1.2/a/b/', '/v1.1/a/b/']
+  const want = ['/next/a/b/', '/a/b/', '/v1.2/a/b/', '/v1.1/a/b/', '/v1.0/a/b/']
   assert.deepEqual(hrefs(versionMenu('/next/a/b/', 'next', menuVersions, menuLatest)), want)
   assert.deepEqual(hrefs(versionMenu('/v1.1/a/b/', 'ga', menuVersions, menuLatest)), want)
-  assert.deepEqual(hrefs(versionMenu('/', 'ga', menuVersions, menuLatest)), ['/next/', '/', '/v1.2/', '/v1.1/'])
+  assert.deepEqual(hrefs(versionMenu('/', 'ga', menuVersions, menuLatest)), ['/next/', '/', '/v1.2/', '/v1.1/', '/v1.0/'])
 })
 
 t('version menu: exactly one entry is selected, the page\'s own', () => {
@@ -328,16 +330,16 @@ t('version menu: exactly one entry is selected, the page\'s own', () => {
 })
 
 t('version menu: a path that only looks like a version is a root page (negative control)', () => {
-  // v1.0 is redirected, not a built version, and "nextgen" is not "next".
-  assert.equal(pagePath('/v1.0/a/', menuVersions), 'v1.0/a/')
+  // v1.3 is not a built version, and "nextgen" is not "next".
+  assert.equal(pagePath('/v1.3/a/', menuVersions), 'v1.3/a/')
   assert.equal(pagePath('/nextgen/a/', menuVersions), 'nextgen/a/')
-  assert.equal(currentEntry('/v1.0/a/', 'ga', menuVersions), 'latest')
+  assert.equal(currentEntry('/v1.3/a/', 'ga', menuVersions), 'latest')
 })
 
 t('version menu: a version without the page links its home page', () => {
   // The page was added after v1.1 shipped: only v1.1 falls back.
   const has = (source) => source !== 'v1.1'
-  assert.deepEqual(hrefs(versionMenu('/next/new/', 'next', menuVersions, menuLatest, has)), ['/next/new/', '/new/', '/v1.2/new/', '/v1.1/'])
+  assert.deepEqual(hrefs(versionMenu('/next/new/', 'next', menuVersions, menuLatest, has)), ['/next/new/', '/new/', '/v1.2/new/', '/v1.1/', '/v1.0/new/'])
 })
 
 t('version menu: page sources map a path to .md, .mdx or index files', () => {

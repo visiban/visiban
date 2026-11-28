@@ -13,7 +13,7 @@ docs.visiban.com is built with [Astro](https://astro.build) and [Starlight](http
 
 Every page has one version dropdown, next to the theme select: **next (development)**, **vX.Y (latest)**, then each version in `docs-site/docs-versions.mjs`. Each entry opens the same page in that version, or the version's home page when it has no such page. `/next/` is a separate build, so `starlight-versions`' own dropdown cannot list it; `docs-site/src/components/VersionSelect.astro` replaces it, from `docs-site/scripts/version-menu.mjs`. Every `/next/` page also carries a banner saying it documents unreleased changes, with a link to the latest release. The build logs a `starlight-versions` warning that a `<ThemeSelect>` override is already defined; that is this dropdown, and is expected.
 
-Every other URL mike published (all 22 full-version directories, such as `/v1.2.0/` and `/v1.1.0-rc.2/`, plus the 1.0 line) redirects to the matching version in `docs-site/public/_redirects`, keeping the rest of the path. `v1.0` was redirected rather than backfilled.
+Every other URL mike published (all 22 full-version directories, such as `/v1.2.0/` and `/v1.1.0-rc.2/`, `/v1.0.0/` and the `v1.0.0-rc.N` directories) redirects to the matching version in `docs-site/public/_redirects`, keeping the rest of the path. `v1.0` is backfilled like `v1.1` and `v1.2` (#2758, reversing #2019's redirect-only call), from `882909db`, the commit mike last deployed into `/v1.0.0/`.
 
 **Where to write:**
 

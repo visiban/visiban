@@ -9,7 +9,9 @@ import { getChildBoardOptions, linkCardParent, moveCard, unlinkCardChild } from 
 import { useToast } from "../../contexts/useToast";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import type { BoardFull, CardChildRow, CardChildrenColumn } from "../../types";
+import type { BoardFull, CardChildRow, CardChildrenColumn, CardChildrenRollup } from "../../types";
+import ChildBoardPreview from "./ChildBoardPreview";
+import { previewAnnouncement, useChildBoardPreviews } from "./childBoardPreviewState";
 import { formatBlockedDuration } from "../../utils/blockedState";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
@@ -69,6 +71,11 @@ interface Props {
   remoteSignal?: number;
   /** The newest move among the children (`children_rollup.last_moved_at`, #2210): "Work moved 1d ago". */
   lastMovedAt?: string | null;
+  /**
+   * This card's `children_rollup` (#2210): the child board group header's "This card" line (#2736), read with
+   * no request of its own and kept live by `card.children_changed`. Absent: the header counts the tab's own read.
+   */
+  rollup?: CardChildrenRollup | null;
   /** A child to focus once the read lands: the child's "Back to <parent>" link returns here (#2209). */
   focusChildId?: number | null;
   userTimezone?: string;
@@ -94,7 +101,7 @@ const ARCHIVED_PARENT_REASON = "This card is archived. Restore it before adding 
  * `CardMovement` history and broadcasts apply unchanged. The parent board's role never authorizes a write on
  * the child board: Move needs member on the child board, Add child and Link existing member on both.
  */
-export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTitle, cardColumnName, state, onExitToTabs, lastMovedAt = null, focusChildId = null, userTimezone = "", userDateFormat = "MM/DD/YYYY", cardArchived = false, laterColumns, currentUserId = null, lane = null }: Props) {
+export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTitle, cardColumnName, state, onExitToTabs, lastMovedAt = null, rollup = null, focusChildId = null, userTimezone = "", userDateFormat = "MM/DD/YYYY", cardArchived = false, laterColumns, currentUserId = null, lane = null }: Props) {
   const { notify, dismiss } = useToast();
   // Minute ticker (#2210 footer uses the same one) so "Work moved Xd ago" never goes stale
   // while the tab stays open.
@@ -148,6 +155,11 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   // "Try again" goes with the error (at once, or when the re-read answers): the tab takes focus first (#2575).
   const retryRead = () => { focusSurvivor(rootRef.current); reload(); };
   const tgt = wide ? "" : "min-h-11";
+  // #2736: the "Preview board" wells, keyed by child board, lifted here so a row click (#2737) or Expand all
+  // (#2738) can open them too.
+  const previews = useChildBoardPreviews(() => reload());
+  const previewId = useId();
+  const previewToggleRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
     const el = rootRef.current;
@@ -547,6 +559,65 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           </div>
           <p className="text-xs text-fg-muted">A filtered view of {boardName}. Columns, limits and history are {boardName}&apos;s own.</p>
         </div>
+
+        {childBoard && (() => {
+          // The group header (#2736): this card's children on the board, from the rollup; no request.
+          const r = rollup?.visible ? rollup : null;
+          const groupDone = r ? r.done : counts.done;
+          const groupTotal = r ? r.total : total;
+          const groupBlocked = r ? r.blocked : counts.blocked;
+          const moved = r ? r.last_moved_at : lastMovedAt;
+          const summary = [
+            `${groupDone} of ${groupTotal} done`,
+            ...(groupBlocked > 0 ? [`${groupBlocked} blocked`] : []),
+            ...(moved && !Number.isNaN(new Date(moved).getTime()) ? [`moved ${shortAge(moved, clock)}`] : []),
+          ].join(" · ");
+          const expanded = previews.isExpanded(childBoard.id);
+          return (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2 flex-wrap" data-testid="child-board-group-header">
+                <span className="inline-flex items-center rounded border border-accent-violet/50 px-1.5 py-0.5 text-xs font-semibold text-accent-violet">This card</span>
+                <span className="text-sm text-fg-secondary">{summary}</span>
+                <span className="flex-1" />
+                <button
+                  ref={previewToggleRef}
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={previewId}
+                  onClick={() => previews.toggle(childBoard.id, previewToggleRef.current)}
+                  className={`${tgt} inline-flex items-center gap-1 px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                >
+                  {expanded ? "Hide preview" : "Preview board"}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={expanded ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} /></svg>
+                </button>
+              </div>
+              {/* aria-busy alone is silent. This region mounts with the tab, empty, so its later text is spoken. */}
+              <p id={`${previewId}-live`} role="status" className="sr-only" data-testid="preview-live">
+                {previewAnnouncement(expanded, previews.entry(childBoard.id), userTimezone)}
+              </p>
+              <div id={previewId} hidden={!expanded}>
+                {expanded && (
+                  <ChildBoardPreview
+                    id={`${previewId}-well`}
+                    boardId={childBoard.id}
+                    boardName={boardName}
+                    entry={previews.entry(childBoard.id)}
+                    childIds={new Set(children.map((c) => c.id))}
+                    tgt={tgt}
+                    inRouter={inRouter}
+                    userTimezone={userTimezone}
+                    now={clock}
+                    onRefresh={() => previews.refresh(childBoard.id)}
+                    onClose={() => {
+                      const opener = previews.close(childBoard.id);
+                      (opener?.isConnected ? opener : previewToggleRef.current)?.focus();
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {!wide && (
           <div role="group" aria-label={`Columns on ${boardName}`} className="flex gap-1 overflow-x-auto" onKeyDown={onColumnButtonsKeyDown}>

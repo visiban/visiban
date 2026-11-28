@@ -54,6 +54,8 @@ interface Props {
   staleness_threshold_days?: number;
   stale_warning_pct?: number;
   customFieldDefinitions?: CustomFieldDefinition[];
+  /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
+  entryUnmetByCard?: ReadonlyMap<number, number>;
   /** Editing surfaces (#2277): the same gates and modals as the grid, so phones lose no controls. */
   isAdmin?: boolean;
   /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers` (a board with no tiers set grows it to fit, #2658). */
@@ -182,7 +184,7 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, stale_warning_pct, customFieldDefinitions,
+  staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
   onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
@@ -724,6 +726,7 @@ export default function PhoneBoard({
                         trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
                         trackStatesSpelledOut
                         gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
+                        entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
                       />
                     ))}
                   </div>

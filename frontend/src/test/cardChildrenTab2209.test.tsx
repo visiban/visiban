@@ -137,7 +137,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
   it("draws the summary and the child board's columns, counts, limits and links", () => {
     renderTab(state({ data: read(kids) }))
     expect(screen.getByText('1 of 3 done')).toBeInTheDocument()
-    expect(screen.getByText(/1 blocked/)).toBeInTheDocument()
+    expect(screen.getByText(/1 blocked/, { selector: '.text-danger' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '1 done, 0 doing, 1 blocked, 1 to do' })).toBeInTheDocument()
     expect(screen.getByText('2 of 9 on Delivery')).toBeInTheDocument()
     expect(screen.getByText('0 of 5 on Delivery · limit 5, at limit')).toBeInTheDocument()

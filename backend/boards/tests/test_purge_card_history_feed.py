@@ -915,6 +915,8 @@ class EveryPayloadFieldIsClassifiedTests(TestCase):
         "gates_passed",
         # #2651: field ids and change times of dimension values — structure only.
         "dimension_states",
+        # #2656: when the current visit's entry override was written — a time only.
+        "entry_override_at",
     }
     MOVEMENT_STRUCTURE = {
         "id", "card_uid",
@@ -975,6 +977,19 @@ class RedactPayloadUnitTests(TestCase):
         ):
             with self.subTest(event=event, data=data):
                 self.assertEqual(redact_card_event_payload(event, data), data)
+
+    def test_entry_override_reason_is_nulled_and_its_time_kept(self):
+        """#2656: the card's ``entry_override_reason`` is the deleted override's
+        free text, so it is redacted like ``override.reason``."""
+        at = "2026-11-01T00:00:00Z"
+        card = {"uid": "u", "entry_override_at": at, "entry_override_reason": "signed"}
+        redacted = {"uid": "u", "entry_override_at": at, "entry_override_reason": None}
+        self.assertEqual(redact_card_event_payload("card.updated", card), redacted)
+        self.assertEqual(
+            redact_card_event_payload("card.moved", {"card": card, "movement": {"notes": "n"}}),
+            {"card": redacted, "movement": {"notes": None}},
+        )
+        self.assertEqual(redact_card_event_payload("card.updated", {"uid": "u"}), {"uid": "u"})
 
     def test_block_reason_is_nulled_and_block_state_kept(self):
         at = "2026-11-01T00:00:00Z"

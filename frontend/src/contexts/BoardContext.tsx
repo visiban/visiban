@@ -25,6 +25,8 @@ export interface BoardContextType {
   moveCard: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<MoveOutcome>;
   forceMoveCard: (reason?: string) => Promise<MoveOutcome | void>;
   forceMoveCardTo: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
+  /** "Fill in and move" (#2571): the refused move again, without force. Optional so test mocks need not provide it. */
+  retryMoveCard?: () => Promise<MoveOutcome>;
   /** The card of the refused move `forceMoveCard` would replay (#1923). */
   pendingMoveCardId?: number | null;
   moveError: MoveBlockedError | null;
