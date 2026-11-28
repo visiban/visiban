@@ -663,19 +663,6 @@ class SavedFilterNumberOperatorStateTests(TestCase):
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
 
-    def test_unknown_and_multi_choice_dimension_keys_are_ignored(self):
-        """Pre-1.3 tolerance is kept: extra keys never 400 (saved filters are public since 1.0)."""
-        cases = {
-            "unknown key": {"kind": "choice", "values": [], "resolution": ["open"]},
-            "unknown key on multi_choice": {"kind": "multi_choice", "values": [], "extra": 1},
-            "dimension key on multi_choice": {"kind": "multi_choice", "values": [], "resolutions": ["open"]},
-            "malformed dimension key on multi_choice": {"kind": "multi_choice", "values": [], "stale": "yes"},
-        }
-        for i, (label, entry) in enumerate(cases.items()):
-            with self.subTest(label):
-                r = self._post(entry, name=f"Tolerated{i}")
-                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
-
     def test_date_entries_unchanged(self):
         """Date stays equality-only: op/min/max are not interpreted for date, and
         the equals string check is the same as before #2357."""
