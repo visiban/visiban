@@ -190,10 +190,6 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
           </>
         )}
       </div>
-      {/* aria-busy alone is silent: one persistent region says loading and loaded; the error line speaks for itself. */}
-      <p role="status" className="sr-only" data-testid="preview-live">
-        {status === "unavailable" || showError ? "" : loading ? "Loading preview…" : data ? `Preview loaded, updated ${clockTime(data.fetchedAt, userTimezone)}` : ""}
-      </p>
       {body}
       {status !== "unavailable" && (
         <div className="flex items-center gap-3 flex-wrap justify-end">

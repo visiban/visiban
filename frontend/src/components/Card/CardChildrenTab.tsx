@@ -11,7 +11,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import type { BoardFull, CardChildRow, CardChildrenColumn, CardChildrenRollup } from "../../types";
 import ChildBoardPreview from "./ChildBoardPreview";
-import { useChildBoardPreviews } from "./childBoardPreviewState";
+import { previewAnnouncement, useChildBoardPreviews } from "./childBoardPreviewState";
 import { formatBlockedDuration } from "../../utils/blockedState";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { formatDueDate, todayInTimezone } from "../../utils/date";
@@ -591,6 +591,10 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={expanded ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} /></svg>
                 </button>
               </div>
+              {/* aria-busy alone is silent. This region mounts with the tab, empty, so its later text is spoken. */}
+              <p id={`${previewId}-live`} role="status" className="sr-only" data-testid="preview-live">
+                {previewAnnouncement(expanded, previews.entry(childBoard.id), userTimezone)}
+              </p>
               <div id={previewId} hidden={!expanded}>
                 {expanded && (
                   <ChildBoardPreview

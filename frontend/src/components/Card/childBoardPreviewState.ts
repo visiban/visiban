@@ -7,15 +7,14 @@ import { isCardBlocked } from "../../utils/blockedState";
  * Child board preview (#2736): the Children tab's "Preview board" well, a read-only look at the whole child
  * board without leaving the parent. Kept out of the component file so it stays fast-refresh clean.
  *
- * Data comes only from the two existing reads, `GET /boards/:id/full/` and the first page (5) of
- * `GET /boards/:id/movements/`, both resolved through `get_board_for_user`: the expand click is the permission
+ * Data comes only from the two existing reads, `GET /boards/:id/full/` and the first page of
+ * `GET /boards/:id/movements/` (archive events excluded; the well shows the newest three), both resolved through `get_board_for_user`: the expand click is the permission
  * check. Nothing is fetched on load or hover. A 404 (or 403) means the board is gone or no longer the viewer's,
  * and the two are deliberately not told apart: the well says "This board isn't available to you" and the cached
  * preview is dropped, so nothing read before a revoke stays on screen.
  */
 
-/** The movements page the well reads; it shows the newest three of it. */
-export const PREVIEW_MOVES_PAGE = 5;
+/** The movements read has a fixed server page size (50); the well keeps only the newest three of it. */
 export const PREVIEW_MOVES_SHOWN = 3;
 export const PREVIEW_BLOCKED_SHOWN = 3;
 /** Past this many columns the strip wraps into "name count" chips instead of tiles (States 6). */
@@ -88,7 +87,7 @@ export function useChildBoardPreviews(): ChildBoardPreviews {
       data: prev?.data ?? null,
       failed: prev?.status === "error" || (prev?.status === "loading" && prev.failed),
     }));
-    Promise.all([getBoardFull(boardId), getBoardMovements(boardId, { page_size: String(PREVIEW_MOVES_PAGE) })])
+    Promise.all([getBoardFull(boardId), getBoardMovements(boardId, { exclude_type: "archived,unarchived" })])
       .then(([board, page]) => {
         if (seq.current.get(boardId) !== n) return;
         put(boardId, () => ({ status: "ready", data: { board, moves: page.results, fetchedAt: Date.now() }, failed: false }));
@@ -207,4 +206,17 @@ export function moveTime(iso: string, timeZone = ""): string {
   } catch {
     return new Intl.DateTimeFormat(undefined, opts).format(new Date(iso));
   }
+}
+
+/**
+ * What the persistent live region says (R-I: the region exists, empty, before its text arrives). Empty while
+ * collapsed, when the board is unavailable, and during the error line, which speaks for itself.
+ */
+export function previewAnnouncement(expanded: boolean, entry: PreviewEntry | undefined, timeZone = ""): string {
+  if (!expanded) return "";
+  const status = entry?.status ?? "loading";
+  const loading = status === "loading";
+  if (status === "unavailable" || status === "error" || (loading && entry?.failed === true)) return "";
+  if (loading) return "Loading preview…";
+  return entry?.data ? `Preview loaded, updated ${clockTime(entry.data.fetchedAt, timeZone)}` : "";
 }

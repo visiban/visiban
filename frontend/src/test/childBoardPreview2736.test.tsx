@@ -79,7 +79,7 @@ const defaultCards = [
 
 function mockReads(full: BoardFull = boardFull(defaultCards), moves: CardMovement[] = [move(1), move(2), move(3), move(4), move(5)]) {
   vi.mocked(getBoardFull).mockResolvedValue(full)
-  vi.mocked(getBoardMovements).mockResolvedValue({ results: moves, count: moves.length, offset: 0, page_size: 5 })
+  vi.mocked(getBoardMovements).mockResolvedValue({ results: moves, count: moves.length, offset: 0, page_size: 50 })
 }
 
 const rollup: CardChildrenRollup = { visible: true, total: 6, done: 2, doing: 3, todo: 0, blocked: 1, last_moved_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }
@@ -120,7 +120,21 @@ describe('Children tab group header (#2736)', () => {
 })
 
 describe('Child board preview well (#2736)', () => {
-  it('expanding fetches /full/ and one page of 5 movements once; re-expanding reuses it; Refresh refetches', async () => {
+  it('keeps one persistent, empty live region before the first expand, then announces', async () => {
+    mockReads()
+    renderTab()
+    const live = screen.getByTestId('preview-live')
+    expect(live).toHaveAttribute('role', 'status')
+    expect(live).toBeEmptyDOMElement()
+    await userEvent.click(toggle())
+    await screen.findByText('1 of 4 done · 25%')
+    expect(screen.getByTestId('preview-live')).toBe(live)
+    expect(live).toHaveTextContent(/^Preview loaded, updated \d\d:\d\d$/)
+    await userEvent.click(toggle())
+    expect(live).toBeEmptyDOMElement()
+  })
+
+  it('expanding fetches /full/ and one page of movements once; re-expanding reuses it; Refresh refetches', async () => {
     mockReads()
     renderTab()
     await userEvent.click(toggle())
@@ -130,10 +144,10 @@ describe('Child board preview well (#2736)', () => {
     await screen.findByText('1 of 4 done · 25%')
     expect(getBoardFull).toHaveBeenCalledTimes(1)
     expect(getBoardFull).toHaveBeenCalledWith(7)
-    expect(getBoardMovements).toHaveBeenCalledWith(7, { page_size: '5' })
+    expect(getBoardMovements).toHaveBeenCalledWith(7, { exclude_type: 'archived,unarchived' })
     expect(within(well()).getByText('Whole board · Preview of Payments API')).toBeInTheDocument()
     expect(within(well()).getByTestId('preview-updated')).toHaveTextContent(/^Updated \d\d:\d\d$/)
-    expect(within(well()).getByTestId('preview-live')).toHaveTextContent(/^Preview loaded, updated \d\d:\d\d$/)
+    expect(screen.getByTestId('preview-live')).toHaveTextContent(/^Preview loaded, updated \d\d:\d\d$/)
 
     await userEvent.click(toggle())
     expect(screen.queryByRole('region', { name: 'Preview of Payments API' })).not.toBeInTheDocument()
@@ -175,7 +189,7 @@ describe('Child board preview well (#2736)', () => {
     const skeleton = within(well()).getByTestId('preview-skeleton')
     expect(skeleton).toHaveTextContent('Loading preview…')
     expect(skeleton.innerHTML).not.toMatch(/animate-/)
-    expect(within(well()).getByTestId('preview-live')).toHaveTextContent('Loading preview…')
+    expect(screen.getByTestId('preview-live')).toHaveTextContent('Loading preview…')
     expect(within(well()).getByText('Whole board · Preview of Payments API')).toBeInTheDocument()
     expect(within(well()).getByRole('link', { name: /Open board/ })).toBeInTheDocument()
   })
@@ -191,13 +205,13 @@ describe('Child board preview well (#2736)', () => {
 
   it('error: one status line and Retry; focus stays on Retry through the retry', async () => {
     vi.mocked(getBoardFull).mockRejectedValueOnce(new Error('Network Error'))
-    vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 5 })
+    vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 50 })
     renderTab()
     await userEvent.click(toggle())
     const status = await within(well()).findByText("Couldn't load the preview. Check your connection and try again.")
     expect(status).toHaveAttribute('role', 'status')
     // Said once: the persistent region stays empty while the error line speaks.
-    expect(within(well()).getByTestId('preview-live')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('preview-live')).toBeEmptyDOMElement()
     let resolve!: (b: BoardFull) => void
     vi.mocked(getBoardFull).mockReturnValueOnce(new Promise((r) => { resolve = r }))
     const retry = within(well()).getByRole('button', { name: 'Retry' })
@@ -229,7 +243,7 @@ describe('Child board preview well (#2736)', () => {
     const markup: string[] = []
     for (const status of [404, 403]) {
       vi.mocked(getBoardFull).mockRejectedValueOnce({ response: { status } })
-      vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 5 })
+      vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 50 })
       const { unmount } = renderTab()
       await userEvent.click(toggle())
       await within(well()).findByTestId('preview-unavailable')
@@ -334,7 +348,7 @@ describe('useChildBoardPreviews (#2736)', () => {
   it('holds several open wells, fetches only boards not yet loaded, and ignores a superseded answer', async () => {
     const answers: Record<number, ((b: BoardFull) => void)[]> = { 7: [], 8: [] }
     vi.mocked(getBoardFull).mockImplementation((id: number) => new Promise((r) => { answers[id].push(r) }))
-    vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 5 })
+    vi.mocked(getBoardMovements).mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 50 })
     const { result } = renderHook(() => useChildBoardPreviews())
     const opener = document.createElement('button')
     act(() => { result.current.open(7, opener); result.current.open(8) })

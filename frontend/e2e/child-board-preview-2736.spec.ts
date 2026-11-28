@@ -3,7 +3,7 @@ import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 
 // The Children tab's "Preview board" well (#2736, option D): expand fetches the child board's /full/ and one page
-// of movements once, Esc collapses it and returns focus to the toggle, and Open board (or O in the well) is the
+// of movements (archive events excluded) once, Esc collapses it and returns focus to the toggle, and Open board (or O in the well) is the
 // only navigation. Every state is pinned in Vitest (childBoardPreview2736.test.tsx); this covers the real page.
 const PARENT_CARD = {
   ...CARD, title: 'Launch plan',
@@ -34,7 +34,7 @@ const CHILDREN = {
   },
 }
 const MOVES = {
-  count: 1, offset: 0, page_size: 5,
+  count: 1, offset: 0, page_size: 50,
   results: [{
     id: 1, card_uid: 'card000011c', card_title: 'Contract', from_column: first.id, from_column_name: first.name, from_column_uid: '',
     to_column: done.id, to_column_name: done.name, to_column_uid: '', from_swimlane: null, from_swimlane_name: '', from_swimlane_uid: '',
