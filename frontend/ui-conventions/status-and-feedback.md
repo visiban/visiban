@@ -65,7 +65,7 @@ When the server caps a list and sends `X-Total-Count` / `X-Truncated`, show `<p 
 
 A cap line sits under the select it describes, in the same column, never beside it as another item in the select's row (#2720).
 
-A chooser built from a filtered subset of capped lists must still disclose the cap (#2724: Link existing builds its list from `boards` and the `first_column_closed` rows of `unavailable`; `linkableCapLine` says the list may be incomplete when either was cut, without claiming a linkable count, and only when that list is what the chooser shows). A cap line for a merged or derived list is count-free: never reuse a source list's "Showing N of M" sentence when the select does not show that list).
+A chooser built from a filtered subset of capped lists must still disclose the cap (#2724: Link existing builds its list from `boards` and the `first_column_closed` rows of `unavailable`; `linkableCapLine` says the list may be incomplete when either was cut, without claiming a linkable count, and only when that list is what the chooser shows). A cap line for a merged or derived list is count-free: never reuse a source list's "Showing N of M" sentence when the select does not show that list.
 
 ## Truncation inside nested flex chips
 
