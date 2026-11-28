@@ -914,3 +914,33 @@ describe("BoardSettingsFieldsTab — custom choice colors (#2096)", () => {
     })));
   });
 });
+
+// #2668 — the band shows a long value in full once the lane's details are open (and on the phone band).
+describe("CustomFieldValueDisplay band — full (#2668)", () => {
+  const LONG = "abcdefghij".repeat(4); // 40 characters
+  const textDef = shape({ name: "Owner", field_type: "text", choices: [], choice_colors: undefined });
+
+  it("clips a 40-character text value to 20 characters and truncates it by default", () => {
+    const { container } = render(<CustomFieldValueDisplay definition={textDef} value={LONG} variant="band" />);
+    expect(container).not.toHaveTextContent(LONG);
+    expect(container).toHaveTextContent(`${LONG.slice(0, 20)}…`);
+    expect(container.querySelector(".truncate")).not.toBeNull();
+  });
+
+  it("renders the full value and label, wrapping with no truncate, when full", () => {
+    const { container } = render(<CustomFieldValueDisplay definition={textDef} value={LONG} variant="band" full />);
+    expect(container).toHaveTextContent(LONG);
+    expect(container.querySelector(".truncate")).toBeNull();
+    expect(container.querySelector(".break-words")).not.toBeNull();
+  });
+
+  it("renders a long URL host in full when full, and clips it otherwise", () => {
+    const urlDef = shape({ name: "Docs", field_type: "url", choices: [], choice_colors: undefined });
+    const host = "a-very-long-subdomain.example-company.test";
+    const closed = render(<CustomFieldValueDisplay definition={urlDef} value={`https://${host}/x`} variant="band" />);
+    expect(closed.container).not.toHaveTextContent(host);
+    closed.unmount();
+    const open = render(<CustomFieldValueDisplay definition={urlDef} value={`https://${host}/x`} variant="band" full />);
+    expect(open.container).toHaveTextContent(host);
+  });
+});

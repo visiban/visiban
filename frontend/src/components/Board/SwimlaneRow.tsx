@@ -209,8 +209,8 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
   // #2663: only more than the default two share one clipping line (and cap the name to make room).
   // Two or fewer keep the wrapping band, so a narrow screen shows them in full.
   const oneLine = bandFields.length > BAND_DEFAULT_COUNT;
-  // Per board, so every lane shows the toggle or none does; a lane with a team also shows it, and a
-  // one-line band (a value may be truncated) shows it so opening it wraps the values in full (#2668).
+  // Per lane: the toggle shows when the lane has more fields behind it or a team row, or when its Band
+  // is one line (a value may be truncated), so opening it wraps the values in full (#2668).
   const showFieldToggle = moreCount > 0 || teamRows > 0 || oneLine;
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
@@ -341,6 +341,8 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
       userDateFormat={userDateFormat}
       // #2663: a one-line band does not wrap a multi-select.
       singleLine={oneLine && !fieldsOpen}
+      // #2668: opened, the band shows each label and value in full.
+      full={fieldsOpen}
     />
   );
 

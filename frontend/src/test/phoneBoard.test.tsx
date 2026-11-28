@@ -867,6 +867,30 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     expect(screen.queryByTestId('swimlane-lane-details')).toBeNull()
   })
 
+  it('shows a long Band value in full on the phone band (#2668)', () => {
+    const long = 'abcdefghij'.repeat(4)
+    const lane1 = { ...tiered, custom_field_values: [{ field_definition: 1, value: long }] } as unknown as Swimlane
+    setup({ swimlanes: [lane1], swimlaneFieldDefinitions: defs, isAdmin: false })
+    expect(screen.getByTestId('phone-lane-band-details')).toHaveTextContent(long)
+  })
+
+  it('leaves a zero count out of the footer (#2662)', async () => {
+    const user = userEvent.setup()
+    // Details only: no "hidden on band" text.
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: [tdef(1, 'Owner', 'band'), tdef(2, 'Region', 'details')], isAdmin: false })
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    let footer = screen.getByTestId('swimlane-lane-details-footer')
+    expect(footer).toHaveTextContent('1 in details')
+    expect(footer).not.toHaveTextContent('hidden on band')
+    cleanup()
+    // Hidden only: no "in details" text.
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: [tdef(1, 'Owner', 'band'), tdef(3, 'Site', 'hidden')], isAdmin: false })
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    footer = screen.getByTestId('swimlane-lane-details-footer')
+    expect(footer).toHaveTextContent('1 hidden on band')
+    expect(footer).not.toHaveTextContent('in details')
+  })
+
   it('shows at most two Band fields and moves the rest behind "Show N more" (#2663)', async () => {
     const user = userEvent.setup()
     const many = [tdef(1, 'Owner', 'band'), tdef(2, 'Region', 'band'), tdef(3, 'Site', 'band')]

@@ -528,7 +528,7 @@ export default function PhoneBoard({
           const laneActionsOpen = openLaneActions.has(lane.id);
           const hasActions = canAdd || hasLaneMenu || !!childrenAction || lanePillVisible(lane, healthAutoEnabled);
           const renderField = ({ def, value }: LaneBandField) => (
-            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} />
+            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} full />
           );
           return (
             <section key={lane.id} aria-label={lane.name} data-testid="phone-lane" className="flex flex-col gap-2">
@@ -555,7 +555,7 @@ export default function PhoneBoard({
                 </button>
                 {hasSecondLine && (
                   // Order and tiers as the grid band (frontend/CLAUDE.md § Swimlane bands): the
-                  // the Band fields, "Show N more", then overdue, stale, the limit line and the rollup.
+                  // Band fields, "Show N more", then overdue, stale, the limit line and the rollup.
                   // A link in a URL field is lifted to 44px, as every phone target is.
                   <div data-testid="phone-lane-band-details" className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2.5 text-sm [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11">
                     {/* Band fields stay while the details are open. */}
