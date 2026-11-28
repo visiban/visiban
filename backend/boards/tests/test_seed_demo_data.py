@@ -33,6 +33,7 @@ from boards.models import (
     CardParentLink,
     CardRelation,
     Column,
+    ColumnEntryRequirement,
     CustomFieldDefinition,
     CustomFieldSet,
     CustomFieldValue,
@@ -2385,13 +2386,128 @@ class DemoSiteBoardStructureTests(TestCase):
         )
         self.assertEqual(permitting.scope, CustomFieldSet.Scope.ALL)
 
-    # Entry requirements and held cards are not seeded yet (#1923, #2571). When
-    # they are, add their expectations here; nothing asserts their absence.
+    def test_every_stage_on_every_seeded_board_holds_a_card(self):
+        # #2599: no stage is an empty header, on any board (overlay and connected boards included).
+        subs = SubColumn.objects.select_related("column__board")
+        self.assertTrue(subs.filter(column__board__name=OVERLAY).exists())
+        for sub in subs:
+            held = Card.objects.filter(column=sub.column, archived_at__isnull=True, gates_passed=sub.position)
+            self.assertTrue(held.exists(), f"{sub.column.board.name} / {sub.column.name} / {sub.name}")
+
+    def test_connected_boards_carry_structure_in_their_own_vocabulary(self):
+        # #2599: the child board under the overlay and the program board above Software Team.
+        expected = {
+            "Customer Implementation": {"Build": ["Configure", "Integrate", "Verify"],
+                                        "UAT": ["Customer testing", "Fixes", "Sign-off"]},
+            "Platform Program": {"In Delivery": ["Design", "Build", "Rollout"]},
+        }
+        for name, stages in expected.items():
+            board = Board.objects.get(name=name)
+            for column, names in stages.items():
+                self.assertEqual(
+                    list(SubColumn.objects.filter(column__board=board, column__name=column)
+                         .order_by("position").values_list("name", flat=True)), names, name,
+                )
+                self.assertIsNotNone(board.columns.get(name=column).wip_limit, f"{name} / {column}")
+            self.assertTrue(CustomFieldSet.objects.filter(board=board).exists(), name)
+            self.assertTrue(ColumnEntryRequirement.objects.filter(column__board=board).exists(), name)
+            self.assertIn(board.health_status, ("on_track", "at_risk", "off_track"), name)
+            # Every card carries the board's plain fields, except the one left empty on purpose.
+            self.assertTrue(CustomFieldValue.objects.filter(card__board=board).exists(), name)
+        impl = Board.objects.get(name="Customer Implementation")
+        self.assertTrue(StageTrack.objects.filter(column__board=impl, column__name="UAT").exists())
+        self.assertTrue(impl.columns.exclude(weight_limit=None).exists())
+
+    def test_entry_requirements_use_block_and_warn_and_valid_operators(self):
+        from boards.services.entry_requirements import operators_for
+
+        modes = {
+            (OVERLAY, "Commercial"): "block", (OVERLAY, "Commit"): "warn",
+            ("Customer Implementation", "UAT"): "block", ("Customer Implementation", "Live"): "warn",
+            ("Platform Program", "In Delivery"): "warn",
+        }
+        seeded = {
+            (c.board.name, c.name): c.entry_enforcement
+            for c in Column.objects.exclude(entry_enforcement=None).select_related("board")
+        }
+        self.assertEqual(seeded, modes)
+        for req in ColumnEntryRequirement.objects.select_related("field_definition", "field_set", "column"):
+            # Requirements live only on columns that evaluate them.
+            self.assertIn((req.column.board.name, req.column.name), modes)
+            if req.operator == "set_complete":
+                self.assertIsNotNone(req.field_set_id)
+                self.assertEqual(req.field_set.board_id, req.column.board_id)
+                continue
+            field = req.field_definition
+            self.assertEqual(field.board_id, req.column.board_id)
+            self.assertIn(req.operator, operators_for(field.field_type, is_dimension=field.is_dimension))
+        self.assertTrue(ColumnEntryRequirement.objects.filter(operator="set_complete").exists())
+
+    def test_held_cards_would_not_meet_the_next_columns_requirements(self):
+        from boards.services.entry_requirements import unmet_requirements
+
+        def held(board_name, from_column, to_column):
+            target = Column.objects.get(board__name=board_name, name=to_column)
+            return [
+                card.title for card in Card.objects.filter(board__name=board_name, column__name=from_column)
+                if unmet_requirements(column=target, card=card, swimlane_id=card.swimlane_id)
+            ]
+
+        self.assertGreaterEqual(len(held(OVERLAY, "Validate", "Commercial")), 2)
+        self.assertIn("Cutover plan and rollback", held("Customer Implementation", "Build", "UAT"))
+        self.assertIn("Operational readiness", held("Platform Program", "Planned", "In Delivery"))
+
+    def test_a_warn_record_and_an_entry_requirements_override_are_seeded(self):
+        from boards.models import CardOverride
+        from boards.services.entry_requirements import UNMET_ITEM_KEYS
+
+        board = Board.objects.get(name=OVERLAY)
+        commit = board.columns.get(name="Commit")
+        warned = CardMovement.objects.filter(card__board=board, entry_unmet__isnull=False)
+        self.assertEqual(warned.count(), 1)
+        movement = warned.get()
+        self.assertEqual(movement.to_column_id, commit.pk)
+        self.assertEqual([tuple(item) for item in movement.entry_unmet], [UNMET_ITEM_KEYS])
+        self.assertEqual(movement.entry_unmet[0]["field_name"], "Champion")
+        self.assertEqual(movement.entry_unmet[0]["requirement_uid"], commit.entry_requirements.get(position=0).uid)
+
+        override = CardOverride.objects.get(kind=CardOverride.Kind.ENTRY_REQUIREMENTS)
+        commercial = board.columns.get(name="Commercial")
+        self.assertEqual(override.card.column_id, commercial.pk)
+        self.assertTrue(override.reason)
+        self.assertEqual(override.movement.to_column_id, commercial.pk)
+        uids = set(commercial.entry_requirements.values_list("uid", flat=True))
+        self.assertTrue(override.unmet)
+        for item in override.unmet:
+            self.assertEqual(item["kind"], "entry_requirements")
+            self.assertIn(item["requirement_uid"], uids)
+        row = override.card.activities.get(event_type=CardActivity.EventType.OVERRIDE_USED)
+        self.assertEqual((row.to_value, row.item_text), ("entry_requirements", override.reason))
+
+    def test_needed_at_columns_and_staged_columns_exist_on_their_boards(self):
+        from boards.management.commands._demo_site_connected import LINKS
+
+        for pboard, ptitle, _cb, _ct, needed, _kind in LINKS:
+            if needed:
+                self.assertTrue(Column.objects.filter(board__name=pboard, name=needed).exists(), (pboard, needed))
+        # The visitor reads every stage of the overlay through the board itself.
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(User.objects.get(username="visitor"))
+        response = client.get(f"/api/v1/boards/{Board.objects.get(name=OVERLAY).pk}/columns/")
+        self.assertEqual(response.status_code, 200)
+        columns = response.data["results"] if isinstance(response.data, dict) else response.data
+        stages = {c["name"]: [s["name"] for s in c["sub_columns"]] for c in columns if c["sub_columns"]}
+        self.assertEqual(stages, {
+            "Validate": ["Technical validation", "Pilot", "Customer sign-off"],
+            "Commercial": ["Pricing", "Legal review", "Approval"],
+        })
 
     def test_filler_card_titles_are_unique_and_volume_is_in_bounds(self):
         from boards.management.commands._demo_site_data import BOARDS
 
-        for spec in (b for b in BOARDS if "structure" in b):
+        for spec in (b for b in BOARDS if b["name"] in self.STRUCTURED):
             titles = [c[0] for c in spec["cards"]]
             self.assertEqual(len(titles), len(set(titles)), spec["name"])
             self.assertGreaterEqual(len(titles), 60, spec["name"])
@@ -2548,9 +2664,11 @@ class DemoSiteFlagshipOverlayTests(TestCase):
         cls.board = Board.objects.get(name=OVERLAY)
 
     def test_it_is_the_largest_board_on_the_site(self):
-        # Of the showcase boards: the generic demo board is the default seed's own fixture.
-        counts = {b.name: b.cards.count() for b in Board.objects.exclude(name=BOARD_NAME)}
+        # Every seeded board, the generic demo board (122 cards) included.
+        counts = {b.name: b.cards.count() for b in Board.objects.all()}
+        self.assertIn(BOARD_NAME, counts)
         overlay = counts.pop(OVERLAY)
+        self.assertGreaterEqual(overlay, 130)
         self.assertGreater(overlay, max(counts.values()))
 
     def test_the_sample_pipeline_and_lanes_are_kept(self):
@@ -2586,8 +2704,8 @@ class DemoSiteFlagshipOverlayTests(TestCase):
             )
         }
         self.assertGreaterEqual(len(lanes), 3)
-        self.assertEqual(lanes["Harborview Bank"], (8, 4))
-        self.assertEqual(lanes["Copperline Telecom"], (8, 5))
+        self.assertEqual(lanes["Harborview Bank"], (10, 4))
+        self.assertEqual(lanes["Copperline Telecom"], (9, 5))
         self.assertEqual(lanes["Granite Peak Energy"], (8, 12))
 
     def test_weight_is_the_deal_size(self):

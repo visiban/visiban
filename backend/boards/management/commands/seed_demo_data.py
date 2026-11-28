@@ -132,6 +132,7 @@ from boards.models import (
     CardMovement,
     CardRelation,
     Column,
+    ColumnEntryRequirement,
     CustomFieldDefinition,
     CustomFieldSet,
     CustomFieldValue,
@@ -1189,7 +1190,7 @@ class Command(BaseCommand):
         return cards
 
     def _add_demo_site_structure(self, board, spec, columns, cards, users, anchor):
-        """1.3 board structure (#2597): limits, stages, tracks, field sets, health.
+        """1.3 board structure (#2597): limits, stages, tracks, field sets, entry requirements, health.
 
         Read from ``spec["structure"]`` (absent on a board that stays plain, so
         it is a no-op for the simple board). Some columns are over their limit on
@@ -1263,6 +1264,8 @@ class Command(BaseCommand):
                 pk__in=[definitions[n].pk for n in field_names]
             ).update(field_set=field_set)
 
+        self._add_demo_site_entry_requirements(board, structure.get("entry_requirements", {}), by_name)
+
         status, note = structure["health"]
         changed_at = anchor - datetime.timedelta(days=2)
         BoardHealthChange.objects.create(
@@ -1272,6 +1275,44 @@ class Command(BaseCommand):
             health_status=status, health_status_changed_at=changed_at,
             health_status_changed_by=admin, health_status_note=note,
         )
+
+    @staticmethod
+    def _add_demo_site_entry_requirements(board, spec, columns_by_name):
+        """Column entry requirements (#1923), written directly (#2599).
+
+        ``spec`` is ``{column: (enforcement, [(field or field set name, operator,
+        operand), ...])}``; ``set_complete`` names a field set, every other
+        operator a field. The seed is exempt from enforcement like an import
+        (Rule 14), so cards already placed are not re-checked; each row is
+        still held to the operators its field type accepts, so a typo or an
+        operator the API would refuse fails the seed instead of the demo.
+        """
+        from boards.services.entry_requirements import operators_for
+
+        definitions = {d.name: d for d in CustomFieldDefinition.objects.filter(board=board)}
+        field_sets = {s.name: s for s in CustomFieldSet.objects.filter(board=board)}
+        Op = ColumnEntryRequirement.Operator
+        for col_name, (enforcement, rows) in spec.items():
+            column = columns_by_name[col_name]
+            if len(rows) > ColumnEntryRequirement.MAX_PER_COLUMN:
+                raise CommandError(f"{board.name} / {col_name}: too many entry requirements")
+            requirements = []
+            for pos, (target, operator, operand) in enumerate(rows):
+                if operator == Op.SET_COMPLETE:
+                    requirements.append(ColumnEntryRequirement(
+                        column=column, field_set=field_sets[target], operator=operator, position=pos,
+                    ))
+                    continue
+                definition = definitions[target]
+                if operator not in operators_for(definition.field_type, is_dimension=definition.is_dimension):
+                    raise CommandError(f"{board.name} / {col_name}: {target!r} does not accept {operator!r}")
+                requirements.append(ColumnEntryRequirement(
+                    column=column, field_definition=definition, operator=operator,
+                    operand=operand, position=pos,
+                ))
+            ColumnEntryRequirement.objects.bulk_create(requirements)
+            Column.objects.filter(pk=column.pk).update(entry_enforcement=enforcement)
+            column.entry_enforcement = enforcement
 
     def _import_demo_site_sample(self, spec, users):
         """Create a demo board by importing a shipped sample board (#1889).
