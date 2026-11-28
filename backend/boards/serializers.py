@@ -6773,8 +6773,6 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     # filter_state_keys.json). "not_set" is its own resolution here, unlike the
     # track-state filter, which counts an unset dimension as open.
     _CF_DIMENSION_RESOLUTIONS = {"open", "not_set", "done", "not_applicable"}
-    _CF_CHOICE_KEYS = frozenset({"kind", "values", "resolutions", "unassigned", "stale"})
-    _CF_MULTI_CHOICE_KEYS = frozenset({"kind", "values"})
     _STATE_V1_DUE_DATE = {"overdue", "today", "this_week", "none"}
     # laneFilter bounds, mirrored in frontend/src/utils/laneFilter.ts. The op
     # enum is additive-only: a new operator is added here and in the client.
@@ -6986,16 +6984,17 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         entry (a dimension field's Resolution, Unassigned and Stale filters).
 
         Additive: an entry saved before 1.3 is ``{kind, values}`` and still
-        passes. Unlike number's op/min/max, an unknown key on a choice or
-        multi-select entry is a 400 rather than ignored, so a misspelled key
-        (``resolution``) never saves as a filter that silently filters nothing.
-        The keys are not checked against the field: this validator has no board
-        context, and the client applies them to dimension fields only.
+        passes. Unknown keys on a choice or multi-select entry are ignored, as
+        they were before 1.3 (saved filters are a 1.0 public contract, and the
+        SPA can re-save a stored entry that carries an extra key). Only a
+        malformed value of the three new keys is a 400, and only on ``choice``
+        entries; a ``multi_choice`` entry's dimension keys are ignored. The keys
+        are not checked against the field: this validator has no board context,
+        and the client applies them to dimension fields only.
         """
         err = serializers.ValidationError
-        allowed = self._CF_CHOICE_KEYS if kind == "choice" else self._CF_MULTI_CHOICE_KEYS
-        if not set(entry.keys()) <= allowed:
-            raise err(f"state_json.customFields {kind} entry has unknown keys.")
+        if kind != "choice":
+            return
         if "resolutions" in entry:
             res = entry["resolutions"]
             # isinstance before the set lookup: a list or dict item is a 400, not a 500.

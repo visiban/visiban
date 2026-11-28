@@ -256,7 +256,7 @@ In the [Filter panel](board.md#filter-panel), a number field's row has an **is**
 - Saved filters keep the operator. A Visiban release before 1.3 ignores a range, **is empty** or **has a value** filter (it shows no filter on that field), and it keeps the operator when it re-saves the preset, unless you edit that field's filter there, which replaces the operator filter with a plain **equals** one.
 
 !!! note
-    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)).
+    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring. Dimension fields are the exception for choice: they also filter by [resolution, owner and staleness](#dimension-filters) ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)).
 
 - A multi-select filter matches whole values only: checking `web` matches a card holding `web`, never one holding only `webhooks`.
 - Within one field the checked choices are **or**-ed; different fields, and every other filter, are **and**-ed.
@@ -266,7 +266,7 @@ In the [Filter panel](board.md#filter-panel), a number field's row has an **is**
 
 *Added in 1.3* (#2653). In the [Filter panel](board.md#filter-panel), a [dimension field](#dimension-fields-13)'s row filters by where the dimension stands, not only by its exact value:
 
-- **Resolution**: **Open**, **Not set**, **Done** and **Not applicable**. A value's resolution comes from the field's choice mapping; a value whose choice has no resolution counts as **Open**, and an empty value is **Not set**. A swimlane that marks the dimension not applicable makes every card in it **Not applicable**, whatever the card holds. Because the filter follows the resolution, renaming or adding a choice does not drop cards out of it.
+- **Resolution**: **Open**, **Not set**, **Done** and **Not applicable**. A value's resolution comes from the field's choice mapping; a value whose choice has no resolution counts as **Open**, and an empty value is **Not set**. A swimlane that marks the dimension not applicable makes every card in it **Not applicable**, whatever the card holds. Adding a choice is safe. A card still holding a renamed or removed choice counts as **Open**, because renaming a done or not-applicable choice drops its resolution mapping.
 - **Unassigned**: the dimension is open or not set, and its [plan](#dimension-plans-owner-next-action-target-date) has no owner.
 - **Stale**: the dimension is open or not set, and it has not changed for the board's [staleness threshold](notifications.md#staleness-threshold) or more. A dimension with a value ages from [when its value last changed](#dimension-fields-13); a cleared one, or a value whose change time is unknown, ages from when the card entered its column. A card with neither time never counts as stale.
 - **Pick exact states**: the field's choices, collapsed by default, and open when the filter already has one picked.

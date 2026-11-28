@@ -655,11 +655,26 @@ class SavedFilterNumberOperatorStateTests(TestCase):
             "between whitespace bounds": {**base, "op": "between", "min": " ", "max": "\t"},
             "equals missing": {"kind": "number", "op": "empty"},
         }
-        for label, entry in cases.items():
+        for i, (label, entry) in enumerate(cases.items()):
             with self.subTest(label):
-                r = self._post(entry)
+                # Unique name per case: a wrongly saved case must not mask later
+                # ones with a duplicate-name 400.
+                r = self._post(entry, name=f"Invalid{i}")
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
+
+    def test_unknown_and_multi_choice_dimension_keys_are_ignored(self):
+        """Pre-1.3 tolerance is kept: extra keys never 400 (saved filters are public since 1.0)."""
+        cases = {
+            "unknown key": {"kind": "choice", "values": [], "resolution": ["open"]},
+            "unknown key on multi_choice": {"kind": "multi_choice", "values": [], "extra": 1},
+            "dimension key on multi_choice": {"kind": "multi_choice", "values": [], "resolutions": ["open"]},
+            "malformed dimension key on multi_choice": {"kind": "multi_choice", "values": [], "stale": "yes"},
+        }
+        for i, (label, entry) in enumerate(cases.items()):
+            with self.subTest(label):
+                r = self._post(entry, name=f"Tolerated{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
 
     def test_date_entries_unchanged(self):
         """Date stays equality-only: op/min/max are not interpreted for date, and
@@ -724,7 +739,6 @@ class SavedFilterDimensionFilterStateTests(TestCase):
     def test_invalid_dimension_payloads_rejected_with_string_detail(self):
         base = {"kind": "choice", "values": []}
         cases = {
-            "unknown key": {**base, "resolution": ["open"]},
             "unknown resolution": {**base, "resolutions": ["satisfied"]},
             "resolutions not list": {**base, "resolutions": "open"},
             "resolutions null": {**base, "resolutions": None},
@@ -738,15 +752,28 @@ class SavedFilterDimensionFilterStateTests(TestCase):
             "unassigned null": {**base, "unassigned": None},
             "stale not bool": {**base, "stale": "true"},
             "stale list": {**base, "stale": []},
-            "dimension key on multi_choice": {"kind": "multi_choice", "values": [], "resolutions": ["open"]},
-            "unknown key on multi_choice": {"kind": "multi_choice", "values": [], "extra": 1},
             "values missing": {"kind": "choice", "resolutions": ["open"]},
         }
-        for label, entry in cases.items():
+        for i, (label, entry) in enumerate(cases.items()):
             with self.subTest(label):
-                r = self._post(entry)
+                # Unique name per case: a wrongly saved case must not mask later
+                # ones with a duplicate-name 400.
+                r = self._post(entry, name=f"Invalid{i}")
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
+
+    def test_unknown_and_multi_choice_dimension_keys_are_ignored(self):
+        """Pre-1.3 tolerance is kept: extra keys never 400 (saved filters are public since 1.0)."""
+        cases = {
+            "unknown key": {"kind": "choice", "values": [], "resolution": ["open"]},
+            "unknown key on multi_choice": {"kind": "multi_choice", "values": [], "extra": 1},
+            "dimension key on multi_choice": {"kind": "multi_choice", "values": [], "resolutions": ["open"]},
+            "malformed dimension key on multi_choice": {"kind": "multi_choice", "values": [], "stale": "yes"},
+        }
+        for i, (label, entry) in enumerate(cases.items()):
+            with self.subTest(label):
+                r = self._post(entry, name=f"Tolerated{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
 
 
 def _lane_rule(rid=1, **kw):
