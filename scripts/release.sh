@@ -1365,7 +1365,29 @@ pin_helm_tags helm/visiban/values.yaml "$TAG" > "$TMP" && mv "$TMP" helm/visiban
 TMP=$(mktemp)
 bump_chart_app_version helm/visiban/Chart.yaml "$VERSION" > "$TMP" && mv "$TMP" helm/visiban/Chart.yaml
 
-echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md"
+# Cut the docs version (#2019). A GA minor (X.Y.0) gets its own archived docs
+# version: docs/ as of this release is converted into
+# docs-site/src/content/docs/vX.Y/, its sidebar recorded, and vX.Y added to
+# docs-site/docs-versions.mjs. After the tag's pipeline publishes, / serves
+# this release and /vX.Y/ keeps it at a stable address. Runs after the docs/
+# rewrites above, so the snapshot carries this release's banner and pins.
+# Pre-releases and patch releases do not cut a version. The cut is atomic
+# (docs-site/scripts/write-version.mjs): a failure leaves no partial version.
+# Recovery: docs/maintainers/docs-site.md ("When a cut fails").
+DOCS_CUT=""
+if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.0$'; then
+  DOCS_SLUG="v${VERSION%.0}"
+  echo "Cutting docs version ${DOCS_SLUG}..."
+  if ! (cd docs-site && npm ci --no-audit --no-fund >/dev/null && node scripts/cut-version.mjs "$DOCS_SLUG" "$TAG"); then
+    echo "ERROR: cutting docs version ${DOCS_SLUG} failed. Fix the cause (npm run check:mdx names" >&2
+    echo "       an unparseable page) and rerun; see docs/maintainers/docs-site.md." >&2
+    abort_release_branch
+    exit 1
+  fi
+  DOCS_CUT="docs-site/docs-versions.mjs docs-site/src/content/docs/${DOCS_SLUG} docs-site/src/content/versions/${DOCS_SLUG}.json"
+fi
+
+echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md${DOCS_CUT:+, and cut docs version ${DOCS_SLUG}}"
 
 # Verify version consistency across key files
 echo "Verifying version consistency..."
@@ -1498,6 +1520,8 @@ fi
 git add CHANGELOG.md .env.example docker-compose.prod.yml \
         frontend/package.json README.md docs/index.md docs/getting-started/installation.md \
         docs/getting-started/kubernetes.md helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
+# shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
+[ -z "$DOCS_CUT" ] || git add $DOCS_CUT
 git commit -m "chore: release ${TAG}"
 git push -u origin "$RELEASE_BRANCH"
 

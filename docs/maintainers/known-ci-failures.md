@@ -398,7 +398,7 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
 
 **Signature:** on a `v*` tag pipeline, `release-main-pipeline-guard` (#1154) fails with
 `REFUSED: ...`, and every publish job (`*-docker-push`, `*-docker-push-arm64`,
-`*-manifest`, `*-image-attest`, `helm-publish`, `github-release`, `docs-deploy`) is
+`*-manifest`, `*-image-attest`, `helm-publish`, `github-release`, `pages`) is
 `skipped`.
 
 **What already happened:** the guard gates only the tag pipeline's own jobs. For a tag cut by
@@ -416,19 +416,20 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
 
 **Watch out:** **The versioned docs are not live.**
 
-- `release.sh` sets `APP_VERSION=<tag>` in `.env.example` and edits `docs/`, so the release
-  merge's own `main` pipeline runs `docs-deploy`. That run skips a version whose tag is not on
-  origin yet (`resolve-docs-version.sh --require-tag`, #1997) and deploys nothing.
-- Only the tag pipeline's `docs-deploy`, which waits for the guard, publishes the versioned
-  docs, so a refusal leaves them unpublished.
+- For a GA minor, the release commit carries the new docs version's snapshot
+  (`docs-site/src/content/docs/vX.Y/`, #2019). The release merge's own `main` pipeline builds the
+  site without it: `docs-build` leaves out a version whose tag is not on origin yet
+  (`resolve-docs-version.sh --require-tag`, #1997), so `/` keeps serving the previous release.
+- Only the tag pipeline's `pages`, which waits for the guard, publishes the site with the new
+  version, so a refusal leaves it unpublished.
 - The refused tag stays on origin, but `--require-tag` also requires the tag pipeline's
-  `release-main-pipeline-guard` job to be `success`, so a later `docs/**` or `mkdocs.yml` push to
-  `main` skips that version (#2398).
-- It fails closed: a failed or unreadable status lookup fails the `main` `docs-deploy` job rather
-  than deploying.
-- A docs edit pushed to `main` while the guard is still pending is skipped, and the tag pipeline
-  then deploys from the tag commit, so re-run `docs-deploy` on `main` after the tag pipeline
-  finishes.
+  `release-main-pipeline-guard` job to be `success`, so a later docs push to `main` still leaves
+  that version out (#2398).
+- It fails closed: a failed or unreadable status lookup fails the `main` `docs-build` job rather
+  than building.
+- A docs edit pushed to `main` while the guard is still pending builds without the new version;
+  once the tag pipeline's `pages` has run, the next `main` docs push includes it. To republish
+  sooner, re-run `docs-build` and `pages` on `main`.
 
 What the refusal **did** stop, one tag-pipeline job each:
 
@@ -440,7 +441,7 @@ What the refusal **did** stop, one tag-pipeline job each:
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
-| `docs-deploy` | the versioned docs: `<tag> v<MAJOR.MINOR> latest` plus `set-default` for a stable tag, or `<tag> next` for a pre-release |
+| `pages` | docs.visiban.com with the new release at `/` and `/vX.Y/` (GA minors; other tags republish the site unchanged) |
 
 So the GitLab Release page names a version whose images cannot be pulled yet.
 Treat the refusal as an open incident, not a quiet failure.
@@ -451,17 +452,9 @@ re-tagging. If the release has to be abandoned instead:
 
 1. Delete the GitLab Release and the tag. The mirrors carry the deletion.
 2. Reopen the milestone if it was closed.
-3. Nothing to roll back in the docs: the versioned docs are published only by the tag
-   pipeline after the guard (#1997), so a refused release never reached `gh-pages`, unless a
-   manual deploy ran (a docs push to `main` after the refusal skips the version, because the
-   tag's guard job is not `success`; #2398). If a docs deploy for the tag ran anyway (for example a manual `DOCS_VERSION=<tag>` run on
-   `main`), remove it with `mike delete --push <tag>` from a checkout with
-   `docs/requirements.txt` installed and push access to `gh-pages`. For a stable tag, also
-   point the aliases back at the previous stable version with
-   `mike alias --push --update-aliases <previous-tag> latest v<previous MAJOR.MINOR>`, then
-   `mike set-default --push v<previous MAJOR.MINOR>`. Docs versions and aliases are always
-   `v`-prefixed (for example `v1.1.0` and `v1.1`); an unprefixed alias creates a stray
-   duplicate entry (#1270).
+3. Nothing to roll back on the docs site: the new version is published only by the tag
+   pipeline's `pages` after the guard, and `main` leaves it out until then (#1997, #2398). The
+   snapshot itself is in the release commit; revert it with the rest of the release.
 4. Cut a new version once `main` is green.
 
 **What the guard checks:**
@@ -470,7 +463,7 @@ re-tagging. If the release has to be abandoned instead:
   `schedule` pipelines at the same commit are ignored, they run a different job set).
 - It reads that pipeline's jobs, not its top-level status.
 - Every job must be `success` unless `scripts/wait-for-main-pipeline.py` lists it in
-  `EXEMPT_JOBS` (cache warmers, the `main` image pushes, `docs-deploy`, and the manual on-demand
+  `EXEMPT_JOBS` (cache warmers, the `main` image pushes, and the manual on-demand
   tools).
 - A failed `allow_failure: true` job counts as a failure here: a release does not ship over a red
   `backend-lint`, `oidc-smoke` or SAST analyzer. The one tolerated failure is `dep-scan-osv`
@@ -521,9 +514,9 @@ that introduced it.
 **What is never canceled:** jobs with an external side effect are `interruptible: false` and are
 never canceled once they start. `scripts/tests/ci-interruptible.test.sh` enforces the list:
 
-- image, manifest and attestation pushes, `helm-publish`, `github-release`, `docs-deploy`,
+- image, manifest and attestation pushes, `helm-publish`, `github-release`, `pages`,
   `pages`, `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`, `sonar:scan`
-- `release-main-pipeline-guard` (seconds on `main`; it is `docs-deploy`'s only need)
+- `release-main-pipeline-guard` (seconds on `main`; `pages` needs it)
 - the kind/Compose drills
 - the scheduled-only long jobs (`backend-mutation`, `backend-mutation-report`,
   `nightly-load-test`, `backend-schema-fuzz-deep`)
@@ -701,7 +694,7 @@ class, script failures included. Use `retry: 0` to opt out.
 `retry: 0` with a reason on the line, and any new job whose side effect is not safe to repeat
 must do the same:
 
-- `helm-publish`, `github-release`, `docs-deploy`, `pages`, the image-attest jobs
+- `helm-publish`, `github-release`, `pages`, the image-attest jobs
 - `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`
 - `main-red-tripwire` (posts issue comments)
 - `backend-schema-fuzz-deep` (files issues in `after_script`)

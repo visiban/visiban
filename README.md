@@ -105,8 +105,8 @@ Full documentation is at **[docs.visiban.com](https://docs.visiban.com/next/)**.
 To serve the docs locally:
 
 ```bash
-pip install -r docs/requirements.txt
-mkdocs serve --dev-addr=localhost:8001
+cd docs-site && npm ci
+npm run dev   # http://localhost:4321/next/ — Node 22.12+
 ```
 
 ---

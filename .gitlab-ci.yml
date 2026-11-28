@@ -3788,6 +3788,9 @@ docs-build:
         DOCS_RELEASED_ONLY: "1"
   before_script:
     - apk add --no-cache git bash python3
+    # check:version-anchors reads each archived version's source commit
+    # (docs-versions.mjs `source`); v1.1's is reachable only through the tags.
+    - git fetch --quiet --tags origin
   script:
     - cd docs-site
     - npm ci --no-audit --no-fund

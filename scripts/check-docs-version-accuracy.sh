@@ -14,7 +14,9 @@
 # version (1.2.0-rc.1) means 1.2.0 is NOT yet released; only a plain X.Y.Z
 # counts as shipped.
 #
-# Checks (scan set = README.md, VISIBAN_FEATURES.md, docs/**/*.md):
+# Checks (scan set = README.md, VISIBAN_FEATURES.md, docs/**/*.md; never the archived
+# docs versions under docs-site/src/content/docs/vX.Y/, which state what was true
+# at that release and would fail this gate forever, #2019):
 #   1. Future-tense claims — "Coming in X", "Ships in X", "Lands in X",
 #      "Arrives in X", "Planned for X", "Scheduled/Slated/Targeted for X",
 #      "Expected in X", "Will ship/land in X" — where X is at or below the
