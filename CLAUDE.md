@@ -116,7 +116,7 @@ Claude Code sessions on this repo run at roughly 110 M tokens per active day; th
 ## Documentation conventions
 
 - Docs live in the OSS repo alongside the code — never split into a separate repo
-- When writing or updating documentation, invoke `/docs` — it covers structure, version callouts, enterprise callouts, nav updates, and build verification
+- When writing or updating documentation, use the `docs-writer` agent (`.claude/agents/docs-writer.md`) — it covers structure, version callouts, enterprise callouts, sidebar updates, and build verification. The site is built by `docs-site/`; see `docs/maintainers/docs-site.md`
 
 ---
 

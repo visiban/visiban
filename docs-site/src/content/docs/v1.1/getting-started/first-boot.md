@@ -1,5 +1,6 @@
 ---
 title: "First Boot"
+lastUpdated: false
 ---
 
 ## Automatic admin bootstrap
@@ -92,7 +93,7 @@ kubectl exec -it -n visiban $(kubectl get pods -n visiban -l app.kubernetes.io/c
 
 On first login you will be shown a password change screen. You cannot access the application until a new password (minimum 12 characters) is set. The temporary password cannot be reused.
 
-Once SMTP is configured, regular users (not just admins) can reset their own passwords via **Forgot password?** on the login page — no administrator intervention required. See [Authentication — Forgot password](https://docs.visiban.com/v1.1/administration/authentication/#forgot-password-self-service-password-reset) for SMTP setup notes.
+Once SMTP is configured, regular users (not just admins) can reset their own passwords via **Forgot password?** on the login page — no administrator intervention required. See [Authentication — Forgot password](/v1.1/administration/authentication/#forgot-password-self-service-password-reset) for SMTP setup notes.
 
 ## Customising the bootstrap account
 

@@ -1,0 +1,1815 @@
+---
+title: "Create, move, and track cards"
+lastUpdated: false
+---
+
+Create a card with `POST /api/v1/boards/{board_id}/cards/`, sending a `title`, a `column`, and a `swimlane` (member role or above):
+
+```bash
+curl -X POST -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
+  -d '{"title": "Fix login bug", "column": 1, "swimlane": 2}' \
+  http://localhost:8000/api/v1/boards/3/cards/
+```
+
+List a board's cards with `GET` on the same path.
+
+**Yes, but:** the target column must have `allow_card_creation` enabled, and WIP or weight limits can answer `409`. See [create](#post-apiv1boardsboard_idcards) and [WIP and weight limit enforcement](#wip--weight-limit-enforcement).
+
+**Go deeper:** [Cards](#cards), [Archive](#archive), [Move](#move), [History](#history), [Timeline](#timeline), [Comments](#comments), [Attachments](#attachments), [Relations](#relations-since-12), [Parent and children](#parent-and-children-since-13), [Checklist](#checklist).
+
+**Why it matters:** card writes appear in activity history and reach connected clients over WebSockets, so a script's moves are visible to the team.
+
+**The big picture:** cards and everything attached to one — moves, comments, attachments, checklists, relations, and activity history.
+
+## Cross-board card query
+
+### `GET /api/v1/cards/`
+
+> **Added in 1.2**
+
+Paginated, filterable card query across every board the requesting user can access — for
+table/list views over large boards and for incremental sync (`?updated_since=`). This is
+additive: it does not change `GET /api/v1/boards/{board_id}/cards/` (a bare array of up to 200
+cards per request, offset-paged with optional `limit`/`offset`) or `GET
+/api/v1/boards/\{board_id\}/full/` (every active card, unpaginated) below.
+
+**Access scoping:** identical to `GET /api/v1/boards/` — boards you own, are a direct member
+of, or have via group-ancestry inheritance, or every board if you have `can_access_all_content`.
+A card never appears here unless its board would appear in your board list; this holds even if
+you pass `?board=<id>` for a board you cannot access — the result is an empty page, not a 403.
+
+**Response shape:** `{results, next_cursor}` — **not** the `{count, offset, page_size, results}`
+envelope `OffsetCountPagination` uses elsewhere. This endpoint uses cursor pagination instead of
+offset pagination because it is designed for a card feed under concurrent writes (incremental
+sync): offset pagination needs a stable row order and `COUNT(*)`, and a page walk can otherwise
+skip or repeat rows as cards are created/updated/archived between page fetches. There is no
+`previous` field — walk forward only, re-fetching page one (no `cursor`) to restart.
+
+```json
+{
+  "results": [
+    { "id": 101, "uid": "3a9f1c2d7e4b8a05", "board": 4, "column": 2, "swimlane": 1, "...": "..." }
+  ],
+  "next_cursor": "cD0yMDI2LTA0LTAxKzAwJTNBMDAlM0EwMA%3D%3D"
+}
+```
+
+`next_cursor` is `null` on the last page. Pass it back as `?cursor=<value>` to fetch the next
+page; treat it as opaque.
+
+**Query parameters**
+
+| Parameter | Description |
+|---|---|
+| `?board=<id>` | Restrict to one board |
+| `?swimlane=<id>` | Filter by swimlane ID |
+| `?column=<id>` | Filter by column ID |
+| `?assignee=<id>` | Filter by assignee user ID |
+| `?label=<id>` | Filter by label ID |
+| `?priority=<value>` | Filter by priority (`low`, `medium`, `high`, `urgent`) |
+| `?due_before=<YYYY-MM-DD>` | Cards with a due date on or before this date (ISO 8601) |
+| `?due_after=<YYYY-MM-DD>` | Cards with a due date on or after this date (ISO 8601) |
+| `?updated_since=<ISO 8601 datetime>` | Cards updated at or after this timestamp — the incremental-sync filter. A UTC offset of 16 hours or more returns `400` |
+| `?include_archived=true` | Include archived cards. Omit or `false` to exclude them (the default, matching the endpoints below) |
+| `?search=<q>` | Filter by title and description (partial, case-insensitive; results are unchanged for ASCII text; case folding of some non-ASCII letters, such as Turkish dotted/dotless i and Greek final sigma, may differ from earlier releases). A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3, #1887*; it was a `500` on PostgreSQL) |
+| `?ordering=<field>` | Sort results. Allowed values: `updated_at` (default: `-updated_at`, i.e. most recently updated first), `-updated_at`, `created_at`, `-created_at`. Every value is a 2-tuple with an `id` tiebreaker under the hood, so cursor pagination stays stable when many cards share the same timestamp. An unrecognized value falls back to the default rather than erroring. `due_date` is deliberately not an ordering option — it is nullable, and a nullable cursor field can silently skip or duplicate rows across a page boundary. |
+| `?cursor=<opaque>` | Page cursor from a previous response's `next_cursor`. A cursor that cannot be decoded, or whose position is not a timestamp Postgres can store (not a valid date and time, or a UTC offset of 16 hours or more), returns `400` with `{"detail": "cursor is not a valid page cursor.", "code": "invalid_query_param"}` |
+| `?page_size=<n>` | Rows per page (default 50, max 200) |
+
+**Rate limit:** 120 requests/minute per user (scope `card_query`), counted separately from the general 5000/hour per-user budget. Over the limit the endpoint answers `429 Too Many Requests` with `{"detail": "Request was throttled. Expected available in N seconds."}` and a `Retry-After` header. A client doing incremental sync should pace its page walk and honor `Retry-After`. See [Rate limits](/v1.2/api/#rate-limits).
+
+A filter value that fails its type check (`?updated_since=x`, `?assignee=x`) returns `400` with `{"updated_since": ["Enter a valid date/time."], "detail": "updated_since: Enter a valid date/time.", "code": "invalid_query_param"}`: the [bad query parameter](/v1.2/api/#error-responses) shape, plus a field-keyed entry for the parameter.
+
+**Card response fields:** the same fields as the card response field table under
+`GET /api/v1/boards/{board_id}/cards/{id}/` below, plus `board` (the board's integer ID) —
+single-board endpoints omit `board` because the URL already scopes to one board; a cross-board
+list has to say which board each row belongs to. `assignee_id` and `label_ids` (the write-only
+fields used to set an assignee or labels) are not present — this endpoint is read-only. This includes `external_ref` (read-only here; `null` when unset). Since 1.3 (#1922) this includes `dimension_plans`, in the same shape (`[]` when nothing is planned), and since 1.3 (#2651) `dimension_states`, in the same shape (`[]` when no dimension has a value).
+
+---
+
+## Cards
+
+### `GET /api/v1/boards/{board_id}/cards/`
+List the board's active (non-archived) cards, optionally filtered. Returns at most 200 cards per request.
+
+> **Response shape:** a bare JSON array (`[ {...}, {...} ]`), not the standard `{count, offset, page_size, results}` envelope of other list endpoints, and not the `{results, next_cursor}` shape of the cross-board `GET /api/v1/cards/` above. Generic clients that assume an envelope must special-case it. The board UI bulk-loads cards via `GET /api/v1/boards/{board_id}/full/` (no cap); use this endpoint for targeted lookups such as search.
+
+**200-card cap and truncation headers** (since 1.2)
+
+Without `limit`/`offset` the response is the first 200 matching cards, as before. Every `200` response also carries two headers that tell a client whether it got everything:
+
+| Header | Value |
+|---|---|
+| `X-Total-Count` | Number of active cards matching the filters, ignoring `limit`/`offset` |
+| `X-Truncated` | `true` when more matching cards exist after the returned ones, otherwise `false` |
+
+Both headers are CORS-exposed, so cross-origin browser clients can read them. Before 1.2 a board with more than 200 matching cards was truncated with no signal.
+
+To walk past the cap, page with `limit` and `offset` (offset paging, not the cursor paging of `GET /api/v1/cards/`):
+
+```
+GET /api/v1/boards/4/cards/?limit=200&offset=0     -> X-Total-Count: 450, X-Truncated: true
+GET /api/v1/boards/4/cards/?limit=200&offset=200   -> X-Total-Count: 450, X-Truncated: true
+GET /api/v1/boards/4/cards/?limit=200&offset=400   -> X-Total-Count: 450, X-Truncated: false
+```
+
+Rows are ordered by `ordering` with the card ID as tiebreaker, so a walk over an unchanged board returns every card exactly once. Cards created, moved or archived mid-walk can still shift rows across a page boundary; for a feed under concurrent writes use the cursor-paginated `GET /api/v1/cards/?board=<id>`.
+
+**Query parameters**
+
+| Parameter | Description |
+|---|---|
+| `?limit=<n>` | Maximum cards to return. Default and maximum `200`; a larger value is clamped to `200`. `0` returns `[]` with the headers set (a count-only request). A blank value means the default; a negative or non-integer value returns `400` with `{"detail": "...", "code": "invalid_query_param"}` |
+| `?offset=<n>` | Number of matching cards to skip. Default `0`. An offset past the end returns `[]`. A blank value means the default; a negative or non-integer value is treated as `0`, as on every other endpoint (*Changed in 1.2, #1823*). Only a value above 2^62 returns `400`, with `{"detail": "...", "code": "invalid_query_param"}` like a bad `limit` |
+| `?search=<q>` | Filter by title and description (partial, case-insensitive; results are unchanged for ASCII text; case folding of some non-ASCII letters, such as Turkish dotted/dotless i and Greek final sigma, may differ from earlier releases). A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3, #1887*; it was a `500` on PostgreSQL) |
+| `?assignee=<id>` | Filter by assignee user ID |
+| `?unassigned=true` | Return only cards with no assignee (`false` returns only assigned cards) |
+| `?priority=<value>` | Filter by priority (`low`, `medium`, `high`, `urgent`) |
+| `?column=<id>` | Filter by column ID |
+| `?swimlane=<id>` | Filter by swimlane ID |
+| `?due_before=<YYYY-MM-DD>` | Cards with a due date on or before this date (ISO 8601) |
+| `?due_after=<YYYY-MM-DD>` | Cards with a due date on or after this date (ISO 8601) |
+| `?overdue=true` | Cards past their due date (due date is set and is before today in `INSTANCE_TIMEZONE`: UTC by default; before 1.3, the server host's local date). `false` returns the rest: cards with no due date or a due date of today or later |
+| `?blocked=true` | Cards that are blocked, manually or by an active `blocks` relation (the card's `is_blocked`). `false` returns the rest. *Added in 1.3* (#1149) |
+| `?ordering=<field>` | Sort results. Prefix with `-` for descending. Allowed fields: `position` (default), `due_date`, `created_at`, `priority`. Example: `?ordering=-due_date` |
+
+A filter value that fails its type check returns `400` with the field-keyed body this endpoint has returned since 1.1, plus `detail` and `code` (*added in 1.2, #1832*): `?assignee=x` gives `{"assignee": ["Enter a number."], "detail": "assignee: Enter a number.", "code": "invalid_query_param"}`. Branch on `code`. See [Error responses](/v1.2/api/#error-responses).
+
+### `POST /api/v1/boards/{board_id}/cards/`
+Create a card. Requires member or above. The target column must have `allow_card_creation` enabled.
+
+The target column's WIP and weight limits are enforced exactly as on a [move](#wip--weight-limit-enforcement) into it: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, and a board admin (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may pass the optional `?force=true` query parameter to override a soft limit (anyone else gets `403`; hard mode has no override). *Changed in 1.2 (#1428): creates were not checked before.*
+
+`notify_assignee` (optional boolean, default `false`, since 1.3, #2211): `true` sends the card's assignee the `assigned` notification ("You were assigned to ..."), the same one an assignee change sends, once the create commits. It is skipped when the assignee is the caller, is inactive, turned off `notif_card_assigned`, or is not a current member of the board. The web app sends it only for a swimlane [default team](/v1.2/api/boards/)'s pre-assignment; without it, a create with an `assignee_id` sends no `assigned` notification, as before (the MCP `create_card` tool and board import never send it). A value that is not a JSON boolean returns `400` keyed `notify_assignee`. Ignored on update. When the `assigned` notification is sent, the card's creation does not also send the "moved to `<first column>`" one, so the assignee gets exactly one notification (*changed in 1.3*, only for creates with `notify_assignee: true`). Every other create keeps its "moved" notification: an assignee who has **Card moved** on is still told the new card "moved to" its first column.
+
+Since 1.3 (#2191), the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid, where they previously got `400` with field errors for an invalid body. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
+
+Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight (#1602).
+
+**Request**
+```json
+{
+  "title": "Fix login bug",
+  "column": 1,
+  "swimlane": 2,
+  "priority": "high",
+  "assignee_id": 5,
+  "label_ids": [1, 3],
+  "due_date": "2026-04-01",
+  "weight": 2
+}
+```
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/`
+Get a single card. The response includes a read-only `uid` (a stable 16-character hex identifier that survives rename, move, and reassignment) and a `version` integer that increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040). Archiving and restoring through the API or MCP, and comment, attachment, checklist or relation changes, leave it unchanged; it never decreases. Clients may pass `version` back on the [move endpoint](#move) as an optimistic concurrency token.
+
+**Card response field table**
+
+Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /cards/{id}/`, `GET /cards/`, and all mutation responses (archive, unarchive, move).
+
+| Field | Type | Read-only | Nullable | Description |
+|---|---|---|---|---|
+| `id` | integer | yes | no | Database primary key |
+| `uid` | string | yes | no | Stable 16-character hex UID; never changes after creation |
+| `column` | integer | no | no | Column FK ID; update via the [move endpoint](#move) only |
+| `swimlane` | integer | no | no | Swimlane FK ID; update via the [move endpoint](#move) only |
+| `title` | string | no | no | Card title |
+| `description` | string | no | no | Rich-text description (plain text or Markdown); empty string if unset |
+| `priority` | string | no | no | One of `"low"`, `"medium"`, `"high"`, `"urgent"` |
+| `assignee` | object / null | yes | yes | Assignee user — `{ id, username, display_name, avatar_url }` or `null` |
+| `assignee_id` | integer / null | write-only | yes | Write-only FK for setting the assignee; omitted from responses |
+| `labels` | array | yes | no | Array of label objects — `[{ id, uid, name, color }]` |
+| `label_ids` | integer[] | write-only | no | Write-only list of label PKs; omitted from responses |
+| `due_date` | string / null | no | yes | ISO 8601 date (e.g. `"2026-04-01"`) or `null` |
+| `weight` | integer | no | no | Story-point weight; default `1` |
+| `position` | integer | no | no | Sort order within the column/swimlane cell (0-based); update via the [move endpoint](#move) only — a `PATCH`/`PUT` that changes `position` returns `400 Bad Request` (since 1.2, #1275). Echoing the current value back is accepted. |
+| `created_by` | object / null | yes | yes | User who created the card — same shape as `assignee`; `null` for cards created before the field was added |
+| `created_at` | string | yes | no | ISO 8601 creation timestamp |
+| `updated_at` | string | yes | no | ISO 8601 timestamp of last field update |
+| `last_moved_at` | string / null | yes | yes | ISO 8601 timestamp of the card's most recent `CardMovement`; `null` for cards that have never been moved |
+| `last_move_is_creation` | boolean | yes | yes | `true` when the most recent `CardMovement` is the card's creation (empty `from_column_name`, type `move`) rather than a move. Clients use it to avoid labeling a new card "moved"; `last_moved_at` is unchanged |
+| `column_entered_at` | string / null | yes | yes | ISO 8601 start of the card's open visit to its current column, since 1.3 (#459): the clock the [dwell time overlay](/v1.2/features/board/#dwell-time) runs from. A swimlane-only move does not change it, unlike `last_moved_at`; a move to another column, a restore or a reopen does. `null` for an archived card, a card in a done column, and a card with no measured open visit (no recorded movement, or a column that does not match its history). Not on the anonymous share-link payload. Definition: [Flow metric definitions](/v1.2/architecture/decisions/#bottleneck-overlay-459) |
+| `attachment_count` | integer | yes | no | Number of attachments on this card |
+| `checklist_total` | integer | yes | no | Total number of checklist items |
+| `checklist_done` | integer | yes | no | Number of checked checklist items |
+| `checklist_open_due_dates` | array of strings | yes | no | Since 1.3 (#445). Sorted `YYYY-MM-DD` due dates of the unchecked checklist items that have one. Not on the anonymous share-link payload. |
+| `checklist_open_assignee_ids` | array of integers | yes | no | Since 1.3 (#445). One user id per unchecked checklist item that has an assignee (a user repeats once per item). Not on the anonymous share-link payload. |
+| `is_stale` | boolean | yes | no | `true` when the card has not moved within the board's `staleness_threshold_days` window; `false` otherwise. `is_stale` ignores the card's column, so a Done-column card can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards. |
+| `archived_at` | string / null | yes | yes | ISO 8601 timestamp of archiving, or `null` for active cards |
+| `version` | integer | yes | no | Optimistic concurrency counter; increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040), so a move sent with the `version` read before an admin save gets `409 version_conflict`. Archiving and restoring through the API or MCP, and comment, attachment, checklist or relation changes, leave it unchanged. It never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass as `version` in the [move endpoint](#move) to enable OCC. PATCH and PUT do not accept or check `version`. |
+| `custom_field_values` | array | no | no | Values for the board's [custom fields](/v1.2/api/boards/#custom-fields-since-12) — `[{ field_definition, value }]`. Readable and writable in the same shape; see below. Empty array when the card has no values. |
+| `dimension_plans` | array | yes | no | *Added in 1.3* (#1922). One entry per planned [dimension](/v1.2/features/custom-fields/#dimension-fields-13): `[{ field_id, owner, next_action, target_date, updated_at }]`. `owner` is a user object or `null`, `target_date` is `YYYY-MM-DD` or `null`. Read-only here; written through the [dimension plan endpoint](#dimension-plans-since-13). Empty array when nothing is planned. Not part of the public share payload. |
+| `dimension_states` | array | yes | no | *Added in 1.3* (#2651). When each [dimension](/v1.2/features/custom-fields/#dimension-fields-13)'s value last changed: `[{ field_id, changed_at }]`, one entry per dimension field that has a value, in the board's field order. `changed_at` is an ISO 8601 timestamp, or `null` when the time is unknown (a value set before 1.3 with no matching history entry, or one written on 1.3 by CSV import or the seed and demo commands, which record no time). Only a real change moves it: saving the value a card already has does not. Clearing a value removes its entry; a dimension with no value is "not set", and its age is the card's `column_entered_at`. Carried by the card's existing value read, so it adds no query. Not part of the public share payload. |
+| `external_ref` | object / null | no | no | Link to the GitLab/GitHub merge request, pull request, or issue that implements this card (since 1.2) — `{ provider, ref, url }` or `null`. Always present; `null` when unset. Readable and writable in the same shape; see [External ref](#external-ref-since-12). |
+| `is_blocked` | boolean | yes | no | *Added in 1.3* (#1149). `true` when the card is blocked manually (`blocked_at` is set) or by at least one active `blocks` relation (`blocker_count` > 0). Derived; the one signal the card face and the board's **Blocked only** filter show. |
+| `blocked_at` | string / null | yes | no | *Added in 1.3* (#1149). When the card's open [manual block](#block-and-unblock-since-13) started, or `null` when it is not manually blocked. Changes only through the block and unblock endpoints; PATCH ignores it. |
+| `blocked_reason` | string | yes | no | *Added in 1.3* (#1149). The open manual block's reason; `""` when not manually blocked. Changes only through the block endpoint. |
+| `blocker_count` | integer | yes | no | Number of active cards blocking this one — see [Relations](#relations-since-12). Counts only the `blocks` relation type, only where this card is the blocked end, and only where the blocking card is not archived. `relates_to` never contributes. The relation list itself is not on the card payload; fetch it from the relations endpoint. |
+
+**Example response**
+
+```json
+{
+  "id": 101,
+  "uid": "3a9f1c2d7e4b8a05",
+  "column": 2,
+  "swimlane": 1,
+  "title": "Fix login bug",
+  "description": "Steps to reproduce: ...",
+  "priority": "high",
+  "assignee": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
+  "labels": [{ "id": 3, "uid": "lb_abc123", "name": "Bug", "color": "#EF4444" }],
+  "due_date": "2026-04-01",
+  "weight": 2,
+  "position": 0,
+  "created_by": { "id": 5, "username": "bob", "display_name": "Bob Jones", "avatar_url": null },
+  "created_at": "2026-03-01T10:00:00Z",
+  "updated_at": "2026-03-15T09:41:22Z",
+  "last_moved_at": "2026-03-15T09:41:22Z",
+  "last_move_is_creation": false,
+  "column_entered_at": "2026-03-15T09:41:22Z",
+  "attachment_count": 2,
+  "checklist_total": 3,
+  "checklist_done": 1,
+  "checklist_open_due_dates": ["2026-04-02"],
+  "checklist_open_assignee_ids": [7],
+  "is_stale": false,
+  "archived_at": null,
+  "version": 4,
+  "custom_field_values": [
+    { "field_definition": 12, "value": "raid10" },
+    { "field_definition": 13, "value": "4" }
+  ],
+  "external_ref": {
+    "provider": "gitlab",
+    "ref": "acme/webapp!45",
+    "url": "https://gitlab.com/acme/webapp/-/merge_requests/45"
+  },
+  "blocker_count": 1,
+  "is_blocked": true,
+  "blocked_at": null,
+  "blocked_reason": ""
+}
+```
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/`
+Update card fields. Requires member or above. Returns `404 Not Found` if the card was deleted concurrently; nothing is saved. A PATCH/PUT racing an archive or move is evaluated against the card's state when written, not when the request began: it returns `404 Not Found` if the card was archived concurrently (as for any archived card), and a concurrent move is kept. Only the submitted fields change, and echoing the pre-move `column`/`swimlane`/`position` is rejected with `use_move_endpoint` (see below).
+
+> **Ownership gate:** Members may only edit cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+**Patchable fields:** `title`, `description`, `priority`, `weight`, `due_date`, `assignee_id`, `label_ids`, `custom_field_values`, `external_ref`
+
+**`PUT /api/v1/boards/{board_id}/cards/{id}/`** is also accepted, with the same permissions, ownership gate, side effects and errors. The difference is which fields are required. `PATCH` needs none. `PUT` requires `title`, `column` and `swimlane`, as on create; `column` and `swimlane` must be the card's *current* values (see the note below on moving cards), so a `PUT` is in practice a round trip of a card you just read. Any other field a `PUT` leaves out keeps its current value; it is not reset. Prefer `PATCH` for edits.
+
+> **Weight limit:** raising `weight` in a column with a `weight_limit`, on a board with `enforce_weight_limits` on, returns `409` with `weight_limit_exceeded` (same body as a [move](#wip--weight-limit-enforcement)) when the column's total would exceed the limit; a board admin (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override with the optional `?force=true` query parameter. Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2 (#1428).*
+
+#### Custom field values (since 1.2)
+
+`custom_field_values` reads and writes in the same shape, so a returned representation can be sent straight back:
+
+```json
+{ "custom_field_values": [{ "field_definition": 12, "value": "raid10" }] }
+```
+
+- **Only the fields named in the payload are touched.** A PATCH naming one field leaves every other value alone.
+- **Sending `""` or `null` clears a field**, removing its value rather than storing a blank. A cleared field is absent from later responses.
+- Values are validated and normalized per the definition's `field_type`: a `number` must
+  parse as a finite decimal, a `date` must be `YYYY-MM-DD`, a `dropdown` value must be one
+  of the definition's current `choices`, and a `checkbox` accepts `true`/`false`, `"true"`/
+  `"false"`, `"1"`/`"0"` and `"yes"`/`"no"` and stores `"true"` or `"false"`. A `url` must
+  be an absolute `http://` or `https://` URL — see
+  [URL fields](/v1.2/api/boards/#url-fields). A `multi_select` value is read back as a JSON array
+  *string* (`"[\"web\",\"ios\"]"`) and may be written as that string, as an array of
+  strings, or as one plain choice; every entry must be a current choice or one already on
+  the card — see [Multi-select fields](/v1.2/api/boards/#multi-select-fields). A value may be at
+  most 500 characters; a longer one (a long URL or a long multi-select included) is
+  rejected, not truncated.
+- *(Since 1.3, #2218)* A `date` value is stored and read back as `YYYY-MM-DD`, whichever
+  other spelling of the same day the server also accepts (`20260105`, `2026-1-5`, or an ISO
+  week date such as `2026-W02-1` or `2026-W02`, which is that week's Monday). A `number` value
+  keeps the spelling you sent (`"1.50"`, `"1e3"`), except that digit-group underscores and
+  non-ASCII digits are rewritten (`"1_000"` is stored as `"1000"`). The value is still a
+  string. Values stored by earlier versions are rewritten the same way by the upgrade's
+  migration, so a value you read back may differ in spelling from the one you wrote.
+- A `field_definition` id that does not belong to this card's board is rejected with `400`,
+  as is the same field appearing twice in one payload.
+- Setting a value is a card edit: it uses the same role allow-list and ownership gate as any other field, bumps `version`, and appears in the `card.updated` WebSocket payload.
+- `is_required` is **not enforced** in this release.
+
+**Errors:**
+- `400 Bad Request` with the message on `custom_field_values` for any of the above. The whole update is rolled back, so one failed value never leaves a card half-updated.
+
+#### External ref (since 1.2)
+
+`external_ref` links a card to the merge request, pull request, or issue that implements it. It is also accepted on `POST /api/v1/boards/{board_id}/cards/`. Read and write share one shape:
+
+```json
+{
+  "external_ref": {
+    "provider": "github",
+    "ref": "acme/webapp#123",
+    "url": "https://github.com/acme/webapp/pull/123"
+  }
+}
+```
+
+| Key | Type | Description |
+|---|---|---|
+| `provider` | string | One of `"gitlab"`, `"github"`, `"other"` |
+| `ref` | string | 1-255 characters. Surrounding whitespace is trimmed; no inner whitespace, control, or invisible Unicode formatting characters (e.g. zero-width space, bidi overrides). Freeform, e.g. `owner/repo#123` or `group/proj!45` |
+| `url` | string | At most 2048 characters. Must be an absolute `http` or `https` URL with a host. Surrounding whitespace is trimmed; embedded whitespace, control, or invisible formatting characters are rejected, as are backslashes and a percent-encoded host |
+
+- **Omitting the key leaves the link untouched.** Sending `null` removes it. Sending an object replaces the whole link; all three keys are required even on PATCH, and a partial object is a `400`.
+- The response always includes the key; it is `null` when no link is set.
+- `javascript:`, `data:`, `ftp:`, protocol-relative, and relative URLs are rejected, as are
+  URLs that embed credentials (`user:pass@host`). The host is not checked against `provider`,
+  so self-hosted GitLab and GitHub Enterprise URLs are accepted.
+- Setting the link is a card edit: it uses the same role allow-list and ownership gate as any other field (viewers receive `403`), bumps `version`, and appears in the `card.updated` WebSocket payload. This release writes no activity-history entry.
+- Not included in the anonymous public share-link payload, because a ref can reveal private repository names.
+- The field names and value rules above are a stable public contract. The model's `full_clean()` enforces the same rules, so an integration that writes the table directly must call it (or use the API).
+
+**Errors:** `400 Bad Request` with the error nested under `external_ref`, keyed by sub-field:
+
+```json
+{ "external_ref": { "url": ["Only http and https URLs are allowed."] } }
+```
+
+A non-object value (other than `null`) returns
+`{ "external_ref": { "non_field_errors": ["..."] } }`.
+
+> **`column`, `swimlane`, and `position` cannot be changed via PATCH/PUT.** Echoing the card's *current* value is accepted, so a PUT client that round-trips the full representation still works. Submitting a *different* value, on the same board or another, is rejected with `400` and body `{"code": "use_move_endpoint", "detail": "..."}`. To move a card, always use `POST /api/v1/boards/{board_id}/cards/{id}/move/`, which enforces WIP/weight limits and writes the `CardMovement` audit trail.
+
+> `column` and `swimlane` are also rejected on **create** (`POST`) when they reference a column/swimlane belonging to a different board — `400`, not `404`.
+
+> `uid` is not patchable — any `uid` value sent in the request body is silently ignored.
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/`
+Delete a card. Requires member or above. Returns `404 Not Found` if the card was deleted or archived concurrently; the request has no effect. Returns `409 Conflict` with `{"code": "links_changed", "detail": ...}` if the card's parent/child links kept changing while it was being deleted; nothing is deleted, retry the request (#2409).
+
+> **Ownership gate:** same rule as [PATCH](#patch-apiv1boardsboard_idcardsid): members may only delete cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+Deleting a card also deletes its [relations](#relations-since-12). Broadcasts
+`card.deleted`, plus `card.updated` for every card this one was actively
+blocking, whose `blocker_count` drops as a result.
+
+---
+
+## Archive
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/archive/`
+Soft-delete a card. Takes no body. Sets `archived_at` to now, removes the card from the active board view, and excludes it from WIP/weight counts. **Minimum role: Member.** Returns `404 Not Found` if the card was deleted concurrently. If the delete lands after the archive committed, the archive stays applied but the response is still `404`, since no card is left to return (#1585).
+
+> **Ownership gate:** same rule as [PATCH](#patch-apiv1boardsboard_idcardsid): members may only archive cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+If the card is already archived this is a no-op — `200 OK` is returned with the current card state.
+
+**Response** — full card object with `archived_at` set.
+
+Broadcasts `card.archived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/unarchive/`
+Unarchive a card. Takes no request body (`force` is a query parameter, below). Clears `archived_at`; the card re-enters its original column and swimlane. It keeps its original position when no live card has taken that slot since; otherwise it goes to the end of the cell. **Minimum role: Member.** Returns `404 Not Found` if the card was deleted concurrently (including a no-op restore of a card that vanished before the response was built, #1585); nothing is saved.
+
+> **Ownership gate:** same rule as [PATCH](#patch-apiv1boardsboard_idcardsid): members may only unarchive cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+**Response** — full card object with `archived_at: null`.
+
+Archived cards do not count toward a column's limits, so a restore is checked like a [move](#wip--weight-limit-enforcement) into the card's column: `409` with `wip_limit_exceeded`, `wip_hard_blocked`, or `weight_limit_exceeded`, nothing restored. A board admin (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override a soft limit with the optional `?force=true` query parameter; hard mode has no override. Restoring a card that is not archived is still a no-op `200`. *Changed in 1.2 (#1428).*
+
+Broadcasts `card.unarchived` to all board WebSocket subscribers. Also broadcasts `card.updated` for every card this one was actively blocking, whose [`blocker_count`](#relations-since-12) changes when it leaves (or rejoins) the board.
+
+### `GET /api/v1/boards/{board_id}/cards/archived/`
+List all archived cards for the board, newest archived first. Available to all board members including viewers.
+
+**Query parameters**
+
+| Parameter | Description |
+|---|---|
+| `offset` | Pagination offset (default: `0`). A negative value is treated as `0`; a value above `2^62` returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. `count` is always the total number of archived cards, including when `offset` is past the end and `results` is empty. |
+
+**Response** — paginated envelope, page size fixed at 50:
+
+```json
+{
+  "count": 124,
+  "offset": 0,
+  "page_size": 50,
+  "results": [
+    { "id": 101, "uid": "3a9f1c2d7e4b8a05", "archived_at": "2026-03-20T12:00:00Z", "..." : "..." }
+  ]
+}
+```
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/status/`
+Check whether a card exists and is archived. The deep-link handler (`?card=`) uses it to explain why a target card is not in the active board view.
+
+**Permissions:** any board member (viewer and above).
+
+**Response**
+```json
+{ "archived": true }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `archived` | boolean | `true` when the card exists but is archived; `false` when it is active |
+
+**Errors:** `404 Not Found` if the card does not belong to this board or has been hard-deleted.
+
+---
+
+## Block and unblock (since 1.3)
+
+> **Added in 1.3** (#1149)
+
+A card can be marked **blocked** with a reason ("Waiting on customer", "Vendor outage") and later unblocked. It is a *state*, not a dependency: use a [`blocks` relation](#relations-since-12) when the blocker is another card. Each block is recorded with who, when and why, so blocked time can be measured per card, summed per column in [Analytics](/v1.2/api/boards/#get-apiv1boardsidanalytics), and grouped by reason. See [Blocked cards](/v1.2/features/blocked-cards/).
+
+Both actions follow the edit rule: **minimum role Member**, and a member may block or unblock only cards they created unless they have the `is_moderator` entitlement or are a board admin (`403` otherwise). Viewers and collaborators get `403` before the body is read. An archived card, or a card on another board, is `404`. Each bumps `version`, writes a `CardActivity` row (`blocked` / `unblocked`), and broadcasts `card.updated` with the full card after the transaction commits. There is no new WebSocket event type.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/block/`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reason` | string | yes | Trimmed; then 1-500 characters. A missing or blank reason is `400` with `{"reason": ["Enter a reason to block this card."]}` |
+
+**Response** — `200 OK`, the full card with `is_blocked: true` and `blocked_at` / `blocked_reason` set.
+
+| Status | When |
+|---|---|
+| `400` | `reason` missing, blank, over 500 characters, or contains a NUL character |
+| `403` | Viewer or collaborator, or a member blocking a card another user created |
+| `404` | No such card on this board, or the card is archived |
+| `409` | `{"code": "card_already_blocked", "detail": "This card is already blocked."}`: the card already has an open block |
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/unblock/`
+
+The body is optional.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `resolution` | string | no | How the block was resolved; up to 500 characters. Default `""` |
+
+**Response** — `200 OK`, the full card with `blocked_at: null` and `blocked_reason: ""`. `is_blocked` stays `true` if a `blocks` relation still blocks the card: unblock clears the manual block only.
+
+| Status | When |
+|---|---|
+| `400` | `resolution` over 500 characters |
+| `403` | As for block |
+| `404` | As for block |
+| `409` | `{"code": "card_not_blocked", "detail": "This card is not blocked."}`: the card has no open block |
+
+## Dimension plans (since 1.3)
+
+Each [dimension](/v1.2/features/custom-fields/#dimension-fields-13) on a card can carry a plan: who owns it, the next action, and an optional target date (#1922). The plan is separate from the dimension's value, so a dimension with no value yet can still be planned, and clearing the value keeps the plan. Same edit rule as block: **minimum role Member**, and a member may plan only cards they created unless they have the `is_moderator` entitlement or are a board admin. It bumps `version` and broadcasts `card.updated` with the full card after the transaction commits; there is no new WebSocket event type.
+
+### `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`
+
+A full replace: an omitted key is cleared. Sending all three empty (`{}`) removes the plan.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `owner_id` | integer / null | no | An assignable board member (viewers excluded). Default `null` |
+| `next_action` | string | no | Up to 200 characters, trimmed. Default `""` |
+| `target_date` | string / null | no | `YYYY-MM-DD`. Default `null`. An open dimension past its target date counts toward the card's "need attention" count |
+
+**Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history (since 1.3, #2703): see [dimension plan edits](#card-activity-dimension-plan-edits-since-13).
+
+| Status | When |
+|---|---|
+| `400` | `owner_id` is not an assignable member; `next_action` over 200 characters or containing a NUL character; `target_date` is not a date |
+| `403` | Viewer or collaborator, or a member planning another user's card |
+| `404` | The card is not on this board or is archived, or `field_id` is not a dimension field on this board |
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/blocks/`
+
+Every manual block of the card, newest first, open or closed. Readable by every board member, viewers included, and for archived cards too, like the card's other history.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | |
+| `blocked_at` | string | ISO 8601 |
+| `blocked_by` | object \| `null` | User who blocked the card; `null` once that user is deleted |
+| `reason` | string | |
+| `unblocked_at` | string \| `null` | `null` while the block is open |
+| `unblocked_by` | object \| `null` | |
+| `resolution` | string | `""` when none was given |
+| `column_name` | string | The column the card was in when it was blocked (kept after the column is deleted) |
+| `column_uid` | string | That column's [stable UID](/v1.2/features/stable-uids/) |
+| `duration_seconds` | integer | Measured to `unblocked_at`, or to now while open |
+| `imported_from_username` | string \| `null` | As on activities: set only on blocks created by a board import |
+
+```json
+[
+  {
+    "id": 12,
+    "blocked_at": "2026-10-28T09:12:00Z",
+    "blocked_by": { "id": 3, "username": "jordan", "display_name": "Jordan Lee", "avatar_url": null },
+    "reason": "Waiting on customer sign-off",
+    "unblocked_at": null,
+    "unblocked_by": null,
+    "resolution": "",
+    "column_name": "Review",
+    "column_uid": "c0l5a1b2c3d4e5f6",
+    "duration_seconds": 284400,
+    "imported_from_username": null
+  }
+]
+```
+
+Hard-deleting a card keeps its block history for the board's analytics; deleting the board removes it.
+
+---
+
+## Move
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/move/`
+Move a card to a new column/swimlane/position. Creates a `CardMovement` record if column or swimlane changes. Requires member or above. Returns `404 Not Found` if the card was deleted concurrently; the move is not saved (#1585). Since 1.2 it also returns `404` when the destination column or swimlane, or the board, was deleted while the request was in flight (#1602).
+
+Since 1.3 (#2225), the role is checked before the body's shape: a caller below member (a viewer or collaborator) gets `403` even when the body is not a JSON object, where they previously got `400` with `{"detail": "Request body must be a JSON object."}`. Members still get that `400`, and a caller with no access to the board gets `404`.
+
+> **Ownership gate:** Members can freely move unassigned cards, cards assigned to themselves, and cards they created. Moving a card that is assigned to a different user and that the member did not create requires the `is_moderator` entitlement or Admin role. In that case, non-moderator members receive `403 Forbidden` with body `{"code": "permission_denied", "detail": "Moving a card assigned to another member requires Moderator or Admin access — ask a board admin."}`.
+
+**Request**
+```json
+{ "column_id": 3, "swimlane_id": 2, "position": 0, "version": 4 }
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `column_id` | ✓ | ID of the destination column (must belong to this board) |
+| `swimlane_id` | | ID of the destination swimlane (must belong to this board). *Optional since 1.3* (#2370): omitted or `null` keeps the card in its current swimlane, read under the move's lock, so a column-only move cannot put back a lane another user just changed. Earlier releases required it and answered `404` without it. |
+| `position` | | Target position within the destination cell (0-based, default: `0`). Out-of-range values are clamped: a negative value places the card first, a value past the last card places it last. A value that is not an integer returns `400` with body `{"detail": "position must be an integer."}` (since 1.2, #1570). |
+| `version` | | Optimistic concurrency token. When provided, the server rejects the move with `409 Conflict` (`code: "version_conflict"`) if the card has been modified since the client last fetched it. Omitting this field disables the OCC check. A move without `version` can still get `409 version_conflict` in one rare case: the card is changed by other writers between the server's read and its row lock on several consecutive attempts (the server re-reads and retries before giving up). Re-fetch and retry. |
+
+**Version conflict error**
+
+```json
+{
+  "code": "version_conflict",
+  "detail": "This card was modified by another user. Please refresh and try again.",
+  "current_version": 5
+}
+```
+
+**Response**
+```json
+{
+  "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05", ... },
+  "movement": {
+    "id": 42,
+    "card_uid": "3a9f1c2d7e4b8a05",
+    "card_title": "Fix login bug",
+    "from_column": 2,
+    "from_column_name": "To Do",
+    "from_column_uid": "a1b2c3d4e5f60718",
+    "to_column": 3,
+    "to_column_name": "Doing",
+    "to_column_uid": "9f8e7d6c5b4a3210",
+    "from_swimlane": 1,
+    "from_swimlane_name": "Acme Corp",
+    "from_swimlane_uid": "deadbeef01234567",
+    "to_swimlane": 1,
+    "to_swimlane_name": "Acme Corp",
+    "to_swimlane_uid": "deadbeef01234567",
+    "moved_by": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
+    "moved_at": "2026-03-15T09:41:22Z",
+    "movement_type": "move",
+    "notes": ""
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `moved_by` | object | User who performed the move — `{ id, username, display_name, avatar_url }` |
+| `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
+| `imported_from_username` | string / null | *Since 1.2.* Always `null` here; set only on records created by a board import with history (see the history endpoints below) |
+| `notes` | string | Optional notes recorded at move time (empty string by default) |
+
+The `movement` key is **absent** from the response when only the position changed within the same cell (no column or swimlane change) — a `CardMovement` record is created, and the `movement` key included, only when the card actually changes column or swimlane.
+
+#### Entry requirements (since 1.3, #1923)
+
+A column can require conditions on a card's custom fields before the card
+enters it ([configured per column](/v1.2/api/boards/#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)).
+They are checked on a **forward** move into another column (target position
+greater than the source), on create and on restore, never on a backward move,
+a swimlane-only move, a sub-column move or a weight update. The column's
+`entry_enforcement` decides what happens:
+
+- `warn`: the write succeeds, and the `200`/`201` body gains an additive
+  `entry_unmet` list (the same item shape as below). The movement stores it
+  (`CardMovement.entry_unmet`), and since 1.3 (#2655) every movement read
+  returns it as `entry_unmet`: card and board movement history, the move
+  response's `movement`, a timeline `move` entry's `data`, the JSON export and
+  the MCP movement objects. It is `null` on a movement that recorded nothing.
+  The key is absent from the `200`/`201` body when everything was met.
+- `block`: `409`, unless an eligible actor (as for a soft WIP limit) retries
+  with `?force=true` **and** an `override_reason`. A missing reason is
+  `400 override_reason_required`, whoever the actor is.
+- `hard`: `409` for every role; `force` is ignored.
+
+```json
+{
+  "code": "entry_requirements_unmet",
+  "detail": "This card does not meet 1 entry requirement of \"Proposal\".",
+  "column_name": "Proposal",
+  "mode": "block",
+  "unmet": [{"requirement_uid": "r1", "operator": "gt", "operand": "50000",
+             "field_uid": "f1", "field_name": "Amount",
+             "field_set_uid": null, "field_set_name": null}],
+  "also": []
+}
+```
+
+`also` lists the bodies of the other limits the same write trips (for
+example a soft `wip_limit_exceeded`); one `force` and reason covers them all.
+When a hard WIP limit trips alongside an entry requirement, the hard body is
+returned and gains `also` naming the entry requirement. Bodies of writes that
+trip no entry requirement are unchanged. Over MCP there is no `force`, so
+`block` acts as `hard`. Clients older than 1.3 show their generic conflict
+message for this code; it can only occur on a column that opted into `block`
+or `hard`.
+
+<a id="wip-weight-limit-enforcement"></a>
+
+#### WIP / weight limit enforcement
+
+When `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board and the target column is at or above its limit, the move returns `409 Conflict`. Since 1.2 (#1428) the same check, bodies, and override rules also apply to card create, restore from archive, and a `PATCH` that raises `weight` (see those endpoints above). Board import is exempt by design, because it restores a board as exported. The bodies:
+
+```json
+{ "code": "wip_limit_exceeded", "column_name": "Doing", "current_count": 5, "wip_limit": 5 }
+```
+
+```json
+{ "code": "weight_limit_exceeded", "column_name": "Doing", "current_weight": 10, "weight_limit": 10, "card_weight": 2 }
+```
+
+When `enforce_wip_hard` is enabled on the board, the limit cannot be overridden by any role — all users receive `409 Conflict` with code `wip_hard_blocked`:
+
+```json
+{ "detail": "WIP limit enforced — move blocked.", "code": "wip_hard_blocked", "column_name": "Doing", "current_count": 5, "wip_limit": 5 }
+```
+
+When `enforce_wip_hard` is not enabled, board admins (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override the limit by appending `?force=true` to the move URL:
+
+```bash
+POST /api/v1/boards/1/cards/42/move/?force=true
+```
+
+`?force=true` only matters when the move would otherwise be blocked by a real WIP or weight breach; on a move that hits no limit it is a no-op that succeeds for any role. A non-admin whose move *does* hit a limit and sends `?force=true` receives `403 Forbidden`.
+
+#### Swimlane limits
+
+> **Added in 1.3** (#1150)
+
+A swimlane can have its own `wip_limit` and `weight_limit` (see [Swimlane limits](/v1.2/api/boards/#swimlane-limits-since-13)). The same paths enforce them: move, create, restore, and a `PATCH` that raises `weight`. A move is checked against the target swimlane only when it adds to the swimlane's counted total, so a move between two counted columns of one swimlane, or into a column that does not count, never trips it. A move into a counted column from a column of the same swimlane that does not count (for example Done -> Doing under the default, where done columns do not count) *is* checked. Each swimlane chooses `limit_enforcement`: `"block"` (board admins (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) can override with `?force=true`), `"hard"` (no override for the WIP limit), or `null` to follow the board's flags as a column does. The bodies add `swimlane_name`; `column_name` names the target cell's column, and the counters are the swimlane's:
+
+```json
+{ "code": "swimlane_wip_limit_exceeded", "column_name": "Doing", "swimlane_name": "Acme Corp", "current_count": 3, "wip_limit": 3 }
+```
+
+```json
+{ "detail": "Swimlane WIP limit enforced — move blocked.", "code": "swimlane_wip_hard_blocked", "column_name": "Doing", "swimlane_name": "Acme Corp", "current_count": 3, "wip_limit": 3 }
+```
+
+```json
+{ "code": "swimlane_weight_limit_exceeded", "column_name": "Doing", "swimlane_name": "Acme Corp", "current_weight": 8, "weight_limit": 10, "card_weight": 3 }
+```
+
+When more than one limit trips, the response names the strictest: a hard limit before a soft one, then the column before the swimlane, then WIP before weight. A board with no swimlane limits gets exactly the column bodies above. One `?force=true` from a board admin (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) overrides every soft limit the move trips, and none of the hard ones.
+
+The `*_uid` fields in the movement record are permanent: they stay set after the referenced column or swimlane is deleted (the FK `*_id` becomes `null`, the UID is preserved). See [Stable UIDs](/v1.2/features/stable-uids/).
+
+---
+
+## History
+
+### Paging a card's history lists
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+`GET` on a card's `movements/`, `activities/`, `comments/` and `attachments/` returns a bare JSON array of **every** row on the card, as it always has. A long-lived card's activity log grows on every field edit, so since 1.3 each of the four also accepts optional paging parameters and always sends the card list's count headers. The body is the same bare array either way.
+
+| Query param | Notes |
+|---|---|
+| `limit` | Maximum rows to return, at most 200 (larger values are clamped). Omit it for every row. A negative or non-integer value is a `400` with `{"detail": ..., "code": "invalid_query_param"}` |
+| `offset` | Rows to skip (default `0`). A negative or non-integer value is treated as `0`; a value above 2^62 is a `400` (`invalid_query_param`) |
+
+| Response header | Notes |
+|---|---|
+| `X-Total-Count` | Number of rows on the card, ignoring `limit`/`offset` |
+| `X-Truncated` | `true` when more rows exist after the returned ones, otherwise `false` |
+
+Order is fixed with the row `id` as a tiebreaker (movements, activities and attachments newest first, comments oldest first), so offset paging neither skips nor repeats a row on an unchanged card. Access checks are unchanged: a card you cannot see is a `404` whatever the query string.
+
+```
+GET /api/v1/boards/4/cards/17/activities/?limit=200            -> X-Total-Count: 450, X-Truncated: true
+GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count: 450, X-Truncated: false
+```
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/movements/`
+Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](/v1.2/features/stable-uids/).
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
+Activity log (field changes, comments, attachments, checklist events, and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | |
+| `event_type` | string | |
+| `from_value` | string | |
+| `to_value` | string | |
+| `actor` | object \| `null` | User who triggered the event, or `null` if that user has since been deleted |
+| `created_at` | string | ISO 8601 timestamp |
+| `imported_from_username` | string \| `null` | *Since 1.2.* `null` unless the entry was created by a board import with history; then `actor` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](/v1.2/features/card-history/#imported-history) |
+| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). On the dimension plan entries (`dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, #2703), the dimension field's name. `null` on every other event type and on entries recorded before 1.3. Read-only |
+| `assigned_by` | object \| `null` | *Since 1.3 (#2594).* On an `override_used` entry whose `from_value` is `assignee`, the user who assigned the card when the override was made, in the same shape as `actor`; a snapshot, so a later reassignment does not change it. `null` on every other entry, on admin overrides, on imported entries and once that user is deleted. Read-only |
+
+```json
+[
+  {
+    "id": 501,
+    "event_type": "status_changed",
+    "from_value": "To Do",
+    "to_value": "In Progress",
+    "actor": { "id": 3, "username": "jordan", "display_name": "Jordan Lee", "avatar_url": null },
+    "created_at": "2026-09-20T14:03:11Z",
+    "imported_from_username": null,
+    "item_text": null,
+    "assigned_by": null
+  }
+]
+```
+
+---
+
+## Timeline
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/timeline/`
+Unified, paginated timeline that merges card movements, field-change activities and (since 1.3) gate transitions into a single chronological feed, sorted newest-first. **Minimum role: any board member (viewer and above).**
+
+Use it for one list combining moves, comments, field edits, checklist events, attachments, and system events, instead of fetching `movements/` and `activities/` separately and merging client-side.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `50` | Page size. Capped at `200`; a negative value is treated as `0` and a non-integer value as the default. `count` is the real total even when the page is empty (`limit=0`). |
+| `offset` | integer | `0` | Zero-based page offset. A negative value is treated as `0`; a value above `2^62` returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. |
+| `event_types` | string | _(all)_ | Comma-separated filter groups. Valid values: `move`, `gate` (*added in 1.3*, #2365), `comment`, `field`, `checklist`, `attachment`, `system`. Omit to include all event types. |
+| `include_counts` | boolean | `false` | *Added in 1.3* (#967). `true` adds a [`counts`](#timeline-counts) object to the response. Any other value, or omitting it, leaves `counts` out and skips its aggregate queries (up to three; a group the page already counted is reused). |
+
+`event_types` group mapping:
+
+| Group | Included `event_type` values |
+|---|---|
+| `move` | All `CardMovement` records |
+| `gate` | *Added in 1.3* (#2365). `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
+| `comment` | `comment_added` |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `blocked`, `unblocked` (#1149), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
+| `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
+| `attachment` | `attachment_added`, `attachment_deleted` |
+| `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371) |
+
+A `planned_released` entry (#2371) has `from_value` `parent_reached` (the parent reached or skipped past the column; no actor) or `pulled` (the child left To do early), and `to_value` the child's due date or `""`. A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` (no actor; also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach) and `to_value` `planned` or `now`. Neither names the parent, its board, its column or the person who moved the parent.
+
+An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1.3*, #1149): how long the block it closed lasted, or `null` when no closed block matches (an imported entry whose block history was not imported).
+
+<a id="timeline-gate-entries"></a>
+**Gate entries** (*added in 1.3*, #2365). A card moving between the sub-columns of a gated stage (see [Gated stages and gate transitions](#gated-stages-and-gate-transitions-13-1102)) writes a `CardGateTransition` row per gate crossed, and no movement. Those rows are `kind: "gate"` entries, with `event_type` `gate_passed` or `gate_reopened`, and `data` in the same shape as the move response's `gate_transitions` items (`id`, `card_uid`, `card_title`, `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid`, `kind`, `from_index`, `to_index`, `reason`, `cause`, `movement`, `actor` as a username, `created_at`, `imported_from_username`). `sub_column_name` is the sub-column the card reached. `cause` is `move` for a move between sub-columns, `stage_edited` when a stage-settings change moved the card (its sub-column was removed), or `import`.
+
+A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column is a gated stage). So one move never shows as several entries.
+
+Gate entries are included when `event_types` is omitted, because omitting it means every event type. A client that names its groups (any list without `gate`) gets the same entries and `count` as before 1.3. A client that omits `event_types` and does not know `kind: "gate"` should skip those entries; the entry envelope is unchanged.
+
+**Response**
+
+```json
+{
+  "count": 84,
+  "next": "https://your-instance.example.com/api/v1/boards/1/cards/42/timeline/?limit=50&offset=50",
+  "previous": null,
+  "results": [
+    {
+      "id": 317,
+      "kind": "move",
+      "ts": "2026-04-10T14:22:00Z",
+      "actor": {
+        "id": 7,
+        "username": "alice",
+        "display_name": "Alice Smith",
+        "avatar_url": null
+      },
+      "event_type": "move",
+      "data": {
+        "id": 317,
+        "from_column": 2,
+        "from_column_name": "In Progress",
+        "to_column": 3,
+        "to_column_name": "Done",
+        "from_swimlane": 1,
+        "from_swimlane_name": "Acme Corp",
+        "to_swimlane": 1,
+        "to_swimlane_name": "Acme Corp",
+        "moved_at": "2026-04-10T14:22:00Z",
+        "movement_type": "move",
+        "notes": "",
+        "from_gates_passed": null,
+        "from_gates_open": null,
+        "to_gates_passed": null,
+        "entry_unmet": null
+      }
+    },
+    {
+      "id": 58,
+      "kind": "gate",
+      "ts": "2026-04-09T16:40:00Z",
+      "actor": {
+        "id": 7,
+        "username": "alice",
+        "display_name": "Alice Smith",
+        "avatar_url": null
+      },
+      "event_type": "gate_passed",
+      "imported_from_username": null,
+      "data": {
+        "id": 58,
+        "card_uid": "k3j9x2m1q8w4",
+        "card_title": "Checkout redesign",
+        "column": 2,
+        "column_name": "In Progress",
+        "column_uid": "c7n2p5r8t1v4",
+        "sub_column_name": "Review",
+        "sub_column_uid": "s4d8f2h6j9l3",
+        "kind": "pass",
+        "from_index": 0,
+        "to_index": 1,
+        "reason": "",
+        "cause": "move",
+        "movement": null,
+        "actor": "alice",
+        "created_at": "2026-04-09T16:40:00Z",
+        "imported_from_username": null
+      }
+    },
+    {
+      "id": 204,
+      "kind": "activity",
+      "ts": "2026-04-09T10:05:00Z",
+      "actor": {
+        "id": 9,
+        "username": "bob",
+        "display_name": "Bob Jones",
+        "avatar_url": null
+      },
+      "event_type": "priority_change",
+      "data": {
+        "event_type": "priority_change",
+        "from_value": "medium",
+        "to_value": "high"
+      }
+    }
+  ]
+}
+```
+
+<a id="timeline-counts"></a>
+**`counts`** (*added in 1.3*, #967; present only with `include_counts=true`)
+
+```json
+{
+  "count": 12,
+  "next": null,
+  "previous": null,
+  "results": [],
+  "counts": { "move": 4, "gate": 0, "comment": 3, "field": 2, "checklist": 2, "attachment": 1, "system": 0 }
+}
+```
+
+One integer per `event_types` group, always every key (`gate` was added in 1.3 by #2365; a client should not assume a fixed key set). The totals ignore `event_types`, so a filtered request still reports every group (the card sheet's History filter shows a count on each type, including the ones switched off). Their sum equals the unfiltered `count`. Clients must treat `counts` as optional: a request without `include_counts=true`, or a server older than 1.3, omits it.
+
+**`CardTimelineEntry` fields**
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Primary key of the underlying `CardMovement`, `CardActivity` or `CardGateTransition` record (unique within a `kind`, not across kinds) |
+| `kind` | string | `"move"` for movement records; `"activity"` for field-change or system activity records; since 1.3, `"gate"` for gate transitions with no movement (#2365). Skip a `kind` you do not know |
+| `ts` | string | ISO 8601 timestamp — `moved_at` for movements, `created_at` for activities and gate transitions |
+| `actor` | object / null | User who triggered the event — `{ id, username, display_name, avatar_url }`. `null` for system-generated events |
+| `event_type` | string | Concrete event type (see group mapping table above). For `kind: "move"` entries this is the `movement_type` value (e.g. `"move"`, `"archived"`, `"unarchived"`) |
+| `imported_from_username` | string / null | *Since 1.2.* The underlying record's `imported_from_username` — `null` unless it came from a board import with history |
+| `data` | object | Raw fields from the underlying record. Shape differs by `kind` — see examples above. `move` entries include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`) and the Warn record `entry_unmet` (#2655, `null` when nothing was unmet). `gate` entries carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)). `activity` entries include `event_type`, `from_value`, and `to_value`; since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`: the field's name on `custom_field_changed`, #1921; `null` on entries recorded before 1.3; the dimension's name on the dimension plan entries, #2703), and since 1.3 `override_used` entries carry `item_text` (the reason) and `assigned_by` (#2594: the activity's `assigned_by` user object, `null` when there is none). |
+
+**Errors**
+
+| Status | Description |
+|---|---|
+| `400 Bad Request` | `event_types` names a group not in the allowed set — `{"detail": "Invalid event_types: ... Valid groups: ...", "code": "invalid_query_param"}` (`code` added in 1.2) |
+| `400 Bad Request` | `offset` is above `2^62` — `{"detail": "offset must not exceed ...", "code": "invalid_query_param"}` |
+| `404 Not Found` | Requesting user has no access to the board |
+| `404 Not Found` | Card does not exist or does not belong to this board |
+
+---
+
+## Comments
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/comments/`
+List comments, oldest first. Requires board member or above. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | |
+| `author` | object \| `null` | User who posted the comment — `{ id, username, display_name, avatar_url }` — or `null` if that user has since been deleted. For an imported comment, the user who ran the import |
+| `body` | string | Plain text, at most 10,000 characters |
+| `created_at` | string | ISO 8601 timestamp |
+| `updated_at` | string | ISO 8601 timestamp |
+| `imported_from_username` | string \| `null` | *Since 1.2.* Read-only. `null` unless the comment was created by a JSON or Trello board import; then `author` is the importing user and this is the author name the source named (a JSON file's `author`, a Trello member's display name; `""` when it named nobody). Comments imported by earlier versions carry `null`. See [Imported history](/v1.2/features/card-history/#imported-history) |
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/comments/`
+Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; nothing is saved.
+
+**Request** `{ "body": "Looking into this now." }` — returns the new comment, with `imported_from_username: null`. The field is read-only and ignored if sent.
+
+**Error response (card comment cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `COMMENT_MAX_PER_CARD` comments (default 1000, operator-configurable; see [Comment and checklist limits](/v1.2/administration/configuration/#comment-and-checklist-limits)). The comment that would go past it is refused and nothing is stored; comments already on the card are kept.
+
+```json
+{ "code": "comment_quota_exceeded", "detail": "This card already has the maximum of 1000 comments." }
+```
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/comments/{comment_id}/`
+Delete a comment. **Minimum role: Collaborator.** Collaborators may delete only their own comments, regardless of `is_moderator`. Members with the `is_moderator` entitlement (or admin role) may delete any comment. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+---
+
+## Attachments
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/attachments/`
+List attachments, newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists). Response fields per attachment: `id`, `filename`, `size` (bytes), `url` (absolute URL — scheme + host + path, built from the request), `uploaded_by` (user object, or `null` if the uploader has since been deleted), `uploaded_at`.
+
+To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`.
+
+```bash
+curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
+  -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
+```
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
+Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](/v1.2/administration/configuration/#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+**Allowed file types**
+
+The server validates both the declared `Content-Type` and the file's magic bytes. Uploads with a disallowed type are rejected with `HTTP 400`. Since 1.3 (#2007) the magic bytes must belong to the declared type: a PDF sent as `image/png` is rejected, where earlier versions accepted any allowed signature for any binary type. A WebP file must carry `WEBP` after its `RIFF` header. Plain-text and CSV uploads are checked for HTML or script markup over the whole file, not only the first 4 KB.
+
+| Category | Accepted types |
+|---|---|
+| Images | JPEG, PNG, GIF, WebP |
+| Documents | PDF |
+| Office (OOXML) | DOCX, XLSX, PPTX |
+| Archives | ZIP |
+| Text | Plain text, CSV |
+
+**Error response (unsupported type)**
+
+```json
+{ "detail": "File type 'application/x-executable' is not allowed. Accepted types: images (JPEG, PNG, GIF, WebP), PDF, Office documents (DOCX, XLSX, PPTX), plain text, CSV, ZIP." }
+```
+
+**Error response (magic-byte mismatch)**
+
+```json
+{ "detail": "File content does not match its declared type (image/png). The file may be corrupt or its type may have been misrepresented." }
+```
+
+**Error response (markup in a text file)** — `400 Bad Request`. A `text/plain` or `text/csv` upload containing `<script`, `<svg`, `<!doctype`, `<html` or `<iframe` (any case, anywhere in the file since 1.3).
+
+```json
+{ "detail": "File contains HTML/script content and cannot be uploaded as text/plain. Rename it with an appropriate extension or remove the embedded markup." }
+```
+
+**Error response (no file provided)** — `400 Bad Request`
+
+```json
+{ "detail": "No file provided." }
+```
+
+**Error response (file too large)** — `400 Bad Request`
+
+```json
+{ "detail": "File too large. Maximum size is 10 MB." }
+```
+
+**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](/v1.2/administration/configuration/#attachment-limits)). The upload that would break either is refused and nothing is stored; attachments already on the card are kept. Deleting one makes room.
+
+```json
+{ "code": "attachment_quota_exceeded", "detail": "This card already has the maximum of 100 attachments. Delete one to upload another." }
+```
+
+The byte quota uses the same `code` with a different `detail`:
+
+```json
+{ "code": "attachment_quota_exceeded", "detail": "This upload would take the card's attachments over its 1 GB limit. Delete an attachment to make room." }
+```
+
+Branch on `code`, not on `detail`: the message names the configured limit and its wording may change.
+
+**Error response (upload rate limit)** — `429 Too Many Requests` *(since 1.3)*. Uploads have their own per-user limit, the `attachment_upload` throttle scope (default 120 per hour, `ATTACHMENT_THROTTLE_UPLOAD_RATE`), on top of the general per-user API limit. Listing attachments does not count against it. The `Retry-After` header gives the wait in seconds.
+
+```json
+{ "detail": "Request was throttled. Expected available in 1800 seconds." }
+```
+
+**Error response (viewer role)** — `403 Forbidden`. Viewers cannot upload attachments; collaborators and above can.
+
+```json
+{ "detail": "Viewers cannot perform this action." }
+```
+
+**Error response (uploads disabled)** — `403 Forbidden`. Returned when the site administrator has disabled uploads instance-wide; applies to all roles including admins.
+
+```json
+{ "code": "feature_disabled", "detail": "File uploads are disabled by the site administrator." }
+```
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/attachments/{attachment_id}/`
+Delete an attachment. **Minimum role: Collaborator.** Collaborators may delete only their own attachments, regardless of `is_moderator`. Members with the `is_moderator` entitlement (or admin role) may delete any attachment. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+---
+
+## Relations (since 1.2)
+
+Typed links between two cards **on the same board**. The board stores one
+canonical direction per relation and derives the inverse at read time, so
+"A blocks B" and "B is blocked by A" are the same row read from two ends —
+they cannot drift apart.
+
+Relation types:
+
+| `relation_type` | Meaning | Symmetric |
+|---|---|---|
+| `blocks` | The card this row was created from blocks the other card | no |
+| `relates_to` | The two cards are associated, with no ordering implied | yes |
+
+`relates_to` is stored in a canonical order (lower card id first), so adding
+the same pair from either end is the same relation and the second attempt is
+rejected as a duplicate.
+
+Cross-board relations are not supported. A `to_card` on another board is
+rejected with `400` and the response discloses nothing about that card.
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/relations/`
+
+List this card's relations, each resolved to **this card's** point of view.
+Any board role may read.
+
+Ordered: `blocked_by` first, then `blocks`, then `relates_to`; oldest first
+within each group.
+
+**Response**
+
+```json
+[
+  {
+    "id": 42,
+    "relation_type": "blocks",
+    "direction": "blocked_by",
+    "card": {
+      "id": 88,
+      "uid": "9f2c1a7b3d4e5f60",
+      "title": "Provision the staging cluster",
+      "column": 2,
+      "archived": false
+    },
+    "created_at": "2026-09-15T11:02:31Z"
+  }
+]
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Relation PK — pass to the delete endpoint |
+| `relation_type` | string (enum) | `blocks` or `relates_to` — the **stored** type, identical from both ends of the relation (*Changed in 1.3, #1976*: published as the `RelationTypeEnum` enum in OpenAPI; values unchanged) |
+| `direction` | string (enum) | `blocks`, `blocked_by`, or `relates_to` — the type as read from the card in the URL (*Changed in 1.3, #1976*: published as the `DirectionEnum` enum in OpenAPI; values unchanged) |
+| `card` | object | The card at the other end — `{ id, uid, title, column, archived }` |
+| `created_at` | string | ISO 8601 timestamp of when the relation was created |
+
+:::caution[Read `direction`, not `relation_type`]
+`relation_type` is the stored type and does not change with the viewer. From
+the blocked card's side a row reads `relation_type: "blocks"` with
+`direction: "blocked_by"`; a client that reads `relation_type` alone gets
+the wrong sentence. Always render from `direction`. Since 1.3 (#1976) both
+fields are published as enums in the OpenAPI schema (`RelationTypeEnum`,
+`DirectionEnum`); the wire values have not changed.
+:::
+
+`card.archived` is `true` when the linked card has been archived. Such a
+relation is still listed so it can be found and removed, but an archived
+blocker does **not** count toward `blocker_count`.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/relations/`
+
+Link this card to another card on the same board. **Minimum role: Member.** Returns `404 Not Found` if the card in the URL was deleted concurrently; nothing is saved.
+
+One tier stricter than the checklist and comment endpoints, which admit
+collaborators: a relation changes how a *different* card reads for everyone on
+the board, and collaborators have read-only access to card state.
+
+**Request** `{ "to_card": 88, "direction": "blocked_by" }`
+
+| Field | Type | Description |
+|---|---|---|
+| `to_card` | integer | PK of the card at the other end. Must be on this board and not archived. |
+| `direction` | string | `blocks`, `blocked_by`, or `relates_to` — stated from the point of view of the card in the URL. |
+
+The request names a **direction**, not a storage layout. `blocked_by` records
+"the other card blocks this one", so both readings are creatable from the same
+card without the client needing to know which end is stored as `from_card`.
+`relates_to` is normalized by card id, so sending it from either end produces
+the same row.
+
+Returns `201` with the same object shape as the list endpoint, resolved to the
+card in the URL.
+
+**Rejected with `400`.** The body is `{"code": "<code>", "detail": "<message>"}`
+— both plain strings, the same shape as `feature_disabled` and
+`export_restricted` — so a client branches on `body.code === "<code>"` rather
+than string-matching the message. (1.2.0-beta.1 returned both values as
+single-item lists; that was normalized before 1.2.0, #1660.)
+
+| `code` | Condition |
+|---|---|
+| `self_relation` | `to_card` is the card in the URL (also enforced by a database check constraint) |
+| `cross_board` | `to_card` is on another board, or does not exist — deliberately the same answer either way, so the endpoint cannot be used to probe for cards on boards the caller cannot see |
+| `archived_card` | `to_card` is archived. Existing relations to a card archived later are kept and flagged, but a new one is refused |
+| `relation_exists` | The same relation already exists, including the same fact stated from the other end |
+| `relation_cycle` | `to_card` already blocks this card — two cards cannot block each other |
+
+An unknown `direction` is rejected as an ordinary field error on `direction`.
+
+**Yes, but:** Cycles longer than two hops (A → B → C → A) are **not** detected and are
+permitted.
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/relations/{relation_id}/`
+
+Remove a relation. **Minimum role: Member.** Returns `204`.
+
+The relation must involve the card in the URL at one end or the other; a
+relation between two unrelated cards returns `404`. Either end may delete —
+both cards display the relation, so the permission to unlink is the same from
+both sides. There is no per-creator restriction: a member can already edit both
+endpoint cards, so `created_by` is recorded for attribution, not authorization.
+
+### Real-time
+
+Adding or removing a relation publishes **two** `card.updated` events on the
+board channel — one per card at each end — because both cards' relation lists,
+and the blocked card's `blocker_count`, change together. Each event carries a
+complete card payload. See [WebSockets](/v1.2/api/websockets/).
+
+---
+
+## Parent and children (since 1.3)
+
+A card on a board whose cards can have children (`cards_can_have_children`,
+see [Boards](/v1.2/api/boards/)) can be the **parent** of cards on another board, its
+**children** (#1104). Relations stay same-board; this link is the cross-board
+one. The rules:
+
+- **Two tiers.** The parent is on a board with `cards_can_have_children: true`,
+  the child on a board with `false`. A child is never a parent.
+- **One parent per child, one child board per parent.** All of a parent's
+  children are on one board, and a parent has at most 100 children.
+- **Roles.** Linking needs `member` or higher on **both** boards. Either end
+  may unlink with `member` or higher on its own board; the child's side does
+  not need to be able to open the parent.
+- **No oracle.** A `parent_id` that does not exist and one on a board you
+  cannot open both answer the same `404`.
+- **Moves.** A card moved to another board in the Django admin loses its links.
+  Deleting either card deletes the link.
+- Links are not exported or imported, and the [public share link](/v1.2/api/boards/)
+  shows none of this.
+- **Rate limit.** The four link writes below (link, Add child, child-side
+  unlink, parent-side unlink) share a per-user limit, the `card_link_write` throttle
+  scope (default 300 per hour, `CARD_LINK_THROTTLE_WRITE_RATE`), on top of the
+  general per-user API limit. Over it, a write gets `429 Too Many Requests`
+  with a `Retry-After` header and changes nothing. Reading children does not
+  count against it.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/parent/`
+
+Link this card (the child) to a parent. Body: `{"parent_id": <int>}`.
+`201` returns `{"parent_id", "child_id"}`. Refusals are `400` with a `code`:
+
+| `code` | Meaning |
+|---|---|
+| `link_not_allowed` | That parent may not get children: its board is not a parent board and the card is not a leftover parent (a card that still has children on a board whose setting was turned off, since 1.3, #2446). Also returned when this card's board is a parent board, or the parent is on this card's own board. A card that was linked to that parent and then unlinked may be linked back (Undo) |
+| `self_link` | `parent_id` is this card |
+| `link_exists` | Already linked to that parent |
+| `already_has_parent` | This card has another parent; unlink it first |
+| `children_on_other_board` | That parent's children are on another board |
+| `children_limit` | That parent has 100 children |
+| `parent_archived` | That parent is archived: restore it first (since 1.3, #2447). Checked after `link_exists`, so re-saving a link the card already has still answers `link_exists`, and archiving or restoring a parent never removes its existing links. One exception: a card that was linked to that parent and then unlinked may be linked back while it is archived, so an unlink can be undone. A card never linked to it is refused. Add child (`POST .../children/`) refuses an archived parent with the same code, always: its new card was never linked |
+| `child_is_parent` / `parent_is_child` | Would make a third tier: this card has children of its own (for example a leftover parent, #2446), or the parent is itself a child |
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/parent/`
+
+Remove this card's parent link. `204`, or `404` when it has none. The server
+remembers the pair, so the card can be linked back to the same parent even
+while that parent is archived (see `parent_archived` above). The record has no
+API, export or event of its own; linking the pair again clears it, and
+deleting either card removes it.
+
+The Board tab's Children mode reads every parent's rollup and children on a board at once through [`GET /boards/{id}/children-view/`](/v1.2/api/boards/#children-mode-since-13) (#2370).
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/children/`
+
+This parent's children, computed for you. Any role on the parent's board.
+Query: `offset` (pages of 50).
+
+```json
+{"count": 2, "visible": true, "offset": 0, "limit": 50,
+ "results": [{"id": 51, "title": "Pen-test scoping call", "board_id": 7,
+              "column_id": 30, "column_name": "Doing", "swimlane_id": 12,
+              "swimlane_name": "General", "archived": false,
+              "position": 3, "assignee": null, "blocked": true,
+              "blocked_at": "2026-11-14T09:00:00+00:00"}],
+ "board": {"id": 7, "name": "Delivery", "role": "member",
+           "columns": [{"id": 30, "name": "Doing", "color": "#3B82F6",
+                        "wip_limit": 5, "is_done": false, "card_count": 4}]}}
+```
+
+When you cannot open the child board, `visible` is `false`, `results` is empty
+and only `count` is given: no title, board, column or id, and no `board` key.
+
+*Since 1.3 (#2209):* each row also carries `position`, `assignee` (or `null`),
+`blocked` (a manual block or an active same-board blocking relation, the card
+face's predicate) and `blocked_at` (the manual block's start, else `null`). On
+a visible read with children, `board` describes the child board for the
+Children tab: its `role` is **your** role there (it alone decides whether you
+may move a child), and each column's `card_count` counts the whole column,
+not just this parent's children. A parent with no children has no `board`.
+
+*Also since 1.3 (#2209):* each row carries the child board's card face,
+`priority`, `due_date` (or `null`) and `labels` (`[{id, name, color}]`), and
+`board` carries that board's WIP mode, `enforce_wip_limits` and
+`enforce_wip_hard` (and, since 1.3 (#1923), `allow_assignee_override`, with
+each row's `assigned_by`, the user id that assigned it or `null`), so a client
+can disable exactly the moves the move
+endpoint would refuse you. Neither is sent when `visible` is `false`.
+
+*Since 1.3 (#2553):* each row also carries `planned` (boolean): `true` while
+the child is planned for a later parent column and not yet released, so its
+`due_date` is inactive and it is neither Overdue nor Due soon. It is the
+child's own state, the same value as the card read's `planned`; the Needed
+column is not sent here. Like the other row fields, it is not sent when
+`visible` is `false`.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/children/`
+
+**Add child** (#2208): create a new card on another board and link it under
+this card, in one request and one transaction. Body:
+`{"board_id": <int>, "title": "<text>", "apply_default_team": <bool, optional>, "expected_assignee_id": <int or null, optional>, "needed_at_column": <int or null, optional>, "due_date": "<YYYY-MM-DD> or null, optional"}`. The card goes in that board's first
+column (which must allow card creation) and first lane, and that cell's WIP
+and weight limits apply as for any create. `201` returns the new card, as
+`POST .../cards/` does.
+
+- **Roles:** `member` or higher on both boards. A viewer or collaborator on
+  this card's board gets `403` before the body is read.
+- **Target:** a `board_id` that does not exist, one you cannot open, one where
+  you are below `member`, one whose cards can have children, one with no
+  swimlane or no column, one whose first column does not allow card creation, and this card's own board all answer the
+  same `404`.
+- **Rules:** the same `400` codes as linking (`link_not_allowed`,
+  `parent_is_child`, `parent_archived`, `children_on_other_board`, `children_limit`), decided
+  under the same locks. An archived parent always refuses Add child: the
+  exception for a previously unlinked card never applies to a new one. A parent's children always stay on one board, so once
+  it has a child, Add child only accepts that board. A blank or missing
+  `title` is `400` (keyed `title`). Nothing is created when it is refused.
+- **Default team** (#2211, since 1.3): the child is assigned the first member,
+  in team order, of the [default team](/v1.2/api/boards/) of the lane this card is in
+  who is active, still a listed non-viewer member of this card's board, and
+  can be assigned on the target board; the target board's own lanes are not
+  consulted. Nobody qualifying leaves it unassigned.
+  `"apply_default_team": false` skips this; a non-boolean value is `400`
+  (keyed `apply_default_team`). The default is `true`. The pre-assigned member
+  gets the usual `assigned` notification once, under the same rules as
+  `notify_assignee` on `POST .../cards/`.
+- **Expected assignee** (#2211, since 1.3): `expected_assignee_id` is the
+  person the client showed as pre-assigned (the target board's
+  `default_assignee_id` from `child-board-options`), or `null` when it showed
+  nobody. When it is sent, the default team's pick is applied only if it is
+  still that person; otherwise the child is created unassigned, never assigned
+  to someone else. Omitted, the current pick is applied. Anything other than
+  an integer or `null` is `400` (keyed `expected_assignee_id`).
+- **Limits:** a hard WIP or weight limit on the target cell answers `409`
+  (`wip_hard_blocked`, `wip_limit_exceeded`, `weight_limit_exceeded`, and the
+  `swimlane_*` forms), with the same body as `POST .../cards/`.
+- **Events:** `card.created` on the child's board, plus the same ids-only
+  `card.children_changed` and `card.parent_changed` pings as a link.
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/extensions/`
+
+Since 1.3, **experimental**: the shape may change before it is declared stable
+(planned once the first real extension ships). Read-only. The card-detail
+extension sections for this card (#2212): records an in-process extension
+registered in `CARD_DETAIL_EXTENSIONS` attaches to the card, rendered in the
+card's Details tab. See [Card-detail extensions](/v1.2/development/card-detail-extensions/).
+
+**Minimum role:** any role on this card's board. Each extension declares its own
+`min_role` (missing or invalid means `admin`); one above your role is never
+called. `404` without access to the board, or when the card is not on it (one
+body for both). Always `200` otherwise, with `{"sections": []}` when nothing is
+registered or visible to you. `GET` only.
+
+```json
+{"sections": [
+  {"id": "contracts", "title": "Contract",
+   "fields": [
+     {"key": "value", "label": "Value", "type": "number", "value": 12000, "display": "$12,000"},
+     {"key": "stage", "label": "Stage", "type": "choice", "value": "Signed", "choices": ["Draft", "Signed"]},
+     {"key": "renews", "label": "Renews", "type": "date", "value": "2027-03-01"},
+     {"key": "owner", "label": "Owner", "type": "text", "value": null}
+   ]}
+]}
+```
+
+| Key | Rule |
+|---|---|
+| `sections` | At most 10; one per extension, in registration order. |
+| `id` | The extension's id (`^[a-z][a-z0-9_-]{0,63}$`), stamped by the server. |
+| `title` | 1 to 120 characters. |
+| `fields` | 1 to 30, unique `key` (`^[a-z][a-z0-9_]{0,63}$`). |
+| `label` | 1 to 80 characters. |
+| `type` | `text` (string, at most 500 characters), `number` (finite), `date` (`YYYY-MM-DD`) or `choice` (one of `choices`, at most 50 of at most 80 characters). |
+| `value` | Typed as above, or `null` (not set). |
+| `display` | Optional preformatted read string, at most 200 characters, shown instead of `value`. |
+
+**Watch out:** Values, labels and titles are plain text: clients must not render them as HTML.
+The server drops a section that breaks any rule whole (it is never truncated),
+and an extension that raises is left out while the others still render. Never
+on the card payload, `/full/`, the card list, MCP, export or the public share.
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/child-board-options/`
+
+Where Add child may put a new child of this card, computed for you (#2208).
+Any role on this card's board.
+
+```json
+{"fixed_board": null,
+ "default": {"id": 7, "name": "Delivery"},
+ "can_set_default": true,
+ "boards": [{"id": 7, "name": "Delivery", "can_set_default": true}],
+ "boards_total": 1,
+ "disabled_reason": null,
+ "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}],
+ "unavailable_total": 1}
+```
+
+- `fixed_board`: the board this card's children are already on, as
+  `{"hidden": false, "id", "name", "can_add"}`, or `{"hidden": true}` when you
+  cannot open it (Add child is then unavailable to you). `can_add` is false when
+  you are below `member` there, it has no swimlane or no column, or its first
+  column no longer allows card creation: Add child would be refused, so the dialog disables it. `null` when it has no children.
+- `default`: the board's [`default_child_board`](/v1.2/api/boards/), only when you are
+  `member` or higher there and it still qualifies; otherwise `null`, and the
+  client asks which board to use.
+- `boards`: every board where you are `member` or higher whose cards cannot
+  have children, that has a swimlane, and whose first column allows card
+  creation, by name.
+  `can_set_default` is true when you administer both boards. At most **100**
+  boards are listed (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3, #2449);
+  `boards_total` is how many qualify in all, so a client can say "showing 100
+  of N". `default` is resolved over every qualifying board and is always one of
+  the listed `boards`: when it sorts past the first 100 it takes the last slot,
+  so a client can preselect it.
+- `can_set_default` (top level): you administer this card's board.
+- `unavailable` (since 1.3, #2719): the boards where you are `member` or higher
+  whose cards cannot have children but that cannot take a child yet, so the
+  dialog can show them disabled instead of dropping them. Each is
+  `{"id", "name", "reason"}`, by name, at most **100**. `reason` is the first
+  failing check: `no_column` (the board has no columns), `no_swimlane` (it has
+  no swimlanes) or `first_column_closed` (its first column does not allow card
+  creation). A board whose cards can have children and this card's own board
+  are never listed; boards where you are below `member` are not named. Empty
+  when unauthenticated. Every reason is about creating a card: the link write
+  (`POST .../cards/{id}/parent/`, Link existing) checks none of them, so a client may
+  offer a `first_column_closed` board for linking (#2721).
+- `unavailable_total` (since 1.3, #2720): how many boards fail the rule in all.
+  `unavailable` holds at most 100 of them; when `unavailable_total` is greater
+  than its length the list was cut, so a client can say "Showing 100 of N".
+  `0` when unauthenticated.
+- `disabled_reason` (since 1.3, #2447): `"parent_archived"` when this card is
+  archived, since Add child refuses an archived parent with that code; else `null`.
+- `default_team` (#2211, since 1.3): the default team of this card's lane, as
+  `{"swimlane": {"id", "name"}, "member_ids": [...]}` (active members still
+  listed as non-viewers on this card's board, team order), or `null` when the
+  lane has no such member. Each `boards` entry, and a
+  visible `fixed_board`, then also carries `default_assignee_id`: who Add child
+  would assign there (`null` when nobody on the team can be assigned there).
+
+Empty lists and `null`s when this card's board cannot have children.
+
+- **Needed** (#2371, since 1.3): `needed_at_column` omitted or `null` is
+  "Needed: Now", as before. A column id plans the child for when this card
+  reaches that column: it must be a column on this card's board after the
+  one this card is in, else `400` keyed `needed_at_column` (also for a
+  non-integer). See [Planned children](#planned-children-since-13).
+- **Due date** (#2549, since 1.3): `due_date` omitted or `null` stores no
+  date, as before. Otherwise a `YYYY-MM-DD` date (the same rule as a card
+  edit's `due_date`), else `400` keyed `due_date` and nothing is created. On a
+  planned child the date is stored but inactive until the child is released.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/needed/`
+
+*Since 1.3 (#2371).* Change a child card's **Needed**. Body:
+`{"needed_at_column": <int or null>}` (required). `null` is Now; a column id
+plans the child again. `200` returns
+`{"needed_at_column", "planned", "planned_released_at"}`.
+
+- **Roles:** `member` or higher on this card's board (`403` below that).
+- **A column** also needs `member` or higher on the parent's board (a viewer there may only set Now), must come after the
+  parent's current column, and the card must be in its board's first column.
+  Every refusal is `400` keyed `needed_at_column` and names no column.
+- A card with no parent, or a missing key, is `400`. The card's due date is
+  kept. A change records a `needed_changed` history row; a no-op records none.
+- **Events:** a change sends `card.parent_changed` `{card_ids}` on this card's board and, since #2370,
+  `card.children_changed` `{parent_id}` on the parent's board. A no-op sends neither.
+
+#### Planned children (since 1.3)
+
+On the reads that carry `parent` (`/full/`, the card list, retrieve and
+`archived/`), every card also carries:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `planned` | bool | Needed is a later parent column and the child is not yet released. Its `due_date` is inactive: not Overdue, Due soon or Stale. `is_stale` applies this rule on every read (board, card, card query, share link) whether or not these fields are present. |
+| `needed_now` | bool | Released (the parent reached or skipped past the column, its column was deleted, or Needed was set to Now by hand), and still in its board's first column with no move since. `needed_now_reason` says which. |
+| `needed_at_column` | int or null | The parent board's column; `null` for Now and whenever you cannot open the parent's board. |
+| `needed_at_column_name` | string or null | That column's name, under the same rule. |
+| `planned_released_at` | datetime or null | When the child stopped being planned: the parent reached its column, it was pulled, its column was deleted, or Needed was set to Now by hand. Stale restarts from it. An already released child keeps its first value. |
+| `needed_now_reason` | `"parent"`, `"cancelled"` or null | Why a `needed_now` child was released; `null` whenever `needed_now` is false. `parent`: the parent reached or skipped past the Needed column. `cancelled`: the plan was called off (its column was deleted, or Needed was set to Now by hand, which also turns an earlier `parent` into `cancelled`; deleting the Needed column of an already released link does the same, and writes no history row). It carries the cause only, never the parent, its column or who moved it, so every reader gets it, including one who cannot open the parent's board. |
+
+Like `parent`, they are absent from write responses, `card.*` event payloads,
+webhooks, MCP, exports and share links. A release by the parent sends no new
+event type: the parent's move already sends `card.parent_changed` to the
+child board, and clients re-read. History rows: `planned_released`
+(`from_value` `parent_reached` or `pulled`, `to_value` the due date now
+counting, blank for none; no actor when the parent's move caused it) and
+`needed_changed` (`from_value` `created`, `manual` or `column_deleted`;
+`to_value` `planned` or `now`).
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/children/{child_id}/`
+
+Unlink one child from this parent. `member` or higher on the parent's board,
+and a role on the child's board. A child id that is not linked to this parent,
+or one on a board you cannot open, answers the same `404`.
+
+### `parent` on a card
+
+Since 1.3; follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+A read-only key on the card object, resolved for the caller:
+
+- `null`: the card has no parent.
+- `{"hidden": true}` and no other key: the parent is on a board you cannot open.
+- Otherwise `\{"hidden": false, "id", "title", "board_id", "board_name", "column_id",
+  "column_name", "swimlane_id", "swimlane_name", "archived"\}`. An archived parent
+  is shown with `archived: true`.
+  Since #2212 the visible shape also carries `board_parent_name_singular`: what
+  the parent's board calls its cards (for example `"Initiative"`), raw. An empty
+  string means the board set no name and the client says "Parent". It is never
+  on the hidden shape.
+  Since #2443 the visible shape also carries `siblings_total` and
+  `siblings_done`, for "2 of 5 siblings done": how many live (unarchived)
+  children the parent has **on this card's board**, this card included while it is live (an archived child read through `GET .../cards/archived/` is not counted), and how
+  many of them are done. Done means what it means in the parent's
+  `children_rollup`: in a done column and not blocked (a manual block, or an
+  open `blocks` relation from a live card on the same board), so a blocked
+  child in a done column is not counted as done. They are computed for the caller, only
+  over this card's own board, and are `null` when you hold no role there.
+  Both are at most 100, the children cap. A hidden parent carries no sibling
+  data: which cards share a parent you cannot open is that parent's
+  information. Reading them costs one grouped query per request, however many
+  cards or parents. The live refresh follows the same rule: the
+  `card.parent_changed` frame with `siblings: true` that says these counts
+  changed is sent only to subscribers who can open the parent's board, and it
+  is not in the change feed or webhooks (see
+  [WebSockets](/v1.2/api/websockets/)). A socket that missed one re-reads `parent` on
+  its reconnect resync.
+
+`parent` is **present** on `GET .../full/`, the per-board card list
+`GET /api/v1/boards/{board_id}/cards/`, `GET .../cards/{id}/` and
+`GET .../cards/archived/`. It is **absent** (the key is left out, not `null`)
+from the cross-board `GET /api/v1/cards/` query, write responses, and every event payload, change-feed row and webhook,
+because those are not computed for one reader. Keep the last value read: the
+board store replaces a card wholesale on `card.updated`, so a client must carry
+`parent` over from its previous copy, or every edit of a child blanks its parent
+line. Refetch on `card.parent_changed`.
+
+#### `children_rollup` (since 1.3)
+
+On a board with `cards_can_have_children`, each card carries `children_rollup`
+(#2210), the progress of its children **computed for the caller**:
+
+```json
+{"visible": true, "total": 5, "done": 2, "doing": 1, "todo": 1, "blocked": 1,
+ "last_moved_at": "2026-11-19T14:02:00Z",
+ "planned": 0, "planned_due_dates": [], "needed_not_started": []}
+```
+
+The states partition `total`: a child that is blocked (a manual block or an
+open `blocks` relation, the same rule as `is_blocked`) counts as `blocked`
+whatever its column; otherwise `done` when its column has `is_done`, `todo`
+when it is in the child board's first column, else `doing` (a planned child is
+its own bucket, below). Archived children
+are not counted. `last_moved_at` is the latest movement of any counted child,
+or `null`. A card with no children reads `total: 0`.
+
+*Since 1.3 (#2551).* A [planned child](#planned-children-since-13) that is not
+blocked or done counts in `planned`, not `todo`, and its moves never feed
+`last_moved_at`, so a parent whose remaining work is all planned does not read
+as "not started" or idle. `planned_due_dates` lists the planned children's
+stored dates (`YYYY-MM-DD`, sorted; compare with today yourself, as the board
+does for "1 planned date has passed"). `needed_not_started` is
+`[{"column_name", "count"}]`, in column order: children the parent released by
+reaching their Needed column that have not moved since. The column is on the
+parent's own board. Older clients that ignore the three keys read `todo` without
+planned children.
+
+When the caller cannot open the child board, the rollup is
+`{"visible": false, "total": N}` and nothing else (none of the planned keys): no state, time, title,
+board or id (an accepted count-only disclosure, #1104).
+
+`children_rollup` is **present** on `GET .../full/`, the per-board card list and
+`GET .../cards/{id}/`, on cards of a parent-tier board only. It is **absent**
+from every other board's cards, `archived/`, the cross-board `GET /api/v1/cards/`,
+write responses, every event payload, change-feed row and webhook, and share
+links. Refetch the card on `card.children_changed` or `card.children_bulk_changed` (#2500), and carry the last value
+over when a frame replaces the card, as for `parent`.
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/parent-candidates/?board=&search=`
+
+Since 1.3 (same stability note). Up to 20 cards on the parent board `board` that
+this card could be linked to, for the parent picker. `member` or higher on both
+boards (403 on this board below it); `404` when the card is not on `{board_id}`
+or you cannot open that board. `board` is required and must be an integer (`400` when absent or not an integer); a `board` that
+does not exist, that you have no role or only a viewer or
+collaborator role on, that is not a parent board, or that is this card's own
+board answers one identical `404`. `search` (at most 200 characters, else `400`) matches the
+title; fewer than 2 characters returns `{"results": []}`, unless it is all
+digits, which also matches the card id exactly and lists that card first.
+Archived cards are not listed. A card on a parent board gets `{"results": []}`.
+
+Each row: `\{id, title, column_id, column_name, swimlane_id, swimlane_name,
+assignee, disabled_reason, children_board_name\}`. `disabled_reason` is
+`children_on_other_board`, `children_limit` or `null`, the same codes as the link
+write's `400`. `children_board_name` is that other board's name only when you can
+open it. Rate-limited by the `card_query` scope (`120/min`), shared with the
+cross-board card query `GET /api/v1/cards/`: debounce the picker's search.
+
+Three `400`s, each the [bad query parameter](/v1.2/api/#error-responses) body
+with `detail` and `code: "invalid_query_param"`:
+
+- `board` missing, not an integer, negative, or longer than 18 digits: also keyed `board`, as in
+  `{"board": ["A valid integer is required."], "detail": "board: A valid integer is required.", "code": "invalid_query_param"}`.
+- `search` over 200 characters: also keyed `search`.
+- `search` containing a NUL (0x00) character:
+  `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}`.
+
+Branch on `code`.
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/child-candidates/?board=&search=`
+
+*Since 1.3 (#2209).* **Link existing**: up to 20 cards on child board `board`
+that could be linked under this parent card. The parent-side mirror of
+`parent-candidates`, with the same parameters, the same `search` rules
+(two characters, or an all-digit card id, which sorts first), the same coded
+`400` bodies, and the same `card_query` rate limit. Minimum role: member on
+this card's board (`403` below it) and member on `board`.
+
+`board` must be a board you can open as a member or above, whose cards cannot
+have children, other than this card's board, and, once this card has
+children, the board they are on. Every other value is one `404`, identical to
+an unknown board.
+
+```json
+{"results": [{"id": 51, "title": "Pen-test scoping call", "column_id": 30,
+              "column_name": "To do", "swimlane_id": 12, "swimlane_name": "General",
+              "assignee": null, "disabled_reason": "already_has_parent",
+              "parent_title": null}]}
+```
+
+`disabled_reason` is `link_exists` (already this card's child),
+`child_is_parent` (the candidate has children of its own, so it would become a
+third tier; since 1.3, #2446, when the candidate board's setting was turned off
+while its cards had children), `already_has_parent` (another card's child),
+`parent_archived` (this card is archived, since 1.3, #2447; not for a card that
+was linked to this card and then unlinked, which may be linked back) or
+`children_limit` (this card has 100 children), in that precedence, else `null`.
+The values are an open set: a client shows an unknown value as unavailable.
+The picker also answers for a leftover parent (#2446), the same as for a card on a parent board. `parent_title` names the other parent only
+when you can open its board. Link a row with `POST
+/api/v1/boards/\{child_board_id\}/cards/\{child_id\}/parent/ \{"parent_id": id\}` on
+the child's board, so the child board's role authorizes it.
+
+### History and real-time
+
+Both cards record `parent_linked` / `child_linked` (and `parent_unlinked` /
+`child_unlinked`) in their [history](#history), with `from_value` and
+`to_value` blank: a history row never names the other card, not even by id.
+When the other end's whole board is deleted, the surviving card records
+`children_removed_board_deleted` instead (on a parent; `to_value` is how many
+children it lost, as a number) or `parent_removed_board_deleted` (on a child,
+values blank). Neither stores the deleted board's name, so every reader sees
+"N children removed: their board was deleted" (#2208). Each link change publishes `card.children_changed {parent_id}` on the
+parent's board and `card.parent_changed {card_ids}` on the child's board, both
+ids only. `card.parent_changed` is also sent when a parent is renamed, moved to
+another column or lane, archived or restored, or when its board, column or lane
+is renamed (#2416, one frame per child board; since #2500 a Django-admin rename sends it too). `card.children_changed` is also
+sent when a child changes a rollup state (#2210), and `card.children_bulk_changed {parent_ids}` (#2500) when a child-board column's
+`is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected. See [WebSockets](/v1.2/api/websockets/).
+
+---
+
+## Checklist
+
+:::note[New in 1.3 (#445)]
+Checklist items carry an optional `assignee` and `due_date`. Responses add
+`assignee` (a nested user object, or `null`) and `due_date` (`YYYY-MM-DD`, or
+`null`). Write the assignee with `assignee_id` (a user id, or `null` to
+unassign) on `POST` and `PATCH`; it must be an assignable member of the board
+(admin, member or collaborator; never a viewer), otherwise the request answers
+`400`. Assigning and dating are edits, so the creator-only rule below applies:
+a collaborator or member may change them only on items they created.
+An assignee who later leaves the board stays assigned, as on cards.
+Each change records a History event: `checklist_item_assigned` (from/to are
+usernames, blank for none) and `checklist_item_due_changed` (from/to are ISO
+dates), both in the timeline's `checklist` group. Since 1.3 (#2199) both also
+carry `item_text`, the item's text at the time of the change. Cards add two read-only
+fields for the card-face suffix: `checklist_open_due_dates` (sorted due dates
+of unchecked items) and `checklist_open_assignee_ids` (one entry per unchecked
+assigned item). The public share link omits both. A checklist due date never
+affects the card's own due date, urgency or staleness.
+:::
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/checklist/`
+List checklist items.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/`
+Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; nothing is saved.
+
+**Request** `{ "text": "Write tests" }`
+
+**Error response (card checklist cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `CHECKLIST_MAX_ITEMS_PER_CARD` checklist items (default 500, operator-configurable; see [Comment and checklist limits](/v1.2/administration/configuration/#comment-and-checklist-limits)). The item that would go past it is refused and nothing is stored; deleting an item makes room.
+
+```json
+{ "code": "checklist_quota_exceeded", "detail": "This card already has the maximum of 500 checklist items. Delete one to add another." }
+```
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
+Update an item (e.g. check/uncheck). **Minimum role: Collaborator.**
+
+> **Concurrent card delete:** if the card is deleted while the request is in flight, the response is `404 Not Found` and the change is not saved.
+
+> **Ownership gate:** Collaborators and members may only edit items they created. Admins and moderators may edit any item. Items with no recorded creator (created before the `created_by` field existed in migration 0044, or whose creator's account was deleted) can be edited only by admins and moderators, the same as comments and attachments. Non-moderator callers who did not create the item receive `403 Forbidden` with `{"detail": "You can only edit checklist items you created."}`.
+
+> **`position` cannot be changed via PATCH.** Echoing the item's *current* `position` is accepted, so a PUT-style client that round-trips the full representation still works. Submitting a *different* value is rejected with `400` and body `{"position": ["Changing a checklist item's position via PATCH is not allowed — ..."]}`. To reorder checklist items, use `POST /api/v1/boards/{board_id}/cards/{id}/checklist/reorder/` (since 1.2, #1292).
+
+**Request** `{ "is_checked": true }`
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
+Delete a checklist item. **Minimum role: Collaborator.** Same ownership gate as `PATCH` above. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/reorder/`
+Reorder checklist items on a card. **Minimum role: Collaborator.** Not ownership-gated: unlike `PATCH`/`DELETE` on one item, reordering changes the whole list's display order, not one item's content, so any collaborator+ may reorder whoever created each item. *(Since 1.2, #1292.)* Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+**Request** `{ "order": [17, 21, 19] }`. `order` must be **exactly** this card's current checklist item IDs: every item once, no duplicates, no ID from another card. A partial list, a duplicate, a foreign ID, or (on a card that has items) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. Returns the reordered list (same shape as `GET`).
+
+**Checklist item response shape**
+
+All checklist endpoints (`GET`, `POST`, `PATCH`, `POST .../reorder/`) return checklist item objects with the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Checklist item database PK |
+| `text` | string | Item text |
+| `is_checked` | boolean | Whether the item is checked |
+| `position` | integer | Sort order within the checklist (0-based); update via `reorder/` only — a `PATCH` that changes `position` returns `400 Bad Request` (since 1.2, #1292). Echoing the current value back is accepted. |
+| `assignee` | object / null | Since 1.3 (#445). The assigned user, `{ id, username, display_name, avatar_url }`, or `null`. |
+| `assignee_id` | integer / null | Since 1.3 (#445). Write-only. User id to assign, or `null` to unassign; must be an assignable board member (never a viewer), otherwise `400`. |
+| `due_date` | string / null | Since 1.3 (#445). `YYYY-MM-DD`, or `null`. |
+| `created_by` | object / null | User who added the item — `{ id, username, display_name, avatar_url }`. `null` for items created before this field was added (migration 0044) and for items whose creator's account was deleted. Only admins and moderators can edit or delete `null`-creator items. |
+
+**Example response**
+
+```json
+{
+  "id": 17,
+  "text": "Write tests",
+  "is_checked": false,
+  "position": 0,
+  "assignee": { "id": 8, "username": "bob", "display_name": "Bob Jones", "avatar_url": null },
+  "due_date": "2026-04-02",
+  "created_by": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null }
+}
+```
+
+
+## Gated stages and gate transitions (1.3, #1102)
+
+**Stability:** new in 1.3. The fields below are additive; the `stage` action is a first-release surface and may gain optional keys in a minor release, but no existing key will change meaning.
+
+### Move: `gates_passed`
+
+`POST /api/v1/boards/{board_id}/cards/{card_id}/move/` accepts an optional `gates_passed` integer: the index of the sub-column the card should end in on the target column (`0` = first sub-column).
+
+| Case | `gates_passed` omitted | `gates_passed` sent |
+|---|---|---|
+| Same column (reorder or lane change) | Unchanged | Each gate crossed is passed or reopened; no movement is written and no WIP limit is checked |
+| New column | Card starts at `0` | Applied as passing that many gates, one record each, linked to the movement |
+
+An invalid value (a boolean, a non-integer, a negative number, past the column's last sub-column, or above `0` on a column with no sub-columns) is a `400`:
+
+```json
+{"code": "invalid_gates_passed", "detail": "gates_passed must be between 0 and 2 for this column.", "max_gates_passed": 2}
+```
+
+A non-integer omits `max_gates_passed`. Every gate change bumps the card's `version`. When a move crosses a gate the response (and the `card_moved` WebSocket event, and the MCP `move_card` result) carries `gate_transitions`, a list of:
+
+| Field | Type | Notes |
+|---|---|---|
+| `kind` | `"pass"` \| `"reopen"` | |
+| `from_index`, `to_index` | integer | One row per gate, so passing two gates is two rows |
+| `cause` | `"move"` \| `"stage_edited"` \| `"import"` | |
+| `movement` | integer \| null | Set when the gate was passed as part of a column move |
+| `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid` | | Snapshots; readable after the column or sub-column is deleted |
+| `card_uid`, `card_title`, `reason`, `actor`, `created_at`, `imported_from_username` | | |
+
+On an in-stage move the body has no `movement` key. Leaving a stage with gates open is allowed (phase 1 warns and records only).
+
+### New read fields
+
+- Card: `gates_passed` (integer, read-only).
+- Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
+- Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
+- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`.
+- Movement (#2655): `entry_unmet`, the [Warn record](#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
+
+### `PUT /api/v1/boards/{board_id}/columns/{column_id}/stage/`
+
+Board admins only (`403` for members, `404` for callers without board access). Saves sub-columns, tracks and lane exceptions in one transaction. Every key is optional; an omitted key is unchanged.
+
+```json
+{
+  "sub_columns": [{"id": 12, "name": "Doing"}, {"name": "Ready to pull"}],
+  "tracks": [41, 42],
+  "not_applicable": [{"swimlane_id": 3, "field_id": 42}]
+}
+```
+
+- `sub_columns`: `[]` (a plain column) or 2 to 4 entries. An entry with an `id` keeps and may rename that sub-column; one without is new. The list order is the new order: kept sub-columns may be reordered (#2368), but not in the same request that removes one: that returns `400` with `Reorder and remove sub-columns in separate saves`. A reordered sub-column keeps its cards: each card follows its own sub-column to its new index, passes no gate and writes no history, and appears in `remapped`. Removing a sub-column moves each card in it back to the nearest kept sub-column before it (or the first) and records a `stage_edited` gate transition for that card. A card that is only re-indexed, because a sub-column was inserted or removed ahead of the one it is in, keeps its sub-column, passes no gate and writes no history; it still appears in `remapped` with its new `gates_passed` and bumped `version`.
+- `tracks`: ordered ids of the board's dimension fields. Removing a track unbinds it only; the field and every card's value stay.
+- `not_applicable`: replaces the lane exceptions for this stage's tracks.
+
+Response: `{"column": <Column>, "remapped": [{"id", "gates_passed", "version"}]}`. The same `remapped` list rides the `column_updated` WebSocket event; changed lanes emit `swimlane_updated`.
+
+Archived cards in the column are remapped too, since they keep `gates_passed`. The remap writes its gate transitions in one insert and its cards in one update per target sub-column (at most four), so a save runs a constant number of queries however many cards the stage holds (#2362).
+
+### `GET /api/v1/boards/{board_id}/columns/{column_id}/stage-card-counts/`
+
+Board admins only (`403` for members, `404` for callers without board access or an unknown column). New in 1.3 (#2368). The Stage settings panel reads it for its "N cards will move" summary, because a stage save also remaps archived cards, which the board payload does not carry.
+
+```json
+{"sub_columns": [{"id": 12, "cards": 3, "archived_cards": 1}, {"id": 13, "cards": 0, "archived_cards": 0}]}
+```
+
+One entry per sub-column, in order: `cards` counts active cards and `archived_cards` archived ones. A card whose `gates_passed` is past the last sub-column counts in the last. A plain column returns `[]`.
+
+### Card activity: `custom_field_changed`
+
+Every custom field value set, changed or cleared, on any transport, writes a card activity row with `event_type` `custom_field_changed`, `from_value` / `to_value` (`""` = no value), the actor, and `item_text` = the field's name at the time.
+
+### Card activity: dimension plan edits (since 1.3)
+
+*Added in 1.3* (#2703). Each [dimension plan](#dimension-plans-since-13) write records one card activity row for each part of the plan that changed, with the actor and `item_text` = the dimension field's name at the time. A write that repeats the stored plan records nothing.
+
+| `event_type` | `from_value` / `to_value` |
+|---|---|
+| `dimension_owner_changed` | The owner's username; `""` = Unassigned |
+| `dimension_next_action_changed` | The next action text in full (at most 200 characters); `""` = none |
+| `dimension_target_date_changed` | `YYYY-MM-DD`; `""` = no target date |
+
+They are in the timeline's `field` group and carry `item_text` like `custom_field_changed`. Board export and JSON import carry them with the card's other activities. `purge_card_history` removes them with the card's other activity rows.
+
+
+## Force overrides: assignee basis, reasons and audit (since 1.3, #1923)
+
+`?force=true` on move, create, restore (`POST .../unarchive/`) and a weight-raising `PATCH` overrides a **Block** WIP or weight limit. Hard WIP still refuses every role.
+
+- **Who:** board admins and site admins, as before. When the board's `allow_assignee_override` is `true` (default `false`, admin-only to change), also the card's assignee with role `member`, provided someone else assigned the card to them (`assigned_by` is set and is not the caller).
+- **`override_reason`** (optional body field, string): stripped, at most 500 characters, no NUL bytes; otherwise `400 {"override_reason": ["..."]}`. **Required** for an assignee override: `400 {"code": "override_reason_required", "detail": "..."}`. Optional for an admin force (recorded as `""`), so existing clients keep working. Visible to everyone on the board.
+- **403 body** gains `code` (additive): `{"detail": "Only board admins can override a WIP limit.", "code": "force_not_permitted"}`. On a board with the switch on, `detail` reads `"Only board admins, or the card's assignee when someone else assigned it to them, can override a WIP limit."` (or `weight`). A self-assigned assignee on a board with the switch on gets `{"detail": "You assigned this card to yourself, so a board admin needs to move it anyway.", "code": "force_not_permitted", "reason": "self_assigned"}`.
+- **Response/broadcast:** when a limit was overridden, the create (`201`), move and restore bodies and the `card.moved` / `card.created` / `card.unarchived` frames carry an additive `override: {kinds: ["wip"|"weight", ...], actor_basis: "admin"|"site_admin"|"assignee", actor: {id, username}, reason}`. Absent otherwise.
+- **Card field `assigned_by`** (read-only, user id or `null`): who set the current assignee. `null` when unassigned, imported, or the assigner was deleted; a `null` value is never eligible for the assignee basis.
+- **History:** each override writes one `CardOverride` row per kind and an `override_used` activity (`from_value` = basis, `to_value` = kinds, `item_text` = reason, `assigned_by` = who assigned the card on an `assignee` basis, #2594). The card's History reads "… (assignee override). Reason: … · Assigned by \{name\}"; with no assigner on the row it names no one.
+- MCP tools take no `force`: a Block limit acts as Hard over MCP.

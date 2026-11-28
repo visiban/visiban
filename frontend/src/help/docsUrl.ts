@@ -8,12 +8,13 @@ declare const __APP_VERSION__: string;
 /**
  * Docs version segment for a running build.
  *
- * docs-deploy publishes a release X.Y.Z at `/vX.Y.Z/` with the aliases `/vX.Y/`
- * and `/latest/`. The `v` is always there: scripts/resolve-docs-version.sh adds
- * it, so an unprefixed `/X.Y/` does not exist (#2612). A prerelease
- * (`1.3.0-beta.1`) gets no minor alias, only `/vX.Y.Z-pre/` and `/next/`
- * (.gitlab-ci.yml docs-deploy), so linking it to `/v1.3/` could 404. Anything
- * that is not semver (`dev`, `test`, empty) falls back to `latest`.
+ * docs.visiban.com (docs-site/, #2019) serves each GA minor at `/vX.Y/`, the
+ * newest GA at `/`, and main's unreleased docs at `/next/`; `/latest/*`
+ * redirects to `/*`. The `v` is always there (docs-site/docs-versions.mjs slugs,
+ * and scripts/resolve-docs-version.sh), so an unprefixed `/X.Y/` does not exist
+ * (#2612). A prerelease (`1.3.0-beta.1`) has no `/v1.3/` until its GA cuts the
+ * version, so it links to `/next/`. Anything that is not semver (`dev`, `test`,
+ * empty) falls back to `latest`.
  */
 export function docsVersionSegment(version: string | undefined): string {
   const match = /^v?(\d+)\.(\d+)\.\d+(-.+)?$/.exec((version ?? "").trim());
