@@ -307,8 +307,12 @@ fails the script aborts the release branch, and `docs/maintainers/docs-site.md` 
 fails") has the recovery. The release merge's own `main` pipeline builds the site but leaves
 out a version whose tag is not on origin yet, or whose tag guard is not `success`
 (`DOCS_RELEASED_ONLY`, via `resolve-docs-version.sh --require-tag`, #1997, #2398), so `/`
-does not switch to the new release from `main`. The tag pipeline's `pages` job publishes it
-once the guard passes.
+does not switch to the new release from `main`. A patch or a pre-release adds no version to
+leave out, so the same lookup is also made for the version `.env.example` names, and while
+that tag is missing or its guard is not `success` the `main` pipeline's `pages` job publishes
+nothing (it exits 3, an allowed failure). That keeps a patch's re-pinned `/vX.Y/` install
+pages and a pre-release's pins on `/next/` off the site until the tag pipeline's `pages` job
+publishes them, once the guard passes.
 
 **What gates publishing on the tag pipeline.** Every publish job (`*-docker-push`,
 `*-docker-push-arm64`, `*-manifest`, `*-image-attest`, `helm-publish`, `github-release`,

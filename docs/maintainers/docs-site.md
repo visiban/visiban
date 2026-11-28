@@ -89,11 +89,15 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 
 ## Deploy
 
-`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch. On `main`, `docs-build` reads `GITLAB_API_TOKEN` to ask whether the newest listed version's release is published (`scripts/resolve-docs-version.sh --require-tag`); `astro build` gets an environment without any `*_TOKEN` variable.
+`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch. On `main`, the first step of `docs-build` is the release lookup, `node scripts/release-lookup.mjs`. It asks two questions through `scripts/resolve-docs-version.sh --require-tag`: is the newest listed version's release published, and is the release that `.env.example` names (`APP_VERSION`) published? It runs before the dependencies are installed, reads `GITLAB_API_TOKEN`, and writes the answers to `.stage/release-lookup.json`. The job then unsets that variable, so the install, the build and the checks run in a minimal environment and read the file instead of asking again. A `main` build with no lookup file, or with one written for another version list or `APP_VERSION`, fails.
 
 A deploy replaces the whole site, so `pages` publishes only a build that is not older than what is live. `docs-build` decides, in `docs-site/scripts/publish-decision.mjs`, and writes the reason to `publish-decision.txt`:
 
-- **On `main`,** a build that left out the newest listed version, because its release is not published yet, is not published. That is every release merge commit: the tag pipeline publishes.
+- **On `main`,** two kinds of build are not published, and in both the tag pipeline publishes instead:
+    - A build that left out the newest listed version, because its release is not published yet. That is the release merge of a GA minor (`X.Y.0`).
+    - A complete build whose `.env.example` names a release that has no tag yet, or whose tag guard has not succeeded. That is the release merge of a patch, which re-pins the install pages of an already listed `/vX.Y/`, or of a pre-release, whose pins `/next/` would show.
+
+    A docs push between releases publishes, because `.env.example` then names a published release. While a release stays refused by its tag guard, docs pushes to `main` build but do not publish.
 - **On a tag,** only the newest release tag publishes. A re-run of an older tag's pipeline, or a patch on an older line, does not.
 
 A skip exits 3. GitLab shows it as an allowed failure, nothing deploys, and the release guard tolerates it. The job log names the reason. Any other `pages` failure is a real one. Whether a live Pages deploy behaves this way is verified in #2734.

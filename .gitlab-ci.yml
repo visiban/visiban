@@ -3793,9 +3793,17 @@ docs-build:
     - git fetch --quiet --tags origin
   script:
     - cd docs-site
-    # --ignore-scripts: on main this job holds GITLAB_API_TOKEN (DOCS_RELEASED_ONLY),
-    # so no dependency install script runs beside it. The native pieces (sharp,
-    # rolldown, lightningcss) ship prebuilt as optional dependencies.
+    # The release lookup runs first, before dependencies are installed: it needs
+    # only node, bash, git and python3. On main (DOCS_RELEASED_ONLY) it asks
+    # whether the newest listed docs version and the release .env.example names
+    # are published, and writes the answers to .stage/release-lookup.json, which
+    # build-site.mjs reads. Nothing after it asks again, so GITLAB_API_TOKEN,
+    # which only the lookup reads, is unset here and the rest of the job (the
+    # install, the build, the checks) runs in a minimal environment.
+    - node scripts/release-lookup.mjs
+    - unset GITLAB_API_TOKEN
+    # --ignore-scripts: the native pieces (sharp, rolldown, lightningcss) ship
+    # prebuilt as optional dependencies, so no install script is needed.
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm run build
     - npm run check

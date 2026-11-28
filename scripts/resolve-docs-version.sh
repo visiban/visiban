@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/resolve-docs-version.sh — resolves and normalizes a release version for
-# the docs build (#1270). docs-site/scripts/build-site.mjs calls it with
+# the docs build (#1270). docs-site/scripts/release-lookup.mjs calls it with
 # --require-tag on main (see .gitlab-ci.yml, docs-build).
 #
 # Extracted out of the inline CI script so the normalization logic — and the

@@ -425,10 +425,17 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
 - The refused tag stays on origin, but `--require-tag` also requires the tag pipeline's
   `release-main-pipeline-guard` job to be `success`, so a later docs push to `main` still leaves
   that version out (#2398).
+- A patch or a pre-release adds no docs version, so nothing is left out of its build. Its release
+  merge does set `APP_VERSION` in `.env.example`, and a patch re-pins the install pages of its
+  `/vX.Y/` snapshot. So `docs-build` asks the same question of the version `.env.example` names,
+  and until that tag exists and its guard is `success` it writes a `skip` decision: `pages` on
+  `main` exits 3 and publishes nothing. While a refused release stays unresolved, every docs push
+  to `main` is held back the same way.
 - It fails closed: a failed or unreadable status lookup fails the `main` `docs-build` job rather
   than building.
-- A docs edit pushed to `main` while the guard is still pending builds without the new version;
-  once the tag pipeline's `pages` has run, the next `main` docs push includes it. To republish
+- A docs edit pushed to `main` while the guard is still pending builds without the new version
+  and is not published; once the tag pipeline's `pages` has run, the next `main` docs push
+  includes it and publishes. To republish
   sooner, re-run `docs-build` and `pages` on `main`.
 
 What the refusal **did** stop, one tag-pipeline job each:
@@ -441,7 +448,7 @@ What the refusal **did** stop, one tag-pipeline job each:
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
-| `pages` | docs.visiban.com with the new release at `/` and `/vX.Y/` (GA minors; other tags republish the site unchanged) |
+| `pages` | docs.visiban.com with the release's docs: for a GA minor, the new version at `/` and `/vX.Y/`; for a patch, its re-pinned install pages on `/vX.Y/` (and on `/` when that is the newest line); for a pre-release, its pins on `/next/` |
 
 So the GitLab Release page names a version whose images cannot be pulled yet.
 Treat the refusal as an open incident, not a quiet failure.
@@ -515,7 +522,7 @@ that introduced it.
 never canceled once they start. `scripts/tests/ci-interruptible.test.sh` enforces the list:
 
 - image, manifest and attestation pushes, `helm-publish`, `github-release`, `pages`,
-  `pages`, `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`, `sonar:scan`
+  `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`, `sonar:scan`
 - `release-main-pipeline-guard` (seconds on `main`; `pages` needs it)
 - the kind/Compose drills
 - the scheduled-only long jobs (`backend-mutation`, `backend-mutation-report`,

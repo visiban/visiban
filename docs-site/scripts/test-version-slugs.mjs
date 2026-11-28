@@ -2,12 +2,15 @@
 // Tests for scripts/version-slugs.mjs and public/_redirects, with negative controls (#1271, #2019).
 // Usage (from docs-site/): node scripts/test-version-slugs.mjs   (npm run test:versions)
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
 import { releasedVersions, buildEnv } from './build-site.mjs'
 import { checkedVersions } from './check-version-anchors.mjs'
 import { publishDecision, newestTag } from './publish-decision.mjs'
+import { appVersion, lookupReleases, readLookup, unpublished } from './release-lookup.mjs'
 
 let passed = 0
 const t = (name, fn) => {
@@ -158,10 +161,106 @@ t('the anchor check covers only the versions built, and only those mike publishe
 
 t('main publishes only a build with the newest listed version (#2019)', () => {
   const built = list.slice(1)
-  assert.equal(publishDecision({ listed: list, built: list, releasedOnly: true }).publish, true)
-  const d = publishDecision({ listed: list, built, releasedOnly: true })
+  const current = { version: 'v1.3.0', rc: 0 }
+  assert.equal(publishDecision({ listed: list, built: list, releasedOnly: true, current }).publish, true)
+  const d = publishDecision({ listed: list, built, releasedOnly: true, current: { version: 'v1.3.0', rc: 3 } })
   assert.equal(d.publish, false)
   assert.match(d.reason, /leaves out v1\.3/)
+})
+
+// The decision main reaches for a tree whose .env.example names `version`,
+// given what the release lookup answers for each tag.
+const onMain = (version, rcs) => {
+  const asked = []
+  const lookup = lookupReleases({ listed: list, version, run: (tag) => (asked.push(tag), rcs[tag] ?? 3) })
+  let built
+  withReleasedOnly('1', () => (built = releasedVersions(list, () => lookup.newest.rc)))
+  return { ...publishDecision({ listed: list, built, releasedOnly: true, current: lookup.current }), built: built.map((x) => x.slug), asked }
+}
+const out = { 'v1.3.0': 0, 'v1.2.0': 0, 'v1.1.0': 0 }
+
+t('a docs push to main publishes when .env.example names a published release', () => {
+  const d = onMain('v1.3.0', out)
+  assert.equal(d.publish, true)
+  assert.deepEqual(d.built, ['v1.3', 'v1.2', 'v1.1'])
+  assert.deepEqual(d.asked, ['v1.3.0']) // one lookup answers both questions
+  // between releases on a patch or a pre-release line, once its tag guard passed
+  assert.equal(onMain('v1.3.1', { ...out, 'v1.3.1': 0 }).publish, true)
+  assert.equal(onMain('v1.4.0-rc.1', { ...out, 'v1.4.0-rc.1': 0 }).publish, true)
+})
+
+t('a 1.3.1 release merge does not publish from main before its tag and guard (#1997, #2398)', () => {
+  // The merge re-pins the v1.3 snapshot to v1.3.1. v1.3.0 is long published, so
+  // the build is complete; only the .env.example lookup can hold it back.
+  for (const [rc, why] of [[3, /v1\.3\.1, whose release is not published yet \(its tag does not exist yet\)/], [5, /v1\.3\.1, .*its tag guard has not succeeded/]]) {
+    const d = onMain('v1.3.1', { ...out, 'v1.3.1': rc })
+    assert.deepEqual(d.built, ['v1.3', 'v1.2', 'v1.1'])
+    assert.deepEqual(d.asked, ['v1.3.0', 'v1.3.1'])
+    assert.equal(d.publish, false)
+    assert.match(d.reason, why)
+  }
+})
+
+t('a 1.4.0-rc.1 release merge does not publish /next/ from main before its tag and guard', () => {
+  for (const rc of [3, 5]) {
+    const d = onMain('v1.4.0-rc.1', { ...out, 'v1.4.0-rc.1': rc })
+    assert.deepEqual(d.built, ['v1.3', 'v1.2', 'v1.1'])
+    assert.equal(d.publish, false)
+    assert.match(d.reason, /v1\.4\.0-rc\.1, whose release is not published yet/)
+  }
+})
+
+t('main never publishes without the .env.example lookup, or on a failed one (negative controls)', () => {
+  assert.equal(publishDecision({ listed: list, built: list, releasedOnly: true }).publish, false)
+  assert.equal(publishDecision({ listed: list, built: list, releasedOnly: true, current: { version: 'v1.3.1' } }).publish, false)
+  assert.equal(publishDecision({ listed: list, built: list, releasedOnly: true, current: { version: 'v1.3.1', rc: 4 } }).publish, false)
+  assert.throws(() => onMain('v1.3.1', { ...out, 'v1.3.1': 4 }), /could not tell whether v1\.3\.1 is published.*refusing to guess/)
+  assert.throws(() => onMain('v1.3.1', { ...out, 'v1.3.1': 1 }), /refusing to guess/)
+  assert.throws(() => unpublished('v1.3.1', null), /refusing to guess/) // the script was killed
+  // off main (an MR, a local build) nothing is looked up and nothing is held back
+  assert.equal(publishDecision({ listed: list, built: list }).publish, true)
+})
+
+t('the build reads only a lookup written for this tree (negative controls)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'docs-lookup-test-'))
+  try {
+    const file = join(dir, 'release-lookup.json')
+    const env = join(dir, '.env.example')
+    writeFileSync(env, '# comment\nOTHER=1\nAPP_VERSION=1.3.1\n')
+    assert.equal(appVersion(env), 'v1.3.1') // v-prefixed, as resolve-docs-version.sh prints it
+    writeFileSync(env, 'OTHER=1\n')
+    assert.throws(() => appVersion(env), /no APP_VERSION= line/)
+    assert.throws(() => readLookup({ listed: list, version: 'v1.3.1', file }), /release-lookup\.json is missing/)
+    const lookup = lookupReleases({ listed: list, version: 'v1.3.1', run: (tag) => (tag === 'v1.3.1' ? 5 : 0) })
+    writeFileSync(file, JSON.stringify(lookup))
+    assert.deepEqual(readLookup({ listed: list, version: 'v1.3.1', file }), lookup)
+    assert.throws(() => readLookup({ listed: list, version: 'v1.3.2', file }), /not written for this tree/) // APP_VERSION moved on
+    assert.throws(() => readLookup({ listed: [{ slug: 'v1.4', tag: 'v1.4.0' }, ...list], version: 'v1.3.1', file }), /not written for this tree/)
+    writeFileSync(file, JSON.stringify({ releasedOnly: false })) // written off main
+    assert.throws(() => readLookup({ listed: list, version: 'v1.3.1', file }), /not written for this tree/)
+    writeFileSync(file, JSON.stringify({ ...lookup, current: { version: 'v1.3.1', rc: 4 } }))
+    assert.throws(() => readLookup({ listed: list, version: 'v1.3.1', file }), /refusing to guess/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+t('the release lookup step imports nothing from node_modules', () => {
+  // docs-build runs it before `npm ci`.
+  const src = readFileSync(new URL('./release-lookup.mjs', import.meta.url), 'utf8')
+  const specifiers = [...src.matchAll(/(?:from|import\()\s*'([^']+)'/g)].map((m) => m[1])
+  assert.ok(specifiers.length >= 5)
+  for (const s of specifiers) assert.ok(s.startsWith('node:') || s === '../docs-versions.mjs', s)
+  const ci = readFileSync(new URL('../../.gitlab-ci.yml', import.meta.url), 'utf8')
+  const job = ci.slice(ci.indexOf('\ndocs-build:\n'))
+  const at = (line) => {
+    const i = job.indexOf(`\n    - ${line}`)
+    assert.ok(i >= 0, `docs-build has no step "${line}"`)
+    return i
+  }
+  assert.ok(at('node scripts/release-lookup.mjs') < at('unset GITLAB_API_TOKEN'))
+  assert.ok(at('unset GITLAB_API_TOKEN') < at('npm ci'))
+  assert.ok(at('npm ci') < at('npm run build'))
 })
 
 t('a tag publishes only if it is the newest release tag (#2019)', () => {

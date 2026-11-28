@@ -54,8 +54,9 @@ see" as "fine". There is no bypass variable, and the commit judged is the
 one the job checked out: a CI_COMMIT_SHA or --sha pointing anywhere else
 (a pipeline variable can override CI_COMMIT_SHA) refuses. The guard gates
 only the tag pipeline; on main, docs-build leaves out any docs version whose
-tag or tag guard has not passed (#1997, #2019), so the release merge cannot
-publish a release's docs before its tag does. To get past a refusal, fix the
+tag or tag guard has not passed, and publishes nothing while .env.example
+names a release in that state (#1997, #2019), so no release merge (GA minor,
+patch or pre-release) can publish a release's docs before its tag does. To get past a refusal, fix the
 main pipeline: retry the failed job there (or fix forward and re-tag), then
 retry `release-main-pipeline-guard` in the tag pipeline. See
 docs/maintainers/known-ci-failures.md.

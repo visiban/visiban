@@ -13,10 +13,9 @@
 // Why stage: Starlight reads its content from <srcDir>/content/docs/, and the
 // two builds need different trees there. Each target gets .stage/<target>/src/
 // as its srcDir; nothing under src/content/docs/ is the current tree.
-import { execFileSync, spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
+import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { convertTree, reprefix, REPO_URL } from './mkdocs-convert.mjs'
 import { workingTree, repo } from './source-tree.mjs'
@@ -24,6 +23,7 @@ import { site } from './write-version.mjs'
 import { assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
 import { publishDecision } from './publish-decision.mjs'
+import { appVersion, readLookup, unpublished } from './release-lookup.mjs'
 
 export const builtManifest = join(site, '.stage/built-versions.json')
 
@@ -60,45 +60,29 @@ function stageNext() {
 // built only once its release is published: its tag exists and the tag
 // pipeline's release-main-pipeline-guard succeeded. The release merge commits
 // the new version's snapshot before the tag exists, and must not switch / to
-// it. scripts/resolve-docs-version.sh --require-tag owns that check (exit 0
-// published, 3 no tag yet, 5 guard not success, anything else: lookup failed,
-// which fails the build rather than guessing).
-//
-// Only the newest entry is looked up. Every older entry was the newest once
-// and has been published since, and a tag pipeline that predates the guard
-// (v1.1.0's has no release-main-pipeline-guard job) would answer 5 forever.
-export function releasedVersions(list, run = resolveRelease) {
+// it. `run(tag)` is the exit status of scripts/resolve-docs-version.sh
+// --require-tag for that tag (0 published, 3 no tag yet, 5 guard not success,
+// anything else: lookup failed, which fails the build rather than guessing).
+// scripts/release-lookup.mjs asked before this script ran, and says why only
+// the newest entry is asked about; main() passes its recorded answer.
+export function releasedVersions(list, run) {
   if (process.env.DOCS_RELEASED_ONLY !== '1' || list.length === 0) return list
   const [{ slug, tag }, ...older] = list
-  const rc = run(tag)
-  if (rc === 0) return list
-  if (rc === 3 || rc === 5) {
-    console.log(`INFO: ${slug} left out of this build: release ${tag} is not published yet (${rc === 3 ? 'no tag' : 'guard not success'}); its tag pipeline publishes it (#1997)`)
-    return older
-  }
-  throw new Error(`could not tell whether ${tag} is published (resolve-docs-version.sh exit ${rc}); refusing to guess`)
+  const why = unpublished(tag, run(tag))
+  if (!why) return list
+  console.log(`INFO: ${slug} left out of this build: release ${tag} is not published yet (${why}); its tag pipeline publishes it (#1997)`)
+  return older
 }
 
 // What astro build sees: this process's environment without any *_TOKEN
-// variable (GITLAB_API_TOKEN is read above, by resolve-docs-version.sh, and
-// the build needs none).
+// variable. The build needs none: the one lookup that reads GITLAB_API_TOKEN
+// is scripts/release-lookup.mjs, which runs before this script.
 export function buildEnv(env, extra = {}) {
   const out = {}
   for (const [k, v] of Object.entries(env)) if (!/TOKEN$/i.test(k)) out[k] = v
   return { ...out, ...extra }
 }
 
-function resolveRelease(tag) {
-  const dir = mkdtempSync(join(tmpdir(), 'docs-release-'))
-  const env = join(dir, 'release.env')
-  writeFileSync(env, `APP_VERSION=${tag}\n`)
-  const r = spawnSync('bash', [join(repo, 'scripts/resolve-docs-version.sh'), '--require-tag', '--env-file', env], {
-    env: { ...process.env, DOCS_VERSION: '', CI_COMMIT_TAG: '' },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  rmSync(dir, { recursive: true, force: true })
-  return r.status
-}
 function stageGA(active) {
   assertVersions(active)
   const ga = newestGA(active)
@@ -149,12 +133,21 @@ if (import.meta.url !== pathToFileURL(process.argv[1]).href) process.exitCode = 
 else main()
 
 function main() {
-const active = releasedVersions(versions)
 const args = process.argv.slice(2)
 const stageOnly = args.indexOf('--stage')
-if (stageOnly >= 0) {
-  const t = args[stageOnly + 1] ?? 'next'
-  console.log(`staged ${t}: ${t === 'ga' ? stageGA(active) : stageNext()} files`)
+const t = stageOnly >= 0 ? (args[stageOnly + 1] ?? 'next') : null
+// Staging next is docs/ converted as it is: no release state is involved.
+if (t !== null && t !== 'ga') {
+  console.log(`staged ${t}: ${stageNext()} files`)
+  return
+}
+// On main, what is released was looked up before this script ran
+// (scripts/release-lookup.mjs); nothing here asks again.
+const releasedOnly = process.env.DOCS_RELEASED_ONLY === '1'
+const lookup = releasedOnly ? readLookup({ listed: versions, version: appVersion() }) : null
+const active = releasedVersions(versions, () => lookup.newest.rc)
+if (t === 'ga') {
+  console.log(`staged ga: ${stageGA(active)} files`)
 } else {
   // A failed build must not leave the previous build's manifest or decision behind.
   for (const f of [builtManifest, join(site, 'publish-decision.txt')]) rmSync(f, { force: true })
@@ -174,7 +167,7 @@ if (stageOnly >= 0) {
   write(builtManifest, JSON.stringify({ versions: active.map((v) => v.slug) }, null, 2) + '\n')
   const tag = process.env.CI_COMMIT_TAG ?? ''
   const tags = tag ? execFileSync('git', ['-C', repo, 'tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n').filter(Boolean) : []
-  const d = publishDecision({ listed: versions, built: active, tag, tags, releasedOnly: process.env.DOCS_RELEASED_ONLY === '1' })
+  const d = publishDecision({ listed: versions, built: active, tag, tags, releasedOnly, current: lookup?.current })
   writeFileSync(join(site, 'publish-decision.txt'), `${d.publish ? 'publish' : 'skip'}: ${d.reason}\n`)
   console.log(`publish decision: ${d.publish ? 'publish' : 'skip'}: ${d.reason}`)
 }
