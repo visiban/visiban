@@ -77,9 +77,9 @@ export default function DimensionFilterEditor({ definition, value, onChange, cho
         <button
           type="button"
           aria-expanded={exactOpen}
-          aria-controls={`${ids}-exact`}
+          aria-controls={exactOpen ? `${ids}-exact` : undefined}
           onClick={() => setExactOpen((o) => !o)}
-          className="flex w-full items-center gap-1 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg-secondary hover:bg-surface-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-emphasis"
+          className="flex w-full items-center gap-1 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           <span aria-hidden="true" className={`inline-block transition-transform motion-reduce:transition-none ${exactOpen ? "rotate-90" : ""}`}>›</span>
           Pick exact states

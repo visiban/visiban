@@ -763,8 +763,9 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
         readOnly
         aria-label={`${definition.name} filter`}
         value={text}
-        title={`${definition.name}: change this filter in the Filter panel`}
-        className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
+        // The summary can be long; the box caps at 24ch and the title carries the full text.
+        title={`${definition.name}: ${text}. Change this filter in the Filter panel`}
+        className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 max-w-[24ch] text-ellipsis cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
         style={{ width: `${Math.max(6, text.length + 2)}ch` }}
       />
     );
@@ -785,7 +786,8 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
       label={definition.name}
       options={options}
       selected={selected}
-      onChange={(values) => onChange({ kind: "choice", values })}
+      // Spread keeps any inactive dimension keys (#2653) rather than dropping them.
+      onChange={(values) => onChange({ ...(value.kind === "choice" ? value : {}), kind: "choice", values })}
     />
   );
 }

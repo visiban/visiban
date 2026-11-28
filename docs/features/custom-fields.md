@@ -15,7 +15,7 @@ Board admins define typed fields in **Board Settings → Card fields** (or **Swi
 
 **By the numbers:** up to **30 card fields**, with up to **2 of them pinned** to the card face (a [track](#dimension-fields-13) shows as a chip instead and cannot be newly pinned). Swimlane fields have smaller caps; see [Swimlane (row) custom fields](#swimlane-row-custom-fields).
 
-**Yes, but:** `is_required` isn't enforced ([#1433](https://gitlab.com/visiban/visiban/-/issues/1433)) and only number filters have operators such as a range; date and choice filters match exact values ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)). See [Limitations in this release](#limitations-in-this-release).
+**Yes, but:** `is_required` isn't enforced ([#1433](https://gitlab.com/visiban/visiban/-/issues/1433)) and only number filters have operators such as a range, and dimension fields filter by resolution, owner and staleness (1.3); date and other choice filters match exact values ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)). See [Limitations in this release](#limitations-in-this-release).
 
 ## Field types
 
