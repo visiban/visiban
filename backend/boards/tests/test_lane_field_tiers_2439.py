@@ -315,6 +315,14 @@ class GrowCapToFitTests(_Base):
     def test_twelve_fields_grow_the_cap_to_twelve(self):
         self.assertEqual(self._first_write(12), (["band"] * 2 + ["details"] * 10, 12))
 
+    def test_setting_a_third_field_to_details_on_an_untiered_ten_field_board_is_accepted(self):
+        # #2670: position 2 already resolves to Details (cap grown to 9), so an explicit "details"
+        # must not project a count over the cap.
+        defs = [_defn(self.board, f"F{i}", i) for i in range(10)]
+        r = self._patch(defs[2], band_visibility="details")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(self._tiers(), ["band"] * 2 + ["details"] * 8)
+
     def test_twenty_fields_keep_sixteen_in_details_and_two_hidden(self):
         self.assertEqual(self._first_write(20), (["band"] * 2 + ["details"] * 16 + ["hidden"] * 2, 16))
 

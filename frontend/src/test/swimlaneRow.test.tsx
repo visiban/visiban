@@ -872,11 +872,14 @@ describe('SwimlaneRow default team row behind "+N" (#2211)', () => {
     { id: 11, role: 'member' as const, joined_at: '', user: { id: 11, username: 'dan', display_name: 'Dan Kovacs', avatar_url: '' } },
   ]
 
-  it('counts the team in "Show N more" and lists it as the first details row', async () => {
+  it('keeps the team out of the "Show N more" count and lists it behind the toggle (#2662)', async () => {
     const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} swimlane={{ ...swimlane, default_team: [10, 11] }} members={members} />)
     expect(screen.queryByTestId('lane-default-team-row')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Show 1 more fields for Customer A' }))
+    // No Details or Hidden fields: the toggle is still there for the team row, but counts nothing.
+    expect(screen.getByTestId('swimlane-fields-toggle')).toHaveTextContent('Show details')
+    expect(screen.getByTestId('swimlane-fields-toggle')).toHaveAccessibleName('Show full details for Customer A')
+    await user.click(screen.getByTestId('swimlane-fields-toggle'))
     expect(screen.getByTestId('lane-default-team-row')).toHaveTextContent('Default team: Mia Reyes, Dan Kovacs')
   })
 
@@ -926,7 +929,9 @@ describe('SwimlaneRow band slots (#2663)', () => {
     expect(group()).toHaveTextContent('Field 2')
     expect(group()).not.toHaveTextContent('Field 3')
     await user.click(screen.getByRole('button', { name: 'Show 2 more fields for Customer A' }))
-    expect(screen.getByTestId('swimlane-lane-details')).toHaveTextContent('2 in details · 0 hidden on band')
+    // #2662: a zero count is left out of the footer.
+    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent(/^2 in details/)
+    expect(screen.getByTestId('swimlane-lane-details-footer')).not.toHaveTextContent('hidden on band')
     // The Band fields stay on the band while open, on one line (no chip wrapping).
     expect(group()).toHaveTextContent('Field 1')
   })
@@ -935,10 +940,13 @@ describe('SwimlaneRow band slots (#2663)', () => {
     const { rerender } = render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} />)
     const name = () => screen.getByTestId('swimlane-name')
     const stats = () => screen.getByTestId('swimlane-band-stats')
-    const spacer = () => group().nextElementSibling
+    const spacer = () => screen.getByTestId('swimlane-fields-toggle').nextElementSibling
     // Two shown: no box of its own, so nothing clips; name and stats are as on an untiered band.
     expect(group().className).toBe('contents')
     expect(spacer()?.className).toBe('flex-1 min-w-0')
+    // #2662: the toggle follows the Band fields (name, Band fields, toggle).
+    expect(group().compareDocumentPosition(screen.getByTestId('swimlane-fields-toggle')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(name().compareDocumentPosition(group()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(name().className).toContain('max-w-full')
     expect(name().className).not.toContain('24rem')
     expect(stats().className).not.toContain('shrink-0')
@@ -958,10 +966,23 @@ describe('SwimlaneRow band slots (#2663)', () => {
     expect(name().className).not.toContain('24rem')
   })
 
-  it('shows the slot count it is given, with no toggle when everything fits', () => {
+  it('shows the slot count it is given; a one-line band still has a toggle that wraps its values (#2668)', async () => {
+    const user = userEvent.setup()
     render(<SwimlaneRow {...defaultProps()} swimlane={lane} swimlaneFieldDefinitions={defs} bandSlots={6} />)
     expect(group()).toHaveTextContent('Field 4')
-    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
+    // Nothing is behind it, so it counts nothing, but a truncated value would otherwise be hover-only.
+    const toggle = screen.getByTestId('swimlane-fields-toggle')
+    expect(toggle).toHaveTextContent('Show details')
+    expect(group().className).toContain('overflow-hidden')
+    await user.click(toggle)
+    expect(toggle).toHaveTextContent('Hide details')
+    expect(group().className).toContain('flex-wrap')
+    expect(group().className).not.toContain('overflow-hidden')
+  })
+
+  it('shows the rename button\'s focus ring inside its truncating parent (#2669)', () => {
+    render(<SwimlaneRow {...defaultProps()} />)
+    expect(screen.getByTestId('swimlane-name').className).toContain('p-0.5 -m-0.5')
   })
 
   it('gives a non-admin no slot or count for an admin-only field (#1075)', () => {

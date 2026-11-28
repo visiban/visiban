@@ -69,6 +69,8 @@ interface TierDetailsProps {
 export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, onManage, touch = false }: TierDetailsProps) {
   const headingId = `${id}-hidden-heading`;
   const { details, hidden } = tiers;
+  // #2662: a zero count is left out ("4 in details", "2 hidden on band", nothing when both are 0).
+  const countText = [details.length > 0 && `${details.length} in details`, hidden.length > 0 && `${hidden.length} hidden on band`].filter(Boolean).join(" · ");
   return (
     <div id={id} className="basis-full w-full" data-testid="swimlane-lane-details" onDoubleClick={(e) => e.stopPropagation()}>
       {details.length > 0 && <LaneFieldGrid id={`${id}-details`} laneColor={laneColor} fields={details} userDateFormat={userDateFormat} />}
@@ -79,10 +81,9 @@ export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, onManage
         </section>
       )}
       <p className="flex flex-wrap items-center gap-x-1 mt-1 text-xs text-fg-muted" data-testid="swimlane-lane-details-footer">
-        <span>{details.length} in details · {hidden.length} hidden on band</span>
+        {countText && <span>{countText}</span>}
         {onManage && (
           <>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onManage(); }}

@@ -555,9 +555,11 @@ export default function PhoneBoard({
                 </button>
                 {hasSecondLine && (
                   // Order and tiers as the grid band (frontend/CLAUDE.md § Swimlane bands): the
-                  // "Show N more", the Band fields, then overdue, stale, the limit line and the rollup.
+                  // the Band fields, "Show N more", then overdue, stale, the limit line and the rollup.
                   // A link in a URL field is lifted to 44px, as every phone target is.
                   <div data-testid="phone-lane-band-details" className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2.5 text-sm [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11">
+                    {/* Band fields stay while the details are open. */}
+                    {bandFields.map((bandField) => renderField(bandField))}
                     {showFieldToggle && (
                       <button
                         type="button"
@@ -566,14 +568,12 @@ export default function PhoneBoard({
                         aria-controls={fieldsOpen ? extraId : undefined}
                         aria-label={fieldsOpen ? `Hide details for ${lane.name}` : `Show ${moreCount} more fields for ${lane.name}`}
                         data-testid="phone-lane-fields-toggle"
-                        className={`inline-flex items-center gap-1 min-h-11 text-xs px-2 py-0.5 rounded-full border shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "bg-info/10 text-info-on-tint border-info/40" : "border-line-strong text-fg-secondary hover:text-fg"}`}
+                        className="inline-flex items-center gap-1 min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                       >
                         {fieldsOpen ? "Hide details" : `Show ${moreCount} more`}
                         <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
                       </button>
                     )}
-                    {/* Band fields stay while the details are open. */}
-                    {bandFields.map((bandField) => renderField(bandField))}
                     {overdue > 0 && <span className="font-semibold text-danger-on-tint whitespace-nowrap">{overdue} {STATUS_LABEL.overdue}</span>}
                     {stale > 0 && <span className="font-semibold text-warning-on-tint whitespace-nowrap">{stale} {STATUS_LABEL.stale}</span>}
                     {laneLimit !== null && (

@@ -852,6 +852,9 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     expect(more).toHaveTextContent('Show 2 more')
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('swimlane-lane-details')).toBeNull()
+    // #2662: the Band fields come before the toggle.
+    const bandEl = screen.getByTestId('phone-lane-band-details')
+    expect(bandEl.textContent!.indexOf('Avery')).toBeLessThan(bandEl.textContent!.indexOf('Show 2 more'))
     await user.click(more)
     const open = screen.getByTestId('swimlane-lane-details')
     expect(within(open).getByText('Region')).toBeInTheDocument()
@@ -874,7 +877,9 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
     const open = screen.getByTestId('swimlane-lane-details')
     expect(within(open).getByText('Site')).toBeInTheDocument()
-    expect(open).toHaveTextContent('1 in details · 0 hidden on band')
+    expect(open).toHaveTextContent('1 in details')
+    expect(open).not.toHaveTextContent('hidden on band ·')
+    expect(within(open).getByTestId('swimlane-lane-details-footer')).not.toHaveTextContent('0 hidden')
   })
 
   it('never shows an admin-only field to a non-admin, and shows it to an admin', async () => {
