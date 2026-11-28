@@ -75,7 +75,8 @@ import { useLaneSort } from "../../hooks/useLaneSort";
 import { laneSortBandValue } from "../../utils/laneSort";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
-import FilterPanel from "./FilterPanel";
+import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
+import { useFilterUndo } from "../../hooks/useFilterUndo";
 import KeyboardShortcutsOverlay from "./KeyboardShortcutsOverlay";
 import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
@@ -2844,14 +2845,48 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [collapsedSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds],
   );
   const noCardMatch = !allLanesFilteredOut && board.cards.length > 0 && filteredCardIds !== null && filteredCardIds.size === 0;
+  const activeFilterCount = countActiveFilters(effectiveFilters);
+  // #2696 — one undo toast for every clear or removal (bar chips and Clear all, the panel, Show all cards).
+  const { changeWithUndo, endRun: endFilterUndoRun } = useFilterUndo({
+    filters, setFilters, activeFilterId, setActiveFilterId, notify: notifyToast, dismiss: dismissToast,
+  });
+  // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
+  const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
+  const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
+    setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
+  }, []);
+  // "Show filter bar" in the no-match state lands on the bar's first chip, so one filter can go instead of all.
+  const focusFirstChipRef = useRef(false);
+  const showFilterBarFromNoMatch = useCallback(() => {
+    focusFirstChipRef.current = true;
+    setShowFilters(true);
+  }, []);
+  useEffect(() => {
+    if (!showFilters || !focusFirstChipRef.current) return;
+    focusFirstChipRef.current = false;
+    document.querySelector<HTMLElement>('[role="group"][aria-label="Active filters"] [role="button"]')?.focus();
+  }, [showFilters]);
+  // Polite status when the bar hides while filters keep applying (#2696); skipped on the first render.
+  const [barAnnouncement, setBarAnnouncement] = useState("");
+  const barShownBefore = useRef(showFilters);
+  useEffect(() => {
+    if (barShownBefore.current === showFilters) return;
+    barShownBefore.current = showFilters;
+    setBarAnnouncement(showFilters ? "Filter bar shown." : activeFilterCount > 0 ? `Filter bar hidden. ${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} still on.` : "Filter bar hidden.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
+  }, [showFilters]);
   const showAllCards = useCallback(() => {
-    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them.
-    setFilters(filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER);
-    setActiveFilterId(null);
+    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them,
+    // so the toast counts without them.
+    const clearedCount = countActiveFilters({ ...effectiveFilters, laneFilter: undefined });
+    changeWithUndo(
+      filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER,
+      `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
+    );
     setShowChip("all");
     // The button unmounts; land on the All cards chip rather than <body>.
     setTimeout(() => document.querySelector<HTMLElement>('[data-show-chip="all"]')?.focus(), 0);
-  }, [setFilters, setShowChip, filters.laneFilter]);
+  }, [changeWithUndo, effectiveFilters, setShowChip, filters.laneFilter]);
 
   /**
    * #1147 — the active overlay's per-cell values for the whole grid, built once per
@@ -2998,7 +3033,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   const noMatchPanel = noCardMatch ? (
-    <BoardNoMatchState line={noMatchLine(showChip, panelFilteredCardIds?.size ?? null)} onShowAll={showAllCards} />
+    <BoardNoMatchState
+      line={noMatchLine(showChip, panelFilteredCardIds?.size ?? null)}
+      onShowAll={showAllCards}
+      hiddenBarFilterCount={showFilters ? 0 : activeFilterCount}
+      onShowFilterBar={showFilterBarFromNoMatch}
+    />
   ) : null;
 
   // #2324 — Import cards links to the group's import flow (owner ruling 2026-11-16),
@@ -3681,19 +3721,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             ) : (
             <FilterPanel
               phoneOrder={isPhone}
+              currentUserId={currentUser?.id ?? null}
               board={board}
               filters={effectiveFilters}
-              onChange={(next) => { setActiveFilterId(null); setFilters(next); }}
+              onChange={(next) => { endFilterUndoRun(); setActiveFilterId(null); setFilters(next); }}
+              onChangeUndoable={changeWithUndo}
+              request={panelRequest}
+              resultCount={activeCount > 0 && panelFilteredCardIds !== null ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length } : null}
               activeCount={activeCount}
               icon={FilterIcon}
               savedFilters={savedFilters}
               savedFiltersLoading={savedFiltersLoading}
               activeFilterId={activeFilterId}
-              onLoadSaved={(sf) => { setFilters(hydrateFilter(sf)); setActiveFilterId(sf.id); }}
+              onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setActiveFilterId(sf.id); }}
               filterBarShown={showFilters}
               onToggleFilterBar={() => setShowFilters((v) => !v)}
               onOpenLaneFilters={openLaneFilters}
-              onSaveFilter={(name) => saveFilter(name, effectiveFilters)}
+              onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               userDateFormat={userDateFormat}
               onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
             />
@@ -3910,10 +3954,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               savedFilters={savedFilters}
               loading={savedFiltersLoading}
               onLoad={(sf) => {
+                endFilterUndoRun();
                 setFilters(hydrateFilter(sf));
                 setActiveFilterId(sf.id);
               }}
-              onSave={(name) => saveFilter(name, effectiveFilters)}
+              onSave={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               onDelete={removeFilter}
               firstElementRef={(el) => { filterBarFirstRef.current = el; }}
               externalTriggerRef={(el) => { (savedFiltersDropdownTriggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = el; }}
@@ -3923,9 +3968,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               filters={effectiveFilters}
               onChange={(next) => {
                 // Any manual edit means the active preset no longer matches live state.
+                endFilterUndoRun();
                 setActiveFilterId(null);
                 setFilters(next);
               }}
+              onChangeUndoable={changeWithUndo}
+              onEditChip={(rowId, from) => requestPanel("editor", rowId, from)}
+              onShowMoreChips={(rowId, from) => requestPanel("active", rowId, from)}
               searchRef={searchRef}
               isSearching={isSearching}
               currentUser={currentUser}
@@ -3947,6 +3996,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Always-mounted live region (text swapped inside) so the notice is announced reliably;
           margins live on the inner div so the empty wrapper takes no layout space. */}
       <div role="status" aria-live="polite" aria-atomic="true">
+        <span className="sr-only" data-testid="filter-bar-announcement">{barAnnouncement}</span>
         {searchTruncation && (
           <div className="mx-4 mt-2 px-4 py-2 bg-surface border border-line rounded-lg text-fg-tertiary text-sm">
             Showing the first {searchTruncation.shown.toLocaleString()} of {searchTruncation.total.toLocaleString()} matches; the rest are hidden. Narrow your search to see them.

@@ -59,7 +59,7 @@ function makeBoard(defs: SwimlaneCustomFieldDefinition[] = [AE, DEAL, MARGIN], r
 const rule = (id: number, field: number | null, op: 'is' | 'is_not' | 'between' | 'contains', extra: Record<string, unknown> = {}) =>
   ({ kind: 'rule' as const, id, join: 'and' as const, field, op, ...extra })
 
-function Harness({ initial, board = makeBoard(), onState }: { initial?: LaneFilter; board?: BoardFull; onState?: (f: FilterState) => void }) {
+function Harness({ initial, board = makeBoard(), onState, barProps }: { initial?: LaneFilter; board?: BoardFull; onState?: (f: FilterState) => void; barProps?: Partial<React.ComponentProps<typeof FilterBar>> }) {
   const [filters, setFilters] = useState<FilterState>(initial ? { ...EMPTY_FILTER, laneFilter: initial } : EMPTY_FILTER)
   return (
     <FilterBar
@@ -68,6 +68,7 @@ function Harness({ initial, board = makeBoard(), onState }: { initial?: LaneFilt
       onChange={(f) => { setFilters(f); onState?.(f) }}
       hiddenLaneCount={2}
       hiddenCount={3}
+      {...barProps}
     />
   )
 }
@@ -520,6 +521,22 @@ describe('lane chips', () => {
     await user.keyboard('{Delete}')
     await waitFor(() => expect(screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).toHaveFocus())
     expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument()
+  })
+})
+
+describe('lane chips: edit and undo (#2696)', () => {
+  it('a lane chip opens the Lanes row on click and its removal goes through the undo callback', async () => {
+    const user = userEvent.setup()
+    const onEdit = vi.fn()
+    const undoable = vi.fn()
+    const lf: LaneFilter = { items: [rule(1, 1, 'is', { value: 'Priya' }), rule(2, 2, 'between', { min: '5' })] }
+    render(<Harness initial={lf} barProps={{ onEditChip: onEdit, onChangeUndoable: undoable }} />)
+    const chip = screen.getByRole('button', { name: 'Lanes: AE is Priya. Enter to edit, Delete to remove.' })
+    await user.click(chip)
+    expect(onEdit).toHaveBeenCalledWith('lanes', chip)
+    act(() => chip.focus())
+    await user.keyboard('{Delete}')
+    expect(undoable).toHaveBeenCalledWith(expect.objectContaining({ laneFilter: expect.anything() }), 'Lanes: AE is Priya removed')
   })
 })
 

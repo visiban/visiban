@@ -1009,3 +1009,18 @@ describe('sub-column and track chip contrast (#2278)', () => {
     for (const bg of ['surface', 'surface-sunken']) expect(ratio(rgbOf(block, 'fg-muted'), rgbOf(block, bg))).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+// #2692: the Filter panel's active-chip pairing, `text-info-on-tint` on the `bg-primary-emphasis/10`
+// tint over `bg-surface`. Pinned in both themes at WCAG AA for normal text.
+describe('Filter panel active chip contrast (#2692)', () => {
+  it.each([
+    ['dark', darkBlock],
+    ['light', lightBlock],
+  ])('%s theme: info-on-tint holds >= 4.5:1 on the primary tint over surface', (_n, block) => {
+    const fill = rgbOf(block, 'primary-emphasis')
+    const text = rgbOf(block, 'info-on-tint')
+    const bg = rgbOf(block, 'surface')
+    const tint = fill.map((v, i) => 0.1 * v + 0.9 * bg[i])
+    expect(ratio(text, tint)).toBeGreaterThanOrEqual(4.5)
+  })
+})

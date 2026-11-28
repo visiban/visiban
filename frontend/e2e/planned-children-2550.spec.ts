@@ -79,15 +79,20 @@ for (const width of [390, 880]) {
       await page.goto(`/boards/${BOARD.id}`)
       await expect(page.getByText('Proposal workshop').first()).toBeVisible({ timeout: 10_000 })
       await page.getByRole('button', { name: /^Filters/ }).click()
+      // The Planned row can sit behind a group's "Show N more" (#2692).
+      const more = page.getByRole('button', { name: /^Show \d+ more/ })
+      if (await more.count()) await more.first().click()
       await page.getByRole('button', { name: 'Planned filter: Any' }).click()
       await page.getByRole('radio', { name: 'Hide planned' }).check()
       await expect(page.getByRole('button', { name: 'Planned filter: Hide planned' })).toBeVisible()
-      // The panel's "Filtered by" row carries the removable chip (the shipped chip name, FilterChip).
-      await expect(page.getByRole('button', { name: 'Remove Planned: hidden filter' }).first()).toBeVisible()
       await expect(page.locator('[data-card-id="11"]')).toHaveCount(0)
-      // The chip's × button dismisses it (the chip itself answers Enter, Space and Delete).
-      await page.getByRole('button', { name: 'Remove Planned: hidden filter' }).last().click()
-      await expect(page.getByRole('button', { name: 'Planned filter: Any' })).toBeVisible()
+      // Reopened, the row is in Active and its × dismisses the filter (rows re-sort only on open).
+      // The first Escape closes the open editor (#2694), the second the panel.
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: /^Filters/ }).click()
+      await page.getByRole('button', { name: 'Remove Planned filter' }).click()
+      await expect(page.locator('[data-card-id="11"]').first()).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.locator('[data-card-id="11"]').first()).toBeVisible()
     })

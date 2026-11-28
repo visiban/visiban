@@ -1,4 +1,5 @@
 import type { BoardUser } from "../../types";
+import Tooltip from "../Common/Tooltip";
 import Avatar from "../Common/Avatar";
 import { avatarVisibleText } from "../Common/avatarText";
 
@@ -15,28 +16,49 @@ export interface FilterChipProps {
   tag?: string;
   /** #2205 — marks a lane chip so dismissal can move focus to its neighbor. */
   dataLaneChip?: boolean;
+  /**
+   * #2696 — the field the chip filters ("Assignee"). With `onEdit` the chip is named
+   * "<Field>: <value>. Enter to edit, Delete to remove." and its × "Remove <Field>: <value>".
+   */
+  field?: string;
+  /** #2696 — click or Enter opens the field's editor; without it the chip keeps its remove-only behavior. */
+  onEdit?: (chip: HTMLElement) => void;
 }
 
-export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag, dataLaneChip }: FilterChipProps) {
+/** The chip's widest face (#2696): longer text ellipsizes and the full text is in a tooltip on hover and focus. */
+export const CHIP_MAX_WIDTH_PX = 220;
+
+export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag, dataLaneChip, field, onEdit }: FilterChipProps) {
   // An assignee chip paints avatar initials before its label; the name must contain them (WCAG 2.5.3, #2467).
   const initials = avatarUser ? avatarVisibleText(avatarUser) : "";
-  const name = tag ? `${tag}: ${label}, remove` : `Remove ${initials ? `${initials} ` : ""}${label} filter`;
+  const head = field && !label.toLowerCase().startsWith(field.toLowerCase()) ? `${field}: ` : "";
+  const subject = `${head}${initials ? `${initials} ` : ""}${label}`;
+  const removeName = onEdit ? `Remove ${subject}` : tag ? `${tag}: ${label}, remove` : `Remove ${initials ? `${initials} ` : ""}${label} filter`;
+  const name = onEdit ? `${field ? subject : label}. Enter to edit, Delete to remove.` : removeName;
   const handleKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>) => {
-    if (e.key === "Enter" || e.key === " " || e.key === "Delete" || e.key === "Backspace") {
+    if (e.target !== e.currentTarget) return;
+    const activate = e.key === "Enter" || e.key === " ";
+    // With an editor, Enter and Space edit and only Delete and Backspace remove; without one all four remove.
+    if (onEdit && activate) {
+      e.preventDefault();
+      onEdit(e.currentTarget);
+    } else if (activate || e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       onDismiss();
     }
   };
 
-  return (
+  const chip = (
     <span
       role="button"
       tabIndex={0}
       aria-label={name}
-      title={label}
-      className="inline-flex items-center gap-1 bg-primary-emphasis/20 text-info border border-primary-emphasis/40 rounded-full px-2 py-0.5 text-xs font-medium max-w-[180px] focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
+      style={{ maxWidth: CHIP_MAX_WIDTH_PX }}
+      className={`inline-flex items-center gap-1 bg-primary-emphasis/10 text-info-on-tint border border-info/40 rounded-full px-2 py-0.5 max-sm:min-h-11 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface ${onEdit ? "cursor-pointer" : ""}`}
       onKeyDown={handleKeyDown}
+      onClick={onEdit ? (e) => onEdit(e.currentTarget) : undefined}
       data-lane-chip={dataLaneChip ? "" : undefined}
+      data-chip-field={field || undefined}
     >
       {/* A real space (not just the flex gap) after the tag and the avatar: axe joins adjacent
           elements' text with no separator, so "Lanes" + "Tier is Gold" would read as one word
@@ -58,12 +80,14 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
       <button type="button"
         onClick={(e) => { e.stopPropagation(); onDismiss(); }}
         onKeyDown={(e) => e.stopPropagation()}
-        aria-label={name}
+        aria-label={removeName}
         tabIndex={-1}
-        className="ml-0.5 text-info hover:opacity-80 transition shrink-0 leading-none focus:outline-none max-sm:min-w-11 max-sm:min-h-11"
+        className="ml-0.5 text-info-on-tint hover:opacity-80 transition shrink-0 leading-none focus:outline-none max-sm:min-w-11 max-sm:min-h-11"
       >
         ×
       </button>
     </span>
   );
+  // The tooltip carries the full text: the face ellipsizes at CHIP_MAX_WIDTH_PX (#2696). Shown on hover and focus.
+  return <Tooltip content={tag ? `${tag}: ${label}` : label} position="bottom">{chip}</Tooltip>;
 }

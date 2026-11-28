@@ -274,7 +274,7 @@ Badges, status and empty states, banners, callouts, truncation and loading cues.
 - **De-emphasized controls and context-dependent defaults (#1063)** — De-emphasized controls never drop below AA contrast; context-dependent defaults. → `frontend/ui-conventions/status-and-feedback.md`
 - **Inline informational callouts (login demo banner, #1034)** — An informational callout inside a card or form uses `role="note"` and the primary-tint style. → `frontend/ui-conventions/status-and-feedback.md`
 - **Transient state cues (#2251)** — A transient cue renders inside a persistent `role="status"` element with only its text conditional. → `frontend/ui-conventions/status-and-feedback.md`
-- **Live regions (#1924)** — A transient message in a persistent `role=status` region clears itself after about 3 seconds. → `frontend/ui-conventions/status-and-feedback.md`
+- **Live regions (#1924, #2696)** — Transient status messages clear themselves; one announcement per action; editable chips: 44px target, honest `aria-haspopup`, one active fill. → `frontend/ui-conventions/status-and-feedback.md`
 
 ### Controls, forms and settings — `frontend/ui-conventions/controls-and-settings.md`
 

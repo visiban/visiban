@@ -18,6 +18,16 @@ describe('FilterChip', () => {
     expect(btn.className).toContain('max-sm:min-h-11')
   })
 
+  it('gives the chip body a phone-only 44px target and one active fill shared with the panel (#2696)', () => {
+    render(<FilterChip label="Bug" onDismiss={vi.fn()} onEdit={vi.fn()} field="Label" />)
+    const chip = screen.getByRole('button', { name: /Enter to edit/ })
+    expect(chip.className).toContain('max-sm:min-h-11')
+    expect(chip.className).toContain('bg-primary-emphasis/10')
+    expect(chip.className).toContain('text-info-on-tint')
+    // The chip redirects to the Filters panel, so it never claims to open a popup itself.
+    expect(chip).not.toHaveAttribute('aria-haspopup')
+  })
+
   it('renders label text', () => {
     render(<FilterChip label="Bug" onDismiss={vi.fn()} />)
     expect(screen.getByText('Bug')).toBeInTheDocument()

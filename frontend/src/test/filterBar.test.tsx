@@ -149,7 +149,7 @@ describe('FilterBar', () => {
     render(<FilterBar board={makeBoard()} filters={filters} onChange={vi.fn()} />)
     // Control is collapsed (not in openFacetIds) — only the chip is visible
     expect(screen.queryByRole('button', { name: /^Label/ })).not.toBeInTheDocument()
-    expect(screen.getByTitle('Bug')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Active filters' })).getByText('Bug')).toBeInTheDocument()
   })
 
   it('"+ Filter" shows an active-count badge reflecting facets with a value, not open facets', () => {
@@ -349,7 +349,7 @@ describe('FilterBar — chip row', () => {
     render(<FilterBar board={makeBoard()} filters={filters} onChange={vi.fn()} />)
     expect(screen.getByRole('group', { name: 'Active filters' })).toBeInTheDocument()
     // The chip label 'Bug' should appear (not inside the dropdown)
-    expect(screen.getByTitle('Bug')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Active filters' })).getByText('Bug')).toBeInTheDocument()
   })
 
   it('does not show chip row when no filters active', () => {
