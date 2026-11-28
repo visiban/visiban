@@ -79,13 +79,32 @@ export function BoardEmptyState({ firstColumnName, onAddCard, importHref }: Empt
 }
 
 /** #2324 — below the lanes (each shrunk to its band) when nothing matches. */
-export function BoardNoMatchState({ line, onShowAll }: { line: string; onShowAll: () => void }) {
+export function BoardNoMatchState({ line, onShowAll, hiddenBarFilterCount = 0, onShowFilterBar }: {
+  line: string;
+  onShowAll: () => void;
+  /** #2696 — with the filter bar hidden: how many filters are still on. 0 (the bar is shown) leaves the state unchanged. */
+  hiddenBarFilterCount?: number;
+  onShowFilterBar?: () => void;
+}) {
+  const barHidden = hiddenBarFilterCount > 0 && onShowFilterBar !== undefined;
   return (
     <div role="status" className="sticky left-4 mx-4 my-3 rounded-lg bg-canvas px-5 py-4 text-center" style={{ maxWidth: BAND_MAX_WIDTH }} data-testid="board-no-match">
       <p className="text-sm font-bold text-fg break-words">{line}</p>
-      <button type="button" onClick={onShowAll} className={`mt-3 ${SECONDARY_BTN} text-fg`}>
-        Show all cards
-      </button>
+      {barHidden && (
+        <p className="mt-1 text-sm text-fg-secondary">
+          {hiddenBarFilterCount} filter{hiddenBarFilterCount === 1 ? "" : "s"} on
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" onClick={onShowAll} className={`${SECONDARY_BTN} text-fg`}>
+          Show all cards
+        </button>
+        {barHidden && (
+          <button type="button" onClick={onShowFilterBar} className={`${SECONDARY_BTN} text-fg`}>
+            Show filter bar
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -66,6 +66,24 @@ interface Props {
   phoneOrder?: boolean;
   /** #2692 — keys the Recent rows (`board:{id}:user:{userId}:recent`); without it there are no Recent rows. */
   currentUserId?: number | null;
+  /**
+   * #2696 — a removal or Clear all that raises the shared "Undo" toast. The panel names the change in its
+   * own live region and passes `announce: false`, so the toast is not announced a second time.
+   */
+  onChangeUndoable?: (next: FilterState, message: string, opts: { announce: boolean }) => void;
+  /** #2696 — "24 of 61 cards" beside the button while any filter is active; null shows no count. */
+  resultCount?: { shown: number; total: number } | null;
+  /** #2696 — the bar asks the panel to open: on one field's editor (a chip) or on Active ("+N more"). */
+  request?: FilterPanelRequest | null;
+}
+
+/** #2696 — a bar chip or "+N more" opening the panel; a new `seq` is a new request. */
+export interface FilterPanelRequest {
+  seq: number;
+  target: "editor" | "active";
+  rowId: string;
+  /** Esc closes the panel back to this element (the chip) rather than to the Filters button. */
+  returnTo: HTMLElement | null;
 }
 
 /** 520px since #2437, kept by #2691: it fits a field label, a value and a card count without truncating typical values. */
@@ -163,7 +181,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -186,6 +204,9 @@ export default function FilterPanel({
   const [showAll, setShowAll] = useState<Set<GroupId>>(new Set());
   const [activeFolded, setActiveFolded] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const handledRequest = useRef(0);
+  const [pendingFocus, setPendingFocus] = useState<FilterPanelRequest | null>(null);
   const saveInputRef = useRef<HTMLInputElement>(null);
   const saveBtnRef = useRef<HTMLButtonElement>(null);
   const clearAllRef = useRef<HTMLButtonElement>(null);
@@ -235,7 +256,10 @@ export default function FilterPanel({
       return;
     }
     close();
-    triggerRef.current?.focus();
+    // A panel opened from a bar chip returns to that chip (#2696) while it is still there.
+    const back = returnFocusRef.current;
+    returnFocusRef.current = null;
+    (back?.isConnected ? back : triggerRef.current)?.focus();
   }, 25);
 
   useEffect(() => {
@@ -296,6 +320,10 @@ export default function FilterPanel({
   };
   const toggle = () => {
     if (open) return close();
+    returnFocusRef.current = null;
+    openPanel();
+  };
+  const openPanel = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) {
       setAnchor({
@@ -466,10 +494,17 @@ export default function FilterPanel({
   // so Clear all and Save filter follow it, matching the bar's Clear all and the Saved dropdown's Save.
   const hasChips = activeCount > 0 || filters.search.trim() !== "" || rows.some((r) => r.value !== null);
   /** One Active row's filter off: every key it owns is reset or dropped, as Clear all does for all of them. */
+  const removeWithUndo = (next: FilterState, message: string) => {
+    if (!onChangeUndoable) return onChange(next);
+    setAddedNote(`${message}.`);
+    onChangeUndoable(next, message, { announce: false });
+  };
   const clearRow = (rowId: RowId) => {
+    const row = rows.find((r) => r.id === rowId);
+    const message = `${row?.label ?? "Filter"}${row?.value ? `: ${row.value}` : ""} removed`;
     if (rowId.startsWith("cf:")) {
       const { [Number(rowId.slice(3))]: _dropped, ...rest } = filters.customFields;
-      onChange({ ...filters, customFields: rest });
+      removeWithUndo({ ...filters, customFields: rest }, message);
       return;
     }
     const next: Record<string, unknown> = { ...filters };
@@ -477,7 +512,7 @@ export default function FilterPanel({
       if (k in EMPTY_FILTER) next[k] = (EMPTY_FILTER as unknown as Record<string, unknown>)[k];
       else delete next[k];
     }
-    onChange(next as unknown as FilterState);
+    removeWithUndo(next as unknown as FilterState, message);
   };
   // The chip row and the name input unmount from under focus (Clear all, last chip, Escape, a saved
   // name); without a landing spot focus drops to <body> and Tab skips the panel's trap.
@@ -598,6 +633,29 @@ export default function FilterPanel({
     setExpanded(null);
     rowButton(rowId)?.focus();
   };
+  // #2696 — the bar asks the panel to open. A chip lands on that field's editor, "+N more" on the first Active
+  // row the bar does not show, with Active unfolded. The lands-on step waits for the panel to render.
+  useEffect(() => {
+    if (!request || request.seq === handledRequest.current) return;
+    handledRequest.current = request.seq;
+    returnFocusRef.current = request.returnTo;
+    if (request.rowId === "lanes" && request.target === "editor") {
+      // The Lanes row hands off to its popover, as selecting that row does.
+      onOpenLaneFilters();
+      return;
+    }
+    setActiveFolded(false);
+    if (!open) openPanel();
+    setPendingFocus(request);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request
+  }, [request]);
+  useEffect(() => {
+    if (!pendingFocus || !open || !anchor) return;
+    const rowId = pendingFocus.rowId as RowId;
+    setPendingFocus(null);
+    if (pendingFocus.target === "editor" && rowId !== "blocked") setExpanded(rowId);
+    rowButton(rowId)?.focus();
+  }, [pendingFocus, open, anchor]);
   /** Left from a checkbox in an editor closes it (checkboxes have no horizontal arrow of their own; text and radios keep theirs). */
   const onEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowLeft" && e.target instanceof HTMLInputElement && e.target.type === "checkbox") {
@@ -1226,7 +1284,7 @@ export default function FilterPanel({
               <button
                 ref={clearAllRef}
                 type="button"
-                onClick={() => { setSaveMode(false); setSaveName(""); setSaveError(null); onChange(EMPTY_FILTER); }}
+                onClick={() => { setSaveMode(false); setSaveName(""); setSaveError(null); removeWithUndo(EMPTY_FILTER, `${activeCount} filter${activeCount === 1 ? "" : "s"} cleared`); }}
                 className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover border border-line hover:border-line-emphasis rounded px-2 py-0.5 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 Clear all
@@ -1281,7 +1339,7 @@ export default function FilterPanel({
   // The bar's visibility no longer tints the button; when filters keep applying behind a hidden bar, say so (#2459).
   const tooltipText = !filterBarShown && activeCount > 0
     ? `${activeCount} filter${activeCount === 1 ? "" : "s"} active (bar hidden)`
-    : onOpenViewOptions ? "Filters and view options" : "Filters";
+    : onOpenViewOptions ? "Filters and view options" : filterBarShown ? "Filters (F hides the filter bar)" : "Filters (F shows the filter bar)";
 
   return (
     <>
@@ -1307,11 +1365,19 @@ export default function FilterPanel({
           <span className="max-sm:sr-only">Filters</span>
           {activeCount > 0 && " "}
           {activeCount > 0 && (
-            <span className="bg-primary text-on-primary rounded-full px-1.5 text-xs font-medium leading-5">{activeCount}</span>
+            // Scales in once as the bar hides (#2696): keyed on the bar so it replays only on that change, and not at all
+            // while the bar is open or under reduced motion.
+            <span key={filterBarShown ? "bar-shown" : "bar-hidden"} data-testid="filters-count-badge" className={`bg-button-primary text-on-primary rounded-full px-1.5 text-xs font-medium leading-5 ${filterBarShown ? "" : "animate-badge-pop motion-reduce:animate-none"}`}>{activeCount}</span>
           )}
         </button>
         </span>
       </Tooltip>
+      {/* #2696 — the result count lives here, once, whether the bar is open or hidden. */}
+      {activeCount > 0 && resultCount && (
+        <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0 max-sm:hidden">
+          {resultCount.shown} of {resultCount.total} cards
+        </span>
+      )}
       {panel && createPortal(panel, document.body)}
     </>
   );

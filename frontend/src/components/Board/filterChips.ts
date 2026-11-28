@@ -223,3 +223,39 @@ export function buildFilterChips(
 
   return chips;
 }
+
+/**
+ * #2696 — the Filter panel row a chip belongs to, so a click on the chip (or "+N more") can open that row's
+ * editor. Several chips can share a row (two labels are both the Label row); a lane chip is the Lanes row.
+ */
+export function chipRowId(key: string): string {
+  if (key.startsWith("lane:")) return "lanes";
+  if (key.startsWith("cf:")) return `cf:${key.split(":")[1]}`;
+  if (key.startsWith("assignee:")) return "assignee";
+  if (key.startsWith("label:")) return "label";
+  if (key.startsWith("priority:")) return "priority";
+  if (key.startsWith("due:")) return "dueDate";
+  if (key.startsWith("sub:")) return "subColumn";
+  if (key.startsWith("track:")) return "trackState";
+  if (key === "parent-lane") return "parentLane";
+  if (key === "parent") return "parent";
+  if (key === "planned") return "planned";
+  if (key === "blocked-only") return "blocked";
+  return key;
+}
+
+/** #2696 — the field name a chip is announced under ("Assignee: Jane"); a custom-field chip's label already starts with it. */
+export function chipFieldName(key: string): string {
+  if (key.startsWith("assignee:")) return "Assignee";
+  if (key.startsWith("label:")) return "Label";
+  if (key.startsWith("priority:")) return "Priority";
+  if (key.startsWith("due:")) return "Due date";
+  if (key.startsWith("sub:")) return "Stage";
+  if (key.startsWith("track:")) return "Track state";
+  if (key === "parent-lane") return "Parent lane";
+  if (key === "parent") return "Parent";
+  if (key === "planned") return "Planned";
+  if (key === "blocked-only") return "Blocked";
+  if (key.startsWith("lane:")) return "Lanes";
+  return "";
+}

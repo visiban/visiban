@@ -1447,6 +1447,45 @@ describe('BoardView', () => {
       expect(filtersTrigger()).toHaveAttribute('aria-pressed', 'false')
     })
 
+    const card = {
+      id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Card One',
+      description: '', priority: 'medium' as const, assignee: null,
+      labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+      last_moved_at: null, attachment_count: 0, checklist_total: 0,
+      checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+      custom_field_values: [],
+      blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+    }
+
+    // #2696
+    it('announces "Filter bar hidden. N filters still on." when the bar hides over an active filter', () => {
+      mockSearchParams = new URLSearchParams('f_labels=100')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('filter-bar-announcement')).toHaveTextContent('')
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.getByTestId('filter-bar-announcement')).toHaveTextContent('Filter bar shown.')
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.getByTestId('filter-bar-announcement')).toHaveTextContent('Filter bar hidden. 1 filter still on.')
+    })
+
+    it('the no-match state names the hidden filters, Show filter bar opens the bar on its first chip, Show all cards undoes', async () => {
+      mockSearchParams = new URLSearchParams('f_labels=100')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      render(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
+      expect(screen.getByText('1 filter on')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Show filter bar' }))
+      expect(screen.queryByText('1 filter on')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Hide filter bar' })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }))
+      expect(screen.queryByText('No cards match the active filters')).not.toBeInTheDocument()
+      expect(await screen.findByText('1 filter cleared')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(await screen.findByText('Filters restored')).toBeInTheDocument()
+      expect(screen.getByText('No cards match the active filters')).toBeInTheDocument()
+    })
+
     it('F and the button stay in sync: F hides, then the button reappears on the next F', async () => {
       render(<BoardView {...defaultProps()} />)
       fireEvent.keyDown(document, { key: 'f' })
@@ -2847,7 +2886,7 @@ describe('BoardView', () => {
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
       // The Filter panel wraps its button in the tooltip's span so it can keep its own trigger ref.
-      expect(screen.getByLabelText('Filters').parentElement?.getAttribute('data-tooltip')).toBe('Filters')
+      expect(screen.getByLabelText('Filters').parentElement?.getAttribute('data-tooltip')).toBe('Filters (F shows the filter bar)')
       expect(screen.getByLabelText('Open activity drawer').getAttribute('data-tooltip')).toBe('Open activity drawer (⌘\\)')
     })
 

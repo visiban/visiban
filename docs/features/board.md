@@ -730,7 +730,13 @@ Click **Filters** in the toolbar to open the [Filter panel](#filter-panel), then
 
 > **Changed in 1.2** — Assignee, Labels, Priority, and Due date no longer sit in the filter bar as always-visible dropdowns. Click **+ Filter** to pick which one(s) you want to set; picking a filter reveals its own dropdown in the bar, which collapses again once you close it. Once a filter has a value, it shows as a removable chip (e.g. `backend ×`) below the filter bar — click the **×** on a chip to clear just that value. The **+ Filter** button shows a count badge for how many filters currently have a value.
 
-An active filter count badge appears on the Filters button when filters are in use. Click **Clear** to reset all filters at once.
+An active filter count badge appears on the Filters button when filters are in use, with "24 of 61 cards" beside it whether the filter bar is shown or hidden. Click **Clear all** to reset all filters at once.
+
+**One line, edit in place, undo (1.3+).** Active filter chips stay on one line. A chip is at most 220px wide and ellipsizes longer text; hover or focus it to read the full text. Chips that do not fit collapse into **+N more**, which opens the Filter panel on the Active section and focuses the first filter the bar does not show. Click a chip, or focus it and press Enter, to open that field's editor in the Filter panel; the **x** (or Delete on a focused chip) removes it without opening anything. A screen reader announces a chip as "Label: Bug. Enter to edit, Delete to remove." Escape closes the editor, then the panel, and focus returns to the chip.
+
+Removing a chip, **Clear all** (in the bar or the panel), removing an Active row in the panel, and **Show all cards** each show a toast such as "3 filters cleared" or "Deal type: Expansion removed" with **Undo**. Several removals in a row share one toast, and **Undo** restores the filters from before the first of them, then reads "Filters restored". Changing, saving or loading a filter dismisses the toast. Undo never adds browser history entries: the Back button does not change filters.
+
+With the filter bar hidden, a board where nothing matches says how many filters are on ("3 filters on") and offers **Show filter bar** next to **Show all cards**; **Show filter bar** opens the bar and focuses its first chip, so you can drop one filter instead of all of them. Hiding the bar announces "Filter bar hidden. 3 filters still on." The Filters button tooltip reads "Filters (F shows the filter bar)" while the bar is hidden.
 
 When filters are active and no cards match, every lane shrinks to a **No matching cards** band and a line below the lanes names the cause, so it is clear the board has cards but none satisfy the current criteria. See [Board states](#board-states).
 
