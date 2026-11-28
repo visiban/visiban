@@ -1134,7 +1134,7 @@ Since 1.3 (#2761), the payload also carries these board settings, all additive (
 | `health_review_days` | `1` to `365` or `null` | Otherwise `400`. |
 | `health_auto_enabled`, `health_off_track_cards` | boolean, `1` to `1000` | Otherwise `400`. With auto health on, the computed status is calculated once the cards exist. |
 
-Each swimlane also carries `default_team`, the usernames of its [default team](../features/board.md#export-import) in team order. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since every reader of a team filters it on the board's member list.
+Each swimlane also carries `default_team`, the usernames of its [default team](../features/board.md#export-import) in team order, limited to people still listed as active, non-viewer members of the board. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since every reader of a team filters it on the board's member list.
 
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
@@ -1156,6 +1156,15 @@ Since 1.3 (#2243), each swimlane object also carries its [lane health status](..
   "schema_version": 2,
   "name": "Sales Pipeline",
   "description": "",
+  "time_zone": "America/Los_Angeles",
+  "commitment_column": "Backlog",
+  "swimlane_rollup_field": null,
+  "default_preset": null,
+  "health_status": null,
+  "health_status_note": null,
+  "health_review_days": null,
+  "health_auto_enabled": false,
+  "health_off_track_cards": 3,
   "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
@@ -1169,6 +1178,7 @@ Since 1.3 (#2243), each swimlane object also carries its [lane health status](..
       "weight_limit": null,
       "limit_enforcement": null,
       "limit_columns": null,
+      "default_team": ["alice"],
       "not_applicable_tracks": []
     }
   ],
@@ -1469,7 +1479,9 @@ Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `impor
       "movements": 12,
       "activities": 30,
       "colors": 0,
-      "assignees": 0
+      "assignees": 0,
+      "team_members": 0,
+      "board_settings": 0
     }
   },
   "board": { "id": 512, "uid": "bd_1a2b3c4d5e6f7890", "name": "Imported: Roadmap", "...": "same fields as above" },
@@ -1484,7 +1496,7 @@ Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `impor
 | Field | Description |
 |---|---|
 | `import_summary.options_applied` | All five options as resolved, including dependents that followed `cards`, plus `shift_dates_from` (a `YYYY-MM-DD` string) when it was sent or the file's `date_anchor` was used in its place, `shift_dates` when it was sent, and `shift_dates_to` when it was sent and dates moved. A CSV import reports `comments`, `checklist`, and `history` equal to `cards`. |
-| `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
+| `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. Since 1.3 (#2761) `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column` or `swimlane_rollup_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
 
 The `board.created` event for the new board carries the resolved options as an additional `import_options` field.
 

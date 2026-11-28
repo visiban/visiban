@@ -4717,6 +4717,13 @@ class BoardImportExportMixin:
             )
             columns = board.columns.all()
             swimlanes = board.swimlanes.all()
+            # Stored team rows are not pruned when a person is demoted to viewer
+            # or loses access (swimlane_team module), so export only the listed,
+            # non-viewer members: a stale row would otherwise hand every exporter
+            # a username the API shows only as an opaque id. One resolution for
+            # the whole board, not one per lane (#2761).
+            from ..utils import _get_assignable_member_ids
+            _listed_team_user_ids = _get_assignable_member_ids(board, site_admin_ids=())
             # From the prefetch cache: no query.
             column_names_by_id = {col.pk: col.name for col in columns}
             labels = board.labels.all()
@@ -4921,7 +4928,10 @@ class BoardImportExportMixin:
                         # public swimlane serializer shows the team to every
                         # board role, so no role gate; usernames of exported
                         # assignees are already in the file.
-                        "default_team": [m.user.username for m in sw.team_members.all()],
+                        "default_team": [
+                            m.user.username for m in sw.team_members.all()
+                            if m.user_id in _listed_team_user_ids and m.user.is_active
+                        ],
                         # Dimensions not applicable in this lane (#1921), by name.
                         "not_applicable_tracks": sorted(
                             exc.field_definition.name for exc in sw.track_exceptions.all()

@@ -248,6 +248,15 @@ class DefaultTeamTests(_Base):
         self.client.force_authenticate(viewer)
         self.assertEqual(self._export()["swimlanes"][0]["default_team"], ["own2761", "Mate2761"])
 
+    def test_stale_team_rows_are_not_exported(self):
+        # A row for someone no longer listed on the board (demoted or removed
+        # without pruning) must not leak a username.
+        BoardMembership.objects.filter(board=self.board, user=self.mate).update(
+            role=BoardMembership.Role.VIEWER,
+        )
+        SwimlaneTeamMember.objects.create(swimlane=self.lane, user=self.stranger)
+        self.assertEqual(self._export()["swimlanes"][0]["default_team"], ["own2761"])
+
     def test_round_trip_keeps_order(self):
         new, skipped = self._imported(self._export())
         lane = Swimlane.objects.get(board=new, name="General")
