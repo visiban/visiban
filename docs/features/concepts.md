@@ -81,7 +81,7 @@ Entry criteria are advisory text. A rule the server enforces on a move, such as 
 
 <a id="concept-entry-requirements"></a>
 
-**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria. Each column chooses a mode: **Warn** lets the move happen and says what was not met, **Block** refuses it unless an admin overrides with a reason, and **Hard** refuses it for every role. Entry criteria stay free text that a person reads; entry requirements are checked by the server whether or not anyone reads them.
+**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria. Each column chooses a mode: **Warn** lets the move happen and says what was not met, **Block** refuses it unless an admin overrides with a reason, or the card's assignee when the board allows it, and **Hard** refuses it for every role. Entry criteria stay free text that a person reads; entry requirements are checked by the server whether or not anyone reads them.
 
 - **Belongs to:** the column.
 - **Where do I find it?** The column's **⋮** menu, then **Entry requirements…**, or **Board settings → Rules & limits → Entry requirements**. When a move is refused, the message says which requirements were not met, and **Fill in and move** lets you fix them in place.

@@ -45,7 +45,7 @@ from ..serializers import (
     ParkedDimensionStateListSerializer, ParkedLabelListSerializer, _blocker_count,
     _card_attachments, _is_blocked, _card_checklist_items, _card_queryset, _row_is_stale,
     _checklist_open_assignee_ids, _checklist_open_due_dates, _column_entered_at,
-    _last_moved_at, _last_move_is_creation,
+    _last_moved_at, _last_move_is_creation, _entry_override,
 )
 from ._helpers import BoundedDateTimeFilter, BoundedIdFilter, get_accessible_boards_queryset
 
@@ -132,6 +132,10 @@ class CardQuerySerializer(serializers.ModelSerializer):
     is_stale = serializers.SerializerMethodField()
     blocker_count = serializers.SerializerMethodField()
     is_blocked = serializers.SerializerMethodField()
+    # Entry-requirements override of the current visit (#2656), as on
+    # CardSerializer; _card_queryset() annotates it, so no extra query.
+    entry_override_at = serializers.SerializerMethodField()
+    entry_override_reason = serializers.SerializerMethodField()
     # MR/PR link (#352). Read-only here for the same reason as
     # custom_field_values above; _card_queryset() select_related()s it.
     external_ref = ExternalRefSerializer(read_only=True, allow_null=True)
@@ -150,8 +154,16 @@ class CardQuerySerializer(serializers.ModelSerializer):
             "is_blocked", "blocked_at", "blocked_reason",
             # Sub-column index in a gated stage (#1102), as on CardSerializer.
             "gates_passed",
+            # Entry-requirements override (#2656), as on CardSerializer.
+            "entry_override_at", "entry_override_reason",
         ]
         read_only_fields = fields
+
+    def get_entry_override_at(self, obj) -> datetime.datetime | None:
+        return _entry_override(obj)[0]
+
+    def get_entry_override_reason(self, obj) -> str:
+        return _entry_override(obj)[1]
 
     def get_last_moved_at(self, obj) -> datetime.datetime | None:
         # Use .all() not .first() — .first() bypasses the prefetch cache and

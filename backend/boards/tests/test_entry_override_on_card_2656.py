@@ -48,6 +48,15 @@ class EntryOverrideFieldTests(_Fixture):
         self.assertEqual(row["entry_override_reason"], "Customer signed")
         self.assertTrue(row["entry_override_at"].startswith(override.created_at.date().isoformat()))
 
+    def test_cards_query_endpoint_carries_the_override(self):
+        """The cross-board /cards/ list keeps its own serializer; parity checks only the name."""
+        self._overridden_move("Customer signed")
+        resp = self._client(self.member).get("/api/v1/cards/")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        row = next(c for c in resp.json()["results"] if c["id"] == self.card.pk)
+        self.assertIsNotNone(row["entry_override_at"])
+        self.assertEqual(row["entry_override_reason"], "Customer signed")
+
     def test_an_override_for_another_column_does_not_show(self):
         self._overridden_move()
         Card.objects.filter(pk=self.card.pk).update(column=self.src)

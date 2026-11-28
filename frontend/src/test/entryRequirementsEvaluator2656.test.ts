@@ -160,3 +160,42 @@ describe('helpers', () => {
     expect(entryFaceText(2, true, true)).toBe('2 unmet')
   })
 })
+
+describe('2,000-card board (#2656 perf smoke)', () => {
+  // A smoke bound, not a benchmark: it catches an accidental O(n^2) (a per-card
+  // index rebuild, a per-card column scan) without flaking on a slow runner.
+  it('evaluates 3 requirements on 2,000 cards and filters them well under 200 ms', async () => {
+    const { filterCards } = await import('../utils/filterCards')
+    const { EMPTY_FILTER } = await import('../components/Board/FilterBar')
+    const defs = [
+      { id: 1, uid: 'amt', name: 'Amount', field_type: 'number', field_set: null },
+      { id: 2, uid: 'own', name: 'Owner', field_type: 'text', field_set: null },
+      { id: 3, uid: 'due', name: 'Close', field_type: 'date', field_set: null },
+    ] as unknown as CustomFieldDefinition[]
+    const reqs: ColumnEntryRequirement[] = [
+      { uid: 'r1', field_uid: 'amt', field_set_uid: null, operator: 'gt', operand: '1000', position: 0 },
+      { uid: 'r2', field_uid: 'own', field_set_uid: null, operator: 'filled', operand: null, position: 1 },
+      { uid: 'r3', field_uid: 'due', field_set_uid: null, operator: 'filled', operand: null, position: 2 },
+    ] as unknown as ColumnEntryRequirement[]
+    const columns = [{ id: 1, position: 0, entry_enforcement: 'block', entry_requirements: reqs }] as unknown as Column[]
+    const lanes = [{ id: 1, not_applicable_field_ids: [] }] as unknown as Swimlane[]
+    const cards = Array.from({ length: 2000 }, (_, i) => ({
+      id: i + 1, column: 1, swimlane: 1, archived_at: null, title: `Card ${i}`, labels: [], custom_field_values:
+        i % 2 === 0 ? [{ field_definition: 1, value: String(i) }] : [{ field_definition: 2, value: 'me' }],
+    })) as never[]
+    const ctx = { customFieldDefinitions: defs, customFieldSets: [] }
+
+    const t0 = performance.now()
+    const byCard = new Map<number, number>()
+    for (const c of cards as { id: number }[]) {
+      const n = cardEntryUnmetCount(c as never, columns, lanes, ctx)
+      if (n > 0) byCard.set(c.id, n)
+    }
+    const kept = filterCards(cards, { ...EMPTY_FILTER, entryFilter: 'unmet' }, null, undefined, undefined, undefined, undefined, undefined, byCard)
+    const elapsed = performance.now() - t0
+
+    expect(byCard.size).toBe(2000)
+    expect(kept).toHaveLength(2000)
+    expect(elapsed).toBeLessThan(200)
+  })
+})

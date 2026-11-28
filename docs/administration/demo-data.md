@@ -161,7 +161,7 @@ It creates, alongside the normal demo board:
     - **Stages in columns:** one stage per board is split into sub-columns, for example Content Moderation's In Review into Triage, Policy check and Decision, with each card sitting in one and the gates it passed recorded.
     - **Tracks and field sets:** a dimension field (for example QA sign-off, Tenant notified) shown as a track on a stage, and the board's custom fields grouped into named field sets.
     - **Health:** a board health status with a note and a history entry.
-    - **Not seeded yet:** column entry requirements and held cards (waiting on #1923 and #2571) and a board time zone (#2051).
+    - **Not seeded yet:** column entry requirements and held cards (waiting on #2599) and a board time zone (#2051).
 
     **Connected boards** ([#2598](https://gitlab.com/visiban/visiban/-/issues/2598)). Two hierarchies show upstream and downstream boards and Children mode. They are written by `_demo_site_connected.py` after every board above exists, with the same rows the link service writes (a parent link per child and a linked entry on each card's history):
 

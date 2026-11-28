@@ -29,18 +29,27 @@ const swimlane: Swimlane = { id: 20, uid: 's20', name: 'Payouts', position: 0, c
 
 const tripped = (mode: 'hard' | 'block'): TrippedLimit => ({ scope: 'swimlane', kind: 'wip', mode, name: 'Payouts', current: 5, limit: 5, cardWeight: 1 })
 
-function renderCell(getDropVerdict?: (cardId: number) => TrippedLimit[]) {
+function renderCell(getDropVerdict?: (cardId: number) => TrippedLimit[], getEntryCriteria?: () => string[]) {
   return render(
     <BoardCell
       column={column} swimlane={swimlane} cards={[]} boardId={1} canEdit closeEditorOnEnter={false}
       filteredCardIds={null} selectedCardIds={new Set()} onToggleCardSelection={vi.fn()}
       onCardClick={vi.fn()} onCardAdded={vi.fn()}
-      getDropVerdict={getDropVerdict}
+      getDropVerdict={getDropVerdict} getEntryCriteria={getEntryCriteria}
     />,
   )
 }
 
 describe('BoardCell drop verdict (#1150)', () => {
+  it('a predicted entry-requirement refusal shows its verdict and no policy criteria pill (#2656, #1101)', () => {
+    const entry: TrippedLimit = { scope: 'column', kind: 'entry', mode: 'block', name: 'Ready', current: 2, limit: 2, cardWeight: 1 }
+    const criteria = vi.fn(() => ['Has an owner'])
+    renderCell(() => [entry], criteria)
+    expect(screen.getByTestId('cell-drop-blocked')).toBeInTheDocument()
+    expect(screen.queryByTestId('cell-drop-entry-criteria')).not.toBeInTheDocument()
+    expect(criteria).not.toHaveBeenCalled()
+  })
+
   it('gives a blocked target the warning treatment and names the limit (#2326)', () => {
     const verdict = vi.fn(() => [tripped('block')])
     const { container } = renderCell(verdict)
