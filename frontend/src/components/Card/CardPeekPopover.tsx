@@ -8,6 +8,7 @@ import ThresholdMark from "./ThresholdMark";
 import { PROVIDER_LABELS } from "../../utils/externalRef";
 import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
 import PeekDimensionsRow from "./PeekDimensionsRow";
 import { getVisibleViewport, useAnchoredPlacement } from "../../hooks/useAnchoredPlacement";
 
@@ -236,7 +237,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         );
       })()}
       {(() => {
-        const dims = peekDimensions(card, customFieldDefinitions, laneNotApplicableIds, todayInTimezone(userTimezone || "UTC"));
+        const dims = peekDimensions(card, customFieldDefinitions, laneNotApplicableIds, todayInTimezone(instanceTimezone()));
         return dims ? <PeekDimensionsRow data={dims} /> : null;
       })()}
       {(() => {

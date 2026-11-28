@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import DimensionMatrixView, { type DimensionMatrixViewProps } from '../components/Board/DimensionMatrixView'
 import type { DimensionMatrix } from '../types'
 import {
   ageText, BOARD_ORDER, cellAgeDays, cellLabel, cycleDimSort, entryText, gridMove, groupHeader, isCellStale,
   matrixQueryParams, rowHealth, showingText, toggleSeg,
 } from '../utils/dimensionMatrix'
+import { useDimensionMatrix } from '../hooks/useDimensionMatrix'
 import { loadShowMode, saveShowMode } from '../utils/childrenMode'
 
 const getDimensionMatrix = vi.fn()
@@ -249,7 +250,13 @@ describe('DimensionMatrixView (#1924)', () => {
   it('passes the shared filters through', async () => {
     renderMatrix({ filters: { search: 'sso', assigneeIds: [7, -1], labelIds: [3], priorities: ['low'] } })
     await screen.findByText('Fix login')
-    expect(qs(0)).toBe('group=column&search=sso&assignee=7&label=3&priority=low&page_size=50')
+    expect(qs(0)).toBe('group=column&search=sso&assignee=7%2Cnone&label=3&priority=low&page_size=50')
+  })
+
+  it('sends only Unassigned as assignee=none', async () => {
+    renderMatrix({ filters: { search: '', assigneeIds: [-1], labelIds: [], priorities: [] } })
+    await screen.findByText('Fix login')
+    expect(qs(0)).toBe('group=column&assignee=none&page_size=50')
   })
 
   it('pages with next_cursor and moves focus to the first new row', async () => {
@@ -584,5 +591,32 @@ describe('live re-read keeps the grid (#1924)', () => {
     expect(screen.getAllByTestId('matrix-row')).toHaveLength(2)
     expect(screen.queryByTestId('matrix-error')).toBeNull()
     expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+  })
+})
+
+describe('live re-read past the 200-row window (#1924)', () => {
+  it('keeps every loaded row and the old cursor when 250 rows are loaded and the first 200 are re-read', async () => {
+    getDimensionMatrix.mockReset()
+    const row = (id: number, title = `Card ${id}`) => ({ ...page().rows[0], id, title })
+    const chunk = (from: number, n: number, cursor: string | null) =>
+      page({ rows: Array.from({ length: n }, (_, i) => row(from + i)), next_cursor: cursor, total: 400 })
+    getDimensionMatrix.mockResolvedValueOnce(chunk(1, 50, 'c1'))
+    const query = { sort: BOARD_ORDER, group: 'column' as const, seg: {} }
+    const { result, rerender } = renderHook(({ k }) => useDimensionMatrix(1, query, k), { initialProps: { k: 0 } })
+    await waitFor(() => expect(result.current.rows).toHaveLength(50))
+    for (let p = 1; p < 5; p++) {
+      getDimensionMatrix.mockResolvedValueOnce(chunk(1 + p * 50, 50, `c${p + 1}`))
+      act(() => result.current.loadMore())
+      await waitFor(() => expect(result.current.rows).toHaveLength(50 * (p + 1)))
+    }
+    expect(result.current.data?.next_cursor).toBe('c5')
+    // The live re-read asks for 200 rows; row 1 changed and the cursor it returns is for the 200-row window.
+    const refreshed = page({ rows: Array.from({ length: 200 }, (_, i) => row(1 + i, i === 0 ? 'Renamed' : undefined)), next_cursor: 'c-window', total: 400 })
+    getDimensionMatrix.mockResolvedValueOnce(refreshed)
+    rerender({ k: 1 })
+    await waitFor(() => expect(result.current.rows[0].title).toBe('Renamed'))
+    expect(result.current.rows).toHaveLength(250)
+    expect(result.current.rows[249].id).toBe(250)
+    expect(result.current.data?.next_cursor).toBe('c5')
   })
 })

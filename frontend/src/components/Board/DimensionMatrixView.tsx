@@ -10,6 +10,8 @@ import {
   showingText, sortParam, toggleSeg, type MatrixGroup, type MatrixQuery,
 } from "../../utils/dimensionMatrix";
 import DimensionMatrixPeek, { PEEK_WIDTH_PX, WarningIcon } from "./DimensionMatrixPeek";
+import { todayInTimezone } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
 
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11";
 const QUIET = "inline-flex items-center max-sm:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -79,7 +81,7 @@ export default function DimensionMatrixView({
     ...sortGroup,
     seg,
     search: filters.search,
-    assignees: filters.assigneeIds.filter((n) => n > 0),
+    assignees: filters.assigneeIds,
     labels: filters.labelIds,
     priorities: filters.priorities,
   }), [shownIds, dims, sortGroup, seg, filters]);
@@ -87,7 +89,7 @@ export default function DimensionMatrixView({
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
   const now = useMemo(() => nowProp ?? Date.now(), [nowProp, data]);
-  const today = new Date(now).toLocaleDateString("en-CA");
+  const today = todayInTimezone(instanceTimezone(), new Date(now));
   const threshold = board.staleness_threshold_days ?? 14;
 
   const columnName = useCallback((id: number) => board.columns.find((c) => c.id === id)?.name ?? "Unknown column", [board.columns]);

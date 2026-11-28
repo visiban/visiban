@@ -23,6 +23,7 @@ export interface MatrixQuery {
   /** Resolution segments per dimension field: the header count buttons. */
   seg: Record<number, DimensionMatrixResolution[]>;
   search?: string;
+  /** Member ids; the Filter panel stores Unassigned as -1, which goes out as `none` (the endpoint's spelling). */
   assignees?: number[];
   labels?: number[];
   priorities?: string[];
@@ -65,7 +66,7 @@ export function matrixQueryParams(q: MatrixQuery, cursor?: string | null, pageSi
     if (res.length) p.append("seg", `${fid}:${res.join(",")}`);
   }
   if (q.search?.trim()) p.set("search", q.search.trim());
-  if (q.assignees?.length) p.set("assignee", q.assignees.join(","));
+  if (q.assignees?.length) p.set("assignee", q.assignees.map((n) => (n < 0 ? "none" : String(n))).join(","));
   if (q.labels?.length) p.set("label", q.labels.join(","));
   if (q.priorities?.length) p.set("priority", q.priorities.join(","));
   if (cursor) p.set("cursor", cursor);

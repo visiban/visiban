@@ -3,6 +3,7 @@ import type { BoardFull, Card, CardActivity } from "../../types";
 import { userDisplayName } from "../../types";
 import { getCardActivities, putDimensionPlan } from "../../api/cards";
 import { todayInTimezone, formatDateStr } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import { trackStateLabel } from "../../utils/stages";
 import { trackToneClass } from "../../utils/dimensionChips";
@@ -340,7 +341,7 @@ function DimensionBlockView({
  * state, value, and the plan (owner, next action, target date) saved on blur.
  * Omitted when the board has no dimension fields.
  */
-export default function CardDimensionsSection({ board, card, canEdit, userDateFormat = "MM/DD/YYYY", userTimezone = "", onCardUpdated, onChangeValue, onOpenHistory, refreshSignal }: Props) {
+export default function CardDimensionsSection({ board, card, canEdit, userDateFormat = "MM/DD/YYYY", onCardUpdated, onChangeValue, onOpenHistory, refreshSignal }: Props) {
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
@@ -357,7 +358,7 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   useEffect(() => { load(); }, [load, refreshSignal, planStamp]);
 
   const swimlane = board.swimlanes.find((s) => s.id === card.swimlane);
-  const today = todayInTimezone(userTimezone || "UTC");
+  const today = todayInTimezone(instanceTimezone());
   const sorted = useMemo(
     () => sortDimensionBlocks(buildDimensionBlocks(card, board.custom_field_definitions, swimlane, today)),
     [card, board.custom_field_definitions, swimlane, today],

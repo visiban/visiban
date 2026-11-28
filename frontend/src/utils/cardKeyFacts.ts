@@ -20,6 +20,7 @@ import { activeDueDate } from "./plannedFields";
 import { isPinnedValueField } from "./stages";
 import { buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
 import { todayInTimezone } from "./date";
+import { instanceTimezone } from "./instanceTimezone";
 
 /** What a fact jumps to. A `field:<id>` target is a pinned custom field's row. */
 export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | `field:${number}`;
@@ -123,7 +124,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   // card, so there is no loading or error case here (the table's other rows are
   // produced by `readinessFact` for a host that reads them separately).
   if (board.custom_field_definitions.some((d) => d.is_dimension === true)) {
-    const blocks = buildDimensionBlocks(card, board.custom_field_definitions, swimlane, todayInTimezone(userTimezone || "UTC", now));
+    const blocks = buildDimensionBlocks(card, board.custom_field_definitions, swimlane, todayInTimezone(instanceTimezone(), now));
     const fact = readinessFact(readiness(blocks));
     facts.push({
       key: "readiness",
