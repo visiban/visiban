@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { updateColumn } from '../api/boards'
 import ColumnHeader from '../components/Board/ColumnHeader'
@@ -169,7 +169,7 @@ describe('ColumnHeader — kebab touch reveal (#2343)', () => {
 describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)', () => {
   it('the chevron is opacity-hidden at rest, not display:none, and revealed by hover, focus and no-hover', () => {
     renderHeader()
-    const chevron = screen.getByRole('button', { name: 'Collapse column' })
+    const chevron = screen.getByRole('button', { name: 'Collapse column Backlog' })
     const cls = chevron.className
     expect(cls).toContain('opacity-0')
     expect(cls).toContain('group-hover/col:opacity-100')
@@ -189,7 +189,7 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
   it('Tab reaches the chevron and Enter collapses', async () => {
     const user = userEvent.setup()
     const props = renderHeader()
-    const chevron = screen.getByRole('button', { name: 'Collapse column' })
+    const chevron = screen.getByRole('button', { name: 'Collapse column Backlog' })
     chevron.focus()
     expect(chevron).toHaveFocus()
     await user.keyboard('{Enter}')
@@ -203,6 +203,34 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(nameBtn.className).toContain('truncate')
     expect(nameBtn.className).not.toContain('break-words')
     expect(nameBtn).toHaveAttribute('title', 'Prospecting and qualification (click to rename)')
+  })
+
+  it('focus wraps the full name so a keyboard user can read it, and blur restores the ellipsis (#2646)', async () => {
+    const user = userEvent.setup()
+    renderHeader({ column: { ...column, name: 'Prospecting and qualification' } })
+    const nameBtn = screen.getByRole('button', { name: 'Prospecting and qualification' })
+    expect(nameBtn.className).toContain('truncate')
+    act(() => nameBtn.focus())
+    expect(nameBtn.className).not.toContain('truncate')
+    expect(nameBtn.className).toContain('whitespace-normal')
+    await user.tab()
+    expect(nameBtn.className).toContain('truncate')
+  })
+
+  it('a non-admin name is focusable and a tap toggles the full name (#2646)', async () => {
+    const user = userEvent.setup()
+    renderHeader({ isAdmin: false })
+    const name = screen.getByText('Backlog')
+    expect(name).toHaveAttribute('tabindex', '0')
+    await user.click(name)
+    expect(name.className).not.toContain('truncate')
+    await user.tab()
+    expect(name.className).toContain('truncate')
+  })
+
+  it('the chevron has a 44px hit area under a coarse pointer without changing the glyph (#2646)', () => {
+    renderHeader()
+    expect(screen.getByRole('button', { name: 'Collapse column Backlog' }).className).toContain('[@media(pointer:coarse)]:before:-inset-[18px]')
   })
 
   it('a non-admin name truncates too and carries the full name as its title', () => {

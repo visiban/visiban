@@ -73,6 +73,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   if (!hasPolicy && policyRect !== null) setPolicyRect(null);
   const closePolicy = useCallback(() => setPolicyRect(null), []);
   const [renaming, setRenaming] = useState(false);
+  // Full name shown (wrapped) while the name has keyboard focus or a tap toggled it: `title` is hover-only (#2646).
+  const [nameShown, setNameShown] = useState(false);
   const [draft, setDraft] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -288,15 +290,16 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
             // Absolute, in the header's left padding (#2450): it reserves no width, so the name keeps the room the
             // reference gives it and hover does not reflow the row.
-            className="absolute left-0 top-[13px] flex text-fg-secondary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
-            title="Collapse column"
-            aria-label="Collapse column"
+            className="absolute left-0 top-[13px] flex text-fg-secondary [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:-inset-[18px] hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+            // Names the column it acts on (#2646): a screen-reader user hears one "Collapse column" per column otherwise.
+            title={`Collapse column ${column.name}`}
+            aria-label={`Collapse column ${column.name}`}
           >
             {/* An SVG, not the ◀ glyph: the glyph's width depends on the font that resolves it and overlapped the dot. 7x8px, clear of the dot at 0 + 7px, 3px short of the 10px padding. */}
             <svg aria-hidden="true" width="7" height="8" viewBox="0 0 7 8" fill="currentColor"><path d="M7 0 0 4l7 4z" /></svg>
           </button>
           <span
-            className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
+            className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
             style={{ backgroundColor: column.color }}
             title={isAdmin ? "Drag to reorder" : undefined}
             {...(isAdmin ? { ...attributes, ...listeners } : {})}
@@ -320,14 +323,25 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <button
                 type="button"
                 ref={renameTriggerRef}
-                className="flex-1 font-semibold text-fg text-[13px] leading-snug truncate min-w-0 text-left cursor-text hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className={`flex-1 font-semibold text-fg text-[13px] leading-snug min-w-0 text-left cursor-text ${nameShown ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate"}  hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                onFocus={() => setNameShown(true)}
+                onBlur={() => setNameShown(false)}
                 title={`${column.name} (click to rename)`}
                 onClick={(e) => { e.stopPropagation(); startRenaming(); }}
               >
                 {column.name}
               </button>
             ) : (
-              <span className="flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug truncate" title={column.name}>
+              // The `title` shows on pointer hover only, so focus (keyboard) and tap (touch, until blur) wrap the full name (#2646).
+              // tabIndex 0 on a plain name is deliberate: it is the only keyboard path to the full text for a non-admin.
+              <span
+                tabIndex={0}
+                onFocus={() => setNameShown(true)}
+                onBlur={() => setNameShown(false)}
+                onClick={() => setNameShown(true)}
+                className={`flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${nameShown ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate"}`}
+                title={column.name}
+              >
                 {column.name}
               </span>
             )
