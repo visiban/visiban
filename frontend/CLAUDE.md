@@ -229,6 +229,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Swapping the open card (#449)** — Open a different card from `CardDetail` only via the `visiban:open-card` event. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet placement (#1914)** — Card detail sheet placement rules, including peek suppression while the sheet is open. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet: Dock to edge toggle (#1915)** — A user's Dock to edge pin goes into the pure placement function and ranks below full screen. → `frontend/ui-conventions/card-detail.md`
+- **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
 - **Card detail tabs and the History type filter (#967)** — Card detail tabs are Details, Comments and History; the History type filter. → `frontend/ui-conventions/card-detail.md`
 - **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — A destructive editor action sits far left in the footer; form error slot; locked attributes. → `frontend/ui-conventions/card-detail.md`
 - **Card detail key-facts row and section counts (#1916)** — The key-facts row is header row 3 of the card detail sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`

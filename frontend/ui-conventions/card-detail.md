@@ -191,3 +191,15 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 6. A structural live update (a set renamed, deleted, or a field moved) never unmounts a focused field row: keep the old grouping until that row blurs, then apply and announce.
 7. The Maximize scroll region keeps `scroll-pb-8` under its `h-8` bottom fade, pinned by a Vitest assertion (`fieldSets2570.test.tsx`), and by the Maximize case in `overflow-fade-focus.spec.ts`.
 8. Summary chips never shrink or truncate: missing fields first, then as many whole chips as fit (measured), then "+N". Never a fixed per-viewport count.
+
+## Dimensions in the card sheet (#2617)
+
+`CardDimensionsSection` (after Custom fields; derivations in `utils/dimensionPanel.ts`). "Done" is the only resolution word in the UI, never "satisfied". Needs attention uses the warning tone (`text-warning-on-tint`, `border-l-warning-emphasis`) with the warning icon and the words; red is for overdue, over-limit and errors.
+
+1. **Dimension block.** An `h4` wraps the disclosure button (name only; `aria-expanded`, `aria-controls`); the state chip sits outside the button. Value text, then a "Change value" / "Set value" link whose name is "Change value of {name} in Custom fields". An amber left edge and "Needs attention: open and the target date, Nov 20, has passed" when it needs attention. Order: needs attention, open with a target (soonest first), open without, done and not applicable; open and needs-attention blocks start expanded. At 12 dimensions the done and not-applicable ones fold behind "Show N done and M not applicable".
+2. **Inline plan form, save on blur.** Distinct from Settings forms (Save bar). A polite status line per block ("Saved", "Owner saved"). Text fields keep the draft and never revert on a failed save (`role="alert"`, "Couldn't save. Your text is kept here." with Retry); pickers revert and say so. Escape in a field with an unsaved draft does not close the sheet.
+3. **Counter from a threshold.** Hidden below 160 of 200; from 160 "172 / 200"; at the limit "200 / 200, limit reached" in the warning tone. Linked with `aria-describedby`; announced only at 160, 190 and 200.
+4. **Capped history disclosure.** "Value history (n)" shows the 5 most recent entries, then "Showing the 5 most recent of n value changes. See all in History" linking to the History tab. Value changes only; plan edits are not in it.
+5. **Key fact with tone.** The Readiness fact is `KeyFact.tone` "warning" (icon and words), "success" (check), "quiet" (all not applicable) or neutral; at most one fact per tone. Its name is the full sentence and activating it focuses the Dimensions heading.
+6. **Lane override note.** The chip reads "Not applicable in {lane}"; the body says the card's own value is kept; the track never needs attention; the plan stays editable.
+7. **Not yet built (tracked in #2617):** the concurrent-edit notice (Keep mine / Use theirs; never overwrite a draft) and the hover-peek Dimensions row.

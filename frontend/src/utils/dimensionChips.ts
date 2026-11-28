@@ -13,7 +13,7 @@ import { isDimensionField } from "./stages";
  */
 export const DIMENSION_PIN_CAP = 3;
 
-function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
+export function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
   const value = card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "";
   const resolution = value ? def.choice_resolutions?.[value] ?? "open" : "open";
   return resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
