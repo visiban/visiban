@@ -1779,7 +1779,7 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     const defs = [makeDef({ id: 1, name: 'ARR', position: 0, is_admin_only: true })]
     render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
     const lock = screen.getByLabelText('Admin-only field')
-    const name = screen.getByText('ARR', { selector: 'span.truncate' })
+    const name = screen.getByText('ARR', { selector: 'span.break-words' })
     expect(lock.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
