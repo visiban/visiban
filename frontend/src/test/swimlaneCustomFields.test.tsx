@@ -309,18 +309,18 @@ describe('SwimlaneRow — lane fields in the band (#1140, #2271, #2658)', () => 
     expect(screen.getByRole('button', { name: /^Show 2 more fields for/ })).toBeInTheDocument()
   })
 
-  it('orders the band: name, then health, then the Show N more toggle, then fields, then the stats (#871 ordering)', () => {
+  it('orders the band: name, then health, then the fields, then the Show N more toggle, then the stats (#871 ordering)', () => {
     const { defs, lane } = trio()
     renderRow({ ...lane, health_status: 'at_risk' } as Swimlane, defs, false, { cards: [makeCardFor(1, { is_stale: true })] })
     const band = screen.getByTestId('swimlane-band')
     const pos = (el: Element) => Array.from(band.querySelectorAll('*')).indexOf(el)
     const name = pos(screen.getByTestId('swimlane-name'))
     const health = pos(screen.getByRole('button', { name: /health/i }))
-    const more = pos(screen.getByRole('button', { name: /^Show 2 more fields for/ }))
     const field = pos(screen.getByText('Owner'))
+    const more = pos(screen.getByRole('button', { name: /^Show 2 more fields for/ }))
     const stats = pos(screen.getByTestId('swimlane-band-stats'))
-    expect([name, health, more, field, stats]).toEqual([...[name, health, more, field, stats]].sort((a, b) => a - b))
-    expect(new Set([name, health, more, field, stats]).size).toBe(5)
+    expect([name, health, field, more, stats]).toEqual([...[name, health, field, more, stats]].sort((a, b) => a - b))
+    expect(new Set([name, health, field, more, stats]).size).toBe(5)
   })
 
   it('tab order: a SET health pill precedes Focus, and the lane menu precedes the Show N more toggle (#2353)', () => {

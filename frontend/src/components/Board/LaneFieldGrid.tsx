@@ -16,8 +16,8 @@ interface Props {
 }
 
 /**
- * The aligned definition grid a lane band opens under its "Show N more" toggle
- * (#2354), shared by the grid band and the phone band. Labels sit in a fixed
+ * The aligned definition grid a lane band opens under its "Show N more" (or "Show details", when
+ * nothing is counted) toggle (#2354), shared by the grid band and the phone band. Labels sit in a fixed
  * `w-36` column and are always shown (even when the board hides row chip field
  * names), and an unset value is "—", so the same field sits in the same slot on
  * every lane. One column at phone width follows from the 18rem track minimum.
@@ -83,15 +83,13 @@ export function LaneTierDetails({ id, laneColor, tiers, userDateFormat, onManage
       <p className="flex flex-wrap items-center gap-x-1 mt-1 text-xs text-fg-muted" data-testid="swimlane-lane-details-footer">
         {countText && <span>{countText}</span>}
         {onManage && (
-          <>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onManage(); }}
-              className={`inline-flex items-center ${touch ? "min-h-11" : "min-h-6"} font-semibold text-info-on-tint underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
-            >
-              Manage swimlane fields
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onManage(); }}
+            className={`inline-flex items-center ${touch ? "min-h-11" : "min-h-6 [@media(pointer:coarse)]:min-h-11"} font-semibold text-info-on-tint underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          >
+            Manage swimlane fields
+          </button>
         )}
       </p>
     </div>

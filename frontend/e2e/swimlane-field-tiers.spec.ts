@@ -68,7 +68,8 @@ for (const [width, fit] of [[1440, 2], [1920, 5], [2560, 6]] as const) {
     const fields = band.getByTestId('swimlane-band-fields').locator(':scope > span')
     await expect(fields).toHaveCount(fit)
     if (fit < 6) await expect(band.getByRole('button', { name: new RegExp(`^Show ${6 - fit} more fields`) })).toBeVisible()
-    else await expect(band.getByTestId('swimlane-fields-toggle')).toHaveCount(0)
+    // A one-line band keeps a toggle with nothing to count (#2668): it wraps a truncated value.
+    else await expect(band.getByTestId('swimlane-fields-toggle')).toHaveText('Show details')
 
     const stats = band.getByTestId('swimlane-band-stats')
     await expect(stats).toBeVisible()

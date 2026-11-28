@@ -564,9 +564,9 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
               aria-expanded={fieldsOpen}
               aria-controls={fieldsOpen ? extraFieldsId : undefined}
               // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
-              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : moreCount > 0 ? `Show ${moreCount} more fields for ${swimlane.name}` : `Show full details for ${swimlane.name}`}
+              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : moreCount > 0 ? `Show ${moreCount} more fields for ${swimlane.name}` : `Show details for ${swimlane.name}`}
               data-testid="swimlane-fields-toggle"
-              className="inline-flex items-center gap-1 min-h-6 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {fieldsOpen ? "Hide details" : moreCount > 0 ? `Show ${moreCount} more` : "Show details"}
               <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>

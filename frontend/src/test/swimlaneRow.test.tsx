@@ -878,7 +878,7 @@ describe('SwimlaneRow default team row behind "+N" (#2211)', () => {
     expect(screen.queryByTestId('lane-default-team-row')).toBeNull()
     // No Details or Hidden fields: the toggle is still there for the team row, but counts nothing.
     expect(screen.getByTestId('swimlane-fields-toggle')).toHaveTextContent('Show details')
-    expect(screen.getByTestId('swimlane-fields-toggle')).toHaveAccessibleName('Show full details for Customer A')
+    expect(screen.getByTestId('swimlane-fields-toggle')).toHaveAccessibleName('Show details for Customer A')
     await user.click(screen.getByTestId('swimlane-fields-toggle'))
     expect(screen.getByTestId('lane-default-team-row')).toHaveTextContent('Default team: Mia Reyes, Dan Kovacs')
   })
