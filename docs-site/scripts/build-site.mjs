@@ -16,7 +16,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { convertTree, reprefix, REPO_URL } from './mkdocs-convert.mjs'
 import { workingTree, repo } from './source-tree.mjs'
@@ -73,13 +73,14 @@ export function releasedVersions(list, run = resolveRelease) {
   })
 }
 function resolveRelease(tag) {
-  const env = join(tmpdir(), `docs-release-${process.pid}.env`)
+  const dir = mkdtempSync(join(tmpdir(), 'docs-release-'))
+  const env = join(dir, 'release.env')
   writeFileSync(env, `APP_VERSION=${tag}\n`)
   const r = spawnSync('bash', [join(repo, 'scripts/resolve-docs-version.sh'), '--require-tag', '--env-file', env], {
     env: { ...process.env, DOCS_VERSION: '', CI_COMMIT_TAG: '' },
     stdio: ['ignore', 'ignore', 'inherit'],
   })
-  rmSync(env, { force: true })
+  rmSync(dir, { recursive: true, force: true })
   return r.status
 }
 function stageGA(active) {

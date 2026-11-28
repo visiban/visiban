@@ -897,7 +897,7 @@ def _self_test() -> int:
     check("all required jobs green -> publish allowed", rc == 0, log)
 
     # 1b. the verdict is the jobs', never the pipeline's top-level status: a
-    # main pipeline stays `manual`/`running` (docs-deploy waiting) or reads
+    # main pipeline stays `manual`/`running` (a manual job waiting) or reads
     # `failed`/`blocked` for an exempt job while every required job is green.
     for top in ("manual", "running", "failed", "blocked", "canceled", "skipped"):
         rc, log, _ = run(Fake([dict(push[0], status=top)], {900: green_jobs()}))

@@ -21,7 +21,7 @@ describe('docsVersionSegment', () => {
 
 // #2612: the segment must name a version the docs site actually serves. The
 // release side v-prefixes every version; if that stops, this fails with it.
-describe('docs version segment matches docs-deploy', () => {
+describe('docs version segment matches the published docs versions', () => {
   it('both carry the v prefix', () => {
     const script = readFileSync(resolve(__dirname, '../../../scripts/resolve-docs-version.sh'), 'utf-8')
     expect(script).toMatch(/^\s*\*\) v="v\$\{v\}" ;;$/m)

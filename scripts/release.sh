@@ -1378,7 +1378,7 @@ DOCS_CUT=""
 if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.0$'; then
   DOCS_SLUG="v${VERSION%.0}"
   echo "Cutting docs version ${DOCS_SLUG}..."
-  if ! (cd docs-site && npm ci --no-audit --no-fund >/dev/null && node scripts/cut-version.mjs "$DOCS_SLUG" "$TAG"); then
+  if ! (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/cut-version.mjs "$DOCS_SLUG" "$TAG"); then
     echo "ERROR: cutting docs version ${DOCS_SLUG} failed. Fix the cause (npm run check:mdx names" >&2
     echo "       an unparseable page) and rerun; see docs/maintainers/docs-site.md." >&2
     abort_release_branch

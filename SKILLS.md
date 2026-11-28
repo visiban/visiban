@@ -92,7 +92,7 @@ Commands are invoked explicitly with `/command-name`. These are workflow orchest
 Reviews a feature or implementation for technical debt before any code is written. Audits for premature abstraction, model placement, migration risk, API surface changes, coupling, naming accuracy, test coverage gaps, and reversibility. Flags open questions as blocking / important / deferred and outputs a named debt register for any shortcuts taken.
 
 ### `api-docs`
-Ensures `docs/api/` is in sync with code changes. Checks that every new or modified endpoint has complete documentation — HTTP method, permissions, request fields, response example, and error cases. Flags missing enterprise callouts and `mkdocs.yml` nav entries.
+Ensures `docs/api/` is in sync with code changes. Checks that every new or modified endpoint has complete documentation — HTTP method, permissions, request fields, response example, and error cases. Flags missing enterprise callouts and `docs-site/sidebar.mjs` nav entries.
 
 ### `broadcast-check`
 Verifies that `broadcast_board_event()` is correctly wired for every write operation. Checks that broadcasts are deferred with `transaction.on_commit()` rather than firing inside a transaction, that payloads are complete, and that the frontend socket handler exists for the event type.
