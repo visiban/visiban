@@ -290,7 +290,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
             // Absolute, in the header's left padding (#2450): it reserves no width, so the name keeps the room the
             // reference gives it and hover does not reflow the row.
-            className="absolute left-0 top-[13px] flex text-fg-secondary [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:-inset-[18px] hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+            className="absolute left-0 top-[13px] flex text-fg-secondary [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:-inset-y-[18px] [@media(pointer:coarse)]:before:-inset-x-[19px] hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
             // Names the column it acts on (#2646): a screen-reader user hears one "Collapse column" per column otherwise.
             title={`Collapse column ${column.name}`}
             aria-label={`Collapse column ${column.name}`}

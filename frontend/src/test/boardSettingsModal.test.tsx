@@ -1457,7 +1457,7 @@ describe('BoardSettingsModal — sidebar count badges and Export icon (#2713)', 
     const badge = within(tab).getByTestId('section-count-fields')
     expect(badge).toHaveTextContent('7')
     expect(badge).toHaveAttribute('aria-hidden', 'true')
-    expect(badge.className).toContain('text-fg-muted')
+    expect(badge.className).toContain('text-fg-secondary')
     expect(tab).not.toHaveTextContent('(7)')
     expect(screen.getByRole('tab', { name: `Members, ${fakeBoard.members.length}` })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Swimlane fields, 0' })).toBeInTheDocument()

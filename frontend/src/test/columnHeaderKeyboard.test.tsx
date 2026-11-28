@@ -230,7 +230,7 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
 
   it('the chevron has a 44px hit area under a coarse pointer without changing the glyph (#2646)', () => {
     renderHeader()
-    expect(screen.getByRole('button', { name: 'Collapse column Backlog' }).className).toContain('[@media(pointer:coarse)]:before:-inset-[18px]')
+    expect(screen.getByRole('button', { name: 'Collapse column Backlog' }).className).toContain('[@media(pointer:coarse)]:before:-inset-y-[18px] [@media(pointer:coarse)]:before:-inset-x-[19px]')
   })
 
   it('a non-admin name truncates too and carries the full name as its title', () => {

@@ -118,7 +118,7 @@ test.describe('swimlane field order shortcut', () => {
 
     await page.keyboard.press('Control+,')
     // aria-selected marks the active section, so this fails if the modal reopens on Swimlane fields.
-    await expect(page.getByRole('tab', { name: /^Members \(/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: /^Members/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tab', { name: /^Swimlane fields/ })).toHaveAttribute('aria-selected', 'false')
   })
 })

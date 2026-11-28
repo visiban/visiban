@@ -1332,7 +1332,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     >
                       {sectionCount(t) !== undefined ? SECTION_LABELS[t] : sectionLabel(t)}
                       {sectionCount(t) !== undefined && (
-                        <span aria-hidden="true" data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-muted">{sectionCount(t)}</span>
+                        <span aria-hidden="true" data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-secondary">{sectionCount(t)}</span>
                       )}
                     </button>
                   ))}
