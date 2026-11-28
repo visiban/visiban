@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
-import { releasedVersions, buildEnv } from './build-site.mjs'
+import { releasedVersions, buildEnv, setFrontmatter } from './build-site.mjs'
+import { shownDate } from './check-last-updated.mjs'
 import { checkedVersions } from './check-version-anchors.mjs'
 import { publishDecision, newestTag } from './publish-decision.mjs'
 import { appVersion, lookupReleases, readLookup, unpublished } from './release-lookup.mjs'
@@ -272,6 +273,18 @@ t('a tag publishes only if it is the newest release tag (#2019)', () => {
   assert.equal(at('v1.2.0', ['v1.2.0', 'v1.3.0']), false) // a re-run of an older tag
   assert.equal(at('v1.2.1', ['v1.2.0', 'v1.2.1', 'v1.3.0']), false) // a patch on an older line
   assert.equal(at('v1.3.0', []), false) // negative control: no tags visible refuses
+})
+
+t('an archived page gets its snapshot file\'s last commit as "Last updated"', () => {
+  const page = '---\ntitle: "Install"\nlastUpdated: false\n---\n\nlastUpdated: false in the body stays.\n'
+  const dated = setFrontmatter(page, 'lastUpdated', '2026-11-20')
+  assert.equal(dated, '---\ntitle: "Install"\nlastUpdated: 2026-11-20\n---\n\nlastUpdated: false in the body stays.\n')
+  assert.equal(setFrontmatter('---\ntitle: "x"\n---\nbody\n', 'lastUpdated', '2026-11-20'), '---\ntitle: "x"\nlastUpdated: 2026-11-20\n---\nbody\n')
+  assert.equal(setFrontmatter('no front matter\n', 'lastUpdated', '2026-11-20'), 'no front matter\n')
+  assert.equal(setFrontmatter(page, 'lastUpdated', 'false'), page) // an uncommitted snapshot file shows no date
+  // What `npm run check:last-updated` reads back from the built page.
+  assert.equal(shownDate('<p>Last updated: <time datetime="2026-11-20T00:00:00.000Z">Nov 20, 2026</time></p>'), '2026-11-20')
+  assert.equal(shownDate('<p>Edit page</p>'), null) // negative control: a page with no date
 })
 
 t('astro build gets no *_TOKEN variable', () => {

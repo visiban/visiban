@@ -3768,8 +3768,9 @@ docs-build:
   needs: []
   image: ${DOCKERHUB_MIRROR}/node:24-alpine
   variables:
-    # "Last updated" on each page is its docs/ source's last commit; a shallow
-    # clone would date every page at the clone boundary.
+    # "Last updated" on each page is its source's last commit (docs/ for /next/,
+    # the snapshot file for / and an archived version); a shallow clone would
+    # date every page at the clone boundary.
     GIT_DEPTH: "0"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'

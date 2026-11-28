@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { convertTree, reprefix, REPO_URL } from './mkdocs-convert.mjs'
-import { workingTree, repo } from './source-tree.mjs'
+import { workingTree, lastCommitDates, repo } from './source-tree.mjs'
 import { site } from './write-version.mjs'
 import { assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
@@ -40,6 +40,15 @@ export function withFrontmatter(text, extra) {
     .filter(([k]) => !new RegExp(`^${k}:`, 'm').test(m[1]))
     .map(([k, v]) => `${k}: ${v}`)
   return add.length ? `---\n${m[1]}\n${add.join('\n')}\n---\n` + text.slice(m[0].length) : text
+}
+// Set one front matter key, replacing the page's own value if it has one.
+export function setFrontmatter(text, key, value) {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(text)
+  if (!m) return text
+  const line = `${key}: ${value}`
+  const has = new RegExp(`^${key}:.*$`, 'm')
+  const fm = has.test(m[1]) ? m[1].replace(has, line) : `${m[1]}\n${line}`
+  return `---\n${fm}\n---\n` + text.slice(m[0].length)
 }
 const isPage = (p) => /\.mdx?$/.test(p)
 
@@ -104,13 +113,20 @@ function stageGA(active) {
     }
   }
   for (const { slug } of active) cpSync(join(site, 'src/content/versions', `${slug}.json`), join(out, 'content/versions', `${slug}.json`))
+  // "Last updated" on an archived page (and on the root, which is one) is the
+  // last commit of its snapshot file: the cut, or a later re-pin or fix. The
+  // snapshot itself records `lastUpdated: false` (the cut has no date to give),
+  // so the date is set here, at stage time. A snapshot file that is not
+  // committed yet (a cut in progress) shows no date.
+  const dates = lastCommitDates('docs-site/src/content/docs/')
   let n = 0
   for (const file of walk(docs)) {
     const rel = relative(docs, file)
     if (!built.has(rel.split('/')[0])) continue
     const edit = JSON.stringify(`${REPO_URL}/-/edit/main/docs-site/src/content/docs/${rel}`)
     const raw = readFileSync(file)
-    const page = isPage(rel) ? withFrontmatter(raw.toString('utf8'), { editUrl: edit, lastUpdated: 'false' }) : raw
+    const date = dates.get(`docs-site/src/content/docs/${rel}`) ?? 'false'
+    const page = isPage(rel) ? setFrontmatter(withFrontmatter(raw.toString('utf8'), { editUrl: edit }), 'lastUpdated', date) : raw
     write(join(out, 'content/docs', rel), page)
     n++
     // The newest GA snapshot is also the root.
