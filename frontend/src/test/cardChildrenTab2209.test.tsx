@@ -488,7 +488,7 @@ describe('Link existing (#2209)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
     const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
     const cap = within(dialog).getByTestId('link-existing-boards-cap')
-    expect(cap).toHaveTextContent('Showing 100 of 150 boards, by name. Boards you can link from may be missing.')
+    expect(cap).toHaveTextContent('This list may be incomplete. Boards you can link from may be missing.')
     expect(within(dialog).getByRole('combobox', { name: /Board/ })).toHaveAttribute('aria-describedby', cap.id)
   })
 

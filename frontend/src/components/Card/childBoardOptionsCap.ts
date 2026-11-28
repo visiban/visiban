@@ -44,7 +44,8 @@ export function linkableCapLine(o: Pick<ChildBoardOptions, "boards" | "boards_to
   const boardsCut = boardsCapLine(o.boards.length, o.boards_total);
   const unavailableCut = unavailableCapLine((o.unavailable ?? []).length, o.unavailable_total);
   if (!boardsCut && !unavailableCut) return null;
-  return `${boardsCut ?? unavailableCut} Boards you can link from may be missing.`;
+  // Count-free: the chooser merges both lists, so no N-of-M here would match what the select shows (ux-review #2724).
+  return "This list may be incomplete. Boards you can link from may be missing.";
 }
 
 /**

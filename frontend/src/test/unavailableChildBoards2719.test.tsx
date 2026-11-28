@@ -125,15 +125,16 @@ describe("ChildCardsSettings default child board select (#2719)", () => {
 });
 
 describe("linkableCapLine (#2724)", () => {
+  const LINE = "This list may be incomplete. Boards you can link from may be missing.";
   const row = (id: number) => ({ id, name: `B${id}`, can_set_default: false });
   const un = (id: number) => ({ id, name: `U${id}`, reason: "first_column_closed" as const });
   it("says the list may be incomplete when boards was cut, without claiming a linkable count", () => {
     const line = linkableCapLine({ boards: [row(1), row(2)], boards_total: 150, unavailable: [] });
-    expect(line).toBe("Showing 2 of 150 boards, by name. Boards you can link from may be missing.");
+    expect(line).toBe(LINE);
   });
   it("says it when only unavailable was cut", () => {
     const line = linkableCapLine({ boards: [row(1)], boards_total: 1, unavailable: [un(2)], unavailable_total: 130 });
-    expect(line).toBe("Showing 1 of 130 boards that can't take children yet, by name. Boards you can link from may be missing.");
+    expect(line).toBe(LINE);
   });
   it("is null when neither list was cut or no totals are sent", () => {
     expect(linkableCapLine({ boards: [row(1)], boards_total: 1, unavailable: [un(2)], unavailable_total: 1 })).toBeNull();
