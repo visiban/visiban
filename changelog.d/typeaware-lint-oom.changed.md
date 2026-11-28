@@ -1,0 +1,1 @@
+The type-aware lint job (`frontend-lint-typeaware`) now lints the one test file that needs the TypeScript default project in a second ESLint process, so the job no longer runs out of heap intermittently (#2532). `npm run lint:typeaware` runs both and fails if either does.
