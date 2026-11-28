@@ -20,6 +20,7 @@ import { FilterBarSwitch } from "./HideFilterBarButton";
 import { FILTER_BAR_SHORTCUT } from "./filterBarToggle";
 import { resolveLaneTiers } from "../../utils/laneBand";
 import { DEFAULT_LANE_DETAILS_CAP } from "../../utils/laneBand";
+import { filterCards } from "../../utils/filterCards";
 import { applyValueHit, matchRange, searchFields, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
@@ -177,6 +178,8 @@ export default function FilterPanel({
   const [rovingKey, setRovingKey] = useState<string | null>(null);
   // #2692 — what the sections show is fixed when the panel opens and never re-sorts while it is open.
   const [openActive, setOpenActive] = useState<Set<string>>(new Set());
+  // #2693 — what the last type-ahead add said ("Deal type: Expansion added. 24 of 61 cards."): shown and announced.
+  const [addedNote, setAddedNote] = useState("");
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [groupState, setGroupState] = useState<Partial<Record<GroupId, boolean>>>({});
   const [defaultGroup, setDefaultGroup] = useState<GroupId>("card");
@@ -194,6 +197,7 @@ export default function FilterPanel({
     setOpen(false);
     setAnchor(null);
     setQuery("");
+    setAddedNote("");
     setScope("all");
     setExpanded(null);
     setSaveMode(false);
@@ -555,7 +559,20 @@ export default function FilterPanel({
     return q ? board.cards.filter((c) => c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)).length : 0;
   }, [result.titleQuery, board.cards]);
   const addTitle = () => onChange({ ...filters, search: query.trim() });
-  const addValue = (h: ValueHit) => { onChange(applyValueHit(filters, h)); };
+  /**
+   * #2693 — Enter applies the value, clears the query and keeps the panel open (Shift+Enter closes it).
+   * A deliberate change from #2660's "Enter to add, panel closes": adding several values in a row is the
+   * common case, and the added note below says what happened so an unseen add is not repeated.
+   */
+  const addValue = (h: ValueHit, closeAfter = false) => {
+    const next = applyValueHit(filters, h);
+    onChange(next);
+    const name = `${h.fieldName}: ${h.label}`;
+    const shown = h.scope === "card" ? filterCards(board.cards, next, null, undefined, board.custom_field_definitions).length : null;
+    setAddedNote(shown === null ? `${name} added.` : `${name} added. ${shown} of ${board.cards.length} cards.`);
+    setQuery("");
+    if (closeAfter) { close(); triggerRef.current?.focus(); } else findRef.current?.focus();
+  };
   const resultButtons = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-fp-result]") ?? []);
   const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -565,7 +582,7 @@ export default function FilterPanel({
       // Enter adds the first value (so `tier:gold` jumps and applies). With only name hits it opens the
       // first matching field's editor, as selecting that row does; with neither, the card-text fallback.
       e.preventDefault();
-      if (valueHits[0]) addValue(valueHits[0]);
+      if (valueHits[0]) addValue(valueHits[0], e.shiftKey);
       else if (visibleRows[0]) {
         if (visibleRows[0].id === "lanes") { close(); onOpenLaneFilters(); }
         else setExpanded(visibleRows[0].id);
@@ -976,8 +993,9 @@ export default function FilterPanel({
             ref={findRef}
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setAddedNote(""); }}
             onKeyDown={onSearchKeyDown}
+            aria-activedescendant={showValues && valueHits[0] ? `${id}-first-value` : undefined}
             placeholder={totalFields >= COUNT_PLACEHOLDER_AT ? `Find among ${totalFields} fields or values` : "Search fields and values to filter"}
             aria-label="Search fields and values to filter"
             className="w-full bg-sunken border border-line-strong rounded px-2.5 py-2 pr-12 text-sm text-fg placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -1032,6 +1050,32 @@ export default function FilterPanel({
         )}
       </div>
       <div data-testid="filter-panel-body" className="flex-1 min-h-24 overflow-y-auto px-3 py-2 space-y-2">
+      {showValues && valueHits.length > 0 && (
+        <>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Values matching &ldquo;{result.shorthand ? result.shorthand.value : query.trim()}&rdquo;</h3>
+          <ul aria-label="Matching values" className="space-y-0.5">
+            {valueHits.map((h) => (
+              <li key={`${h.scope}:${h.fieldId}:${h.raw}`}>
+                <button
+                  type="button"
+                  id={h === valueHits[0] ? `${id}-first-value` : undefined}
+                  onClick={() => addValue(h)}
+                  {...roving(`val:${h.scope}:${h.fieldId}:${h.raw}`)}
+                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <ScopeTag scope={h.scope} />
+                    <span className="truncate">{h.fieldName} is <span className="font-semibold">{hl(h.label, valueNeedle)}</span></span>
+                    {h.hiddenOnBand && <span className="shrink-0 text-xs text-fg-secondary">(hidden on band)</span>}
+                  </span>
+                  <span className="shrink-0 text-xs text-fg-secondary">{h.count} {h.scope === "lane" ? (h.count === 1 ? "lane" : "lanes") : (h.count === 1 ? "card" : "cards")}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       {needle && showNames && <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Fields matching &ldquo;{query.trim()}&rdquo;</h3>}
       {needle ? (
         <ul aria-label="Filterable fields" className="space-y-0.5">
@@ -1142,28 +1186,11 @@ export default function FilterPanel({
       )}
       {needle && showNames && visibleRows.length + laneNameHits.length === 0 && <p role="status" className="px-2 py-1 text-sm text-fg-secondary">No field matches "{query}".</p>}
 
-      {showValues && (
+      {showValues && result.titleQuery && (
         <>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Values matching &ldquo;{result.shorthand ? result.shorthand.value : query.trim()}&rdquo;</h3>
-          <ul aria-label="Matching values" className="space-y-0.5">
-            {valueHits.map((h) => (
-              <li key={`${h.scope}:${h.fieldId}:${h.raw}`}>
-                <button
-                  type="button"
-                  onClick={() => addValue(h)}
-                  {...roving(`val:${h.scope}:${h.fieldId}:${h.raw}`)}
-                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
-                >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <ScopeTag scope={h.scope} />
-                    <span className="truncate">{h.fieldName} is <span className="font-semibold">{hl(h.label, valueNeedle)}</span></span>
-                    {h.hiddenOnBand && <span className="shrink-0 text-xs text-fg-secondary">(hidden on band)</span>}
-                  </span>
-                  <span className="shrink-0 text-xs text-fg-secondary">{h.count} {h.scope === "lane" ? (h.count === 1 ? "lane" : "lanes") : (h.count === 1 ? "card" : "cards")}</span>
-                </button>
-              </li>
-            ))}
-            {result.titleQuery && (
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Text</h3>
+          <ul aria-label="Text search" className="space-y-0.5">
+            {(
               <li>
                 <button
                   type="button"
@@ -1181,10 +1208,19 @@ export default function FilterPanel({
         </>
       )}
 
+      {needle && valueHits.length === 0 && !result.titleQuery && visibleRows.length + laneNameHits.length === 0 && (
+        <div role="status" className="px-2 py-1 text-sm text-fg-secondary space-y-1.5">
+          <p>Nothing matches &ldquo;{query.trim()}&rdquo;. Try <span className="font-mono">field:value</span>, like <span className="font-mono">tier:gold</span>. Your active filters stay applied.</p>
+          <button type="button" onClick={() => { setQuery(""); findRef.current?.focus(); }} className={`px-2 py-1 rounded border border-line text-xs text-fg hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}>Clear search</button>
+        </div>
+      )}
+
+
       </div>
       <div data-testid="filter-panel-footer" className="shrink-0 border-t border-line px-3 py-2 space-y-2">
+        <p role="status" data-testid="filter-added-note" className={addedNote ? "text-xs font-medium text-success-on-tint" : "sr-only"}>{addedNote}</p>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-fg-secondary">&uarr;&darr; move &middot; &crarr; add &middot; field:value</p>
+          <p className="text-xs text-fg-secondary">{needle && showValues && valueHits[0] ? <>&uarr;&darr; move &middot; &crarr; add {valueHits[0].fieldName}: {valueHits[0].label} &middot; &#8679;&crarr; add and close</> : <>&uarr;&darr; move &middot; &crarr; add &middot; field:value</>}</p>
           {hasChips && (
             <div className="flex items-center gap-1.5 shrink-0">
               <button

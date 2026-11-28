@@ -101,7 +101,7 @@ describe('FilterPanel (#2301)', () => {
     expect(rows[0]).toHaveAccessibleName('Card Region Dropdown Any')
     await u.clear(screen.getByRole('textbox', { name: 'Search fields and values to filter' }))
     await u.type(screen.getByRole('textbox', { name: 'Search fields and values to filter' }), 'zzz')
-    expect(screen.getByRole('status')).toHaveTextContent('No field matches "zzz"')
+    expect(screen.getByText('No field matches "zzz".')).toBeInTheDocument()
   })
 
   it('tints an active row and shows its value', async () => {

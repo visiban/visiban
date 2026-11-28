@@ -91,8 +91,8 @@ export interface SearchResult {
 }
 
 /** At most this many value rows per field, and in total, so a text field with 500 values stays scannable. */
-export const MAX_VALUES_PER_FIELD = 5;
-export const MAX_VALUE_HITS = 12;
+export const MAX_VALUES_PER_FIELD = 3;
+export const MAX_VALUE_HITS = 8;
 
 /** Case-insensitive match range of `q` in `text`, or null. The one matcher, so highlight and hit never disagree. */
 export function matchRange(text: string, q: string): [number, number] | null {

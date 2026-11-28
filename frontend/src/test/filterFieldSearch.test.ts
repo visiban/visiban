@@ -108,7 +108,7 @@ describe('searchFields value hits per field type (#2437)', () => {
     const big = Array.from({ length: 20 }, (_, i) => ({ custom_field_values: [cv(4, `note ${i}`)] }))
     void many
     const r = searchFields('note', 'card', ctx({ cards: big as never }))
-    expect(r.values.length).toBe(5)
+    expect(r.values.length).toBe(3)
   })
 })
 
