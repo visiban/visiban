@@ -212,9 +212,18 @@ def add_history_gates(board, *, actor):
     gated = {cid: subs for cid, subs in subs_by_column.items() if len(subs) > 1}
     if not gated:
         return 0
-    cards = board.cards.filter(title__contains=HISTORY_TITLE_MARK).exclude(gate_transitions__isnull=False)
+    # Resolve the card ids up front rather than nesting the title scan and the
+    # gate-transition anti-join inside the movement query: as one statement its
+    # plan depends on the planner's row estimates, and on CI tables churned by
+    # earlier seeding tests it picked a plan that ran for over 25 minutes.
+    card_ids = set(board.cards.filter(title__contains=HISTORY_TITLE_MARK).values_list("id", flat=True))
+    card_ids -= set(
+        CardGateTransition.objects.filter(card_id__in=card_ids).values_list("card_id", flat=True)
+    )
+    if not card_ids:
+        return 0
     moves = (
-        CardMovement.objects.filter(card__in=cards, movement_type=CardMovement.MovementType.MOVE)
+        CardMovement.objects.filter(card_id__in=card_ids, movement_type=CardMovement.MovementType.MOVE)
         .select_related("card", "to_column")
         .order_by("card_id", "moved_at", "id")
     )
