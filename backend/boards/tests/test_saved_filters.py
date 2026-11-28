@@ -678,6 +678,77 @@ class SavedFilterNumberOperatorStateTests(TestCase):
                 self.assertIsInstance(r.data["detail"], str)
 
 
+class SavedFilterDimensionFilterStateTests(TestCase):
+    """#2653 — choice entries accept resolutions/unassigned/stale additively."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="dana", password="pass")
+        self.board = _make_board(self.user)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.url = f"/api/v1/boards/{self.board.id}/saved-filters/"
+
+    def _post(self, entry, name="F"):
+        return self.client.post(
+            self.url,
+            {"name": name, "state_json": {**EMPTY_FILTER_STATE, "customFields": {"7": entry}}},
+            format="json",
+        )
+
+    def test_resolutions_match_shared_fixture(self):
+        from boards.serializers import SavedFilterSerializer as S
+
+        self.assertEqual(set(_filter_fixture()["dimensionFilterResolutions"]), S._CF_DIMENSION_RESOLUTIONS)
+
+    def test_valid_dimension_entries_save_and_round_trip(self):
+        """Includes the pre-1.3 {kind, values} entry, which must keep loading."""
+        for i, entry in enumerate(_filter_fixture()["dimensionFilterValidEntries"]):
+            with self.subTest(entry=entry):
+                r = self._post(entry, name=f"F{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                listed = self.client.get(self.url)
+                self.assertEqual(listed.status_code, status.HTTP_200_OK)
+                saved = next(f for f in listed.data if f["id"] == r.data["id"])
+                self.assertEqual(saved["state_json"]["customFields"]["7"], entry)
+
+    def test_older_saved_filter_still_loads(self):
+        """A filter stored before #2653 (written straight to the row, never through
+        the new validator) lists unchanged."""
+        legacy = {**EMPTY_FILTER_STATE, "customFields": {"7": {"kind": "choice", "values": ["Approved", "Blocked"]}}}
+        row = SavedFilter.objects.create(board=self.board, user=self.user, name="Legacy", state_json=legacy)
+        listed = self.client.get(self.url)
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        saved = next(f for f in listed.data if f["id"] == row.id)
+        self.assertEqual(saved["state_json"]["customFields"], legacy["customFields"])
+
+    def test_invalid_dimension_payloads_rejected_with_string_detail(self):
+        base = {"kind": "choice", "values": []}
+        cases = {
+            "unknown key": {**base, "resolution": ["open"]},
+            "unknown resolution": {**base, "resolutions": ["satisfied"]},
+            "resolutions not list": {**base, "resolutions": "open"},
+            "resolutions null": {**base, "resolutions": None},
+            "resolution list item": {**base, "resolutions": [["open"]]},
+            "resolution dict item": {**base, "resolutions": [{}]},
+            "resolution int item": {**base, "resolutions": [1]},
+            "duplicate resolutions": {**base, "resolutions": ["open", "open"]},
+            "too many resolutions": {**base, "resolutions": ["open", "not_set", "done", "not_applicable", "open"]},
+            "unassigned not bool": {**base, "unassigned": "yes"},
+            "unassigned int": {**base, "unassigned": 1},
+            "unassigned null": {**base, "unassigned": None},
+            "stale not bool": {**base, "stale": "true"},
+            "stale list": {**base, "stale": []},
+            "dimension key on multi_choice": {"kind": "multi_choice", "values": [], "resolutions": ["open"]},
+            "unknown key on multi_choice": {"kind": "multi_choice", "values": [], "extra": 1},
+            "values missing": {"kind": "choice", "resolutions": ["open"]},
+        }
+        for label, entry in cases.items():
+            with self.subTest(label):
+                r = self._post(entry)
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIsInstance(r.data["detail"], str)
+
+
 def _lane_rule(rid=1, **kw):
     return {"kind": "rule", "id": rid, "join": "and", "field": 7, "op": "is", "value": "Priya", **kw}
 
