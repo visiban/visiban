@@ -10,6 +10,7 @@ import { ToastProvider } from '../contexts/ToastContext'
 import { toastAnnouncement } from '../utils/toastQueue'
 import { heldSummary, moveCardsToColumn } from '../utils/cardActions'
 import { cardEntryDetailLine } from '../utils/entryRequirements'
+import { activityLabel } from '../utils/cardTimelineLabels'
 import type { OverrideEligibility } from '../utils/forceOverride'
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from '../types'
 
@@ -307,5 +308,17 @@ describe('cardEntryDetailLine (#2571)', () => {
     expect(cardEntryDetailLine(1, 'Proposal', false)).toBe('1 entry requirement for Proposal not met')
     expect(cardEntryDetailLine(3, 'Proposal', false)).toBe('3 entry requirements for Proposal not met')
     expect(cardEntryDetailLine(2, 'Proposal', true)).toBe('Moved in anyway · 2 not met')
+  })
+})
+
+describe('override activity for entry requirements (#2571)', () => {
+  const row = (to_value: string, from_value = 'admin', item_text = 'Signed') =>
+    activityLabel('override_used', { from_value, to_value, item_text })
+  it('reads as the move, with the reason', () => {
+    expect(row('entry_requirements')).toBe('Moved this in anyway past its entry requirements (admin override). Reason: Signed')
+    expect(row('wip,entry_requirements', 'assignee')).toBe('Moved this in anyway past its entry requirements and the WIP limit (assignee override). Reason: Signed')
+  })
+  it('leaves WIP and weight overrides as they were', () => {
+    expect(row('wip')).toBe('WIP limit overridden (admin override). Reason: Signed')
   })
 })
