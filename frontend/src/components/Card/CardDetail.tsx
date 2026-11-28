@@ -2750,6 +2750,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               state={childrenState}
               remoteSignal={childrenRefreshSignal}
               lastMovedAt={card.children_rollup && "last_moved_at" in card.children_rollup ? card.children_rollup.last_moved_at : null}
+              rollup={card.children_rollup ?? null}
               focusChildId={focusChildId}
               userTimezone={userTimezone}
               userDateFormat={userDateFormat}
