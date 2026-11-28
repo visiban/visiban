@@ -998,6 +998,9 @@ BOARDS = [
             ("Quarterly health check", "A standing review of usage and open requests.", 4, 0, "low", "maya", ("Go-live",), [], 1, None),
             ("Sandbox environment request", "A customer asked for a second sandbox.", 0, 1, "medium", None, ("Integration",), [], 4, 8),
             ("Success plan for new owners", "Hand over to the customer's new platform owners.", 1, 5, "medium", "jordan", ("Training",), [], 5, 15),
+            # Not linked to a deal: the third UAT card, so each UAT stage holds one (#2599).
+            ("Claims portal acceptance run", "Customer testers walk the claims flows end to end.", 3, 5, "medium", "maya", ("Go-live",),
+             [("jordan", "Two defects logged, both cosmetic.")], 2, 6),
         ],
         "card_fields": [],
         "card_field_values": {},
@@ -1056,10 +1059,15 @@ BOARDS = [
 #      age/due rules as the hand-written cards.
 #   2. a ``structure`` entry is added: WIP and weight limits, stages split into
 #      sub-columns (#1102), dimension fields shown as tracks (#1920), field
-#      sets (#2570) and a board health status (#1133). The seeder reads it in
+#      sets (#2570), column entry requirements (#1923, ``entry_requirements``)
+#      and a board health status (#1133). The seeder reads it in
 #      ``_add_demo_site_structure``.
-# Not seeded, because the feature is not on main: column entry requirements and
-# held cards (#1923, #2571) and a board time zone (#2051).
+# The two connected boards (#2599) carry structure too but no filler: their
+# cards are the linked children Children mode counts, so they stay hand-written.
+# ``held`` names (card, field) values left empty on purpose, so a card reads as
+# held back by the next column's entry requirements.
+# A board time zone is seeded only on the overlay board (America/New_York, in
+# ``_demo_site_connected``); the other demo boards use the site default.
 
 _FILLER_AGES = (0, 1, 2, 4, 5, 6, 1, 2, 9, 0, 5, 1, 2, 4)
 _FILLER_DUES = (None, 2, None, 5, None, -2, 0, None, 9, None, 1, None, -1, 4)
@@ -1275,6 +1283,55 @@ _STRUCTURE = {
         ],
         "health": ("at_risk", "A temperature-controlled shipment is waiting on the carrier."),
     },
+    # The connected boards (#2599): structure in their own vocabulary, no filler.
+    IMPLEMENTATION_BOARD_NAME: {
+        "fields": [
+            ("Go-live date", "date", [], True, "The day the customer goes live."),
+            ("Customer sponsor", "dropdown", ["VP Operations", "Director of Data", "Head of IT", "Finance Director"], False,
+             "Who signs off on the customer side."),
+            ("Environment", "dropdown", ["Sandbox", "Staging", "Production"], False, "Where the work is being done."),
+        ],
+        "wip": {"Build": (4, 14), "UAT": (3, None)},
+        "sub_columns": {"Build": ["Configure", "Integrate", "Verify"], "UAT": ["Customer testing", "Fixes", "Sign-off"]},
+        "dimensions": [(
+            "Customer sign-off", ["Not needed", "Pending", "Signed"], "Has the customer accepted this piece of work?",
+            _resolutions(**{"Not needed": "not_applicable", "Pending": "open", "Signed": "satisfied"}),
+        )],
+        "tracks": {"UAT": ["Customer sign-off"]},
+        "field_sets": [
+            ("Implementation", "Go-live plan and the customer's sponsor", ["Go-live date", "Customer sponsor", "Environment"]),
+            ("Acceptance", "Customer sign-off before go-live", ["Customer sign-off"]),
+        ],
+        # Nothing enters UAT without a go-live date and an environment (Block);
+        # going live with the Implementation set incomplete is recorded (Warn).
+        "entry_requirements": {
+            "UAT": ("block", [("Go-live date", "filled", None), ("Environment", "filled", None)]),
+            "Live": ("warn", [("Implementation", "set_complete", None)]),
+        },
+        # The cutover window is not agreed yet, so the card is held in Build.
+        "held": [("Cutover plan and rollback", "Go-live date")],
+        "health": ("at_risk", "Two implementations wait on the customer: data-sharing terms and a cutover window."),
+    },
+    PROGRAM_BOARD_NAME: {
+        "fields": [
+            ("Target quarter", "dropdown", ["Q4", "Q1", "Q2"], True, "The quarter the initiative is planned to ship in."),
+            ("Executive sponsor", "dropdown", ["VP Engineering", "Head of Platform", "Head of Security"], False,
+             "Who owns the initiative's outcome."),
+            ("Design doc", "url", [], False, "Where the initiative is written up."),
+        ],
+        "wip": {"In Delivery": (3, None)},
+        "sub_columns": {"In Delivery": ["Design", "Build", "Rollout"]},
+        "dimensions": [],
+        "tracks": {},
+        "field_sets": [
+            ("Initiative", "Who sponsors it, when it ships and where it is written up",
+             ["Target quarter", "Executive sponsor", "Design doc"]),
+        ],
+        "entry_requirements": {"In Delivery": ("warn", [("Initiative", "set_complete", None)])},
+        # Its design doc is not written, so it would enter delivery with a warning.
+        "held": [("Operational readiness", "Design doc")],
+        "health": ("on_track", "Three initiatives are in delivery; Operational readiness still needs its design doc."),
+    },
 }
 
 
@@ -1282,18 +1339,26 @@ def _apply_structure():
     by_name = {spec["name"]: spec for spec in BOARDS}
     for name, structure in _STRUCTURE.items():
         spec = by_name[name]
-        count, subjects, places, cycle, labels = structure["filler"]
-        spec["cards"] = list(spec["cards"]) + _filler_cards(spec, count, subjects, places, cycle, labels)
+        if "filler" in structure:
+            count, subjects, places, cycle, labels = structure["filler"]
+            spec["cards"] = list(spec["cards"]) + _filler_cards(spec, count, subjects, places, cycle, labels)
+            # Give each generated card a value for every plain field, so the
+            # board's fields do not go empty past the hand-written cards.
+            valued = spec["cards"][-count:]
+        else:
+            # A connected board (#2599): its own fields, valued on every card.
+            spec["card_fields"] = list(spec["card_fields"]) + list(structure["fields"])
+            valued = spec["cards"]
         for dim_name, choices, help_text, display in structure["dimensions"]:
             spec["card_fields"] = list(spec["card_fields"]) + [(dim_name, "dropdown", choices, False, help_text, display)]
-        # Give each generated card a value for every plain field, so the
-        # board's fields do not go empty past the hand-written cards.
         plain = [f for f in spec["card_fields"] if not (len(f) > 5 and f[5].get("is_dimension"))]
-        for n, card in enumerate(spec["cards"][-count:]):
+        for n, card in enumerate(valued):
             values = spec["card_field_values"].setdefault(card[0], {})
             for field in plain:
                 values.setdefault(field[0], _filler_value(field, card[0], n))
-        spec["structure"] = {k: v for k, v in structure.items() if k not in ("filler", "dimensions")}
+        for title, field_name in structure.get("held", ()):
+            del spec["card_field_values"][title][field_name]
+        spec["structure"] = {k: v for k, v in structure.items() if k not in ("filler", "dimensions", "fields", "held")}
         spec["structure"]["dimensions"] = [d[0] for d in structure["dimensions"]]
         spec["structure"]["dimension_choices"] = {d[0]: d[1] for d in structure["dimensions"]}
 

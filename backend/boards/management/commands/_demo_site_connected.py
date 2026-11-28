@@ -5,9 +5,11 @@ Used only by ``seed_demo_data --demo-site``, after every board in
 
 1. **The overlay board is built out** (#2599). It is imported from the shipped
    ``sales_overlay`` sample, which the in-app gallery also serves, so the sample
-   file itself stays as it is. The seeder adds on top: about 55 more deals
-   (the largest showcase board), a dwell hot spot in Commercial, stages with
-   sub-columns, tracks, field sets, WIP and weight limits and a health status.
+   file itself stays as it is. The seeder adds on top: about 90 more deals
+   (the largest board on the site), a dwell hot spot in Commercial, stages with
+   sub-columns, tracks, field sets, WIP and weight limits, entry requirements
+   (Block on Commercial, Warn on Commit) with held cards, a Warn record and an
+   entry-requirements override, and a health status.
 2. **Boards are connected** (#2598): the overlay board gets Customer
    Implementation below it, and Platform Program gets Software Team below it.
    Links are written directly (the seed is not a request), with the same rows
@@ -18,13 +20,16 @@ Used only by ``seed_demo_data --demo-site``, after every board in
    test derives the list from the model's choices. The dimension plan types
    (#2703) come with the plans themselves.
 
-Entry requirements (#1923, MR B) are not seeded: ``CardOverride.Kind`` reserves
-the kind but no column field or enforcement exists on main, so there is
-nothing to seed. Everything here is deterministic (no ``random``; the only
-clock read caps event times just before now), so the hourly reset reproduces it.
+Entry requirements (#1923) are written directly, like every other seeded row:
+the seed is exempt from enforcement (Rule 14), and the unmet lists on the Warn
+record and the override come from the evaluator itself, so they carry exactly
+the shape a real move stores. Everything here is deterministic (no ``random``;
+the only clock read caps event times just before now), so the hourly reset
+reproduces it.
 """
 
 import datetime
+from decimal import Decimal
 
 from django.utils import timezone
 
@@ -40,6 +45,7 @@ from boards.models import (
     CustomFieldDefinition,
     CustomFieldValue,
 )
+from boards.services.entry_requirements import snapshot, unmet_requirements
 
 from ._demo_site_data import (
     IMPLEMENTATION_BOARD_NAME,
@@ -53,12 +59,14 @@ SOFTWARE = "Software Team"
 
 # --- The overlay board (#2599) ----------------------------------------------
 
-#: How many generated deals land in each column of the overlay board. Validate
-#: and Commercial end over their limits (8 and 3, from the sample); the limits
-#: below sit at or above their counts (Discover holds 12 of its 12).
+#: How many generated deals land in each column of the overlay board, on top
+#: of the sample's 46 cards: 135 in all, the largest board on the site (Visiban
+#: Demo Board has 122; Software Team 90). Validate and Commercial end over their limits (8 and 3, from
+#: the sample); the limits below sit at or above their counts (Discover holds
+#: 16 of its 16).
 OVERLAY_COLUMN_COUNTS = {
-    "Identify": 6, "Discover": 8, "Qualify": 8, "Shape": 7,
-    "Validate": 3, "Commercial": 3, "Commit": 5, "Won": 15,
+    "Identify": 10, "Discover": 12, "Qualify": 12, "Shape": 10,
+    "Validate": 3, "Commercial": 3, "Commit": 8, "Won": 31,
 }
 
 #: Days since each generated deal's last move, per column, cycled. Commercial
@@ -78,7 +86,8 @@ _OVERLAY_DUES = {
 _SUBJECTS = (
     "Platform expansion", "Security add-on", "Analytics rollout", "Integration project", "Data platform pilot",
     "Observability rollout", "AI services pilot", "Support renewal", "Training program", "Reporting add-on",
-    "Workflow automation", "Compliance package",
+    "Workflow automation", "Compliance package", "Cloud migration", "Identity add-on", "Backup and recovery",
+    "Edge services pilot", "Contact center rollout", "Field service mobility", "Data governance program",
 )
 #: Deal sizes in dollars; the card weight is the size bucket (see _weight_for).
 _DEAL_VALUES = (62000, 95000, 140000, 185000, 240000, 310000, 420000, 515000, 690000, 880000, 1100000, 75000)
@@ -107,7 +116,7 @@ _RESOLUTIONS = {
 }
 
 OVERLAY_STRUCTURE = {
-    "wip": {"Discover": (12, None), "Qualify": (14, None), "Shape": (14, None)},
+    "wip": {"Discover": (16, None), "Qualify": (18, None), "Shape": (18, None)},
     # Per-lane limits on a few account lanes; Harborview Bank and Copperline
     # Telecom each hold more deals than their limit, Granite Peak Energy does not.
     "lane_wip": {"Harborview Bank": 4, "Copperline Telecom": 5, "Granite Peak Energy": 12},
@@ -123,6 +132,12 @@ OVERLAY_STRUCTURE = {
         ("Coverage", "Who is working the deal", ["Overlay products", "Overlay engaged", "Champion", "Services"]),
         ("Next action", "Follow-up and the reviews a deal waits on", ["Next step", "CRM opportunity", "Security review", "Legal review"]),
     ],
+    # Nothing enters Commercial without a deal value and a next step (Block);
+    # entering Commit without a champion or below 75% is recorded (Warn).
+    "entry_requirements": {
+        "Commercial": ("block", [("Deal value", "filled", None), ("Next step", "filled", None)]),
+        "Commit": ("warn", [("Champion", "filled", None), ("Win probability", "gte", Decimal("75"))]),
+    },
     "health": (
         "at_risk",
         "Commercial is over its limit and three of its deals have waited 15 to 24 days, the longest on the board; Keystone has no overlay coverage.",
@@ -143,7 +158,8 @@ def _overlay_cards(columns, lanes):
 
     Interleaves the columns by each deal's fractional position in its own
     column, so ids and ages do not clump, then pairs a subject with an account.
-    A (subject, account) pair never repeats within 60 deals, so titles are unique.
+    19 subjects (prime, and coprime with the stride 7) over 10 account lanes:
+    a (subject, account) pair never repeats within 190 deals, so titles are unique.
     """
     by_name = {c.name: i for i, c in enumerate(columns)}
     order = sorted(
@@ -222,6 +238,8 @@ def _build_overlay(cmd, board, cards, users, anchor):
     # the overrides seeded below have something to have overridden.
     Board.objects.filter(pk=board.pk).update(
         enforce_wip_limits=True, enforce_weight_limits=True, cards_can_have_children=True,
+        # A US zone, so flow metrics date days and weeks the way the sales team does (#2051).
+        time_zone="America/New_York",
     )
     # Last, once the cards are final: the activity the API would have written.
     for card in new.values():
@@ -385,6 +403,78 @@ def _override(acts, card, actor, kinds, reason):
     )
 
 
+#: Entry requirements in use on the overlay (#1923, #2599): (column the card
+#: is in, field cleared, what it shows). ``held`` cards sit one column short of
+#: Commercial without a next step, so Block holds them; ``warned`` entered
+#: Commit (Warn) without a champion, so its move carries the Warn record;
+#: ``forced`` is in Commercial without a next step because an admin forced it
+#: past the Block requirement and the WIP limit, with a reason (one override
+#: per kind, as the move service writes them).
+ENTRY_REQUIREMENT_CASES = (
+    ("Validate", "Next step", "held"),
+    ("Validate", "Next step", "held"),
+    ("Commercial", "Next step", "forced"),
+    ("Commit", "Champion", "warned"),
+)
+
+
+def _seed_entry_requirement_cases(board, new, users, acts):
+    """Held cards, a Warn record and a forced move on the overlay (#2599).
+
+    Generated deals only, first by id in their column, so no case collides with
+    the sample cards that carry the WIP overrides. The unmet lists come from
+    the evaluator (``unmet_requirements``), so the Warn record is what a Warn
+    move stores and the override's ``unmet`` is the ``snapshot`` a forced move
+    stores; a case whose value did not leave a requirement unmet fails the seed.
+    """
+    columns = {c.name: c for c in board.columns.all()}
+    used = set()
+    for col_name, field_name, case in ENTRY_REQUIREMENT_CASES:
+        column = columns[col_name]
+        card = next(
+            c for c in sorted(new.values(), key=lambda c: c.pk) if c.column_id == column.pk and c.pk not in used
+        )
+        used.add(card.pk)
+        CustomFieldValue.objects.filter(card=card, field_definition__name=field_name).delete()
+        if case == "held":
+            target = columns["Commercial"]
+        else:
+            target = column
+        unmet = unmet_requirements(column=target, card=card, swimlane_id=card.swimlane_id)
+        if not unmet:
+            raise RuntimeError(f"{card.title}: clearing {field_name} left no {target.name} entry requirement unmet.")
+        if case == "held":
+            continue
+        movement = card.movements.filter(to_column=column).order_by("-moved_at", "-id").first()
+        if case == "warned":
+            type(movement).objects.filter(pk=movement.pk).update(entry_unmet=unmet)
+            continue
+        reason = "Customer committed to the next step on the call; the CRM update is pending."
+        # A real admin force writes one row per tripped kind (cards.py): Commercial is
+        # also over its Block WIP limit, so the wip row comes first, then the entry
+        # requirement row with the evaluator's snapshot, and one activity row names both.
+        kinds = (CardOverride.Kind.WIP, CardOverride.Kind.ENTRY_REQUIREMENTS)
+        unmet_by_kind = {
+            CardOverride.Kind.WIP: [
+                {"kind": "wip", "scope": "column", "uid": column.uid, "limit": column.wip_limit}
+            ],
+            CardOverride.Kind.ENTRY_REQUIREMENTS: snapshot(unmet),
+        }
+        CardOverride.objects.bulk_create([
+            CardOverride(
+                card=card, board_id=card.board_id, card_uid=card.uid, card_title=card.title, column=column,
+                column_name=column.name, column_uid=column.uid, kind=kind, trigger=CardOverride.Trigger.MOVE,
+                actor_basis=CardOverride.ActorBasis.ADMIN, reason=reason, unmet=unmet_by_kind[kind],
+                movement=movement, actor=users["admin"], created_at=movement.moved_at,
+            )
+            for kind in kinds
+        ])
+        acts.add(
+            card, CardActivity.EventType.OVERRIDE_USED, movement.moved_at + datetime.timedelta(seconds=1),
+            users["admin"], CardOverride.ActorBasis.ADMIN, ",".join(kinds), item_text=reason,
+        )
+
+
 #: (dimension, stage it is a track on, value that is still open, next action,
 #: target date in days from today). A negative offset is overdue, so the card
 #: face shows "needs attention".
@@ -442,8 +532,8 @@ def _seed_vocabulary(seeded, users, acts):
     _block(acts, software["Fix pagination cursors on Safari"], maya, "Cannot reproduce without a Safari device.", 0.3,
            resolution="Reproduced on a borrowed device.", end_frac=0.5)
 
-    # Forced past a limit (#1923). Commercial is over both limits on purpose.
-    _override(acts, overlay["Underwriting workflow expansion"], admin, ("wip", "weight"), "Customer wants pricing this week.")
+    # Forced past a limit (#1923). Commercial is over its WIP limit on purpose (and near its weight limit).
+    _override(acts, overlay["Underwriting workflow expansion"], admin, ("wip",), "Customer wants pricing this week.")
     _override(acts, overlay["Cross-dock pilot proposal"], admin, ("wip",), "Exec sponsor asked for it by Friday.")
     _override(acts, overlay["Claims automation proof of concept"], admin, ("wip",), "Pilot window closes at month end.")
 
@@ -521,8 +611,9 @@ def seed_connected(cmd, seeded, users, anchor):
         ))
         return
     board, cards = seeded[OVERLAY]
-    _build_overlay(cmd, board, cards, users, anchor)
+    new = _build_overlay(cmd, board, cards, users, anchor)
     acts = _Activities()
+    _seed_entry_requirement_cases(board, new, users, acts)
     _link_boards(seeded, users, acts)
     _seed_vocabulary(seeded, users, acts)
     _seed_dimension_plans(board, users, acts)
