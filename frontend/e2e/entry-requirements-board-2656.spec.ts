@@ -53,6 +53,8 @@ test.describe('entry requirements on the board (#2656)', () => {
     await expect(panel).toBeVisible()
     await panel.getByRole('button', { name: /Entry requirements/ }).click()
     await panel.getByRole('radio', { name: /Unmet entry requirements/ }).check()
+    // Escape closes the open inline editor first (#2694); a second one closes the panel.
+    await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     const cardEls = page.locator('[data-tour-step="card"]')
