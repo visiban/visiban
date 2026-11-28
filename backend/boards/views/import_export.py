@@ -49,7 +49,7 @@ from ..models import (
     CardActivity, CardBlock, CardChecklist, CardComment, CardDimensionPlan, CardExternalRef, CardGateTransition,
     CardMovement, CardRelation, Column, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, Label, StageTrack,
     SubColumn,
-    Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTrackException,
+    Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
 from .. import broadcast as _broadcast
 from ..column_policy import PolicyError, normalize_policy
@@ -58,6 +58,7 @@ from ..services.date_shift import shift_board_dates
 from ..permissions import SITE_ADMIN
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
+    _available_time_zones,
     BoardExportLogSerializer, BoardSerializer, CSVImportOptionsSerializer,
     CustomFieldDefinitionSerializer, ExternalRefSerializer, ImportDateAnchorSerializer, ImportOptionsSerializer,
     shift_today,
@@ -640,6 +641,12 @@ _IMPORT_SKIP_KEYS = (
     "blocks", "gate_transitions",
     # Additive (#1448): card relations left out with ``cards`` off.
     "relations",
+    # Additive (#2761): swimlane default-team usernames that matched no user the
+    # importer can see (Rule 5), so the person is not on the imported team.
+    "team_members",
+    # Additive (#2761): board settings that name a column or field the file does
+    # not define (commitment column, swimlane rollup field), left unset.
+    "board_settings",
 )
 
 
@@ -870,6 +877,87 @@ def _validate_import_parent_settings(data):
             return None, "'allow_assignee_override' must be true or false."
         out["allow_assignee_override"] = data["allow_assignee_override"]
     return out, None
+
+
+def _default_team_error(value):
+    """A swimlane ``default_team`` (#2761): null, or a list of usernames, at most the API's cap."""
+    from ..serializers import SwimlaneAdminSerializer
+
+    if value is None:
+        return None
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+        return "must be a list of usernames"
+    if len(value) > SwimlaneAdminSerializer.MAX_DEFAULT_TEAM:
+        return f"has more than {SwimlaneAdminSerializer.MAX_DEFAULT_TEAM} entries"
+    return None
+
+
+def _validate_import_board_settings(data):
+    """Return ``(board_kwargs, refs, error_detail)`` for the 1.3 board settings (#2761).
+
+    Same rules as the board PATCH, so a file cannot plant a value the API
+    refuses: the time zone must be a tz database key, the preset a known id,
+    the health fields the serializers' ranges. Absent or null keys leave the
+    column defaults (a file from before #2761). ``refs`` holds the two
+    settings a file carries by *name* (commitment column, rollup field); they
+    are resolved to this board's new ids after the rows exist, and a name the
+    file does not define is dropped and counted rather than failing the
+    import. Health history is not imported: the manual status is attributed to
+    the importer (``health_status_changed_by/at``), never to the file.
+    """
+    from groups.health import HealthStatus
+    from groups.models import HEALTH_NOTE_MAX_LENGTH
+    from groups.serializers import HEALTH_REVIEW_DAYS_MAX
+
+    from ..models import BoardPresetId
+
+    kwargs, refs = {}, {}
+    tz = data.get("time_zone")
+    if tz is not None:
+        if not isinstance(tz, str):
+            return None, None, "'time_zone' must be a string."
+        if tz and tz not in _available_time_zones():
+            return None, None, "'time_zone' must be an IANA time zone name such as America/Los_Angeles, or null for UTC."
+        kwargs["time_zone"] = tz or None
+    preset = data.get("default_preset")
+    if preset is not None:
+        if not isinstance(preset, str) or preset not in BoardPresetId.values:
+            return None, None, "'default_preset' must be one of: " + str(sorted(BoardPresetId.values)) + ", or null."
+        kwargs["default_preset"] = preset
+    status_value = data.get("health_status")
+    if status_value is not None:
+        if not isinstance(status_value, str) or status_value not in HealthStatus.values:
+            return None, None, "'health_status' must be null, \"on_track\", \"at_risk\" or \"off_track\"."
+        kwargs["health_status"] = status_value
+        note = data.get("health_status_note")
+        if note is not None:
+            if not isinstance(note, str) or "\x00" in note:
+                return None, None, "'health_status_note' must be a string without NUL characters."
+            # The POST health-status write flattens whitespace and nulls an empty note.
+            note = " ".join(note.split())
+            if len(note) > HEALTH_NOTE_MAX_LENGTH:
+                return None, None, f"'health_status_note' must be at most {HEALTH_NOTE_MAX_LENGTH} characters."
+            kwargs["health_status_note"] = note or None
+    days = data.get("health_review_days")
+    if days is not None:
+        if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= HEALTH_REVIEW_DAYS_MAX:
+            return None, None, f"'health_review_days' must be a whole number from 1 to {HEALTH_REVIEW_DAYS_MAX}, or null."
+        kwargs["health_review_days"] = days
+    if data.get("health_auto_enabled") is not None:
+        if not isinstance(data["health_auto_enabled"], bool):
+            return None, None, "'health_auto_enabled' must be true or false."
+        kwargs["health_auto_enabled"] = data["health_auto_enabled"]
+    off_track = data.get("health_off_track_cards")
+    if off_track is not None:
+        if isinstance(off_track, bool) or not isinstance(off_track, int) or not 1 <= off_track <= 1000:
+            return None, None, "'health_off_track_cards' must be a whole number from 1 to 1000."
+        kwargs["health_off_track_cards"] = off_track
+    for key in ("commitment_column", "swimlane_rollup_field"):
+        if data.get(key) is not None:
+            if not isinstance(data[key], str):
+                return None, None, f"'{key}' must be a column or field name, or null."
+            refs[key] = data[key]
+    return kwargs, refs, None
 
 
 def _import_entry_requirements(col_data, column_map, field_map, field_set_map):
@@ -1731,6 +1819,8 @@ def _validate_json_import_values(data):
         ("limit_columns", _limit_columns_error),
         # Lane health status (#2243): the manual pin, restored as exported.
         ("health_status", _health_status_error),
+        # Default team (#2761), by username; matched to people the importer can see.
+        ("default_team", _default_team_error),
         # Dimensions marked not applicable for this lane (#1921), by name.
         ("not_applicable_tracks", _name_list_error),
     )
@@ -2917,6 +3007,13 @@ class BoardImportExportMixin:
         parent_settings, _err = _validate_import_parent_settings(data)
         if _err:
             return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        board_settings, board_setting_refs, _err = _validate_import_board_settings(data)
+        if _err:
+            return Response({"detail": _err}, status=status.HTTP_400_BAD_REQUEST)
+        if board_settings.get("health_status") is not None:
+            # A pin is attributed to the importer, not the file; no history row (#2242).
+            board_settings["health_status_changed_at"] = django_timezone.now()
+            board_settings["health_status_changed_by"] = request.user
         # Stage tracks and lane exceptions (#1921) name dimension fields of
         # this file's ``custom_fields``, the way a card's column names a column.
         _dimension_names = {d["name"] for d in card_field_defs if d.get("is_dimension")}
@@ -2960,6 +3057,7 @@ class BoardImportExportMixin:
                 group=group,
                 lane_details_cap=lane_details_cap,
                 **parent_settings,
+                **board_settings,
             )
             BoardMembershipModel.objects.create(
                 board=board, user=request.user, role=BoardMembershipModel.Role.ADMIN
@@ -3025,6 +3123,19 @@ class BoardImportExportMixin:
             ])
             swimlane_map = {sw["name"]: obj for sw, obj in zip(sw_data, sw_objs)}
 
+            # Commitment column (#2761): a file keys columns by name and the
+            # import mints new uids. Names are unique per file (validated), so
+            # the match is exact. The API refuses a done column, so a done or
+            # unknown name is left unset and counted.
+            _commit = board_setting_refs.get("commitment_column")
+            if _commit is not None:
+                _col = column_map.get(_commit)
+                if _col is None or _col.is_done:
+                    skipped["board_settings"] += 1
+                else:
+                    board.commitment_column_uid = _col.uid
+                    Board.objects.filter(pk=board.pk).update(commitment_column_uid=_col.uid)
+
             # Create labels — bulk_create avoids one INSERT per label. With the
             # ``labels`` option off, label_map stays empty, which also drops
             # every card label link and its LABEL_CHANGE activity below (#119).
@@ -3053,6 +3164,17 @@ class BoardImportExportMixin:
                     for i, attrs in enumerate(swimlane_field_defs)
                 ])
             }
+            # Swimlane rollup field (#2761), by name. Only a number field of
+            # this file can be summed (the API's rule); anything else is left
+            # unset and counted.
+            _rollup = board_setting_refs.get("swimlane_rollup_field")
+            if _rollup is not None:
+                _field = card_field_map.get(_rollup)
+                if _field is None or _field.field_type != CustomFieldDefinition.FieldType.NUMBER:
+                    skipped["board_settings"] += 1
+                else:
+                    board.swimlane_rollup_field = _field
+                    Board.objects.filter(pk=board.pk).update(swimlane_rollup_field=_field)
             # Stage tracks and lane exceptions (#1921), by dimension name;
             # every name was checked against these definitions above.
             StageTrack.objects.bulk_create([
@@ -3107,6 +3229,10 @@ class BoardImportExportMixin:
                 for card_data in data.get("cards", [])
                 if card_data.get("assignee")
             }
+            # #2761: swimlane default teams resolve through the same pool.
+            all_usernames |= {
+                name for sw in sw_data for name in (sw.get("default_team") or ())
+            }
             # #445: checklist assignees go through the same resolver (Rule 5):
             # the importer's visible pool only; an unmatched name imports the
             # item unassigned.
@@ -3122,6 +3248,26 @@ class BoardImportExportMixin:
             if options["cards"]:
                 all_usernames |= set(_imported_plan_owner_names(data.get("cards", [])))
             user_map = _resolve_import_users(all_usernames, request.user, group)
+
+            # Default teams (#2761). The new board's member list is only the
+            # importer, so the API's "listed member" rule cannot apply here;
+            # the pool rule (Rule 5) decides instead. A row for someone not
+            # (yet) on the board is inert: every reader of a team filters it
+            # on the board's member list (swimlane_team.listed_team_ids).
+            # Unmatched names are dropped and counted; order is kept.
+            team_rows = []
+            for sw in sw_data:
+                seen = set()
+                for name in sw.get("default_team") or ():
+                    member = user_map.get(name.lower())
+                    if member is None:
+                        skipped["team_members"] += 1
+                    elif member.pk not in seen:
+                        seen.add(member.pk)
+                        team_rows.append(
+                            SwimlaneTeamMember(swimlane=swimlane_map[sw["name"]], user=member)
+                        )
+            SwimlaneTeamMember.objects.bulk_create(team_rows)
 
             # ---------- Phase 1: build Card instances (no DB writes yet) ----------
             # We defer all per-card related objects until after bulk_create returns
@@ -3638,6 +3784,12 @@ class BoardImportExportMixin:
                     CardActivity.objects.bulk_update(
                         [obj for obj, _ in backfill], ["created_at"], batch_size=_IMPORT_BACKFILL_BATCH,
                     )
+
+            if board.health_auto_enabled:
+                # #2761: the flag arrives set, so compute once the cards exist,
+                # as turning it on through the PATCH does (#2245).
+                from ..services.health_compute import compute_board_health
+                compute_board_health(board.pk, broadcast_board=False)
 
             # Re-fetch with annotations so BoardSerializer.get_member_count / card_count /
             # is_starred reads from annotation fast-paths instead of 3 fallback queries.
@@ -4326,6 +4478,15 @@ class BoardImportExportMixin:
                         "parent_name_plural": drf_serializers.CharField(),
                         "cards_can_have_children": drf_serializers.BooleanField(),
                         "allow_assignee_override": drf_serializers.BooleanField(),
+                        "time_zone": drf_serializers.CharField(allow_null=True),
+                        "commitment_column": drf_serializers.CharField(allow_null=True),
+                        "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),
+                        "default_preset": drf_serializers.CharField(allow_null=True),
+                        "health_status": drf_serializers.CharField(allow_null=True),
+                        "health_status_note": drf_serializers.CharField(allow_null=True),
+                        "health_review_days": drf_serializers.IntegerField(allow_null=True),
+                        "health_auto_enabled": drf_serializers.BooleanField(),
+                        "health_off_track_cards": drf_serializers.IntegerField(),
                         "columns": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "swimlanes": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "labels": drf_serializers.ListField(child=drf_serializers.DictField()),
@@ -4550,6 +4711,7 @@ class BoardImportExportMixin:
                     "swimlanes",
                     queryset=Swimlane.objects.prefetch_related(
                         _swimlane_custom_field_prefetch(), "track_exceptions__field_definition",
+                        "team_members__user",
                     ),
                 ),
             )
@@ -4677,6 +4839,25 @@ class BoardImportExportMixin:
                 "cards_can_have_children": board.cards_can_have_children,
                 # #1923. Additive; an older importer ignores it.
                 "allow_assignee_override": board.allow_assignee_override,
+                # #2761. Additive keys; an older file imports with the defaults.
+                # The commitment column and rollup field are carried by name
+                # (a file keys columns and fields by name; import mints ids).
+                "time_zone": board.time_zone,
+                "commitment_column": next(
+                    (col.name for col in columns if col.uid == board.commitment_column_uid), None,
+                ) if board.commitment_column_uid else None,
+                "swimlane_rollup_field": next(
+                    (cf.name for cf in custom_field_definitions if cf.pk == board.swimlane_rollup_field_id),
+                    None,
+                ),
+                "default_preset": board.default_preset,
+                # Manual health pin and settings only: no history, and the
+                # author/time of the pin are not carried.
+                "health_status": board.health_status,
+                "health_status_note": board.health_status_note,
+                "health_review_days": board.health_review_days,
+                "health_auto_enabled": board.health_auto_enabled,
+                "health_off_track_cards": board.health_off_track_cards,
                 "columns": [
                     {
                         "name": col.name,
@@ -4736,6 +4917,11 @@ class BoardImportExportMixin:
                         # Lane health status (#2243), the manual pin; an
                         # additive key, last so existing key order holds.
                         "health_status": sw.health_status,
+                        # Default team (#2761), usernames in team order. The
+                        # public swimlane serializer shows the team to every
+                        # board role, so no role gate; usernames of exported
+                        # assignees are already in the file.
+                        "default_team": [m.user.username for m in sw.team_members.all()],
                         # Dimensions not applicable in this lane (#1921), by name.
                         "not_applicable_tracks": sorted(
                             exc.field_definition.name for exc in sw.track_exceptions.all()

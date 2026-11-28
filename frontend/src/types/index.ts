@@ -2763,6 +2763,10 @@ export interface ImportSkippedCounts {
   gate_transitions?: number;
   /** Card relations left out with `cards` off (#1448); absent from older servers. */
   relations?: number;
+  /** Swimlane default-team usernames that matched no user (#2761); absent from older servers. */
+  team_members?: number;
+  /** Board settings naming a column or field the file lacks, left unset (#2761); absent from older servers. */
+  board_settings?: number;
 }
 
 export interface ImportSummary {

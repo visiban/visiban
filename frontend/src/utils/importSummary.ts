@@ -28,6 +28,10 @@ export function formatImportSkipped(summary: ImportSummary | null | undefined): 
       many: "history entries",
     },
     { n: skipped.relations ?? 0, one: "card relation", many: "card relations" },
+    // #2761: a lane's default-team person who matched no user, and a board
+    // setting (commitment column, rollup field) the file named but did not define.
+    { n: skipped.team_members ?? 0, one: "default team member", many: "default team members" },
+    { n: skipped.board_settings ?? 0, one: "board setting", many: "board settings" },
   ];
   const parts = items.filter(({ n }) => n > 0).map(({ n, one, many }) => `${n} ${n === 1 ? one : many}`);
   // Unmatched assignees (#2198) get their own sentence, ahead of the list: the

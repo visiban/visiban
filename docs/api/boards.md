@@ -1122,6 +1122,22 @@ Since 1.3 (#1101), each column object also carries its [policy](#column-policy-s
 
 Since 1.3 (#2454), the payload also carries the board's `parent_name_singular`, `parent_name_plural` and `cards_can_have_children`. Additive: `schema_version` stays `2`. JSON import restores them on the new board, applying the same rules as a `PATCH` (names are trimmed, at most 24 characters, and refused with `400` if they contain control, zero-width or bidi characters; `cards_can_have_children` must be a boolean). A file without the keys imports with the defaults (empty names, flag off). Parent/child links, planned children (`needed_at_column`, `planned_released_at`), the removed-link record and `default_child_board` are not exported or imported, so an imported board with the flag on starts with no links. See [Export & import](../features/board.md#export-import). CSV import and export carry no board settings and are unchanged.
 
+Since 1.3 (#2761), the payload also carries these board settings, all additive (`schema_version` stays `2`; a file without the keys imports with the defaults):
+
+| Key | Carried as | On import |
+|---|---|---|
+| `time_zone` | IANA name or `null` | Must be a tz database name, as on `PATCH`; `""` or `null` is UTC. Otherwise `400`. |
+| `default_preset` | `"classic"`, `"default"` or `null` | Anything else is `400`. |
+| `commitment_column` | the column's **name** or `null` | Re-keyed to the new column's uid. A name that is not one of the file's columns, or names a done column (the `PATCH` refuses it), is left unset and counted in `import_summary.skipped.board_settings`. |
+| `swimlane_rollup_field` | the custom field's **name** or `null` | Re-keyed to the new field. A name that is not a number field of the file's `custom_fields` is left unset and counted in `skipped.board_settings`. |
+| `health_status`, `health_status_note` | the manual pin and its note | Same rules as `POST health-status/`: the note is whitespace-flattened and at most 280 characters (`400` otherwise), and is dropped when `health_status` is `null`. The pin is attributed to the importing user and time; no health history is imported. |
+| `health_review_days` | `1` to `365` or `null` | Otherwise `400`. |
+| `health_auto_enabled`, `health_off_track_cards` | boolean, `1` to `1000` | Otherwise `400`. With auto health on, the computed status is calculated once the cards exist. |
+
+Each swimlane also carries `default_team`, the usernames of its [default team](../features/board.md#export-import) in team order. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since every reader of a team filters it on the board's member list.
+
+Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
+
 Since 1.3, each swimlane object also carries its [limits](#swimlane-limits-since-13): `wip_limit`, `weight_limit`, `limit_enforcement`, and `limit_columns`, the names of the columns that count (or `null` for the default, every column not marked done). Names, not ids, because the file keys columns by name and an import creates new ids. All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
 
 Since 1.3 (#1102, #1921), the export carries [gated stages](cards.md#gated-stages-and-gate-transitions-13-1102) and dimension fields, all additive (`schema_version` stays `2`; an older file without the keys imports as a plain board):
