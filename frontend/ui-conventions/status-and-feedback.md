@@ -189,6 +189,10 @@ A cue that appears in response to a user filter or setting change (for example "
 - A checkbox whose state is fixed by the system (checked and `disabled`) uses native `disabled`, `accent-primary`, and `disabled:opacity-40 disabled:cursor-not-allowed` on the input only. Never put a whole-label opacity modifier on it; the reason is a visible sibling line referenced by `aria-describedby`.
 - `MoreDisclosure` (in `IntakeColumnCallout.tsx`) is the one collapsed-by-default More/Less disclosure for column-settings notes. Reuse it; keep `hidden` on the wrapper div.
 
-## Live regions (#1924)
+## Live regions (#1924, #2696)
 
 - A transient message placed in a persistent `role=status` region clears itself after about 3 seconds or on the next change to that region, so later updates do not re-announce it.
+- **One announcement per action.** A user action announces through exactly one live region. When a surface renders its own `role=status` note, any toast raised for the same change passes `announce:false`. Two sibling `role=status` elements never render for the same condition (the Filter panel's empty search renders only "Nothing matches" with Clear search).
+- **Editable and removable chips.** A chip that is both editable and removable makes its edit surface, not only its ×, at least 44px tall under `max-sm` (`FilterChip`: `max-sm:min-h-11`).
+- **`aria-haspopup` on an editable chip** is valid only when the chip opens that popup surface. If it redirects focus to another surface, name the destination in the accessible name or omit `aria-haspopup` (a bar chip opens the Filters panel and omits it).
+- **One active fill.** The same selected or active filter uses one fill token across the bar chip and the panel row (`bg-primary-emphasis/10 text-info-on-tint border-info/40`), or the difference is documented here. The non-color cue is the chip's × and the panel row's `font-semibold` plus ActiveMark.

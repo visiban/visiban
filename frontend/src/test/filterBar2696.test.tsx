@@ -142,6 +142,29 @@ describe('chip edited in place (#2696)', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('bar removal and undo paths are announced by the toast: they never pass announce:false', async () => {
+    const u = userEvent.setup()
+    const undoable = vi.fn()
+    render(<FilterBar board={board(3)} filters={labelFilter(2)} onChange={vi.fn()} onChangeUndoable={undoable} onEditChip={vi.fn()} />)
+    await u.click(screen.getByRole('button', { name: 'Remove Label: Bug 1' }))
+    await u.click(screen.getByRole('button', { name: 'Clear all' }))
+    for (const call of undoable.mock.calls) expect(call).toHaveLength(2)
+    const t = renderHook(() => useFilterUndo({ filters: labelFilter(2), setFilters: vi.fn(), activeFilterId: null, setActiveFilterId: vi.fn(), notify: undoable, dismiss: vi.fn() }))
+    undoable.mockClear()
+    act(() => t.result.current.changeWithUndo(EMPTY_FILTER, 'x'))
+    act(() => { undoable.mock.calls[0][0].action.onAction() })
+    // Neither the bar's toast nor the "Filters restored" outcome silences its announcement.
+    expect(undoable.mock.calls[0][0].announce).toBeUndefined()
+    expect(undoable.mock.calls[1][0]).not.toHaveProperty('announce')
+  })
+
+  it('the bar status never repeats the result count, which the Filters button owns once', () => {
+    render(<FilterBar board={board(3)} filters={labelFilter(2)} onChange={vi.fn()} hiddenCount={4} onEditChip={vi.fn()} />)
+    const status = screen.getAllByRole('status').find((n) => /hidden/.test(n.textContent ?? ''))!
+    expect(status).toHaveTextContent('4 cards hidden')
+    expect(status.textContent).not.toMatch(/ of \d+ cards/)
+  })
+
   it('maps chips to panel rows and field names', () => {
     expect(chipRowId('label:100')).toBe('label')
     expect(chipRowId('cf:50:stale')).toBe('cf:50')
@@ -200,6 +223,8 @@ describe('Filters button count and panel hand-off (#2696)', () => {
     render(<Harness initial={labelFilter(1)} request={{ seq: 1, target: 'editor', rowId: 'label', returnTo: chipBtn }} />)
     const row = await screen.findByRole('button', { name: /^Label/ })
     expect(row).toHaveAttribute('aria-expanded', 'true')
+    // Focus moved into the row editor, not left on the chip.
+    expect(row.closest('li')!.querySelector('[data-fp-editor]')!.contains(document.activeElement)).toBe(true)
     await u.keyboard('{Escape}') // closes the editor
     await u.keyboard('{Escape}') // closes the panel
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

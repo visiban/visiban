@@ -101,7 +101,10 @@ describe('FilterPanel (#2301)', () => {
     expect(rows[0]).toHaveAccessibleName('Card Region Dropdown Any')
     await u.clear(screen.getByRole('textbox', { name: 'Search fields and values to filter' }))
     await u.type(screen.getByRole('textbox', { name: 'Search fields and values to filter' }), 'zzz')
-    expect(screen.getByText('No field matches "zzz".')).toBeInTheDocument()
+    // Typed text always offers the Title row, so no empty-state status renders, and never two of them (#2696).
+    expect(screen.getByRole('button', { name: /Title contains/ })).toBeInTheDocument()
+    expect(screen.queryAllByRole('status').filter((n) => /matches/.test(n.textContent ?? ''))).toHaveLength(0)
+    expect(screen.queryByText(/No field matches/)).toBeNull()
   })
 
   it('tints an active row and shows its value', async () => {

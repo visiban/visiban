@@ -78,7 +78,7 @@ test.describe('lane filters', () => {
     expect(posted!.state_json.laneFilter).toMatchObject({ items: [{ field: AE_FIELD.id, op: 'is', value: 'Priya' }] })
 
     // Dismiss the lane chip: every lane comes back.
-    await filters.getByRole('button', { name: 'Lanes: AE is Priya, remove' }).last().click()
+    await filters.getByRole('button', { name: 'Remove Lanes: AE is Priya' }).last().click()
     await expect(globex).toBeVisible()
 
     // Load the saved filter back: Globex hides again.
@@ -135,7 +135,7 @@ test.describe('lane filters', () => {
     await dialog.getByRole('button', { name: 'Done' }).click()
     await expect(globex).toHaveCount(0)
     await expect(acme).toBeVisible()
-    await expect(filters.getByRole('button', { name: 'Lanes: Owner contains ROSS, remove' }).last()).toBeVisible()
+    await expect(filters.getByRole('button', { name: 'Lanes: Owner contains ROSS. Enter to edit, Delete to remove.' }).last()).toBeVisible()
     await expect(page).toHaveURL(/f_lanes=1\./)
 
     await page.reload()

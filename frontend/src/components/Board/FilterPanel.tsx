@@ -1242,7 +1242,6 @@ export default function FilterPanel({
           )}
         </>
       )}
-      {needle && showNames && visibleRows.length + laneNameHits.length === 0 && <p role="status" className="px-2 py-1 text-sm text-fg-secondary">No field matches "{query}".</p>}
 
       {showValues && result.titleQuery && (
         <>
@@ -1374,7 +1373,7 @@ export default function FilterPanel({
       </Tooltip>
       {/* #2696 — the result count lives here, once, whether the bar is open or hidden. */}
       {activeCount > 0 && resultCount && (
-        <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0 max-sm:hidden">
+        <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0">
           {resultCount.shown} of {resultCount.total} cards
         </span>
       )}

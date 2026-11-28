@@ -53,9 +53,8 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
       role="button"
       tabIndex={0}
       aria-label={name}
-      aria-haspopup={onEdit ? "dialog" : undefined}
       style={{ maxWidth: CHIP_MAX_WIDTH_PX }}
-      className={`inline-flex items-center gap-1 bg-primary-emphasis/20 text-info border border-primary-emphasis/40 rounded-full px-2 py-0.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface ${onEdit ? "cursor-pointer" : ""}`}
+      className={`inline-flex items-center gap-1 bg-primary-emphasis/10 text-info-on-tint border border-info/40 rounded-full px-2 py-0.5 max-sm:min-h-11 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface ${onEdit ? "cursor-pointer" : ""}`}
       onKeyDown={handleKeyDown}
       onClick={onEdit ? (e) => onEdit(e.currentTarget) : undefined}
       data-lane-chip={dataLaneChip ? "" : undefined}
@@ -83,7 +82,7 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
         onKeyDown={(e) => e.stopPropagation()}
         aria-label={removeName}
         tabIndex={-1}
-        className="ml-0.5 text-info hover:opacity-80 transition shrink-0 leading-none focus:outline-none max-sm:min-w-11 max-sm:min-h-11"
+        className="ml-0.5 text-info-on-tint hover:opacity-80 transition shrink-0 leading-none focus:outline-none max-sm:min-w-11 max-sm:min-h-11"
       >
         ×
       </button>
