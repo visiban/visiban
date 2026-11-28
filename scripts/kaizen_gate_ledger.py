@@ -944,7 +944,8 @@ def _blocking_check(mr) -> bool:
     ])
     gs = r["gates"]["security-review"]
     text = "\n".join(render_blocking(r["gates"]))
-    return (gs.runs == 5 and gs.blocking_runs == 2 and gs.blocking_hits == 1 and gs.blocking_rate == 50.0
+    return (gs.runs == 5 and gs.blocking_runs == 2 and gs.blocking_hits == 1
+            and gs.blocking_rate is not None and math.isclose(gs.blocking_rate, 50.0)
             and len(gs.blocking_bad) == 2 and "2 of 5 numeric runs carried it" in text
             and to_jsonable(r)["gates"]["security-review"]["blocking_flagged"] == 2)
 
