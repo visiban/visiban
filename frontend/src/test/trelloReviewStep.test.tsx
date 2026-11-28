@@ -170,3 +170,17 @@ describe('TrelloReviewStep list names (#2722)', () => {
     expect(name).toHaveAttribute('title', 'To Do')
   })
 })
+
+// #2722 — label and member names wrap instead of truncating, so their full text is reachable without hover.
+describe('TrelloReviewStep label and member names (#2722)', () => {
+  it('wraps the label name and the unmatched member name', () => {
+    render(<Harness preview={makePreview()} />)
+    for (const text of ['Acme', 'Grace Hopper']) {
+      const el = screen.getByText(text)
+      expect(el.className).toContain('break-words')
+      expect(el.className).toContain('min-w-0')
+      expect(el.className).not.toContain('truncate')
+    }
+    expect(screen.getByText('Grace Hopper')).toHaveAttribute('title', 'Grace Hopper')
+  })
+})

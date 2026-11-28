@@ -245,7 +245,7 @@ export default function TrelloReviewStep({
                           l.original_color && l.original_color !== l.color ? `Trello color: ${l.original_color}` : l.name
                         }
                       >
-                        <span className="truncate">{l.name}</span>
+                        <span className="min-w-0 break-words">{l.name}</span>
                       </span>
                       {!l.swimlane_eligible && (
                         <p id={reasonId} className="text-xs text-fg-muted mt-0.5">
@@ -322,7 +322,7 @@ export default function TrelloReviewStep({
                   aria-label="Unmatched Trello members"
                 >
                   {members.unmatched.map((m) => (
-                    <li key={m.trello_id} className="px-3 py-1.5 text-sm text-fg-secondary truncate" title={m.full_name}>
+                    <li key={m.trello_id} className="px-3 py-1.5 text-sm text-fg-secondary min-w-0 break-words" title={m.full_name}>
                       {m.full_name}
                     </li>
                   ))}
