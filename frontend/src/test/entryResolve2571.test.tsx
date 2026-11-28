@@ -9,6 +9,7 @@ import { requirementHint, unmetEditors } from '../components/Board/entryResolve'
 import { ToastProvider } from '../contexts/ToastContext'
 import { toastAnnouncement } from '../utils/toastQueue'
 import { heldSummary, moveCardsToColumn } from '../utils/cardActions'
+import { cardEntryDetailLine } from '../utils/entryRequirements'
 import type { OverrideEligibility } from '../utils/forceOverride'
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from '../types'
 
@@ -297,5 +298,14 @@ describe('bulk move held summary (#2571)', () => {
   it('heldSummary names more than one other reason generically', () => {
     const r = heldSummary([], [makeCard()], 3, 'Proposal', new Set(['a', 'b']))
     expect(r.failureMessage).toBe('0 moved, 1 held at Proposal: entry requirements not met. 2 of 3 cards could not be moved — for more than one reason.')
+  })
+})
+
+describe('cardEntryDetailLine (#2571)', () => {
+  it('names the count and the column, or the override', () => {
+    expect(cardEntryDetailLine(0, 'Proposal', false)).toBe('')
+    expect(cardEntryDetailLine(1, 'Proposal', false)).toBe('1 entry requirement for Proposal not met')
+    expect(cardEntryDetailLine(3, 'Proposal', false)).toBe('3 entry requirements for Proposal not met')
+    expect(cardEntryDetailLine(2, 'Proposal', true)).toBe('Moved in anyway · 2 not met')
   })
 })

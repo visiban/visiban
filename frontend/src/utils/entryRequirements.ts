@@ -268,6 +268,17 @@ export function entryFaceText(unmet: number, overridden: boolean, dense: boolean
   return `${unmet} requirement${unmet === 1 ? "" : "s"} unmet`;
 }
 
+/**
+ * The card sheet's line under the column name (#2571): "1 entry requirement
+ * for Proposal not met", or "Moved in anyway · 2 not met" once an override
+ * let it in. Empty when nothing is unmet.
+ */
+export function cardEntryDetailLine(unmet: number, columnName: string, overridden: boolean): string {
+  if (unmet <= 0) return "";
+  if (overridden) return `Moved in anyway · ${unmet} not met`;
+  return `${unmet} entry requirement${unmet === 1 ? "" : "s"} for ${columnName} not met`;
+}
+
 /** The Warn drag sentence: "Column "Proposal" has 2 entry requirements this card doesn't meet. The move will be flagged." */
 export function entryWarnSentence(columnName: string, unmet: number): string {
   if (unmet <= 0) return "";
