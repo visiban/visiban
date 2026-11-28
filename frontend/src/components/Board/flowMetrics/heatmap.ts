@@ -72,8 +72,29 @@ export interface AnalyticsData {
   stale_warning_pct: number;
   /** Additive (#1149); absent from a server that predates it. */
   blocked?: BlockedSummary;
-  /** Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut. */
+  /** Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut, or `swimlanes` was (#2548). */
   sampled?: boolean;
+  /**
+   * Only with `limit` (#2548): the swimlane rows before the cut. `limit` keeps the
+   * lanes with the most stalled cards, then the most high and warning cells, in board order.
+   */
+  swimlanes_total?: number;
+}
+
+/** True when `limit` left some swimlane rows out of `swimlanes` (#2548). */
+export function rowsCapped(data: AnalyticsData): boolean {
+  return data.swimlanes_total !== undefined && data.swimlanes_total > data.swimlanes.length;
+}
+
+/**
+ * The heatmap says when it shows only some swimlanes (#2548), in the capped-list
+ * wording ("Showing N of M <noun>, by <order>.", ui-conventions/status-and-feedback.md),
+ * plus how to reach the others. Null when every row came back.
+ */
+export function swimlanesNote(data: AnalyticsData): string | null {
+  if (!rowsCapped(data)) return null;
+  const n = (value: number) => value.toLocaleString("en-US");
+  return `Showing ${n(data.swimlanes.length)} of ${n(data.swimlanes_total ?? 0)} swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another; Export CSV includes them all.`;
 }
 
 export type ViewMode = "age" | "throughput";

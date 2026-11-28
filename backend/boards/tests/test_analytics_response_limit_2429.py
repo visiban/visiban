@@ -20,7 +20,7 @@ from boards.services import flow_metrics as fm
 from boards.tests.test_flow_metrics import EndpointFixture
 from boards.tests.test_flow_range_narrowing_2425 import AgedBoardMixin
 
-NEW_KEYS = {"sampled", "samples_total", "items_total", "past_p85_count", "sample_count", "stalled_cards_total"}
+NEW_KEYS = {"sampled", "samples_total", "items_total", "past_p85_count", "sample_count", "stalled_cards_total", "swimlanes_total"}
 
 
 def _keys(value):

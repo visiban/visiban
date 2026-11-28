@@ -69,7 +69,8 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
         withAnalyticsBusyRetry(() => getFlowOverview(boardId, filters, ...extra), cancelableWait, controller.signal),
       ]);
       if (controller.signal.aborted) return [overview, { status: "rejected", reason: new AnalyticsRetryCanceled() }];
-      // The heatmap reads only the stalled-card count (stalled_cards_total), so cap the list (#2429).
+      // The heatmap reads only the stalled-card count (stalled_cards_total), so cap the list (#2429), and
+      // it shows at most this many swimlane rows (#2548); Export CSV fetches every row.
       const [analytics] = await Promise.allSettled([
         withAnalyticsBusyRetry(() => getBoardAnalytics(
           boardId, filters.days, undefined, { swimlaneId: filters.swimlaneId, labelId: filters.labelId }, OVERVIEW_LIST_LIMIT,

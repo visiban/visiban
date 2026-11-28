@@ -248,7 +248,8 @@ export const getBoardAnalytics = (
       params: {
         days,
         ...(stalledDays !== undefined && { stalled_days: stalledDays }),
-        // Caps each swimlane's stalled_cards (#2429); stalled_cards_total keeps the count.
+        // Caps the stalled_cards of all swimlanes together (#2429; stalled_cards_total keeps each count)
+        // and the swimlane rows (#2548; swimlanes_total keeps the count).
         ...(limit !== undefined && { limit }),
         ...(filters.swimlaneId != null && { swimlane_id: filters.swimlaneId }),
         ...(filters.labelId != null && { label_id: filters.labelId }),

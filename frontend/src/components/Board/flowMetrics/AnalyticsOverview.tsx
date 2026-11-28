@@ -18,8 +18,9 @@ import { NoHistoryState, NoMatchState, isNarrowed } from "./FlowEmptyStates";
 import FlowDrillDrawer from "./FlowDrillDrawer";
 import FlowSection from "./FlowSection";
 import { resolveZone } from "./flowFormat";
-import { exportCsv, loadViewMode, saveViewMode } from "./heatmap";
-import type { ViewMode } from "./heatmap";
+import { getBoardAnalytics } from "../../../api/boards";
+import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
+import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
 import { useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
 import { analyticsErrorMessage, analyticsErrorRetryable } from "../../../api/analyticsErrors";
@@ -165,6 +166,25 @@ export default function AnalyticsOverview({
   useEffect(() => { setIsolated(null); }, [groupSignature]);
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
   const exportable = analytics?.swimlanes ? analytics : null;
+  const [exportFailed, setExportFailed] = useState(false);
+  // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
+  // swimlane, so a capped response is fetched again without `limit`, for the
+  // filters the rows on screen were fetched for.
+  const exportHeatmap = async (data: AnalyticsData) => {
+    setExportFailed(false);
+    if (!rowsCapped(data)) {
+      exportCsv(data, mode);
+      return;
+    }
+    try {
+      const full = await getBoardAnalytics(
+        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
+      ) as AnalyticsData;
+      exportCsv(full, mode);
+    } catch {
+      setExportFailed(true);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4 min-w-0" data-testid="flow-metrics">
@@ -177,13 +197,16 @@ export default function AnalyticsOverview({
         onBreakdownChange={setBreakdown}
         breakdownFields={fields}
         actions={canExport && exportable ? (
+          <>
+          {exportFailed && <span role="alert" className="text-sm text-danger" data-testid="export-csv-failed">Export failed. Try again.</span>}
           <button
             type="button"
-            onClick={() => exportCsv(exportable, mode)}
+            onClick={() => { void exportHeatmap(exportable); }}
             className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Export CSV
           </button>
+          </>
         ) : undefined}
       />
       {legendGroups && legendGrouping && !empty && (

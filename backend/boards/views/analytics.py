@@ -163,7 +163,7 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     required=False,
                     help_text=(
                         "Only with `limit` (#2429): this swimlane's stalled cards before the cut. `limit` "
-                        "applies to the stalled cards of all swimlanes together and keeps the board's "
+                        "applies to the stalled cards of all swimlanes shown together and keeps the "
                         "longest-unmoved ones, each list in its usual order."
                     ),
                 ),
@@ -173,7 +173,19 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
         "staleness_threshold_days": serializers.IntegerField(),
         "stale_warning_pct": serializers.IntegerField(),
         "sampled": serializers.BooleanField(
-            required=False, help_text="Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut to it.",
+            required=False,
+            help_text=(
+                "Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut to it, "
+                "or `swimlanes` was (#2548)."
+            ),
+        ),
+        "swimlanes_total": serializers.IntegerField(
+            required=False,
+            help_text=(
+                "Only with `limit` (#2548): the swimlane rows before the cut. `limit` also caps "
+                "`swimlanes`, keeping the lanes with the most stalled cards, then the most `high` "
+                "and `warning` cells, then the most cells with data, in board order."
+            ),
         ),
         "blocked": inline_serializer(
             name="BoardAnalyticsBlocked",
@@ -570,6 +582,36 @@ class _HeatmapCard(NamedTuple):
     stalled: dict | None
 
 
+def _cut_swimlane_rows(rows, limit):
+    """At most ``limit`` heatmap rows, the ones most worth reading, in board order (#2548).
+
+    WHY: a heatmap row is about 1.1 KB of per-column maps whatever the lane holds,
+    so on a 1,000-swimlane board the rows alone are about 1.1 MB, and a per-card
+    cap cannot shrink them. A table of hundreds of rows is not read row by row;
+    it is scanned for the red. So the cut keeps the lanes with the most stalled
+    cards, then the most over-threshold cells, then the most warning cells, then
+    the most cells with any data (both Current and In period count, since the
+    mode is the reader's), and an empty lane last. Ties keep board order, so the
+    cut is deterministic, and the kept rows stay in board order. Every number
+    outside ``swimlanes`` (``board_medians``, ``blocked``) was computed from every
+    lane before this runs.
+    """
+    def rank(item):
+        index, sw = item
+        levels = [*sw["age_heat_level"].values(), *sw["throughput_heat_level"].values()]
+        cells = [*sw["age_avg_days_per_column"].values(), *sw["throughput_avg_days_per_column"].values()]
+        return (
+            -len(sw["stalled_cards"]),
+            -levels.count("high"),
+            -levels.count("warning"),
+            -sum(v is not None for v in cells),
+            index,
+        )
+
+    kept = sorted(sorted(enumerate(rows), key=rank)[:limit])
+    return [sw for _, sw in kept]
+
+
 def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_cutoff, col_id_to_name, done_col_ids):
     """The heatmap's frozen per-card figures from the card's whole history (#2451).
 
@@ -794,7 +836,8 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "returns every entry, as before. Scatter samples are downsampled (the `limit / 4` largest "
         "values, at least one, always kept), other lists truncated in their documented order. Every count and percentile is still "
         "computed from the whole set. With `limit`, the response adds `sampled` and the full sizes "
-        "(`samples_total`, `items_total`, `stalled_cards_total`)."
+        "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
+        "it also caps the heatmap's swimlane rows, #2548)."
     ),
 )
 
@@ -1834,21 +1877,6 @@ class BoardAnalyticsMixin:
                         levels[col.name] = "ok"
                 return levels
 
-            limit = filters.get("limit")
-            sampled = False
-            if limit is not None:
-                # One cut across the board, not per swimlane (#2429): a 1,000-lane
-                # board with a few stalled cards each is thousands of cards, and the
-                # heatmap reads only each lane's count. The cut keeps the board's
-                # longest-unmoved cards, each lane's list in its usual order.
-                ranked = sorted(
-                    ((-card["days_since_move_exact"], card["id"]) for sw in swimlane_results for card in sw["stalled_cards"]),
-                )
-                keep = {card_id for _, card_id in ranked[:limit]}
-                sampled = len(ranked) > limit
-                for sw in swimlane_results:
-                    sw["stalled_cards_total"] = len(sw["stalled_cards"])
-                    sw["stalled_cards"] = [card for card in sw["stalled_cards"] if card["id"] in keep]
             for sw in swimlane_results:
                 raw_avg, raw_age, raw_throughput = raw_means[sw["id"]]
                 sw["is_outlier"] = _flags(raw_avg)
@@ -1858,6 +1886,29 @@ class BoardAnalyticsMixin:
                 sw["throughput_is_warning"] = _warnings(raw_throughput)
                 sw["age_heat_level"] = _heat_levels(raw_age)
                 sw["throughput_heat_level"] = _heat_levels(raw_throughput)
+
+            limit = filters.get("limit")
+            sampled = False
+            swimlanes_total = len(swimlane_results)
+            if limit is not None and swimlanes_total > limit:
+                # The rows first (#2548), so the stalled-card cut below spends its
+                # budget on the lanes that are shown. Every row is complete before
+                # the cut, so a kept row reads exactly as it does uncapped.
+                swimlane_results = _cut_swimlane_rows(swimlane_results, limit)
+                sampled = True
+            if limit is not None:
+                # One cut across the board, not per swimlane (#2429): a 1,000-lane
+                # board with a few stalled cards each is thousands of cards, and the
+                # heatmap reads only each lane's count. The cut keeps the board's
+                # longest-unmoved cards, each lane's list in its usual order.
+                ranked = sorted(
+                    ((-card["days_since_move_exact"], card["id"]) for sw in swimlane_results for card in sw["stalled_cards"]),
+                )
+                keep = {card_id for _, card_id in ranked[:limit]}
+                sampled = sampled or len(ranked) > limit
+                for sw in swimlane_results:
+                    sw["stalled_cards_total"] = len(sw["stalled_cards"])
+                    sw["stalled_cards"] = [card for card in sw["stalled_cards"] if card["id"] in keep]
 
             return Response({
                 "days": days,
@@ -1870,7 +1921,7 @@ class BoardAnalyticsMixin:
                 "stale_warning_pct": board.stale_warning_pct,
                 # Additive (#1149): blocked time per column and top reasons.
                 "blocked": blocked,
-                **({"sampled": sampled} if limit is not None else {}),
+                **({"sampled": sampled, "swimlanes_total": swimlanes_total} if limit is not None else {}),
             })
 
     @extend_schema(

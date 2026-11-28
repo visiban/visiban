@@ -1,5 +1,6 @@
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
+import { swimlanesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -96,6 +97,8 @@ export default function DwellTable({ data, mode, days }: { data: AnalyticsData; 
       : `No stay in ${col} ended in the last ${days} days`;
   };
 
+  const capNote = swimlanesNote(data);
+
   return (
       <div className="flex flex-col gap-4 min-w-0">
         {/* Description line — reserved height so toolbar doesn't jump */}
@@ -105,8 +108,13 @@ export default function DwellTable({ data, mode, days }: { data: AnalyticsData; 
             : <span>Average time cards in each stage have been there so far</span>}
         </p>
 
+        {/* A capped response says so above the rows it cut (#2548). */}
+        {capNote && (
+          <p id="dwell-swimlanes-note" className="text-xs text-fg-muted" data-testid="dwell-swimlanes-note">{capNote}</p>
+        )}
+
         {/* Heatmap — capped vertically so it never consumes the full panel */}
-        <div className="overflow-x-auto overflow-y-auto max-h-[40vh] min-w-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset" role="region" aria-label="Dwell time by swimlane and column" tabIndex={0} data-testid="dwell-scroller">
+        <div className="overflow-x-auto overflow-y-auto max-h-[40vh] min-w-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset" role="region" aria-label="Dwell time by swimlane and column" aria-describedby={capNote ? "dwell-swimlanes-note" : undefined} tabIndex={0} data-testid="dwell-scroller">
           {/* Empty state: no swimlanes yet — show a muted placeholder instead of a blank table */}
           {(!data.swimlanes || data.swimlanes.length === 0) && (
             <div className="flex flex-col items-center justify-center gap-2 py-8">
