@@ -6,6 +6,7 @@ applies the API's validation, resolves names to the new board's ids, and
 drops (and counts) what it cannot resolve.
 """
 
+import datetime
 import json
 
 from django.core.cache import cache
@@ -17,7 +18,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardHealthChange, BoardMembership, Column, CustomFieldDefinition, Swimlane, SwimlaneTeamMember,
+    Board, BoardHealthChange, BoardMembership, Card, Column, CustomFieldDefinition, Swimlane, SwimlaneTeamMember,
 )
 from groups.models import Group, GroupMembership
 
@@ -101,6 +102,27 @@ class BoardSettingsRoundTripTests(_Base):
         self.assertEqual(new.health_status_changed_by, self.user)
         self.assertIsNotNone(new.health_status_changed_at)
         self.assertFalse(BoardHealthChange.objects.filter(board=new).exists())
+
+    def test_auto_health_is_computed_after_import_and_pin_is_untouched(self):
+        # The flag arrives set, so import computes once the cards exist (#2245
+        # parity). Two overdue open cards meet the off-track threshold of 2.
+        Board.objects.filter(pk=self.board.pk).update(
+            health_status="at_risk", health_auto_enabled=True, health_off_track_cards=2,
+        )
+        past = datetime.date.today() - datetime.timedelta(days=30)
+        for i in range(2):
+            Card.objects.create(
+                board=self.board, column=self.todo, swimlane=self.lane, title=f"Late {i}",
+                created_by=self.user, position=i, due_date=past,
+            )
+        new, _ = self._imported(self._export())
+        lane = Swimlane.objects.get(board=new, name="General")
+        self.assertEqual(lane.computed_health_status, "off_track")
+        self.assertIsNotNone(lane.health_computed_at)
+        new.refresh_from_db()
+        self.assertEqual(new.health_status, "at_risk")  # the manual pin is not overwritten
+        self.assertEqual(new.computed_health_status, "off_track")
+        self.assertIsNotNone(new.health_computed_at)
 
     def test_file_cannot_attribute_the_health_pin_to_someone_else(self):
         data = self._export()
@@ -255,6 +277,14 @@ class DefaultTeamTests(_Base):
             role=BoardMembership.Role.VIEWER,
         )
         SwimlaneTeamMember.objects.create(swimlane=self.lane, user=self.stranger)
+        self.assertEqual(self._export()["swimlanes"][0]["default_team"], ["own2761"])
+
+    def test_deactivated_listed_member_is_not_exported(self):
+        # Still a listed team member and board member, but deactivated: the
+        # export's is_active filter is the only guard (the assignable-member
+        # set does not check it).
+        self.mate.is_active = False
+        self.mate.save()
         self.assertEqual(self._export()["swimlanes"][0]["default_team"], ["own2761"])
 
     def test_round_trip_keeps_order(self):

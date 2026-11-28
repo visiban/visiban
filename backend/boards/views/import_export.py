@@ -3252,8 +3252,9 @@ class BoardImportExportMixin:
             # Default teams (#2761). The new board's member list is only the
             # importer, so the API's "listed member" rule cannot apply here;
             # the pool rule (Rule 5) decides instead. A row for someone not
-            # (yet) on the board is inert: every reader of a team filters it
-            # on the board's member list (swimlane_team.listed_team_ids).
+            # (yet) on the board is inert: readers that act on a team filter
+            # it by the board's member list (swimlane_team.listed_team_ids);
+            # the swimlane's default_team field still lists the stored id.
             # Unmatched names are dropped and counted; order is kept.
             team_rows = []
             for sw in sw_data:
