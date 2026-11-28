@@ -1,5 +1,6 @@
 ---
 title: "Installation"
+lastUpdated: false
 ---
 
 ## Hardware requirements
@@ -10,14 +11,14 @@ title: "Installation"
 | Recommended (production) | 4 | 8 GB | 80 GB SSD | 10–50 users; room to grow |
 | Development | 4 | 8 GB | 40 GB free | Docker Desktop on Mac/Windows needs at least 6–8 GB allocated to the VM; Vite dev server spikes on hot reload |
 
-The production stack at idle consumes ~350 MB for PostgreSQL, ~350 MB for daphne workers, and ~160 MB combined for Redis, Nginx, and Docker overhead — leaving no safe margin on a 1 GB host. 4 GB is the minimum that provides headroom for startup, migrations, and WebSocket bursts without risking OOM.
+The production stack at idle consumes ~350 MB for PostgreSQL, ~350 MB for daphne workers, and ~160 MB combined for Valkey, Nginx, and Docker overhead — leaving no safe margin on a 1 GB host. 4 GB is the minimum that provides headroom for startup, migrations, and WebSocket bursts without risking OOM.
 
 **Disk:** Docker image pulls and build cache alone account for ~3–4 GB. The main unbounded variable is file attachments (cards support up to 10 MB each). The figures above assume light-to-moderate attachment use. Teams with heavy attachment activity should plan for additional storage or configure object storage (S3-compatible).
 
 ## Prerequisites
 
 - Docker and Docker Compose **or** Python 3.12+ and Node.js 18+
-- Redis 7+ (included automatically in Docker Compose and Helm; required for WebSocket real-time updates — Docker Compose bundles Redis 7, Kubernetes/Helm bundles Redis 8)
+- Valkey 8 (the Redis-compatible, BSD-licensed fork; included automatically in Docker Compose and Helm; required for WebSocket real-time updates)
 
 ## Docker (recommended)
 
@@ -34,7 +35,7 @@ docker compose up --build
 The `--build` flag tells Docker Compose to build the images before starting containers. It is required the first time you run the stack (no pre-built images exist locally yet) and any time you pull code changes that affect the `Dockerfile` or frontend assets. Omitting it on a fresh clone will fail; omitting it after `git pull` may leave you running stale images.
 :::
 
-Docker Compose starts four services: `db` (Postgres 17), `redis` (Redis 7), `backend` (daphne/ASGI), and `frontend` (Vite dev server).
+Docker Compose starts four services: `db` (Postgres 17), `valkey` (Valkey 8), `backend` (daphne/ASGI), and `frontend` (Vite dev server).
 
 This setup is for **local development only** — the Vite dev server is not suitable for production. See [Production Deployment](#production-deployment) below for a production deployment.
 
@@ -109,6 +110,37 @@ Then restart the backend:
 ```bash
 docker compose restart backend
 ```
+
+### Compose project names
+
+The development and production stacks pin **different** Compose project names, and they must stay different:
+
+| File | Project name |
+|---|---|
+| `docker-compose.yml` | `${COMPOSE_PROJECT_NAME:-visiban-dev}` |
+| `docker-compose.prod.yml` | `visiban` |
+| `docker-compose.oidc.yml` | *(none — it is an overlay, and a second file's `name:` would rename the stack it extends)* |
+
+Both stacks declare a bare `pgdata:` volume and both define `db`, `valkey` and `backend`. If they resolve to the same project they share `<project>_pgdata` — and because Postgres applies `POSTGRES_PASSWORD` only on first init, whichever stack starts second meets the other's password, or the development `SECRET_KEY` lands on production data. Same-named services in one project also recreate each other's containers in place on `up`.
+
+:::caution[Upgrading from a checkout where dev defaulted to `visiban`]
+The development stack previously defaulted to the project name `visiban`, which is what `docker-compose.prod.yml` resolves to on a default clone. It now defaults to `visiban-dev`.
+
+Your **production** stack is unaffected — `visiban` is exactly what it already resolved to, so the new explicit pin is a no-op.
+
+Your **development** containers and volumes are namespaced under the old name, so the first `docker compose up` after this change starts an empty database. The old data is still there under `visiban_pgdata`; either re-seed (the usual choice for a dev database) or copy it across:
+
+```bash
+docker volume ls | grep pgdata          # visiban_pgdata is the old one
+docker compose up -d                     # creates visiban-dev_pgdata
+# then restore a dump, or: docker run --rm -v visiban_pgdata:/from \
+#   -v visiban-dev_pgdata:/to alpine sh -c 'cp -a /from/. /to/'
+```
+
+`docker compose -p visiban up` still reaches the old stack if you need it.
+
+`scripts/wt` exports `COMPOSE_PROJECT_NAME=visiban-dev` for the same reason — an exported variable overrides every `name:` pin, so worktrees share one development stack while staying clear of production.
+:::
 
 ### Running two Visiban stacks side-by-side
 
@@ -185,8 +217,8 @@ A template with comments is at `frontend/.env.local.example`.
 |---|:---:|---|
 | `DJANGO_SECRET_KEY` | Yes | Django secret key — generate with `python -c "import secrets; print(secrets.token_urlsafe(50))"` |
 | `DATABASE_URL` | Yes | PostgreSQL DSN e.g. `postgres://user:pass@host:5432/dbname` |
-| `REDIS_URL` | Yes | Redis DSN for Channels / WebSocket (default: `redis://redis:6379/0` in Docker Compose) |
-| `REDIS_CACHE_URL` | No | Redis DSN for the Django cache — rate limiting, health checks (default: `redis://localhost:6379/1`). In Docker Compose this is set automatically. Use a different database index than `REDIS_URL` to avoid key collisions. |
+| `REDIS_URL` | Yes | Valkey DSN for Channels / WebSocket (default: `redis://valkey:6379/0` in Docker Compose) |
+| `REDIS_CACHE_URL` | No | Valkey DSN for the Django cache — rate limiting, health checks (default: `redis://localhost:6379/1`). In Docker Compose this is set automatically. Use a different database index than `REDIS_URL` to avoid key collisions. |
 | `FRONTEND_URL` | No | Full URL of the React SPA (default: `http://localhost:5173`) — allauth redirects here after OAuth login/logout. **Must be set in production.** |
 | `DEBUG` | No | Set `True` for local dev only |
 | `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`). **Must be set to your actual domain in production** — the default only permits loopback addresses and will cause Django to reject all requests from a real hostname. |
@@ -197,8 +229,8 @@ A template with comments is at `frontend/.env.local.example`.
 | `DJANGO_SUPERUSER_USERNAME` | No | Override bootstrap admin username (default: `admin`) |
 | `DJANGO_SUPERUSER_EMAIL` | No | Override bootstrap admin email (default: `admin@localhost`) |
 | `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default — sends verification email but allows login without it), `none` (no verification required, works without SMTP), or `mandatory` (blocks login until email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1 — use `EMAIL_VERIFICATION` only. |
-| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development, `31536000` — 1 year — in production when `DEBUG=false`). **Warning:** setting this incorrectly locks browsers into HTTPS for the full duration with no easy rollback. Set to a small value (e.g. `300`) when first enabling HTTPS, then increase once you confirm everything works. |
-| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses (or CIDR blocks) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Set this to your management network range if you need non-loopback access. Also documented in [Secret Rotation](https://docs.visiban.com/v1.1/administration/secret-rotation/). |
+| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development, `31536000` — 1 year — in production when `DEBUG=false`). **In the production Docker Compose stack, this value also drives the `Strict-Transport-Security` header `init-prod.sh` renders into nginx** (`TLS_MODE=letsencrypt` defaults to `63072000` — 2 years — when unset, to preserve the header value existing installs already got; `TLS_MODE=selfsigned` sends no header unless you set this explicitly). Nginx is the only thing that actually sends the header in that stack — see [TLS modes](#tls-modes). For the Compose stack specifically, the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`) — `init-prod.sh` fails closed with an error rather than guessing at a malformed value; Django's own parsing elsewhere is more lenient. **Warning:** setting this incorrectly locks browsers into HTTPS for the full duration with no easy rollback. Set to a small value (e.g. `300`) when first enabling HTTPS, then increase once you confirm everything works. |
+| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses (or CIDR blocks) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Set this to your management network range if you need non-loopback access. Also documented in [Secret Rotation](/v1.1/administration/secret-rotation/). |
 | `OIDC_CLIENT_ID` | No | OIDC provider client ID — required when using generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth Setup](/v1.1/getting-started/oauth/). |
 | `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1 — only `OIDC_CLIENT_SECRET` is read. |
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root — allauth appends `.well-known/openid-configuration` to discover endpoints. |
@@ -206,6 +238,10 @@ A template with comments is at `frontend/.env.local.example`.
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](#tls-modes). |
 | `FORCE_INSECURE_COOKIES` | No | Set `true` to disable `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. Automatically set by `init-prod.sh` when `TLS_MODE=none`. Default: `false`. |
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum file size for card attachment uploads in bytes (default: `10485760` — 10 MB). Increase for teams with large attachment needs; decrease to limit storage use. |
+| `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](/v1.1/api/events/) event stays readable, in days (default: `30`). Nothing expires on its own — schedule `manage.py prune_board_events` (see [Scheduled Jobs](/v1.1/administration/scheduled-jobs/)) or the `board_events` table grows without bound. Set this longer than the longest outage a feed consumer is expected to survive. |
+| `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled — see [Scheduled Jobs](/v1.1/administration/scheduled-jobs/). Unscheduled, notifications are kept forever. |
+| `SCHEDULE_NOTIFY_DUE_SOON`, `SCHEDULE_NOTIFY_STALE_CARDS`, `SCHEDULE_PRUNE_BOARD_EVENTS`, `SCHEDULE_PRUNE_NOTIFICATIONS` | No | Daily run time (`HH:MM`, UTC, or `off`) for each job of the opt-in Compose `scheduler` service. Defaults: `07:00`, `08:00`, `off`, `off`. Read only by `manage.py run_scheduler`. See [Scheduled Jobs](/v1.1/administration/scheduled-jobs/). |
+| `VISIBAN_IMPORT_MAX_SIZE` | No | Maximum Trello JSON export size for the [Trello import wizard](/v1.1/features/trello-import/), in bytes (default: `26214400` — 25 MB). Your reverse proxy must accept bodies at least this large; see [Import limits](/v1.1/administration/configuration/#import-limits). |
 
 OAuth variables are documented in [OAuth Setup](/v1.1/getting-started/oauth/).
 
@@ -215,7 +251,7 @@ OAuth variables are documented in [OAuth Setup](/v1.1/getting-started/oauth/).
 
 > **Tested:** The Helm chart has been deployed and verified on a live Kubernetes cluster.
 
-A Helm chart is included for Kubernetes deployments. See [Deployment — Kubernetes / Helm](https://docs.visiban.com/v1.1/architecture/deployment/#kubernetes-helm) for install instructions, configuration values, and upgrade steps.
+A Helm chart is included for Kubernetes deployments. See [Deployment — Kubernetes / Helm](/v1.1/architecture/deployment/#kubernetes--helm) for install instructions, configuration values, and upgrade steps.
 
 ## Production Deployment
 
@@ -232,9 +268,20 @@ The production stack supports three TLS modes, controlled by the `TLS_MODE` envi
 | `none` | Serve over plain HTTP — no TLS | Air-gapped networks or deployments behind an external load balancer that terminates TLS |
 
 :::caution[Security warnings for non-default modes]
-**`selfsigned`** — Browsers will show a certificate warning on every visit. HSTS is disabled by default to prevent browsers from permanently rejecting the self-signed cert. Intended for internal or staging use only.
+**`selfsigned`** — Browsers will show a certificate warning on every visit. HSTS is disabled by default to prevent browsers from permanently rejecting the self-signed cert — set `SECURE_HSTS_SECONDS` explicitly in `.env` if you want it anyway (e.g. a staging host with a long-lived trusted cert). Intended for internal or staging use only.
 
 **`none`** — All traffic including session cookies and API calls is unencrypted. The init script automatically sets `FORCE_INSECURE_COOKIES=true` so Django does not require HTTPS for cookies. **Do not use this for deployments reachable from the public internet.**
+:::
+
+:::note[HSTS is rendered by nginx, once]
+`init-prod.sh` writes the `Strict-Transport-Security` header directly into the active nginx
+config from `SECURE_HSTS_SECONDS` (`nginx/app.conf.template`), and every location that
+proxies to the backend hides Django's own copy of the same header
+(`proxy_hide_header`) so exactly one `Strict-Transport-Security` header ever reaches the
+browser, on every path — the SPA document included. After changing `SECURE_HSTS_SECONDS` in
+`.env`, re-run `./init-prod.sh` to re-render the template, then
+`docker compose -f docker-compose.prod.yml up -d --force-recreate nginx` — a plain `up -d`
+does not notice that the bind-mounted config file changed.
 :::
 
 ### Pre-flight security checklist
@@ -244,7 +291,7 @@ Before starting the production stack, confirm each item below. The backend will 
 | Variable | Requirement |
 |---|---|
 | `DB_PASSWORD` | Must be set to a strong, unique password. Docker Compose **will not start** if this variable is missing — there is no insecure default. |
-| `REDIS_PASSWORD` | Must be set to a strong, unique password. The production Redis service starts with `--requirepass` and the backend URLs are built from this value. Docker Compose **will not start** if this variable is missing. Generate with: `openssl rand -base64 32` |
+| `REDIS_PASSWORD` | Must be set to a strong, unique password. The production Valkey service starts with `--requirepass` and the backend URLs are built from this value. Docker Compose **will not start** if this variable is missing. Generate with: `openssl rand -hex 32` (not base64 — see the warning under Step 1) |
 | `DJANGO_SECRET_KEY` | Must be a long random string. If left as `change-me-in-production` or empty, Django will raise `ImproperlyConfigured` at startup. Generate one with: `python -c "import secrets; print(secrets.token_hex(50))"` |
 | `CORS_ALLOWED_ORIGINS` | Must be set to your production frontend origin (e.g. `https://yourdomain.com`). The default `http://localhost:5173` is only suitable for local development. |
 | `DEBUG` | Must be `false` in production. Running with `DEBUG=true` leaks stack traces to HTTP responses and disables the `DJANGO_SECRET_KEY` guard. |
@@ -297,15 +344,23 @@ Always edit secrets directly in the `.env` file — never pass them as command-l
 To generate and insert a secret in one step without it touching your history:
 
 ```bash
-# Generate DJANGO_SECRET_KEY directly into .env
-sed -i "s|^DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')|" .env
+# Replace KEY's line in .env, or append it if .env has none (DB_PASSWORD is
+# only a comment in .env.example, so a bare `sed` would silently change nothing).
+set_env() { grep -q "^$1=" .env && sed -i "s|^$1=.*|$1=$2|" .env || echo "$1=$2" >> .env; }
 
-# Generate DB_PASSWORD directly into .env
-sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -base64 32)|" .env
-
-# Generate REDIS_PASSWORD directly into .env
-sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(openssl rand -base64 32)|" .env
+set_env DJANGO_SECRET_KEY "$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
+set_env DB_PASSWORD "$(openssl rand -hex 32)"
+set_env REDIS_PASSWORD "$(openssl rand -hex 32)"
 ```
+:::
+
+:::caution[Use hex, not base64, for `DB_PASSWORD` and `REDIS_PASSWORD`]
+`docker-compose.prod.yml` places both passwords inside connection URLs
+(`postgres://visiban:<DB_PASSWORD>@db…`), and Compose cannot escape them. A
+`/`, `?`, `#`, `%`, `[`, `]` or space in either one breaks the URL and the backend
+refuses to start — and `openssl rand -base64` puts a `/` in about half of
+its outputs. `openssl rand -hex 32` is just as strong and URL-safe.
+`init-prod.sh` rejects an unsafe value before starting anything.
 :::
 
 ```bash
@@ -316,15 +371,17 @@ ALLOWED_HOSTS=yourdomain.com            # required
 CORS_ALLOWED_ORIGINS=https://yourdomain.com  # required — must be your public domain, not localhost
 FRONTEND_URL=https://yourdomain.com     # required — allauth redirects here after OAuth login/logout
 SITE_DOMAIN=yourdomain.com             # required — used for OAuth callback URLs
+DEFAULT_FROM_EMAIL=noreply@yourdomain.com  # required on 1.1.x — the backend refuses to start
+                                           # while it is the example.com default (1.2+ only warns)
 
-# Database (Postgres runs inside Docker Compose)
-DATABASE_URL=postgres://visiban:${DB_PASSWORD}@db:5432/visiban
-DB_PASSWORD=<strong password>           # required — used by both Django and Postgres
+# Database (Postgres runs inside Docker Compose). docker-compose.prod.yml builds
+# DATABASE_URL from DB_PASSWORD itself; there is nothing else to set.
+DB_PASSWORD=<strong password>           # required — generate: openssl rand -hex 32
 
-# Redis (runs inside Docker Compose)
-REDIS_PASSWORD=<strong password>        # required — generate: openssl rand -base64 32
+# Valkey (runs inside Docker Compose)
+REDIS_PASSWORD=<strong password>        # required — generate: openssl rand -hex 32
 # REDIS_URL and REDIS_CACHE_URL are built from REDIS_PASSWORD in docker-compose.prod.yml.
-# Only override here if you use an external Redis.
+# Only override here if you use an external Valkey or Redis-compatible instance.
 
 # TLS mode — choose one: letsencrypt (default), selfsigned, none
 TLS_MODE=letsencrypt
@@ -333,8 +390,9 @@ TLS_MODE=letsencrypt
 DOMAIN=yourdomain.com                   # required — must match your DNS A record
 CERTBOT_EMAIL=admin@yourdomain.com     # required — used for cert expiry alerts
 
-# App version — set to the version you are deploying (see CHANGELOG.md)
-APP_VERSION=1.1.0
+# App version — pin to a release tag of the form vX.Y.Z (see CHANGELOG.md);
+# the bare X.Y.Z form is not published on GHCR and the pull will fail.
+APP_VERSION=v1.1.0
 ```
 
 :::tip[Using `TLS_MODE=none` behind an external load balancer]
@@ -421,14 +479,9 @@ See [First Boot](/v1.1/getting-started/first-boot/) for full details.
 
 ### Subsequent deploys
 
-Pull the latest code and rebuild:
-
-```bash
-git pull origin main
-docker compose -f docker-compose.prod.yml up -d --build
-```
-
-This rebuilds images, re-runs the frontend build (output replaces the previous static files in the shared volume), and restarts services with zero manual steps.
+The production stack runs the released images named by `APP_VERSION` in your
+`.env`; it builds nothing locally, and `git pull` does not change your `.env`.
+To move to a new release, see [Updating to a new version](#updating-to-a-new-version).
 
 ### Certificate renewal
 
@@ -459,13 +512,21 @@ docker compose -f docker-compose.prod.yml up -d
 
 ### Updating to a new version
 
+Take a database backup first (see [Backing up and restoring](#backing-up-and-restoring)), then:
+
 ```bash
 cd visiban
-git pull origin main
-docker compose -f docker-compose.prod.yml up -d --build
+git pull origin main                     # updated compose file, nginx templates, scripts
+# Edit .env: set APP_VERSION to the new release tag (vX.Y.Z)
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
 ```
 
-Django migrations run automatically on startup. Check the backend logs after updating:
+Changing `APP_VERSION` is the step that actually upgrades: without it, `pull`
+fetches the version you already run. The `backend-init` service applies the
+new migrations before the new backend starts, and `frontend-build` copies the
+new SPA into place. See the [Upgrade guide](/v1.1/administration/upgrade/) for
+version-specific notes and rollback. Check the backend logs after updating:
 
 ```bash
 docker compose -f docker-compose.prod.yml logs backend | tail -20
@@ -525,10 +586,10 @@ The connection indicator in the toolbar reflects the WebSocket connection to `/w
    ```
    Wait for a line containing `daphne` before reloading the page.
 
-2. **Redis unavailable** — Django Channels requires Redis for the channel layer. If Redis is down, the backend accepts the WebSocket upgrade but immediately closes the connection:
+2. **Valkey unavailable** — Django Channels requires Valkey for the channel layer. If Valkey is down, the backend accepts the WebSocket upgrade but immediately closes the connection:
    ```bash
-   docker compose -f docker-compose.prod.yml logs redis
-   docker compose -f docker-compose.prod.yml exec backend python manage.py shell -c "import django_redis; print('ok')"
+   docker compose -f docker-compose.prod.yml logs valkey
+   docker compose -f docker-compose.prod.yml exec backend python manage.py shell -c "from django.core.cache import cache; cache.set('healthcheck', 'ok'); print(cache.get('healthcheck'))"
    ```
 
 3. **`ALLOWED_HOSTS` missing your domain** — Django rejects WebSocket handshakes from unlisted hosts. Confirm `ALLOWED_HOSTS=yourdomain.com` is set in `.env`.

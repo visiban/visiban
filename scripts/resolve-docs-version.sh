@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# scripts/resolve-docs-version.sh — resolves and normalizes the docs-deploy
-# VERSION for CI's docs-deploy job (see .gitlab-ci.yml, docs-deploy).
+# scripts/resolve-docs-version.sh — resolves and normalizes a release version for
+# the docs build (#1270). docs-site/scripts/release-lookup.mjs calls it with
+# --require-tag on main (see .gitlab-ci.yml, docs-build).
 #
 # Extracted out of the inline CI script so the normalization logic — and the
 # regression it fixes (#1270) — is unit-testable outside a live pipeline run.
@@ -9,13 +10,13 @@
 # .env.example (or --env-file <path>). Whatever is resolved is normalized to
 # carry a leading "v" before being printed.
 #
-# Why normalization is unconditional: mike (the docs versioning tool)
-# compares version identifiers as plain strings, so "1.1.0-rc.1" and
+# Why normalization is unconditional: mike (the docs versioning tool until
+# #2019) compared version identifiers as plain strings, so "1.1.0-rc.1" and
 # "v1.1.0-rc.1" are two distinct, unrelated entries — and mike/verspec's
 # loose-version sort ranks any unprefixed identifier above every prefixed
 # one, regardless of actual semver order. A single manually-typed
-# DOCS_VERSION without the "v" (via the docs-deploy job's documented manual
-# recovery trigger) silently created exactly that duplicate and pinned it to
+# DOCS_VERSION without the "v" (via the old mike deploy job's manual recovery
+# trigger) silently created exactly that duplicate and pinned it to
 # the top of the docs version dropdown for months, undetected, because only
 # one of the three VERSION sources normalized before this fix.
 #
@@ -29,8 +30,8 @@
 # require that the git tag exists on origin (`git ls-remote`, overridable with
 # TAG_LOOKUP_CMD for tests). Otherwise exit 3 with nothing on stdout. Why: the
 # release merge sets APP_VERSION=<tag> before the tag exists, so without this
-# main's docs-deploy published the release's versioned docs ahead of the tag and
-# outside the release-main-pipeline-guard (#1154). The tag pipeline deploys them
+# main's docs job would publish the release's versioned docs ahead of the tag
+# and outside the release-main-pipeline-guard (#1154). The tag pipeline deploys them
 # once the guard passes; main keeps deploying docs edits to an ALREADY-tagged
 # version, so docs fixes between releases still go live.
 #
@@ -39,13 +40,13 @@
 # was pushed, not that the guard passed it: a refused release's tag stays on
 # origin, and a published GitLab Release is no signal either (release.sh creates
 # it before the guard runs). So the next docs push to main would otherwise run
-# `mike deploy <tag> ... latest` for images that were never published. The newest
+# publish that release's docs for images that were never published. The newest
 # pipeline for ref=<tag> is read with GITLAB_API_TOKEN (read_api, the same
 # variable the guard uses; CI_JOB_TOKEN cannot list pipelines) and its
 # non-retried job of that name must be `success`. Fails closed:
 #   exit 5  guard is not `success` (failed, running, pending, canceled, manual,
-#           job or pipeline missing): skip, the tag pipeline's own docs-deploy
-#           publishes once the guard passes
+#           job or pipeline missing): skip, the tag pipeline's own docs-build and
+#           pages publish once the guard passes
 #   exit 4  the lookup itself failed (no token, API error, unparsable reply):
 #           fail the job rather than silently skip
 # Test hooks (TAG_LOOKUP_CMD for the tag, GUARD_STATUS_CMD for the guard) are

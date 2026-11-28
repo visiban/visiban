@@ -15,7 +15,7 @@ import { comparePage, anchorsOf } from './rewrite-facts.mjs'
 import { shimIds } from './anchors.mjs'
 
 const old = readFileSync(new URL('../../docs/index.md', import.meta.url), 'utf8')
-const neu = readFileSync(new URL('../src/content/docs/index.md', import.meta.url), 'utf8')
+const neu = readFileSync(new URL('../drafts/index.md', import.meta.url), 'utf8')
 // scripts/release.sh rewrites the release banner in docs/index.md only, so it
 // is left out of both sides: a release must not read as a lost fact. The titles
 // are the three release.sh writes, in mkdocs and Starlight form.

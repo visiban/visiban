@@ -32,9 +32,9 @@ REQUIRED_FALSE = [
     "backend-docker-push-arm64", "frontend-docker-push-arm64",
     "backend-manifest", "frontend-manifest",
     "backend-image-attest", "frontend-image-attest", "image-attest-backfill",
-    "helm-publish", "github-release", "docs-deploy", "pages",
+    "helm-publish", "github-release", "pages",
     "cleanup-merged-branches", "seed-demo-data", "kaizen-yield-watch", "sonar:scan",
-    # docs-deploy's only need on main; must not be canceled out from under it
+    # pages' guard need on main; must not be canceled out from under it
     "release-main-pipeline-guard",
     # scheduled-only long jobs a merge must not cancel
     "backend-mutation", "backend-mutation-report", "nightly-load-test",
@@ -147,9 +147,9 @@ fail_case() {
 
 pass_case "repository .gitlab-ci.yml keeps every side-effecting job non-interruptible" "$CI"
 
-# docs-deploy loses its override.
-awk 'p && /^  interruptible: false/ {p=0; next} /^docs-deploy:/ {p=1} {print}' "$CI" > "$WORK/no-docs.yml"
-fail_case "dropped override on docs-deploy is caught" "$WORK/no-docs.yml" "docs-deploy: has an external side effect"
+# pages loses its override.
+awk 'p && /^  interruptible: false/ {p=0; next} /^pages:/ {p=1} {print}' "$CI" > "$WORK/no-docs.yml"
+fail_case "dropped override on pages is caught" "$WORK/no-docs.yml" "pages: has an external side effect"
 
 # A template override dropped: the push jobs inherit from .kaniko-push-common.
 awk 'p && /^  interruptible: false/ {p=0; next} /^\.kaniko-push-common:/ {p=1} {print}' "$CI" > "$WORK/no-kaniko.yml"

@@ -69,7 +69,7 @@ For every changed serializer or broadcast call site, **read the current code and
 
 - `Meta.fields` list in the serializer vs. the field table and the example JSON in the doc — every code field must appear in both, and every doc-field must exist in code
 - The argument list of every `broadcast_*_event(...)` call in the touched view vs. the `data` shape column in `docs/api/websockets.md`
-- Every consumer-layer filter (e.g. `BoardConsumer.board_event` stripping `is_moderator` for non-admin recipients) must be reflected as a `!!! note` on the relevant event entry, not silently omitted
+- Every consumer-layer filter (e.g. `BoardConsumer.board_event` stripping `is_moderator` for non-admin recipients) must be reflected as a `!!! note` (rendered as a Starlight aside) on the relevant event entry, not silently omitted
 
 ### 4. Check the enterprise callout
 
@@ -83,7 +83,7 @@ Per `CLAUDE.md` documentation conventions:
 ### 5. Check navigation
 
 If a new doc page is added:
-- Is it listed in `mkdocs.yml` under the correct nav section?
+- Is it listed in `docs-site/sidebar.mjs` under API Reference (`npm run check:sidebar`)?
 - Does it have a meaningful page title (used in the sidebar)?
 
 ### 6. Output
