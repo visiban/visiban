@@ -65,7 +65,7 @@ When the server caps a list and sends `X-Total-Count` / `X-Truncated`, show `<p 
 
 A cap line sits under the select it describes, in the same column, never beside it as another item in the select's row (#2720).
 
-A chooser built from a filtered subset of capped lists must still disclose the cap (tracked by a follow-up issue `#TBD-link-existing-cap`).
+A chooser built from a filtered subset of capped lists must still disclose the cap (tracked by a follow-up issue `#2724`).
 
 ## Truncation inside nested flex chips
 

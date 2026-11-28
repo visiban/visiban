@@ -442,6 +442,13 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
     expect(await screen.findByTestId('unavailable-child-boards-cap')).toHaveTextContent("Showing 1 of 101 boards that can't take children yet, by name.")
   })
 
+  it('shows no cap line under the empty-state list when the total matches the list (#2720)', async () => {
+    setup({ ...BASE, boards: [], unavailable: UNAVAILABLE.slice(2), unavailable_total: UNAVAILABLE.slice(2).length })
+    expect(await screen.findByTestId('unavailable-child-boards')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /Child board/ })).toBeNull()
+    expect(screen.queryByTestId('unavailable-child-boards-cap')).toBeNull()
+  })
+
   it('shows no unavailable cap line when the total matches the list (#2720)', async () => {
     setup({ ...BASE, unavailable: UNAVAILABLE.slice(0, 1), unavailable_total: 1 })
     await screen.findByRole('combobox', { name: /Child board/ })
