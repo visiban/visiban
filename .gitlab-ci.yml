@@ -142,7 +142,7 @@ secret-detection-gate:
 # always-go-through-an-MR workflow.
 #
 # Main-branch commits always get a pipeline (post-merge verification).
-# Tag pipelines run for version tags so docs-deploy can fire on release.
+# Tag pipelines run for version tags so the release publishes (images, chart, docs).
 
 workflow:
   # When a newer commit lands on the same ref, GitLab cancels only the jobs
@@ -3725,13 +3725,10 @@ frontend-claude-md-size:
     - python3 scripts/check-frontend-claude-md.py --self-test
     - python3 scripts/check-frontend-claude-md.py
 
-# Astro docs-site prototype suites (#2614): version slugs, the mkdocs anchor
-# model, and the rewrite fact check's controls. The controls compare the
-# prototype root page with docs/index.md, so a docs/-only MR can break them;
-# nothing ran these suites before and main stayed red unnoticed. `changes:`
-# therefore covers both trees. Offline apart from `npm ci`; no site build.
-# Apart from the release banner, which the controls ignore, an edit that adds a
-# fact to docs/index.md must now be mirrored in the prototype's root page.
+# docs-site unit suites (#2614, #2019): the version-slug guard and _redirects
+# rules, the mkdocs anchor model, the rewrite fact check and the docs/ converter,
+# each with negative controls. No build needed. The build and its checks are
+# docs-build below.
 docs-site-test:
   stage: test
   needs: []
@@ -3750,6 +3747,56 @@ docs-site-test:
     - cd docs-site
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm test
+
+# docs.visiban.com build (#2019). Builds both halves of the site with
+# docs-site/scripts/build-site.mjs: the newest GA snapshot at / and main's docs/
+# at /next/. Then runs the checks mkdocs --strict used to give us and more:
+# every page parses as MDX (a version cut must never be the first place that
+# fails), every page is in the sidebar, every internal link and #anchor in the
+# built site resolves, and every anchor mike published for an archived version
+# still resolves. `pages` publishes the artifact.
+#
+# #1997/#2398: on main, a version whose release tag does not exist yet, or whose
+# tag pipeline's release-main-pipeline-guard is not `success`, is left out of
+# the build (DOCS_RELEASED_ONLY, checked per version with
+# scripts/resolve-docs-version.sh --require-tag, read with GITLAB_API_TOKEN).
+# So the release merge, which commits the new version's snapshot before the
+# tag exists, cannot switch / to the new release from main. The tag pipeline
+# builds everything; its `pages` waits for the guard.
+docs-build:
+  stage: test
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/node:24-alpine
+  variables:
+    # "Last updated" on each page is its docs/ source's last commit; a shallow
+    # clone would date every page at the clone boundary.
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: &docs-build-paths
+        - .gitlab-ci.yml
+        - CHANGELOG.md
+        - docs-site/**/*
+        - docs/**/*
+        - scripts/resolve-docs-version.sh
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: *docs-build-paths
+      variables:
+        DOCS_RELEASED_ONLY: "1"
+  before_script:
+    - apk add --no-cache git bash python3
+  script:
+    - cd docs-site
+    - npm ci --no-audit --no-fund
+    - npm run build
+    - npm run check
+  artifacts:
+    paths:
+      - docs-site/dist/
+    expire_in: 1 week
 
 # ─── Frontend — test ──────────────────────────────────────────────────────────
 
@@ -4221,7 +4268,7 @@ changelog-check:
         '^\.gitlab(-ci\.yml|/)' \
         || true)
       MEANINGFUL=$(echo "$MEANINGFUL" | grep -Ev \
-        '^(docs/|README|CLAUDE\.md|\.gitignore|Makefile|scripts/|mkdocs\.yml)' \
+        '^(docs/|docs-site/|README|CLAUDE\.md|\.gitignore|Makefile|scripts/)' \
         || true)
       MEANINGFUL=$(echo "$MEANINGFUL" | grep -Ev \
         '\.(md|sh)$' \
@@ -4667,6 +4714,24 @@ frontend-license-check:
     - npx --yes license-checker@25.0.1 --excludePrivatePackages --json --out ../npm-licenses.json
     - python3 ../scripts/license-gate.py --npm ../npm-licenses.json
 
+# docs-site's npm dependencies (#2019): the same GPL gate as frontend-license-check.
+# Its lockfile carries LGPL-3.0-or-later entries (sharp's optional libvips
+# binaries); the project's rules allow LGPL, which license-gate.py does not block.
+docs-site-license-check:
+  extends: [.rules-license-check, .npm-cache]
+  stage: security
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/node:24-alpine
+  before_script:
+    - apk add --no-cache python3
+    - cd docs-site
+    - npm ci --prefer-offline --ignore-scripts
+  script:
+    - python3 ../scripts/license-gate.py --self-test
+    # --excludePrivatePackages drops only the site itself, which declares no license.
+    - npx --yes license-checker@25.0.1 --excludePrivatePackages --json --out ../docs-site-npm-licenses.json
+    - python3 ../scripts/license-gate.py --npm ../docs-site-npm-licenses.json
+
 # trivy: filesystem scan of the repository for known-vulnerable declared
 # dependencies, IaC misconfigurations in Dockerfiles, and committed secrets.
 #
@@ -4725,6 +4790,7 @@ trivy-scan:
         - backend/requirements-build.lock
         - frontend/package-lock.json
         - clients/typescript/package-lock.json
+        - docs-site/package-lock.json
         - helm/**/*
         - .gitlab-ci.yml
         - .trivyignore.yaml
@@ -4831,6 +4897,7 @@ dep-scan-osv:
         --lockfile backend/requirements.txt
         --lockfile frontend/package-lock.json
         --lockfile clients/typescript/package-lock.json
+        --lockfile docs-site/package-lock.json
         --format json
         --output-file osv-report.json
         || true
@@ -5270,7 +5337,7 @@ frontend-docker-build-prod:
 #
 # This job resolves the newest `main` pipeline (source push/web) at
 # $CI_COMMIT_SHA and judges it job by job, not by its top-level status (which
-# `docs-deploy` left `manual` keeps unresolved): every job must be `success`
+# a `manual` job left unplayed keeps unresolved): every job must be `success`
 # unless scripts/wait-for-main-pipeline.py exempts it, allow_failure or not, and
 # a fixed set that runs on every main pipeline must be present. It polls while
 # main is still running, then fails closed: no pipeline, an API error or a
@@ -5278,7 +5345,7 @@ frontend-docker-build-prod:
 # `--check-ci-file` fails if one stops doing so. There is no bypass variable.
 #
 # Also runs on main/schedule pipelines, where it exits at once: the docker-push
-# and docs-deploy jobs that need it exist there too, and a strict `needs:` (not
+# and pages jobs that need it exist there too, and a strict `needs:` (not
 # `optional: true`) makes GitLab refuse to create a tag pipeline in which the
 # guard is missing, rather than publishing without it.
 #
@@ -5290,7 +5357,7 @@ frontend-docker-build-prod:
 # docs/maintainers/tokens-and-rotation.md. Diagnosing a refusal:
 # docs/maintainers/known-ci-failures.md.
 release-main-pipeline-guard:
-  interruptible: false  # seconds on main; keeps docs-deploy's only need from being canceled (#2421)
+  interruptible: false  # seconds on main; keeps pages' guard need from being canceled (#2421)
   stage: lint
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
@@ -6429,110 +6496,11 @@ github-release:
         ${PRERELEASE_FLAG}
       rm -f "$NOTES_FILE"
 
-# ─── Docs — versioned with mike ───────────────────────────────────────────────
+# ─── Docs — docs.visiban.com (#2019) ─────────────────────────────────────────
 #
-# mike manages a versioned MkDocs site on the gh-pages branch.
-# Docs are deployed by scripts/release.sh as part of the release process.
-#
-# This CI job exists only as a manual recovery tool — e.g. if a release script
-# run was interrupted after tagging but before mike deployed. To redeploy:
-# CI/CD → Run pipeline on main → set DOCS_VERSION=<version tag> → play job.
-# The docs content used is whatever is on main at the time of the manual trigger.
-#
-# After mike pushes to gh-pages, GitLab triggers a new pipeline on that branch.
-# The "pages" job (which must be named exactly "pages") runs there, copies the
-# branch content to public/, and GitLab Pages serves it at docs.visiban.com.
-#
-# Required CI/CD project variable (Settings → CI/CD → Variables):
-#   DOCS_DEPLOY_TOKEN — a project access token with "write_repository" scope,
-#                       used so mike can push to the gh-pages branch.
-#                       Create at Settings → Access Tokens → role: Developer,
-#                       scope: write_repository. Store as a masked variable.
-#
-# Added: 2026-03-13
-
-docs-deploy:
-  interruptible: false  # publishes the docs site (#2419)
-  retry: 0  # publishes the docs site; not re-run blindly (#2462)
-  stage: deploy
-  image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  # #1154: the tag-pipeline run waits for the guard. On main the guard exits at
-  # once, so the main run is not gated; #1997: instead, main skips any version
-  # whose tag is not on origin yet (`resolve-docs-version.sh --require-tag`). The
-  # release merge sets APP_VERSION=<tag> before the tag exists, so its versioned
-  # docs are now published only by the tag pipeline, after the guard.
-  needs: [release-main-pipeline-guard]
-  variables:
-    DOCS_VERSION: ""
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq git
-    - !reference [.pip-floor, script]
-    - pip install --quiet -r docs/requirements.txt
-    - git config user.email "ci@visiban.com"
-    - git config user.name "Visiban CI"
-    - git remote set-url origin "https://oauth2:${DOCS_DEPLOY_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git"
-    # Restore existing gh-pages history so mike can append to it.
-    # Force-update in case a stale local branch exists from a previous job on the same runner.
-    - git fetch origin gh-pages --depth=1 && (git branch -f gh-pages origin/gh-pages 2>/dev/null || git branch gh-pages origin/gh-pages) || true
-  script:
-    # Self-test runs first, per #1093's gate-selftest-parity rule.
-    - bash scripts/resolve-docs-version.sh --self-test
-    - |
-      # Resolution + v-prefix normalization lives in a standalone script so
-      # it's unit-testable (scripts/tests/resolve-docs-version.test.sh) —
-      # see scripts/resolve-docs-version.sh for why normalization must be
-      # unconditional across all three VERSION sources (#1270).
-      # --require-tag (#1997): a push to main whose APP_VERSION tag does not exist
-      # yet (the release merge) deploys nothing; the tag pipeline publishes it.
-      # #2398: also requires the tag pipeline's release-main-pipeline-guard job to
-      # be `success` (read with GITLAB_API_TOKEN, the guard's own variable), so a
-      # refused release's tag cannot publish its docs from main.
-      rc=0; VERSION=$(scripts/resolve-docs-version.sh --require-tag) || rc=$?
-      if [ "$rc" -eq 3 ]; then
-        echo "INFO: the release tag does not exist yet; its versioned docs are published by the tag pipeline, after release-main-pipeline-guard."
-        exit 0
-      elif [ "$rc" -eq 5 ]; then
-        echo "INFO: the release tag exists but its release-main-pipeline-guard job is not success (refused, still running, or missing); not deploying its docs from main. The tag pipeline's docs-deploy publishes them once the guard passes (#2398)."
-        exit 0
-      elif [ "$rc" -eq 4 ]; then
-        echo "ERROR: could not look up the release tag or its release-main-pipeline-guard status (is GITLAB_API_TOKEN available on main?); failing rather than silently skipping the docs deploy." >&2
-        exit 1
-      elif [ "$rc" -ne 0 ]; then
-        # Manual trigger from main without DOCS_VERSION set and no APP_VERSION found.
-        echo "INFO: no version to deploy. Re-run with DOCS_VERSION=<tag> to publish docs."
-        exit 0
-      fi
-      if echo "$VERSION" | grep -qE '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
-        MINOR=$(echo "$VERSION" | grep -oE '^v?[0-9]+\.[0-9]+')
-        mike deploy --push --update-aliases "$VERSION" "${MINOR}" latest
-        mike set-default --push "${MINOR}"
-      else
-        mike deploy --push --update-aliases "$VERSION" next
-      fi
-  rules:
-    # Auto-deploy on version tags (pushed by scripts/release.sh)
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
-      variables:
-        DOCS_VERSION: $CI_COMMIT_TAG
-    # Auto-deploy on main when docs content or mkdocs config changes
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      changes:
-        - docs/**/*
-        - mkdocs.yml
-      when: on_success
-    # Manual recovery on main — set DOCS_VERSION in pipeline variables
-    #
-    # allow_failure: true is required here even though this is already a
-    # manual job: when `when: manual` is set inside a `rules:` entry (as
-    # opposed to bare at the job level), GitLab defaults allow_failure to
-    # false, not true — so without this, an un-triggered docs-deploy blocks
-    # main's pipeline from ever reporting "success", which shows as
-    # "blocked"/manual (not green) on the pipeline widget and the
-    # shields.io/GitLab pipeline badge. seed-demo-data and nightly-load-test
-    # already set this explicitly for the same reason.
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      when: manual
-      allow_failure: true
+# Built by docs-build (test stage) and published by `pages` below. mike and the
+# gh-pages branch are retired: gh-pages is frozen as an archive and nothing
+# reads or writes it. Runbook: docs/maintainers/docs-site.md.
 
 # ─── Nightly schedule: CVE/OSV, Sonar, deep fuzz, kaizen (#1383) ─────────────
 #
@@ -6566,12 +6534,13 @@ docs-deploy:
 # Deletes remote branches that have been fully merged into main.
 # Runs on a GitLab CI schedule (e.g. weekly) — not on every push.
 #
-# Requires the same DOCS_DEPLOY_TOKEN variable used by docs-deploy
-# (write_repository scope is sufficient to delete branches).
+# Requires DOCS_DEPLOY_TOKEN (write_repository scope is sufficient to delete
+# branches). Despite its name it is now used only here: the docs deploy pushes
+# nothing since #2019. See docs/maintainers/tokens-and-rotation.md.
 #
 # Protected branches (main, gh-pages) are never touched — GitLab enforces
 # this server-side regardless, but the grep exclude below makes the intent
-# explicit. The gh-pages branch is managed by mike and must never be deleted.
+# explicit. The gh-pages branch is mike's frozen archive (#2019) and is not deleted here.
 #
 # To configure the schedule: CI/CD → Schedules → New schedule → set branch
 # to main and cron to "0 3 * * 1" (Mondays at 03:00 UTC).
@@ -7086,19 +7055,23 @@ schedule-config-check:
     - bash scripts/check-pipeline-schedules.sh --self-test
     - bash scripts/check-pipeline-schedules.sh
 
-# Runs on the gh-pages branch after docs-deploy pushes to it.
-# Copies the branch content to public/ for GitLab Pages to serve.
-# The job name must be exactly "pages" for GitLab Pages to pick it up.
+# GitLab Pages: publishes docs-build's dist/ as docs.visiban.com (#2019). The
+# job name must be exactly "pages". Runs on release tags (after the guard, like
+# every publish job) and on main when the docs change, so a docs fix to either
+# the GA snapshot or docs/ is live once it merges.
 pages:
   interruptible: false  # GitLab Pages deploy (#2419)
   retry: 0  # GitLab Pages deploy; not re-run blindly (#2462)
   stage: deploy
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
-  needs: []
+  needs: [docs-build, release-main-pipeline-guard]
   script:
-    - cp -r . public
+    - rm -rf public
+    - cp -r docs-site/dist public
   artifacts:
     paths:
       - public/
   rules:
-    - if: '$CI_COMMIT_BRANCH == "gh-pages"'
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: *docs-build-paths

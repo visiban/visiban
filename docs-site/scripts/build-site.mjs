@@ -13,11 +13,13 @@
 // Why stage: Starlight reads its content from <srcDir>/content/docs/, and the
 // two builds need different trees there. Each target gets .stage/<target>/src/
 // as its srcDir; nothing under src/content/docs/ is the current tree.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { pathToFileURL } from 'node:url'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { convertTree, reprefix, REPO_URL } from './mkdocs-convert.mjs'
-import { workingTree } from './source-tree.mjs'
+import { workingTree, repo } from './source-tree.mjs'
 import { site } from './write-version.mjs'
 import { assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
@@ -51,29 +53,60 @@ function stageNext() {
   return files.size
 }
 
-function stageGA() {
-  assertVersions(versions)
-  const ga = newestGA(versions)
+// #1997/#2398: on main (DOCS_RELEASED_ONLY=1), a version is built only once
+// its release is published: its tag exists and the tag pipeline's
+// release-main-pipeline-guard succeeded. The release merge commits the new
+// version's snapshot before the tag exists, and must not switch / to it.
+// scripts/resolve-docs-version.sh --require-tag owns that check (exit 0
+// published, 3 no tag yet, 5 guard not success, anything else: lookup failed,
+// which fails the build rather than guessing).
+export function releasedVersions(list, run = resolveRelease) {
+  if (process.env.DOCS_RELEASED_ONLY !== '1') return list
+  return list.filter(({ slug, tag }) => {
+    const rc = run(tag)
+    if (rc === 0) return true
+    if (rc === 3 || rc === 5) {
+      console.log(`INFO: ${slug} left out of this build: release ${tag} is not published yet (${rc === 3 ? 'no tag' : 'guard not success'}); its tag pipeline publishes it (#1997)`)
+      return false
+    }
+    throw new Error(`could not tell whether ${tag} is published (resolve-docs-version.sh exit ${rc}); refusing to guess`)
+  })
+}
+function resolveRelease(tag) {
+  const env = join(tmpdir(), `docs-release-${process.pid}.env`)
+  writeFileSync(env, `APP_VERSION=${tag}\n`)
+  const r = spawnSync('bash', [join(repo, 'scripts/resolve-docs-version.sh'), '--require-tag', '--env-file', env], {
+    env: { ...process.env, DOCS_VERSION: '', CI_COMMIT_TAG: '' },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  rmSync(env, { force: true })
+  return r.status
+}
+function stageGA(active) {
+  assertVersions(active)
+  const ga = newestGA(active)
   const out = join(site, '.stage/ga/src')
   rmSync(join(site, '.stage/ga'), { recursive: true, force: true })
   cpSync(join(site, 'src/content.config.ts'), join(out, 'content.config.ts'))
   const docs = join(site, 'src/content/docs')
   const listed = new Set(versions.map((v) => v.slug))
+  const built = new Set(active.map((v) => v.slug))
   for (const name of readdirSync(docs)) {
     if (!listed.has(name)) throw new Error(`src/content/docs/${name} is not a version in docs-versions.mjs; the current tree is docs/, not this directory`)
   }
   // A failed or skipped cut must fail here, loudly: starlight-versions would
   // otherwise "cut" a listed version with no snapshot by copying the staged
   // root, which is the PREVIOUS release.
-  for (const { slug } of versions) {
+  for (const { slug } of active) {
     for (const p of [join(docs, slug), join(site, 'src/content/versions', `${slug}.json`)]) {
       if (!existsSync(p)) throw new Error(`docs version ${slug} is listed in docs-versions.mjs but ${relative(site, p)} is missing: run \`npm run cut -- ${slug} <tag>\` (docs/maintainers/docs-site.md)`)
     }
   }
-  cpSync(join(site, 'src/content/versions'), join(out, 'content/versions'), { recursive: true })
+  for (const { slug } of active) cpSync(join(site, 'src/content/versions', `${slug}.json`), join(out, 'content/versions', `${slug}.json`))
   let n = 0
   for (const file of walk(docs)) {
     const rel = relative(docs, file)
+    if (!built.has(rel.split('/')[0])) continue
     const edit = JSON.stringify(`${REPO_URL}/-/edit/main/docs-site/src/content/docs/${rel}`)
     const raw = readFileSync(file)
     const page = isPage(rel) ? withFrontmatter(raw.toString('utf8'), { editUrl: edit, lastUpdated: 'false' }) : raw
@@ -89,20 +122,27 @@ function stageGA() {
   return n
 }
 
-function build(target) {
-  execFileSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, stdio: 'inherit', env: { ...process.env, DOCS_TARGET: target } })
+function build(target, active) {
+  const only = active.map((v) => v.slug).join(',')
+  execFileSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, stdio: 'inherit', env: { ...process.env, DOCS_TARGET: target, DOCS_VERSIONS: only } })
 }
 
+// Run only when invoked directly, so the tests can import releasedVersions.
+if (import.meta.url !== pathToFileURL(process.argv[1]).href) process.exitCode = process.exitCode ?? 0
+else main()
+
+function main() {
+const active = releasedVersions(versions)
 const args = process.argv.slice(2)
 const stageOnly = args.indexOf('--stage')
 if (stageOnly >= 0) {
   const t = args[stageOnly + 1] ?? 'next'
-  console.log(`staged ${t}: ${t === 'ga' ? stageGA() : stageNext()} files`)
+  console.log(`staged ${t}: ${t === 'ga' ? stageGA(active) : stageNext()} files`)
 } else {
-  console.log(`staged ga: ${stageGA()} files`)
-  build('ga')
+  console.log(`staged ga: ${stageGA(active)} files`)
+  build('ga', active)
   console.log(`staged next: ${stageNext()} files`)
-  build('next')
+  build('next', active)
   const dist = join(site, 'dist')
   rmSync(dist, { recursive: true, force: true })
   cpSync(join(site, 'dist-ga'), dist, { recursive: true })
@@ -110,4 +150,5 @@ if (stageOnly >= 0) {
   // public/ is copied into both builds; the site-wide files belong at the root only.
   for (const f of ['_redirects', 'googled53d7e4b717185a1.html']) rmSync(join(dist, 'next', f), { force: true })
   console.log(`assembled dist/: ${walk(dist).length} files`)
+}
 }

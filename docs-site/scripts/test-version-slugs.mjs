@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
+import { releasedVersions } from './build-site.mjs'
 
 let passed = 0
 const t = (name, fn) => {
@@ -107,6 +108,23 @@ t('every mike version directory redirects to its minor, or to the root for 1.0',
 t('newestGA picks the first GA minor, and refuses a list without one (negative control)', () => {
   assert.equal(newestGA(v('v1.3.0-rc.1', 'v1.2', 'v1.1')).slug, 'v1.2')
   assert.throws(() => newestGA(v('v1.3.0-rc.1')), /no GA minor/)
+})
+
+t('on main, an unpublished release is left out and a failed lookup refuses (#1997, #2398)', () => {
+  const list = [{ slug: 'v1.3', tag: 'v1.3.0' }, { slug: 'v1.2', tag: 'v1.2.0' }, { slug: 'v1.1', tag: 'v1.1.0' }]
+  const prev = process.env.DOCS_RELEASED_ONLY
+  try {
+    delete process.env.DOCS_RELEASED_ONLY
+    assert.equal(releasedVersions(list, () => 3).length, 3) // MR and tag builds: everything
+    process.env.DOCS_RELEASED_ONLY = '1'
+    const rc = { 'v1.3.0': 3, 'v1.2.0': 0, 'v1.1.0': 0 }
+    assert.deepEqual(releasedVersions(list, (tag) => rc[tag]).map((x) => x.slug), ['v1.2', 'v1.1']) // no tag yet
+    assert.deepEqual(releasedVersions(list, (tag) => (tag === 'v1.3.0' ? 5 : 0)).map((x) => x.slug), ['v1.2', 'v1.1']) // guard not success
+    assert.throws(() => releasedVersions(list, () => 4), /refusing to guess/) // negative control: never fail open
+  } finally {
+    if (prev === undefined) delete process.env.DOCS_RELEASED_ONLY
+    else process.env.DOCS_RELEASED_ONLY = prev
+  }
 })
 
 console.log(`${passed} tests passed`)

@@ -30,9 +30,14 @@ import { sidebar as currentSidebar } from './sidebar.mjs'
 // Tested, with negative controls, by `npm run test:versions`.
 assertVersions(versions)
 
+// scripts/build-site.mjs passes the versions it built (DOCS_VERSIONS): on main
+// it leaves out a release whose tag has not been published yet (#1997).
+const only = process.env.DOCS_VERSIONS?.split(',')
+const built = only ? versions.filter(({ slug }) => only.includes(slug)) : versions
+
 const target = process.env.DOCS_TARGET === 'ga' ? 'ga' : 'next'
 const srcDir = process.env.DOCS_SRC_DIR ?? `./.stage/${target}/src`
-const ga = newestGA(versions)
+const ga = newestGA(built)
 // The GA build's root is the newest GA snapshot, so its sidebar is the one
 // recorded when that version was cut.
 const sidebar =
@@ -67,7 +72,7 @@ export default defineConfig({
         target === 'ga'
           ? [
               starlightVersions({
-                versions: versions.map(({ slug, label }) => ({ slug, label })),
+                versions: built.map(({ slug, label }) => ({ slug, label })),
                 current: { label: `${ga.label} (latest)` },
               }),
             ]
