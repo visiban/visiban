@@ -1448,6 +1448,32 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
 
 // ─── Export section ─────────────────────────────────────────────────────────
 
+describe('BoardSettingsModal — sidebar count badges and Export icon (#2713)', () => {
+  it('shows counts as muted badges after the name, folded into the tab name as "Card fields, 7"', () => {
+    const defs = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, uid: `f${i}`, name: `F${i}`, field_type: 'text', choices: [] }))
+    const board = { ...fakeBoard, custom_field_definitions: defs } as unknown as BoardFull
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} />)
+    const tab = screen.getByRole('tab', { name: 'Card fields, 7' })
+    const badge = within(tab).getByTestId('section-count-fields')
+    expect(badge).toHaveTextContent('7')
+    expect(badge).toHaveAttribute('aria-hidden', 'true')
+    expect(badge.className).toContain('text-fg-muted')
+    expect(tab).not.toHaveTextContent('(7)')
+    expect(screen.getByRole('tab', { name: `Members, ${fakeBoard.members.length}` })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Swimlane fields, 0' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Display' })).toBeInTheDocument()
+  })
+
+  it('draws an aria-hidden download icon in the Export button without changing its name', async () => {
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+    await user.click(screen.getByRole('tab', { name: 'Export' }))
+    const btn = screen.getByRole('button', { name: 'Export JSON' })
+    expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(btn.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+  })
+})
+
 describe('BoardSettingsModal — Export section', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -4248,7 +4274,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
   it('is a vertical tablist grouped Board, Fields, Access, Integrations, Data', () => {
     mount({ gitLensEnabled: true })
     expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical')
-    expect(tabNames().map((n) => n.replace(/ \(\d+\)$/, ''))).toEqual([
+    expect(tabNames().map((n) => n.replace(/\d+$/, ""))).toEqual([
       'Display', 'Rules & limits', 'Card fields', 'Field sets', 'Swimlane fields', 'Members', 'Sharing', 'Webhooks', 'Issue lens', 'Export', 'Danger zone',
     ])
     for (const g of ['Board', 'Fields', 'Access', 'Integrations', 'Data']) expect(screen.getByText(g)).toBeInTheDocument()

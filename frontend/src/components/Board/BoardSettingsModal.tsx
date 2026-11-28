@@ -1159,6 +1159,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // Sections are hidden exactly as the old tabs were: Sharing and Webhooks for admins
   // (Webhooks never in demo mode, #863), Issue lens for admins when the instance flag is on,
   // Danger zone for admins who can reach the delete flow.
+  /** Count shown as a muted badge after the sidebar name (#2713); undefined for sections without one. */
+  const sectionCount = (t: Tab): number | undefined =>
+    t === "members" ? members.length
+    : t === "fields" ? (board.custom_field_definitions?.length ?? 0)
+    : t === "swimlane-fields" ? (board.swimlane_custom_field_definitions?.length ?? 0)
+    : undefined;
   const sectionLabel = (t: Tab): string =>
     t === "members" ? `Members (${members.length})`
     : t === "fields" ? `Card fields (${board.custom_field_definitions?.length ?? 0})`
@@ -1318,11 +1324,16 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       tabIndex={tab === t ? 0 : -1}
                       ref={tab === t ? activeTabRef : undefined}
                       onClick={() => selectTab(t)}
-                      className={`text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                      // The badge is aria-hidden, so the count is folded into the name as before: "Card fields, 7".
+                      aria-label={sectionCount(t) !== undefined ? `${SECTION_LABELS[t]}, ${sectionCount(t)}` : undefined}
+                      className={`flex items-center gap-2 text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         tab === t ? "border-primary-emphasis bg-primary-emphasis/15 text-fg" : `border-transparent hover:bg-surface-hover ${t === "danger" ? "text-danger" : "text-fg-tertiary hover:text-fg"}`
                       }`}
                     >
-                      {sectionLabel(t)}
+                      {sectionCount(t) !== undefined ? SECTION_LABELS[t] : sectionLabel(t)}
+                      {sectionCount(t) !== undefined && (
+                        <span aria-hidden="true" data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-muted">{sectionCount(t)}</span>
+                      )}
                     </button>
                   ))}
                 </Fragment>
@@ -2390,8 +2401,13 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 </fieldset>
                 <button
                   onClick={() => { if (exportFormat === "json") { exportBoardJson(board.id); } else { exportBoardCsv(board.id); } onClose(); }}
-                  className="w-full mt-3 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
+                  {/* The download glyph the toolbar's Export button draws (#2713); aria-hidden, so the name stays "Export JSON". */}
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                    <path d="M12 3v12M8 11l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                   Export {exportFormat.toUpperCase()}
                 </button>
                 <p className="text-xs text-fg-muted mt-2">Also on the board toolbar · {formatShortcut({ mod: true, shift: true, key: "E" })}</p>

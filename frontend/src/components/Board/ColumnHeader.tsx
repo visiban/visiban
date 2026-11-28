@@ -338,7 +338,6 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 tabIndex={0}
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
-                onClick={() => setNameShown(true)}
                 className={`flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${nameShown ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate"}`}
                 title={column.name}
               >

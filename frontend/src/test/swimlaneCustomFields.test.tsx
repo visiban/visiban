@@ -1774,6 +1774,14 @@ describe('BoardSettingsSwimlaneFieldsTab tiers (#2439)', () => {
     expect(within(screen.getByRole('radiogroup', { name: 'Show A' })).getByRole('radio', { name: 'Band' })).toHaveAttribute('aria-checked', 'true')
   })
 
+  it('puts the admin-only padlock before the field name in DOM order (#2713)', () => {
+    const defs = [makeDef({ id: 1, name: 'ARR', position: 0, is_admin_only: true })]
+    render(<BoardSettingsSwimlaneFieldsTab board={makeBoard(defs)} isAdmin onFieldsUpdated={vi.fn()} />)
+    const lock = screen.getByLabelText('Admin-only field')
+    const name = screen.getByText('ARR', { selector: 'span.truncate' })
+    expect(lock.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('says how many band fields fit only when this screen shows fewer, and never when unknown (#2663)', () => {
     const defs = [0, 1, 2, 3].map((i) => makeDef({ id: i + 1, name: `F${i}`, position: i, band_visibility: 'band' }))
     const helper = 'Narrower screens show the first fields and move the rest behind “Show N more”.'
