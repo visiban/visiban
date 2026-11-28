@@ -33,6 +33,7 @@ from visiban.request_shape import (
     coerce_int_id,
     optional_text,
     parse_offset,
+    query_text,
     require_json_object,
 )
 
@@ -49,11 +50,11 @@ from ..permissions import (
 from ..serializers import (
     EXPAND_QUERY_PARAMETER,
     BoardSerializer, BoardEventSerializer, BoardFullSerializer,
-    BoardMembershipSerializer, ChildrenViewSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
+    BoardMembershipSerializer, ChildrenViewSerializer, DimensionMatrixSerializer, ParentBoardOptionSerializer, SavedFilterSerializer, SwimlaneSerializer,
     BoardDeleteImpactSerializer, ChildrenSettingBlockersSerializer, DefaultChildBoardOptionsSerializer,
     _swimlane_custom_field_prefetch,
 )
-from ..services import card_links, children_view as _children_view, setting_changes
+from ..services import card_links, children_view as _children_view, dimension_matrix as _dimension_matrix, setting_changes
 from ..services.swimlane_team import team_prefetch
 from ..services.card_links import announce_cards_removal, check_flag_flip
 from ..services.feed import (
@@ -1319,6 +1320,95 @@ class BoardViewSet(
             board, request.user, lane_id=lane_id, cursor=params.get("cursor"),
             include_done=done in ("true", "1"), counts_only=counts_only in ("true", "1"),
         ))
+
+    @extend_schema(
+        operation_id="api_v1_boards_dimension_matrix_retrieve",
+        parameters=[
+            OpenApiParameter(
+                "dims", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of dimension field ids for `rows[].dimensions` and `counts`, in this order. Default: every dimension field in field order.',
+            ),
+            OpenApiParameter(
+                "sort", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='`<field_id>:age` (oldest in state first), `<field_id>:state` (open, not set, done, not applicable), `attention` (most needing attention first) or `sitting` (longest since the last dimension change first). Default: board order. Ties always fall back to board order.',
+            ),
+            OpenApiParameter(
+                "group", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='`none` (default), `column` or `lane`. Rows are ordered by group first and `groups` is filled.',
+            ),
+            OpenApiParameter(
+                "seg", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Repeatable: `<field_id>:<resolution>[,<resolution>]` keeps cards whose cell has one of the resolutions (`open`, `not_set`, `done`, `not_applicable`), the #2653 Resolution filter.',
+            ),
+            OpenApiParameter(
+                "unassigned", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of dimension field ids: keep cards whose dimension is open or not set and has no plan owner.',
+            ),
+            OpenApiParameter(
+                "stale", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description="Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's staleness threshold.",
+            ),
+            OpenApiParameter(
+                "column", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of column ids.',
+            ),
+            OpenApiParameter(
+                "lane", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of lane ids.',
+            ),
+            OpenApiParameter(
+                "assignee", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of user ids; `none` matches unassigned cards.',
+            ),
+            OpenApiParameter(
+                "label", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of label ids (a card with any of them).',
+            ),
+            OpenApiParameter(
+                "priority", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Comma list of priorities.',
+            ),
+            OpenApiParameter(
+                "search", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='Title and description contain this text (case-insensitive).',
+            ),
+            OpenApiParameter(
+                "cursor", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
+                description='`next_cursor` from the previous page, with the same other parameters.',
+            ),
+            OpenApiParameter(
+                "page_size", OpenApiTypes.INT, OpenApiParameter.QUERY, required=False,
+                description='Rows per page, 1 to 200 (default 50).',
+            ),
+        ],
+        responses={
+            200: DimensionMatrixSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "A malformed parameter, or a field id in `dims`, `sort`, `seg`, `unassigned` or `stale` "
+                    "that is not a dimension field of this board (`invalid_query_param`)."
+                ),
+                response=INVALID_QUERY_PARAM_SCHEMA,
+            ),
+            404: OpenApiResponse(description="No such board, or no access."),
+        },
+        description=(
+            "Dimension matrix (#2652, since 1.3): one row per live card, one cell per dimension field, "
+            "sorted, filtered, counted and grouped on the server so page 1 and page 11 agree and the "
+            "header counts cover every matching card. `counts[field_id]` ignores that field's own `seg` "
+            "filter. Minimum role: any role on this board. Not available on share links. Adds no event "
+            "type: `card.updated` carries what a loaded row needs."
+        ),
+    )
+    @action(detail=True, methods=["get"], url_path="dimension-matrix")
+    def dimension_matrix(self, request, pk=None):
+        """The dimension matrix read (#2652)."""
+        board, _role = get_board_for_user(pk, request.user, slim=True)
+        dims = _dimension_matrix.board_dimensions(board)
+        parsed = _dimension_matrix.parse_params(
+            request.query_params, dims=dims, search=query_text(request, "search").strip(),
+        )
+        return Response(_dimension_matrix.matrix_for_viewer(board, parsed))
 
     @extend_schema(
         operation_id="api_v1_boards_events_list",

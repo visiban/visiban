@@ -3051,6 +3051,124 @@ The example lists one of row 40's four not-done children, for brevity.
 - **Cost.** The number of queries does not grow with lanes, parents or
   children.
 
+### `GET /api/v1/boards/{id}/dimension-matrix/`
+
+!!! info "Since 1.3 (#2652)"
+
+The dimension matrix read: one row per live card on the board, one cell per
+[dimension field](../features/custom-fields.md#dimension-fields-13). Sorting, filtering, the
+header counts and the group totals are all computed on the server, over every
+card that matches the filters, so the order on page 1 and page 11 agrees and a
+count never covers only the loaded page.
+
+**Minimum role:** any role on the board, viewer included. Not available on
+share links. Read-only: it adds no event type, since `card.updated` carries
+everything a loaded row needs to be patched.
+
+**Query parameters** (all optional). A parameter that is present must be valid:
+an empty or malformed value is a `400`, never "no filter".
+
+| Name | Meaning |
+|---|---|
+| `dims` | Comma list of dimension field ids: the cells in `rows[].dimensions` and the keys of `counts`, in this order. Default: every dimension field of the board, in field order. |
+| `sort` | `<field_id>:age` (oldest in its state first; a card with no evidence of age last), `<field_id>:state` (open, not set, done, not applicable), `attention` (most dimensions needing attention first) or `sitting` (longest since the card's most recent dimension change first; no evidence of age last). Default: board order. Every sort breaks ties on board order (column, lane, card position, id), so the cursor never skips or repeats a card. |
+| `group` | `none` (default), `column` or `lane`. With a group, rows are ordered by group first and `groups` is filled. |
+| `seg` | Repeatable, one per field: `<field_id>:<resolution>[,<resolution>]`, with resolutions from `open`, `not_set`, `done`, `not_applicable`. Keeps cards whose cell has one of them. This is the [#2653 Resolution filter](../features/custom-fields.md#dimension-filters), so a link means the same in Cards and Matrix. The same field twice is a `400`. |
+| `unassigned` | Comma list of dimension field ids: keep cards whose dimension is open or not set and whose plan has no owner. |
+| `stale` | Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` (a set value ages from its `changed_at`; an unknown `changed_at` or an unset value ages from `column_entered_at`). |
+| `column`, `lane`, `label` | Comma lists of ids. `label` keeps a card with any of the labels. |
+| `assignee` | Comma list of user ids; `none` matches unassigned cards. |
+| `priority` | Comma list of `low`, `medium`, `high`, `urgent`. |
+| `search` | Title or description contains this text (case-insensitive). |
+| `cursor` | The previous page's `next_cursor`, sent with the same other parameters. |
+| `page_size` | Rows per page, `1` to `200` (default `50`). |
+
+Every field id in `dims`, `sort`, `seg`, `unassigned` and `stale` must be a
+dimension field of this board: an unknown id, a non-dimension field or another
+board's field is a `400`, not ignored.
+
+**Response `200 OK`**
+
+```json
+{
+  "dims": [12, 13],
+  "rows": [
+    {
+      "id": 501,
+      "title": "Acme rollout",
+      "column": 3,
+      "swimlane": 7,
+      "assignee": 42,
+      "priority": "high",
+      "due_date": "2026-12-15",
+      "is_blocked": false,
+      "column_entered_at": "2026-11-20T09:00:00Z",
+      "needs_attention": 1,
+      "sitting_days": 8,
+      "child_count": null,
+      "dimensions": {
+        "12": {
+          "value": "Pending",
+          "resolution": "open",
+          "changed_at": "2026-11-20T09:00:00Z",
+          "owner_id": 42,
+          "target_date": "2026-11-25",
+          "needs_attention": true,
+          "lane_rule": false,
+          "blocks_column_id": 4
+        },
+        "13": {
+          "value": "Approved",
+          "resolution": "not_applicable",
+          "changed_at": null,
+          "owner_id": null,
+          "target_date": null,
+          "needs_attention": false,
+          "lane_rule": true,
+          "blocks_column_id": null
+        }
+      }
+    }
+  ],
+  "counts": {
+    "12": {"open": 12, "done": 20, "na": 5, "unset": 3},
+    "13": {"open": 4, "done": 30, "na": 6, "unset": 0}
+  },
+  "groups": [],
+  "total": 40,
+  "next_cursor": "WzMsMyw..."
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `dims` | The field ids the cells and counts cover, in order. |
+| `rows[]` | The page: `id`, `title`, `column`, `swimlane`, `assignee` (a user id or `null`), `priority`, `due_date`, `is_blocked` (a manual block), `column_entered_at` (`null` in a done column or with no recorded visit), `needs_attention` (how many of the board's dimension fields need attention), `sitting_days` (whole days since the most recent dimension change, else since `column_entered_at`; `null` with neither), `child_count` (live children; `null` unless the board's cards can have children), `dimensions` (keyed by field id). |
+| `rows[].dimensions[id]` | `value` (the card's own choice, `null` when unset; kept under a lane exception), `resolution` (`open`, `not_set`, `done` or `not_applicable`), `changed_at` (when the value last changed, #2651; `null` when unknown or unset), `owner_id` and `target_date` (the [dimension plan](cards.md#dimension-plans-since-13), #1922), `needs_attention` (open or not set, and the plan's target date has passed), `lane_rule` (the card's lane marks this dimension not applicable, so `resolution` is `not_applicable`), `blocks_column_id` (when open or not set: the nearest later column whose [entry requirements](cards.md#entry-requirements-since-13-1923) this cell does not meet in the card's lane, else `null`). |
+| `counts[id]` | `open`, `done`, `na`, `unset` over every card that matches the filters, not just the page. It ignores that field's own `seg` filter (so the header can show every segment), but applies every other filter. |
+| `groups[]` | Empty with `group=none`. Otherwise every column (or lane) in board order: `key` (its id), `total` (matching cards in it), `not_ready` (matching cards that do not meet a dimension entry requirement of the next column). Column groups add `next_column_id` (`null` for the last column); lane groups add `not_applicable_field_ids` (the dimensions the lane marks not applicable). |
+| `total` | Cards matching the filters. |
+| `next_cursor` | Opaque: send it back as `cursor` for the next page; `null` on the last page. A cursor from a request with a different `sort` or `group` is a `400` or reads from a different position. |
+
+A swimlane's not-applicable exception wins over the card's value: the cell
+reads `not_applicable` with `lane_rule: true` and counts as `na`. A value whose
+choice has no mapped resolution, or a choice since removed, is `open`.
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"detail": "...", "code": "invalid_query_param"}` | A malformed or empty parameter, an unknown `sort`, `group` or resolution, the same field twice in `seg`, a field id that is not a dimension field of this board, `page_size` outside 1 to 200, a `search` with a NUL character, or a `cursor` this endpoint did not issue |
+| `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
+| `404 Not Found` | `{"detail": "..."}` | No such board, or no access |
+
+**Cost.** A fixed number of queries whatever the page size or card count: the
+board and your role, the dimension fields, columns, lanes, lane exceptions,
+entry requirements, cards, dimension values and plans (plus one child count
+query on a board whose cards can have children). The whole filtered set is
+ordered and counted in memory, so the work grows with the board's live cards
+times its dimension fields.
+
 ## Public share endpoint
 
 ### `GET /api/share/{token}/`
