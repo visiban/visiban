@@ -848,7 +848,8 @@ test.describe('phone admin controls at rest (#2384)', () => {
     const card = page.locator(`[data-card-id="${CARD.id}"]`)
     await expect(card).toBeVisible()
     // The first card sits within the first screen, not pushed below rows of admin buttons.
-    expect((await card.boundingBox())!.y).toBeLessThan(420)
+    // 480 (was 420): #2702's required full-width 44px Lanes row sits above the board.
+    expect((await card.boundingBox())!.y).toBeLessThan(480)
     for (const name of [/^Edit column/, /^Edit swimlane/, /^Move column/, /^Move swimlane/, /^Field order/, /^Focus on /]) {
       await expect(page.getByRole('button', { name })).toHaveCount(0)
     }

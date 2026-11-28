@@ -202,6 +202,7 @@ Column headers and menus, grid cells, overlays, presets, swimlane bands, stages,
 - **Issue board lens (read-only external data)** — Issue Board Lens and other read-only external-data views: read-only cells, links and provenance. → `frontend/ui-conventions/board-grid.md`
 - **Placement limits on the board (#1150)** — Swimlane placement limits: one limit line in the band and the over-limit signal. → `frontend/ui-conventions/board-grid.md`
 - **Gated stages and tracks (#2278, #1102, #1920)** — A stage is a column; gated stages, sub-columns and tracks vocabulary and layout. → `frontend/ui-conventions/board-grid.md`
+- **Dimension matrix (#1924)** — Matrix cells tell four resolutions by shape; count-segment headers, a hideable key, a floating peek and roving grid keys. → `frontend/ui-conventions/board-grid.md`
 
 ### Card face — `frontend/ui-conventions/cards.md`
 
@@ -229,6 +230,7 @@ The card detail sheet, its tabs and key facts, the rich text editor, checklists,
 - **Swapping the open card (#449)** — Open a different card from `CardDetail` only via the `visiban:open-card` event. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet placement (#1914)** — Card detail sheet placement rules, including peek suppression while the sheet is open. → `frontend/ui-conventions/card-detail.md`
 - **Card detail sheet: Dock to edge toggle (#1915)** — A user's Dock to edge pin goes into the pure placement function and ranks below full screen. → `frontend/ui-conventions/card-detail.md`
+- **Dimensions in the card sheet (#2617)** — Dimension block, inline plan form with save on blur, counter from a threshold, capped value history, Readiness key fact tone, lane override note. → `frontend/ui-conventions/card-detail.md`
 - **Card detail tabs and the History type filter (#967)** — Card detail tabs are Details, Comments and History; the History type filter. → `frontend/ui-conventions/card-detail.md`
 - **Destructive action in an editor footer; form error slot; locked attributes (#2194)** — A destructive editor action sits far left in the footer; form error slot; locked attributes. → `frontend/ui-conventions/card-detail.md`
 - **Card detail key-facts row and section counts (#1916)** — The key-facts row is header row 3 of the card detail sheet, outside the scrolling body. → `frontend/ui-conventions/card-detail.md`
@@ -247,7 +249,7 @@ Modals, focus containment, dropdown primitives and the shared toast region.
 
 - **Modals and dialogs** — Read before adding or editing any modal, dialog, drawer or inline confirm: modal spec, focus handoff when a control unmounts itself, confirm dialogs and dialog footers. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Toasts (#2060, #1438)** — One shared toast region (`ToastProvider`); placement, timing, stacking and announcement. → `frontend/ui-conventions/overlays-and-menus.md`
-- **Move-blocked toast (MoveBlockedToast)** — Card move refusals use `MoveBlockedToast`, a persistent assertive `blocked` toast. → `frontend/ui-conventions/overlays-and-menus.md`
+- **Move-blocked toast (MoveBlockedToast)** — Card move refusals use `MoveBlockedToast`, a persistent assertive `blocked` toast. Only it may carry two actions ("Fill in and move" first, #2571). → `frontend/ui-conventions/overlays-and-menus.md`
 - **Post-import notice (ImportSkippedToast)** — The post-import summary is an informational `info` toast, never amber. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Common dropdown primitives** — Use the shared dropdown primitives in `components/Common/`; never re-implement them inline. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Admin offboarding modal** — Destructive admin actions with preconditions use a dedicated modal, not `ConfirmDialog`. → `frontend/ui-conventions/overlays-and-menus.md`
@@ -272,6 +274,7 @@ Badges, status and empty states, banners, callouts, truncation and loading cues.
 - **De-emphasized controls and context-dependent defaults (#1063)** — De-emphasized controls never drop below AA contrast; context-dependent defaults. → `frontend/ui-conventions/status-and-feedback.md`
 - **Inline informational callouts (login demo banner, #1034)** — An informational callout inside a card or form uses `role="note"` and the primary-tint style. → `frontend/ui-conventions/status-and-feedback.md`
 - **Transient state cues (#2251)** — A transient cue renders inside a persistent `role="status"` element with only its text conditional. → `frontend/ui-conventions/status-and-feedback.md`
+- **Live regions (#1924)** — A transient message in a persistent `role=status` region clears itself after about 3 seconds. → `frontend/ui-conventions/status-and-feedback.md`
 
 ### Controls, forms and settings — `frontend/ui-conventions/controls-and-settings.md`
 
@@ -282,7 +285,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Color swatch pickers** — Any row of color swatches uses the shared `ColorSwatchPicker`; never hand-roll swatch buttons. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board settings layout (#2436)** — `BoardSettingsModal` is a left sidebar plus one panel, not a horizontal tab strip. → `frontend/ui-conventions/controls-and-settings.md`
 - **Board Settings tab bar (#1140)** — Board Settings field-list rows: type labels never wrap; tab bar and row layout. → `frontend/ui-conventions/controls-and-settings.md`
-- **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. → `frontend/ui-conventions/controls-and-settings.md`
+- **Entry requirements (#1923)** — Entry-requirement modes show by shape, glyph and color together; unmet is amber, never danger. On the board (#2656), a Block or Hard entry verdict suppresses the policy pill and its confirm. → `frontend/ui-conventions/controls-and-settings.md`
 - **Withheld row actions and refusal reasons (#1785)** — A row action withheld for a policy reason keeps the reason visible on the row. → `frontend/ui-conventions/controls-and-settings.md`
 - **Radio groups** — Never browser-default radios: `sr-only` native inputs in a styled `label`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Subordinate settings blocks (toggle/checkbox-gated)** — Settings gated by a toggle above them are indented and hidden or disabled while it is off. → `frontend/ui-conventions/controls-and-settings.md`

@@ -896,6 +896,8 @@ REST_FRAMEWORK = {
         "board_export": "9999/hour" if DEBUG else "20/hour",
         # Auto health "Recompute now" (#2245): reads every open card of a board.
         "board_health_recompute": "9999/hour" if DEBUG else "30/hour",
+        # Dimension matrix read (#2652): reads every live card of a board per call.
+        "dimension_matrix": "9999/min" if DEBUG else "60/min",
         # Email verification: HMAC keys are not brute-forceable; scope exists for
         # operator-level observability and consistency with the rest of the auth surface.
         "verify_email": "9999/hour" if DEBUG else "20/hour",

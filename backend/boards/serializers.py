@@ -3454,6 +3454,24 @@ def _annotate_column_entered_at(qs):
     """
     if "_column_entered_at" in qs.query.annotations:
         return qs
+    return qs.annotate(
+        _column_entered_at=_db_models.Case(
+            _db_models.When(archived_at__isnull=False, then=_db_models.Value(None)),
+            _db_models.When(column__is_done=True, then=_db_models.Value(None)),
+            default=_open_visit_start(),
+            output_field=_db_models.DateTimeField(),
+        )
+    )
+
+
+def _open_visit_start():
+    """The correlated subquery behind ``_column_entered_at``, without its
+    archived / done-column short-circuit: the ``moved_at`` of the movement
+    that opened the card's visit to its current column, or NULL when no visit
+    is open there. ``_annotate_entry_override`` bounds the override to the same
+    visit (#2656), and needs it for done columns too, so both read this one
+    definition of a visit.
+    """
     from .models import CardMovement as _CM
     types = _CM.MovementType
     earlier = _CM.objects.filter(card=_db_models.OuterRef("card_id")).filter(
@@ -3486,13 +3504,8 @@ def _annotate_column_entered_at(qs):
             )
         )
     )
-    return qs.annotate(
-        _column_entered_at=_db_models.Case(
-            _db_models.When(archived_at__isnull=False, then=_db_models.Value(None)),
-            _db_models.When(column__is_done=True, then=_db_models.Value(None)),
-            default=_db_models.Subquery(visit_events.values("_visit_start")[:1]),
-            output_field=_db_models.DateTimeField(),
-        )
+    return _db_models.Subquery(
+        visit_events.values("_visit_start")[:1], output_field=_db_models.DateTimeField(),
     )
 
 
@@ -3794,6 +3807,62 @@ def _last_moved_at(card):
     return last[0] if last else None
 
 
+def _annotate_entry_override(qs):
+    """Annotate the card's latest entry-requirements override (#2656).
+
+    ``_entry_override_at`` / ``_entry_override_reason`` come from the newest
+    ``CardOverride`` of kind ``entry_requirements`` written during the card's
+    *current visit* to its column, so the card face can say "Overridden · N
+    unmet" without a request. A correlated subquery in the main SELECT, like
+    ``_annotate_last_move`` (#1883): no per-card query, and the
+    ``override_card_created_idx`` (card, -created_at) index serves it. A card
+    moved on to another column has no override there until one is written.
+    Idempotent like its neighbors.
+
+    Why the visit bound: matching on the column alone let a card that was
+    forced into a column, moved out, and moved back in without force show the
+    old visit's "Overridden". The bound is ``_open_visit_start`` (the start of
+    ``column_entered_at``'s visit, without its done-column short-circuit):
+    every override is written after the movement that opened its visit (create,
+    move and restore save the movement first), so ``created_at >=`` the visit
+    start keeps this visit's override and drops an earlier one. No open visit
+    (archived, or a column changed with no movement) means no override.
+    """
+    if "_entry_override_at" in qs.query.annotations:
+        return qs
+    from .models import CardOverride as _CO
+    # ``alias`` keeps the visit start out of the SELECT; the override subquery
+    # inlines it through ``OuterRef``, so it costs no query of its own.
+    qs = qs.alias(_entry_visit_start=_open_visit_start())
+    latest = _CO.objects.filter(
+        card=_db_models.OuterRef("pk"),
+        column=_db_models.OuterRef("column_id"),
+        kind=_CO.Kind.ENTRY_REQUIREMENTS,
+        created_at__gte=_db_models.OuterRef("_entry_visit_start"),
+    ).order_by("-created_at", "-id")
+    return qs.annotate(
+        _entry_override_at=_db_models.Subquery(latest.values("created_at")[:1]),
+        _entry_override_reason=_db_models.Subquery(latest.values("reason")[:1]),
+    )
+
+
+def _entry_override(card):
+    """``(created_at, reason)`` of the card's current-visit entry override, or
+    ``(None, "")`` (#2656). Reads the ``_annotate_entry_override`` annotation;
+    a card from a hand-built queryset runs the same expression for itself, so
+    a missed queryset is slow, never wrong (the ``_column_entered_at`` contract).
+    """
+    if not hasattr(card, "_entry_override_at"):
+        row = (
+            _annotate_entry_override(Card.objects.filter(pk=card.pk))
+            .values_list("_entry_override_at", "_entry_override_reason")
+            .first()
+        ) or (None, None)
+        card._entry_override_at, card._entry_override_reason = row
+    at = card._entry_override_at
+    return at, (card._entry_override_reason or "") if at is not None else ""
+
+
 def _column_entered_at(card):
     """Start of the card's open visit to its column, or ``None`` (#459).
 
@@ -4072,6 +4141,8 @@ def _card_queryset(qs, stale_cutoff=None):
     # The planned clock (#2371) is annotated on every card read, not only with
     # a stale_cutoff, so the per-row fallbacks need no query of their own.
     qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
+    # The entry override (#2656) rides the main SELECT too: 0 extra queries.
+    qs = _annotate_entry_override(qs)
     if stale_cutoff is not None:
         qs = _annotate_is_stale(qs, stale_cutoff)
     return qs
@@ -4498,6 +4569,67 @@ class ChildrenViewSerializer(serializers.Serializer):
     next_cursor = serializers.CharField(allow_null=True)
 
 
+
+class _DimensionMatrixCellSerializer(serializers.Serializer):
+    """Schema only (#2652): one card's cell for one dimension field."""
+
+    value = serializers.CharField(allow_null=True, help_text="The card's own choice; kept under a lane exception.")
+    resolution = serializers.ChoiceField(choices=["open", "not_set", "done", "not_applicable"])
+    changed_at = serializers.DateTimeField(allow_null=True)
+    owner_id = serializers.IntegerField(allow_null=True)
+    target_date = serializers.DateField(allow_null=True)
+    needs_attention = serializers.BooleanField()
+    lane_rule = serializers.BooleanField(help_text="The card's lane marks this dimension not applicable.")
+    blocks_column_id = serializers.IntegerField(allow_null=True)
+
+
+class _DimensionMatrixRowSerializer(serializers.Serializer):
+    """Schema only (#2652): one card row of the dimension matrix."""
+
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    column = serializers.IntegerField()
+    swimlane = serializers.IntegerField()
+    assignee = serializers.IntegerField(allow_null=True)
+    priority = serializers.CharField()
+    due_date = serializers.DateField(allow_null=True)
+    is_blocked = serializers.BooleanField()
+    column_entered_at = serializers.DateTimeField(allow_null=True)
+    needs_attention = serializers.IntegerField()
+    sitting_days = serializers.IntegerField(allow_null=True)
+    child_count = serializers.IntegerField(allow_null=True)
+    dimensions = serializers.DictField(child=_DimensionMatrixCellSerializer(), help_text="Keyed by field id.")
+
+
+class _DimensionMatrixCountsSerializer(serializers.Serializer):
+    open = serializers.IntegerField()
+    done = serializers.IntegerField()
+    na = serializers.IntegerField()
+    unset = serializers.IntegerField()
+
+
+class _DimensionMatrixGroupSerializer(serializers.Serializer):
+    key = serializers.IntegerField(help_text="A column id (`group=column`) or a lane id (`group=lane`).")
+    total = serializers.IntegerField()
+    not_ready = serializers.IntegerField()
+    next_column_id = serializers.IntegerField(allow_null=True, required=False)
+    not_applicable_field_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+
+
+class DimensionMatrixSerializer(serializers.Serializer):
+    """Schema only (#2652): ``GET /boards/{id}/dimension-matrix/``.
+
+    ``boards.services.dimension_matrix`` returns dicts; a test validates a live
+    response against this shape.
+    """
+
+    dims = serializers.ListField(child=serializers.IntegerField())
+    rows = _DimensionMatrixRowSerializer(many=True)
+    counts = serializers.DictField(child=_DimensionMatrixCountsSerializer(), help_text="Keyed by field id.")
+    groups = _DimensionMatrixGroupSerializer(many=True)
+    total = serializers.IntegerField()
+    next_cursor = serializers.CharField(allow_null=True)
+
 class ParentBoardOptionSerializer(serializers.Serializer):
     """Schema only (#1104): a row of ``GET /boards/{id}/parent-boards/``.
 
@@ -4884,6 +5016,18 @@ class CardSerializer(serializers.ModelSerializer):
     )
     is_stale = serializers.SerializerMethodField()
     blocker_count = serializers.SerializerMethodField()
+    entry_override_at = serializers.SerializerMethodField(
+        help_text=(
+            "When the card was last moved past the entry requirements of its current "
+            "column with an override (Block column, `force=true`: an admin, or the card's eligible assignee), or null. Read-only (#2656)."
+        ),
+    )
+    entry_override_reason = serializers.SerializerMethodField(
+        help_text=(
+            "The reason recorded with that override; `\"\"` when `entry_override_at` is null. "
+            "Read-only (#2656)."
+        ),
+    )
     is_blocked = serializers.SerializerMethodField(
         help_text=(
             "True when the card is blocked manually (`blocked_at` is set) or by at "
@@ -4913,6 +5057,10 @@ class CardSerializer(serializers.ModelSerializer):
             # change only through POST .../block/ and .../unblock/, which
             # record the CardBlock row and activity a PATCH would skip.
             "is_blocked", "blocked_at", "blocked_reason",
+            # Entry override (#2656). Additive, read-only: the latest
+            # entry-requirements CardOverride for the card's current column.
+            # Never on PublicCardSerializer (an allow-list).
+            "entry_override_at", "entry_override_reason",
             # Gated stages (#1102). Additive; read-only here — it changes only
             # through the move endpoint, which records each gate crossed.
             "gates_passed",
@@ -5108,6 +5256,12 @@ class CardSerializer(serializers.ModelSerializer):
 
     def get_is_blocked(self, obj) -> bool:
         return _is_blocked(obj)
+
+    def get_entry_override_at(self, obj) -> datetime.datetime | None:
+        return _entry_override(obj)[0]
+
+    def get_entry_override_reason(self, obj) -> str:
+        return _entry_override(obj)[1]
 
     def get_checklist_total(self, obj) -> int:
         return len(_card_checklist_items(obj))
@@ -6741,8 +6895,12 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         "search", "assigneeIds", "labelIds", "priorities", "dueDate", "blockedOnly",
         "customFields", "visibleCustomFieldFilterIds", "laneFilter",
         "subColumnIds", "trackStates", "parentFilter", "plannedFilter",
-        "parentLaneFilter",
+        "parentLaneFilter", "entryFilter",
     }
+    # entryFilter (#2656) is additive and optional: "unmet" or "overridden",
+    # the board's Entry requirements facet, matched client-side. Mirrored in
+    # frontend/src/utils/entryFilter.ts (pinned by filter_state_keys.json).
+    _ENTRY_FILTER_VALUES = {"unmet", "overridden"}
     # plannedFilter (#2550) is additive and optional: "hide" or "only" planned
     # children, matched client-side on the card's own planned state. Mirrored
     # in frontend/src/utils/plannedFilter.ts (pinned by filter_state_keys.json).
@@ -6821,7 +6979,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     state_json = serializers.DictField(
         help_text=(
             "Serialized FilterState: {search, assigneeIds, labelIds, priorities, dueDate, "
-            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter}."
+            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter}."
         ),
     )
 
@@ -6910,6 +7068,10 @@ class SavedFilterSerializer(serializers.ModelSerializer):
             pl = value["plannedFilter"]
             if not (isinstance(pl, str) and pl in self._PLANNED_FILTER_VALUES):
                 raise serializers.ValidationError('state_json.plannedFilter must be "hide" or "only".')
+        if "entryFilter" in value:
+            ef = value["entryFilter"]
+            if not (isinstance(ef, str) and ef in self._ENTRY_FILTER_VALUES):
+                raise serializers.ValidationError('state_json.entryFilter must be "unmet" or "overridden".')
         if "customFields" in value:
             self._validate_custom_fields(value["customFields"])
         if "laneFilter" in value:

@@ -719,11 +719,13 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
         from boards.models import SwimlaneCustomFieldDefinition
 
         before = BoardEvent.objects.count()
-        # #2658: a create materializes an unset board first, one updated event per NULL row.
+        # #2658: a create materializes an unset board first, one updated event per NULL row,
+        # preceded by one bulk_updated event carrying all of them (#2712).
         nulls = SwimlaneCustomFieldDefinition.objects.filter(band_visibility__isnull=True).count()
+        self.assertGreater(nulls, 0)
         r = self.client.post(self.url, {"name": "Tier"}, format="json")
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(BoardEvent.objects.count(), before + nulls + 1)
+        self.assertEqual(BoardEvent.objects.count(), before + 1 + nulls + 1)
         self.assertEqual(
             BoardEvent.objects.latest("id").event, "swimlane_custom_field.created"
         )
@@ -736,6 +738,7 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
             broadcast.EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
             broadcast.EVT_SWIMLANE_CUSTOM_FIELD_DELETED,
             broadcast.EVT_SWIMLANE_CUSTOM_FIELD_REORDERED,
+            broadcast.EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
         ):
             self.assertIn(name, broadcast.BOARD_CHANNEL_EVENTS)
 

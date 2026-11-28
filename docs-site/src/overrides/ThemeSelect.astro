@@ -1,0 +1,10 @@
+---
+// Both builds: the version dropdown next to Starlight's theme select (#2019).
+// starlight-versions skips its own ThemeSelect override when this one is set,
+// and logs a warning saying so; that warning is expected.
+import Default from '@astrojs/starlight/components/ThemeSelect.astro'
+import VersionSelect from '../components/VersionSelect.astro'
+---
+
+<VersionSelect />
+<Default><slot /></Default>

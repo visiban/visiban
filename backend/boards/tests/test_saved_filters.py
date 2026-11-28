@@ -1195,6 +1195,28 @@ class SavedFilterStageFilterStateTests(TestCase):
         fixture = json.loads((Path(__file__).parent / "fixtures" / "filter_state_keys.json").read_text())
         self.assertEqual(sorted(S._PLANNED_FILTER_VALUES), sorted(fixture["plannedFilterValues"]))
 
+    def test_entry_filter_round_trips_and_is_type_checked(self):
+        """#2656 — entryFilter is optional: "unmet" or "overridden"; absent is Any."""
+        import json
+        from pathlib import Path
+
+        from boards.serializers import SavedFilterSerializer as S
+
+        for value in ("unmet", "overridden"):
+            with self.subTest(value):
+                r = self.client.post(
+                    self.url, {"name": f"Entry {value}", "state_json": {**EMPTY_FILTER_STATE, "entryFilter": value}},
+                    format="json",
+                )
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+                self.assertEqual(r.data["state_json"]["entryFilter"], value)
+        for value in ("any", "", "Unmet", True, None, 1, ["unmet"]):
+            with self.subTest(value):
+                r = self._post({**EMPTY_FILTER_STATE, "entryFilter": value})
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        fixture = json.loads((Path(__file__).parent / "fixtures" / "filter_state_keys.json").read_text())
+        self.assertEqual(sorted(S._ENTRY_FILTER_VALUES), sorted(fixture["entryFilterValues"]))
+
     def test_parent_filter_bound_matches_shared_fixture(self):
         import json
         from pathlib import Path

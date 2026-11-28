@@ -20,6 +20,10 @@ interface Props {
   onDismiss: () => void;
   /** The board's field definitions, so an entry bound reads in its field's format (#2718). */
   fields?: UnmetFields;
+  /** "Fill in and move" (#2571): opens EntryResolveDialog. Omitted for a viewer, who gets no action. */
+  onFillIn?: () => void;
+  /** "Fill in and move" saved the values, but another limit still refused the move (#2571). */
+  valuesSaved?: boolean;
 }
 
 /** Coalescing key: a later move replaces a stale refusal in place. */
@@ -30,7 +34,7 @@ export const MOVE_TOAST_KEY = "move";
  * toast for the content, § Toasts for placement and timing). Persists until
  * dismissed or replaced, announced assertively.
  */
-function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibility, onForce: () => void | Promise<unknown>, fields?: UnmetFields): ToastInput {
+function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibility, onForce: () => void | Promise<unknown>, fields?: UnmetFields, onFillIn?: () => void, valuesSaved = false): ToastInput {
   const entryHard = error.code === "entry_requirements_unmet" && error.mode === "hard";
   const hardBlocked = isHardLimit(error.code) || error.code === "permission_denied" || entryHard;
   // maintenance_mode has no override for anyone — a site admin never sees this
@@ -58,19 +62,25 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
   const overrideNote = overridable ? overrideHint(eligibility) : null;
   const title = toastTitle(error);
   const body = toastBody(error, fields);
+  // The one toast that may carry two actions (#2571): "Fill in and move" leads,
+  // for every role that can edit the card, Hard included.
+  const fillLabel = error.code === "entry_requirements_unmet" && onFillIn ? "Fill in and move" : null;
+  const savedLine = valuesSaved ? "Your values were saved." : null;
   return {
     key: MOVE_TOAST_KEY,
     variant: "blocked",
     hardGlyph: hardBlocked,
     title,
     message: body,
-    details: (alsoLine || hint || overrideNote) ? (
+    details: (alsoLine || hint || overrideNote || savedLine) ? (
       <>
+        {savedLine && <p className="mt-1 text-xs text-fg-tertiary">{savedLine}</p>}
         {alsoLine && <p className="mt-1 text-xs text-fg-tertiary">{alsoLine}</p>}
         {hint && <p className="mt-1.5 text-xs text-fg-tertiary">{hint}</p>}
         {overrideNote && <p className="mt-1.5 text-xs text-fg-tertiary">{overrideNote}</p>}
       </>
     ) : undefined,
+    leadAction: fillLabel && onFillIn ? { label: fillLabel, onAction: onFillIn } : undefined,
     action: actionLabel
       ? { label: actionLabel, pendingLabel: "Moving anyway…", onAction: onForce }
       : undefined,
@@ -79,9 +89,11 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
     // the count and leave the list to the visible body (ux-design: the announcement carries no list).
     announceText: [
       error.code === "entry_requirements_unmet" ? `${title}. ${entryRequirementCount(error.unmet.length)} unmet.` : `${title}. ${body}`,
+      savedLine,
       alsoLine,
       hint,
       overrideNote,
+      fillLabel ? `${fillLabel} available.` : null,
       actionLabel ? `${actionLabel} available.` : null,
     ].filter(Boolean).join(" "),
     testId: "move-blocked-toast",
@@ -120,7 +132,7 @@ function focusMovedCard(cardId: number): boolean {
  * there is an error, and it raises, replaces and finally removes the `move`
  * toast.
  */
-export default function MoveBlockedToast({ error, eligibility, cardId, onForce, onDismiss, fields }: Props) {
+export default function MoveBlockedToast({ error, eligibility, cardId, onForce, onDismiss, fields, onFillIn, valuesSaved = false }: Props) {
   const { notify, dismiss } = useToast();
   // Read when a refusal arrives, never a reason to re-raise it: board updates
   // hand down a fresh array, and re-notifying would re-announce the toast.
@@ -130,6 +142,9 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   forceRef.current = onForce;
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
+  const fillRef = useRef(onFillIn);
+  fillRef.current = onFillIn;
+  const canFill = onFillIn !== undefined;
   // The refusal the reason dialog was opened for, so a newer refusal closes it.
   const [reasonFor, setReasonFor] = useState<MoveBlockedError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,11 +190,14 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   useEffect(() => {
     const e = (kind === "other_member" ? { kind, assigneeName } : { kind }) as OverrideEligibility;
     notify({
-      ...moveBlockedToast(error, e, () => (needsReason(kind, error) ? openReason(error) : forceRef.current()), fieldsRef.current),
+      ...moveBlockedToast(
+        error, e, () => (needsReason(kind, error) ? openReason(error) : forceRef.current()), fieldsRef.current,
+        canFill ? () => fillRef.current?.() : undefined, valuesSaved,
+      ),
       announce: !reportedByMovePopover(),
       onDismiss: () => dismissRef.current(),
     });
-  }, [error, kind, assigneeName, notify]);
+  }, [error, kind, assigneeName, notify, canFill, valuesSaved]);
 
   useEffect(() => () => dismiss(MOVE_TOAST_KEY), [dismiss]);
 
@@ -215,6 +233,11 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
       title={column ? `Move to ${column} anyway?` : "Move anyway?"}
       maxWidth="max-w-md"
     >
+      {/* The override step lists every limit the one reason covers (#2571). */}
+      <ul className="mb-3 list-disc pl-5 text-sm text-fg-secondary" data-testid="override-tripped-limits">
+        <li>{toastBody(error, fields)}</li>
+        {("also" in error ? error.also ?? [] : []).map((line) => <li key={line}>{line}</li>)}
+      </ul>
       <p role="alert" className={failure ? "text-xs text-danger mb-2" : "sr-only"}>{failure}</p>
       <OverrideReasonForm busy={busy} onCancel={closeReason} onSubmit={(reason) => void submitReason(reason)} />
     </ModalWrapper>

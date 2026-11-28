@@ -1005,6 +1005,12 @@ export interface Card {
   blocked_at: string | null;
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
+  /** #2656: when the card was overridden past its current column's entry
+   *  requirements (Block column, `force`: an admin or the eligible assignee) during its current visit there, or null. Read-only; drives the face's
+   *  "Overridden · N unmet". Optional so pre-1.3 fixtures type-check; never on the share payload. */
+  entry_override_at?: string | null;
+  /** #2656: the reason recorded with that override; `""` when `entry_override_at` is null. */
+  entry_override_reason?: string;
   /** #1923: id of the user who set the current assignee; null when unassigned, imported, or the assigner was deleted. Read-only. */
   assigned_by?: number | null;
   /** Gated stages (#1102): index of the card's sub-column in `column.sub_columns`; 0 on a plain column. */
@@ -1305,6 +1311,71 @@ export interface ChildrenView {
   lanes: ChildrenViewLane[];
   rows: ChildrenViewRow[];
   child_boards: ChildrenViewBoard[];
+  next_cursor: string | null;
+}
+
+/** A dimension cell's resolution: the #2653 Resolution filter's vocabulary. */
+export type DimensionMatrixResolution = "open" | "not_set" | "done" | "not_applicable";
+
+/** One card's cell for one dimension field in `GET /boards/{id}/dimension-matrix/` (#2652). */
+export interface DimensionMatrixCell {
+  /** The card's own choice; kept under a lane exception. `null` when unset. */
+  value: string | null;
+  resolution: DimensionMatrixResolution;
+  changed_at: string | null;
+  owner_id: number | null;
+  target_date: string | null;
+  needs_attention: boolean;
+  /** The card's lane marks this dimension not applicable. */
+  lane_rule: boolean;
+  /** When open or not set: the nearest later column whose entry requirements this cell fails. */
+  blocks_column_id: number | null;
+}
+
+export interface DimensionMatrixRow {
+  id: number;
+  title: string;
+  column: number;
+  swimlane: number;
+  assignee: number | null;
+  priority: Card["priority"];
+  due_date: string | null;
+  is_blocked: boolean;
+  column_entered_at: string | null;
+  needs_attention: number;
+  sitting_days: number | null;
+  /** `null` unless the board's cards can have children. */
+  child_count: number | null;
+  /** Keyed by field id. */
+  dimensions: Record<string, DimensionMatrixCell>;
+}
+
+export interface DimensionMatrixCounts {
+  open: number;
+  done: number;
+  na: number;
+  unset: number;
+}
+
+export interface DimensionMatrixGroup {
+  /** A column id (`group=column`) or a lane id (`group=lane`). */
+  key: number;
+  total: number;
+  not_ready: number;
+  /** `group=column` only. */
+  next_column_id?: number | null;
+  /** `group=lane` only. */
+  not_applicable_field_ids?: number[];
+}
+
+/** `GET /boards/{id}/dimension-matrix/` (#2652, since 1.3). */
+export interface DimensionMatrix {
+  dims: number[];
+  rows: DimensionMatrixRow[];
+  /** Keyed by field id; over the whole filtered set, ignoring that field's own `seg`. */
+  counts: Record<string, DimensionMatrixCounts>;
+  groups: DimensionMatrixGroup[];
+  total: number;
   next_cursor: string | null;
 }
 

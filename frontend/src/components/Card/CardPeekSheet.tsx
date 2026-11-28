@@ -23,6 +23,10 @@ import {
   pinnedNote,
 } from "../../utils/cardPeek";
 import CardPeekHistory from "./CardPeekHistory";
+import PeekDimensionsRow from "./PeekDimensionsRow";
+import { peekDimensions } from "../../utils/dimensionPanel";
+import { todayInTimezone } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
 import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
 import { colorChipStyle } from "../../utils/colorContrast";
 import Avatar from "../Common/Avatar";
@@ -89,7 +93,8 @@ export const PEEK_WIDTH = 400;
  * detail sheet placement): focus goes to Open card on open (#2358), and on close returns to
  * the opener, else the card's face, else the board region.
  */
-export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY", userTimezone: _userTimezone = "" }: Props) {
+export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+  const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
   const panelRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const [dockedPref, setDockedPref] = useCardSheetDockedPref();
@@ -584,6 +589,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
             <p data-testid="peek-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
             </>
           )}
+          {dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
         </section>
 
         <section aria-labelledby="peek-fields">

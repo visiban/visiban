@@ -9,6 +9,7 @@ import type { SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
+import CardDimensionsSection from "./CardDimensionsSection";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -56,6 +57,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -1391,6 +1393,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     );
 
   const column = board.columns.find((c) => c.id === localCard.column);
+  // #2571: "1 entry requirement for Proposal not met" / "Moved in anyway · 2 not met".
+  const entryDetailLine = cardEntryDetailLine(
+    column && boardHasEntryRequirements(board.columns)
+      ? cardEntryUnmetCount(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets })
+      : 0,
+    column?.name ?? "", !!localCard.entry_override_at,
+  );
   const cardHasTracks = (column?.tracks?.length ?? 0) > 0;
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
@@ -1596,6 +1605,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     // A viewer's disabled control cannot take focus, and a read-only field has
     // no control at all: fall back to the section itself (tabIndex -1).
+    // The Readiness fact lands on the Dimensions heading, not its first control (#2617).
+    if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
     };
@@ -1745,6 +1756,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 </div>
               )}
             </div>
+            {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
+            {entryDetailLine && <p className="mt-0.5 px-1 text-xs text-warning-on-tint" data-testid="card-entry-status">{entryDetailLine}</p>}
             {/* Parent chip (#2455): on a card that has children, named by the board's
                 parent_name_singular. The count is the live rollup's total (#2210), never
                 a second field; it also counts children on boards the viewer cannot open.
@@ -2345,6 +2358,24 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                       </div>
                     )}
                   </div>
+                </>
+              )}
+
+              {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
+              {board.custom_field_definitions.some((d) => d.is_dimension === true) && (
+                <>
+                  <div className="border-t border-line" />
+                  <CardDimensionsSection
+                    board={board}
+                    card={localCard}
+                    canEdit={canEdit}
+                    userDateFormat={userDateFormat}
+                    userTimezone={userTimezone}
+                    refreshSignal={refreshSignal}
+                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`)}
+                    onOpenHistory={() => selectTab("history")}
+                    onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
+                  />
                 </>
               )}
 

@@ -4,6 +4,7 @@ import type { CustomFieldFilterValue, FilterState } from "../components/Board/Fi
 import { sanitizeSubColumnIds, sanitizeTrackStates } from "../utils/stageFilter";
 import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentFilter";
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
+import { sanitizeEntryFilter } from "../utils/entryFilter";
 import { sanitizeLaneFilter } from "../utils/laneFilter";
 import { isValidNumberFilterValue, normalizeFiltersForSave } from "../utils/numberFilter";
 import { isValidDimensionFilterKeys } from "../utils/dimensionFilter";
@@ -71,6 +72,7 @@ function load(boardId: number, pinnedFieldIds: number[]): FilterState {
     const parentLaneFilter = sanitizeParentLaneFilter(parsed.parentLaneFilter);
     // #2550 — absent in state persisted before the Planned filter existed.
     const plannedFilter = sanitizePlannedFilter(parsed.plannedFilter);
+    const entryFilter = sanitizeEntryFilter(parsed.entryFilter);
     return {
       ...(laneFilter ? { laneFilter } : {}),
       ...(subColumnIds ? { subColumnIds } : {}),
@@ -78,6 +80,7 @@ function load(boardId: number, pinnedFieldIds: number[]): FilterState {
       ...(parentFilter !== undefined ? { parentFilter } : {}),
       ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
       ...(plannedFilter !== undefined ? { plannedFilter } : {}),
+      ...(entryFilter !== undefined ? { entryFilter } : {}),
       search: typeof parsed.search === "string" ? parsed.search : "",
       assigneeIds: Array.isArray(parsed.assigneeIds) ? (parsed.assigneeIds as number[]) : [],
       labelIds: Array.isArray(parsed.labelIds) ? (parsed.labelIds as number[]) : [],

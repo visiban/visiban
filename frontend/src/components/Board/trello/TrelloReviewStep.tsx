@@ -179,7 +179,7 @@ export default function TrelloReviewStep({
                     <tr key={c.trello_id} className="border-t border-line-subtle">
                       <td className={`px-4 py-2.5 max-w-0 w-full ${c.archived ? "text-fg-muted" : "text-fg"}`}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="truncate" title={c.name}>{c.name}</span>
+                          <span className="break-words min-w-0" title={c.name}>{c.name}</span>
                           {c.archived && (
                             <span className="px-2 py-0.5 text-xs rounded-full border border-line text-fg-tertiary shrink-0">
                               Archived
@@ -245,7 +245,7 @@ export default function TrelloReviewStep({
                           l.original_color && l.original_color !== l.color ? `Trello color: ${l.original_color}` : l.name
                         }
                       >
-                        <span className="truncate">{l.name}</span>
+                        <span className="min-w-0 break-words">{l.name}</span>
                       </span>
                       {!l.swimlane_eligible && (
                         <p id={reasonId} className="text-xs text-fg-muted mt-0.5">
@@ -322,7 +322,7 @@ export default function TrelloReviewStep({
                   aria-label="Unmatched Trello members"
                 >
                   {members.unmatched.map((m) => (
-                    <li key={m.trello_id} className="px-3 py-1.5 text-sm text-fg-secondary truncate" title={m.full_name}>
+                    <li key={m.trello_id} className="px-3 py-1.5 text-sm text-fg-secondary min-w-0 break-words" title={m.full_name}>
                       {m.full_name}
                     </li>
                   ))}

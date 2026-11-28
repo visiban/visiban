@@ -25,7 +25,7 @@ It resolves the newest `main` pipeline for the tagged SHA (`ref=main`, source
 `push` or `web`; never a `schedule` pipeline, which runs a different job set)
 and reads that pipeline's jobs, not its top-level status:
 
-* The top-level status of a main pipeline whose `docs-deploy` stayed `manual`
+* The top-level status of a main pipeline whose manual jobs stayed `manual`
   never resolves cleanly (the `/mass_merge` post-merge hang), and it reads
   `success` when an `allow_failure: true` job failed.
 * So every job in the pipeline must be `success` unless it is listed in
@@ -52,10 +52,11 @@ unknown job status, a missing required job, or a pipeline still running when
 the timeout expires all refuse to publish. Nothing here ever reads "cannot
 see" as "fine". There is no bypass variable, and the commit judged is the
 one the job checked out: a CI_COMMIT_SHA or --sha pointing anywhere else
-(a pipeline variable can override CI_COMMIT_SHA) refuses. Known gap: the
-guard gates only the tag pipeline. `main`'s own docs-deploy publishes a
-release's versioned docs when the release merge lands, before any tag
-exists. To get past a refusal, fix the
+(a pipeline variable can override CI_COMMIT_SHA) refuses. The guard gates
+only the tag pipeline; on main, docs-build leaves out any docs version whose
+tag or tag guard has not passed, and publishes nothing while .env.example
+names a release in that state (#1997, #2019), so no release merge (GA minor,
+patch or pre-release) can publish a release's docs before its tag does. To get past a refusal, fix the
 main pipeline: retry the failed job there (or fix forward and re-tag), then
 retry `release-main-pipeline-guard` in the tag pipeline. See
 docs/maintainers/known-ci-failures.md.
@@ -188,6 +189,9 @@ ALWAYS_REQUIRED = (
 WARN_TOLERATED = {
     "dep-scan-osv": "exit 2 is the MEDIUM/LOW/unscored warn tier, non-blocking by "
     "design (#1288); exit 1 (HIGH/CRITICAL) reports allow_failure: false and refuses",
+    "pages": "exit 3 is a deliberate skip: on the release merge commit the build leaves out "
+    "the release whose tag does not exist yet, and publishing it would roll the site back (#2019); "
+    "any other failure reports allow_failure: false and refuses",
 }
 
 # Jobs whose status says nothing about the commit. Every job NOT listed here
@@ -199,14 +203,13 @@ EXEMPT_JOBS = {
     "cache-warm-npm": "primes the CI dependency cache; no verdict on the code",
     "backend-docker-push": "publishes :main/:<sha>, not a check; the tag pipeline rebuilds",
     "frontend-docker-push": "publishes :main/:<sha>, not a check; the tag pipeline rebuilds",
-    "docs-deploy": "a publish, and `manual` on most main pipelines (the post-merge hang)",
     "backend-benchmark": "manual, on-demand tool (allow_failure: true); never runs unless played",
     "nightly-load-test": "manual on main; the real run is its own schedule",
     "seed-demo-data": "manual, on-demand tool for the hosted demo",
     "image-attest-backfill": "manual, on-demand re-attestation of already-published images",
 }
 
-# Every job that writes to a registry, a Pages branch or GitHub on a release
+# Every job that writes to a registry, GitLab Pages or GitHub on a release
 # tag. Each must list GUARD_JOB in its `needs:` directly (not only through a
 # chain), so removing an upstream need can never ungate it.
 PUBLISH_JOBS = (
@@ -220,7 +223,7 @@ PUBLISH_JOBS = (
     "frontend-image-attest",
     "helm-publish",
     "github-release",
-    "docs-deploy",
+    "pages",
 )
 
 # Jobs that run on a release tag in the deploy stage (or after a publish job)
@@ -826,7 +829,7 @@ def _self_test() -> int:
                 jobs += [job(f"backend-test {i}/8", jid=100 + i) for i in range(1, 9)]
             else:
                 jobs.append(job(name))
-        jobs += [job("oidc-smoke", allow_failure=True), job("docs-deploy", "manual", allow_failure=True)]
+        jobs += [job("oidc-smoke", allow_failure=True), job("pages")]
         jobs += [job("seed-demo-data", "manual", allow_failure=True), job(GUARD_JOB)]
         return jobs
 
@@ -898,7 +901,7 @@ def _self_test() -> int:
     check("all required jobs green -> publish allowed", rc == 0, log)
 
     # 1b. the verdict is the jobs', never the pipeline's top-level status: a
-    # main pipeline stays `manual`/`running` (docs-deploy waiting) or reads
+    # main pipeline stays `manual`/`running` (a manual job waiting) or reads
     # `failed`/`blocked` for an exempt job while every required job is green.
     for top in ("manual", "running", "failed", "blocked", "canceled", "skipped"):
         rc, log, _ = run(Fake([dict(push[0], status=top)], {900: green_jobs()}))

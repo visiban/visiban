@@ -1,5 +1,6 @@
 import type { CardTrackState } from "../../utils/stages";
 import { trackStateLabel } from "../../utils/stages";
+import { WarningIcon } from "../Board/DimensionMatrixPeek";
 import { attentionText, trackToneClass } from "../../utils/dimensionChips";
 
 /**
@@ -65,8 +66,8 @@ export function TrackIcon({ state }: { state: CardTrackState["state"] }) {
 /**
  * Pinned dimension chips (#1922): the track-chip language (icon AND fill,
  * spelled-out state for screen readers and the tooltip), then the
- * "N need attention" count, which is words in amber (no glyph: the flag and
- * danger red stay the overdue card's alone), so it never rests on color. Not
+ * "N need attention" count, which is words in amber with the shared warning
+ * icon (#2617; the flag and danger red stay the overdue card's alone), so it never rests on color. Not
  * controls, like track chips (#2542).
  */
 export function DimensionChips({ dimensions, attention, spelledOut = false }: { dimensions: CardTrackState[]; attention: string[]; spelledOut?: boolean }) {
@@ -99,8 +100,8 @@ export function DimensionChips({ dimensions, attention, spelledOut = false }: { 
           title={`Open dimensions past their target date: ${attention.join(", ")}`}
           className="inline-flex items-center text-xs font-semibold leading-4 text-warning-on-tint"
         >
-          {/* Words carry the meaning; amber, not the overdue red or flag (red stays for an overdue card). */}
-          <span aria-hidden="true">{count}</span>
+          {/* Words and the shared warning icon (#2617), amber, not the overdue red or flag (red stays for an overdue card). */}
+          <span aria-hidden="true" className="inline-flex items-center gap-0.5"><WarningIcon />{count}</span>
           <span className="sr-only">{`${count}: ${attention.join(", ")}`}</span>
         </li>
       )}

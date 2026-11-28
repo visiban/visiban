@@ -1,5 +1,7 @@
 # Entry requirements
 
+<a id="entry-requirements"></a>
+
 !!! info "New in 1.3"
 
 Entry requirements let a column say what a card needs before it enters: an
@@ -41,6 +43,38 @@ every requirement and turns the mode off.
 Over MCP, **Block** acts as **Hard**: an MCP tool call can't send an override
 reason, so a move that would need one is refused.
 
+## When a move is refused
+
+When a **Block** or **Hard** column refuses a move, the notice lists what the
+card still needs ("Needs: Amount more than 50,000 and Owner filled.") and
+offers **Fill in and move**. It opens a short form with one field per unmet
+requirement and the rule it must meet. **Save and move** saves the values and
+then moves the card:
+
+- If the save fails, the form stays open with your values and says why.
+- If something is still not met, the form stays open and shows what is still
+  needed.
+- If only a WIP or weight limit still stops the move, the form closes and the
+  limit notice says your values were saved.
+
+Viewers and collaborators can't edit a card's fields, so they get no actions.
+
+On a **Block** column, a board admin also sees **Move anyway (admin
+override)**, and the card's assignee sees **Move anyway (assignee override)**
+when the board allows it and someone else assigned the card to them. A member
+who assigned the card to themselves is told a board admin needs to move it.
+Moving anyway asks for a reason (required, at most 500 characters), which is
+visible to everyone on the board and saved to the card's history. One reason
+covers every limit the move trips, entry requirements and WIP together.
+**Hard** columns offer no override to anyone.
+
+In a **Warn** column the move goes through, and the notice's **Fill in** opens
+the same form, with **Save** only.
+
+**Bulk moves never override.** Cards a column's requirements refuse stay where
+they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
+requirements not met."
+
 ## When requirements are checked
 
 - Moving a card **forward** into the column (from a column to its left).
@@ -73,6 +107,17 @@ only in those swimlanes, and an ungrouped field is required everywhere.
 Deleting that set, or moving the field out of it, makes the requirement apply
 in every swimlane; the field set editor lists the affected requirements before
 you save.
+
+## On the board
+
+*Added in 1.3* (#2656). The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
+
+- **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead. The override counts for the current visit to its column only: a card that leaves the column and comes back in without an override shows the plain unmet line again. The dense layout shows "2 unmet". Clearing a required value after a card entered the column is allowed and shows the same line. The line goes away once the card meets every requirement, or leaves the column.
+- **Column header.** The count line adds "3 unmet" after the WIP and weight figures, and a third line names the mode and the swimlanes the rules cover: "Entry: Block · Enterprise, Mid-market" (no swimlane names when a rule covers every swimlane, "· 3 lanes" beyond two). A collapsed column shows the mode glyph and reads out the mode and the unmet count.
+- **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
+- **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows "⚠ 2 entry requirements unmet · Proposal" (⛔ for Hard) on the cell before the drop, and screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column). That verdict replaces the column's policy "Entry: …" message and its confirm, since the move would be refused first. A Warn column shows no verdict; screen readers hear that the move will be flagged.
+
+Unmet is shown in amber, never red: a card that doesn't meet a requirement is not in error. Share links show none of this.
 
 ## Setting them up
 
