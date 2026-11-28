@@ -63,7 +63,10 @@ function httpStatus(err: unknown): number | undefined {
  * The Children tab's preview state, lifted to the tab and keyed by child board id, so several wells can be open
  * at once and a later caller (row click #2737, Expand all #2738) can drive them without owning the fetch.
  */
-export function useChildBoardPreviews(): ChildBoardPreviews {
+export function useChildBoardPreviews(onUnavailable?: (boardId: number) => void): ChildBoardPreviews {
+  // Latest callback without re-creating fetchPreview: the tab's reload changes identity every render.
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
   const [entries, setEntries] = useState<ReadonlyMap<number, PreviewEntry>>(() => new Map());
   const entriesRef = useRef(entries);
@@ -96,7 +99,12 @@ export function useChildBoardPreviews(): ChildBoardPreviews {
         if (seq.current.get(boardId) !== n) return;
         const status = httpStatus(err);
         // Gone and revoked answer alike (#2041): no cached board survives either.
-        if (status === 404 || status === 403) put(boardId, () => ({ status: "unavailable", data: null, failed: false }));
+        if (status === 404 || status === 403) {
+          put(boardId, () => ({ status: "unavailable", data: null, failed: false }));
+          // The tab's own read still holds this board's name, columns and child titles: re-read so it draws the
+          // count-only line (#1104) rather than a stale group above an "unavailable" well.
+          onUnavailableRef.current?.(boardId);
+        }
         else put(boardId, (prev) => ({ status: "error", data: prev?.data ?? null, failed: true }));
       });
   }, []);
@@ -210,13 +218,18 @@ export function moveTime(iso: string, timeZone = ""): string {
 
 /**
  * What the persistent live region says (R-I: the region exists, empty, before its text arrives). Empty while
- * collapsed, when the board is unavailable, and during the error line, which speaks for itself.
+ * collapsed. It also carries the error and unavailable copy: the visible lines arrive already filled, which a
+ * live region does not reliably announce.
  */
+export const PREVIEW_ERROR_COPY = "Couldn't load the preview. Check your connection and try again.";
+export const PREVIEW_UNAVAILABLE_COPY = "This board isn't available to you";
+
 export function previewAnnouncement(expanded: boolean, entry: PreviewEntry | undefined, timeZone = ""): string {
   if (!expanded) return "";
   const status = entry?.status ?? "loading";
   const loading = status === "loading";
-  if (status === "unavailable" || status === "error" || (loading && entry?.failed === true)) return "";
+  if (status === "unavailable") return PREVIEW_UNAVAILABLE_COPY;
+  if (status === "error" || (loading && entry?.failed === true)) return PREVIEW_ERROR_COPY;
   if (loading) return "Loading preview…";
   return entry?.data ? `Preview loaded, updated ${clockTime(entry.data.fetchedAt, timeZone)}` : "";
 }

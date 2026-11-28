@@ -50,7 +50,7 @@ class BoardUnavailableIndistinguishableTests(TestCase):
 
     def test_movements_matches_for_outsider_and_nonexistent(self):
         # The Children tab's board preview (#2736) reads the first page of movements too.
-        self._assert_same("/api/v1/boards/{id}/movements/?page_size=5")
+        self._assert_same("/api/v1/boards/{id}/movements/?exclude_type=archived,unarchived")
 
     def test_revoked_mid_session_matches_deleted_board_for_both_preview_reads(self):
         """#2736: a child board preview whose access was revoked after the tab loaded gets the deleted board's 404."""
@@ -65,7 +65,7 @@ class BoardUnavailableIndistinguishableTests(TestCase):
         deleted = Board.objects.create(name="Gone", owner=self.owner)
         deleted_id = deleted.id
         deleted.delete()
-        for path in ("/api/v1/boards/{id}/full/", "/api/v1/boards/{id}/movements/?page_size=5"):
+        for path in ("/api/v1/boards/{id}/full/", "/api/v1/boards/{id}/movements/?exclude_type=archived,unarchived"):
             revoked = client.get(path.format(id=self.board.id))
             gone = client.get(path.format(id=deleted_id))
             self.assertEqual(revoked.status_code, 404, path)

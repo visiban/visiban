@@ -157,7 +157,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const tgt = wide ? "" : "min-h-11";
   // #2736: the "Preview board" wells, keyed by child board, lifted here so a row click (#2737) or Expand all
   // (#2738) can open them too.
-  const previews = useChildBoardPreviews();
+  const previews = useChildBoardPreviews(() => reload());
   const previewId = useId();
   const previewToggleRef = useRef<HTMLButtonElement>(null);
 

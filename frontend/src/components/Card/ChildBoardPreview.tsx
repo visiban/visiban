@@ -4,7 +4,7 @@ import type { CardMovement } from "../../types";
 import { formatBlockedDuration } from "../../utils/blockedState";
 import { isImeComposing } from "../../utils/imeComposition";
 import { shortAge } from "./childrenRollup";
-import { PREVIEW_BLOCKED_SHOWN, PREVIEW_MOVES_SHOWN, PREVIEW_TILE_MAX_COLUMNS, clockTime, moveTime, summarizePreview, type PreviewEntry } from "./childBoardPreviewState";
+import { PREVIEW_BLOCKED_SHOWN, PREVIEW_ERROR_COPY, PREVIEW_UNAVAILABLE_COPY, PREVIEW_MOVES_SHOWN, PREVIEW_TILE_MAX_COLUMNS, clockTime, moveTime, summarizePreview, type PreviewEntry } from "./childBoardPreviewState";
 
 interface Props {
   /** The well's DOM id, which the toggle's `aria-controls` names. */
@@ -70,12 +70,12 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
 
   const body = (() => {
     if (status === "unavailable") {
-      return <p className="text-sm text-fg-secondary" data-testid="preview-unavailable">This board isn&apos;t available to you</p>;
+      return <p className="text-sm text-fg-secondary" data-testid="preview-unavailable">{PREVIEW_UNAVAILABLE_COPY}</p>;
     }
     if (showError) {
       return (
         <div className="flex items-center gap-2 flex-wrap">
-          <p role="status" className="text-sm text-fg-secondary">Couldn&apos;t load the preview. Check your connection and try again.</p>
+          <p className="text-sm text-fg-secondary">{PREVIEW_ERROR_COPY}</p>
           <button type="button" onClick={() => { if (!loading) onRefresh(); }} aria-disabled={loading || undefined} className={`${tgt} ${btn}`}>Retry</button>
         </div>
       );

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import CardChildrenTab from '../components/Card/CardChildrenTab'
@@ -84,8 +84,9 @@ function mockReads(full: BoardFull = boardFull(defaultCards), moves: CardMovemen
 
 const rollup: CardChildrenRollup = { visible: true, total: 6, done: 2, doing: 3, todo: 0, blocked: 1, last_moved_at: new Date(Date.now() - 2 * 3_600_000).toISOString() }
 
-function renderTab(data: CardChildrenRead | null = read(kids), extra: { rollup?: CardChildrenRollup | null } = {}) {
-  return render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="Checkout v2 launch" state={state(data)} onExitToTabs={vi.fn()} {...extra} />)
+function renderTab(data: CardChildrenRead | null = read(kids), extra: { rollup?: CardChildrenRollup | null; st?: ChildrenState } = {}) {
+  const { st, ...rest } = extra
+  return render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="Checkout v2 launch" state={st ?? state(data)} onExitToTabs={vi.fn()} {...rest} />)
 }
 
 const toggle = () => screen.getByRole('button', { name: /Preview board|Hide preview/ })
@@ -209,9 +210,9 @@ describe('Child board preview well (#2736)', () => {
     renderTab()
     await userEvent.click(toggle())
     const status = await within(well()).findByText("Couldn't load the preview. Check your connection and try again.")
-    expect(status).toHaveAttribute('role', 'status')
-    // Said once: the persistent region stays empty while the error line speaks.
-    expect(screen.getByTestId('preview-live')).toBeEmptyDOMElement()
+    // Said once, by the persistent region; the visible line is not a second live region.
+    expect(status).not.toHaveAttribute('role', 'status')
+    expect(screen.getByTestId('preview-live')).toHaveTextContent("Couldn't load the preview. Check your connection and try again.")
     let resolve!: (b: BoardFull) => void
     vi.mocked(getBoardFull).mockReturnValueOnce(new Promise((r) => { resolve = r }))
     const retry = within(well()).getByRole('button', { name: 'Retry' })
@@ -227,7 +228,8 @@ describe('Child board preview well (#2736)', () => {
 
   it('access revoked mid-session: a 404 says the board isn\'t available and drops the cached preview', async () => {
     mockReads()
-    renderTab()
+    const st = state(read(kids))
+    const { rerender } = renderTab(undefined, { st })
     await userEvent.click(toggle())
     await screen.findByText('1 of 4 done · 25%')
     vi.mocked(getBoardFull).mockRejectedValueOnce({ response: { status: 404 } })
@@ -237,6 +239,45 @@ describe('Child board preview well (#2736)', () => {
     expect(within(well()).queryByText(/Card vault migration|Ledger export/)).not.toBeInTheDocument()
     expect(within(well()).queryByRole('link', { name: /Open board/ })).not.toBeInTheDocument()
     expect(within(well()).queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument()
+    // Announced, and the tab re-reads so it can draw the count-only line.
+    expect(screen.getByTestId('preview-live')).toHaveTextContent("This board isn't available to you")
+    expect(st.reload).toHaveBeenCalledTimes(1)
+    rerender(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="Checkout v2 launch" state={state({ count: 2, visible: false, offset: 0, limit: 50, results: [] })} onExitToTabs={vi.fn()} />)
+    expect(screen.getByTestId('children-hidden')).toHaveTextContent("2 children on a board you can't open")
+    expect(screen.queryByText(/Payments API/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Card vault migration/)).not.toBeInTheDocument()
+  })
+
+  it('narrow sheet: Refresh, Retry and Open board carry the 44px target class; wide does not', async () => {
+    const RO = globalThis.ResizeObserver
+    const width = { w: 540 }
+    globalThis.ResizeObserver = class {
+      cb: ResizeObserverCallback
+      constructor(cb: ResizeObserverCallback) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: width.w } } as ResizeObserverEntry], this as never) }
+      disconnect() {}
+      unobserve() {}
+    } as never
+    try {
+      mockReads()
+      const { unmount } = renderTab()
+      await userEvent.click(toggle())
+      await screen.findByText('1 of 4 done · 25%')
+      expect(within(well()).getByRole('button', { name: 'Refresh' })).toHaveClass('min-h-11')
+      expect(within(well()).getByRole('link', { name: /Open board/ })).toHaveClass('min-h-11')
+      unmount()
+      vi.mocked(getBoardFull).mockRejectedValueOnce(new Error('Network Error'))
+      renderTab()
+      await userEvent.click(toggle())
+      expect(await within(well()).findByRole('button', { name: 'Retry' })).toHaveClass('min-h-11')
+      cleanup()
+      width.w = 900
+      mockReads()
+      renderTab()
+      await userEvent.click(toggle())
+      await screen.findByText('1 of 4 done · 25%')
+      expect(within(well()).getByRole('button', { name: 'Refresh' })).not.toHaveClass('min-h-11')
+    } finally { globalThis.ResizeObserver = RO }
   })
 
   it('a 403 renders exactly what a 404 does', async () => {
