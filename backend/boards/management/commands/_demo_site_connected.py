@@ -238,6 +238,8 @@ def _build_overlay(cmd, board, cards, users, anchor):
     # the overrides seeded below have something to have overridden.
     Board.objects.filter(pk=board.pk).update(
         enforce_wip_limits=True, enforce_weight_limits=True, cards_can_have_children=True,
+        # A US zone, so flow metrics date days and weeks the way the sales team does (#2051).
+        time_zone="America/New_York",
     )
     # Last, once the cards are final: the activity the API would have written.
     for card in new.values():
@@ -530,8 +532,8 @@ def _seed_vocabulary(seeded, users, acts):
     _block(acts, software["Fix pagination cursors on Safari"], maya, "Cannot reproduce without a Safari device.", 0.3,
            resolution="Reproduced on a borrowed device.", end_frac=0.5)
 
-    # Forced past a limit (#1923). Commercial is over both limits on purpose.
-    _override(acts, overlay["Underwriting workflow expansion"], admin, ("wip", "weight"), "Customer wants pricing this week.")
+    # Forced past a limit (#1923). Commercial is over its WIP limit on purpose (and near its weight limit).
+    _override(acts, overlay["Underwriting workflow expansion"], admin, ("wip",), "Customer wants pricing this week.")
     _override(acts, overlay["Cross-dock pilot proposal"], admin, ("wip",), "Exec sponsor asked for it by Friday.")
     _override(acts, overlay["Claims automation proof of concept"], admin, ("wip",), "Pilot window closes at month end.")
 

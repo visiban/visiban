@@ -1,7 +1,7 @@
 """
 Generate and load realistic demo data for Visiban.
 
-Creates a "Visiban Demo Board" with 5 columns, 10 swimlanes, ~120 cards,
+Creates a "Visiban Demo Board" with 5 columns, 10 swimlanes, 122 cards,
 checklists, comments, movement history, and activity records suitable for
 product demos, sales calls, and integration testing.
 

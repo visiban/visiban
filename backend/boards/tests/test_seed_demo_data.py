@@ -2485,7 +2485,7 @@ class DemoSiteBoardStructureTests(TestCase):
                 if unmet_requirements(column=target, card=card, swimlane_id=card.swimlane_id)
             ]
 
-        self.assertGreaterEqual(len(held(OVERLAY, "Validate", "Commercial")), 2)
+        self.assertEqual(len(held(OVERLAY, "Validate", "Commercial")), 2)
         self.assertIn("Cutover plan and rollback", held("Customer Implementation", "Build", "UAT"))
         self.assertIn("Operational readiness", held("Platform Program", "Planned", "In Delivery"))
 
@@ -2510,6 +2510,24 @@ class DemoSiteBoardStructureTests(TestCase):
         self.assertEqual(wip_row.movement_id, override.movement_id)
         self.assertEqual(wip_row.reason, override.reason)
         commercial = board.columns.get(name="Commercial")
+        from django.db.models import Sum
+        from boards.services.entry_requirements import snapshot, unmet_requirements
+
+        self.assertEqual(
+            wip_row.unmet,
+            [{"kind": "wip", "scope": "column", "uid": commercial.uid, "limit": commercial.wip_limit}],
+        )
+        for row_ in (wip_row, override):
+            self.assertEqual(row_.actor_basis, CardOverride.ActorBasis.ADMIN)
+            self.assertEqual(row_.actor.username, "admin")
+            self.assertEqual(row_.created_at, override.movement.moved_at)
+        self.assertEqual(
+            override.unmet,
+            snapshot(unmet_requirements(column=commercial, card=override.card, swimlane_id=override.card.swimlane_id)),
+        )
+        # Commercial is under its weight limit, so no weight override is owed.
+        self.assertLessEqual(commercial.cards.aggregate(t=Sum("weight"))["t"] or 0, commercial.weight_limit)
+        self.assertFalse(CardOverride.objects.filter(kind=CardOverride.Kind.WEIGHT).exists())
         self.assertEqual(override.card.column_id, commercial.pk)
         self.assertTrue(override.reason)
         self.assertEqual(override.movement.to_column_id, commercial.pk)
@@ -2707,6 +2725,9 @@ class DemoSiteFlagshipOverlayTests(TestCase):
         overlay = counts.pop(OVERLAY)
         self.assertGreaterEqual(overlay, 130)
         self.assertGreater(overlay, max(counts.values()))
+
+    def test_the_overlay_board_has_a_us_time_zone(self):
+        self.assertEqual(self.board.time_zone, "America/New_York")
 
     def test_the_sample_pipeline_and_lanes_are_kept(self):
         data = _sample("sales_overlay")
