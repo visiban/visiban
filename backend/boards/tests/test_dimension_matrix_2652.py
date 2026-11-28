@@ -286,6 +286,61 @@ class DimensionMatrixValidationTests(_Base):
             self.assert_400(**params)
 
 
+class DimensionMatrixInputBoundTests(_Base):
+    """#1075 absent/short-input guards, named individually, plus the #2652 caps."""
+
+    def test_empty_column_param_is_400(self):
+        resp = self.get(column="")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_cursor_of_wrong_length_is_400(self):
+        resp = self.get(cursor="WzFd")  # [1]; a default-sort key is longer
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_cursor_from_another_sort_with_the_same_length_is_accepted_and_only_positions(self):
+        # Current behavior, documented: a cursor is not bound to the sort that
+        # issued it. A same-length cursor from `sort=state` is accepted under
+        # `sort=attention` (both keys have one middle element); it only
+        # positions the caller inside rows they may already read.
+        for i in range(4):
+            self.card(f"C{i}", sec=("Pending", timezone.now()))
+        issued = self.get(sort=f"{self.sec.pk}:state", page_size=1).data["next_cursor"]
+        resp = self.get(sort="attention", cursor=issued)
+        self.assertEqual(resp.status_code, 200)
+
+    def test_search_over_200_chars_is_400(self):
+        ok = self.get(search="a" * 200)
+        self.assertEqual(ok.status_code, 200)
+        resp = self.get(search="a" * 201)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_throttled_429_past_the_rate(self):
+        from unittest.mock import patch
+
+        from django.core.cache import cache
+
+        from boards.views.boards import DimensionMatrixThrottle
+
+        cache.clear()  # throttle history is keyed by user pk, which TestCase reuses
+        with patch.object(DimensionMatrixThrottle, "get_rate", return_value="2/min"):
+            self.assertEqual(self.get().status_code, 200)
+            self.assertEqual(self.get().status_code, 200)
+            self.assertEqual(self.get().status_code, 429)
+
+    def test_values_are_loaded_only_for_the_filtered_cards(self):
+        hit = self.card("hit", sec=("Pending", timezone.now()))
+        self.card("miss", sec=("Approved", timezone.now()))
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.get(search="hit")
+        self.assertEqual(self.ids(resp), [hit.pk])
+        value_sql = [q["sql"] for q in ctx.captured_queries if "custom_field_values" in q["sql"].lower()]
+        self.assertTrue(value_sql)
+        self.assertTrue(all("card_id" in q and " IN (" in q for q in value_sql), value_sql)
+
+
 class DimensionMatrixAbsentInputGuardTests(TestCase):
     """#1075: the field-id guards resolve against the board's dimension set.
     With that set absent (a board with no dimension fields), every field id is

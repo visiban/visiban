@@ -3085,7 +3085,9 @@ an empty or malformed value is a `400`, never "no filter".
 
 Every field id in `dims`, `sort`, `seg`, `unassigned` and `stale` must be a
 dimension field of this board: an unknown id, a non-dimension field or another
-board's field is a `400`, not ignored.
+board's field is a `400`, not ignored. `seg`, `unassigned` and `stale` may name
+a field that is not in `dims`: it still filters the cards, but gets no cell and
+no `counts` entry. A `cursor` longer than 512 characters is a `400`.
 
 **Response `200 OK`**
 

@@ -26,6 +26,7 @@ choice has no mapped resolution (or a choice since removed) is ``open``.
 """
 
 import base64
+import bisect
 import binascii
 import json
 from datetime import datetime, timedelta, timezone as dt_timezone
@@ -114,6 +115,9 @@ def _dimension_ids(params, name, dims_by_id):
     return ids
 
 
+MAX_SEARCH_LENGTH = 200
+
+
 def parse_params(params, *, dims, search=""):
     """The validated matrix request, or a 400 ``invalid_query_param``.
 
@@ -122,6 +126,8 @@ def parse_params(params, *, dims, search=""):
     them (#1075), so a typo is a 400 rather than a filter that filters nothing.
     """
     dims_by_id = {d.pk: d for d in dims}
+    if len(search) > MAX_SEARCH_LENGTH:
+        raise _bad(f"search must be at most {MAX_SEARCH_LENGTH} characters.")
     out = {"search": search, "_dims": dims}
 
     if "dims" in params:
@@ -327,7 +333,9 @@ def matrix_for_viewer(board, request_params):
 
     values, plans = {}, {}
     if dims_by_id and card_rows:
-        live = {"card__board_id": board.pk, "card__archived_at__isnull": True,
+        # Only the filtered cards' values and plans: a narrow filter on a big board
+        # must not read every card's rows (#2652 perf). Same two queries either way.
+        live = {"card_id__in": [row[0] for row in card_rows], "card__archived_at__isnull": True,
                 "field_definition_id__in": list(dims_by_id)}
         for card_id, fid, value, changed in CustomFieldValue.objects.filter(**live).values_list(
             "card_id", "field_definition_id", "value", "value_changed_at",
@@ -464,7 +472,9 @@ def matrix_for_viewer(board, request_params):
     matched.sort(key=lambda e: e["_key"])
     if p["cursor"] is not None:
         after = decode_cursor(p["cursor"], _cursor_length(p))
-        matched_page = [e for e in matched if e["_key"] > after]
+        # ``matched`` is sorted by ``_key``, so the first row after the cursor is a bisect.
+        keys = [e["_key"] for e in matched]
+        matched_page = matched[bisect.bisect_right(keys, after):]
     else:
         matched_page = matched
     page = matched_page[: p["page_size"]]

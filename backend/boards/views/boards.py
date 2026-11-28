@@ -287,6 +287,12 @@ class BoardHealthRecomputeThrottle(UserRateThrottle):
     scope = "board_health_recompute"
 
 
+class DimensionMatrixThrottle(UserRateThrottle):
+    """Per-user ceiling on the dimension matrix read (#2652): each call reads every live card of a board."""
+
+    scope = "dimension_matrix"
+
+
 class HealthRecomputeResponseSerializer(serializers.Serializer):
     """Response of ``POST /boards/{id}/health-recompute/`` (#2245)."""
 
@@ -1400,7 +1406,7 @@ class BoardViewSet(
             "type: `card.updated` carries what a loaded row needs."
         ),
     )
-    @action(detail=True, methods=["get"], url_path="dimension-matrix")
+    @action(detail=True, methods=["get"], url_path="dimension-matrix", throttle_classes=[DimensionMatrixThrottle])
     def dimension_matrix(self, request, pk=None):
         """The dimension matrix read (#2652)."""
         board, _role = get_board_for_user(pk, request.user, slim=True)
