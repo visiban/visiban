@@ -131,6 +131,27 @@ describe('SelectDropdown phoneSheet (#2552)', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  it('traps Tab and Shift+Tab inside the open sheet (the trigger and Close) and Escape returns focus to the trigger (#2642)', async () => {
+    const user = userEvent.setup()
+    phone(true)
+    render(<><button>before</button><SelectDropdown id="s" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} /><button>after</button></>)
+    const trigger = document.getElementById('s')!
+    await user.click(trigger)
+    const close = screen.getByRole('button', { name: 'Close' })
+    await user.keyboard('{Tab}')
+    expect(close).toHaveFocus()
+    await user.keyboard('{Tab}')
+    expect(trigger).toHaveFocus()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(close).toHaveFocus()
+    await user.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(trigger).toHaveFocus()
+    expect(screen.getByRole('dialog', { name: 'Needed' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger).toHaveFocus()
+  })
+
   it('restores the page scroll when unmounted while open, and does not close on a scroll', async () => {
     const user = userEvent.setup()
     phone(true)
