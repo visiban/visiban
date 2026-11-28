@@ -10,7 +10,8 @@ Build every new index and constraint with `visiban.db_operations`, because `migr
 **The big picture:** PostgreSQL offers a way out, and Visiban requires it. Everything below follows from the rule that `migrate` must never block the product.
 
 !!! info "Related rules"
-    This covers **index and constraint** safety only. The adjacent column rules — every new
+    This covers **index and constraint** safety and the
+    [data-backfill recipe](#backfilling-a-column-with-runpython). The adjacent column rules — every new
     column nullable or defaulted, never drop a column in the migration that removes the ORM
     reference, rename = add + copy + drop across three releases — live in
     [Upgrading Visiban](../administration/upgrade.md#zero-downtime-migration-rules). They
@@ -559,6 +560,9 @@ example; its docstring carries the reasoning.
     cursor = pks[-1]
     ```
 
+    `0152` does this once per field definition; `pending` is the filtered queryset and
+    `latest` a correlated subquery, both defined in the migration.
+
     **Why:** one unbatched `UPDATE` in one transaction holds a row lock on every row it
     touches until commit. During a rolling upgrade, writes from pods still on the old release
     then block for the whole run. With small committed batches, a blocked write waits for one
@@ -593,14 +597,11 @@ size and disk, so time the backfill on a production-sized snapshot before you re
   3,100,000 `card_activities` rows (1,900,000 of them `custom_field_changed`).
 - **Result:** `0152` applied in 42-45 seconds. 1,720,000 values were filled and 280,000 were
   left `NULL`, with 0 wrong timestamps and 0 missed matches.
-- **Under load:** a `pgbench` writer (4 clients updating random value rows) ran throughout
-  with 0 failed transactions. Throughput was about 10,600-13,000 tps during the backfill and
+- **Under load:** a 4-client `pgbench` writer ran while the backfill did, with 0 failed transactions. Throughput was about 10,600-13,000 tps during the backfill and
   about 14,000 after, at an average latency of 0.27-0.37 ms. Maximum latency was not captured.
-- **Reverse and re-apply:** reversing to `0151` and applying again left the values in place,
-  and a full `migrate` through `0155` ran clean.
-- **No wasted writes:** a small run (12,000 values, `BATCH_SIZE` 5000, so two full batches)
-  updated exactly as many rows as it filled (10,000), confirming no `NULL`-to-`NULL`
-  rewrites.
+- **Reverse and re-apply:** reversing to `0151` and applying again left the values in place.
+- **No wasted writes:** a 12,000-row run with `BATCH_SIZE` 5000 updated exactly as many rows as
+  it filled, confirming no `NULL`-to-`NULL` rewrites.
 
 Operators: see the [1.3 upgrade note](../administration/upgrade.md#upgrading-to-13x).
 

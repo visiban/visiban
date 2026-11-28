@@ -456,7 +456,7 @@ Read the notes for every version between your current release and the target bef
 !!! note "A one-time backfill of custom field \"changed at\" times (`boards.0152`)"
     Since 1.3, each custom field value on a card records when it last changed (#2651). Migration `boards.0151` adds the column, and `boards.0152` fills it for existing values from the card's history. Values with no matching history stay empty, and the API reports `changed_at: null` for them instead of a guessed time.
 
-    - **Safe during a rolling upgrade.** `0152` works in batches of 5000 rows and commits each batch on its own, so a pod still on the previous release is never blocked from saving a custom field for long.
+    - **Designed for a rolling upgrade.** `0152` works in batches of 5000 rows and commits each batch on its own, so a write from a pod still on the previous release waits for at most one batch. In a synthetic test with a concurrent writer, no transaction failed.
     - **How long it takes.** In a synthetic test on one local PostgreSQL 17 container (not production hardware), 2,000,000 custom field values took about 45 seconds. Time grows with the size of your `custom_field_values` table and the speed of your disk. If that table is large, run `migrate` against a copy of your database first.
     - **If `migrate` is interrupted,** run it again. The backfill only touches values that are still empty, so it resumes where it stopped.
 

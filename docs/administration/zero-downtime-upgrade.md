@@ -50,7 +50,7 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes one, `boards.0152`, which runs in batches and is safe during a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
+3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, including `boards.0152`, which runs in batches and is designed for a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
 
 4. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
@@ -205,7 +205,7 @@ are true for the release you're upgrading to:
   (search for "Maintenance window required" under
   [Release-specific upgrade notes](upgrade.md#release-specific-upgrade-notes) — every
   instance so far has been a pre-1.0 → 1.0 migration, not a 1.x → 1.x one).
-- Your migration scan in checklist step 3 surfaces a `RemoveField`, `DeleteModel`, or raw
+- Your migration scan in checklist step 4 surfaces a `RemoveField`, `DeleteModel`, or raw
   `DROP` that the changelog doesn't explain — treat an unexplained destructive operation as a
   reason to ask before upgrading, not a reason to skip the question.
 - You are skipping multiple minor versions in one upgrade and haven't confirmed that none of
@@ -247,7 +247,7 @@ If the migration itself was mid-way through an irreversible operation when it fa
 since Visiban's rules keep every 1.x migration additive), see
 [Rollback guidance](upgrade.md#rollback-guidance) in the main upgrade page (and its [restore procedure](upgrade.md#restoring-from-backup)) for which
 operations can be reversed with `manage.py migrate <app> <previous_migration>` and which
-require restoring the backup taken in checklist step 4.
+require restoring the backup taken in checklist step 5.
 
 ### The rollout itself is unhealthy (§2 Step 3 or 4)
 
