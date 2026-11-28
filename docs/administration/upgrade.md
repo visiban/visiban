@@ -152,7 +152,7 @@ A `NOT NULL` column without a default added to an existing table blocks any `INS
 If a column genuinely must be `NOT NULL` with no default, the migration must be split across releases:
 
 1. Release N: add the column as nullable.
-2. Backfill data (can be done in the same migration or a data migration).
+2. Backfill data in a separate, batched data migration (see [Backfilling a column with RunPython](../development/database-migrations.md#backfilling-a-column-with-runpython)).
 3. Release N+1: add the `NOT NULL` constraint as a separate migration.
 
 ### Rule 2 — Never drop a column in the same migration that removes the ORM reference
@@ -452,6 +452,15 @@ Read the notes for every version between your current release and the target bef
 
 !!! note "Custom field date and number values are canonicalized"
     Since 1.3, date custom-field values (card and swimlane) are stored as `YYYY-MM-DD` and digit-group underscores and non-ASCII digits in number values are rewritten (`1_000` becomes `1000`), on every write and, through the data migration `boards.0102_canonicalize_custom_field_values`, for values already stored (#2218). The value is the same day or number and still a string, but a script that compares a value it reads back with the spelling it once wrote (`20260105`, `2026-W02-1`) sees the canonical form instead. The migration changes data only and is safe during a rolling deploy. A value written through the API by a pod still on the previous release while the rollout is in progress is canonicalized the next time it is edited; until then the web app shows it without a threshold mark.
+
+!!! note "A one-time backfill of custom field \"changed at\" times (`boards.0152`)"
+    Since 1.3, each custom field value on a card records when it last changed (#2651). Migration `boards.0151` adds the column, and `boards.0152` fills it for existing values from the card's history. Values with no matching history stay empty, and the API reports `changed_at: null` for them instead of a guessed time.
+
+    - **Safe during a rolling upgrade.** `0152` works in batches of 5000 rows and commits each batch on its own, so a pod still on the previous release is never blocked from saving a custom field for long.
+    - **How long it takes.** In a synthetic test on one local PostgreSQL 17 container (not production hardware), 2,000,000 custom field values took about 45 seconds. Time grows with the size of your `custom_field_values` table and the speed of your disk. If that table is large, run `migrate` against a copy of your database first.
+    - **If `migrate` is interrupted,** run it again. The backfill only touches values that are still empty, so it resumes where it stopped.
+
+    For how the migration is written, see [Backfilling a column with RunPython](../development/database-migrations.md#backfilling-a-column-with-runpython).
 
 !!! note "Custom WebSocket clients: a failed access re-check now closes with `4503`"
     When the server cannot complete its access re-check on an open board or group WebSocket (a database or cache outage, for example), it now closes with the retryable code `4503` (4000 plus HTTP 503, like `4001` and `4003`). In 1.2 this case surfaced as `1011`, and the 1.2.0 notes told API clients to reconnect on `1011`. A custom client that lists the retryable codes must treat `4503` like `1011` (`1011` still arrives after an unexpected server error). The web app and the documented example already reconnect on `4503` and `1011`. See the [WebSocket API](../api/websockets.md).

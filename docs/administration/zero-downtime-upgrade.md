@@ -50,7 +50,9 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Scan the target release's migration files yourself** if you want a second signal beyond
+3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes one, `boards.0152`, which runs in batches and is safe during a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
+
+4. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
 
     ```bash
@@ -63,7 +65,7 @@ Work through this before touching the cluster.
     upgrade needs one — but it tells you which release finishes a rename or drop that a
     prior release started, so you know what changes shape.
 
-4. **Verify your most recent backup is current and restorable.** This playbook's rollback
+5. **Verify your most recent backup is current and restorable.** This playbook's rollback
    procedure (§4) covers rolling back a *deployment* — reverting to the previous image and,
    where possible, the previous migration. It does not recover data lost to an irreversible
    migration (a column or table drop). Take a fresh backup immediately before upgrading:
@@ -76,7 +78,7 @@ Work through this before touching the cluster.
     If you use an external managed PostgreSQL instance instead of the bundled StatefulSet,
     use your provider's snapshot mechanism instead.
 
-5. **Confirm the current rollout is healthy before starting a new one.**
+6. **Confirm the current rollout is healthy before starting a new one.**
 
     ```bash
     kubectl rollout status deployment/visiban-backend -n visiban --watch=false

@@ -534,6 +534,78 @@ making a foreign key `NOT NULL` scans the table whichever way it's written. If a
 
 ---
 
+## Backfilling a column with RunPython
+
+A new column often needs its existing rows filled in. Do it as a data migration, never inside
+the migration that adds the column, and write it so a rolling upgrade and an interrupted
+`migrate` are both safe. `boards/0152_backfill_value_changed_at` (#2651) is the worked
+example; its docstring carries the reasoning.
+
+1. **Add the column in its own migration.** A nullable `AddField` (`0151`), with nothing else
+   in it. The backfill is a second migration that depends on it, so it never runs while the
+   `ADD COLUMN` holds its lock.
+2. **Set `atomic = False` on the backfill migration and walk the table in keyset batches.**
+   Each batch reads the next `BATCH_SIZE` primary keys after a cursor
+   (`pk__gt=cursor`, `order_by("pk")`, `[:BATCH_SIZE]`), updates just those rows, and advances
+   the cursor. Each `.update()` commits on its own:
+
+    ```python
+    pks = list(
+        pending.filter(pk__gt=cursor).order_by("pk").values_list("pk", flat=True)[:BATCH_SIZE]
+    )
+    if not pks:
+        break
+    CustomFieldValue.objects.filter(pk__in=pks).update(value_changed_at=latest)
+    cursor = pks[-1]
+    ```
+
+    **Why:** one unbatched `UPDATE` in one transaction holds a row lock on every row it
+    touches until commit. During a rolling upgrade, writes from pods still on the old release
+    then block for the whole run. With small committed batches, a blocked write waits for one
+    batch, not the table. A keyset cursor (not `OFFSET`) keeps each batch cheap however far
+    in it is.
+3. **Select only the rows that will change.** `0152` filters on `value_changed_at__isnull=True`
+   and `Exists(history)`, so a row with no matching history is never touched. **Why:**
+   rewriting `NULL` to `NULL` still writes a new row version, which is table and WAL bloat for
+   nothing. It also makes the cursor walk past such rows without re-reading them.
+4. **Make it idempotent and resumable.** Because it only selects rows still `NULL`, an
+   interrupted `migrate` that is run again picks up where it stopped. This is what makes
+   `atomic = False` acceptable here, given the [warning above](#the-rule-that-matters-more-than-the-syntax)
+   that a non-atomic migration has no rollback: the backfill is a **single `RunPython`
+   operation**, so there is no earlier operation to leave applied when a later one fails. Never
+   put a schema operation (`AddField`, an index) in the same non-atomic migration.
+5. **Reverse with `RunPython.noop`** when the schema migration's reverse drops the column, as
+   `0151`'s does. There is nothing left to undo.
+6. **Test a walk that spans more than one batch.** The test patches `BATCH_SIZE` down to 2
+   and seeds five rows, with a row that has no history in the middle, then checks every row
+   with history was filled and the bare one stayed `NULL`. See
+   `test_walks_every_batch_past_rows_with_no_history` in
+   `backend/boards/tests/test_dimension_states_2651.py` (added in `2872dbdd0`). A test with
+   fewer rows than one batch never exercises the cursor.
+
+### Measured: `0152` at 2,000,000 rows
+
+These figures come from one by-hand run on 2026-11-28 with synthetic data on a local
+`postgres:17-alpine` container. They are not production hardware, and timing scales with table
+size and disk, so time the backfill on a production-sized snapshot before you rely on them.
+
+- **Data:** 2,000,000 `custom_field_values` rows (301 MB with indexes), 400,000 cards, and
+  3,100,000 `card_activities` rows (1,900,000 of them `custom_field_changed`).
+- **Result:** `0152` applied in 42-45 seconds. 1,720,000 values were filled and 280,000 were
+  left `NULL`, with 0 wrong timestamps and 0 missed matches.
+- **Under load:** a `pgbench` writer (4 clients updating random value rows) ran throughout
+  with 0 failed transactions. Throughput was about 10,600-13,000 tps during the backfill and
+  about 14,000 after, at an average latency of 0.27-0.37 ms. Maximum latency was not captured.
+- **Reverse and re-apply:** reversing to `0151` and applying again left the values in place,
+  and a full `migrate` through `0155` ran clean.
+- **No wasted writes:** a small run (12,000 values, `BATCH_SIZE` 5000, so two full batches)
+  updated exactly as many rows as it filled (10,000), confirming no `NULL`-to-`NULL`
+  rewrites.
+
+Operators: see the [1.3 upgrade note](../administration/upgrade.md#upgrading-to-13x).
+
+---
+
 ## SQLite
 
 Visiban supports a SQLite configuration for local development and small single-user installs,
