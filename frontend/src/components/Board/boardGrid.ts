@@ -320,7 +320,14 @@ export function bandSlotsFor(width: number | undefined): number {
 export function useBoardViewWidthVar(el: HTMLElement | null): number {
   const [bandSlots, setBandSlots] = useState(BAND_DEFAULT_COUNT);
   useLayoutEffect(() => {
-    if (!el) return;
+    if (!el) {
+      // Children mode never mounts the scroll box (#2671), so there is no element to measure; the viewport is the
+      // nearest width that is always there. Board settings reads this for "{K} fit on this screen".
+      const fromViewport = () => setBandSlots(bandSlotsFor(window.innerWidth));
+      fromViewport();
+      window.addEventListener("resize", fromViewport);
+      return () => window.removeEventListener("resize", fromViewport);
+    }
     const publish = () => {
       el.style.setProperty(BOARD_VIEW_WIDTH_VAR, `${el.clientWidth}px`);
       setBandSlots(bandSlotsFor(el.clientWidth));
