@@ -142,9 +142,9 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
           <CustomFieldLink value={value} variant="host" maxHostChars={wrapFull ? undefined : 20} stopPropagation />
         ) : multiEntries ? (
           // Up to three, wrapping: the row header is a narrow vertical column.
-          <MultiSelectChips entries={multiEntries} definition={definition} max={3} wrap={!singleLine} />
+          <MultiSelectChips entries={multiEntries} definition={definition} max={wrapFull ? undefined : 3} wrap={!singleLine} fullText={wrapFull} />
         ) : colorKey ? (
-          <ChoiceBadge colorKey={colorKey}>{bandText(20)}</ChoiceBadge>
+          <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
         ) : (
           <span className={`${band ? "text-fg font-medium" : "text-fg-secondary"} ${clip}`}>
             {bandText(20)}

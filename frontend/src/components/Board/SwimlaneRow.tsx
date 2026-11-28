@@ -341,8 +341,9 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
       userDateFormat={userDateFormat}
       // #2663: a one-line band does not wrap a multi-select.
       singleLine={oneLine && !fieldsOpen}
-      // #2668: opened, the band shows each label and value in full.
-      full={fieldsOpen}
+      // #2668: opened, the band shows each label and value in full. A wrapping band (two or fewer
+      // Band fields) has no one-line clip, and may have no toggle, so it is always in full.
+      full={fieldsOpen || !oneLine}
     />
   );
 

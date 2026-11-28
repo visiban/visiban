@@ -29,6 +29,7 @@ import {
 } from "../utils/customFieldValue";
 import CustomFieldValueDisplay from "../components/Card/CustomFieldValueDisplay";
 import MultiSelectChips from "../components/Card/MultiSelectChips";
+import { ChoiceBadge } from "../components/Card/ChoiceValue";
 import ChoiceColorPicker, { CHOICE_COLOR_ESCAPE_PRIORITY } from "../components/Board/ChoiceColorPicker";
 import ModalWrapper from "../components/shared/ModalWrapper";
 import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
@@ -303,6 +304,27 @@ describe("MultiSelectChips — colored choices (#1391)", () => {
     expect(tinted).toHaveClass("cf-choice-badge", "max-w-[6rem]", "truncate", "min-w-0");
     expect(tinted).toHaveTextContent("web");
     expect(screen.getByTitle("ios")).toHaveClass("bg-surface-hover");
+  });
+
+  it("lets a tinted choice badge wrap only when asked, and truncates by default (#2668)", () => {
+    const { rerender } = render(<ChoiceBadge colorKey="green">Long label</ChoiceBadge>);
+    expect(screen.getByText("Long label")).toHaveClass("truncate");
+    rerender(<ChoiceBadge colorKey="green" wrap>Long label</ChoiceBadge>);
+    expect(screen.getByText("Long label")).toHaveClass("break-words");
+    expect(screen.getByText("Long label")).not.toHaveClass("truncate");
+  });
+
+  it("shows every multi-select entry, wrapping, in the band's full mode, and folds past three otherwise (#2668)", () => {
+    const def = shape({ field_type: "multi_select", choices: ["a", "b", "c", "d", "e"], choice_colors: { a: "green" } });
+    const value = JSON.stringify(["a", "b", "c", "d", "e"]);
+    const { container, rerender } = render(<CustomFieldValueDisplay definition={def} value={value} variant="band" />);
+    expect(container).toHaveTextContent("+2");
+    expect(screen.queryByTitle("e")).toBeNull();
+    rerender(<CustomFieldValueDisplay definition={def} value={value} variant="band" full />);
+    expect(container).not.toHaveTextContent("+2");
+    expect(screen.getByTitle("e")).toHaveClass("break-words");
+    expect(screen.getByTitle("e")).not.toHaveClass("truncate");
+    expect(screen.getByTitle("a")).toHaveClass("break-words");
   });
 });
 

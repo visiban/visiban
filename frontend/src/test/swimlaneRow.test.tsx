@@ -980,6 +980,32 @@ describe('SwimlaneRow band slots (#2663)', () => {
     expect(group().className).not.toContain('overflow-hidden')
   })
 
+  describe('long band values (#2668)', () => {
+    const long = 'x'.repeat(40)
+    const textDefs = [1, 2, 3].map((id) => ({
+      id, uid: `tf${id}`, name: `Text ${id}`, field_type: 'text', choices: [], choice_colors: {}, position: id,
+      show_on_row: false, is_admin_only: false, band_visibility: 'band',
+    })) as unknown as SwimlaneCustomFieldDefinition[]
+    const textLane = (n: number) => ({
+      ...swimlane,
+      custom_field_values: textDefs.slice(0, n).map((d, i) => ({ field_definition: d.id, value: i === 0 ? long : 'short' })),
+    })
+
+    it('shows a long value in full on a two-field lane that has no toggle', () => {
+      render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={textLane(2)} swimlaneFieldDefinitions={textDefs.slice(0, 2)} />)
+      expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
+      expect(group()).toHaveTextContent(long)
+    })
+
+    it('clips a long value on a closed one-line band and shows it in full when open', async () => {
+      const user = userEvent.setup()
+      render(<SwimlaneRow {...defaultProps()} isAdmin={false} swimlane={textLane(3)} swimlaneFieldDefinitions={textDefs} bandSlots={3} />)
+      expect(group()).not.toHaveTextContent(long)
+      await user.click(screen.getByTestId('swimlane-fields-toggle'))
+      expect(group()).toHaveTextContent(long)
+    })
+  })
+
   it('shows the rename button\'s focus ring inside its truncating parent (#2669)', () => {
     render(<SwimlaneRow {...defaultProps()} />)
     expect(screen.getByTestId('swimlane-name').className).toContain('p-0.5 -m-0.5')

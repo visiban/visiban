@@ -1401,13 +1401,13 @@ describe('Swimlane URL fields (#1390)', () => {
     expect(screen.getByTitle('CRM: https://www.crm.example.com/acct/42')).toBeInTheDocument()
   })
 
-  it('truncates a long hostname on the row chip at 20 characters', () => {
+  it('shows a long hostname in full on a wrapping band (#2668; the one-line band clips at 20)', () => {
     const def = makeDef({ id: 1, name: 'CRM', field_type: 'url' })
     renderRow(
       makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'https://a-very-long-subdomain.example.com/' }] }),
       [def]
     )
-    expect(screen.getByRole('link')).toHaveTextContent('a-very-long-subdomai…')
+    expect(screen.getByRole('link')).toHaveTextContent('a-very-long-subdomain.example.com')
   })
 
   it('double-clicking the link does not open the swimlane editor', () => {
@@ -1465,7 +1465,7 @@ describe('Swimlane URL fields (#1390)', () => {
 })
 
 describe('Swimlane multi-select fields (#1391)', () => {
-  it('renders up to three entries on the row chip, then +N', () => {
+  it('renders every entry on a wrapping band, with no +N (#2668)', () => {
     const def = makeDef({ id: 1, name: 'Markets', field_type: 'multi_select', choices: ['EMEA', 'AMER', 'APAC', 'LATAM'] })
     renderRow(
       makeSwimlane({ custom_field_values: [{ field_definition: 1, value: '["EMEA","AMER","APAC","LATAM"]' }] }),
@@ -1473,8 +1473,8 @@ describe('Swimlane multi-select fields (#1391)', () => {
     )
     expect(screen.getByText('EMEA')).toBeInTheDocument()
     expect(screen.getByText('APAC')).toBeInTheDocument()
-    expect(screen.queryByText('LATAM')).not.toBeInTheDocument()
-    expect(screen.getByText('+1')).toHaveAttribute('title', 'EMEA, AMER, APAC, LATAM')
+    expect(screen.getByText('LATAM')).toBeInTheDocument()
+    expect(screen.queryByText('+1')).not.toBeInTheDocument()
   })
 
   it('offers Multi-select in the swimlane field type picker', async () => {

@@ -20,6 +20,8 @@ interface BadgeProps {
   children: ReactNode;
   className?: string;
   title?: string;
+  /** Wrap a long label instead of truncating it (the lane band in full mode, #2668). Default: truncate. */
+  wrap?: boolean;
 }
 
 /**
@@ -30,14 +32,14 @@ interface BadgeProps {
  * #2096) through the `cf-choice-badge` class (index.css), which switches it
  * with the theme. See frontend/CLAUDE.md § Badges and labels.
  */
-export function ChoiceBadge({ colorKey, children, className, title }: BadgeProps) {
+export function ChoiceBadge({ colorKey, children, className, title, wrap = false }: BadgeProps) {
   return (
     <span
       // min-w-0 baked in here (not left to call sites) — #1411: a `truncate`
       // span's ellipsis never engages inside a flex container without an
       // explicit min-width override, so every caller needs it, not just the
       // ones that happened to add it.
-      className={`cf-choice-badge rounded px-1.5 py-0.5 text-xs truncate min-w-0 ${className ?? ""}`}
+      className={`cf-choice-badge rounded px-1.5 py-0.5 text-xs ${wrap ? "break-words" : "truncate"} min-w-0 ${className ?? ""}`}
       style={choiceBadgeStyle(colorKey)}
       data-choice-color={colorKey}
       title={title}
