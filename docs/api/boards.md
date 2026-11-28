@@ -458,7 +458,7 @@ Time-in-stage heatmap derived from `CardMovement` records.
 | `stalled_days` | integer | board's `staleness_threshold_days` | When provided, overrides the board setting for stalled-card detection in this request only. Must be a positive integer (`≥ 1`, `≤ 90`). Returns `400` if non-integer, `≤ 0`, or `> 90`. Omit to use the board's configured threshold. |
 | `swimlane_id` | integer | none | Only cards currently in this swimlane, as on the [flow metrics](#flow-metrics) endpoints. Narrows the dwell, velocity, stalled-card and `blocked` sections together; `swimlanes` lists only that swimlane. |
 | `label_id` | integer | none | Only cards currently carrying this label. Combines with `swimlane_id` (both must match). |
-| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Caps the stalled cards of **all swimlanes together** at this many, keeping the board's longest-unmoved cards; each swimlane's list keeps its usual order and gains `stalled_cards_total` (its count before the cut), and the response gains `sampled`. Without it, or with `all`, the response is unchanged. Every other field is unaffected. See [Capped lists](#flow-metric-limit). |
+| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Caps the `swimlanes` rows at this many (*1.3*, #2548), keeping the swimlanes with the most stalled cards, then the most `high`, then `warning` cells (Current and In period both count), then the most cells with data, in board order; ties keep board order, and the response gains `swimlanes_total` (the rows before the cut). Then caps the stalled cards of **the swimlanes shown, together** at this many, keeping the longest-unmoved cards; each swimlane's list keeps its usual order and gains `stalled_cards_total` (its count before the cut). With `limit` the response also gains `sampled`, `true` when either cut dropped something. Without it, or with `all`, the response is unchanged. A kept row is exactly the row the uncapped response has (besides `stalled_cards`), and `board_medians` and `blocked` are computed from every swimlane. See [Capped lists](#flow-metric-limit). |
 
 A `swimlane_id` or `label_id` that is not on this board, including one that belongs to another board, returns the same `400` as one that does not exist. Without either parameter the response is unchanged.
 
@@ -542,6 +542,9 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
 | `blocked.blocks_per_column` | object | Number of blocks overlapping the window per column. |
 | `blocked.top_reasons` | array | Up to 10 `{reason, count, total_days, total_seconds}`, most frequent first (ties: more blocked time first). Reasons that differ only in case or spacing are one entry, shown with the newest spelling. Includes blocks in a column that no longer exists. |
 | `swimlanes[].stalled_cards` | array | Cards that have not moved for longer than `stalled_threshold_days`. Each entry is `{ "id", "uid", "title", "days_since_move", "days_since_move_exact" }`. `days_since_move` is whole days, floored (a card unmoved 7.9 days reads `7`); `days_since_move_exact` (*new in 1.3*, #2297) is the same span rounded to 0.1, matching the Needs attention list. A [planned child](../features/board.md) is never listed, and a released one counts from its release if that is later than its last move (*new in 1.3*, #2554). |
+| `swimlanes_total` | integer | *New in 1.3* (#2548). Only with `limit`: the swimlane rows before `limit` cut `swimlanes`. More than `swimlanes` holds means rows were left out. |
+| `sampled` | boolean | *New in 1.3* (#2429, #2548). Only with `limit`: `true` when either cut dropped something, a swimlane row from `swimlanes` or a card from a swimlane's `stalled_cards`; `false` when everything fit. |
+| `swimlanes[].stalled_cards_total` | integer | *New in 1.3* (#2429). Only with `limit`: that swimlane's stalled cards before the cut. |
 
 *Changed in 1.3* (#448): columns are matched by identity, never by name. A column deleted and recreated under the same name no longer inherits the old column's visits, done flag or blocked time.
 
@@ -586,6 +589,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 | `throughput` | each period's `card_uids` (and `by_group[].card_uids`) to the first `limit`; `count` is never cut | `sampled` |
 | `attention` | `items` to the first `limit`, in their usual order: cards in progress first, oldest first, then the rest by days without movement, so a card not in progress is cut before any card in progress | `items_total`, `sampled` |
 | `overview` | each section as its own endpoint does | as above, per section |
+| [`analytics`](#get-apiv1boardsidanalytics) | the `swimlanes` rows to `limit`, the most stalled and hottest kept in board order (#2548), then the shown rows' `stalled_cards` together to `limit`, the longest-unmoved kept | `swimlanes_total`, each row's `stalled_cards_total`, `sampled` |
 
 `sampled` is `true` when a list was actually cut, `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included. Downsampling is deterministic: the same board and query give the same samples. The Analytics page sends `limit=300`. `dwell`, `cumulative-flow`, `swimlanes` and `blocked` have no per-card list to cap and ignore `limit` like any unknown parameter, whatever its value.
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
@@ -18,11 +18,13 @@ import { NoHistoryState, NoMatchState, isNarrowed } from "./FlowEmptyStates";
 import FlowDrillDrawer from "./FlowDrillDrawer";
 import FlowSection from "./FlowSection";
 import { resolveZone } from "./flowFormat";
-import { exportCsv, loadViewMode, saveViewMode } from "./heatmap";
-import type { ViewMode } from "./heatmap";
+import { getBoardAnalytics } from "../../../api/boards";
+import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
+import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
 import { useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
-import { analyticsErrorMessage, analyticsErrorRetryable } from "../../../api/analyticsErrors";
+import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
+import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import { useFlowDrill } from "./useFlowDrill";
 
 interface Props {
@@ -53,6 +55,13 @@ interface Props {
   onFetchedFilters?: (filters: FlowFilters | null) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
+}
+
+/** The export's failure copy: a refusal gets its own words, and "Try again" only when retrying can help (#2428, #2645). */
+function exportFailedMessage(kind: AnalyticsErrorKind | null): string {
+  const own = kind === null ? null : analyticsErrorMessage(kind);
+  if (own) return own;
+  return "Export failed. Try again.";
 }
 
 function isEmpty(cycle: FlowCycleTime, throughput: FlowThroughput, cumulative: FlowCumulativeFlow, age: FlowWipAge) {
@@ -165,6 +174,38 @@ export default function AnalyticsOverview({
   useEffect(() => { setIsolated(null); }, [groupSignature]);
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
   const exportable = analytics?.swimlanes ? analytics : null;
+  const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | null>(null);
+  // A failure belongs to the filters it was raised for: new filters make it stale (#2548).
+  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}`;
+  useEffect(() => { setExportFailed(null); }, [shownKey]);
+  // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
+  // swimlane, so a capped response is fetched again without `limit`, for the
+  // filters the rows on screen were fetched for.
+  const [exporting, setExporting] = useState(false);
+  // The ref is the guard (a second click in the same tick still sees the old state); the state only drives aria-disabled.
+  const exportingRef = useRef(false);
+  const exportHeatmap = async (data: AnalyticsData) => {
+    if (exportingRef.current) return;
+    setExportFailed(null);
+    if (!rowsCapped(data)) {
+      exportCsv(data, mode);
+      return;
+    }
+    exportingRef.current = true;
+    setExporting(true);
+    try {
+      // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
+      const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
+        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
+      ), cancelableWait) as AnalyticsData;
+      exportCsv(full, mode);
+    } catch (err) {
+      setExportFailed(analyticsErrorKind(err));
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4 min-w-0" data-testid="flow-metrics">
@@ -177,13 +218,17 @@ export default function AnalyticsOverview({
         onBreakdownChange={setBreakdown}
         breakdownFields={fields}
         actions={canExport && exportable ? (
+          <>
+          {exportFailed !== null && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
           <button
             type="button"
-            onClick={() => exportCsv(exportable, mode)}
-            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            onClick={() => { void exportHeatmap(exportable); }}
+            aria-disabled={exporting || undefined}
+            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
           >
-            Export CSV
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
+          </>
         ) : undefined}
       />
       {legendGroups && legendGrouping && !empty && (
@@ -293,6 +338,7 @@ export default function AnalyticsOverview({
                 onOpenColumn={openColumn}
                 isolated={isolated}
                 breakdownNoun={noun}
+                canExport={canExport && exportable !== null}
               />
             </RegionSlot>
             <ChartRow>

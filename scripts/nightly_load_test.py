@@ -399,6 +399,9 @@ def _overview_urls(base_url, board_id):
 
 # The documented busy refusal of the analytics concurrency limit: 503 with this code.
 ANALYTICS_BUSY_CODE = "analytics_busy"
+# The documented refusal of the analytics request bound (#2644): 503 with this code, no Retry-After.
+# An admitted request ran past ANALYTICS_MAX_SECONDS and the server stopped it and freed its slot.
+ANALYTICS_TIMEOUT_CODE = "analytics_timeout"
 
 
 class AnalyticsBusyRefusal(RuntimeError):
@@ -855,6 +858,8 @@ def _self_test():
     for args_, want in (((200, None, None), "ok"), ((503, ANALYTICS_BUSY_CODE, "10"), "busy"),
                         ((503, ANALYTICS_BUSY_CODE, None), "unexpected"), ((503, None, "10"), "unexpected"),
                         ((422, TOO_LARGE_CODE, None), "too_large"), ((422, "other", None), "unexpected"),
+                        ((503, ANALYTICS_TIMEOUT_CODE, None), "timeout"), ((503, "other_503", "10"), "unexpected"),
+                        ((422, ANALYTICS_TIMEOUT_CODE, None), "unexpected"),
                         ((500, None, None), "unexpected")):
         if _classify_analytics_response(*args_) != want:
             failures.append(f"exit run: _classify_analytics_response{args_} != {want}")
@@ -882,6 +887,11 @@ def _self_test():
          True),
         # too_large is not a refusal: with no busy at all, nothing was refused by the cap (a round within
         # the bound, so only the refusal rule can fail it).
+        # #2644: a request the server's bound stopped (503 analytics_timeout) took the slot, so it is admitted.
+        ("bound-stopped opens admitted, the rest busy",
+         _evaluate_over_cap(mixed(*["timeout"] * room, *["busy"] * (n_opens - room)), n_opens, cap1, True, n_opens)[0], True),
+        ("timeout is not a refusal", _evaluate_over_cap(mixed("ok", "timeout", "timeout"), n_opens, cap1, True, n_opens)[0], False),
+        ("an unrelated 503 stays unexpected", _evaluate_over_cap(burst() + [(_classify_analytics_response(503, "other_503", "10"), 0.1, 0)], n_opens, cap1, True, n_opens)[0], False),
         ("too_large is not a refusal", _evaluate_over_cap(mixed("ok", "too_large", "too_large"), n_opens, cap1, True, n_opens)[0],
          False),
         ("too_large is not a refusal (wide round)",
@@ -1103,6 +1113,10 @@ def _self_test():
     for label, exc, want in (
         ("422 analytics_too_large", _http_exc(422, TOO_LARGE_CODE), STATUS_REFUSED),
         ("503 analytics_busy on a single request", _http_exc(503, ANALYTICS_BUSY_CODE), STATUS_ERROR),
+        ("503 analytics_timeout (the request bound, #2644)", _http_exc(503, ANALYTICS_TIMEOUT_CODE), STATUS_REFUSED),
+        ("503 with no code", _http_exc(503, None), STATUS_ERROR),
+        ("503 with another code", _http_exc(503, "other"), STATUS_ERROR),
+        ("422 analytics_timeout (wrong status)", _http_exc(422, ANALYTICS_TIMEOUT_CODE), STATUS_ERROR),
         ("422 with another code", _http_exc(422, "other"), STATUS_ERROR),
         ("500", _http_exc(500, None), STATUS_ERROR),
         ("ReadTimeout", requests.exceptions.ReadTimeout("x"), STATUS_TIMEOUT),
@@ -1114,6 +1128,8 @@ def _self_test():
             failures.append(f"exit run: _failure({label}) is {_failure(exc)[0]!r}, expected {want!r}")
     if "movement cap" not in _failure(_http_exc(422, TOO_LARGE_CODE))[1]:
         failures.append("exit run: a 422 analytics_too_large does not say it is the movement cap")
+    if "ANALYTICS_MAX_SECONDS" not in _failure(_http_exc(503, ANALYTICS_TIMEOUT_CODE))[1]:
+        failures.append("exit run: a 503 analytics_timeout does not say it is the request bound")
     # The timeout detail names the limit that applied (#2595): read vs connect, and a per-call value.
     _rt = _failure(requests.exceptions.ReadTimeout("x"))[1]
     _ct = _failure(requests.exceptions.ConnectTimeout("x"))[1]
@@ -1650,14 +1666,15 @@ _EXIT_IDLE_PROBE_PATH = "metrics/wip-age/"
 # What each exit-run record's ``status`` says (#2595), so a refusal is never read as an error or a
 # timeout, nor any of them as a measurement. Only ``measured`` can pass a bar.
 #   measured: the figure was measured (it may still be over its bar).
-#   refused:  a documented refusal, 422 analytics_too_large: the board is over the movement cap
-#             (ANALYTICS_MAX_MOVEMENTS). Recorded with value null and still FAILS the bar: the bar is
+#   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap,
+#             ANALYTICS_MAX_MOVEMENTS), or 503 analytics_timeout (the request ran past the server's
+#             ANALYTICS_MAX_SECONDS bound, #2644). Recorded with value null and still FAILS the bar: the bar is
 #             about this board, and the server did not answer for it.
 #   timeout:  no response within EXIT_READ_TIMEOUT_SECONDS.
 #   error:    anything else, including a 503 analytics_busy on a single-request check (it runs alone,
 #             after the idle wait, so a busy there is a defect, not the cap working), a measurement
 #             not run because the server never went idle, and too few samples.
-# In the over-cap burst, 503 analytics_busy and 422 analytics_too_large are the MEASUREMENT (see
+# In the over-cap burst, 503 analytics_busy, 422 analytics_too_large and 503 analytics_timeout are the MEASUREMENT (see
 # _evaluate_over_cap), not failures.
 STATUS_MEASURED, STATUS_REFUSED, STATUS_TIMEOUT, STATUS_ERROR = "measured", "refused", "timeout", "error"
 # The scale-100 summary probe (#2430, deferred from #2432) adds one more status, used by that probe
@@ -1680,10 +1697,12 @@ def _bar(name, value, limit, unit, lower_is_better=True):
 
 
 def _classify_analytics_response(status, code, retry_after):
-    """Name an analytics response: ok, busy, too_large or unexpected.
+    """Name an analytics response: ok, busy, too_large, timeout or unexpected.
 
     ``busy`` is the documented 503 ``analytics_busy`` with its ``Retry-After`` (#2428);
-    ``too_large`` is the documented 422 ``analytics_too_large``. A 503 without the code or the
+    ``too_large`` is the documented 422 ``analytics_too_large``; ``timeout`` is the documented 503
+    ``analytics_timeout`` (the server's request bound stopped an admitted open, #2644), which took a slot
+    like ``too_large`` and counts as ADMITTED. A 503 without the code or the
     header, or any other status, is ``unexpected``.
     """
     if status == 200:
@@ -1692,6 +1711,8 @@ def _classify_analytics_response(status, code, retry_after):
         return "busy"
     if status == 422 and code == TOO_LARGE_CODE:
         return "too_large"
+    if status == 503 and code == ANALYTICS_TIMEOUT_CODE:
+        return "timeout"
     return "unexpected"
 
 
@@ -1712,7 +1733,7 @@ def _evaluate_over_cap(outcomes, concurrency, cap, server_alive, users):
     refusal by admission. On a board over the movement cap every admitted open is a 422, and that
     still tests the cap.
 
-    It then passes only when every request was ok, busy or too_large (no stall, no unexpected
+    It then passes only when every request was ok, busy, too_large or timeout (no stall, no unexpected
     status), AT LEAST ONE open was admitted AND at least one was refused (an all-refused burst
     proves nothing: the first exit run's 24 busy, 0 admitted came from a slot still held by an
     earlier timed-out request, and no open ever reached the cap), no round admitted more opens
@@ -1732,9 +1753,10 @@ def _evaluate_over_cap(outcomes, concurrency, cap, server_alive, users):
         return False, "a request stalled"
     if "unexpected" in kinds:
         return False, f"{kinds.count('unexpected')} request(s) had an unexpected status"
-    admitted_total = kinds.count("ok") + kinds.count("too_large")
+    admitted_total = kinds.count("ok") + kinds.count("too_large") + kinds.count("timeout")
     refused_total = kinds.count("busy")
     counts = (f"{kinds.count('ok')} ok, {kinds.count('too_large')} too_large (admitted), "
+              f"{kinds.count('timeout')} timeout (admitted), "
               f"{refused_total} busy (refused) over {users} distinct users")
     if not admitted_total:
         return False, (f"{counts}: no open was admitted, so nothing tested the cap (was the analytics slot "
@@ -1743,7 +1765,7 @@ def _evaluate_over_cap(outcomes, concurrency, cap, server_alive, users):
         return False, f"{counts}: no open was refused, so the cap was never exercised"
     admitted = {}
     for kind, _, rnd in outcomes:
-        admitted[rnd] = admitted.get(rnd, 0) + (kind in ("ok", "too_large"))
+        admitted[rnd] = admitted.get(rnd, 0) + (kind in ("ok", "too_large", "timeout"))
     most = max(admitted.values(), default=0)
     if most > room:
         return False, (f"{counts}; one round admitted {most} opens, more than ANALYTICS_MAX_CONCURRENT={cap} plus "
@@ -1810,6 +1832,10 @@ def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
             return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. The board is "
                                     "over the movement cap (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
                                     "fails because the server did not answer for this board")
+        if resp.status_code == 503 and code == ANALYTICS_TIMEOUT_CODE:
+            return STATUS_REFUSED, (f"503 {ANALYTICS_TIMEOUT_CODE} from {resp.url}: refused, not measured. The server "
+                                    "stopped the request at its bound (ANALYTICS_MAX_SECONDS), a documented limit "
+                                    "that frees the slot; the bar fails because the server did not answer for this board")
         if resp.status_code == 503 and code == ANALYTICS_BUSY_CODE:
             return STATUS_ERROR, (f"503 {ANALYTICS_BUSY_CODE} from {resp.url} although the analytics slot was "
                                   "free just before: the measurement did not run alone; not measured")
@@ -1919,7 +1945,7 @@ def _evaluate_exit_run(m):
         _bar("concurrent_peak_rss_mb", m.get("concurrent_peak_rss_mb"), CONTAINER_MEMORY_LIMIT_MB, "MB"),
     ]
     over = {"check": "over_cap_refused_cleanly", "value": None,
-            "bar": ("at least one open admitted (200, or 422 analytics_too_large after taking the slot) and at least "
+            "bar": ("at least one open admitted (200, 422 analytics_too_large, or 503 analytics_timeout, each after taking the slot) and at least "
                     "one refused 503 analytics_busy; no stall, no OOM"),
             "unit": "", "passed": bool(over_ok), "detail": over_detail}
     records.append(over)
@@ -2047,7 +2073,7 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
         elif unread:
             m["unread_count_p95_ms"] = _percentile(unread, 95)
         m["over_cap"] = _evaluate_over_cap(outcomes, concurrency, cap, ops.alive(), users)
-        m["responses"] = {k: [o[0] for o in outcomes].count(k) for k in ("ok", "busy", "too_large", "unexpected", "stall")}
+        m["responses"] = {k: [o[0] for o in outcomes].count(k) for k in ("ok", "busy", "too_large", "timeout", "unexpected", "stall")}
     saved()
     # Last (#2606): the slowest, least predictable request, with its own long timeout, so a slow or
     # stuck answer cannot make the burst, unread-count and over-cap checks "not run". Nothing follows

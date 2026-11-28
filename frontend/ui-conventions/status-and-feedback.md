@@ -63,6 +63,8 @@ When the server caps a list and sends `X-Total-Count` / `X-Truncated`, show `<p 
 
 **A capped option list says "Showing N of M <noun>, by <order>." (#2449).** For a list the server cuts to a limit and reports the full count (`boards_total`): `<p className="text-xs text-fg-muted">`, built only through `boardsCapLine` (`components/Card/childBoardOptionsCap.ts`), or `unavailableCapLine` for the disabled "can't take children yet" options (`unavailable_total`, #2720), so the wording stays in one place, computed once per render, and hidden when M is absent or no more than N. Tie it to its select with `aria-describedby` (`SelectDropdown`'s `ariaDescribedBy`).
 
+**A cap note that points at an action names it only for viewers who have it (#2548).** A capped heatmap or table note ('Showing N of M swimlanes ... Export CSV includes them all') mentions Export CSV only when the viewer can export (`canExport`); otherwise it ends after the filter advice. A button that refetches uncapped data for an export stays mounted and `aria-disabled` while busy, switches its label to 'Exporting…', and clears its failure line when the filters change.
+
 A cap line sits under the select it describes, in the same column, never beside it as another item in the select's row (#2720).
 
 A chooser built from a filtered subset of capped lists must still disclose the cap (#2724: Link existing builds its list from `boards` and the `first_column_closed` rows of `unavailable`; `linkableCapLine` says the list may be incomplete when either was cut, without claiming a linkable count, and only when that list is what the chooser shows). A cap line for a merged or derived list is count-free: never reuse a source list's "Showing N of M" sentence when the select does not show that list.
