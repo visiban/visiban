@@ -41,6 +41,38 @@ every requirement and turns the mode off.
 Over MCP, **Block** acts as **Hard**: an MCP tool call can't send an override
 reason, so a move that would need one is refused.
 
+## When a move is refused
+
+When a **Block** or **Hard** column refuses a move, the notice lists what the
+card still needs ("Needs: Amount more than 50,000 and Owner filled.") and
+offers **Fill in and move**. It opens a short form with one field per unmet
+requirement and the rule it must meet. **Save and move** saves the values and
+then moves the card:
+
+- If the save fails, the form stays open with your values and says why.
+- If something is still not met, the form stays open and shows what is still
+  needed.
+- If only a WIP or weight limit still stops the move, the form closes and the
+  limit notice says your values were saved.
+
+Viewers and collaborators can't edit a card's fields, so they get no actions.
+
+On a **Block** column, a board admin also sees **Move anyway (admin
+override)**, and the card's assignee sees **Move anyway (assignee override)**
+when the board allows it and someone else assigned the card to them. A member
+who assigned the card to themselves is told a board admin needs to move it.
+Moving anyway asks for a reason (required, at most 500 characters), which is
+visible to everyone on the board and saved to the card's history. One reason
+covers every limit the move trips, entry requirements and WIP together.
+**Hard** columns offer no override to anyone.
+
+In a **Warn** column the move goes through, and the notice's **Fill in** opens
+the same form, with **Save** only.
+
+**Bulk moves never override.** Cards a column's requirements refuse stay where
+they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
+requirements not met."
+
 ## When requirements are checked
 
 - Moving a card **forward** into the column (from a column to its left).
