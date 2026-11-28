@@ -18,9 +18,12 @@ import type { ThresholdDirection } from "../types";
 import { formatDueDate } from "./date";
 import { activeDueDate } from "./plannedFields";
 import { isPinnedValueField } from "./stages";
+import { buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
+import { todayInTimezone } from "./date";
+import { instanceTimezone } from "./instanceTimezone";
 
 /** What a fact jumps to. A `field:<id>` target is a pinned custom field's row. */
-export type KeyFactTarget = "move" | "assignee" | "due" | `field:${number}`;
+export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | `field:${number}`;
 
 export interface KeyFact {
   /** Stable React key and test handle. */
@@ -37,7 +40,7 @@ export interface KeyFact {
   /** Full value for a tooltip when the visible text is truncated. */
   title?: string;
   /** Text tone for urgency (on-tint tokens); default neutral. #1922 may add a tone when it adds Readiness. */
-  tone?: "danger";
+  tone?: "danger" | "warning" | "success" | "quiet";
   /** Assignee facts show a small avatar. */
   avatarUser?: Card["assignee"];
   /**
@@ -114,6 +117,23 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
       label: `${info.label}${overdue ? ", overdue" : ""}, ${longDate(card.due_date)}. Go to Due date`,
       staticLabel: `${info.label}${overdue ? ", overdue" : ""}, ${longDate(card.due_date)}`,
       tone: overdue ? "danger" : undefined,
+    });
+  }
+
+  // Readiness (#2617): only on a board with dimension fields; the plans ride the
+  // card, so there is no loading or error case here (the table's other rows are
+  // produced by `readinessFact` for a host that reads them separately).
+  if (board.custom_field_definitions.some((d) => d.is_dimension === true)) {
+    const blocks = buildDimensionBlocks(card, board.custom_field_definitions, swimlane, todayInTimezone(instanceTimezone(), now));
+    const fact = readinessFact(readiness(blocks));
+    facts.push({
+      key: "readiness",
+      target: "dimensions",
+      glyph: fact.tone === "warning" ? "\u26A0" : fact.tone === "success" ? "\u2713" : undefined,
+      text: fact.text,
+      label: fact.label,
+      staticLabel: fact.label.replace(/\. Jump to Dimensions$/, ""),
+      tone: fact.tone === "neutral" ? undefined : fact.tone,
     });
   }
 

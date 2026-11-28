@@ -91,6 +91,8 @@ vi.mock('react-router-dom', async () => {
 vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
+  // The Matrix layout (#1924) reads its own endpoint; it never answers here, so the matrix stays on its skeleton.
+  getDimensionMatrix: vi.fn(() => new Promise(() => {})),
 }))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
@@ -685,5 +687,55 @@ describe('BoardView — leaving Focus from Children mode restores the grid (#237
     await act(async () => { fireEvent.click(screen.getByTestId('lane-children-20')) })
     expect(mockSearchParams.get('show')).toBe('children')
     await backToCards()
+  })
+})
+
+describe('BoardView — the Matrix layout (#1924)', () => {
+  const dimension = { id: 31, uid: 'f-sec', name: 'Security review', field_type: 'dropdown', choices: ['Open', 'Done'], position: 0, is_dimension: true, choice_resolutions: { Done: 'satisfied' } }
+
+  it('offers Matrix to an admin on a board with no dimensions, opening the setup state, and Cards leaves it', async () => {
+    liveParams.on = true
+    try {
+      mockBoardContextValue = makeContext({ board: makeBoard() })
+      render(<BoardView />)
+      await act(async () => {})
+      const group = screen.getByTestId('show-mode')
+      expect(within(group).queryByRole('button', { name: 'Children' })).toBeNull()
+      await act(async () => { fireEvent.click(within(group).getByRole('button', { name: 'Matrix' })) })
+      expect(mockSearchParams.get('layout')).toBe('matrix')
+      expect(localStorage.getItem(`board:${mockBoardContextValue.board!.id}:show-mode`)).toBe('matrix')
+      expect(await screen.findByText('This board has no dimensions yet')).toBeInTheDocument()
+      expect(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Matrix' })).toHaveAttribute('aria-pressed', 'true')
+      await act(async () => { fireEvent.click(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Cards' })) })
+      expect(mockSearchParams.get('layout')).toBeNull()
+      expect(screen.queryByTestId('dimension-matrix')).toBeNull()
+    } finally {
+      liveParams.on = false
+      localStorage.clear()
+    }
+  })
+
+  it('hides the layout switch from a member on a board with no dimensions', async () => {
+    mockBoardContextValue = makeContext({ board: makeBoard({ current_user_role: 'member' }) })
+    render(<BoardView />)
+    await act(async () => {})
+    expect(screen.queryByTestId('show-mode')).toBeNull()
+  })
+
+  it('restores a remembered Matrix layout for a member on a board with a dimension', async () => {
+    liveParams.on = true
+    try {
+      const board = makeBoard({ current_user_role: 'member', custom_field_definitions: [dimension] as never })
+      localStorage.setItem(`board:${board.id}:show-mode`, 'matrix')
+      mockSearchParams = new URLSearchParams()
+      mockBoardContextValue = makeContext({ board })
+      render(<BoardView />)
+      await act(async () => {})
+      expect(mockSearchParams.get('layout')).toBe('matrix')
+      expect(await screen.findByTestId('dimension-matrix')).toBeInTheDocument()
+    } finally {
+      liveParams.on = false
+      localStorage.clear()
+    }
   })
 })

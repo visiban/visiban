@@ -106,7 +106,7 @@ export default function CardKeyFacts({ facts, onJump, inertTargets = [], maxLine
       {facts.map((fact, i) => {
         const hidden = !expanded && visibleCount !== null && i >= visibleCount;
         const inert = inertTargets.includes(fact.target);
-        const toneClass = fact.tone === "danger" ? "text-danger-on-tint" : "text-fg-secondary";
+        const toneClass = fact.tone === "danger" ? "text-danger-on-tint" : fact.tone === "warning" ? "text-warning-on-tint" : fact.tone === "success" ? "text-success-on-tint" : fact.tone === "quiet" ? "text-fg-muted" : "text-fg-secondary";
         const body = (
           <>
             {fact.avatarUser && <Avatar user={fact.avatarUser} size="xs" />}
