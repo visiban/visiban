@@ -131,26 +131,33 @@ def materialize(board, *, cap: int | None = None, actor_id=None) -> list:
 
     The caller holds the board row lock: every definition create, update,
     delete and reorder takes it first, so the set of rows cannot change between
-    the read and the writes here. Each changed row emits one
-    ``swimlane_custom_field.updated`` event (at most ``MAX_PER_BOARD``) through
-    ``record_board_event``, which defers to ``on_commit``, so a request that
-    materializes and then fails its own check (a 400 after this) rolls the
-    writes and the events back together.
+    the read and the writes here. Every event goes through ``record_board_event``,
+    which defers to ``on_commit``, so a request that materializes and then fails
+    its own check (a 400 after this) rolls the writes and the events back
+    together.
 
     "Grow cap to fit" (#2658): on an unset board the tiers are resolved with
     :func:`effective_cap`, and when that is above the stored cap this writes it
     to ``Board.lane_details_cap`` and sends ``board.updated`` on commit, so the
-    cap the board read with is the cap it keeps. ``board.updated`` is recorded
-    before the row events, so a client applies the grown cap before its first
-    row event. That does not remove every Hidden flash: once the first row
-    event makes the board mixed, the still-unset Band fields take Details slots,
-    and where the grown cap only just fits (4/6/9/12/16, or more than 18 fields)
-    the last field can show as Hidden for one event, until its own row event
-    arrives. Tracked in #2712. With *cap* given (a cap change, whose caller
-    saves *cap* itself) a cap above the stored one is written and announced the
-    same way, ahead of the row events; a lower one is left to the caller, whose
-    Details-count recheck refuses it or lets it through. A 400 afterwards rolls
-    the write back and sends nothing.
+    cap the board read with is the cap it keeps. With *cap* given (a cap change,
+    whose caller saves *cap* itself) a cap above the stored one is written and
+    announced the same way; a lower one is left to the caller, whose
+    Details-count recheck refuses it or lets it through.
+
+    Event order, which another client applies frame by frame (#2712):
+
+    1. ``board.updated`` with the grown cap, when it grew.
+    2. One ``swimlane_custom_field.bulk_updated`` carrying every changed row, so
+       a client goes from the unset board to the materialized one in a single
+       step. Applied row by row it would pass through mixed boards, where a
+       still-unset Band field is never Band and takes a Details slot; where the
+       grown cap only just fits (4/6/9/12/16, or more than 18 fields) that pushed
+       the last field to Hidden for one event, against the "nothing moves to
+       Hidden" decision on !1979.
+    3. One ``swimlane_custom_field.updated`` per changed row (at most
+       ``MAX_PER_BOARD``), unchanged from before #2712, for clients and webhook
+       consumers that predate the bulk event. After step 2 each one restates a
+       row the client already holds.
     """
     from boards import broadcast as _broadcast
     from boards.models import Board, SwimlaneCustomFieldDefinition
@@ -169,8 +176,7 @@ def materialize(board, *, cap: int | None = None, actor_id=None) -> list:
     grown = effective_cap(defs, stored) if cap is None else max(cap, stored)
     if grown > stored:
         # Before the row events: a client applies each frame as it arrives, so the
-        # grown cap is there when the first row leaves the unset state. This
-        # shortens the Hidden window; it does not close it (see the docstring).
+        # grown cap is there when the rows leave the unset state (step 1 above).
         from .board_events import record_board_updated, system_board_payload
 
         # A queryset update: no save() side effects, and the instance follows
@@ -187,12 +193,17 @@ def materialize(board, *, cap: int | None = None, actor_id=None) -> list:
             d.band_visibility = tiers[d.id]
             changed.append(d)
     SwimlaneCustomFieldDefinition.objects.bulk_update(changed, ["band_visibility"])
-    for d in changed:
+    rows = [SwimlaneCustomFieldDefinitionSerializer(d).data for d in _ordered(changed)]
+    # Step 2: the whole change in one frame, ahead of the per-row frames (step 3).
+    _broadcast.record_board_event(
+        board.id,
+        _broadcast.EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
+        {"swimlane_custom_fields": rows},
+        actor_id=actor_id,
+    )
+    for row in rows:
         _broadcast.record_board_event(
-            board.id,
-            _broadcast.EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
-            SwimlaneCustomFieldDefinitionSerializer(d).data,
-            actor_id=actor_id,
+            board.id, _broadcast.EVT_SWIMLANE_CUSTOM_FIELD_UPDATED, row, actor_id=actor_id,
         )
     return changed
 

@@ -100,24 +100,56 @@ describe('laneTierFields band slots (#2663)', () => {
     expect(out.hidden).toEqual([])
   })
 
-  it('with the cap grown first, no field goes Hidden on a board with spare Details capacity (#2658)', () => {
-    // The server's first tier write on a 12-field unset board: board.updated (cap 12) first, then one row event per field.
-    // Known, tracked in #2712: where the grown cap only just fits (4/6/9/12/16, or more than
-    // 18 fields), the last field can still read Hidden for one event. This case (12 fields, cap 12)
-    // has spare Details slots, so it does not cover those sizes.
-    const unset = Array.from({ length: 12 }, (_, i) => def(i + 1, i, null))
-    const final = unset.map((d, i) => def(d.id, d.position, i < 2 ? 'band' : 'details'))
+  // The server's first tier write on an unset board, in the order it sends it (#2658, #2712):
+  // board.updated with the grown cap (when it grew), one swimlane_custom_field.bulk_updated with
+  // every row, then one swimlane_custom_field.updated per row. The backend test
+  // test_lane_tier_event_order_2712.py captures that order from a real write; this pins the
+  // client resolver to it. The cap comes from effectiveLaneDetailsCap, not a constant.
+  type Frame = { event: 'board.updated'; cap: number } | { event: 'bulk'; rows: SwimlaneCustomFieldDefinition[] } | { event: 'row'; row: SwimlaneCustomFieldDefinition }
+  const firstTierWrite = (n: number, storedCap: number) => {
+    const unset = Array.from({ length: n }, (_, i) => def(i + 1, i, null))
+    const grown = effectiveLaneDetailsCap(unset, storedCap)
+    const resolved = resolveLaneTiers(unset, storedCap)
+    const final = unset.map((d) => def(d.id, d.position, resolved.get(d.id)!))
+    const frames: Frame[] = [
+      ...(grown > storedCap ? [{ event: 'board.updated', cap: grown } as const] : []),
+      { event: 'bulk', rows: final },
+      ...final.map((row) => ({ event: 'row', row }) as const),
+    ]
+    return { unset, final, frames }
+  }
+  // Applies frames as BoardView does; returns every field shown Hidden that the final state does not hide.
+  const flashes = (unset: SwimlaneCustomFieldDefinition[], storedCap: number, frames: Frame[], final: SwimlaneCustomFieldDefinition[]) => {
     let rows = unset
-    const cap = 12
+    let cap = storedCap
+    const out: string[] = []
     const check = (label: string) => {
       const t = resolveLaneTiers(rows, cap)
-      for (const f of final) expect(t.get(f.id) === 'hidden', `${label}: field ${f.id}`).toBe(false)
+      for (const f of final) if (t.get(f.id) === 'hidden' && f.band_visibility !== 'hidden') out.push(`${label}: field ${f.id}`)
     }
-    check('after board.updated')
-    final.forEach((u) => {
-      rows = rows.map((r) => (r.id === u.id ? u : r))
-      check(`after row ${u.id}`)
-    })
+    check('before')
+    for (const f of frames) {
+      if (f.event === 'board.updated') cap = f.cap
+      else if (f.event === 'bulk') { const byId = new Map(f.rows.map((r) => [r.id, r])); rows = rows.map((r) => byId.get(r.id) ?? r) }
+      else rows = rows.map((r) => (r.id === f.row.id ? f.row : r))
+      check(f.event === 'row' ? `after row ${f.row.id}` : `after ${f.event}`)
+    }
     expect([...resolveLaneTiers(rows, cap).values()]).toEqual(final.map((f) => f.band_visibility))
+    return out
+  }
+
+  it('never shows Hidden for a field the final state keeps, for 3 to 20 fields and every stored cap (#2712)', () => {
+    for (let n = 3; n <= 20; n++) {
+      for (const storedCap of LANE_DETAILS_CAP_OPTIONS) {
+        const { unset, final, frames } = firstTierWrite(n, storedCap)
+        expect(flashes(unset, storedCap, frames, final), `${n} fields, stored cap ${storedCap}`).toEqual([])
+      }
+    }
+  })
+
+  it('without the bulk frame the per-row frames alone flash Hidden where the cap only just fits (#2712)', () => {
+    // The control: 14 fields, stored cap 6 grown to 12, as a client that predates the bulk event applies it.
+    const { unset, final, frames } = firstTierWrite(14, 6)
+    expect(flashes(unset, 6, frames.filter((f) => f.event !== 'bulk'), final)).toEqual(['after row 1: field 14'])
   })
 })

@@ -353,8 +353,11 @@ class GrowCapToFitTests(_Base):
         names = [c.args[1] for c in self.broadcast.call_args_list]
         self.assertIn("board.updated", names)
         first_row = next(i for i, n in enumerate(names) if n == "swimlane_custom_field.updated")
-        self.assertEqual(names.index("board.updated"), first_row - 1, names)
+        # board.updated, then the one bulk frame with every row (#2712), then the rows.
+        self.assertEqual(names.index("board.updated"), first_row - 2, names)
+        self.assertEqual(names[first_row - 1], "swimlane_custom_field.bulk_updated", names)
         self.assertEqual(names.count("board.updated"), 1)
+        self.assertEqual(names.count("swimlane_custom_field.bulk_updated"), 1)
 
     def test_a_cap_patch_sends_the_new_cap_before_the_row_events(self):
         # 8 unset fields with stored cap 4: the admin picks 9. A client applies each
