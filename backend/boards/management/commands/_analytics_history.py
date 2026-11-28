@@ -102,7 +102,7 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
         card.created_at = at(p.created)
     Card.objects.bulk_update(cards, ["created_at"], batch_size=_BATCH)
 
-    movements, stamps, entering = [], [], {}
+    movements, stamps, entering, leaving = [], [], {}, {}
     activities, activity_stamps = [], []
     blocks, gates = [], []
     for card, p in zip(cards, plans):
@@ -122,6 +122,8 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
             stamps.append(at(days))
             if gated_step is not None and step == gated_step:
                 entering[card.pk] = mv
+            if gated_step is not None and i and p.arrivals[i - 1][0] == gated_step:
+                leaving[card.pk] = mv
         movements.append(CardMovement(
             card=card, from_column=done_col, to_column=done_col, from_swimlane=lane, to_swimlane=lane,
             from_column_name=done_col.name, to_column_name=done_col.name,
@@ -169,12 +171,21 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
     for mv, stamp in zip(movements, stamps):
         mv.moved_at = stamp
     CardMovement.objects.bulk_update(movements, ["moved_at"], batch_size=_BATCH)
-    # The move into the gated stage records the gate the card entered at (0),
-    # as services.cards.move_card writes it for a stage with sub-columns.
+    # The move into the gated stage records the gate the card entered at (0)
+    # and the move out records the gates passed on exit (all of them) and none
+    # left open, as services.cards.move_card writes them for a stage with
+    # sub-columns.
     if entering:
         for mv in entering.values():
             mv.to_gates_passed = 0
         CardMovement.objects.bulk_update(list(entering.values()), ["to_gates_passed"], batch_size=_BATCH)
+    if leaving:
+        for mv in leaving.values():
+            mv.from_gates_passed = max(0, len(gate_subs) - 1)
+            mv.from_gates_open = 0
+        CardMovement.objects.bulk_update(
+            list(leaving.values()), ["from_gates_passed", "from_gates_open"], batch_size=_BATCH,
+        )
     CardActivity.objects.bulk_create(activities, batch_size=_BATCH)
     for act, stamp in zip(activities, activity_stamps):
         act.created_at = stamp
@@ -210,12 +221,19 @@ def add_history_gates(board, *, actor):
     by_card = {}
     for mv in moves:
         by_card.setdefault(mv.card_id, []).append(mv)
-    rows = []
+    rows, touched = [], []
     for card_moves in by_card.values():
         for i, mv in enumerate(card_moves[:-1]):
             subs = gated.get(mv.to_column_id)
             if not subs:
                 continue
+            # The movement fields move_card writes: entered at gate 0, left
+            # with every gate passed and none open.
+            mv.to_gates_passed = 0
+            leave = card_moves[i + 1]
+            leave.from_gates_passed = len(subs) - 1
+            leave.from_gates_open = 0
+            touched.extend((mv, leave))
             card, stage = mv.card, mv.to_column
             dwell = card_moves[i + 1].moved_at - mv.moved_at
             share = 0.4 + (zlib.crc32(f"{board.name}|gates|{card.title}".encode()) % 31) / 100
@@ -229,4 +247,7 @@ def add_history_gates(board, *, actor):
                     created_at=mv.moved_at + dwell * share * to_index / (len(subs) - 1),
                 ))
     CardGateTransition.objects.bulk_create(rows, batch_size=_BATCH)
+    CardMovement.objects.bulk_update(
+        touched, ["to_gates_passed", "from_gates_passed", "from_gates_open"], batch_size=_BATCH,
+    )
     return len(rows)

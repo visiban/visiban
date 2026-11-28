@@ -129,6 +129,37 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
             with self.subTest(spec["name"]):
                 self.assert_floors(client, board)
 
+    def _assert_gated_movement_fields(self, board, stage_names):
+        """History cards' moves into and out of a gated stage carry move_card's gate fields (#2759)."""
+        from boards.models import CardMovement
+
+        gated = [
+            c for c in board.columns.all()
+            if c.name in stage_names and SubColumn.objects.filter(column=c).count() > 1
+        ]
+        self.assertTrue(gated, f"{board.name} has no gated stage among {stage_names}")
+        history = list(board.cards.filter(title__contains=HISTORY_TITLE_MARK))
+        for stage in gated:
+            gates = SubColumn.objects.filter(column=stage).count() - 1
+            into = CardMovement.objects.filter(card__in=history, to_column=stage).exclude(from_column=stage)
+            out = CardMovement.objects.filter(card__in=history, from_column=stage).exclude(to_column=stage)
+            self.assertTrue(into.exists() and out.exists())
+            for mv in into:
+                self.assertEqual(mv.to_gates_passed, 0)
+            for mv in out:
+                self.assertEqual(mv.from_gates_passed, gates)
+                self.assertEqual(mv.from_gates_open, 0)
+
+    def test_software_team_review_moves_carry_gate_counts(self):
+        _seed(demo_site=True)
+        self._assert_gated_movement_fields(Board.objects.get(name="Software Team"), {"Review"})
+
+    def test_overlay_gate_moves_carry_gate_counts(self):
+        _seed(demo_site=True)
+        self._assert_gated_movement_fields(
+            Board.objects.get(name="Sales Territory (Overlay)"), {"Validate", "Commercial"},
+        )
+
     def test_a_reseed_writes_the_same_history(self):
         def snapshot():
             return sorted(

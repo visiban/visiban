@@ -1104,6 +1104,8 @@ backend-test-slow:
       changes:
         - backend/boards/tests/test_seed_demo_data.py
         - backend/boards/tests/test_sample_boards.py
+        - backend/boards/tests/test_seed_analytics_history_2759.py
+        - backend/boards/services/flow_metrics.py
         - backend/boards/tests/test_container_delete_vs_card_entry_lock.py
         - backend/boards/tests/history_reconciliation.py
         - backend/boards/views/import_export.py
