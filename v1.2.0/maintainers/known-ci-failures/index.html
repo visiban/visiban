@@ -4551,6 +4551,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#nightly-load-test-every-scenario-slower-at-once-on-one-nuc-2726" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        nightly-load-test: every scenario slower at once on one NUC (#2726)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5536,6 +5547,177 @@ out blind.</p>
 </ul>
 </li>
 </ul>
+<h2 id="nightly-load-test-every-scenario-slower-at-once-on-one-nuc-2726"><code>nightly-load-test</code>: every scenario slower at once on one NUC (#2726)<a class="headerlink" href="#nightly-load-test-every-scenario-slower-at-once-on-one-nuc-2726" title="Permanent link">&para;</a></h2>
+<p><strong>Signature:</strong> a scheduled <code>nightly-load-test</code> breaches many budgets together, and the
+analytics-free endpoints are slower too: <code>notifications_unread</code>, <code>board_list</code> and <code>card_search</code>
+move with <code>board_full</code> and the aged analytics scenarios, instead of one scenario or one family
+moving on its own. A retry on the same runner reproduces the same numbers.</p>
+<p><strong>First seen:</strong> 2026-11-28, pipeline 3125878005 (<code>main</code> at <code>d955d169e</code>), jobs 18447099746 and
+retry 18447317507, both on <code>gitlab-runner-nuc-2-visiban</code> (runner 56787877, host
+<code>gitlab-nuc-02</code>). On the retry every scenario was 1.08x to 1.90x slower; on attempt 1 all but
+<code>board_movements_deep</code> (0.95x) were slower. The baseline is the green 2026-11-27 run (job 18418835734, <code>main</code> at <code>90c57e992</code>,
+<code>gitlab-runner-nuc-3-visiban</code>). Both hosts report the same CPU (AMD Ryzen 7 PRO 8845HS).</p>
+<p><strong>Cause: most likely the host, found by elimination.</strong> An A/B of the two commits on one
+machine, on one fixture, found no difference. The A/B ran on a laptop, not on a NUC, with a
+hand-written driver that hits the same URLs as the same users as the job but is not the job's
+script (<code>scripts/nightly_load_test.py</code>). So it shows the code range did not slow those requests
+there; it does not show the NUC is the cause.</p>
+<p><strong>What would overturn this:</strong> a NUC run of <code>90c57e992</code> that does not show the fast numbers, or a
+run of <code>d955d169e</code> on another NUC (<code>Runner-03-NUC</code>, which logs as
+<code>gitlab-runner-nuc-3-visiban</code> on <code>gitlab-nuc-03</code>, or <code>runner-04-NUC</code>, runner 56277916; see
+<a href="../ci-runners/"><code>ci-runners.md</code></a>) that is also slow.</p>
+<ul>
+<li>The fixture was seeded once at <code>90c57e992</code> with the job's flags, then copied per side with
+  <code>CREATE DATABASE ... TEMPLATE</code> and migrated forward with each commit's own tree. Each side ran
+  <code>runserver --noreload</code> with <code>DEBUG=True</code>, as the job does.</li>
+<li>The runs were interleaved (four rounds of 20 timed requests per scenario, the order flipped each
+  round), twice, with the order of the two servers swapped between the passes.</li>
+<li>
+<p>New over old, by scenario:</p>
+<table>
+<thead>
+<tr>
+<th>scenario</th>
+<th>p95, pass 1</th>
+<th>p95, pass 2</th>
+<th>p50, pass 1</th>
+<th>p50, pass 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>notifications_unread</code></td>
+<td>1.01</td>
+<td>0.96</td>
+<td>0.99</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td><code>notifications_list</code></td>
+<td>1.22</td>
+<td>0.95</td>
+<td>0.99</td>
+<td>0.98</td>
+</tr>
+<tr>
+<td><code>board_list</code></td>
+<td>1.00</td>
+<td>1.11</td>
+<td>1.00</td>
+<td>1.01</td>
+</tr>
+<tr>
+<td><code>board_full</code></td>
+<td>1.06</td>
+<td>1.05</td>
+<td>1.00</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td><code>card_search</code></td>
+<td>1.03</td>
+<td>0.88</td>
+<td>1.01</td>
+<td>0.96</td>
+</tr>
+<tr>
+<td><code>card_list</code></td>
+<td>1.01</td>
+<td>1.00</td>
+<td>1.01</td>
+<td>1.02</td>
+</tr>
+<tr>
+<td><code>board_movements</code></td>
+<td>1.00</td>
+<td>1.03</td>
+<td>0.99</td>
+<td>1.01</td>
+</tr>
+<tr>
+<td><code>children_view</code></td>
+<td>1.02</td>
+<td>1.02</td>
+<td>1.01</td>
+<td>0.98</td>
+</tr>
+<tr>
+<td><code>aged_flow_cycle_time</code></td>
+<td>0.95</td>
+<td>0.97</td>
+<td>1.00</td>
+<td>0.99</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p>Every p50 ratio is between 0.96 and 1.02, and no p95 ratio above 1.06 repeats across the two
+  passes (<code>board_full</code> 1.06/1.05, <code>children_view</code> 1.02/1.02 and <code>card_list</code> 1.01/1.00 do repeat,
+  all inside the spread), so the differences are inside the job's own run-to-run spread (a median max/min of 1.09, see
+  <a href="../../development/nightly-load-test/#pending-budgets"><code>nightly-load-test.md</code></a>). CI
+  saw 1.28 to 1.90 on the same scenarios.</p>
+</li>
+<li>Neither <code>scripts/nightly_load_test.py</code>, the baseline file nor the <code>seed_demo_data</code> command
+  changed between the two commits. <code>.gitlab-ci.yml</code> changed by 32 inserted lines: 24 are a new
+  <code>frontend-claude-md-size</code> lint job (its rules do match <code>main</code> branch pipelines), and the rest are
+  the <code>backend-test*</code> <code>changes:</code> and <code>script-tests</code> lines. There is still no hunk in the
+  <code>nightly-load-test</code> job. Settings, middleware and requirements are unchanged. In <code>accounts/</code> and
+  <code>visiban/</code>, two non-test files changed (plus the test file
+  <code>backend/accounts/tests/test_user_signal_receivers_strong_2145.py</code>):
+  <code>backend/accounts/signals.py</code> (<code>weak=False</code> on the <code>User</code> receivers) and
+  <code>backend/visiban/field_enforcement.py</code>.</li>
+</ul>
+<p>The same job logs carry a weaker, supporting signal: <code>check_email_login_plan.py</code> times the
+<code>resolve_login_user</code> lookup at 20,000 users. Its p50 was 0.77 to 1.05 ms and its p95 0.92 to
+1.50 ms in each of the 9 runs from 2026-11-20 to 2026-11-27, on both NUCs. On 2026-11-28 it was
+1.24/1.81 ms and 1.18/1.76 ms, the highest p95 on record. That is 9 samples, all under 2 ms, and
+a database or authentication change could move it too, so it supports the host reading without
+proving it.</p>
+<p>The <code>provision_fuzz_token</code> steps are weaker still and are not evidence about the code (a
+<code>manage.py</code> start imports the merged code and migrations 0150 to 0155). For the record, the mean over the four provisioning steps was 1.67 s on attempt 1 and 1.20 s on the retry,
+against 0.81 to 1.27 s per job in the 27 earlier runs (single steps 0.78 to 1.41 s). The retry is
+inside that envelope (2026-11-19 was 1.27 s on <code>nuc-2</code>, green).</p>
+<p><strong>Triage, next time:</strong></p>
+<ol>
+<li>Compare the <code>resolve_login_user at 20000 users: p50=... p95=...</code> line at the end of the job log
+   with earlier runs. A p95 above the 0.9 to 1.5 ms of earlier runs is a signal to check the host
+   first (the range rests on 9 sub-2 ms samples, and a database or authentication change could
+   also move that lookup).</li>
+<li>If that line is normal and the slowdown is real, A/B the two commits on one machine as above
+   before bisecting. A slowdown across the analytics-free endpoints points at a per-request cost
+   (middleware, authentication, settings) or the host. A per-feature regression rarely reaches
+   them.</li>
+<li>Never raise a budget to fit a slow host. A budget only changes by the re-derivation rule in
+   <a href="../../development/nightly-load-test/#budget-derivation-the-rule"><code>nightly-load-test.md</code></a>, from a run on a
+   healthy NUC.</li>
+</ol>
+<p><strong>What to check on the slow NUC</strong> (a maintainer with shell access to the host; runner inventory
+is in <a href="../ci-runners/"><code>ci-runners.md</code></a>). The slow host is <code>gitlab-nuc-02</code> (runner
+<code>gitlab-runner-nuc-2-visiban</code>, id 56787877); both 2026-11-28 job logs say "via gitlab-nuc-02". The
+fast 2026-11-27 job log names its runner <code>gitlab-runner-nuc-3-visiban</code> on host <code>gitlab-nuc-03</code>,
+while <code>ci-runners.md</code> lists that NUC as <code>Runner-03-NUC</code> (56277672), so match by host when you
+compare.</p>
+<ul>
+<li><strong>Jobs from other projects.</strong> This project's CI only shows this project's jobs.
+  <a href="../ci-runners/"><code>ci-runners.md</code></a> records TruePPM sharing only for <code>gitlab-nuc-03</code> (line 133);
+  for <code>gitlab-nuc-02</code> it is unchecked. On <code>gitlab-nuc-02</code>, check the runner's <code>config.toml</code> (the
+  <code>concurrent</code> setting and the <code>[[runners]]</code> entries in <code>/etc/gitlab-runner/config.toml</code>),
+  <code>docker ps</code>, and any builds from other projects running at the same time.</li>
+<li><strong>Leftover containers, networks and volumes</strong> from <code>compose-prod-drill</code>, the Helm drills and
+  kind clusters: <code>docker ps -a</code>, <code>docker network ls</code>, <code>docker volume ls</code>, and <code>docker system df</code>
+  for disk use. A stopped kind node or a drill database that did not shut down still holds memory
+  and I/O.</li>
+<li><strong>Thermal state and clocks.</strong> Both NUCs have the same CPU, so a lasting gap points at
+  throttling on <code>gitlab-nuc-02</code>: compare <code>cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq</code> and
+  <code>sensors</code> under load on both hosts, and check the BIOS power profile.</li>
+<li><strong>Memory and swap:</strong> <code>free -h</code> and <code>vmstat 1</code>. Swapping makes every request slower in the same
+  way.</li>
+<li><strong>Disk:</strong> the Postgres service writes to the host's disk, so check free space and the disk's
+  health (<code>df -h</code>, <code>smartctl -a</code>).</li>
+</ul>
+<h1 id="2726-stays-open-until-a-scheduled-nightly-load-test-is-green-on-main-after-these-host-checks">2726 stays open until a scheduled <code>nightly-load-test</code> is green on <code>main</code> after these host checks.<a class="headerlink" href="#2726-stays-open-until-a-scheduled-nightly-load-test-is-green-on-main-after-these-host-checks" title="Permanent link">&para;</a></h1>
+<p>The soak count on !2136 restarts at that green run.</p>
 
 
 
