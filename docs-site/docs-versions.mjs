@@ -21,6 +21,6 @@
 // A release adds its entry with `npm run cut -- vX.Y vX.Y.0` (scripts/release.sh
 // does it); see docs/maintainers/docs-site.md.
 export const versions = [
-  { slug: 'v1.2', label: 'v1.2', tag: 'v1.2.0', source: 'f80ff6c45' },
+  { slug: 'v1.2', label: 'v1.2', tag: 'v1.2.0', source: '6a3ba968b' },
   { slug: 'v1.1', label: 'v1.1', tag: 'v1.1.0', source: '5956ff2f' },
 ]
