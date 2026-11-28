@@ -9,8 +9,10 @@
 // parse and gives this rule its own measured heap. Only this one rule is
 // enabled here; every other rule is in eslint.config.js.
 //
-// This is the main run: src/ minus the allowDefaultProject files, which
-// eslint.typeaware.defaultproject.config.js lints in a second process (#2532).
+// This config is shared by three of the four `npm run lint:typeaware` runs
+// (non-test src/, and src/test in two halves, partitioned by --ignore-pattern
+// in package.json so a new file or directory is always picked up, #2532). The
+// allowDefaultProject files are in eslint.typeaware.defaultproject.config.js.
 // Rules and plugins live in eslint.typeaware.base.js.
 // See docs/development/sonarcloud.md#sonar-rules-mirrored-in-eslint.
 import { typeAwareConfig } from './eslint.typeaware.base.js'

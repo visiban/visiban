@@ -3481,19 +3481,21 @@ frontend-lint:
 # run does not fit frontend-lint's 1024 MB heap cap: with the rule in
 # eslint.config.js, `npm run lint` died with "Reached heap limit" under
 # --max-old-space-size=1024 (node:22-alpine), and frontend-lint's 1500 MB
-# attempt was already OOM-killed (exit 137) on the 2 GB runner. The run is two
-# ESLint processes (#2532): src/ with the plain project service, then the one
-# file that only parses through allowDefaultProject (cardPeek.test.tsx) on its
-# own, so the second TypeScript program it opens is not built on top of the
-# first. Measured 2026-11-28 (node:22-alpine, docker --memory=2g): the main run
-# passes at 1408 MB and fails at 1344 (peak RSS 1.59 GB at 1408), the second run
-# peaks at 0.4 GB in 3 s. The unsplit run, same day, already failed at 1408 and
-# peaked at 1.72 GB at 1536. 1536 is about 9% above the main run's minimum and
-# still under the 2 GB limit; do not raise it (1500 was OOM-killed above).
+# attempt was already OOM-killed (exit 137) on the 2 GB runner. Peak heap grows
+# with the number of files the rule asks for types on, and the 420-odd src/test
+# files dominate it, so `npm run lint:typeaware` is four sequential ESLint
+# processes (#2532), each with its own heap: non-test src/, src/test names
+# starting a-d, the rest of src/test, and cardPeek.test.tsx alone (it only parses
+# through allowDefaultProject). The splits are --ignore-pattern complements in
+# package.json, so every file lints exactly once and new files are covered.
+# Measured 2026-11-28 (node:22-alpine, docker --memory=2g): the old single run
+# needed about 1.5 GB of heap and peaked at 1.72 GB RSS at 1536 (it died at that
+# cap on main); the largest split process passes at 1024 MB (fails at 896), peak
+# RSS about 1.2 GB. 1536 therefore leaves about a third of headroom; do not raise
+# it (1500 was OOM-killed above).
 # allow_failure: true until it has passed on the real runners: no runner's
 # memory is recorded in docs/maintainers/ci-runners.md, and the frontend-lint
 # 1500 MB kill above says the real headroom is smaller than a 2 GB container's.
-# The 2026-11-28 main-pipeline run died at 1536 (exit 134) before the split.
 frontend-lint-typeaware:
   extends: .npm-cache
   stage: lint
