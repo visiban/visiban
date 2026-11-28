@@ -18,12 +18,12 @@ const lane = (id: number, name: string) =>
 const initial = [lane(1, 'Alpha'), lane(2, 'Bravo'), lane(3, 'Charlie')]
 
 const region = { id: 8, name: 'Region', field_type: 'text', choices: [], is_admin_only: false } as unknown as SwimlaneCustomFieldDefinition
-type Extra = { hidden?: number; filterNotice?: boolean; sorted?: boolean; onDismissFilter?: () => void }
+type Extra = { hidden?: number; filterNotice?: boolean; sorted?: boolean; fields?: boolean; onDismissFilter?: () => void }
 
-function Harness({ isAdmin = true, onPersist, hidden = 0, filterNotice = false, sorted = false, onDismissFilter }: { isAdmin?: boolean; onPersist?: (ids: number[]) => void } & Extra) {
+function Harness({ isAdmin = true, onPersist, hidden = 0, filterNotice = false, sorted = false, fields = false, onDismissFilter }: { isAdmin?: boolean; onPersist?: (ids: number[]) => void } & Extra) {
   const [lanes, setLanes] = useState(initial)
   const [searchParams, setSearchParams] = useSearchParams()
-  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: sorted ? [region] : [], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+  const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: sorted || fields ? [region] : [], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const reorder = (ids: number[]) => {
     onPersist?.(ids)
     setLanes(ids.map((id) => lanes.find((l) => l.id === id) ?? initial.find((l) => l.id === id)!))
@@ -128,6 +128,54 @@ describe('Lane order bottom sheet (#2702)', () => {
     expect(screen.getByText('This is the board order. Everyone sees it. Pick a field to sort your own view.')).toBeInTheDocument()
   })
 
+  it('keeps focus on the pressed Move down button after the row is re-inserted (#2702)', async () => {
+    const user = setup()
+    await user.click(trigger())
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    await user.click(screen.getByRole('button', { name: 'Move Alpha down' }))
+    expect(screen.getByRole('button', { name: 'Move Alpha down' })).toHaveFocus()
+    // Down to the edge: the button is now aria-disabled but still takes focus.
+    await user.click(screen.getByRole('button', { name: 'Move Alpha down' }))
+    const edge = screen.getByRole('button', { name: 'Move Alpha down' })
+    expect(edge).toHaveAttribute('aria-disabled', 'true')
+    expect(edge).toHaveFocus()
+  })
+
+  it('has a 44px Close button in the grab header that returns focus to the Lanes control', async () => {
+    const user = setup()
+    await user.click(trigger())
+    const close = within(screen.getByRole('dialog', { name: 'Lane order' })).getByRole('button', { name: 'Close' })
+    expect(close).toHaveClass('min-h-11', 'min-w-11', 'sm:hidden')
+    expect(close.closest('[data-sheet-grab]')).not.toBeNull()
+    await user.click(close)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger()).toHaveFocus()
+  })
+
+  it('sorts from the native phone select (3 groups, 44px) like the desktop picker', async () => {
+    const user = setup({ fields: true })
+    await user.click(trigger())
+    const select = document.querySelector<HTMLSelectElement>('select[data-sort-field-select]')!
+    expect(select).toHaveClass('min-h-11')
+    expect(select.closest('div')).toHaveClass('sm:hidden')
+    expect(screen.getByRole('radio', { name: /Board order/ }).closest('fieldset')).toHaveClass('max-sm:hidden')
+    expect(Array.from(select.querySelectorAll('optgroup')).map((g) => g.label)).toEqual(['Lane', 'Custom fields', 'Computed'])
+    expect(screen.getByLabelText('Sort lanes by', { selector: 'select' })).toBe(select)
+    await user.selectOptions(select, 'f:8')
+    expect(screen.getByRole('button', { name: /^Lanes: Sorted by Region/ })).toBeInTheDocument()
+    await user.selectOptions(select, '__board__')
+    expect(trigger()).toBeInTheDocument()
+  })
+
+  it('renders pin chips max-sm:hidden and the list sm:hidden, not by a JS width check', async () => {
+    const user = setup({ sorted: true })
+    await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by Region/ }))
+    const groups = screen.getAllByRole('group', { name: /^Pinned to the top/ })
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toHaveClass('max-sm:hidden')
+    expect(groups[1]).toHaveClass('sm:hidden')
+  })
+
   it('formats ordinals', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map((n) => ordinal(n))).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd'])
   })
@@ -191,6 +239,17 @@ describe('One status line on phones (#2702)', () => {
     await user.click(less)
     expect(screen.getByRole('button', { name: '2 more status messages' })).toHaveFocus()
     expect(collapsed(lines().find((l) => l.dataset.statusLine === 'beside')!)).toBe(true)
+  })
+
+  it('shows the most recent line, not a fixed priority: a sort notice that appears after the filter notice wins', async () => {
+    const user = setup({ fields: true, filterNotice: true })
+    // Only the filter notice and the standing sentence at first; the filter notice is newest.
+    const visible = () => lines().filter((l) => !collapsed(l)).map((l) => l.dataset.statusLine)
+    expect(visible()).toEqual(['filter'])
+    await user.click(trigger())
+    await user.click(screen.getByRole('radio', { name: /Region/ }))
+    expect(screen.getByText(/No lane has a Region yet/)).toBeInTheDocument()
+    expect(visible()).toEqual(['notice'])
   })
 
   it('has no toggle when only one line applies', () => {

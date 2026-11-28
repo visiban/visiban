@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSwipeDownDismiss } from "../../hooks/useSwipeDownDismiss";
 import type { Swimlane } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
@@ -68,10 +68,14 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const [mode, setMode] = useState<"sort" | "reorder">("sort");
   const [lastMoved, setLastMoved] = useState<number | null>(null);
   const [undoOrder, setUndoOrder] = useState<number[] | null>(null);
+  // React re-inserts a moved row's <li>, which drops focus to <body>; the pressed button is refocused after the new order renders.
+  const pendingFocus = useRef<{ laneId: number; dir: "up" | "down" } | null>(null);
   // Phones show one status line; the rest open from "N more" (#2702).
   const [linesOpen, setLinesOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const moreHadFocus = useRef(false);
+  const lineSeq = useRef(new Map<string, number>());
+  const lineSeqCounter = useRef(0);
   const popoverId = `lane-order-${useId().replace(/:/g, "")}`;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const pinnedCount = sort?.pins.length ?? 0;
@@ -111,6 +115,14 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
     else panelRef.current?.focus();
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps -- only a mode swap moves focus; open is handled above
 
+  // Runs after `lanes` changes. A button that is now aria-disabled at an edge still takes focus (it is not `disabled`).
+  useLayoutEffect(() => {
+    const p = pendingFocus.current;
+    if (!p || mode !== "reorder") return;
+    const btn = panelRef.current?.querySelector<HTMLElement>(`li[data-lane-id="${p.laneId}"] [data-move="${p.dir}"]`);
+    if (btn) { btn.focus(); pendingFocus.current = null; }
+  }, [lanes, mode]);
+
   const canReorder = isAdmin && !!onReorderLanes;
   const reorderBlocked = !!sort;
   const startReorder = () => {
@@ -124,11 +136,13 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
     ids.splice(target, 0, moved);
     setUndoOrder(lanes.map((l) => l.id));
     setLastMoved(moved);
+    pendingFocus.current = { laneId: moved, dir: delta < 0 ? "up" : "down" };
     onReorderLanes(ids);
     announce(`${lanes[index].name} moved ${delta < 0 ? "up" : "down"}. Now ${ordinal(target + 1)} of ${lanes.length} lanes.`);
   };
   const undo = () => {
     if (!undoOrder || !onReorderLanes) return;
+    pendingFocus.current = null;
     onReorderLanes(undoOrder);
     setUndoOrder(null);
     setLastMoved(null);
@@ -161,9 +175,12 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   else if (notice?.kind === "then_deleted") { noticeText = `The field "${notice.field}" was deleted. Ties now follow the board order.`; noticeDismiss = true; }
   else if (sort && main && noValuesYet) { noticeText = `No lane has a ${main.label} yet, so lanes are in board order.`; noticeChoose = true; }
 
-  // Status lines, most recent first: the lane-filter notice, this control's own notice, then the
-  // standing sentence. Below sm only the first shows; sm and up show them all.
-  const lineKeys = [filterNotice ? "filter" : null, noticeText ? "notice" : null, "beside"].filter((k): k is string => !!k);
+  // Status lines, most recent first. Below sm only the first shows; sm and up show them all.
+  const active = ["beside", noticeText ? "notice" : null, filterNotice ? "filter" : null].filter((k): k is string => !!k);
+  // Newest first, not a fixed priority: a line gets a sequence number the render it becomes active (#2702 owner decision).
+  for (const k of Array.from(lineSeq.current.keys())) if (!active.includes(k)) lineSeq.current.delete(k);
+  for (const k of active) if (!lineSeq.current.has(k)) lineSeq.current.set(k, ++lineSeqCounter.current);
+  const lineKeys = [...active].sort((a, b) => lineSeq.current.get(b)! - lineSeq.current.get(a)!);
   const extraLines = lineKeys.length - 1;
   const lineCls = (key: string, collapsed = "max-sm:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
   // When only one line is left the panel closes itself; focus must not fall to the page.
@@ -250,7 +267,10 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           {/* Grab area: swipe down here to dismiss on a phone. Not on the scrolling body below. */}
           <div data-sheet-grab className="max-sm:-mx-3 max-sm:-mt-3 max-sm:px-3 max-sm:pt-2 max-sm:touch-pan-x" {...swipe}>
             <div aria-hidden="true" className="sm:hidden mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
-            <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id={`${popoverId}-title`} className="text-sm font-semibold text-fg">Lane order</h2>
+              <button type="button" aria-label="Close" onClick={() => close(true)} className={`sm:hidden min-h-11 min-w-11 -mr-3 rounded text-fg-secondary hover:text-fg hover:bg-surface-hover flex items-center justify-center ${focusRing}`}><span aria-hidden="true">×</span></button>
+            </div>
           </div>
           {mode === "reorder" ? (
             <ReorderList lanes={lanes} memberCount={memberCount} lastMoved={lastMoved} onMove={move} onBack={() => { setMode("sort"); setLastMoved(null); setUndoOrder(null); }} />
@@ -303,7 +323,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
                   </div>
                 </fieldset>
               )}
-              <PinControls lanes={lanes} pins={sort.pins} onToggle={togglePin} forceList={isPhone} />
+              <PinControls lanes={lanes} pins={sort.pins} onToggle={togglePin} />
             </>
           )}
           {canReorder && (
@@ -348,7 +368,7 @@ function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
           const first = i === 0;
           const last = i === lanes.length - 1;
           return (
-            <li key={l.id} data-moved={lastMoved === l.id || undefined} className={`flex items-center gap-2 rounded border px-2 ${lastMoved === l.id ? "border-primary-soft ring-1 ring-primary-emphasis" : "border-line"}`}>
+            <li key={l.id} data-lane-id={l.id} data-moved={lastMoved === l.id || undefined} className={`flex items-center gap-2 rounded border px-2 ${lastMoved === l.id ? "border-primary-soft ring-1 ring-primary-emphasis" : "border-line"}`}>
               <span className="min-w-0 flex-1 break-words text-fg">{l.name}</span>
               <button type="button" data-move="up" aria-disabled={first || undefined} aria-describedby={first ? `${uid}-first` : undefined} aria-label={`Move ${l.name} up`} className={btn} onClick={() => { if (!first) onMove(i, -1); }}><span aria-hidden="true">↑</span></button>
               <button type="button" data-move="down" aria-disabled={last || undefined} aria-describedby={last ? `${uid}-last` : undefined} aria-label={`Move ${l.name} down`} className={btn} onClick={() => { if (!last) onMove(i, 1); }}><span aria-hidden="true">↓</span></button>
@@ -381,9 +401,34 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
   const current = selected ?? BOARD_ORDER;
   const choose = (key: string) => onSelect(key === BOARD_ORDER ? null : key);
 
+  // Phones get a native select with the three groups (#2702); sm and up keep the list or the searchable picker below.
+  // Both render and the breakpoint picks one, so there is no JS width check.
+  const phoneSelect = (
+    <div className="sm:hidden flex flex-col gap-1">
+      <label htmlFor={`${id}-native`} className="text-xs font-medium text-fg-secondary">Sort lanes by</label>
+      <select
+        id={`${id}-native`}
+        data-sort-field-select
+        value={current}
+        onChange={(e) => choose(e.target.value)}
+        className={`bg-surface border border-line-strong rounded px-2 py-1 text-sm min-h-11 text-fg ${focusRing}`}
+      >
+        {(["Lane", "Custom fields", "Computed"] as const).map((g) => {
+          const items = all.filter((o) => o.group === g);
+          return items.length ? (
+            <optgroup key={g} label={g}>
+              {items.map((o) => <option key={o.key} value={o.key}>{o.hint && o.key !== BOARD_ORDER ? `${o.label} (${o.hint})` : o.label}</option>)}
+            </optgroup>
+          ) : null;
+        })}
+      </select>
+    </div>
+  );
+
   if (!searchable) {
-    return (
-      <fieldset className="flex flex-col gap-1">
+    return (<>
+      {phoneSelect}
+      <fieldset className="max-sm:hidden flex flex-col gap-1">
         <legend className="text-xs font-medium text-fg-secondary mb-1">Sort lanes by</legend>
         {groups.map(({ g, items }) => (
           <div key={g} role="group" aria-label={g} className="flex flex-col">
@@ -398,7 +443,7 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
           </div>
         ))}
       </fieldset>
-    );
+    </>);
   }
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -407,8 +452,9 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
     else if (e.key === "Enter" && flat[active]) { e.preventDefault(); choose(flat[active].key); }
   };
   const activeKey = flat[Math.min(active, flat.length - 1)]?.key;
-  return (
-    <div className="flex flex-col gap-1">
+  return (<>
+    {phoneSelect}
+    <div className="max-sm:hidden flex flex-col gap-1">
       <label htmlFor={`${id}-search`} className="text-xs font-medium text-fg-secondary">Sort lanes by</label>
       <input
         id={`${id}-search`}
@@ -461,35 +507,15 @@ function SortFieldPicker({ options, selected, emptyKeys, onSelect }: {
         </div>
       )}
     </div>
-  );
+  </>);
 }
 
-function PinControls({ lanes, pins, onToggle, forceList }: { lanes: readonly Swimlane[]; pins: readonly number[]; onToggle: (lane: Swimlane) => void; forceList?: boolean }) {
+function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pins: readonly number[]; onToggle: (lane: Swimlane) => void }) {
   const pinSet = new Set(pins);
   const pinned = lanes.filter((l) => pinSet.has(l.id));
   const heading = `Pinned to the top (${pinned.length})`;
-  if (lanes.length <= LANE_PIN_CHIPS_MAX && !forceList) {
-    return (
-      <div role="group" aria-label={heading}>
-        <span aria-hidden="true" className="block text-xs font-medium text-fg-secondary mb-1">{heading}</span>
-        <div className="flex flex-wrap gap-1.5">
-          {lanes.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              aria-pressed={pinSet.has(l.id)}
-              onClick={() => onToggle(l)}
-              className={`text-xs rounded-full border px-2 py-0.5 min-h-6 max-sm:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
-            >
-              {pinSet.has(l.id) && <span aria-hidden="true">✓ </span>}{l.name}
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div role="group" aria-label={heading} className="flex flex-col gap-1">
+  const list = (
+    <div role="group" aria-label={heading} className={`flex flex-col gap-1 ${lanes.length <= LANE_PIN_CHIPS_MAX ? "sm:hidden" : ""}`}>
       <span aria-hidden="true" className="block text-xs font-medium text-fg-secondary">{heading}</span>
       {pinned.length > 0 && (
         <ul className="flex flex-col gap-0.5">
@@ -512,6 +538,29 @@ function PinControls({ lanes, pins, onToggle, forceList }: { lanes: readonly Swi
       />
     </div>
   );
+  // Chips from sm up, the list below it: both render and the breakpoint picks one (no JS width check).
+  if (lanes.length <= LANE_PIN_CHIPS_MAX) {
+    return (<>
+      <div role="group" aria-label={heading} className="max-sm:hidden">
+        <span aria-hidden="true" className="block text-xs font-medium text-fg-secondary mb-1">{heading}</span>
+        <div className="flex flex-wrap gap-1.5">
+          {lanes.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={pinSet.has(l.id)}
+              onClick={() => onToggle(l)}
+              className={`text-xs rounded-full border px-2 py-0.5 min-h-6 max-sm:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+            >
+              {pinSet.has(l.id) && <span aria-hidden="true">✓ </span>}{l.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      {list}
+    </>);
+  }
+  return list;
 }
 
 /**
