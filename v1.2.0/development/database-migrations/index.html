@@ -3124,6 +3124,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#backfilling-a-column-with-runpython" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backfilling a column with RunPython
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Backfilling a column with RunPython">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#measured-0152-at-2000000-rows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured: 0152 at 2,000,000 rows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#sqlite" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4813,7 +4841,8 @@
 <p><strong>The big picture:</strong> PostgreSQL offers a way out, and Visiban requires it. Everything below follows from the rule that <code>migrate</code> must never block the product.</p>
 <div class="admonition info">
 <p class="admonition-title">Related rules</p>
-<p>This covers <strong>index and constraint</strong> safety only. The adjacent column rules — every new
+<p>This covers <strong>index and constraint</strong> safety and the
+<a href="#backfilling-a-column-with-runpython">data-backfill recipe</a>. The adjacent column rules — every new
 column nullable or defaulted, never drop a column in the migration that removes the ORM
 reference, rename = add + copy + drop across three releases — live in
 <a href="../../administration/upgrade/#zero-downtime-migration-rules">Upgrading Visiban</a>. They
@@ -5358,6 +5387,71 @@ making a foreign key <code>NOT NULL</code> scans the table whichever way it's wr
 <code>AlterField</code> really is acceptable (a table known to stay small), add
 <code># concurrency-exempt: &lt;reason&gt;</code>.</p>
 <hr />
+<h2 id="backfilling-a-column-with-runpython">Backfilling a column with RunPython<a class="headerlink" href="#backfilling-a-column-with-runpython" title="Permanent link">&para;</a></h2>
+<p>A new column often needs its existing rows filled in. Do it as a data migration, never inside
+the migration that adds the column, and write it so a rolling upgrade and an interrupted
+<code>migrate</code> are both safe. <code>boards/0152_backfill_value_changed_at</code> (#2651) is the worked
+example; its docstring carries the reasoning.</p>
+<ol>
+<li><strong>Add the column in its own migration.</strong> A nullable <code>AddField</code> (<code>0151</code>), with nothing else
+   in it. The backfill is a second migration that depends on it, so it never runs while the
+   <code>ADD COLUMN</code> holds its lock.</li>
+<li>
+<p><strong>Set <code>atomic = False</code> on the backfill migration and walk the table in keyset batches.</strong>
+   Each batch reads the next <code>BATCH_SIZE</code> primary keys after a cursor
+   (<code>pk__gt=cursor</code>, <code>order_by("pk")</code>, <code>[:BATCH_SIZE]</code>), updates just those rows, and advances
+   the cursor. Each <code>.update()</code> commits on its own:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">pks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">pending</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pk__gt</span><span class="o">=</span><span class="n">cursor</span><span class="p">)</span><span class="o">.</span><span class="n">order_by</span><span class="p">(</span><span class="s2">"pk"</span><span class="p">)</span><span class="o">.</span><span class="n">values_list</span><span class="p">(</span><span class="s2">"pk"</span><span class="p">,</span> <span class="n">flat</span><span class="o">=</span><span class="kc">True</span><span class="p">)[:</span><span class="n">BATCH_SIZE</span><span class="p">]</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="p">)</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="k">if</span> <span class="ow">not</span> <span class="n">pks</span><span class="p">:</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>    <span class="k">break</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="n">CustomFieldValue</span><span class="o">.</span><span class="n">objects</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">pk__in</span><span class="o">=</span><span class="n">pks</span><span class="p">)</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">value_changed_at</span><span class="o">=</span><span class="n">latest</span><span class="p">)</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="n">cursor</span> <span class="o">=</span> <span class="n">pks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</code></pre></div>
+<p><code>0152</code> does this once per field definition; <code>pending</code> is the filtered queryset and
+<code>latest</code> a correlated subquery, both defined in the migration.</p>
+<p><strong>Why:</strong> one unbatched <code>UPDATE</code> in one transaction holds a row lock on every row it
+touches until commit. During a rolling upgrade, writes from pods still on the old release
+then block for the whole run. With small committed batches, a blocked write waits for one
+batch, not the table. A keyset cursor (not <code>OFFSET</code>) keeps each batch cheap however far
+in it is.
+3. <strong>Select only the rows that will change.</strong> <code>0152</code> filters on <code>value_changed_at__isnull=True</code>
+   and <code>Exists(history)</code>, so a row with no matching history is never touched. <strong>Why:</strong>
+   rewriting <code>NULL</code> to <code>NULL</code> still writes a new row version, which is table and WAL bloat for
+   nothing. A re-run does not rewrite them again.
+4. <strong>Make it idempotent and resumable.</strong> Because it only selects rows still <code>NULL</code>, an
+   interrupted <code>migrate</code> that is run again picks up where it stopped. This is what makes
+   <code>atomic = False</code> acceptable here, given the <a href="#the-rule-that-matters-more-than-the-syntax">warning above</a>
+   that a non-atomic migration has no rollback: the backfill is a <strong>single <code>RunPython</code>
+   operation</strong>, so there is no earlier operation to leave applied when a later one fails. Never
+   put a schema operation (<code>AddField</code>, an index) in the same non-atomic migration.
+5. <strong>Reverse with <code>RunPython.noop</code></strong> when the schema migration's reverse drops the column, as
+   <code>0151</code>'s does. There is nothing left to undo.
+6. <strong>Test a walk that spans more than one batch.</strong> The test patches <code>BATCH_SIZE</code> down to 2
+   and seeds five rows, with a row that has no history in the middle, then checks every row
+   with history was filled and the bare one stayed <code>NULL</code>. See
+   <code>test_walks_every_batch_past_rows_with_no_history</code> in
+   <code>backend/boards/tests/test_dimension_states_2651.py</code> (added in <code>2872dbdd0</code>). A test with
+   fewer rows than one batch never exercises the cursor.</p>
+</li>
+</ol>
+<h3 id="measured-0152-at-2000000-rows">Measured: <code>0152</code> at 2,000,000 rows<a class="headerlink" href="#measured-0152-at-2000000-rows" title="Permanent link">&para;</a></h3>
+<p>These figures come from one by-hand session on 2026-11-28 with synthetic data on a local
+<code>postgres:17-alpine</code> container. They are not production hardware, and timing scales with table
+size and disk, so time the backfill on a production-sized snapshot before you rely on them.</p>
+<ul>
+<li><strong>Data:</strong> 2,000,000 <code>custom_field_values</code> rows (301 MB with indexes), 400,000 cards, and
+  3,100,000 <code>card_activities</code> rows (1,900,000 of them <code>custom_field_changed</code>).</li>
+<li><strong>Result:</strong> <code>0152</code> applied in 42-45 seconds. 1,720,000 values were filled and 280,000 were
+  left <code>NULL</code>, with 0 wrong timestamps and 0 missed matches.</li>
+<li><strong>Under load:</strong> a 4-client <code>pgbench</code> writer ran <code>update custom_field_values set value=value where id=&lt;random&gt;</code> while the backfill did, with 0 failed transactions. Throughput was about 10,600-13,000 tps during the backfill and about 14,000 after, at an average latency of 0.27-0.37 ms. Maximum latency was not captured, and random ids rarely collide with the batch being updated, so this shows the writer was not failed by the backfill, not that a write to the same rows never waits.</li>
+<li><strong>Reverse and re-apply:</strong> reversing to <code>0151</code> and applying again left the values in place.</li>
+<li><strong>No wasted writes:</strong> a 12,000-row run with <code>BATCH_SIZE</code> 5000 updated exactly as many rows as
+  it filled, confirming no <code>NULL</code>-to-<code>NULL</code> rewrites.</li>
+</ul>
+<p>Operators: see the <a href="../../administration/upgrade/#upgrading-to-13x">1.3 upgrade note</a>.</p>
+<hr />
 <h2 id="sqlite">SQLite<a class="headerlink" href="#sqlite" title="Permanent link">&para;</a></h2>
 <p>Visiban supports a SQLite configuration for local development and small single-user installs,
 and those installs run <code>migrate</code> too. Every operation in <code>django.contrib.postgres.operations</code>
@@ -5368,6 +5462,7 @@ migration un-runnable there.</p>
 because SQLite takes a whole-database lock for any DDL regardless and those installs have no
 concurrent traffic to protect. <strong>Always import from <code>visiban.db_operations</code>, never from
 <code>django.contrib.postgres.operations</code> directly.</strong></p>
+<p>The <a href="#backfilling-a-column-with-runpython">backfill recipe</a> is ORM DML, so it needs no vendor guard (unlike <code>RunPython</code> DDL) and runs on SQLite, where each batch briefly takes the database-wide write lock. <code>pk__in</code> binds <code>BATCH_SIZE</code> parameters, so keep <code>BATCH_SIZE</code> modest on SQLite.</p>
 <p>Hand-written <code>RunSQL</code> / <code>RunPython</code> DDL must carry its own
 <code>schema_editor.connection.vendor != "postgresql"</code> guard, as in the unique-constraint example
 above.</p>
@@ -5375,14 +5470,14 @@ above.</p>
 <h2 id="the-escape-hatch">The escape hatch<a class="headerlink" href="#the-escape-hatch" title="Permanent link">&para;</a></h2>
 <p>Some tables genuinely don't need the ceremony — most often a table created in the same
 migration, which no session can be reading yet. Add an inline comment naming the reason:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">operations</span> <span class="o">=</span> <span class="p">[</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">migrations</span><span class="o">.</span><span class="n">CreateModel</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"CardReminder"</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">]),</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="c1"># concurrency-exempt: table created in this same migration, no rows and no readers</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="n">migrations</span><span class="o">.</span><span class="n">AddIndex</span><span class="p">(</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>        <span class="n">model_name</span><span class="o">=</span><span class="s2">"cardreminder"</span><span class="p">,</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>        <span class="n">index</span><span class="o">=</span><span class="n">models</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"card"</span><span class="p">,</span> <span class="s2">"remind_at"</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"reminder_card_at_idx"</span><span class="p">),</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>    <span class="p">),</span>
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="p">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">operations</span> <span class="o">=</span> <span class="p">[</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>    <span class="n">migrations</span><span class="o">.</span><span class="n">CreateModel</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"CardReminder"</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">]),</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="c1"># concurrency-exempt: table created in this same migration, no rows and no readers</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    <span class="n">migrations</span><span class="o">.</span><span class="n">AddIndex</span><span class="p">(</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>        <span class="n">model_name</span><span class="o">=</span><span class="s2">"cardreminder"</span><span class="p">,</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>        <span class="n">index</span><span class="o">=</span><span class="n">models</span><span class="o">.</span><span class="n">Index</span><span class="p">(</span><span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"card"</span><span class="p">,</span> <span class="s2">"remind_at"</span><span class="p">],</span> <span class="n">name</span><span class="o">=</span><span class="s2">"reminder_card_at_idx"</span><span class="p">),</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>    <span class="p">),</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="p">]</span>
 </code></pre></div>
 <p>The comment must sit on the operation's own line or within the four lines above it. The reason after the colon is mandatory: a bare <code># concurrency-exempt:</code> still fails the check. The reason lets the next reader see why the lock was acceptable without re-deriving it.</p>
 <hr />
@@ -5395,8 +5490,8 @@ migration partially applies, the deploying pod's migrate step errors, health che
 the deploy is stuck in a crash-loop until someone intervenes by hand. That is a worse outcome
 than a migration that refuses to run (#1098).</p>
 <p>The CI <code>migration-check</code> job also fails the pipeline for this:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nb">cd</span><span class="w"> </span>backend
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>python<span class="w"> </span>manage.py<span class="w"> </span>check_migration_constraint_safety
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">cd</span><span class="w"> </span>backend
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>python<span class="w"> </span>manage.py<span class="w"> </span>check_migration_constraint_safety
 </code></pre></div>
 <p>It's a second, independent scan alongside <code>check_migration_concurrency</code> — same syntactic
 AST approach, same job, different rule. The two overlap in which operations they watch but
@@ -5497,15 +5592,15 @@ is the point; auditing that the repair is correct is still a human review job.</
 <p>Some operations are safe for reasons the scan can't see — most commonly, a constraint whose
 default values make every pre-existing row comply without any repair step at all. Add an
 inline comment naming the reason:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">operations</span> <span class="o">=</span> <span class="p">[</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="c1"># constraint-safe: verified against a prod snapshot — no row violates this today</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">migrations</span><span class="o">.</span><span class="n">AddConstraint</span><span class="p">(</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>        <span class="n">model_name</span><span class="o">=</span><span class="s2">"card"</span><span class="p">,</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>        <span class="n">constraint</span><span class="o">=</span><span class="n">models</span><span class="o">.</span><span class="n">CheckConstraint</span><span class="p">(</span>
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>            <span class="n">condition</span><span class="o">=</span><span class="n">models</span><span class="o">.</span><span class="n">Q</span><span class="p">(</span><span class="n">position__gte</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"card_position_non_negative"</span>
-<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>        <span class="p">),</span>
-<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>    <span class="p">),</span>
-<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="p">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">operations</span> <span class="o">=</span> <span class="p">[</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="c1"># constraint-safe: verified against a prod snapshot — no row violates this today</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>    <span class="n">migrations</span><span class="o">.</span><span class="n">AddConstraint</span><span class="p">(</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>        <span class="n">model_name</span><span class="o">=</span><span class="s2">"card"</span><span class="p">,</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>        <span class="n">constraint</span><span class="o">=</span><span class="n">models</span><span class="o">.</span><span class="n">CheckConstraint</span><span class="p">(</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>            <span class="n">condition</span><span class="o">=</span><span class="n">models</span><span class="o">.</span><span class="n">Q</span><span class="p">(</span><span class="n">position__gte</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"card_position_non_negative"</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>        <span class="p">),</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>    <span class="p">),</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="p">]</span>
 </code></pre></div>
 <p>Same convention as <code># concurrency-exempt:</code> — the comment must sit on the operation's own
 line or within the four lines above it, and the reason after the colon is mandatory.</p>
@@ -5522,7 +5617,7 @@ unsafe <code>AddField</code>, but from <code>accounts</code>' second-ever migrat
 empty <code>users</code> table on every install that has run it, including every fresh install today.</p>
 <h3 id="-self-test"><code>--self-test</code><a class="headerlink" href="#-self-test" title="Permanent link">&para;</a></h3>
 <p>Every bespoke gate script ships a self-test that proves it still fires (#1093):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>python<span class="w"> </span>manage.py<span class="w"> </span>check_migration_constraint_safety<span class="w"> </span>--self-test
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>python<span class="w"> </span>manage.py<span class="w"> </span>check_migration_constraint_safety<span class="w"> </span>--self-test
 </code></pre></div>
 <p>It runs the scanner against known-bad and known-good fixture migrations built in memory —
 no files touched, no database, no real migration tree — and fails if a known-bad fixture is
@@ -5670,17 +5765,17 @@ before the instance serves any traffic: the lock is real and contended by nobody
 restoring a large pre-1.1 dump into a 1.2 binary and then running <code>migrate</code> to catch up — a
 deliberate, offline maintenance operation. For them the answer isn't a code change but a
 procedure: build the index by hand first, then tell Django it's done.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># 1. Build the index concurrently, with the application still serving traffic.</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>psql<span class="w"> </span><span class="s2">"</span><span class="nv">$DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>-c<span class="w"> </span><span class="s2">"CREATE INDEX CONCURRENTLY checklist_card_pos_idx</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="s2">                         ON card_checklist_items (card_id, position);"</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1"># 2. Confirm it is valid — an interrupted CONCURRENTLY build leaves an INVALID index</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="c1">#    that serves no queries.</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>psql<span class="w"> </span><span class="s2">"</span><span class="nv">$DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT indisvalid FROM pg_index</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="s2">                         WHERE indexrelid = 'checklist_card_pos_idx'::regclass;"</span>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="c1"># 3. Record the migration as applied without re-running its DDL.</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>python<span class="w"> </span>manage.py<span class="w"> </span>migrate<span class="w"> </span>boards<span class="w"> </span><span class="m">0047</span><span class="w"> </span>--fake
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># 1. Build the index concurrently, with the application still serving traffic.</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>psql<span class="w"> </span><span class="s2">"</span><span class="nv">$DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>-c<span class="w"> </span><span class="s2">"CREATE INDEX CONCURRENTLY checklist_card_pos_idx</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="s2">                         ON card_checklist_items (card_id, position);"</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="c1"># 2. Confirm it is valid — an interrupted CONCURRENTLY build leaves an INVALID index</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="c1">#    that serves no queries.</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>psql<span class="w"> </span><span class="s2">"</span><span class="nv">$DATABASE_URL</span><span class="s2">"</span><span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT indisvalid FROM pg_index</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="s2">                         WHERE indexrelid = 'checklist_card_pos_idx'::regclass;"</span>
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="c1"># 3. Record the migration as applied without re-running its DDL.</span>
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>python<span class="w"> </span>manage.py<span class="w"> </span>migrate<span class="w"> </span>boards<span class="w"> </span><span class="m">0047</span><span class="w"> </span>--fake
 </code></pre></div>
 <p>Use the exact index name and definition from the migration — <code>--fake</code> tells Django the schema
 matches, and it's on you to make that true.</p>

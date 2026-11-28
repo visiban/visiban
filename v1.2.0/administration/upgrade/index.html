@@ -5015,7 +5015,7 @@ first re-render the nginx config (see
 <p>If a column genuinely must be <code>NOT NULL</code> with no default, the migration must be split across releases:</p>
 <ol>
 <li>Release N: add the column as nullable.</li>
-<li>Backfill data (can be done in the same migration or a data migration).</li>
+<li>Backfill data in a separate, batched data migration (see <a href="../../development/database-migrations/#backfilling-a-column-with-runpython">Backfilling a column with RunPython</a>).</li>
 <li>Release N+1: add the <code>NOT NULL</code> constraint as a separate migration.</li>
 </ol>
 <h3 id="rule-2-never-drop-a-column-in-the-same-migration-that-removes-the-orm-reference">Rule 2 — Never drop a column in the same migration that removes the ORM reference<a class="headerlink" href="#rule-2-never-drop-a-column-in-the-same-migration-that-removes-the-orm-reference" title="Permanent link">&para;</a></h3>
@@ -5332,6 +5332,21 @@ works for hand-rolled manifests — use it in place of bare <code>migrate</code>
 <div class="admonition note">
 <p class="admonition-title">Custom field date and number values are canonicalized</p>
 <p>Since 1.3, date custom-field values (card and swimlane) are stored as <code>YYYY-MM-DD</code> and digit-group underscores and non-ASCII digits in number values are rewritten (<code>1_000</code> becomes <code>1000</code>), on every write and, through the data migration <code>boards.0102_canonicalize_custom_field_values</code>, for values already stored (#2218). The value is the same day or number and still a string, but a script that compares a value it reads back with the spelling it once wrote (<code>20260105</code>, <code>2026-W02-1</code>) sees the canonical form instead. The migration changes data only and is safe during a rolling deploy. A value written through the API by a pod still on the previous release while the rollout is in progress is canonicalized the next time it is edited; until then the web app shows it without a threshold mark.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Data backfills in 1.3 (<code>boards.0120</code> and <code>boards.0152</code>)</p>
+<p>1.3 has three data migrations: <code>boards.0102</code> (see the note above), <code>boards.0120</code> and <code>boards.0152</code>. The two below can touch many rows, so time them on a copy of your database if your tables are large.</p>
+<p><strong><code>boards.0120</code>: activity snapshots.</strong> It rewrites every <code>card_activities</code> row that has a card but no board snapshot yet, filling in the board, the card's uid and the card's title (#1799). On an upgrade from 1.2 that is every existing activity row. It works in batches of 5000 rows and commits each batch on its own, and it only selects rows that still have no board, so if <code>migrate</code> is interrupted, run it again and it resumes where it stopped. Time grows with the size of your <code>card_activities</code> table; no timing was measured for it.</p>
+<p><strong><code>boards.0152</code>: custom field "changed at" times (#2651).</strong> Each custom field value on a card now records when it last changed. Migration <code>boards.0151</code> adds the column, and <code>boards.0152</code> fills it from the card's history, which only exists for changes made on a 1.3 pre-release build.</p>
+<ul>
+<li><strong>Upgrading from 1.2.x, every existing value starts with <code>changed_at: null</code>.</strong> A 1.2 release recorded no history that <code>0152</code> can read, so it finds nothing to fill. The API reports <code>null</code> (not a guessed time), and a value gets a time the next time it changes under 1.3. <code>0152</code> only fills values on installs that ran a pre-release 1.3 build, which wrote that history.</li>
+<li><strong>Designed for a rolling upgrade.</strong> <code>0152</code> works in batches of 5000 rows and commits each batch on its own. By design, a write from a pod still on the previous release waits for at most one batch. In a synthetic test, a concurrent writer ran during the backfill and no transaction failed; maximum latency was not captured, so this is not a measured non-blocking guarantee.</li>
+<li><strong>How long it takes.</strong> About 45 seconds for 2,000,000 values is an upper bound: it was measured on one local PostgreSQL 17 container with synthetic data (not production hardware) where every row matched history, a data shape no released install has. Time grows with the size of your <code>custom_field_values</code> table and the speed of your disk.</li>
+<li><strong>If <code>migrate</code> is interrupted,</strong> run it again. The backfill only touches values that are still empty, so it resumes where it stopped.</li>
+</ul>
+<p>During a rolling upgrade, a custom field value written by a pod still on the previous release stays <code>changed_at: null</code> until it is next edited under 1.3.</p>
+<p><strong>On Helm,</strong> the <code>migrate</code> init container runs under <code>migrate_with_lock</code>. Other new pods wait for its lock for up to <code>backend.migrate.lockTimeout</code> seconds (900 by default), and their init containers fail if they wait longer. A long backfill on a big table can exceed that, so raise <code>lockTimeout</code> if you expect it to.</p>
+<p>For how the migrations are written, see <a href="../../development/database-migrations/#backfilling-a-column-with-runpython">Backfilling a column with RunPython</a>.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Custom WebSocket clients: a failed access re-check now closes with <code>4503</code></p>

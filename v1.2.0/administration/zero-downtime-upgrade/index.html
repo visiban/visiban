@@ -4719,6 +4719,9 @@ rules make possible.</p>
    window is called for, stop here and follow that note instead of this playbook.</p>
 </li>
 <li>
+<p><strong>Time the data backfills on a copy of your database if your tables are large.</strong> 1.3 includes data backfills, notably <code>boards.0120</code> (every existing <code>card_activities</code> row) and <code>boards.0152</code> (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See <a href="../upgrade/#upgrading-to-13x">its upgrade note</a>.</p>
+</li>
+<li>
 <p><strong>Scan the target release's migration files yourself</strong> if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>git<span class="w"> </span>diff<span class="w"> </span>v&lt;current&gt;..v&lt;target&gt;<span class="w"> </span>--<span class="w"> </span><span class="s1">'backend/*/migrations/*.py'</span><span class="w"> </span><span class="se">\</span>
@@ -4840,7 +4843,7 @@ are true for the release you're upgrading to:</p>
   (search for "Maintenance window required" under
   <a href="../upgrade/#release-specific-upgrade-notes">Release-specific upgrade notes</a> — every
   instance so far has been a pre-1.0 → 1.0 migration, not a 1.x → 1.x one).</li>
-<li>Your migration scan in checklist step 3 surfaces a <code>RemoveField</code>, <code>DeleteModel</code>, or raw
+<li>Your migration scan in checklist step 4 surfaces a <code>RemoveField</code>, <code>DeleteModel</code>, or raw
   <code>DROP</code> that the changelog doesn't explain — treat an unexplained destructive operation as a
   reason to ask before upgrading, not a reason to skip the question.</li>
 <li>You are skipping multiple minor versions in one upgrade and haven't confirmed that none of
@@ -4874,7 +4877,7 @@ than a Django migration error, means it never got to your schema change at all �
 since Visiban's rules keep every 1.x migration additive), see
 <a href="../upgrade/#rollback-guidance">Rollback guidance</a> in the main upgrade page (and its <a href="../upgrade/#restoring-from-backup">restore procedure</a>) for which
 operations can be reversed with <code>manage.py migrate &lt;app&gt; &lt;previous_migration&gt;</code> and which
-require restoring the backup taken in checklist step 4.</p>
+require restoring the backup taken in checklist step 5.</p>
 <h3 id="the-rollout-itself-is-unhealthy-2-step-3-or-4">The rollout itself is unhealthy (§2 Step 3 or 4)<a class="headerlink" href="#the-rollout-itself-is-unhealthy-2-step-3-or-4" title="Permanent link">&para;</a></h3>
 <p>The schema is already forward-compatible with the old code, which is what made the rolling upgrade safe, so reverting the <em>Deployment</em> is enough. No migration rollback is needed.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>kubectl<span class="w"> </span>rollout<span class="w"> </span>undo<span class="w"> </span>deployment/visiban-backend<span class="w"> </span>-n<span class="w"> </span>visiban
