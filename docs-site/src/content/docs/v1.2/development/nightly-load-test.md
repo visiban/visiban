@@ -345,6 +345,8 @@ The scheduled run is blocking (not `allow_failure`), so a budget violation fails
 
 The load test keeps its own schedule rather than joining that one because its latency budgets are noisy on a busy runner. See [Scheduled pipelines](/v1.2/development/ci-gates/#scheduled-pipelines).
 
+When every scenario is slower at once, the analytics-free ones included, check the host before the code: see [every scenario slower at once on one NUC](/v1.2/maintainers/known-ci-failures/#nightly-load-test-every-scenario-slower-at-once-on-one-nuc-2726) (#2726) for the A/B method and what to check on the runner.
+
 <a id="budget-derivation-the-rule"></a>
 
 ## Budget derivation — the rule

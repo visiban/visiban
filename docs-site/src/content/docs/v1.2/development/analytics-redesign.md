@@ -32,11 +32,11 @@ This page is the build spec for the redesigned Analytics tab. It records the des
 | `swimlanes.png` | Swimlanes tab |
 | `states.png` | Loading, no history, too little data, filters match nothing |
 
-![Overview tab, dark theme](https://gitlab.com/visiban/visiban/-/blob/01add1b0c/docs/development/analytics-redesign/overview-dark.png)
+![Overview tab, dark theme](./analytics-redesign/overview-dark.png)
 
-![Overview broken down by swimlane](https://gitlab.com/visiban/visiban/-/blob/01add1b0c/docs/development/analytics-redesign/overview-by-swimlane.png)
+![Overview broken down by swimlane](./analytics-redesign/overview-by-swimlane.png)
 
-![Swimlanes tab](https://gitlab.com/visiban/visiban/-/blob/01add1b0c/docs/development/analytics-redesign/swimlanes.png)
+![Swimlanes tab](./analytics-redesign/swimlanes.png)
 
 ## Page structure
 
@@ -175,7 +175,7 @@ Opens from a column box or from the bottleneck panel's primary button. Reuse `Fl
 - The remaining cards, oldest first. Five show at first; a "Show N more" button reveals the rest. The screenshot shows this as plain text.
 - Opening, closing and focus return follow `FlowDrillDrawer` as it works today.
 
-![Column drawer open on Review](https://gitlab.com/visiban/visiban/-/blob/01add1b0c/docs/development/analytics-redesign/overview-drawer.png)
+![Column drawer open on Review](./analytics-redesign/overview-drawer.png)
 
 ## Breakdowns (#458)
 
@@ -219,7 +219,7 @@ A breakdown colors marks by group, using the five categorical chart colors.
 
 ## States
 
-![Page states](https://gitlab.com/visiban/visiban/-/blob/01add1b0c/docs/development/analytics-redesign/states.png)
+![Page states](./analytics-redesign/states.png)
 
 | State | What shows |
 |---|---|
@@ -289,7 +289,7 @@ Cumulative flow bands stack bottom to top in board order from Done back to the f
 
 ## Phone width
 
-![Overview at 390px](https://gitlab.com/visiban/visiban/-/blob/01add1b0c/docs/development/analytics-redesign/overview-phone.png)
+![Overview at 390px](./analytics-redesign/overview-phone.png)
 
 - No sideways page scroll at 390px.
 - Filter controls wrap. Tiles sit two per row. Every two-column row becomes one column.

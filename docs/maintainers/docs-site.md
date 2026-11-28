@@ -64,6 +64,19 @@ npm run cut -- v1.3 v1.3.0
 
 `--replace` rebuilds an existing snapshot from `docs/`. Use it only on the release branch, before the tag, because it overwrites any fixes made to that snapshot.
 
+## Re-pinning v1.2 before the cutover merges
+
+Until this site replaces mike, mike keeps redeploying `/v1.2.0/` from `main`. The v1.2 snapshot must match mike's last deploy, so every anchor a reader bookmarked still resolves. **Repeat this right before the #2019 MR merges:**
+
+```bash
+git fetch origin gh-pages
+git log --format=%s origin/gh-pages | grep -m1 ' to v1.2.0 '   # "Deployed <sha> to v1.2.0 ..."
+cd docs-site
+node scripts/snapshot-from-tag.mjs <sha> v1.2 --replace
+```
+
+Then set `source:` for v1.2 in `docs-versions.mjs` to that sha. A re-snapshot drops the link fixes made to `docs/` on this branch (`architecture/decisions.md`, `features/board.md` and `features/index.md` link to anchors `main` doesn't have), so carry those three lines over from the previous snapshot. Rerun `npm run build && npm run check` until `check:links` reports 0 broken and `check:version-anchors` reports every v1.2 anchor resolving.
+
 ## Checks
 
 The `docs-site-test` job runs on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`:
