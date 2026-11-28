@@ -1336,7 +1336,7 @@ class BoardViewSet(
             ),
             OpenApiParameter(
                 "sort", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,
-                description='`<field_id>:age` (oldest in state first), `<field_id>:state` (open, not set, done, not applicable), `attention` (most needing attention first) or `sitting` (longest since the last dimension change first). Default: board order. Ties always fall back to board order.',
+                description='`<field_id>:age` (oldest in state first), `<field_id>:state` (not set, open, done, not applicable), `attention` (most needing attention first) or `sitting` (longest since the last dimension change first). Default: board order. Ties always fall back to board order.',
             ),
             OpenApiParameter(
                 "group", OpenApiTypes.STR, OpenApiParameter.QUERY, required=False,

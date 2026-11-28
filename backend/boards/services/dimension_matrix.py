@@ -52,8 +52,8 @@ _MAX_ID_DIGITS = 18
 _CURSOR_MAX_LENGTH = 512
 
 RESOLUTIONS = ("open", "not_set", "done", "not_applicable")
-#: ``sort=<id>:state`` order: what still needs work first.
-_STATE_RANK = {"open": 0, "not_set": 1, "done": 2, "not_applicable": 3}
+#: ``sort=<id>:state`` order (#1924): not set, open, done, not applicable.
+_STATE_RANK = {"not_set": 0, "open": 1, "done": 2, "not_applicable": 3}
 #: ``counts`` keys per resolution (the issue's header segments).
 _COUNT_KEY = {"open": "open", "not_set": "unset", "done": "done", "not_applicable": "na"}
 GROUPS = ("none", "column", "lane")

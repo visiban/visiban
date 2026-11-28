@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from boards.models import (
     BoardMembership, Card, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition,
-    CustomFieldValue, Swimlane, SwimlaneTrackException,
+    CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
 )
 from boards.serializers import DimensionMatrixSerializer
 from boards.services import dimension_matrix
@@ -174,6 +174,29 @@ class DimensionMatrixShapeTests(_Base):
         self.assertEqual(lanes[self.lane.pk]["total"], 2)
 
 
+    def test_lane_scoped_entry_requirement_only_blocks_its_lanes(self):
+        # A SWIMLANES-scope field set limited to lane A: the requirement it
+        # carries gates lane A cards only; a lane B card is never blocked or
+        # counted as not ready (#1923, #1924).
+        field_set = CustomFieldSet.objects.create(
+            board=self.board, name="Lane A set", scope=CustomFieldSet.Scope.SWIMLANES,
+        )
+        field_set.swimlanes.add(self.lane)
+        self.fit.field_set = field_set
+        self.fit.save()
+        ColumnEntryRequirement.objects.create(column=self.demo, field_definition=self.fit, operator="satisfied")
+        in_lane = self.card("Lane A", fit=("No", None))
+        other = self.card("Lane B", lane=self.lane_b, fit=("No", None))
+        resp = self.get(group="column")
+        rows = {r["id"]: r for r in resp.data["rows"]}
+        key = str(self.fit.pk)
+        self.assertEqual(rows[in_lane.pk]["dimensions"][key]["blocks_column_id"], self.demo.pk)
+        self.assertIsNone(rows[other.pk]["dimensions"][key]["blocks_column_id"])
+        groups = {g["key"]: g for g in resp.data["groups"]}
+        self.assertEqual(groups[self.todo.pk]["total"], 2)
+        self.assertEqual(groups[self.todo.pk]["not_ready"], 1)
+
+
 class DimensionMatrixFilterTests(_Base):
     def test_seg_filters_rows_and_counts_ignore_own_seg(self):
         self.card("Open", sec=("Pending", None), fit=("Yes", None))
@@ -242,7 +265,7 @@ class DimensionMatrixSortAndPagingTests(_Base):
         done = self.card("Done", sec=("Approved", now - timedelta(days=1)))
         unset = self.card("Unset")
         open_ = self.card("Open", sec=("Pending", now - timedelta(days=9)))
-        self.assertEqual(self.ids(self.get(sort=f"{self.sec.pk}:state")), [open_.pk, unset.pk, done.pk])
+        self.assertEqual(self.ids(self.get(sort=f"{self.sec.pk}:state")), [unset.pk, open_.pk, done.pk])
         CardDimensionPlan.objects.create(
             card=unset, field_definition=self.sec, target_date=timezone.localdate() - timedelta(days=1),
         )
