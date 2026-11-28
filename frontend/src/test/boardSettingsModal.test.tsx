@@ -1449,18 +1449,20 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
 // ─── Export section ─────────────────────────────────────────────────────────
 
 describe('BoardSettingsModal — sidebar count badges and Export icon (#2713)', () => {
-  it('shows counts as muted badges after the name, folded into the tab name as "Card fields, 7"', () => {
+  it('shows counts as muted badges after the name, named from content as "Card fields 7"', () => {
     const defs = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, uid: `f${i}`, name: `F${i}`, field_type: 'text', choices: [] }))
     const board = { ...fakeBoard, custom_field_definitions: defs } as unknown as BoardFull
     render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} />)
-    const tab = screen.getByRole('tab', { name: 'Card fields, 7' })
+    const tab = screen.getByRole('tab', { name: 'Card fields 7' })
     const badge = within(tab).getByTestId('section-count-fields')
     expect(badge).toHaveTextContent('7')
-    expect(badge).toHaveAttribute('aria-hidden', 'true')
+    // Named from content, never aria-label: axe label-content-name-mismatch needs the name to contain the visible text.
+    expect(tab).not.toHaveAttribute('aria-label')
+    expect(badge).not.toHaveAttribute('aria-hidden')
     expect(badge.className).toContain('text-fg-secondary')
     expect(tab).not.toHaveTextContent('(7)')
-    expect(screen.getByRole('tab', { name: `Members, ${fakeBoard.members.length}` })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Swimlane fields, 0' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: `Members ${fakeBoard.members.length}` })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Swimlane fields 0' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Display' })).toBeInTheDocument()
   })
 

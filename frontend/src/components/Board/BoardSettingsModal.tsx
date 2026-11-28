@@ -1325,16 +1325,19 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       tabIndex={tab === t ? 0 : -1}
                       ref={tab === t ? activeTabRef : undefined}
                       onClick={() => selectTab(t)}
-                      // The badge is aria-hidden, so the count is folded into the name as before: "Card fields, 7".
-                      aria-label={sectionCount(t) !== undefined ? `${SECTION_LABELS[t]}, ${sectionCount(t)}` : undefined}
                       className={`flex items-center gap-2 text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         tab === t ? "border-primary-emphasis bg-primary-emphasis/15 text-fg" : `border-transparent hover:bg-surface-hover ${t === "danger" ? "text-danger" : "text-fg-tertiary hover:text-fg"}`
                       }`}
                     >
-                      {sectionCount(t) !== undefined ? SECTION_LABELS[t] : sectionLabel(t)}
-                      {sectionCount(t) !== undefined && (
-                        <span aria-hidden="true" data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-secondary">{sectionCount(t)}</span>
-                      )}
+                      {/* Named from content, never aria-label, so the name always contains the visible text
+                          (axe label-content-name-mismatch): "Card fields 7". A hidden comma cannot be added — an
+                          sr-only span is blockified and Chrome reads "Card fields , 7". */}
+                      {sectionCount(t) !== undefined ? (
+                        <>
+                          <span>{SECTION_LABELS[t]}</span>
+                          <span data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-secondary">{sectionCount(t)}</span>
+                        </>
+                      ) : sectionLabel(t)}
                     </button>
                   ))}
                 </Fragment>
