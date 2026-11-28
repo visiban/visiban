@@ -100,6 +100,10 @@ class DimensionMatrixShapeTests(_Base):
         d = self.card("Unset")
         e = self.card("Lane NA", lane=self.lane_b, sec=("Pending", None))
         SwimlaneTrackException.objects.create(swimlane=self.lane_b, field_definition=self.sec)
+        # The lane rule wins over a passed target: a lane-N/A cell never needs attention (#2617).
+        CardDimensionPlan.objects.create(
+            card=e, field_definition=self.sec, target_date=timezone.localdate() - timedelta(days=3),
+        )
         resp = self.get()
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertTrue(DimensionMatrixSerializer(data=resp.data).is_valid())
@@ -115,6 +119,10 @@ class DimensionMatrixShapeTests(_Base):
         self.assertEqual(cells[e.pk]["resolution"], "not_applicable")
         self.assertTrue(cells[e.pk]["lane_rule"])
         self.assertEqual(cells[e.pk]["value"], "Pending")
+        self.assertFalse(cells[e.pk]["needs_attention"])
+        self.assertEqual(
+            {r["id"]: r["needs_attention"] for r in resp.data["rows"]}[e.pk], 0,
+        )
         self.assertEqual(
             resp.data["counts"][str(self.sec.pk)], {"open": 1, "done": 1, "na": 2, "unset": 1},
         )
@@ -338,7 +346,8 @@ class DimensionMatrixInputBoundTests(_Base):
         self.assertEqual(self.ids(resp), [hit.pk])
         value_sql = [q["sql"] for q in ctx.captured_queries if "custom_field_values" in q["sql"].lower()]
         self.assertTrue(value_sql)
-        self.assertTrue(all("card_id" in q and " IN (" in q for q in value_sql), value_sql)
+        # Only the filtered card's pk is in the IN clause: the other card's values are never read.
+        self.assertTrue(all(f'"card_id" IN ({hit.pk})' in q for q in value_sql), value_sql)
 
 
 class DimensionMatrixAbsentInputGuardTests(TestCase):

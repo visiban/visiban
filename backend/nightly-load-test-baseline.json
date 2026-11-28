@@ -414,6 +414,15 @@
       "budget_peak_rss_mb": 365,
       "note": "Children mode's first page (#2370) on a parent board with 500 parents, about 100 children each (#2538). The endpoint recomputes every live link on the board per page with correlated subqueries, so one request is O(parents x children) and scrolling the board is that cost times the page count; the query-count tests cannot see it. If its p95 or peak RSS is out of proportion, whether the per-page recompute should become per-lane or cached is the open question #2538 owns.",
       "measured_peak_rss_mb": 257.9
+    },
+    "dimension_matrix": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/dimension-matrix/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2745",
+      "note": "The dimension matrix read (#2652, #1924). No NUC measurement exists yet, so there is no budget; SUPPRESSED-UNTIL(#2745) assigns one in the next whole-file re-derivation. The nightly script has no scenario for it yet, which #2745 also owns."
     }
   }
 }

@@ -318,7 +318,7 @@ Public share links show no parent line. On a phone the picker opens as a full-sc
 - **Keyboard and screen readers.** The matrix is a read-only grid with one Tab stop: arrow keys move by cell, Home and End go to the row's ends, Ctrl+Home and Ctrl+End to the first and last cells, Page Up and Page Down move about ten rows (Page Down on the last loaded row loads the next page), and Enter or Space opens the peek. Group header rows are skipped. Each cell is announced as dimension, state, resolution, age, stale, owner, what it blocks, then the card.
 
 !!! note "Not in this release"
-    Nested child rows, and the Filter panel's other rows (due date, blocked, lanes, custom fields) in the matrix, are not yet available.
+    Nested child rows are not yet available. The matrix honors the Filter panel's search, assignee, label and priority rows only. It ignores the other rows: due date, card fields, blocked only, sub-columns, track states, the lane filter, parent, parent lane, and planned. The matrix says so when any of them is active (#2746).
 
 ## Extension sections in card details
 

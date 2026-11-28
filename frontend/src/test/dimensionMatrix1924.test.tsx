@@ -543,3 +543,46 @@ describe('DimensionMatrixView (#1924)', () => {
     expect(key.querySelectorAll('svg circle').length).toBeGreaterThan(0)
   })
 })
+
+describe('live re-read keeps the grid (#1924)', () => {
+  const settle = async () => { await screen.findAllByTestId('matrix-row') }
+
+  async function bump(refreshKey: number) {
+    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+    return (
+      <DimensionMatrixView board={makeBoard()} isAdmin={false} filters={filters} now={NOW} refreshKey={refreshKey} {...handlers} />
+    )
+  }
+
+  it('a refreshKey bump swaps rows in silently: no skeleton, focus and row count kept, no "Loading cards"', async () => {
+    const { rerender } = render(await bump(0))
+    await settle()
+    const cell = screen.getAllByTestId('matrix-cell')[0]
+    cell.focus()
+    expect(document.activeElement).toBe(cell)
+    const changed = page()
+    changed.rows[0] = { ...changed.rows[0], title: 'Fix login (renamed)' }
+    getDimensionMatrix.mockResolvedValue(changed)
+    rerender(await bump(1))
+    await waitFor(() => expect(getDimensionMatrix).toHaveBeenCalledTimes(2))
+    expect(new URLSearchParams(qs()).get('page_size')).toBe('2')
+    expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+    expect(screen.getAllByTestId('matrix-row')).toHaveLength(2)
+    expect(screen.getByTestId('matrix-showing').textContent).not.toMatch(/Loading cards/)
+    await waitFor(() => expect(screen.getAllByText('Fix login (renamed)').length).toBeGreaterThan(0))
+    expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+    expect(document.activeElement).toBe(cell)
+  })
+
+  it('a failed refresh keeps the readable rows and shows no error', async () => {
+    const { rerender } = render(await bump(0))
+    await settle()
+    getDimensionMatrix.mockRejectedValue(new Error('offline'))
+    rerender(await bump(1))
+    await waitFor(() => expect(getDimensionMatrix).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.getAllByTestId('matrix-row')).toHaveLength(2)
+    expect(screen.queryByTestId('matrix-error')).toBeNull()
+    expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+  })
+})

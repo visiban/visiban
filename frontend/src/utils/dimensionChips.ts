@@ -33,16 +33,17 @@ export function pinnedDimensionStates(
     .map((d) => ({ id: d.id, name: d.name, state: dimensionState(card, d), fromLane: false }));
 }
 
-/** Names of open dimensions past their plan's target date, in field order. */
+/** Names of open dimensions past their plan's target date, in field order. A lane-N/A track never counts (#2617: the lane rule wins). */
 export function dimensionsNeedingAttention(
   card: Pick<Card, "custom_field_values" | "dimension_plans">,
   definitions: CustomFieldDefinition[],
   today: string,
+  laneNotApplicableIds: readonly number[] = [],
 ): string[] {
   const plans = card.dimension_plans ?? [];
   if (plans.length === 0) return [];
   return definitions
-    .filter((d) => isDimensionField(d))
+    .filter((d) => isDimensionField(d) && !laneNotApplicableIds.includes(d.id))
     .sort((a, b) => a.position - b.position)
     .filter((d) => {
       const target = plans.find((p) => p.field_id === d.id)?.target_date;

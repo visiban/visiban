@@ -32,10 +32,34 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
   const moreAbort = useRef<AbortController | null>(null);
   const queryRef = useRef(query);
   queryRef.current = query;
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const lastLoad = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const ctrl = new AbortController();
+    const identity = `${boardId}|${key}|${attempt}`;
+    const refreshOnly = lastLoad.current === identity;
+    lastLoad.current = identity;
+    if (refreshOnly && rowsRef.current.length > 0) {
+      // A live re-read (#1924: "Live updates from others change cells silently"): keep status, rows, focus and
+      // loaded pages; re-read as many rows as are loaded and replace them by id. A failure keeps the old rows.
+      const size = Math.min(rowsRef.current.length, 200);
+      getDimensionMatrix(boardId, matrixQueryParams(queryRef.current, null, size), ctrl.signal)
+        .then(({ rows: page, ...rest }) => {
+          if (ctrl.signal.aborted) return;
+          setRows((prev) => {
+            const fresh = new Map(page.map((r) => [r.id, r]));
+            const kept = prev.filter((r) => fresh.has(r.id)).map((r) => fresh.get(r.id)!);
+            const known = new Set(prev.map((r) => r.id));
+            return [...kept, ...page.filter((r) => !known.has(r.id))];
+          });
+          setData(rest);
+        })
+        .catch(() => {});
+      return () => ctrl.abort();
+    }
     moreAbort.current?.abort();
     setStatus("loading");
     setMoreStatus("idle");

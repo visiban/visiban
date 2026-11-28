@@ -282,8 +282,8 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const customFieldDefinitions = useMemo(() => allFieldDefinitions.filter((d) => !isDimensionField(d)), [allFieldDefinitions]);
   const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates), [card, allFieldDefinitions, trackStates]);
   const dimensionAttention = useMemo(
-    () => dimensionsNeedingAttention(card, allFieldDefinitions, todayInTimezone(instanceTimezone())),
-    [card, allFieldDefinitions],
+    () => dimensionsNeedingAttention(card, allFieldDefinitions, todayInTimezone(instanceTimezone()), laneNotApplicableIds),
+    [card, allFieldDefinitions, laneNotApplicableIds],
   );
   const dimensionChipsVisible = !compact && density !== "dense";
   const dimensionSrText = [
