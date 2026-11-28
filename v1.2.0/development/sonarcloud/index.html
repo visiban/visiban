@@ -4843,7 +4843,7 @@ in <code>sonar-project.properties</code>:</p>
 <td><code>@typescript-eslint/no-floating-promises</code></td>
 <td><code>frontend/eslint.typeaware.config.js</code></td>
 <td><code>frontend-lint-typeaware</code></td>
-<td><code>error</code> (type-aware, <code>projectService</code>); the job is <code>allow_failure: true</code> for now, see below</td>
+<td><code>error</code> (type-aware, <code>projectService</code>; four processes, see below); the job is <code>allow_failure: true</code> for now, see below</td>
 </tr>
 <tr>
 <td><code>typescript:S1082</code></td>
@@ -4881,7 +4881,160 @@ in <code>sonar-project.properties</code>:</p>
 </table>
 <h3 id="why-the-floating-promise-rule-has-its-own-config-and-job">Why the floating-promise rule has its own config and job<a class="headerlink" href="#why-the-floating-promise-rule-has-its-own-config-and-job" title="Permanent link">&para;</a></h3>
 <p><code>no-floating-promises</code> needs type information, so ESLint has to build the TypeScript program for all of <code>src/</code> (<code>parserOptions.projectService</code>). That costs several times the memory of the untyped lint. With the rule in <code>eslint.config.js</code>, <code>npm run lint</code> died with <code>Reached heap limit</code> under <code>frontend-lint</code>'s <code>--max-old-space-size=1024</code>, and <code>frontend-lint</code> cannot raise its cap: a 1500 MB cap was already OOM-killed (exit 137) on the 2 GB runner. So the rule lives in <code>eslint.typeaware.config.js</code>, which enables only that rule, and runs in <code>frontend-lint-typeaware</code> with its own heap. <code>npm run lint</code> and editors keep the fast untyped parse and never see the rule.</p>
-<p>Measured on 2026-11-22 in <code>node:22-alpine</code> with <code>docker --memory=2g</code>, <code>src/</code> only:</p>
+<p><code>npm run lint:typeaware</code> is four ESLint processes, one after the other, so each heap is freed before the next starts (#2532). Peak heap tracks how many files the rule asks for types on, and the 420-odd files in <code>src/test</code> dominate it:</p>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Config</th>
+<th>Files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lint:typeaware:app</code></td>
+<td><code>eslint.typeaware.config.js</code></td>
+<td><code>src/</code> minus <code>src/test/**</code></td>
+</tr>
+<tr>
+<td><code>lint:typeaware:test-ad</code></td>
+<td><code>eslint.typeaware.config.js</code></td>
+<td><code>src/test/</code> entries whose name starts with <code>a</code>-<code>d</code></td>
+</tr>
+<tr>
+<td><code>lint:typeaware:test-rest</code></td>
+<td><code>eslint.typeaware.config.js</code></td>
+<td>the rest of <code>src/test/</code> (other letters, uppercase)</td>
+</tr>
+<tr>
+<td><code>lint:typeaware:default-project</code></td>
+<td><code>eslint.typeaware.defaultproject.config.js</code></td>
+<td><code>src/test/cardPeek.test.tsx</code> only, with <code>projectService.allowDefaultProject</code></td>
+</tr>
+</tbody>
+</table>
+<p>The first three share one config and are partitioned with <code>--ignore-pattern</code> complements in <code>package.json</code>, not file lists, so a new file or top-level directory under <code>src/</code> is linted automatically, exactly once. A 2026-11-28 check of the four runs' file lists against <code>find src -name '*.ts' -o -name '*.tsx'</code> gave 456 + 172 + 249 + 1 = 878 files, 878 in the find, no file in two runs and none missing. The default-project file shares a stem with <code>cardPeek.test.ts</code>, so <code>tsc</code> skips it and only the default project can parse it. Rules, plugins and <code>DEFAULT_PROJECT_FILES</code> live in <code>eslint.typeaware.base.js</code>; add a file there if the main runs report a parse error for another file <code>tsc</code> skips.</p>
+<p>Measured on 2026-11-28 in <code>node:22-alpine</code> with <code>docker --memory=2g</code>, using a host <code>node_modules</code> mounted read-only (the 2026-11-22 table below used <code>npm ci</code> in the container, so compare rows within a date):</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Heap cap</th>
+<th>Result</th>
+<th>Peak RSS</th>
+<th>Wall clock</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single run, all of <code>src/</code> (before #2532)</td>
+<td>1536 MB</td>
+<td>passes</td>
+<td>1.72 GB</td>
+<td>37 s</td>
+</tr>
+<tr>
+<td>Single run, all of <code>src/</code> (before #2532)</td>
+<td>1408 MB</td>
+<td><code>Reached heap limit</code></td>
+<td>1.59 GB</td>
+<td>32 s</td>
+</tr>
+<tr>
+<td><code>app</code> + <code>src/test</code> without the default-project file (single run)</td>
+<td>1408 MB</td>
+<td>passes</td>
+<td>1.59 GB</td>
+<td>33 s</td>
+</tr>
+<tr>
+<td><code>app</code> + <code>src/test</code> without the default-project file (single run)</td>
+<td>1344 MB</td>
+<td><code>Reached heap limit</code></td>
+<td>1.53 GB</td>
+<td>41 s</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>1536 MB</td>
+<td>passes</td>
+<td>1.41 GB</td>
+<td>12 s</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>1152 MB</td>
+<td>passes</td>
+<td>1.21 GB</td>
+<td>15 s</td>
+</tr>
+<tr>
+<td><code>app</code></td>
+<td>896 MB</td>
+<td>passes</td>
+<td>1.06 GB</td>
+<td>19 s</td>
+</tr>
+<tr>
+<td>all of <code>src/test</code> in one run</td>
+<td>1280 MB</td>
+<td>passes</td>
+<td>1.41 GB</td>
+<td>26 s</td>
+</tr>
+<tr>
+<td>all of <code>src/test</code> in one run</td>
+<td>1152 MB</td>
+<td><code>Reached heap limit</code></td>
+<td>1.33 GB</td>
+<td>29 s</td>
+</tr>
+<tr>
+<td><code>test-ad</code></td>
+<td>1024 MB</td>
+<td>passes</td>
+<td>1.18 GB</td>
+<td>35 s</td>
+</tr>
+<tr>
+<td><code>test-ad</code></td>
+<td>896 MB</td>
+<td><code>Reached heap limit</code></td>
+<td>1.06 GB</td>
+<td>31 s</td>
+</tr>
+<tr>
+<td><code>test-rest</code></td>
+<td>1152 MB</td>
+<td>passes</td>
+<td>1.20 GB</td>
+<td>16 s</td>
+</tr>
+<tr>
+<td><code>test-rest</code></td>
+<td>1024 MB</td>
+<td>passes</td>
+<td>1.16 GB</td>
+<td>34 s</td>
+</tr>
+<tr>
+<td><code>test-rest</code></td>
+<td>896 MB</td>
+<td><code>Reached heap limit</code></td>
+<td>1.07 GB</td>
+<td>33 s</td>
+</tr>
+<tr>
+<td><code>default-project</code></td>
+<td>1536 MB</td>
+<td>passes</td>
+<td>0.40 GB</td>
+<td>3 s</td>
+</tr>
+</tbody>
+</table>
+<p>Splitting only the default-project file off the single run was not enough: the main run still needed 1408 MB. Splitting by file count is what helps: all of <code>src/test</code> in one process needs about 1280 MB, each half passes at 1024 MB, and non-test <code>src/</code> passes at 896 MB. Every process therefore has at least a third of headroom under the job's 1536 MB cap and peaks well under the 2 GB runner limit. (Timings vary with whether the container was cold; the 12 to 35 s spread is not a property of the split.)</p>
+<p>The first measurement on 2026-11-22, for reference (unsplit):</p>
 <table>
 <thead>
 <tr>
@@ -4930,7 +5083,7 @@ in <code>sonar-project.properties</code>:</p>
 </tr>
 </tbody>
 </table>
-<p>The job's 1536 MB cap is about 9% above the smallest one that passes. It is <code>allow_failure: true</code> until it has passed on the real runners: <a href="../../maintainers/ci-runners/">CI Runners</a> records no runner's memory, and <code>frontend-lint</code>'s 1500 MB kill (that job also runs <code>tsc</code>) suggests the runner has less headroom than a 2 GB container. If the job reports <code>Reached heap limit</code> as <code>src/</code> grows, raise the cap only while it stays clear of the runner's limit. Past that, one option is to lint the two <code>allowDefaultProject</code> test files in a separate invocation: they open a second TypeScript program, and without them the rest passed at a 1280 MB cap (macOS, Node 24) instead of 1408 MB.</p>
+<p>The job was <code>allow_failure: true</code> when a main-pipeline run of the old single process died at the 1536 MB cap (exit 134, <code>Reached heap limit</code>) on 2026-11-28 while the same job had passed about 11 minutes earlier (pipeline 3126903899 at 15:51Z, then 3126919278 at 16:02Z). It stays <code>allow_failure: true</code> until it has passed on the real runners: <a href="../../maintainers/ci-runners/">CI Runners</a> records no runner's memory, and <code>frontend-lint</code>'s 1500 MB kill (that job also runs <code>tsc</code>) suggests the runner has less headroom than a 2 GB container. Do not raise the cap past 1536 MB; if a process starts hitting the limit as <code>src/test</code> grows, split it further with another <code>--ignore-pattern</code> pair.</p>
 <p>Run it locally from <code>frontend/</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">NODE_OPTIONS</span><span class="o">=</span>--max-old-space-size<span class="o">=</span><span class="m">1536</span><span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>lint:typeaware
 </code></pre></div>
