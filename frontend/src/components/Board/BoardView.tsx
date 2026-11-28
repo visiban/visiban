@@ -3618,6 +3618,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             ) : (
             <FilterPanel
               phoneOrder={isPhone}
+              currentUserId={currentUser?.id ?? null}
               board={board}
               filters={effectiveFilters}
               onChange={(next) => { setActiveFilterId(null); setFilters(next); }}

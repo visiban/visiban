@@ -22,15 +22,14 @@ import { resolveLaneTiers } from "../../utils/laneBand";
 import { DEFAULT_LANE_DETAILS_CAP } from "../../utils/laneBand";
 import { applyValueHit, matchRange, searchFields, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
-import { removeLaneItem, laneFilterChipItems } from "../../utils/laneFilter";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
-import FilterChip from "./FilterChip";
 import DimensionFilterEditor from "./DimensionFilterEditor";
 import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { isDimensionField } from "../../utils/stages";
 import NumberFilterEditor from "./NumberFilterEditor";
 import { numberFilterDisplay } from "../../utils/numberFilter";
-import { buildFilterChips, makeLaneValueFormatter } from "./filterChips";
+import { makeLaneValueFormatter } from "./filterChips";
+import { addedValues, applyRecent, entryKey, isRecentActive, loadGroupState, loadRecent, recordRecent, saveGroupState, RECENT_SHOWN, type GroupId, type RecentEntry } from "../../utils/filterRecent";
 import { EMPTY_FILTER, type CustomFieldFilterValue, type FilterState } from "./FilterBar";
 
 interface Props {
@@ -64,6 +63,8 @@ interface Props {
    * Assignee, Parent, Parent lane, Planned, Due date; every other row keeps its place after them.
    */
   phoneOrder?: boolean;
+  /** #2692 — keys the Recent rows (`board:{id}:user:{userId}:recent`); without it there are no Recent rows. */
+  currentUserId?: number | null;
 }
 
 /** 520px since #2437, kept by #2691: it fits a field label, a value and a card count without truncating typical values. */
@@ -79,6 +80,25 @@ function isTextEntry(el: EventTarget | null): boolean {
 }
 const FOCUSABLE = 'button:not([disabled]),select:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
+/** #2692 — fewer fields than this is a flat list: no groups, no Recent, no scope chips. */
+const GROUPED_AT = 10;
+/** #2692 — from this many fields the search placeholder names the count. */
+const COUNT_PLACEHOLDER_AT = 20;
+/** #2692 — from this many active filters the Active header gets a Collapse control. */
+const ACTIVE_COLLAPSE_AT = 6;
+/** #2692 — an open group shows this many rows, then "Show N more …". */
+const GROUP_VISIBLE = 5;
+const GROUP_ORDER: GroupId[] = ["card", "lane", "custom"];
+const GROUP_LABEL: Record<GroupId, string> = { card: "Card fields", lane: "Swimlane fields", custom: "Custom fields" };
+const rowGroup = (rid: string): GroupId => (rid === "lanes" ? "lane" : rid.startsWith("cf:") ? "custom" : "card");
+/** The FilterState keys a row clears; an optional key is dropped, a required one reset, like Clear all. */
+const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
+  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds"], priority: ["priorities"], dueDate: ["dueDate"], planned: ["plannedFilter"],
+  blocked: ["blockedOnly"], parent: ["parentFilter"], parentLane: ["parentLaneFilter"], subColumn: ["subColumnIds"], trackState: ["trackStates"], lanes: ["laneFilter"],
+};
+/** "A, B +1": the first two values, then a count of the rest. */
+const chipText = (row: Row): string => (row.parts && row.parts.length > 2 ? `${row.parts.slice(0, 2).join(", ")} +${row.parts.length - 2}` : (row.value ?? ""));
+
 /** The phone Filter panel's leading rows (#2370 fix A10). */
 const PHONE_ROW_ORDER: readonly RowId[] = ["assignee", "parent", "parentLane", "planned", "dueDate"];
 
@@ -90,6 +110,8 @@ interface Row {
   value: string | null;
   /** #2550 — an accessible name of its own ("Planned filter: Hide planned"); the visible text otherwise. */
   ariaLabel?: string;
+  /** The individual values behind `value`, for the "A, B +1" chip; absent for a single summary. */
+  parts?: string[];
 }
 
 /** "Card" or "Swimlane" tag on a result row; text, not color, tells them apart. */
@@ -107,8 +129,8 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  * off to the existing Lanes popover (#2205) rather than duplicating it.
  */
 export default function FilterPanel({
-  board, filters, onChange, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false,
+  board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -121,11 +143,17 @@ export default function FilterPanel({
   const [saving, setSaving] = useState(false);
   // #2691 — the result rows are one Tab stop with arrows inside (a roving tabindex): the last row focused keeps it.
   const [rovingKey, setRovingKey] = useState<string | null>(null);
+  // #2692 — what the sections show is fixed when the panel opens and never re-sorts while it is open.
+  const [openActive, setOpenActive] = useState<Set<string>>(new Set());
+  const [recent, setRecent] = useState<RecentEntry[]>([]);
+  const [groupState, setGroupState] = useState<Partial<Record<GroupId, boolean>>>({});
+  const [defaultGroup, setDefaultGroup] = useState<GroupId>("card");
+  const [showAll, setShowAll] = useState<Set<GroupId>>(new Set());
+  const [activeFolded, setActiveFolded] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const saveInputRef = useRef<HTMLInputElement>(null);
   const saveBtnRef = useRef<HTMLButtonElement>(null);
   const clearAllRef = useRef<HTMLButtonElement>(null);
-  const chipGroupRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -226,6 +254,7 @@ export default function FilterPanel({
         right: Math.max(POPOVER_VIEWPORT_MARGIN, Math.min(window.innerWidth - rect.right, window.innerWidth - PANEL_WIDTH - POPOVER_VIEWPORT_MARGIN)),
       });
     }
+    openSections();
     setOpen(true);
   };
 
@@ -256,6 +285,43 @@ export default function FilterPanel({
     [board.custom_field_definitions],
   );
 
+  // #2692 — Recent: what an entry reads as ("Assignee: Laura Bennett"), or null when its value is gone from
+  // the board (a removed member, a deleted label, a renamed or removed choice), so it is never a dead end.
+  const entryText = (e: RecentEntry): { field: string; value: string } | null => {
+    switch (e.kind) {
+      case "assignee": {
+        if (e.value === "-1") return { field: "Assignee", value: "Unassigned" };
+        const u = assigneeUsers.find((x) => String(x.id) === e.value);
+        return u ? { field: "Assignee", value: userDisplayName(u) } : null;
+      }
+      case "label": { const l = board.labels.find((x) => String(x.id) === e.value); return l ? { field: "Label", value: l.name } : null; }
+      case "priority": { const o = PRIORITY_OPTIONS.find((x) => String(x.value) === e.value); return o ? { field: "Priority", value: o.label } : null; }
+      case "cf": {
+        const def = customDefs.find((d) => d.id === e.defId);
+        if (!def) return null;
+        if (def.field_type === "checkbox") return e.value === "true" || e.value === "false" ? { field: def.name, value: e.value === "true" ? "Yes" : "No" } : null;
+        return def.choices.includes(e.value) ? { field: def.name, value: e.value } : null;
+      }
+    }
+  };
+  /** Every filter the user changes in the panel is remembered (values only) before it is applied. */
+  const onChange = (next: FilterState) => {
+    const added = addedValues(filters, next);
+    if (added.length > 0) recordRecent(board.id, currentUserId, added, (e) => entryText(e) !== null);
+    onChangeProp(next);
+  };
+  /** Fix what the sections show for this open: who is active, Recent, and which group starts open. */
+  const openSections = () => {
+    const stored = loadRecent(board.id, currentUserId);
+    setRecent(stored);
+    setOpenActive(new Set(rows.filter((r) => r.value !== null).map((r) => r.id)));
+    const first = stored.find((e) => entryText(e) !== null);
+    setDefaultGroup(first && first.kind === "cf" ? "custom" : "card");
+    setGroupState(loadGroupState(board.id));
+    setShowAll(new Set());
+    setActiveFolded(false);
+  };
+
   // An id that no longer resolves (a removed user or label, e.g. from a shared URL) still
   // filters cards, so the row must still read as active: fall back to a count.
   const namesOrCount = (names: string[]) => {
@@ -271,16 +337,19 @@ export default function FilterPanel({
     value: filters.assigneeIds.length
       ? namesOrCount(filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")))
       : null,
+    parts: filters.assigneeIds.map((i) => (i === -1 ? "Unassigned" : assigneeUsers.find((u) => u.id === i) ? userDisplayName(assigneeUsers.find((u) => u.id === i)!) : "")).filter(Boolean),
   });
   rows.push({
     id: "label",
     label: "Label",
     value: filters.labelIds.length ? namesOrCount(filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? "")) : null,
+    parts: filters.labelIds.map((i) => board.labels.find((l) => l.id === i)?.name ?? "").filter(Boolean),
   });
   rows.push({
     id: "priority",
     label: "Priority",
     value: filters.priorities.length ? PRIORITY_OPTIONS.filter((o) => filters.priorities.includes(o.value)).map((o) => o.label).join(", ") : null,
+    parts: PRIORITY_OPTIONS.filter((o) => filters.priorities.includes(o.value)).map((o) => o.label),
   });
   rows.push({ id: "dueDate", label: "Due date", value: DUE_DATE_OPTIONS.find((o) => o.value === filters.dueDate)?.label ?? null });
   // #2550 — the Planned row, right after Due date, when the board has planned cards (or while it is active).
@@ -328,28 +397,26 @@ export default function FilterPanel({
         ? v.kind === "choice" && isDimensionFilterActive(v) ? dimensionFilterSummary(v) // #2653
         : v.kind === "choice" || v.kind === "multi_choice" ? (def.field_type === "checkbox" ? v.values.map((x) => (x === "true" ? "Yes" : "No")) : v.values).join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat)
         : null,
+      parts: active && (v.kind === "choice" || v.kind === "multi_choice") && !(v.kind === "choice" && isDimensionFilterActive(v)) ? v.values.map((x) => (def.field_type === "checkbox" ? (x === "true" ? "Yes" : "No") : x)) : undefined,
     });
   }
 
-  // "Filtered by" row (#2315): the same chips and dismissals as the filter bar's chip row.
-  const chips = buildFilterChips(board, filters, onChange, userDateFormat);
-  const laneChips = useMemo(
-    () => laneFilterChipItems(filters.laneFilter, laneFields, makeLaneValueFormatter(board.swimlane_custom_field_definitions, userDateFormat)),
-    [filters.laneFilter, laneFields, board.swimlane_custom_field_definitions, userDateFormat],
-  );
-  // A search-only filter has no chip (search is the bar's input) but still needs Clear all and Save filter.
-  // An id that resolves to nobody (a removed assignee) counts toward activeCount but has no chip, so
-  // the row also follows activeCount, matching the bar's Clear all and the Saved dropdown's Save.
-  const hasChips = activeCount > 0 || chips.length + laneChips.length > 0 || filters.search.trim() !== "";
-  // Removing a chip unmounts the focused element; keep focus in the panel: the chip that takes its
-  // place, else the one before it, else Clear all, else Find a field (like the bar's lane chips).
-  const dismissChip = (index: number, dismiss: () => void) => {
-    dismiss();
-    setTimeout(() => {
-      const remaining = chipGroupRef.current?.querySelectorAll<HTMLElement>('span[role="button"]');
-      const target = remaining?.[index] ?? remaining?.[index - 1];
-      (target ?? clearAllRef.current ?? findRef.current)?.focus();
-    }, 0);
+  // A search-only filter or an id that resolves to nobody (a removed assignee) still counts toward activeCount,
+  // so Clear all and Save filter follow it, matching the bar's Clear all and the Saved dropdown's Save.
+  const hasChips = activeCount > 0 || filters.search.trim() !== "" || rows.some((r) => r.value !== null);
+  /** One Active row's filter off: every key it owns is reset or dropped, as Clear all does for all of them. */
+  const clearRow = (rowId: RowId) => {
+    if (rowId.startsWith("cf:")) {
+      const { [Number(rowId.slice(3))]: _dropped, ...rest } = filters.customFields;
+      onChange({ ...filters, customFields: rest });
+      return;
+    }
+    const next: Record<string, unknown> = { ...filters };
+    for (const k of CLEAR_KEYS[rowId] ?? []) {
+      if (k in EMPTY_FILTER) next[k] = (EMPTY_FILTER as unknown as Record<string, unknown>)[k];
+      else delete next[k];
+    }
+    onChange(next as unknown as FilterState);
   };
   // The chip row and the name input unmount from under focus (Clear all, last chip, Escape, a saved
   // name); without a landing spot focus drops to <body> and Tab skips the panel's trap.
@@ -449,7 +516,22 @@ export default function FilterPanel({
       else if (result.titleQuery) addTitle();
     }
   };
+  /** Delete or Backspace on an Active row, or its ×: focus moves to the next row, else the previous, else search. */
+  const removeActiveRow = (rowId: RowId) => {
+    // The neighbors are the other Active rows: a header or Recent row below is not "the next row".
+    const list = resultButtons().filter((el) => el.hasAttribute("data-fp-active-row"));
+    const at = list.findIndex((el) => el.dataset.fpRow === rowId);
+    const target = at >= 0 ? (list[at + 1] ?? list[at - 1]) : undefined;
+    (target ?? findRef.current)?.focus();
+    clearRow(rowId);
+  };
   const onResultKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    const activeRowId = e.currentTarget.dataset.fpActiveRow;
+    if ((e.key === "Delete" || e.key === "Backspace") && activeRowId && e.target === e.currentTarget) {
+      e.preventDefault();
+      removeActiveRow(activeRowId as RowId);
+      return;
+    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     // Arrows from an editor's checkbox or input stay native; only a result row moves between rows.
     if (!e.currentTarget.hasAttribute("data-fp-result") || e.target !== e.currentTarget) return;
@@ -474,12 +556,46 @@ export default function FilterPanel({
   const valueNeedle = result.shorthand ? result.shorthand.value : needle;
   // The roving tab stop's keys, in DOM order; the stop is the last row focused, else the first row.
   const showValues = !!needle && (valueHits.length > 0 || !!result.titleQuery);
-  const resultKeys = [
-    ...visibleRows.map((r) => `row:${r.id}`),
-    ...laneNameHits.map((h) => `lane:${h.fieldId}`),
-    ...(showValues ? valueHits.map((h) => `val:${h.scope}:${h.fieldId}:${h.raw}`) : []),
-    ...(showValues && result.titleQuery ? ["title"] : []),
-  ];
+  const totalFields = rows.length + laneFields.filter((f) => !isLaneBuiltinField(f.id)).length;
+  const grouped = totalFields >= GROUPED_AT;
+  // #2692 sections (no query): who was active at open, then Recent, then the grouped rest.
+  const activeRows = needle ? [] : rows.filter((r) => r.value !== null && openActive.has(r.id));
+  const activeIds = new Set<string>(activeRows.map((r) => r.id));
+  const restRows = rows.filter((r) => !activeIds.has(r.id));
+  const recentRows = needle || !grouped
+    ? []
+    : recent.flatMap((e) => { const t = entryText(e); return t && !isRecentActive(filters, e) ? [{ e, t }] : []; }).slice(0, RECENT_SHOWN);
+  const groupOpen = (g: GroupId) => groupState[g] ?? g === defaultGroup;
+  const groupRows = (g: GroupId) => restRows.filter((r) => rowGroup(r.id) === g);
+  // A group shows 5 rows; an expanded row stays visible even when it would sit behind "Show N more".
+  const shownInGroup = (g: GroupId): Row[] => {
+    const all = groupRows(g);
+    return showAll.has(g) || all.findIndex((r) => r.id === expanded) >= GROUP_VISIBLE ? all : all.slice(0, GROUP_VISIBLE);
+  };
+  const toggleGroup = (g: GroupId) => {
+    const next = { ...groupState, [g]: !groupOpen(g) };
+    setGroupState(next);
+    saveGroupState(board.id, next);
+  };
+  const foldedActive = activeFolded && activeRows.length >= ACTIVE_COLLAPSE_AT;
+  const activeShown = foldedActive ? [] : activeRows;
+  const resultKeys = needle
+    ? [
+      ...visibleRows.map((r) => `row:${r.id}`),
+      ...laneNameHits.map((h) => `lane:${h.fieldId}`),
+      ...(showValues ? valueHits.map((h) => `val:${h.scope}:${h.fieldId}:${h.raw}`) : []),
+      ...(showValues && result.titleQuery ? ["title"] : []),
+    ]
+    : [
+      ...activeShown.map((r) => `row:${r.id}`),
+      ...recentRows.map(({ e }) => `rec:${entryKey(e)}`),
+      ...(grouped
+        ? GROUP_ORDER.flatMap((g) => (groupRows(g).length === 0 ? [] : [
+          `grp:${g}`,
+          ...(groupOpen(g) ? [...shownInGroup(g).map((r) => `row:${r.id}`), ...(shownInGroup(g).length < groupRows(g).length ? [`more:${g}`] : [])] : []),
+        ]))
+        : restRows.map((r) => `row:${r.id}`)),
+    ];
   const tabKey = rovingKey !== null && resultKeys.includes(rovingKey) ? rovingKey : resultKeys[0];
   const roving = (key: string) => ({
     "data-fp-result": "",
@@ -667,6 +783,66 @@ export default function FilterPanel({
     }
   };
 
+  /**
+   * One field row. "active" is an Active-section row: the value reads as a removable chip (capped at 210px,
+   * the full value in a tooltip) and Delete or the × removes the filter. "search" is a result of a typed
+   * query (scope tag, highlighted name); "plain" is a group row. The editor opens below the row in place;
+   * the row button is the list item (#2694 puts its inline editors in that slot).
+   */
+  const renderRow = (row: Row, variant: "active" | "search" | "plain") => {
+    const active = row.value !== null;
+    const isOpen = expanded === row.id;
+    const search = variant === "search";
+    const onRow = () => {
+      if (row.id === "lanes") {
+        close();
+        onOpenLaneFilters();
+        return;
+      }
+      setExpanded(isOpen ? null : row.id);
+    };
+    const button = (
+      <button
+        type="button"
+        onClick={onRow}
+        {...roving(`row:${row.id}`)}
+        data-fp-row={row.id}
+        data-fp-active-row={variant === "active" ? row.id : undefined}
+        aria-label={row.ariaLabel}
+        aria-expanded={row.id === "lanes" ? undefined : isOpen}
+        aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
+        className={`${variant === "active" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+      >
+        <span className="flex items-center gap-1.5 min-w-0">
+          <ActiveMark active={active} testId="filter-row-mark" />
+          {search && <ScopeTag scope={rowScope(row)} />}
+          <span className={search ? "truncate" : "shrink-0"}>{search ? hl(row.label, nameNeedle) : row.label}</span>
+          {search && row.id.startsWith("cf:") && <span className="shrink-0 text-xs font-normal text-fg-secondary">{customDefs.find((d) => `cf:${d.id}` === row.id)?.field_type ? fieldTypeLabel(customDefs.find((d) => `cf:${d.id}` === row.id)!.field_type) : null}</span>}
+        </span>
+        <span className={`truncate text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
+      </button>
+    );
+    return (
+      <li key={row.id}>
+        {variant === "active" ? (
+          <div className="flex items-center gap-1">
+            <Tooltip content={row.value ?? ""} position="top">{button}</Tooltip>
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`Remove ${row.label} filter`}
+              onClick={() => removeActiveRow(row.id)}
+              className={`shrink-0 w-7 h-7 inline-flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover max-sm:min-w-11 ${MENU_ITEM_FOCUS_RING}`}
+            >
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+        ) : button}
+        {isOpen && <div className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto">{editor(row)}</div>}
+      </li>
+    );
+  };
+
   const panel = open && anchor ? (
     <div
       ref={panelRef}
@@ -711,13 +887,13 @@ export default function FilterPanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onSearchKeyDown}
-            placeholder="Search fields and values to filter"
+            placeholder={totalFields >= COUNT_PLACEHOLDER_AT ? `Find among ${totalFields} fields or values` : "Search fields and values to filter"}
             aria-label="Search fields and values to filter"
             className="w-full bg-sunken border border-line-strong rounded px-2.5 py-2 pr-12 text-sm text-fg placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           />
           <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-fg-secondary border border-line-strong rounded px-1 leading-4 max-sm:hidden">Esc</kbd>
         </div>
-        <div role="group" aria-label="Search in" className="flex items-center gap-1.5">
+        {grouped && <div role="group" aria-label="Search in" className="flex items-center gap-1.5">
           {([["all", "All fields"], ["card", "Card fields"], ["lane", "Swimlane fields"]] as const).map(([v, label]) => (
             <button
               key={v}
@@ -729,7 +905,7 @@ export default function FilterPanel({
               {label}
             </button>
           ))}
-        </div>
+        </div>}
         {/* #2695 — saved filters as one-click presets in the pinned header, under search and scope. The
             full list (rename, share, delete) stays in the filter bar's SavedFiltersDropdown. The row hides
             while a query is typed, and when nothing is saved and nothing is active (nothing to save yet). */}
@@ -765,92 +941,114 @@ export default function FilterPanel({
         )}
       </div>
       <div data-testid="filter-panel-body" className="flex-1 min-h-24 overflow-y-auto px-3 py-2 space-y-2">
-      {chips.length + laneChips.length > 0 && (
-        <div data-testid="filter-panel-chips" className="flex flex-col gap-1.5 pb-1">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-0.5">Filtered by</h3>
-          <div ref={chipGroupRef} role="group" aria-label="Filtered by" className="flex items-center gap-1.5 flex-wrap">
-            {chips.map((chip, ci) => (
-              <FilterChip key={chip.key} label={chip.label} colorDot={chip.colorDot} avatarUser={chip.avatarUser} onDismiss={() => dismissChip(ci, chip.onDismiss)} />
-            ))}
-            {laneChips.map((chip, i) => (
-              <span key={`lane:${chip.id}`} className="contents">
-                {i > 0 && <span className="text-xs text-fg-tertiary">{chip.join}</span>}
-                <FilterChip
-                  tag="Lanes"
-                  label={chip.label}
-                  onDismiss={() => dismissChip(chips.length + i, () => {
-                    if (!filters.laneFilter) return;
-                    const laneFilter = removeLaneItem(filters.laneFilter, chip.id);
-                    const next = { ...filters, laneFilter };
-                    if (!laneFilter) delete next.laneFilter;
-                    onChange(next);
-                  })}
-                />
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
       {needle && showNames && <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Fields matching &ldquo;{query.trim()}&rdquo;</h3>}
-      <ul aria-label="Filterable fields" className="space-y-0.5">
-        {visibleRows.map((row) => {
-          const active = row.value !== null;
-          const isOpen = expanded === row.id;
-          const onRow = () => {
-            if (row.id === "lanes") {
-              close();
-              onOpenLaneFilters();
-              return;
-            }
-            setExpanded(isOpen ? null : row.id);
-          };
-          return (
-            <li key={row.id}>
-              <button
-                type="button"
-                onClick={onRow}
-                {...roving(`row:${row.id}`)}
-                aria-label={row.ariaLabel}
-                aria-expanded={row.id === "lanes" ? undefined : isOpen}
-                aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
-                className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
-              >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <ActiveMark active={active} testId="filter-row-mark" />
-                  {needle && <ScopeTag scope={rowScope(row)} />}
-                  <span className={needle ? "truncate" : "shrink-0"}>{needle ? hl(row.label, nameNeedle) : row.label}</span>
-                  {needle && row.id.startsWith("cf:") && <span className="shrink-0 text-xs font-normal text-fg-secondary">{customDefs.find((d) => `cf:${d.id}` === row.id)?.field_type ? fieldTypeLabel(customDefs.find((d) => `cf:${d.id}` === row.id)!.field_type) : null}</span>}
-                </span>
-                <span className={`truncate text-right ${active ? "" : "text-fg-secondary font-normal"}`}>{row.value ?? "Any"}</span>
-              </button>
-              {isOpen && <div className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto">{editor(row)}</div>}
-            </li>
-          );
-        })}
-        {laneNameHits.map((h) => {
-          const cur = laneHitValue(h);
-          return (
-            <li key={`lane-field:${h.fieldId}`}>
-              <button
-                type="button"
-                onClick={() => { close(); onOpenLaneFilters(h.fieldId); }}
-                {...roving(`lane:${h.fieldId}`)}
-                aria-haspopup="dialog"
-                className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
-              >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <ActiveMark active={!!cur} testId="filter-row-mark" />
-                  <ScopeTag scope="lane" />
-                  <span className="truncate">{hl(h.name, nameNeedle)}</span>
-                  <span className="shrink-0 text-xs font-normal text-fg-secondary">{fieldTypeLabel(h.fieldType)}</span>
-                  {h.hiddenOnBand && <span className="shrink-0 text-xs font-normal text-fg-secondary">(hidden on band)</span>}
-                </span>
-                <span className={`truncate text-right ${cur ? "" : "text-fg-secondary font-normal"}`}>{cur ?? "Any"}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {needle ? (
+        <ul aria-label="Filterable fields" className="space-y-0.5">
+          {visibleRows.map((row) => renderRow(row, "search"))}
+          {laneNameHits.map((h) => {
+            const cur = laneHitValue(h);
+            return (
+              <li key={`lane-field:${h.fieldId}`}>
+                <button
+                  type="button"
+                  onClick={() => { close(); onOpenLaneFilters(h.fieldId); }}
+                  {...roving(`lane:${h.fieldId}`)}
+                  aria-haspopup="dialog"
+                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <ActiveMark active={!!cur} testId="filter-row-mark" />
+                    <ScopeTag scope="lane" />
+                    <span className="truncate">{hl(h.name, nameNeedle)}</span>
+                    <span className="shrink-0 text-xs font-normal text-fg-secondary">{fieldTypeLabel(h.fieldType)}</span>
+                    {h.hiddenOnBand && <span className="shrink-0 text-xs font-normal text-fg-secondary">(hidden on band)</span>}
+                  </span>
+                  <span className={`truncate text-right ${cur ? "" : "text-fg-secondary font-normal"}`}>{cur ?? "Any"}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <>
+          {activeRows.length > 0 && (
+            <div role="group" aria-labelledby={`${id}-active`} data-testid="filter-panel-active" className="space-y-0.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <h3 id={`${id}-active`} className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">Active <span className="font-normal normal-case">{activeRows.length}</span></h3>
+                {activeRows.length >= ACTIVE_COLLAPSE_AT && (
+                  <button type="button" aria-expanded={!foldedActive} onClick={() => setActiveFolded((v) => !v)} className={`text-xs text-fg-secondary hover:text-fg rounded px-1.5 py-0.5 ${MENU_ITEM_FOCUS_RING}`}>
+                    {foldedActive ? "Expand" : "Collapse"}
+                  </button>
+                )}
+              </div>
+              {foldedActive
+                ? <p data-testid="filter-panel-active-summary" className="px-2 py-1 text-sm text-fg-secondary truncate">{activeRows.length} active: {activeRows.slice(0, 3).map((r) => r.label).join(", ")}{activeRows.length > 3 ? ", …" : ""}</p>
+                : <ul aria-label="Active filters" className="space-y-0.5">{activeRows.map((row) => renderRow(row, "active"))}</ul>}
+            </div>
+          )}
+          {recentRows.length > 0 && (
+            <div role="group" aria-labelledby={`${id}-recent`} data-testid="filter-panel-recent" className="space-y-0.5">
+              <h3 id={`${id}-recent`} className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-0.5">Recent</h3>
+              <ul aria-label="Recent filters" className="space-y-0.5">
+                {recentRows.map(({ e, t }) => (
+                  <li key={entryKey(e)}>
+                    <button
+                      type="button"
+                      {...roving(`rec:${entryKey(e)}`)}
+                      onClick={() => onChange(applyRecent(filters, e))}
+                      className={`w-full flex items-center gap-1.5 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}
+                    >
+                      <span className="shrink-0">{t.field}:</span>
+                      <span className="truncate font-semibold">{t.value}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {grouped ? GROUP_ORDER.map((g) => {
+            const all = groupRows(g);
+            if (all.length === 0) return null;
+            const isOpen = groupOpen(g);
+            const shown = shownInGroup(g);
+            return (
+              <div key={g} role="group" aria-labelledby={`${id}-grp-${g}`} data-testid={`filter-group-${g}`}>
+                <h3 id={`${id}-grp-${g}`} className="sticky top-0 z-10 bg-surface">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(g)}
+                    {...roving(`grp:${g}`)}
+                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded text-xs font-semibold uppercase tracking-wide text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+                  >
+                    <span>{GROUP_LABEL[g]}</span>
+                    <span className="font-normal normal-case">{all.length}</span>
+                  </button>
+                </h3>
+                {isOpen && (
+                  <ul aria-label={GROUP_LABEL[g]} className="space-y-0.5">
+                    {shown.map((row) => renderRow(row, "plain"))}
+                    {shown.length < all.length && (
+                      <li>
+                        <button
+                          type="button"
+                          {...roving(`more:${g}`)}
+                          onClick={() => setShowAll((prev) => new Set(prev).add(g))}
+                          className={`w-full px-2 py-1.5 rounded text-sm text-left text-fg-secondary hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+                        >
+                          Show {all.length - shown.length} more &hellip;
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
+            );
+          }) : (
+            <ul aria-label="Filterable fields" className="space-y-0.5">{restRows.map((row) => renderRow(row, "plain"))}</ul>
+          )}
+        </>
+      )}
       {needle && showNames && visibleRows.length + laneNameHits.length === 0 && <p role="status" className="px-2 py-1 text-sm text-fg-secondary">No field matches "{query}".</p>}
 
       {showValues && (

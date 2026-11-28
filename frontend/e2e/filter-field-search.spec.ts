@@ -32,14 +32,15 @@ test.describe('Filter panel field and value search (#2437)', () => {
     await expect(hit).toContainText('1 lane')
     await hit.click()
 
-    const chips = panel.getByRole('group', { name: 'Filtered by' })
-    await expect(chips.getByText(/Tier is gold/)).toBeVisible()
-
     // Escape clears the query first, then closes the panel.
     await page.keyboard.press('Escape')
     await expect(panel).toBeVisible()
     await expect(search).toHaveValue('')
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
+
+    // Reopened, the lane filter it just set is an Active row (rows re-sort only on open, #2692).
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await expect(panel.getByTestId('filter-panel-active').getByRole('button', { name: /^Lane filters/ })).toContainText('1 rule')
   })
 })
