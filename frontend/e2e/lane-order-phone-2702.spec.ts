@@ -23,7 +23,86 @@ async function setup(page: Page) {
   return posts
 }
 
+const PRIORITY = {
+  id: 7, uid: 'slf0000007x', name: 'Priority', field_type: 'dropdown', choices: ['Critical', 'High', 'Low'], position: 0,
+  show_on_row: true, is_admin_only: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '',
+  number_decimals: null, choice_colors: {}, created_at: '2026-01-01T00:00:00Z',
+}
+// A second field no lane has a value for, so sorting by it raises the "No lane has a ... yet" notice.
+const REGION = { ...PRIORITY, id: 8, uid: 'slf0000008x', name: 'Region', field_type: 'text', choices: [], position: 1 }
+const FIELD_LANES = LANES.map((l, i) => ({ ...l, custom_field_values: [{ field_definition: PRIORITY.id, value: ['Low', 'High', 'Critical'][i] }] }))
+const FIELD_BOARD = { ...BOARD, swimlanes: FIELD_LANES, swimlane_custom_field_definitions: [PRIORITY, REGION] }
+
+async function setupFields(page: Page, query: string) {
+  await routeAuth(page)
+  await routeBoard(page, FIELD_BOARD as unknown as typeof BOARD_FULL)
+  await page.goto(`/boards/${BOARD.id}?${query}`)
+}
+
 test.describe('lane order on a phone (#2702)', () => {
+  test('keeps focus on the pressed Move down button, even at the edge', async ({ page }) => {
+    await setup(page)
+    await page.getByRole('button', { name: /^Lanes: Board order/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Lane order' })
+    await sheet.getByRole('button', { name: 'Reorder lanes' }).click()
+    await sheet.getByRole('button', { name: 'Move Acme down' }).click()
+    await expect(sheet.getByRole('button', { name: 'Move Acme down' })).toBeFocused()
+    await sheet.getByRole('button', { name: 'Move Acme down' }).click()
+    const edge = sheet.getByRole('button', { name: 'Move Acme down' })
+    await expect(edge).toHaveAttribute('aria-disabled', 'true')
+    await expect(edge).toBeFocused()
+  })
+
+  test('Close returns focus to the Lanes control', async ({ page }) => {
+    await setup(page)
+    const control = page.getByRole('button', { name: /^Lanes: Board order/ })
+    await control.click()
+    await page.getByRole('dialog', { name: 'Lane order' }).getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog', { name: 'Lane order' })).toBeHidden()
+    await expect(control).toBeFocused()
+  })
+
+  test('every sort-mode control in the sheet is at least 44px at 390px', async ({ page }) => {
+    await setupFields(page, 'lsort=f%3A7')
+    await page.getByRole('button', { name: /^Lanes: Sorted by Priority/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Lane order' })
+    await expect(sheet).toBeVisible()
+    const select = sheet.locator('select[data-sort-field-select]')
+    await expect(select).toBeVisible()
+    await expect(sheet.getByRole('radio', { name: /Board order/ })).toBeHidden() // the radio list is sm and up only
+    const targets = [
+      select,
+      ...(await sheet.locator('label:visible:has(input[type=radio])').all()),
+      sheet.getByRole('button', { name: /Pin a lane/ }).first(),
+      sheet.getByRole('button', { name: 'Reorder lanes' }),
+      sheet.getByRole('button', { name: 'Close' }),
+      sheet.getByRole('button', { name: 'Done' }),
+      page.getByRole('button', { name: 'Reset to board order' }),
+    ]
+    for (const t of targets) {
+      const r = await t.boundingBox()
+      expect(r, String(t)).not.toBeNull()
+      expect(r!.height, String(t)).toBeGreaterThanOrEqual(43.5)
+    }
+    // The native select applies the same sort as the desktop list.
+    await select.selectOption('__board__')
+    await expect(page).not.toHaveURL(/lsort/)
+  })
+
+  test('shows at most one status line above the first lane with a sort on and a lane hidden by lane filters; "N more" opens the rest', async ({ page }) => {
+    const rules = [{ f: PRIORITY.id, o: 'is', v: 'Low' }]
+    await setupFields(page, `lsort=f%3A8&f_lanes=${encodeURIComponent(`1.${JSON.stringify(rules)}`)}`)
+    await expect(page.getByRole('button', { name: /^Lanes: Sorted by Region/ })).toBeVisible()
+    const visibleLines = () => page.locator('[data-status-line]').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.height > 2 && r.width > 2 }).length)
+    await expect.poll(visibleLines).toBe(1)
+    const more = page.getByRole('button', { name: /more status message/ })
+    await expect(more).toBeVisible()
+    await more.click()
+    await expect.poll(visibleLines).toBe(2)
+    await page.getByRole('button', { name: /^Show less/ }).click()
+    await expect.poll(visibleLines).toBe(1)
+  })
+
   test('opens as a sheet, moves lanes without dragging, keeps 44px targets and returns focus', async ({ page }) => {
     const posts = await setup(page)
     const control = page.getByRole('button', { name: /^Lanes: Board order/ })
