@@ -327,6 +327,8 @@ The scheduled run is blocking (not `allow_failure`), so a budget violation fails
 
 The load test keeps its own schedule rather than joining that one because its latency budgets are noisy on a busy runner. See [Scheduled pipelines](ci-gates.md#scheduled-pipelines).
 
+When every scenario is slower at once, the analytics-free ones included, check the host before the code: see [every scenario slower at once on one NUC](../maintainers/known-ci-failures.md#nightly-load-test-every-scenario-slower-at-once-on-one-nuc-2726) (#2726) for the A/B method and what to check on the runner.
+
 ## Budget derivation — the rule
 
 **Budgets are committed to the repo, in `backend/nightly-load-test-baseline.json`, and every `budget_p95_ms` must trace to a `measured_p95_ms` via a stated formula — never a round number picked because it looked reasonable.** TruePPM's postmortem is explicit about why: its 2000ms budget was loose enough that a 2x regression (683-851ms baseline &rarr; 1330ms) sat inside it without ever firing.
