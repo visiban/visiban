@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
 import ColumnHeader from '../components/Board/ColumnHeader'
+import { canOverride, overrideEligibility } from '../utils/forceOverride'
 import { placementVerdict, trippedLimitLabel, trippedLimitSentence } from '../utils/placementLimits'
 import { entryWarnSentence } from '../utils/entryRequirements'
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
@@ -185,7 +186,22 @@ describe('drag verdict', () => {
     expect(t).toMatchObject({ kind: 'entry', mode: 'block', name: 'Proposal', current: 2, limit: 2 })
     expect(trippedLimitLabel(t)).toBe('2 entry requirements unmet · Proposal')
     expect(trippedLimitSentence(t)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. Admins can override.')
-    expect(trippedLimitSentence(t, true)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. Admins and the card\'s assignee can override.')
+    expect(trippedLimitSentence(t, true)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. Admins can override.')
+    expect(trippedLimitSentence(t, true, true)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. You can override.')
+  })
+
+  it('override wording follows the viewer: admin and eligible assignee hear "You can override."', () => {
+    const [t] = verdict(proposal())
+    const card = { assignee: { id: 7, username: 'a', display_name: 'A' }, assigned_by: 9 } as never
+    const hears = (role: 'admin' | 'site_admin' | 'member', userId: number, sw: boolean) =>
+      trippedLimitSentence(t, sw, canOverride(overrideEligibility({ role, userId, allowAssigneeOverride: sw, card })))
+    expect(hears('admin', 1, false)).toMatch(/You can override\.$/)
+    expect(hears('site_admin', 1, false)).toMatch(/You can override\.$/)
+    expect(hears('member', 2, true)).toMatch(/Admins can override\.$/)
+    expect(hears('member', 7, false)).toMatch(/Admins can override\.$/)
+    expect(hears('member', 7, true)).toMatch(/You can override\.$/)
+    const [h] = verdict(proposal({ entry_enforcement: 'hard' }))
+    expect(trippedLimitSentence(h, true, true)).toMatch(/No one can override\.$/)
   })
 
   it('Hard: "No one can override."; singular label', () => {

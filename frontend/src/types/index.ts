@@ -1006,7 +1006,7 @@ export interface Card {
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
   /** #2656: when the card was overridden past its current column's entry
-   *  requirements (Block or Hard, `force`) during its current visit there, or null. Read-only; drives the face's
+   *  requirements (Block column, `force`: an admin or the eligible assignee) during its current visit there, or null. Read-only; drives the face's
    *  "Overridden · N unmet". Optional so pre-1.3 fixtures type-check; never on the share payload. */
   entry_override_at?: string | null;
   /** #2656: the reason recorded with that override; `""` when `entry_override_at` is null. */

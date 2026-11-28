@@ -180,17 +180,19 @@ export function placementVerdict({ flags, columns, cards, card, column, lane, en
 }
 
 /** One sentence per tripped limit, for live regions and the toast's second line. */
-export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: boolean): string {
+export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: boolean, viewerCanOverride?: boolean): string {
   const subject = t.scope === "swimlane" ? `Swimlane "${t.name}"` : `Column "${t.name}"`;
   // #1923: with the board's switch on, the card's assignee can override a block too.
   const who = allowAssigneeOverride ? "admins and the card's assignee can override" : "admins can override";
   const override = t.mode === "hard" ? "no one can override it" : who;
   if (t.kind === "entry") {
-    // #2656: "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override."
+    // #2656: "Column "Proposal" has 2 entry requirements this card doesn't meet." plus one of
+    // "You can override." (the viewer is an admin or the eligible assignee),
+    // "Admins can override." or, for Hard, "No one can override."
     const n = `${t.current} entry requirement${t.current === 1 ? "" : "s"}`;
     const can = t.mode === "hard"
       ? "No one can override."
-      : allowAssigneeOverride ? "Admins and the card's assignee can override." : "Admins can override.";
+      : viewerCanOverride ? "You can override." : "Admins can override.";
     return `Column "${t.name}" has ${n} this card doesn't meet. ${can}`;
   }
   if (t.kind === "wip") {

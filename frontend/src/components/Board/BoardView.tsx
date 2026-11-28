@@ -36,6 +36,7 @@ import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, 
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
+import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
 import PolicyConfirmModal from "./PolicyConfirmModal";
@@ -3184,8 +3185,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #2656: a Warn column gives no verdict, but the live region still says
     // the move will be flagged.
     const warn = verdict.length > 0 || Number.isNaN(cardId) ? "" : entryWarnSentenceFor(cardId, col, swim);
+    // #2656: "You can override." only for a viewer the server would let force this move.
+    const dragged = board.cards.find((c) => c.id === cardId);
+    const viewerCanOverrideEntry = canOverride(overrideEligibility({
+      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      userId: currentUser?.id,
+      allowAssigneeOverride: board.allow_assignee_override,
+      card: dragged ?? null,
+    }));
     const suffix = verdict.length > 0
-      ? `. ${verdict.map((element) => trippedLimitSentence(element, board.allow_assignee_override)).join(" ")}`
+      ? `. ${verdict.map((element) => trippedLimitSentence(element, board.allow_assignee_override, viewerCanOverrideEntry)).join(" ")}`
       : (() => {
           const parts = [warn, criteria.length > 0 ? entryCriteriaSentence(col.name, criteria) : ""].filter(Boolean);
           return parts.length > 0 ? `. ${parts.join(" ")}` : "";

@@ -4958,7 +4958,7 @@ class CardSerializer(serializers.ModelSerializer):
     entry_override_at = serializers.SerializerMethodField(
         help_text=(
             "When the card was last moved past the entry requirements of its current "
-            "column with an override (Block or Hard, `force=true`), or null. Read-only (#2656)."
+            "column with an override (Block column, `force=true`: an admin, or the card's eligible assignee), or null. Read-only (#2656)."
         ),
     )
     entry_override_reason = serializers.SerializerMethodField(
