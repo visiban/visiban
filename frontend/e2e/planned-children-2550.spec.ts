@@ -87,6 +87,8 @@ for (const width of [390, 880]) {
       await expect(page.getByRole('button', { name: 'Planned filter: Hide planned' })).toBeVisible()
       await expect(page.locator('[data-card-id="11"]')).toHaveCount(0)
       // Reopened, the row is in Active and its × dismisses the filter (rows re-sort only on open).
+      // The first Escape closes the open editor (#2694), the second the panel.
+      await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: /^Filters/ }).click()
       await page.getByRole('button', { name: 'Remove Planned filter' }).click()

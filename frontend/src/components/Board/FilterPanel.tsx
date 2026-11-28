@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { BoardFull, BoardUser, CustomFieldDefinition, SavedFilter } from "../../types";
 import { userDisplayName } from "../../types";
@@ -71,6 +71,38 @@ interface Props {
 const PANEL_WIDTH = 520;
 /** #2691 — the pinned shell's height cap, `min(600px, 80vh)`, under the visible viewport cap. */
 const panelMaxHeight = (visible: string) => `min(600px, 80vh, ${visible})`;
+
+/** #2694 — a checklist with more options than this gets an inner search. */
+const OPTION_SEARCH_AT = 8;
+const EDITOR_FOCUSABLE = "input:not([disabled]),select:not([disabled]),button:not([disabled])";
+
+interface ChecklistOption { key: string; label: string; checked: boolean; onToggle: () => void; dot?: string; count?: number }
+
+/**
+ * #2694 — a checklist editor: options with card counts and, over 8 options, an inner search that narrows them.
+ * Its query lives here, so closing the row resets it; every toggle applies at once through `onToggle`.
+ */
+function ChecklistOptions({ label, options, renderOption }: { label: string; options: ChecklistOption[]; renderOption: (o: ChecklistOption) => React.ReactNode }) {
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
+  return (
+    <div role="group" aria-label={label}>
+      {options.length > OPTION_SEARCH_AT && (
+        <input
+          type="text"
+          aria-label={`Search ${label} options`}
+          placeholder="Search options"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="w-full mb-1 bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        />
+      )}
+      {shown.map((o) => renderOption(o))}
+      {needle && shown.length === 0 && <p className="px-2 py-1 text-sm text-fg-secondary">No matching options.</p>}
+    </div>
+  );
+}
 
 /** A control that takes typed text: F types there, it never toggles the filter bar (#2691 F rule). */
 function isTextEntry(el: EventTarget | null): boolean {
@@ -177,6 +209,19 @@ export default function FilterPanel({
   useEffect(() => {
     if (saveMode) saveInputRef.current?.focus();
   }, [saveMode]);
+  // #2694 — priority 26, between the name input (27) and the panel (25): Escape closes an open editor first,
+  // then a typed query (below), then the panel.
+  useEscapeStack(() => {
+    if (!open || expanded === null) return false;
+    closeEditor();
+  }, 26);
+  // A row that just opened moves focus to its editor's first control, so the keyboard lands where it is editing.
+  useEffect(() => {
+    if (expanded === null) return;
+    const row = rowButton(expanded);
+    if (document.activeElement !== row) return;
+    panelRef.current?.querySelector<HTMLElement>(`[data-fp-editor="${expanded}"]`)?.querySelector<HTMLElement>(EDITOR_FOCUSABLE)?.focus();
+  }, [expanded]);
   // Popover tier 25, like the View menu. Escape clears a typed query first (#2437), then closes.
   useEscapeStack(() => {
     if (!open) return false;
@@ -272,6 +317,18 @@ export default function FilterPanel({
   const hasSubColumns = subColumnOptions.length > 0;
   const hasTracks = board.columns.some((c) => (c.tracks?.length ?? 0) > 0);
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
+  /** #2694 — how many cards each checklist option matches; an option no card has reads 0. */
+  const counts = useMemo(() => {
+    const bump = (m: Map<string, number>, k: string | number) => m.set(String(k), (m.get(String(k)) ?? 0) + 1);
+    const assignee = new Map<string, number>(), label = new Map<string, number>(), priority = new Map<string, number>(), custom = new Map<string, number>();
+    for (const c of board.cards) {
+      bump(assignee, c.assignee ? c.assignee.id : -1);
+      for (const l of c.labels ?? []) bump(label, l.id);
+      bump(priority, c.priority);
+      for (const v of c.custom_field_values ?? []) bump(custom, `${v.field_definition}:${v.value}`);
+    }
+    return { assignee, label, priority, custom };
+  }, [board.cards]);
   const parentOptions = useMemo(() => parentFilterOptions(board.cards), [board.cards]);
   const parentLaneOptions = useMemo(() => parentLaneFilterOptions(board.cards), [board.cards]);
   const isBoardAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
@@ -516,6 +573,21 @@ export default function FilterPanel({
       else if (result.titleQuery) addTitle();
     }
   };
+  const rowButton = (rowId: RowId) => panelRef.current?.querySelector<HTMLElement>(`[data-fp-row="${rowId}"]`) ?? null;
+  /** Closes the open editor and returns focus to its row. */
+  const closeEditor = () => {
+    if (expanded === null) return;
+    const rowId = expanded;
+    setExpanded(null);
+    rowButton(rowId)?.focus();
+  };
+  /** Left from a checkbox in an editor closes it (checkboxes have no horizontal arrow of their own; text and radios keep theirs). */
+  const onEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft" && e.target instanceof HTMLInputElement && e.target.type === "checkbox") {
+      e.preventDefault();
+      closeEditor();
+    }
+  };
   /** Delete or Backspace on an Active row, or its ×: focus moves to the next row, else the previous, else search. */
   const removeActiveRow = (rowId: RowId) => {
     // The neighbors are the other Active rows: a header or Recent row below is not "the next row".
@@ -530,6 +602,14 @@ export default function FilterPanel({
     if ((e.key === "Delete" || e.key === "Backspace") && activeRowId && e.target === e.currentTarget) {
       e.preventDefault();
       removeActiveRow(activeRowId as RowId);
+      return;
+    }
+    // #2694 — Right opens a field row's editor in place, Left closes it; the Lanes row hands off like Enter.
+    const fieldRow = e.currentTarget.dataset.fpRow as RowId | undefined;
+    if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && fieldRow && fieldRow !== "blocked" && e.target === e.currentTarget) {
+      e.preventDefault();
+      if (e.key === "ArrowRight" && expanded !== fieldRow) e.currentTarget.click();
+      else if (e.key === "ArrowLeft" && expanded === fieldRow) setExpanded(null);
       return;
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -606,12 +686,21 @@ export default function FilterPanel({
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  const checkbox = (key: string, label: string, checked: boolean, onToggle: () => void, dot?: string) => (
-    <label key={key} className={`flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis`}>
-      <input type="checkbox" checked={checked} onChange={onToggle} className="accent-primary" />
+  // The count is described, not part of the name, so "Jane" stays the option's name and a screen reader adds "3 cards".
+  const checkbox = (key: string, label: string, checked: boolean, onToggle: () => void, dot?: string, count?: number) => (
+    <Fragment key={key}>
+    <label className={`flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis`}>
+      <input type="checkbox" checked={checked} onChange={onToggle} className="accent-primary" aria-describedby={count === undefined ? undefined : `${id}-n-${key}`} />
       {dot && <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />}
-      <span className="min-w-0 break-words">{label}</span>
+      <span className="min-w-0 flex-1 break-words">{label}</span>
+      {count !== undefined && <span aria-hidden="true" className="shrink-0 text-xs tabular-nums text-fg-secondary">{count}</span>}
     </label>
+    {count !== undefined && <span id={`${id}-n-${key}`} className="sr-only">{count === 1 ? "1 card" : `${count} cards`}</span>}
+    </Fragment>
+  );
+  /** A checklist editor over these options (counts, and an inner search past 8 of them). */
+  const checklist = (label: string, options: ChecklistOption[]) => (
+    <ChecklistOptions label={label} options={options} renderOption={(o) => checkbox(o.key, o.label, o.checked, o.onToggle, o.dot, o.count)} />
   );
 
   const setCustom = (defId: number, v: CustomFieldFilterValue) =>
@@ -642,11 +731,13 @@ export default function FilterPanel({
     if (v.kind === "choice" && isDimensionField(def)) {
       return <DimensionFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} choices={choices} stalenessDays={board.staleness_threshold_days ?? 14} />;
     }
-    return (
-      <div role="group" aria-label={def.name}>
-        {choices.map((c) => checkbox(c.value, c.label, values.includes(c.value), () => setCustom(def.id, { kind, values: toggleIn(values, c.value) }), c.color))}
-      </div>
-    );
+    // Counts for the exact-value types; a multi-select stores its values in one string, so it shows none.
+    const counted = def.field_type !== "multi_select";
+    return checklist(def.name, choices.map((c) => ({
+      key: c.value, label: c.label, checked: values.includes(c.value), dot: c.color,
+      onToggle: () => setCustom(def.id, { kind, values: toggleIn(values, c.value) }),
+      count: counted ? counts.custom.get(`${def.id}:${c.value}`) ?? 0 : undefined,
+    })));
   };
 
   const editor = (row: Row) => {
@@ -664,25 +755,15 @@ export default function FilterPanel({
           />
         );
       case "assignee":
-        return (
-          <div role="group" aria-label="Assignee">
-            {checkbox("-1", "Unassigned", filters.assigneeIds.includes(-1), () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, -1) }))}
-            {assigneeUsers.map((u) => checkbox(String(u.id), userDisplayName(u), filters.assigneeIds.includes(u.id), () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, u.id) })))}
-          </div>
-        );
+        return checklist("Assignee", [
+          { key: "-1", label: "Unassigned", checked: filters.assigneeIds.includes(-1), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, -1) }), count: counts.assignee.get("-1") ?? 0 },
+          ...assigneeUsers.map((u) => ({ key: String(u.id), label: userDisplayName(u), checked: filters.assigneeIds.includes(u.id), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, u.id) }), count: counts.assignee.get(String(u.id)) ?? 0 })),
+        ]);
       case "label":
-        return (
-          <div role="group" aria-label="Label">
-            {board.labels.length === 0 && <p className="px-2 py-1 text-sm text-fg-secondary">No labels on this board.</p>}
-            {board.labels.map((l) => checkbox(String(l.id), l.name, filters.labelIds.includes(l.id), () => onChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) }), l.color))}
-          </div>
-        );
+        if (board.labels.length === 0) return <div role="group" aria-label="Label"><p className="px-2 py-1 text-sm text-fg-secondary">No labels on this board.</p></div>;
+        return checklist("Label", board.labels.map((l) => ({ key: String(l.id), label: l.name, checked: filters.labelIds.includes(l.id), onToggle: () => onChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) }), dot: l.color, count: counts.label.get(String(l.id)) ?? 0 })));
       case "priority":
-        return (
-          <div role="group" aria-label="Priority">
-            {PRIORITY_OPTIONS.map((o) => checkbox(o.value, o.label, filters.priorities.includes(o.value), () => onChange({ ...filters, priorities: toggleIn(filters.priorities, o.value) }), o.color))}
-          </div>
-        );
+        return checklist("Priority", PRIORITY_OPTIONS.map((o) => ({ key: o.value, label: o.label, checked: filters.priorities.includes(o.value), onToggle: () => onChange({ ...filters, priorities: toggleIn(filters.priorities, o.value) }), dot: o.color, count: counts.priority.get(o.value) ?? 0 })));
       case "dueDate":
         return (
           <div role="radiogroup" aria-label="Due date">
@@ -774,8 +855,6 @@ export default function FilterPanel({
           </div>
         );
       }
-      case "blocked":
-        return <div role="group" aria-label="Blocked">{checkbox("blocked", `Blocked only (${blockedCount})`, !!filters.blockedOnly, () => onChange({ ...filters, blockedOnly: !filters.blockedOnly }))}</div>;
       default: {
         const def = customDefs.find((d) => `cf:${d.id}` === row.id);
         return def ? customEditor(def) : null;
@@ -793,10 +872,16 @@ export default function FilterPanel({
     const active = row.value !== null;
     const isOpen = expanded === row.id;
     const search = variant === "search";
+    const isSwitch = row.id === "blocked";
     const onRow = () => {
       if (row.id === "lanes") {
         close();
         onOpenLaneFilters();
+        return;
+      }
+      // #2694 — Blocked is a switch in its row: it applies at once and never expands.
+      if (isSwitch) {
+        onChange({ ...filters, blockedOnly: !filters.blockedOnly });
         return;
       }
       setExpanded(isOpen ? null : row.id);
@@ -809,9 +894,12 @@ export default function FilterPanel({
         data-fp-row={row.id}
         data-fp-active-row={variant === "active" ? row.id : undefined}
         aria-label={row.ariaLabel}
-        aria-expanded={row.id === "lanes" ? undefined : isOpen}
+        role={isSwitch ? "switch" : undefined}
+        aria-checked={isSwitch ? !!filters.blockedOnly : undefined}
+        aria-describedby={isSwitch ? `${id}-blocked-count` : undefined}
+        aria-expanded={row.id === "lanes" || isSwitch ? undefined : isOpen}
         aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
-        className={`${variant === "active" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        className={`${variant === "active" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
@@ -838,7 +926,10 @@ export default function FilterPanel({
             </button>
           </div>
         ) : button}
-        {isOpen && <div className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto">{editor(row)}</div>}
+        {isSwitch && <span id={`${id}-blocked-count`} className="sr-only">{blockedCount === 1 ? "1 blocked card" : `${blockedCount} blocked cards`}</span>}
+        {isOpen && (
+          <div data-fp-editor={row.id} onKeyDown={onEditorKeyDown} className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto">{editor(row)}</div>
+        )}
       </li>
     );
   };
@@ -954,7 +1045,7 @@ export default function FilterPanel({
                   onClick={() => { close(); onOpenLaneFilters(h.fieldId); }}
                   {...roving(`lane:${h.fieldId}`)}
                   aria-haspopup="dialog"
-                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+                  className={`w-full flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${cur ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
                     <ActiveMark active={!!cur} testId="filter-row-mark" />

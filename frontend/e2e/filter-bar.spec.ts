@@ -53,7 +53,9 @@ test.describe('filter bar', () => {
 
     await expect(row).toContainText(LABEL_BUG.name)
     await expect(page).toHaveURL(/f_labels=/)
-    // #2437: the first Escape clears the typed query, the second closes the panel.
+    // #2694: the first Escape closes the open editor, #2437: the next clears the typed query, the last closes the panel.
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(panel).toBeVisible()
     await page.keyboard.press('Escape')
@@ -72,6 +74,8 @@ test.describe('filter bar', () => {
     await expect(page).toHaveURL(/f_labels=/)
 
     // Rows re-sort only when the panel opens (#2692): close and reopen, and Label is in Active.
+    // The first Escape closes the open editor (#2694), the second the panel.
+    await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /^Filters/ }).click()
     const active = panel.getByTestId('filter-panel-active')

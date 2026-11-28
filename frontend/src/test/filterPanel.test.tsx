@@ -81,7 +81,8 @@ describe('FilterPanel (#2301)', () => {
     await open(u)
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
-    const rows = within(screen.getByTestId('filter-panel-body')).getAllByRole('button').filter((r) => r.textContent?.endsWith('Any'))
+    // Blocked is a switch (#2694), so rows are found by their marker, not their role.
+    const rows = Array.from(screen.getByTestId('filter-panel-body').querySelectorAll('[data-fp-row]')).filter((r) => r.textContent?.endsWith('Any'))
     expect(rows.map((r) => r.textContent)).toEqual([
       'SearchAny', 'AssigneeAny', 'LabelAny', 'PriorityAny', 'Due dateAny', 'BlockedAny',
       'RegionAny', 'NotesAny', 'BudgetAny', 'Go liveAny', 'ApprovedAny',
@@ -112,7 +113,7 @@ describe('FilterPanel (#2301)', () => {
     expect(screen.getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
     expect(screen.getByRole('button', { name: /^Due date/ })).toHaveTextContent('Overdue')
     expect(screen.getByRole('button', { name: /^Assignee/ })).toHaveTextContent('Unassigned, Jane Doe')
-    expect(screen.getByRole('button', { name: /^Blocked/ })).toHaveTextContent('Blocked only')
+    expect(screen.getByRole('switch', { name: /^Blocked/ })).toHaveTextContent('Blocked only')
   })
 
   it('edits assignee, label, priority, due date and blocked through the same FilterState', async () => {
@@ -137,8 +138,7 @@ describe('FilterPanel (#2301)', () => {
     await u.click(screen.getByRole('radio', { name: 'Overdue' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, dueDate: 'overdue' })
 
-    await u.click(screen.getByRole('button', { name: /^Blocked/ }))
-    await u.click(screen.getByRole('checkbox', { name: /Blocked only/ }))
+    await u.click(screen.getByRole('switch', { name: /^Blocked/ }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, blockedOnly: true })
   })
 
@@ -463,7 +463,7 @@ describe('FilterPanel (#2301)', () => {
     await open(u)
     await u.click(screen.getByRole('button', { name: /^Region/ }))
     const region = screen.getByRole('group', { name: 'Region' })
-    const dots = region.querySelectorAll('span[aria-hidden="true"]')
+    const dots = region.querySelectorAll('span[aria-hidden="true"][style]')
     expect(dots).toHaveLength(2)
     dots.forEach((d) => expect((d as HTMLElement).style.backgroundColor).not.toBe(''))
     await u.click(screen.getByRole('button', { name: /^Tags/ }))
@@ -494,7 +494,7 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     within(group).getByRole('button', { name: /^Priority/ }).focus()
     await u.keyboard('{Delete}')
     expect(onChange).toHaveBeenLastCalledWith({ ...active, priorities: [] })
-    within(group).getByRole('button', { name: /^Blocked/ }).focus()
+    within(group).getByRole('switch', { name: /^Blocked/ }).focus()
     await u.keyboard('{Backspace}')
     expect(onChange).toHaveBeenLastCalledWith({ ...active, blockedOnly: false })
   })
@@ -586,7 +586,7 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     expect(within(group).getByRole('button', { name: /^Lane filters/ })).toHaveTextContent('1 rule')
     await u.click(within(group).getByRole('button', { name: 'Remove Lane filters filter' }))
     // The lane row was last; the Blocked row before it takes focus.
-    expect(within(screen.getByTestId('filter-panel-active')).getByRole('button', { name: /^Blocked/ })).toHaveFocus()
+    expect(within(screen.getByTestId('filter-panel-active')).getByRole('switch', { name: /^Blocked/ })).toHaveFocus()
   })
 
   it('offers Clear all and Save filter when an unresolved assignee counts but has no value to name', async () => {
@@ -1199,7 +1199,7 @@ describe('FilterPanel pinned shell and Filter bar switch (#2691)', () => {
     const radio = screen.getByRole('radio', { name: 'Any' })
     radio.focus()
     fireEvent.keyDown(radio, { key: 'ArrowDown' })
-    expect(screen.getByRole('button', { name: /^Blocked/ })).not.toHaveFocus()
+    expect(screen.getByRole('switch', { name: /^Blocked/ })).not.toHaveFocus()
   })
 })
 

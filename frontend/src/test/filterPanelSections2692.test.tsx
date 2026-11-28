@@ -85,7 +85,7 @@ describe('Filter panel sections (#2692)', () => {
     await u.click(screen.getByRole('button', { name: /^Custom fields\s*\d/ }))
     await u.click(screen.getByRole('button', { name: /^Card fields\s*\d/ }))
     expect(loadGroupState(7)).toEqual({ custom: true, card: false })
-    await u.keyboard('{Escape}')
+    await u.keyboard('{Escape}{Escape}') // the open editor first (#2694), then the panel
     await openPanel(u)
     expect(screen.getByRole('button', { name: /^Custom fields\s*\d/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: /^Card fields\s*\d/ })).toHaveAttribute('aria-expanded', 'false')
@@ -99,7 +99,7 @@ describe('Filter panel sections (#2692)', () => {
     expect(within(card).getAllByRole('listitem')).toHaveLength(6) // 5 rows + the Show more item
     await u.click(within(card).getByRole('button', { name: 'Show 1 more …' }))
     expect(within(card).queryByRole('button', { name: /Show/ })).toBeNull()
-    expect(within(card).getByRole('button', { name: /^Blocked/ })).toBeInTheDocument()
+    expect(within(card).getByRole('switch', { name: /^Blocked/ })).toBeInTheDocument()
   })
 
   it('the default open group is the one holding the most recent filter', async () => {
@@ -147,7 +147,7 @@ describe('Filter panel sections (#2692)', () => {
     expect(screen.queryByTestId('filter-panel-active')).toBeNull()
     expect(within(screen.getByTestId('filter-group-card')).getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
     // Closed and reopened, it moves up into Active.
-    await u.keyboard('{Escape}')
+    await u.keyboard('{Escape}{Escape}') // the open editor first (#2694), then the panel
     await openPanel(u)
     expect(within(screen.getByTestId('filter-panel-active')).getByRole('button', { name: /^Priority/ })).toBeInTheDocument()
   })
@@ -172,7 +172,7 @@ describe('Filter panel sections (#2692)', () => {
     within(group).getByRole('button', { name: /^Priority/ }).focus()
     await u.keyboard('{Delete}')
     expect(spy).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, blockedOnly: true })
-    expect(within(group).getByRole('button', { name: /^Blocked/ })).toHaveFocus()
+    expect(within(group).getByRole('switch', { name: /^Blocked/ })).toHaveFocus()
     await u.keyboard('{Backspace}')
     expect(search()).toHaveFocus()
   })
@@ -186,12 +186,12 @@ describe('Filter panel Recent (#2692)', () => {
     await u.click(screen.getByRole('button', { name: /^Assignee/ }))
     await u.click(screen.getByRole('checkbox', { name: 'Laura' }))
     expect(loadRecent(7, 9)).toEqual([{ kind: 'assignee', value: '2' }])
-    await u.keyboard('{Escape}')
+    await u.keyboard('{Escape}{Escape}') // the open editor first (#2694), then the panel
     await openPanel(u)
     // Laura is active now, so her Recent row is not shown.
     expect(screen.queryByTestId('filter-panel-recent')).toBeNull()
     await u.click(within(screen.getByTestId('filter-panel-active')).getByRole('button', { name: 'Remove Assignee filter' }))
-    await u.keyboard('{Escape}')
+    await u.keyboard('{Escape}{Escape}') // the open editor first (#2694), then the panel
     await openPanel(u)
     await u.click(within(screen.getByTestId('filter-panel-recent')).getByRole('button', { name: 'Assignee: Laura' }))
     expect(screen.queryByTestId('filter-panel-active')).toBeNull()

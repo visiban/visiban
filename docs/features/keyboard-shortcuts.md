@@ -57,6 +57,19 @@ On a board, two more navigation keys apply:
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
+## Filter panel
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Move between the panel's rows (Active, Recent, group headers, fields) |
+| <kbd>Enter</kbd> / <kbd>→</kbd> | On a field row, open its editor inside the row and move focus to it |
+| <kbd>←</kbd> | On an open row, or on a checkbox inside its editor, close the editor and return to the row |
+| <kbd>Esc</kbd> | Close the open editor, then clear the search box, then close the panel, one level per press |
+| <kbd>Delete</kbd> / <kbd>Backspace</kbd> | On an Active row, remove that filter |
+| <kbd>F</kbd> | On the switch or a row, toggle the filter bar (in a text box it types the letter) |
+
+The **Blocked** row is a switch: <kbd>Enter</kbd> or <kbd>Space</kbd> toggles it, and <kbd>→</kbd> does nothing.
+
 ## History view
 
 | Shortcut | Action |
