@@ -1,0 +1,81 @@
+# Docs Site
+
+docs.visiban.com is built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) from `docs-site/`, and published by GitLab Pages. It replaced mkdocs-material and mike in 1.3 (#2019). This page is the runbook: how it is built, how a release cuts a version, and how to recover when that fails.
+
+## What serves what
+
+| URL | Serves | Built from |
+|---|---|---|
+| `/` | The newest GA release | Its archived snapshot, `docs-site/src/content/docs/<slug>/` |
+| `/vX.Y/` | That release, at a stable address | `docs-site/src/content/docs/vX.Y/` |
+| `/next/` | Unreleased docs from `main` | `docs/` |
+| `/latest/*` | Permanent redirect to `/*` | `docs-site/public/_redirects` |
+
+Every other URL mike published (all 22 full-version directories, such as `/v1.2.0/` and `/v1.1.0-rc.2/`, plus the 1.0 line) redirects to the matching version in `docs-site/public/_redirects`, keeping the rest of the path. `v1.0` was redirected rather than backfilled.
+
+**Where to write:**
+
+- **New and changed docs go in `docs/`,** as before. The build converts them; see `docs-site/scripts/mkdocs-convert.mjs` for the syntax it understands. `!!!` admonitions, `=== "Tab"` blocks, relative `.md` links and `#anchor` links keep working.
+- **A new page needs a sidebar entry** in `docs-site/sidebar.mjs`. `npm run check:sidebar` fails on a page that is missing from it, or listed twice.
+- **A fix to the released docs goes in the snapshot,** `docs-site/src/content/docs/vX.Y/`. Every `main` pipeline rebuilds and republishes `/` and `/vX.Y/` from it, so the fix is live once it merges. Fix `docs/` too if `main` has the same problem.
+
+## Build and preview locally
+
+Node 22.12 or later:
+
+```bash
+cd docs-site
+npm ci
+npm run build      # both builds, assembled in dist/
+npm run check      # every check CI runs on the build
+npm run dev        # /next/ only, at http://localhost:4321/next/
+```
+
+`npm run build` runs `scripts/build-site.mjs`. It stages each build's content in `.stage/<target>/` and builds it into `dist-<target>/`, then assembles `dist/`, with `/next/` inside it.
+
+## Cutting a version at release
+
+`scripts/release.sh` does this for every GA minor (`vX.Y.0`), before the release commit:
+
+```bash
+cd docs-site && npm ci && npm run cut -- v1.3 v1.3.0
+```
+
+The cut:
+
+1. Converts `docs/` into `src/content/docs/v1.3/`.
+2. Records `sidebar.mjs` as `src/content/versions/v1.3.json`.
+3. Adds `v1.3` at the top of `docs-versions.mjs`.
+
+From the next deploy on, `/` serves 1.3 and `/v1.2/` keeps serving 1.2. Review the snapshot as generated output in the release MR. Pre-releases and patch releases don't cut a version.
+
+### When a cut fails
+
+The cut writes into a temporary directory and renames it into place only when every page is written. So a failed cut leaves the tree as it was, with no partial `v1.3/` and no `docs-versions.mjs` entry. Fix the cause, which `npm run check:mdx` usually names, and rerun the same command.
+
+If a partial state does reach a branch anyway, such as a `docs-versions.mjs` entry without its snapshot, the build fails loudly. It names the missing directory or JSON file and doesn't publish a half-cut version. To recover:
+
+```bash
+cd docs-site
+rm -rf src/content/docs/v1.3 src/content/versions/v1.3.json
+git checkout -- docs-versions.mjs
+npm run cut -- v1.3 v1.3.0
+```
+
+`--replace` rebuilds an existing snapshot from `docs/`. Use it only on the release branch, before the tag, because it overwrites any fixes made to that snapshot.
+
+## Checks
+
+The `docs-site-test` job runs on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`:
+
+- **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
+- **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
+- **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
+- **`npm run check:sidebar`:** every page is in the sidebar exactly once.
+- **`npm test`:** the version-slug guard, the anchor model and the rewrite fact check, each with negative controls.
+
+## Deploy
+
+`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch, so the deploy needs no token.
+
+The `gh-pages` branch that mike wrote to is **frozen**. Nothing reads or writes it. Keep it for one release cycle as an archive, then delete it.

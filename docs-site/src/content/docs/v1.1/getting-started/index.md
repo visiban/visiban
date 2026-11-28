@@ -1,5 +1,6 @@
 ---
 title: "Getting Started"
+lastUpdated: false
 ---
 
 Everything you need to go from zero to a running Visiban instance.

@@ -1,0 +1,377 @@
+---
+title: "WebSocket API"
+lastUpdated: false
+---
+
+Visiban uses WebSockets to push real-time updates to all connected clients. Two channels are available:
+
+- **Board channel** — scoped to one board; receives all mutation events for that board
+- **Group channel** (since 1.1) — scoped to one group; receives board create/update/delete events for boards that live in that group
+
+A single open board tab maintains one board channel connection. A group-list page (`/groups/<id>`) maintains one group channel connection.
+
+---
+
+## Board channel
+
+### Connecting
+
+```
+ws://<host>/ws/boards/<board_id>/
+```
+
+There are two ways to authenticate the handshake:
+
+- **Session cookie** — used by the browser SPA. The browser automatically sends the session cookie on the upgrade request, so no parameter is needed:
+
+    ```
+    ws://localhost:8000/ws/boards/42/
+    ```
+
+- **Ticket** (since 1.2) — used by token-authenticated clients. See [Ticket authentication](#ticket-authentication-since-12) below.
+
+The server checks board membership before completing the handshake, regardless of which method authenticated the connection. The connection is closed with one of two application-defined codes if either check fails:
+
+| Close code | Meaning |
+|---|---|
+| `4001` | Unauthenticated — no valid session cookie, and no valid ticket. The client must log in (or obtain a fresh ticket) before reconnecting. |
+| `4003` | Unauthorized — the user is authenticated but is not a member of this board. Re-login will not help. |
+
+Standard WebSocket close codes (`1000` normal, `1001` going away, `1006` abnormal) may also be observed for transport-level disconnects.
+
+---
+
+## Ticket authentication (since 1.2)
+
+Session and CSRF cookies are `SameSite=Lax`, so the cookie is not sent on a WebSocket upgrade initiated from another origin. Native, CLI, and agent clients have no cookie jar at all. Those clients authenticate with a **ticket**: a short-lived, single-use credential obtained over REST and spent on the handshake.
+
+A ticket **authenticates only**. Board and group membership is still resolved on every connection, so a ticket for a non-member is closed with `4003` exactly as a session connection would be.
+
+### 1. Obtain a ticket
+
+Call [`POST /api/v1/auth/ws-ticket/`](/v1.1/api/authentication/#post-apiv1authws-ticket) with any supported REST credential — a PAT, a session token, or a session cookie. A scoped PAT must hold the `write` scope to mint a ticket; see [Authentication → ws-ticket](/v1.1/api/authentication/#post-apiv1authws-ticket).
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/auth/ws-ticket/ \
+  -H "Authorization: Token vbn_your_personal_access_token"
+```
+
+```json
+{
+  "ticket": "sW9qL2v8dYb1rKp4mNx7cT0zQe3fA6hJ5uV8iO1lP2g",
+  "expires_at": "2026-09-14T10:15:30Z"
+}
+```
+
+### 2. Spend it on the handshake
+
+Pass the ticket as the `ticket` query parameter:
+
+```
+ws://<host>/ws/boards/<board_id>/?ticket=<ticket>
+```
+
+The ticket is consumed by the upgrade. **Obtain a new ticket for every connection attempt**, including every reconnect.
+
+### Rules
+
+| Rule | Detail |
+|---|---|
+| Single use | The first connection to present a ticket consumes it. A replay is closed with `4001`. |
+| Short lived | Valid for 30 seconds from issuance. Request it immediately before connecting, not at app startup. |
+| Not board-scoped | One ticket authenticates the bearer for either `ws/boards/<id>/` or `ws/groups/<id>/`. Authorization is still enforced per connection. |
+| Fails closed | A ticket that is expired, already spent, or tampered with is closed with `4001` — even if the request also carries a valid session cookie. |
+| Rate limited | The issuing endpoint is throttled per user. Back off on `429` rather than retrying in a tight loop. |
+| Not revocable | A ticket cannot be revoked once issued. Logging out or deleting the PAT it was obtained with does not invalidate an outstanding ticket — it stays valid until spent or until its 30 seconds elapse. This is an accepted trade-off, bounded by the TTL. |
+
+:::caution[Do not put a Personal Access Token in the WebSocket URL]
+Query strings are recorded in reverse-proxy access logs and proxy history. A PAT placed there is a long-lived credential leak with no time limit. A ticket is single-use and expires in 30 seconds, which bounds the exposure — but it does not remove it: anything able to read the access log and redeem the ticket before your client's own upgrade arrives would win the race and connect as you, once. Single use at least makes that visible rather than silent, since your own connection is then rejected with `4001`.
+
+If you terminate TLS at a proxy you control, drop the query string from the access-log format for the `/ws/` location to close this off entirely.
+:::
+
+---
+
+## Message format
+
+All server-to-client messages use the same envelope:
+
+```json
+{ "event": "<event_type>", "data": { ... }, "event_id": 84213 }
+```
+
+`event` is a dotted string identifying the event type. `data` is event-specific — see the table below.
+
+`event_id` (since 1.2) is the id of this event's row in the board [change feed](/v1.1/api/events/). It is **additive** — `event` and `data` are unchanged — and is **omitted entirely**, never sent as `null`, on the few frames that are broadcast without a feed row (the group channel's frames, and `ping`). Keep the last `event_id` you processed and hand it to `GET /api/v1/boards/<id>/events/?after=<event_id>` after a reconnect to replay exactly what you missed, instead of re-fetching `/full/`.
+
+Clients should ignore unknown event types to remain forward-compatible with new events added in future releases.
+
+---
+
+## Event reference
+
+:::note[This table is enforced, not maintained by hand]
+Every name below is checked by CI against the event registries in the backend and the
+event handlers in the web client — a name missing from any of the three fails the
+build. If you are adding an event, see
+[WebSocket event contract](/v1.1/development/websocket-event-contract/).
+:::
+
+### Board events
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `board.created` | New board created (only emitted to subscribers already connected to the board channel) | Full `BoardSerializer` object |
+| `board.updated` | Board name, description, or settings changed | Full `BoardSerializer` object |
+| `board.deleted` | Board was deleted | `{ "board_uid": <string> }` |
+| `board.star_changed` | Board starred or unstarred. Per-user state; clients should filter on `user_id === me` and ignore events for other users | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
+| `saved_filter.created` | Saved filter created (the private `state_json` is intentionally not broadcast — only the creating user receives the full filter via the REST response) | `{ "filter_id": <int>, "user_id": <int> }` |
+| `saved_filter.deleted` | Saved filter deleted | `{ "filter_id": <int>, "user_id": <int> }` |
+
+### Column events
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `column.created` | New column created | Full `ColumnSerializer` object |
+| `column.updated` | Column renamed, recolored, or settings changed | Full `ColumnSerializer` object |
+| `column.deleted` | Column deleted | `{ "column_uid": <string> }` |
+| `column.reordered` | Column order changed (since 1.1) | `{ "columns": [<ColumnSerializer>, ...] }` — all columns in new order |
+
+### Swimlane events
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `swimlane.created` | New swimlane created | `SwimlaneSerializer` object (public fields only — `contact_email` and `notes` are omitted regardless of role) |
+| `swimlane.updated` | Swimlane updated | `SwimlaneSerializer` object (same field rules as above) |
+| `swimlane.deleted` | Swimlane deleted | `{ "swimlane_uid": <string> }` |
+| `swimlane.reordered` | Swimlane order changed (since 1.1) | `{ "swimlanes": [<SwimlaneSerializer>, ...] }` — all swimlanes in new order |
+
+:::note
+`contact_email` and `notes` are intentionally omitted from WebSocket swimlane payloads to prevent viewer-role clients from receiving PII that the REST API would withhold. Admins who need these fields should re-fetch the swimlane via REST after receiving an update event.
+:::
+
+### Label events
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `label.created` | New label created | Full `LabelSerializer` object |
+| `label.updated` | Label renamed or recolored | Full `LabelSerializer` object |
+| `label.deleted` | Label deleted | `{ "label_uid": <string> }` |
+
+### Custom field events (since 1.2)
+
+Schema changes only. A change to a card's **values** arrives as `card.updated`, whose
+payload carries the card's `custom_field_values`.
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `custom_field.created` | New custom field definition created | Full `CustomFieldDefinitionSerializer` object |
+| `custom_field.updated` | Definition renamed, retyped, or its choices/pinning changed | Full `CustomFieldDefinitionSerializer` object |
+| `custom_field.deleted` | Definition deleted (and every card value with it) | `{ "custom_field_uid": <string> }` |
+| `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<CustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
+
+### Swimlane field events (since 1.2)
+
+Schema changes only, and a separate set from the card-level events above — swimlane
+(row) fields are an independent per-board schema. A change to a swimlane's **values**
+arrives as `swimlane.updated`, whose payload carries the swimlane's
+`custom_field_values`.
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `swimlane_custom_field.created` | New swimlane field definition created | Full `SwimlaneCustomFieldDefinitionSerializer` object |
+| `swimlane_custom_field.updated` | Definition renamed, retyped, or its choices/pinning/visibility changed | Full `SwimlaneCustomFieldDefinitionSerializer` object |
+| `swimlane_custom_field.deleted` | Definition deleted (and every swimlane value with it) | `{ "swimlane_custom_field_uid": <string> }` |
+| `swimlane_custom_field.reordered` | Definition order changed | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
+
+:::caution[Admin-only values never travel over the board channel]
+A board's WebSocket group holds every role at once, so every `swimlane.updated`
+payload is built from the **public** swimlane serializer. A field defined with
+`is_admin_only` (the default) is therefore absent from that payload for everyone,
+admins included — an admin sees the new value on their next REST fetch, not in
+real time. This is the same behavior `contact_email` and `notes` have always had,
+for the same reason.
+
+A client that keeps swimlane state locally must therefore **merge** this payload
+rather than replace with it, or an admin's own copy of the row loses its
+admin-only values on any unrelated edit.
+:::
+
+### Card events
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `card.created` | New card created | Full `CardSerializer` object |
+| `card.updated` | Card fields edited, comment added/deleted, attachment added/deleted, checklist changed, [relation](/v1.1/api/cards/#relations-since-12) added/removed | Full `CardSerializer` object |
+| `card.deleted` | Card deleted | `{ "card_uid": <string> }` |
+| `card.moved` | Card moved to a different column or swimlane | `{ "card": <CardSerializer>, "movement": <CardMovementSerializer> }` — the `movement` object also carries `card_uid` and `card_title` so board-level consumers can identify the card without a second fetch |
+| `card.archived` | Card archived | `{ "card_uid": <string> }` |
+| `card.unarchived` | Card restored from archive | Full `CardSerializer` object |
+
+:::note[One change can publish several card frames (since 1.2)]
+
+A relation change alters two cards, so adding or removing one publishes
+**two** `card.updated` frames — one per card at each end — rather than a
+single frame describing the relation. Each carries a complete card.
+
+For the same reason, archiving, restoring or deleting a card also publishes
+a `card.updated` frame for every card it was actively blocking, alongside
+that card's own `card.archived` / `card.unarchived` / `card.deleted` frame:
+an archived blocker stops counting toward its targets' `blocker_count`, and
+without those frames a client would keep rendering a blocked indicator for
+a blocker that is no longer on the board.
+
+A client that applies `card.updated` by replacing the card with that id
+needs no special handling for either case.
+:::
+
+### Member events
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `member.added` | User added to board | Full `BoardMembershipSerializer` object |
+| `member.updated` | Member role or moderator flag changed | Full `BoardMembershipSerializer` object |
+| `member.removed` | User removed from board | `{ "user_id": <int> }` |
+
+:::note[`is_moderator` is filtered per-recipient]
+On `member.added` and `member.updated`, the `is_moderator` field is stripped from the broadcast payload for non-`admin` / non-`site_admin` subscribers (consistent with the REST response filtering, #978) — **except on the row that is the subscriber's own membership**, which always carries the field so a member promoted to moderator sees their own entitlement over the socket (#1191, mirroring the `/full/` self-row exception from #1173). Every other row stays stripped for a non-admin subscriber.
+
+The [change feed](/v1.1/api/events/) applies the identical gate when the same event is read back over REST, so replaying from a cursor cannot surface a field the socket withheld.
+:::
+
+### Git Lens events (since 1.2)
+
+Emitted by the [Git Lens](/v1.1/api/git-lens/) connection endpoints. They ride the
+**board** channel, not a channel of their own, so a board member with the Lens tab open
+sees it appear or disappear without a reload.
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `lens_connection.configured` | Lens connection created or reconfigured on this board (admin only) | Full `LensConnectionSerializer` object |
+| `lens_connection.removed` | Lens connection deleted from this board (admin only) | `{ "board_id": <int> }` |
+
+### Keepalive
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `ping` | Server keepalive, sent every 30 seconds | `{}` |
+
+Clients must silently ignore `ping` events. The keepalive prevents NATs and reverse proxies from dropping idle connections. Do not treat unknown event types as errors.
+
+---
+
+## Group channel (since 1.1)
+
+Pushes board create/update/delete events for boards that currently live in the group, letting the group page keep its board list live without polling.
+
+<a id="connecting_1"></a>
+
+### Connecting
+
+```
+ws://<host>/ws/groups/<group_id>/
+```
+
+Authentication uses the same two mechanisms as the board channel — session cookie, or a [ticket](#ticket-authentication-since-12) for token-authenticated clients. The server checks group membership (via `get_accessible_group_ids`) before completing the handshake and closes with the same `4001` / `4003` codes on failure.
+
+<a id="event-reference_1"></a>
+
+### Event reference
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object |
+| `board.updated` | Board in this group renamed or otherwise edited | Full `BoardSerializer` object |
+| `board.deleted` | Board deleted, or moved out of this group | `{ "board_uid": <string> }` on outright delete; `{ "board_uid": <string>, "board_id": <int> }` on move-out (the legacy integer is retained on move-out only because clients keyed by `board_id` need to find the row to remove). Treat `board_id` as optional. |
+| `board.star_changed` | A board in this group was starred or unstarred — fires alongside the board-channel `board.star_changed`. Star is per-user state; clients filter on `user_id === me` and ignore events for other users | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
+| `group.created` | Subgroup created under this group, or this group itself created (fired on both the new group's channel and the parent's channel) | Full `GroupSerializer` object |
+| `group.updated` | Group renamed, board defaults changed, or ownership transferred | Full `GroupSerializer` object |
+| `group.deleted` | Group deleted | `{ "id": <int> }` |
+| `group.star_changed` | This group was starred or unstarred. Per-user state; clients should filter on `user_id === me` | `{ "id": <int>, "user_id": <int>, "is_starred": <bool> }` |
+| `group.label.created` | Group shared label created | Full `GroupLabelSerializer` object |
+| `group.label.updated` | Group shared label renamed or recolored | Full `GroupLabelSerializer` object |
+| `group.label.deleted` | Group shared label deleted | `{ "id": <int> }` |
+| `member.added` | User joined this group via an invite link. Named to mirror the board channel's `member.added` so one frontend socket layer handles both | Full `GroupMembershipSerializer` object |
+| `member.updated` | Group membership role changed. Mirrors the board channel's `member.updated` | Full `GroupMembershipSerializer` object |
+| `member.removed` | User removed from this group. Fires alongside the board-channel `member.removed` sent to each board the user lost access to — that one evicts their board socket, this one keeps the group members panel live for the admins watching it | `{ "user_id": <int> }` |
+| `invite_link.revoked` | An invite link for this group was revoked | `{ "id": <int> }` |
+| `ping` | Server keepalive, sent every 30 seconds | `{}` |
+
+A board that moves between groups emits two events atomically (single `transaction.on_commit` callback): `board.deleted` on the old group's channel and `board.created` on the new group's channel.
+
+Personal boards (no group) do not emit events on any group channel.
+
+---
+
+## Delivery guarantees
+
+WebSocket events are registered with `transaction.on_commit()` inside a database transaction. This means:
+
+- Events are **never broadcast for rolled-back transactions** — if a write fails and rolls back, no event fires.
+- Events fire **after** the transaction commits, so the data is guaranteed to be visible to any subsequent REST read by the time the event reaches clients.
+
+There is no at-least-once delivery guarantee — if a client is disconnected when an event fires, it will not be replayed. Clients should re-fetch the full board state (`GET /api/v1/boards/{id}/full/`) on reconnect.
+
+---
+
+## Client example (JavaScript)
+
+Same-origin, session-cookie clients:
+
+```js
+const boardId = 42;
+// Session cookie is sent automatically by the browser on the upgrade request
+const ws = new WebSocket(`ws://localhost:8000/ws/boards/${boardId}/`);
+
+ws.onmessage = (event) => {
+  const { event: type, data } = JSON.parse(event.data);
+  switch (type) {
+    case "card.created":
+      // add card to local state
+      break;
+    case "card.updated":
+      // update card in local state
+      break;
+    case "card.deleted":
+      // remove card from local state by data.card_uid
+      break;
+    case "card.moved":
+      // update card position and record movement
+      break;
+    default:
+      // ignore unknown event types for forward compatibility
+  }
+};
+
+// Remember the newest event_id you processed; on reconnect, replay from it via
+// GET /api/v1/boards/<id>/events/?after=<lastEventId> instead of re-fetching /full/.
+// See the Change Feed page for the cursor and 410 re-sync rules.
+
+ws.onclose = (event) => {
+  if (event.code === 4001) {
+    // not authenticated — redirect to login
+  } else if (event.code === 4003) {
+    // authenticated but not a member of this board — do not retry
+  }
+  // otherwise: reconnect logic and re-fetch full board state
+};
+```
+
+Token-authenticated clients (since 1.2) — a fresh ticket per connection, including
+every reconnect, because each one is single-use:
+
+```js
+async function connect(boardId, apiToken) {
+  const res = await fetch("http://localhost:8000/api/v1/auth/ws-ticket/", {
+    method: "POST",
+    headers: { Authorization: `Token ${apiToken}` },
+  });
+  if (!res.ok) throw new Error(`Could not obtain a ticket: ${res.status}`);
+  const { ticket } = await res.json();
+
+  // Connect immediately — the ticket expires 30 seconds after it is issued.
+  return new WebSocket(
+    `ws://localhost:8000/ws/boards/${boardId}/?ticket=${encodeURIComponent(ticket)}`
+  );
+}
+```

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Tests for scripts/version-slugs.mjs, with negative controls (#1271).
+// Tests for scripts/version-slugs.mjs and public/_redirects, with negative controls (#1271, #2019).
 // Usage (from docs-site/): node scripts/test-version-slugs.mjs   (npm run test:versions)
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { SLUG_PATTERN, assertVersions } from './version-slugs.mjs'
+import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
 
 let passed = 0
@@ -70,21 +70,43 @@ t('astro.config.mjs applies the guard to docs-versions.mjs, and that list passes
   for (const { slug, tag } of versions) assert.match(tag, /^v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?$/, `${slug} needs its git tag`)
 })
 
-// /latest/ meant "newest GA release" under mike. It is a hand-written rule in
-// public/_redirects, so cutting a new minor without moving it would silently
-// keep sending /latest/ to the old one.
-const newestGA = (list) => list.find(({ slug }) => /^v\d+\.\d+$/.test(slug))?.slug
-const latestTarget = (text) => /^\/latest\/\*\s+\/([^/\s]+)\/:splat\s/m.exec(text)?.[1]
+// #2019 decision (2026-11-25): `/` serves the newest GA release, `/latest/*`
+// is a permanent redirect to `/*`, and `/next/` is a real build of main, so it
+// must not be redirected. These rules no longer move at a release.
+const rules = (text) =>
+  text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.split(/\s+/))
+const redirects = readFileSync(new URL('../public/_redirects', import.meta.url), 'utf8')
 
-t('public/_redirects sends /latest/ to the newest GA version', () => {
-  const redirects = readFileSync(new URL('../public/_redirects', import.meta.url), 'utf8')
-  assert.equal(latestTarget(redirects), newestGA(versions))
+t('public/_redirects sends /latest/* to /:splat, permanently', () => {
+  assert.deepEqual(rules(redirects).find(([from]) => from === '/latest/*'), ['/latest/*', '/:splat', '301'])
 })
 
-t('the /latest/ check fails when a new minor is cut without moving it (negative control)', () => {
-  const cut = [{ slug: 'v1.3', label: 'v1.3', tag: 'v1.3.0' }, ...versions]
-  assertVersions(cut)
-  assert.notEqual(latestTarget('/latest/*            /v1.2/:splat    302\n'), newestGA(cut))
+t('public/_redirects never redirects /next/ (negative control: the spike rule)', () => {
+  assert.ok(!rules(redirects).some(([from]) => from.startsWith('/next')))
+  assert.ok(rules('/next/*   /:splat   302\n').some(([from]) => from.startsWith('/next')))
+})
+
+t('every mike version directory redirects to its minor, or to the root for 1.0', () => {
+  const mike = ['v1.2.0', 'v1.2.0-rc.1', 'v1.2.0-beta.3', 'v1.2.0-beta.2', 'v1.2.0-beta.1', 'v1.2.0-alpha.4', 'v1.2.0-alpha.3', 'v1.2.0-alpha.2', 'v1.2.0-alpha.1',
+    'v1.1.0', 'v1.1.0-rc.3', 'v1.1.0-rc.2', 'v1.1.0-rc.1',
+    'v1.0.0', 'v1.0.0-rc.11', 'v1.0.0-rc.10', 'v1.0.0-rc.9', 'v1.0.0-rc.8', 'v1.0.0-rc.6', 'v1.0.0-rc.5', 'v1.0.0-rc.4', 'v1.0.0-rc.3']
+  assert.equal(mike.length, 22)
+  const slugs = new Set(versions.map((x) => x.slug))
+  for (const dir of mike) {
+    const rule = rules(redirects).find(([from]) => from === `/${dir}/*`)
+    assert.ok(rule, `no rule for /${dir}/`)
+    const minor = /^v\d+\.\d+/.exec(dir)[0]
+    assert.equal(rule[1], slugs.has(minor) ? `/${minor}/:splat` : '/:splat', dir)
+  }
+})
+
+t('newestGA picks the first GA minor, and refuses a list without one (negative control)', () => {
+  assert.equal(newestGA(v('v1.3.0-rc.1', 'v1.2', 'v1.1')).slug, 'v1.2')
+  assert.throws(() => newestGA(v('v1.3.0-rc.1')), /no GA minor/)
 })
 
 console.log(`${passed} tests passed`)

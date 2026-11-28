@@ -1,0 +1,1316 @@
+---
+title: "Boards API"
+lastUpdated: false
+---
+
+## Boards
+
+### `GET /api/v1/boards/`
+List all boards accessible to the current user.
+
+**Query parameters**
+
+| Parameter | Description |
+|---|---|
+| `?starred=true` | Return only boards the requesting user has starred |
+| `?expand=group` | Populate `group_detail` on each board with a `GroupBrief` object (see `GET /api/v1/boards/{id}/full/` for the shape). Without this parameter `group_detail` is `null`. Triggers a one-query ancestor bulk-fetch — safe to use on list responses. |
+
+### `POST /api/v1/boards/`
+
+> **Changed in 1.2**
+
+Create a board.
+
+**Request**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | ✓ | Board name |
+| `description` | | Board description (default: `""`) |
+| `template` | | Template slug to use for column layout (default: `"simple_kanban"`). See `GET /api/v1/boards/templates/` for available slugs. Omitting the field (or sending `""`/`null`) uses the default; sending a non-blank slug that doesn't match an active template returns `400` — see **Errors** below. |
+| `swimlane_name` | | Name for the first swimlane (default: `"General"`) |
+| `group` | | Integer group ID — assigns the board to this group at creation time. The caller must be a group member. |
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"code": ["unknown_template"], "detail": ["Unknown board template: '...'."]}` | `template` was sent as a non-blank value that doesn't match an active template's slug. This is deliberately distinct from a generic per-field validation error — a stale or mistyped `template` value previously created a `simple_kanban` board with a `201` instead of surfacing the mistake (#1115). |
+
+### `GET /api/v1/boards/{id}/`
+Get board summary. Response includes:
+
+| Field | Type | Description |
+|---|---|---|
+| `id`, `uid` | integer, string | Database ID and stable 16-char hex UID |
+| `name`, `description` | string | Board name and description |
+| `owner` | object | Owner user object |
+| `group`, `group_name` | integer / null, string / null | Group ID and name (null for personal boards) |
+| `group_detail` | object / null | Populated with a `GroupBrief` object when `?expand=group` is appended to the request; `null` otherwise. `GroupBrief` shape: `{ id, name, parent, parent_name, ancestors }` where `parent` is the parent group FK ID (or `null`) and `ancestors` is a root-first `[{ id, name }]` chain. |
+| `member_count` | integer | Number of direct board members |
+| `card_count` | integer | Number of active (non-archived) cards |
+| `staleness_threshold_days` | integer | Days without movement before a card is considered stale (default: 7) |
+| `allowed_priorities` | array / null | Permitted priority values for cards on this board (e.g. `["low", "medium", "high"]`); `null` means all priorities are allowed. Duplicate entries are silently de-duplicated (order of first occurrence is kept); a submitted list longer than 100 entries is rejected with `400 Bad Request`. |
+| `enforce_wip_limits` | boolean | When `true`, card moves that would exceed a column's WIP limit return `409 Conflict` (default: `true` for new boards) |
+| `enforce_wip_hard` | boolean | When `true`, WIP limits cannot be overridden by any role — all users are blocked (default: `false`) |
+| `enforce_weight_limits` | boolean | When `true`, card moves that would exceed a column's weight limit return `409 Conflict` (default: `true` for new boards) |
+| `export_min_role` | string | Minimum role required to export this board. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"` (default: `"viewer"`). Owners and site admins always bypass. Admin-only when writing; sending any other value (including `"site_admin"` or `"owner"`) returns `400 Bad Request`. Added in 1.1 (#843). |
+| `card_density` | string | Per-board card layout density. One of `"comfortable"`, `"standard"`, `"dense"` (default: `"comfortable"` for new boards; existing boards on upgrade are migrated to `"dense"` to preserve their pre-1.1 visual). Drives how much metadata renders on the card face — see the [Card density](/v1.1/features/board/#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`. Added in 1.1 (#961). |
+| `show_wip_at_limit` | boolean | When `true`, a column's header stat row shows a calm `WIP n/n` indicator (in place of the card count) once the column's card count exactly equals its `wip_limit` (default: `false`). Purely ambient — does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](/v1.1/features/board/#at-limit-wip-indicator) feature doc. Added in 1.2 (#973). |
+| `stale_warning_pct` | integer | Warning percentage (0--100) controlling the yellow/green boundary in the analytics heatmap |
+| `is_starred` | boolean | Whether the requesting user has starred this board |
+| `created_at`, `updated_at` | string | ISO 8601 timestamps |
+
+<a id="put-apiv1boardsid-patch-apiv1boardsid"></a>
+
+### `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
+Update board fields. Both `PUT` and `PATCH` are accepted — all fields are optional in either case. Requires board admin.
+
+**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`. Board admins may also set `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, and `show_wip_at_limit`; non-admins sending these fields receive `403 Forbidden`.
+
+### `DELETE /api/v1/boards/{id}/`
+Delete board. Requires board owner or site admin.
+
+### `GET /api/v1/boards/{id}/full/`
+Full board state — columns, swimlanes, cards, labels, members, `current_user_role`, and `capabilities`. All objects include their `uid` field. Also includes `share_token` (the board's public share UUID, returned only to `admin` and `site_admin` role members — `null` is returned to lower roles when no share link exists) and `share_token_expires_at` (ISO-8601 timestamp of the share link's expiry, or `null` for no expiry; admin-only, mirrors `share_token` visibility — added in 1.1, #804). The `capabilities` object contains boolean feature flags for enterprise-registered extension points (all `false` in OSS).
+
+Since 1.2, each card in the payload also carries `external_ref` (`{ provider, ref, url }` or `null`) — see [External ref](/v1.1/api/cards/#external-ref-since-12).
+
+Since 1.2, also includes `custom_field_definitions` (the board's card custom field schema) and `swimlane_custom_field_definitions` (the board's [swimlane custom field](#swimlane-custom-fields-since-12) schema) — both read-only lists, available to every board role. Definition schemas disclose nothing a board reader does not already have; which of a swimlane's *values* a given role may read is decided per-definition by `is_admin_only`, not by this field.
+
+**`members` is the effective roster, not membership rows.** It lists everyone who can act on the board: direct members, members inherited from the board's group (and its ancestors), the board owner, and every site admin (so they appear in @mention autocomplete). Only direct members have a `BoardMembership` row on the board, so for the other three `id` is `null`; site admins carry `role: "site_admin"`, which is not a membership role. In the OpenAPI schema this is the `EffectiveBoardMember` component (role enum `EffectiveBoardRoleEnum`), distinct from the strict `BoardMembership` component returned by `POST /api/v1/boards/{id}/members/`, whose `id` is never `null` and whose `role` never includes `site_admin`. Since 1.2 the schema documents `/full/` as its own `BoardFull` component; before that it was mis-documented as `Board` (#1137). The response body itself did not change.
+
+**`?expand=group` parameter:** when `?expand=group` is appended, the `group_detail` field in the response is populated with a `GroupBrief` object containing `id`, `name`, `parent` (parent group FK ID or `null`), `parent_name` (parent group display name or `null`), and `ancestors` (root-first `[{ id, name }]` chain). Without this parameter `group_detail` is `null`.
+
+### `GET /api/v1/boards/{id}/events/`
+Board change feed — committed board mutations in ascending `id` order, so an out-of-process consumer can resume after a dropped WebSocket instead of re-fetching `/full/`. Added in 1.2.
+
+**Query parameters:** `after` (cursor — the last event `id` processed; default `0`) and `limit` (`1`–`500`, default `100`). Both are validated, not clamped; an out-of-range or malformed value returns `400`.
+
+**Response:** `{ "results": [{ id, event, data, actor_id, created_at }, ...], "next": <int|null> }`. `next` is the cursor for the following page, or `null` when the caller is caught up.
+
+**Permissions:** any board role, the same gate as `/full/` and the WebSocket handshake — the feed replays events the caller could already have streamed. `is_moderator` is stripped from `member.*` payloads for roles below `admin`, exactly as the WebSocket consumer strips it — except on the row belonging to the reader themselves, which always carries the field (#1191).
+
+**`410 Gone`:** the cursor has aged out of the retention window (`BOARD_EVENT_RETENTION_DAYS`, default 30 days) and newer events exist. Re-sync via `/full/` and resume from the newest `event_id` seen after that.
+
+See [Change Feed](/v1.1/api/events/) for the full contract, retention, and the reconnect flow.
+
+### `POST /api/v1/boards/{id}/star/`
+Star (favorite) a board. Returns `200 OK` with the updated board object (whether or not the board was already starred).
+
+**Permissions:** requires authentication and board access (any role). Broadcasts `board.star_changed` to all board WebSocket subscribers.
+
+### `DELETE /api/v1/boards/{id}/star/`
+Unstar a board. Broadcasts `board.star_changed` to all board WebSocket subscribers.
+
+**Permissions:** requires authentication and board access (any role).
+
+### `GET /api/v1/boards/?starred=true`
+List only boards the requesting user has starred.
+
+### `POST /api/v1/boards/{id}/move-group/`
+Move board to a different group (or `null` for personal).
+
+**Minimum role:** Board owner, board admin, or site admin. The caller must also be a member of the target group.
+
+**Request** `{ "group_id": 5 }` or `{ "group_id": null }`
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or is not a member of the target group |
+| `404 Not Found` | `{"detail": "..."}` | Target group does not exist |
+
+---
+
+## Templates
+
+### `GET /api/v1/boards/templates/`
+List all active board templates. Requires authentication. Used by the board creation modal to populate the template picker.
+
+This endpoint and board creation (`POST /api/v1/boards/`, `POST /api/v1/groups/{id}/boards/`) read the same `BoardTemplate` database table — a template's listed columns are exactly the columns a board created with it will get (#1115).
+
+**Response**
+```json
+[
+  {
+    "id": 1,
+    "name": "Sales Pipeline",
+    "slug": "sales-pipeline",
+    "description": "Track deals through your sales stages.",
+    "icon": "💼",
+    "lane_label": "Account",
+    "lane_placeholder": "Acme Corp",
+    "columns_json": "[\"Prospect\", \"Qualified\", \"Proposal\", \"Negotiation\", \"Closed Won\"]",
+    "sort_order": 1
+  },
+  ...
+]
+```
+
+| Field | Description |
+|---|---|
+| `slug` | Stable identifier (used by integrations) |
+| `lane_label` | Label for the "first swimlane" step in board creation (e.g. "Account", "Project") |
+| `lane_placeholder` | Placeholder text shown in the swimlane name input |
+| `columns_json` | JSON array of column objects that will be created: `{name, color, position}`, plus `is_done: true` on a template's terminal column(s) (e.g. "Done", "Closed Won") — omitted (not `false`) on every other column. |
+
+Available templates: **Sales Pipeline**, **Customer Support**, **Customer Success**, **Simple Kanban**, **Product Roadmap**, **Project Delivery**, **Content Production**, **Hiring & Recruiting**, **Legal & Compliance**, **Infrastructure & DevOps**, **Blank Board**.
+
+**Registering additional templates.** An installed package (not just enterprise) can register more templates without an OSS code change or migration via `boards.hooks.TEMPLATE_PROVIDERS` — see that module for the callable signature and conflict policy (new slugs only; an existing row, built-in or provider-registered, is never overwritten by the sync). See [`docs/architecture/open-core-boundary.md`](/v1.1/architecture/open-core-boundary/) for how this fits the OSS extension-point conventions.
+
+### `GET /api/v1/boards/{id}/summary/`
+Board health summary — per-swimlane card counts, stage distribution, and velocity. Uses three aggregate queries regardless of board size.
+
+**Response shape:**
+
+```json
+{
+  "swimlanes": [
+    {
+      "id": 1,
+      "name": "Acme Corp",
+      "color": "#3B82F6",
+      "total_cards": 5,
+      "active_cards": 3,
+      "done_30d": 4,
+      "avg_cycle_days": 6.5,
+      "stage_distribution": { "Backlog": 2, "In Progress": 3, "Done": 0 },
+      "velocity_7d": 1,
+      "velocity_30d": 4
+    }
+  ],
+  "extension_panels": []
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id`, `name`, `color` | — | Swimlane identifier, name, and color |
+| `total_cards` | integer | Total active (non-archived) cards in this swimlane |
+| `active_cards` | integer | Cards in this swimlane that are not in a done column |
+| `done_30d` | integer | Cards completed in the last 30 days (cards moved into any column with `is_done: true`) |
+| `avg_cycle_days` | float\|null | Average number of days from a card's first movement to its done-column entry; `null` if no completed cards |
+| `stage_distribution` | object | Card count per column for this swimlane (all columns, including zero counts) |
+| `velocity_7d` | integer | Cards moved into any column with `is_done: true` in the last 7 days |
+| `velocity_30d` | integer | Cards moved into any column with `is_done: true` in the last 30 days |
+| `extension_panels` | array | Always `[]` in OSS — reserved slot for enterprise analytics panel extensions |
+
+---
+
+### `GET /api/v1/boards/{id}/analytics/`
+Time-in-stage heatmap derived from `CardMovement` records.
+
+**Query parameters:**
+
+| Parameter | Type | Default | Constraint |
+|---|---|---|---|
+| `days` | integer | `30` | Must be a positive integer (`≥ 1`, `≤ 365`). Returns `400` if non-integer, `≤ 0`, or `> 365`. |
+| `stalled_days` | integer | board's `staleness_threshold_days` | When provided, overrides the board setting for stalled-card detection in this request only. Must be a positive integer (`≥ 1`, `≤ 90`). Returns `400` if non-integer, `≤ 0`, or `> 90`. Omit to use the board's configured threshold. |
+
+**Response shape:**
+
+```json
+{
+  "days": 30,
+  "columns": ["Backlog", "In Progress", "Done"],
+  "done_columns": ["Done"],
+  "board_medians": { "Backlog": 2.0, "In Progress": 5.5 },
+  "stalled_threshold_days": 7,
+  "staleness_threshold_days": 7,
+  "stale_warning_pct": 75,
+  "swimlanes": [
+    {
+      "id": 1,
+      "name": "Acme Corp",
+      "avg_days_per_column": { "Backlog": 1.5, "In Progress": 8.0 },
+      "is_outlier": { "Backlog": false, "In Progress": true },
+      "age_avg_days_per_column": { "Backlog": 2.1, "In Progress": 9.3 },
+      "age_is_outlier": { "Backlog": false, "In Progress": true },
+      "throughput_avg_days_per_column": { "Backlog": 1.2, "In Progress": 7.5 },
+      "throughput_card_count_per_column": { "Backlog": 4, "In Progress": 2 },
+      "throughput_is_outlier": { "Backlog": false, "In Progress": true },
+      "deal_velocity_days": 12.3,
+      "stalled_cards": [
+        { "id": 42, "uid": "3a9f1c2d7e4b8a05", "title": "Fix login bug", "days_since_move": 14 }
+      ]
+    }
+  ]
+}
+```
+
+**Response fields:**
+
+| Field | Type | Description |
+|---|---|---|
+| `days` | integer | The window used for the query, mirrored from the `days` query parameter. |
+| `columns` | list[str] | All column names on the board in position order, including done columns. Preserved for backward compatibility — consumers that need only active columns should subtract `done_columns`. |
+| `done_columns` | list[str] | Column names where `is_done=True`. These columns are excluded from the dwell-time heatmap. The `avg_days_per_column`, `is_outlier`, and `board_medians` dicts contain keys only for active (non-done) columns. |
+| `board_medians` | object | Median dwell time in days per active column, keyed by column name. Done columns are omitted. Preserved for backward compatibility — prefer `age_avg_days_per_column` for current-dwell snapshots. |
+| `stalled_threshold_days` | integer | Effective threshold used for stalled-card detection in this response. Equals `staleness_threshold_days` when `stalled_days` is not provided, or the supplied `stalled_days` value otherwise. |
+| `staleness_threshold_days` | integer | The board's configured staleness threshold in days. Used for heatmap outlier coloring (`is_outlier`, `age_is_outlier`, `throughput_is_outlier`). Always reflects the board setting regardless of any `stalled_days` override. |
+| `stale_warning_pct` | integer | The board's warning percentage (0–100). Controls the yellow/green boundary in the heatmap. |
+| `swimlanes[].avg_days_per_column` | object | **Deprecated.** Period-filtered average dwell time per active column (clamped entry). Kept for backward compatibility — prefer `throughput_avg_days_per_column` instead. |
+| `swimlanes[].is_outlier` | object | Whether `avg_days_per_column` for each active column meets or exceeds `staleness_threshold_days`. Done columns are omitted. |
+| `swimlanes[].age_avg_days_per_column` | object | Snapshot of current dwell time for cards **presently sitting** in each active column (i.e. how long each currently-dwelling card has been in its column, averaged per column). Cards in done columns are excluded. `null` when the column has no currently-dwelling cards. |
+| `swimlanes[].age_is_outlier` | object | Whether `age_avg_days_per_column` for each active column meets or exceeds `staleness_threshold_days`. |
+| `swimlanes[].throughput_avg_days_per_column` | object | Average dwell time for cards that **exited** each active column during the period window. Cards still dwelling (not yet moved out) are excluded. `null` when no cards exited during the window. |
+| `swimlanes[].throughput_card_count_per_column` | object | Number of cards that exited each active column during the period window. `0` means no cards exited. |
+| `swimlanes[].throughput_is_outlier` | object | Whether `throughput_avg_days_per_column` for each active column meets or exceeds `staleness_threshold_days`. |
+| `swimlanes[].deal_velocity_days` | number or null | Average days between a card's first and last movement within the period for this swimlane. `null` when there is no velocity data. |
+| `swimlanes[].stalled_cards` | array | Cards that have not moved for longer than `stalled_threshold_days`. Each entry is `{ "id", "uid", "title", "days_since_move" }`. |
+
+A cell is flagged as an outlier (`is_outlier: true`) when its per-swimlane average meets or exceeds the board's `staleness_threshold_days`. Heatmap color-coding uses `staleness_threshold_days` and `stale_warning_pct` to determine green, yellow, and red thresholds (see [Analytics — Color-coding](/v1.1/features/analytics/#color-coding)). Done columns are excluded from dwell-time calculations entirely — cards that have moved into a done column are considered complete and do not accumulate further dwell time in the heatmap. Archived cards contribute their dwell time up to the archive timestamp; active cards accumulate dwell time until they move again. Cards are excluded from stalled detection once archived.
+
+CSV export (`Export CSV` button) is available to any board member whose role meets the board's `export_min_role` threshold. Owners and site admins always bypass.
+
+---
+
+### `GET /api/v1/boards/{id}/movements/`
+Board-level movement history for all cards on the board, sorted newest first. Requires any board membership (viewer and above).
+
+**Permissions:** any board member (`viewer` and above).
+
+**Pagination:** fixed page size of 50 results. Use `offset` to page through results.
+
+**Query parameters:**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `swimlane_id` | integer | Filter by the card's current swimlane |
+| `to_column_id` | integer | Filter by destination column |
+| `moved_by_id` | integer | Filter by the user who performed the move |
+| `moved_after` | ISO date | Include movements on or after this date (e.g. `2026-01-01`) |
+| `moved_before` | ISO date | Include movements on or before this date |
+| `exclude_type` | comma-separated string | Exclude movement types (e.g. `archived,unarchived` hides system events) |
+| `offset` | integer | Pagination offset (default: `0`) |
+
+When neither `moved_after` nor `moved_before` is specified, the full movement history is returned (no default date cutoff). Results are always paginated to `page_size: 50` so the absence of a date window does not cause runaway queries.
+
+**Response**
+```json
+{
+  "count": 142,
+  "offset": 0,
+  "page_size": 50,
+  "results": [
+    {
+      "id": 1089,
+      "card_title": "Fix login bug",
+      "card_uid": "a1b2c3d4e5f60001",
+      "from_column": 2,
+      "from_column_name": "In Progress",
+      "from_column_uid": "c0l0abc123456701",
+      "to_column": 3,
+      "to_column_name": "Done",
+      "to_column_uid": "c0l0abc123456702",
+      "from_swimlane": 1,
+      "from_swimlane_name": "Acme Corp",
+      "from_swimlane_uid": "sw1mabcdef123401",
+      "to_swimlane": 1,
+      "to_swimlane_name": "Acme Corp",
+      "to_swimlane_uid": "sw1mabcdef123401",
+      "moved_by": { "id": 3, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
+      "moved_at": "2026-03-25T14:30:00Z",
+      "movement_type": "move",
+      "notes": ""
+    }
+  ]
+}
+```
+
+Each result object fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Movement record ID |
+| `card_title` | string | Card title at time of retrieval |
+| `card_uid` | string | Card stable 16-char hex UID |
+| `from_column`, `to_column` | integer / null | Column FK IDs (may be `null` if column was deleted) |
+| `from_column_name`, `to_column_name` | string | Denormalized column names (preserved after deletion) |
+| `from_column_uid`, `to_column_uid` | string | Denormalized column UIDs |
+| `from_swimlane`, `to_swimlane` | integer / null | Swimlane FK IDs (may be `null` if swimlane was deleted) |
+| `from_swimlane_name`, `to_swimlane_name` | string | Denormalized swimlane names |
+| `from_swimlane_uid`, `to_swimlane_uid` | string | Denormalized swimlane UIDs |
+| `moved_by` | object | User who performed the move — `{ id, username, display_name, avatar_url }` |
+| `moved_at` | string | ISO 8601 timestamp |
+| `movement_type` | string | One of `move`, `archived`, `unarchived` |
+| `notes` | string | Optional notes recorded at move time |
+
+**Errors:** `403 Forbidden` if the caller is not a board member; `404 Not Found` if the board does not exist.
+
+---
+
+## Saved Filters
+
+Saved filters are user-scoped filter presets on a board. Any board member (including viewers) can save and restore their own filter presets. Filters are private — users cannot see or modify other users' presets.
+
+### `GET /api/v1/boards/{id}/saved-filters/`
+List all saved filters belonging to the requesting user on this board.
+
+**Response**
+```json
+[
+  {
+    "id": 1,
+    "name": "My urgent cards",
+    "state_json": { "priorities": ["urgent", "high"], "assigneeIds": [3] },
+    "state_version": 1,
+    "created_at": "2026-03-20T10:00:00Z"
+  }
+]
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Filter preset ID |
+| `name` | string | User-defined name (unique per user per board, max 100 characters) |
+| `state_json` | object | Filter state — see [shape](#state_json-shape) below |
+| `state_version` | integer | Schema version of `state_json` (currently `1`; rows predating v1.1 backfill to `1`) |
+| `created_at` | string | ISO 8601 timestamp |
+
+### `POST /api/v1/boards/{id}/saved-filters/`
+Create a new saved filter preset.
+
+**Request**
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | ✓ | Filter name (max 100 characters, unique per user per board) |
+| `state_json` | ✓ | Filter state object — see [shape](#state_json-shape) below |
+| `state_version` |  | Schema version the client is writing (positive integer; defaults to `1`). Clients should send `1`; the server accepts higher values unchanged so a mixed-version deploy does not lose the user's save |
+
+#### `state_json` shape
+
+Top-level keys are validated server-side. Unknown keys are rejected; each known key is type-checked but its values are not semantically validated (the frontend remains responsible for confirming, e.g., that an `assigneeId` corresponds to a real user):
+
+| Key | Type | Notes |
+|---|---|---|
+| `search` | string | Free-text search term |
+| `assigneeIds` | integer[] | User IDs to include |
+| `labelIds` | integer[] | Label IDs to include |
+| `priorities` | string[] | Subset of `low`, `medium`, `high`, `urgent` |
+| `dueDate` | string \| null | One of `overdue`, `today`, `this_week`, `none`, or `null` for "no filter" |
+
+All keys are optional. The total serialized size of `state_json` must not exceed 64 KB.
+
+**Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, a filter with the same name already exists for this user on this board, `state_json` contains unknown keys or wrong-typed values, or `state_version` is not a positive integer.
+
+### `DELETE /api/v1/boards/{id}/saved-filters/{filter_id}/`
+Delete a saved filter preset. Only the owning user can delete their own filters — attempting to delete another user's filter returns `404 Not Found`.
+
+---
+
+<a id="export-import"></a>
+
+## Export & Import
+
+### `GET /api/v1/boards/{id}/export/`
+Export the board. Append `?format=json` for a JSON dump; omit for CSV (the default).
+
+**Query parameters**
+
+| Parameter | Values | Default | Description |
+|---|---|---|---|
+| `format` | `json` | _(omit for CSV)_ | Response format. Omit or set to anything other than `json` for CSV. |
+
+**Rate limit:** 20 exports/hour per authenticated user (scope: `board_export`). Exceeding the limit returns `429 Too Many Requests`.
+
+Requires board membership — non-members receive `403 Forbidden` with body `{"detail": "Board export requires board membership."}`. If the caller is a member but their role is below the board's `export_min_role` threshold, returns `403 Forbidden` with body `{"detail": "...", "code": "export_restricted", "min_role": "<threshold>"}`. Owners and site admins always bypass the threshold.
+
+**CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`
+
+`Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`.
+
+Since 1.2, one further column is **appended** per [custom field](#custom-fields-since-12)
+defined on the board, in the fields' display order, headed `Custom: <field name>`. The
+fixed columns above keep their positions, so a consumer reading by index is unaffected.
+The prefix keeps a field named e.g. `Title` from colliding with a built-in header.
+
+Also since 1.2, one further column is appended per [swimlane custom
+field](#swimlane-custom-fields-since-12) defined on the board, after the `Custom: ` block,
+headed `Swimlane Custom: <field name>`. A row field's value is repeated on every card row
+belonging to that swimlane, so the CSV stays one row per card. The distinct `Swimlane
+Custom: ` prefix (rather than reusing `Custom: `) is required, not cosmetic: a card field
+and a row field may legally share a `name` on the same board, and sharing the prefix would
+produce two identical headers. A field with `is_admin_only: true` produces no column at all
+for an exporter below `admin` — its existence is not disclosed, the same rule
+`contact_email`/`notes` already follow in this export.
+
+### `GET /api/v1/boards/{id}/export/?format=json`
+Export the board as JSON. Returns `application/json`. Same permission rules as the CSV variant: requires board membership and meeting the `export_min_role` threshold. Owners and site admins always bypass.
+
+**Rate limit:** 20 exports/hour per authenticated user (scope: `board_export`). Exceeding the limit returns `429 Too Many Requests`.
+
+**Response shape:**
+
+The top-level `schema_version` field is always `2` in 1.1+ exports. The importer understands versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
+
+Since 1.2 the payload also carries the board's `custom_fields` schema and each card's
+`custom_field_values`, keyed by field name. Both are **additive**, so `schema_version`
+stays at `2` and an existing consumer is unaffected. Re-importing custom field data is not
+supported yet — the importer ignores both keys.
+
+Also since 1.2, each card carries `external_ref` (`{ provider, ref, url }`, or `null` when unset). On import it is restored after validation against the same rules as the card API; invalid entries are silently dropped. CSV export and import do not carry it.
+
+Also since 1.2, each swimlane object carries its own `custom_field_values` (keyed by
+[swimlane custom field](#swimlane-custom-fields-since-12) name), and a top-level
+`swimlane_custom_fields` array carries that schema — the row-level counterpart to
+`custom_fields`/`custom_field_values`, kept as separate keys rather than merged into the
+card ones because they are independent per-board sets attached to different objects.
+Both are additive and unimported, same as the card-level pair. A definition with
+`is_admin_only: true`, and any value under it, is omitted from the export entirely for a
+caller below `admin` — the same role gate this export already applies to a swimlane's
+`contact_email` and `notes`.
+
+```json
+{
+  "schema_version": 2,
+  "name": "Sales Pipeline",
+  "description": "",
+  "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true }],
+  "swimlanes": [
+    {
+      "name": "Acme Corp",
+      "position": 0,
+      "color": "#3B82F6",
+      "contact_email": "",
+      "notes": "",
+      "custom_field_values": { "Account Tier": "Enterprise" }
+    }
+  ],
+  "labels": [{ "name": "Bug", "color": "#EF4444" }],
+  "custom_fields": [
+    { "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "position": 0, "show_on_card": true, "is_required": false, "help_text": "" }
+  ],
+  "swimlane_custom_fields": [
+    { "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "position": 0, "show_on_row": true, "is_admin_only": true, "is_required": false, "help_text": "" }
+  ],
+  "cards": [
+    {
+      "title": "Fix login bug",
+      "description": "",
+      "column": "Backlog",
+      "swimlane": "Acme Corp",
+      "priority": "high",
+      "assignee": "alice",
+      "labels": ["Bug"],
+      "due_date": "2026-04-01",
+      "weight": 2,
+      "position": 0,
+      "created_at": "2026-03-01T10:00:00Z",
+      "created_by": "alice",
+      "custom_field_values": { "Array Type": "raid10" },
+      "external_ref": { "provider": "gitlab", "ref": "acme/webapp!45", "url": "https://gitlab.com/acme/webapp/-/merge_requests/45" },
+      "comments": [{ "author": "bob", "body": "On it.", "created_at": "2026-03-02T09:00:00Z" }],
+      "checklist": [{ "text": "Write tests", "is_checked": false }]
+    }
+  ]
+}
+```
+
+### `GET /api/v1/boards/{id}/export-history/`
+Return recent successful board exports for audit purposes (#842). Requires board `admin` or `site_admin` role — other roles (including board owners who are not also admins) receive `403 Forbidden` with body `{"detail": "Export history is restricted to board admins."}`. Failed exports (permission denied, rate limited) are not logged.
+
+**Response** (paginated — standard DRF envelope with `count`, `next`, `previous`, `results`; ordered newest-first)
+
+```json
+{
+  "count": 12,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 42,
+      "actor": { "id": 1, "username": "alice", "display_name": "Alice", "avatar_url": "" },
+      "actor_role_label": "member",
+      "export_format": "csv",
+      "row_count": 128,
+      "created_at": "2026-04-22T14:31:02Z"
+    }
+  ]
+}
+```
+
+| Field | Description |
+|---|---|
+| `actor` | The user who performed the export, or `null` if the user has since been deleted. |
+| `actor_role_label` | Role the actor held at the moment of export. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"`, `"owner"`, `"site_admin"` — captured at write time, not recomputed on read. Distinct from `Board.export_min_role`, which only accepts the lower four values. |
+| `export_format` | `"csv"` or `"json"`. |
+| `row_count` | Number of cards included in the export. |
+| `created_at` | ISO 8601 timestamp. |
+
+### `POST /api/v1/boards/import/`
+Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-data` with a `file` field, an optional `name` field to override the board name, and an optional `group_id` field to place the imported board into a group. Creates a new board atomically.
+
+**Permission:** authenticated user. When `group_id` is set, the caller must be a member of that group (any role — viewer and above); a non-member receives `403 Forbidden`.
+
+**Rate limit:** 10 imports/hour per authenticated user (scope: `board_import`). Exceeding the limit returns `429 Too Many Requests`.
+
+**Import limits:** up to 500 cards, 50 columns, and 100 swimlanes per import. Payloads exceeding these limits return `400 Bad Request`.
+
+**Request** (`multipart/form-data`)
+
+| Field | Required | Description |
+|---|---|---|
+| `file` | ✓ | The JSON or CSV export file. Format is detected from the file contents. |
+| `name` | | Override the imported board name. |
+| `group_id` | | Place the imported board into this group. Requires group membership (any role). |
+
+**Response** `201 Created`
+
+Returns the newly created board object, using the same shape as `GET /api/v1/boards/{id}/`:
+
+```json
+{
+  "id": 512,
+  "uid": "bd_1a2b3c4d5e6f7890",
+  "name": "Imported Board",
+  "owner": { "id": 7, "username": "alice", "display_name": "Alice" },
+  "group": null,
+  "created_at": "2026-04-21T14:02:11Z",
+  "updated_at": "2026-04-21T14:02:11Z"
+}
+```
+
+**Errors**
+
+| Status | Body | When |
+|---|---|---|
+| `400 Bad Request` | `{"detail": "..."}` | File is missing, empty, exceeds the upload size limit, is not valid JSON/CSV, or references columns/swimlanes that fail validation. |
+| `401 Unauthorized` | `{"detail": "Authentication credentials were not provided."}` | Caller is not authenticated. |
+| `403 Forbidden` | `{"detail": "..."}` | `group_id` was supplied but the caller is not a member of that group. |
+
+### `POST /api/v1/boards/import/trello/`
+
+> **Added in 1.2** (#456)
+
+Import a Trello JSON export (Trello: **Menu → Print, export, and share → Export as JSON**) into a new board. The flow is stateless and has two steps: call with `?dry_run=true` to get a preview of exactly what will be created, then re-upload the same file with `?confirm=true` to create the board. Both modes run the same parsing and mapping code, so the preview is what the confirmed import does.
+
+The import is **synchronous**: the board exists when the `201` returns. It is bounded by the upload size cap, the count caps below, and the rate limits. Imported content does not send notifications (no @mention, assignment, or card-moved notifications), and no movement history is recorded for imported cards.
+
+**Permission:** authenticated user. When `group_id` is set, the caller must be the group owner or a member of that group (any role) in **both** modes, so a preview cannot be used to probe a group the caller could not import into. The caller becomes the board's owner and admin.
+
+**Query parameters** — specify exactly one:
+
+| Parameter | Description |
+|---|---|
+| `dry_run=true` | Parse and plan only. Returns `200 OK` with the preview. Creates nothing. |
+| `confirm=true` | Create the board. Returns `201 Created`. |
+
+Sending neither, or both, returns `400 Bad Request` (`"Specify exactly one of ?dry_run=true or ?confirm=true."`).
+
+**Request** (`multipart/form-data`)
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `file` | file | yes | The Trello JSON export. Maximum size is `VISIBAN_IMPORT_MAX_SIZE` (default 25 MB). |
+| `name` | string | no | Board name. Defaults to the Trello board's name. Maximum 255 characters. Only used on `confirm`. |
+| `group_id` | integer | no | Place the imported board into this group. Also widens the pool used for [member matching](#member-matching). |
+| `mapping` | string (JSON) | no | JSON-encoded object of mapping options, described below. Omitted or blank means all defaults. Send the same `mapping` on `dry_run` and `confirm`. |
+| `file_sha256` | string | no | On `confirm`, the `file_sha256` returned by the preview. If present and it does not match the uploaded file, the request is rejected with `400`, so a different file cannot be swapped in between preview and confirm. |
+
+**`mapping` options** — unknown keys return `400`.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `swimlane_label_ids` | string[] | `[]` | Trello label ids (from `mapping.labels[].trello_id` in the preview) to turn into swimlanes, in the order given. Only named labels are eligible (`swimlane_eligible: true`). |
+| `default_swimlane_name` | string | `"Unassigned"` | Name of the swimlane for cards that have no mapped label. Must be non-empty and must not equal the name of a label mapped to a swimlane. |
+| `include_archived_lists` | boolean | `false` | Import archived (closed) lists as columns, and their cards as archived cards. |
+| `add_matched_members` | boolean | `false` | Add [matched members](#member-matching) to the board and assign them to their cards. |
+
+**Mapping rules**
+
+- **Lists to columns**, ordered by Trello position and renumbered densely from 0. Archived lists are skipped unless `include_archived_lists` is `true`; their cards are then imported as archived cards. Without that option, cards in archived lists are skipped. Cards that reference a list missing from the export are skipped.
+- **Labels** keep their names. Trello color names are converted to hex (`#RRGGBB`); an unnamed label is named after its color. A duplicate name gets a `" (2)"` suffix (then `(3)`, and so on).
+- **Labels to swimlanes** for the labels listed in `swimlane_label_ids`. A card goes to the swimlane of the first mapped label in **the card's own label order**; any other mapped labels stay as ordinary labels. Cards with no mapped label go to the default swimlane.
+- **Checklists** are flattened into one checklist per card. When a card has several checklists, each item's text is prefixed with its checklist name.
+- **Comments** are imported with their original timestamps.
+- **Archived cards** (closed in Trello) are imported archived.
+- **Attachments** are not copied. Each attachment is appended to the card description as a link, and only `http` and `https` URLs are kept. Uploaded files are reported under `unmappable` as `attachment_files`.
+- **Due dates** are converted to a UTC date.
+
+#### Member matching
+
+A Trello member matches a Visiban user when the Trello **username** equals the Visiban username exactly, ignoring case. Display and full names are never used.
+
+Matching only considers users the caller can already see: co-members of the caller's boards, co-members of the caller's groups, and members and owner of the target group. Site admins can match any active user. This keeps a crafted file from being used to check whether an arbitrary username exists. The response reports only a **count** of matches, never which accounts matched.
+
+- `add_matched_members: false` (default): matched users are not added to the board, cards are left unassigned, and every comment is authored by the importer, starting with the plain-text line `Full Name (imported from Trello):`.
+- `add_matched_members: true`: matched users are added to the board with the `member` role and assigned to their cards (the first matched Trello member on each card). Their comments are authored by them but always start with the plain-text line `(imported from Trello)`, so an imported comment is never indistinguishable from one posted in Visiban. Comments by unmatched people keep the `Full Name (imported from Trello):` form. Adding members sends no notification.
+
+Unmatched members are listed in the preview by their Trello name (from the uploader's own file).
+
+**Import limits.** Exports over any of these caps return `400 Bad Request`:
+
+| Item | Cap |
+|---|---|
+| Lists | 50 |
+| Cards | 5,000 |
+| Labels | 200 |
+| Checklist items | 20,000 |
+| Comments | 20,000 |
+| Members | 1,000 |
+| Actions (Trello activity entries, including comments) | 50,000 |
+| Attachments (all cards) | 20,000 |
+| Label or member references on one card | 500 |
+| JSON objects and arrays in the file | 1,000,000 |
+
+**Rate limits**
+
+| Mode | Scope | Limit |
+|---|---|---|
+| `dry_run=true` | `board_import_preview` | 60/hour per authenticated user |
+| `confirm=true` | `board_import` | 10/hour per authenticated user, **shared** with [`POST /api/v1/boards/import/`](#post-apiv1boardsimport) |
+
+Exceeding either limit returns `429 Too Many Requests`. Previews are throttled separately so that re-previewing while adjusting the mapping does not consume the import budget.
+
+**Response** `200 OK` (`dry_run=true`) — the preview:
+
+```json
+{
+  "source": "trello",
+  "file_sha256": "9f2b6c1d0a7e4f38b5c9d2e1a4f7083c6b5d9e2f1a0c8b7d6e5f4a3b2c1d0e9f",
+  "board": { "name": "Website Relaunch", "description": "Q4 marketing site rebuild" },
+  "counts": {
+    "lists": 5,
+    "lists_archived": 1,
+    "cards": 42,
+    "cards_archived": 6,
+    "labels": 8,
+    "checklists": 7,
+    "checklist_items": 31,
+    "comments": 58,
+    "attachments": 9,
+    "members": 4
+  },
+  "result": {
+    "columns": 4,
+    "swimlanes": 3,
+    "labels": 8,
+    "cards": 37,
+    "cards_archived": 2,
+    "checklist_items": 28,
+    "comments": 52
+  },
+  "mapping": {
+    "columns": [
+      { "trello_id": "64f1a2b3c4d5e6f708192a3b", "name": "Backlog", "position": 0, "card_count": 12, "archived": false },
+      { "trello_id": "64f1a2b3c4d5e6f708192a3c", "name": "Old ideas", "position": null, "card_count": 5, "archived": true }
+    ],
+    "labels": [
+      {
+        "trello_id": "64f1a2b3c4d5e6f708192a40",
+        "name": "Design",
+        "color": "#9F8FEF",
+        "original_color": "purple",
+        "card_count": 14,
+        "swimlane_eligible": true
+      }
+    ],
+    "swimlanes": [
+      { "name": "Design", "label_id": "64f1a2b3c4d5e6f708192a40" },
+      { "name": "Unassigned", "label_id": null }
+    ],
+    "default_swimlane": "Unassigned"
+  },
+  "members": {
+    "total": 4,
+    "matched": 2,
+    "unmatched": [
+      { "trello_id": "5a1b2c3d4e5f6a7b8c9d0e1f", "full_name": "Priya Nair" },
+      { "trello_id": "5a1b2c3d4e5f6a7b8c9d0e20", "full_name": "Tom Becker" }
+    ]
+  },
+  "options": {
+    "swimlane_label_ids": ["64f1a2b3c4d5e6f708192a40"],
+    "default_swimlane_name": "Unassigned",
+    "include_archived_lists": false,
+    "add_matched_members": false
+  },
+  "warnings": [
+    {
+      "code": "archived_lists_skipped",
+      "message": "Archived lists and their cards will be skipped. Turn on “Include archived lists” to import them.",
+      "count": 1
+    },
+    {
+      "code": "matched_members_not_added",
+      "message": "Matched members will not be added to the board; assignees are left empty and comments are attributed to you.",
+      "count": 2
+    }
+  ],
+  "unmappable": [
+    { "kind": "attachment_files", "count": 9 },
+    { "kind": "power_up_data", "count": 3 }
+  ]
+}
+```
+
+In `mapping.columns`, `position` is `null` for a list that will not be imported (an archived list while `include_archived_lists` is `false`). `mapping.columns[].name` and `mapping.labels[].name` are the final names after de-duplication.
+
+`counts` describes the Trello file; `result` describes what will be created.
+
+**`warnings`** — each entry is `{code, message, count}` and is only present when `count` is greater than zero. Codes:
+
+| Code | Meaning |
+|---|---|
+| `archived_lists_skipped` | Archived lists (and their cards) will be skipped; `include_archived_lists` is `false`. |
+| `cards_in_archived_lists_skipped` | Cards in archived lists will be skipped. |
+| `cards_missing_list` | Cards referencing a list that is not in the export will be skipped. |
+| `multiple_swimlane_labels` | Cards with more than one swimlane label go to the swimlane of their first such label. |
+| `checklists_flattened` | Cards with several named checklists get one combined checklist with prefixed item text. |
+| `invalid_due_dates` | Due dates that could not be read will be left empty. |
+| `descriptions_truncated` | Card descriptions longer than 50,000 characters (including the appended attachment links) will be shortened to 50,000. |
+| `comments_truncated` | Comments longer than 10,000 characters (including the attribution prefix) will be shortened to 10,000. |
+| `unknown_labels` | Label references missing from the export will be ignored. |
+| `comments_may_be_incomplete` | The export hit Trello's 1,000-action limit, so older comments may be missing. |
+| `matched_members_not_added` | Members matched but `add_matched_members` is `false`. Only present when `false`. |
+| `unmatched_members` | Members with no matching Visiban user are not assigned; their comments are attributed to the importer with their Trello name. |
+
+**`unmappable`** — Trello data that has no Visiban equivalent and is dropped. Each entry is `{kind, count}`, present only when the count is greater than zero. Kinds:
+
+| Kind | Meaning |
+|---|---|
+| `attachment_files` | Attachments (only a link is preserved in the card description; file contents are not copied). |
+| `custom_fields` | Trello custom field definitions and per-card values. |
+| `power_up_data` | Power-Up data on the board or on cards. |
+| `start_dates` | Card start dates. |
+| `stickers` | Card stickers. |
+
+**Response** `201 Created` (`confirm=true`)
+
+Unlike [`POST /api/v1/boards/import/`](#post-apiv1boardsimport), which returns a bare board object, this endpoint wraps the board together with a summary. `board` has the same shape as `GET /api/v1/boards/{id}/`; `summary` repeats the preview's `counts`, `result`, `warnings`, and `unmappable`.
+
+```json
+{
+  "board": {
+    "id": 513,
+    "uid": "bd_7c1e9a4b2d6f8035",
+    "name": "Website Relaunch",
+    "owner": { "id": 7, "username": "alice", "display_name": "Alice" },
+    "group": null,
+    "created_at": "2026-09-26T14:02:11Z",
+    "updated_at": "2026-09-26T14:02:11Z"
+  },
+  "summary": {
+    "counts": {
+      "lists": 5, "lists_archived": 1, "cards": 42, "cards_archived": 6, "labels": 8,
+      "checklists": 7, "checklist_items": 31, "comments": 58, "attachments": 9, "members": 4
+    },
+    "result": {
+      "columns": 4, "swimlanes": 3, "labels": 8, "cards": 37,
+      "cards_archived": 2, "checklist_items": 28, "comments": 52
+    },
+    "warnings": [
+      {
+        "code": "archived_lists_skipped",
+        "message": "Archived lists and their cards will be skipped. Turn on “Include archived lists” to import them.",
+        "count": 1
+      }
+    ],
+    "unmappable": [
+      { "kind": "attachment_files", "count": 9 }
+    ]
+  }
+}
+```
+
+Creating the board broadcasts `board.created` on the same channels as the native import.
+
+**Errors**
+
+| Status | Body | When |
+|---|---|---|
+| `400 Bad Request` | `{"detail": "..."}` | Neither or both of `dry_run` / `confirm` given; `file` missing; the file is not valid UTF-8 JSON or is nested too deeply; it is not a Trello export (`lists` and `cards` are required); a schema or type error (the message names the offending field); an [import cap](#post-apiv1boardsimporttrello) is exceeded; `mapping` is not a JSON object, has an unknown key, has a wrong type, lists a label that is not a named label in the export, or uses a `default_swimlane_name` that collides with a mapped label; on `confirm`, `file_sha256` does not match the uploaded file; on `confirm`, there are no lists to import (for example, every list is archived and `include_archived_lists` is `false`). |
+| `401 Unauthorized` | `{"detail": "Authentication credentials were not provided."}` | Caller is not authenticated. |
+| `403 Forbidden` | `{"detail": "..."}` | `group_id` was supplied but the caller is not a member of that group; or the account has a pending password or username change. |
+| `404 Not Found` | `{"detail": "..."}` | `group_id` does not match an existing group. |
+| `413 Content Too Large` | `{"detail": "File too large. The maximum size for a Trello import is 25 MB."}` | The file is larger than `VISIBAN_IMPORT_MAX_SIZE`. Note that the native import endpoint returns `400` for an oversized file. |
+| `429 Too Many Requests` | `{"detail": "Request was throttled. ..."}` | Rate limit exceeded; see **Rate limits** above. |
+
+---
+
+## Members
+
+### `POST /api/v1/boards/{id}/members/`
+Add or update a board member. Requires board admin.
+
+**Request** `{ "user_id": 42, "role": "member", "is_moderator": true }`
+
+| Field | Required | Description |
+|---|---|---|
+| `user_id` | ✓ | ID of the user to add or update |
+| `role` | | Role to assign (default: `"member"`). Valid: `admin`, `member`, `collaborator`, `viewer` |
+| `is_moderator` | | Boolean. Grants content-moderation rights (delete/archive others' content). Only valid for `member` and `admin` roles — setting `true` on a collaborator or viewer returns `400 Bad Request`. Automatically cleared when demoting to collaborator or viewer. |
+
+**Visibility of `is_moderator` in board responses (since 1.1; self-row exception since 1.2):** the `is_moderator` field is included in the `members` array of `GET /api/v1/boards/{id}/full/` for `admin` and `site_admin` requesters, on every row. A lower-role requester (`member`, `collaborator`, `viewer`) receives the field only on the row belonging to themselves — so a member promoted to moderator can see their own entitlement — and every other row omits it. This endpoint's own response always carries the field, since it requires board admin. The `member.added` / `member.updated` WebSocket broadcast and the [change feed](/v1.1/api/events/) apply the identical self-row rule per recipient (#1191): the subscriber's/reader's own row always carries the field, every other non-admin-visible row omits it.
+
+### `DELETE /api/v1/boards/{id}/members/{user_id}/`
+Remove a member. Requires board admin. Cannot remove a site admin.
+
+---
+
+## Board sharing
+
+### `POST /api/v1/boards/{id}/share/`
+Generate (or regenerate) a public share token for the board. Requires board admin.
+
+If a token already exists, calling this endpoint immediately invalidates the previous one and returns a new UUID. Any existing share links stop working as soon as the new token is issued.
+
+**Permissions:** board `admin` or `site_admin` only.
+
+**Request (optional)**
+```json
+{
+  "expires_in_days": 7
+}
+```
+
+`expires_in_days` is optional. Allowed values: `7`, `30`, `90`, or `null` (the default — never expires). Any other integer returns `400 Bad Request`. New in 1.1 (#804).
+
+**Response**
+```json
+{
+  "share_token": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "share_url": "https://your-instance.example.com/api/share/3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "share_token_expires_at": "2026-04-28T17:30:00+00:00"
+}
+```
+
+`share_token_expires_at` is `null` when no TTL was requested.
+
+**Errors:** `403 Forbidden` if the caller is not a board admin. `400 Bad Request` if `expires_in_days` is not one of the allowed values.
+
+### `DELETE /api/v1/boards/{id}/share/`
+Revoke the public share token for the board. Requires board admin. All existing share links immediately return `404 Not Found` after revocation. Both the token and any TTL are cleared.
+
+**Permissions:** board `admin` or `site_admin` only.
+
+**Response**
+```json
+{
+  "share_token": null,
+  "share_url": null,
+  "share_token_expires_at": null
+}
+```
+
+**Errors:** `403 Forbidden` if the caller is not a board admin.
+
+---
+
+## Columns
+
+Column objects include a `uid` field — a stable 16-character hex identifier that does not change when the column is renamed or reordered. The `uid` is read-only; any `uid` value sent in a request body is ignored.
+
+### `GET /api/v1/boards/{id}/columns/`
+List all columns on the board in position order. Available to all board members.
+
+### `GET /api/v1/boards/{id}/columns/{col_id}/`
+Get a single column. Available to all board members.
+
+### `POST /api/v1/boards/{id}/columns/`
+Create a column. Requires board admin.
+
+**Request** `{ "name": "Review", "color": "#8B5CF6", "wip_limit": 3, "weight_limit": null, "allow_card_creation": false, "is_done": false }`
+
+Column objects returned by all endpoints include the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id`, `uid` | integer, string | Database ID and stable 16-char hex UID (read-only) |
+| `name` | string | Column name |
+| `position` | integer | Display order (0-based) |
+| `color` | string | Hex color code |
+| `wip_limit` | integer / null | Maximum number of cards; `null` means unlimited |
+| `weight_limit` | integer / null | Maximum total card weight; `null` means unlimited |
+| `allow_card_creation` | boolean | When `false`, new cards cannot be created directly in this column |
+| `is_done` | boolean | When `true`, marks this column as a "done" stage used for cycle-time and throughput metrics. Default: `false`. |
+
+> When `allow_card_creation` is `false`, posting a new card to that column returns `400 Bad Request` with `{"column": "Card creation is not allowed in this column."}`.
+>
+> WIP and weight limits are enforced when `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board. A card move to an over-limit column returns `409 Conflict` — see the move endpoint in the [Cards API](/v1.1/api/cards/) for the full error schema and the `?force=true` admin override. When enforcement is disabled, limits are displayed but not enforced.
+
+### `PUT /api/v1/boards/{id}/columns/{col_id}/`
+Update a column. Requires board admin.
+
+**Writable fields:** `name`, `color`, `wip_limit` (integer or `null`), `weight_limit` (integer or `null`), `allow_card_creation` (boolean), `is_done` (boolean)
+
+### `DELETE /api/v1/boards/{id}/columns/{col_id}/`
+Delete a column. Requires board admin.
+
+### `POST /api/v1/boards/{id}/columns/reorder/`
+Reorder columns. Requires board admin.
+
+**Request** `{ "order": [3, 1, 4, 2] }` — list of column IDs in new order.
+
+---
+
+## Swimlanes
+
+Swimlane objects include a `uid` field — stable across renames, read-only.
+
+**Role-gated fields:** `contact_email` and `notes` are only included in responses for `admin` and `site_admin` role members. `member`, `collaborator`, and `viewer` roles receive swimlane objects without those fields. This applies to the swimlane list endpoint, `GET /api/v1/boards/{id}/full/`, and WebSocket broadcast events.
+
+**`custom_field_values` visibility (since 1.2):** unlike `contact_email`/`notes`, visibility of a row's custom field values is gated **per definition**, not per role. Every board role receives `custom_field_values`, but each entry is present only if its [definition](#swimlane-custom-fields-since-12) has `is_admin_only: false` — the default is `true`. Board admins and site admins always see every value regardless of `is_admin_only`. A share-link visitor (`GET /api/share/{token}/`) never receives `custom_field_values` at all — see [Public share endpoint](#public-share-endpoint).
+
+### `GET /api/v1/boards/{id}/swimlanes/`
+List all swimlanes on the board in position order. Available to all board members. `admin` and `site_admin` roles see `contact_email` and `notes`; all other roles receive swimlane objects without those fields.
+
+### `GET /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
+Get a single swimlane. Same role-gated field rules as the list endpoint.
+
+### `POST /api/v1/boards/{id}/swimlanes/`
+Create a swimlane. Requires board admin.
+
+**Request** `{ "name": "Acme Corp", "contact_email": "", "color": "#3B82F6" }`
+
+> Swimlane names are unique per board. Creating a swimlane with a name that already exists on the same board returns `400 Bad Request`.
+
+Swimlane response objects include the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id`, `uid` | integer, string | Database ID and stable 16-char hex UID (read-only) |
+| `name` | string | Swimlane name |
+| `position` | integer | Display order (0-based) |
+| `color` | string | Hex color code |
+| `is_collapsed` | boolean | Whether the swimlane row is collapsed in the board view |
+| `created_at` | string | ISO 8601 timestamp of swimlane creation |
+| `contact_email` | string | Admin-only — contact email for this swimlane (empty string if unset) |
+| `notes` | string | Admin-only — internal notes (empty string if unset) |
+| `custom_field_values` | array | Since 1.2. `[{ "field_definition": <id>, "value": "<string>" }, ...]` — one entry per [swimlane custom field](#swimlane-custom-fields-since-12) definition that has a value **and** is visible to the requesting role (see the `custom_field_values` visibility note above). Values are always strings; numbers as written, dates as `YYYY-MM-DD`, checkboxes as `"true"`/`"false"`. |
+
+`contact_email` and `notes` are only returned to `admin` and `site_admin` role members (see role-gated fields note above).
+
+### `PUT /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
+Update a swimlane. Requires board admin.
+
+**Writable fields:** `name`, `color`, `is_collapsed`, `contact_email`, `notes`, `custom_field_values` (since 1.2)
+
+`custom_field_values` writes are also accepted on `PATCH`. Send only the entries you want to change — a swimlane custom field not named in the list keeps its current value. Send `{"field_definition": <id>, "value": ""}` to clear (and delete) a value. At most one entry per `field_definition` per request; a `field_definition` id from another board is rejected with `400 Bad Request`. Since writes to this endpoint are already admin-only, an admin may write a value for an `is_admin_only` field — that is the expected case, not an escalation. There is no separate values endpoint; values are always written through this one.
+
+:::note
+The `PUT`/`PATCH` HTTP response always includes `contact_email`, `notes`, and every
+`custom_field_values` entry regardless of `is_admin_only` — the caller is the admin who
+just wrote it. The `swimlane.updated` WebSocket broadcast, however, is always built from
+the **public** swimlane shape, for every connected client — including the admin who made
+the change. `contact_email`, `notes`, and any `is_admin_only` value are absent from that
+frame for everyone; an admin sees the change on their next REST fetch, not in real time.
+See [WebSockets](/v1.1/api/websockets/#swimlane-field-events-since-12) for the full contract.
+:::
+
+### `DELETE /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
+Delete a swimlane. Requires board admin.
+
+### `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/set-collapsed/`
+Toggle the default collapsed state of a swimlane. Requires admin or site admin role — members, collaborators, and viewers are rejected.
+
+This sets the board-wide default for all users — it is a board structure preference, not a per-user setting.
+
+**Minimum role:** admin or site admin
+
+**Request**
+```json
+{ "is_collapsed": true }
+```
+
+**Response** — updated swimlane object (same shape as `GET /api/v1/boards/{id}/swimlanes/{swimlane_id}/`)
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"is_collapsed": "This field must be a boolean."}` | `is_collapsed` was not a boolean |
+| `403 Forbidden` | `{"detail": "..."}` | Caller is a member, collaborator, or viewer |
+
+A `swimlane.updated` WebSocket event is broadcast to all connected board clients on success.
+
+:::note
+The deprecated snake_case alias `set_collapsed` (with underscore) is retained for 1.x backward compatibility and emits the same response but additionally includes the following response headers:
+
+- `Deprecation: true` — signals that this URL path is deprecated (RFC 8594).
+- `Link: <canonical-url>; rel="successor-version"` — points to the canonical kebab-case path (RFC 8288).
+
+Prefer the kebab-case form `set-collapsed`. The underscore alias will be removed in 2.0.
+:::
+
+### `POST /api/v1/boards/{id}/swimlanes/reorder/`
+Reorder swimlanes. Requires board admin.
+
+**Request** `{ "order": [2, 1, 3] }`
+
+---
+
+## Labels
+
+Label objects include a `uid` field — stable across renames, read-only.
+
+### `GET /api/v1/boards/{id}/labels/`
+List board labels. Available to all board members.
+
+### `GET /api/v1/boards/{id}/labels/{label_id}/`
+Get a single label. Available to all board members.
+
+### `POST /api/v1/boards/{id}/labels/`
+Create a label. Requires board admin.
+
+**Request** `{ "name": "Bug", "color": "#EF4444" }`
+
+### `PUT /api/v1/boards/{id}/labels/{label_id}/`
+Update a label. Requires board admin.
+
+**Writable fields:** `name`, `color`
+
+### `DELETE /api/v1/boards/{id}/labels/{label_id}/`
+Delete a label. Requires board admin.
+
+---
+
+## Custom fields (since 1.2)
+
+Typed, per-board metadata fields that cards can carry — where a label is an untyped tag,
+a custom field is a named key with a type. A board's definitions are also returned on
+`GET /api/v1/boards/{id}/full/` as `custom_field_definitions`, so a client has the schema
+on board load. Card **values** are read and written through the
+[card endpoints](/v1.1/api/cards/), not here.
+
+Definition objects include a `uid` field — stable across renames, read-only.
+
+**Limits:** at most **30** definitions per board, and at most **2** with
+`show_on_card: true`.
+
+| Field | Type | Read-only | Description |
+|---|---|---|---|
+| `id` | integer | yes | Database primary key |
+| `uid` | string | yes | Stable 16-character hex UID |
+| `name` | string | no | Field name; unique within the board |
+| `field_type` | string | no\* | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"` |
+| `choices` | string[] | no | Permitted values; required and non-empty for `"dropdown"`, rejected for every other type |
+| `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
+| `show_on_card` | boolean | no | Pin the value to the card face. Max 2 per board |
+| `is_required` | boolean | no | Declared but **not enforced** in this release |
+| `help_text` | string | no | Hint shown next to the input |
+| `created_at` | string | yes | ISO 8601 creation timestamp |
+
+\* `field_type` is writable only while the definition has zero values — see the `PATCH`
+errors below.
+
+### `GET /api/v1/boards/{id}/custom-fields/`
+List the board's custom field definitions, in `position` order. Available to **all board
+members, including viewers** — a reader needs the schema to make sense of the values they
+can already see. Paginated with the project-wide offset pagination.
+
+### `GET /api/v1/boards/{id}/custom-fields/{field_id}/`
+Get a single definition. Available to all board members.
+
+### `POST /api/v1/boards/{id}/custom-fields/`
+Create a definition. Requires board admin.
+
+**Request** `{ "name": "Array Type", "field_type": "dropdown", "choices": ["raid6", "raid10"], "show_on_card": true }`
+
+`position` is server-assigned (appended to the end) and ignored if supplied.
+
+**Errors:**
+- `400 Bad Request` if the name is blank or already used on this board, a dropdown has no
+  choices, a non-dropdown supplies choices, the board already has 30 definitions, or a
+  third field is pinned with `show_on_card`.
+
+### `PATCH /api/v1/boards/{id}/custom-fields/{field_id}/`
+Update a definition. Requires board admin.
+
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_card`, `is_required`, `help_text`
+
+> Removing a choice from a dropdown does **not** rewrite cards that already hold it: the
+> stored value keeps reading back, but it can no longer be written again.
+
+> **Since 1.2:** `field_type` is frozen once any card holds a value for this field — a
+> stale `CustomFieldValue` is never revalidated or migrated against a new type, so changing
+> it out from under existing data would corrupt it silently. Delete and recreate the field
+> to change its type once it has values. A field with zero values may still have its type
+> changed freely. There is no `text` → `dropdown` (or any other) conversion path in this
+> release.
+
+**Errors:**
+- `400 Bad Request` if `field_type` is changed on a definition that already has at least
+  one `CustomFieldValue`.
+
+### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
+Delete a definition. Requires board admin. **Every card's value for that field is deleted
+with it.**
+
+### `PUT /api/v1/boards/{id}/custom-fields/reorder/`
+Reorder definitions. Requires board admin. `POST` is accepted as well, matching the column
+and swimlane reorder actions.
+
+**Request** `{ "order": [3, 1, 2] }` — custom field IDs in the new order. IDs belonging to
+another board are ignored.
+
+**Response** the full list in the new order.
+
+---
+
+## Swimlane custom fields (since 1.2)
+
+Typed, per-board metadata fields that **swimlane rows** can carry — the row-level
+counterpart to [Custom fields](#custom-fields-since-12) above. A swimlane represents an
+entity (an account, a customer, a project), and this is the typed alternative to stuffing
+everything into `notes` as unstructured prose. A board's definitions are also returned on
+`GET /api/v1/boards/{id}/full/` as `swimlane_custom_field_definitions`, so a client has the
+schema on board load. Row **values** are read and written through the
+[swimlane endpoints](#swimlanes) as `custom_field_values`, not here — this section covers
+the schema only.
+
+Card custom fields and swimlane custom fields are independent per-board sets with
+independent name uniqueness: a card field and a row field may share the same `name` on the
+same board.
+
+Definition objects include a `uid` field — stable across renames, read-only.
+
+**Limits:** at most **15** definitions per board, and at most **3** with `show_on_row:
+true`. These caps are deliberately different from the card-level field's 30/2 — see the
+model docstring for the reasoning; do not assume they track each other.
+
+| Field | Type | Read-only | Description |
+|---|---|---|---|
+| `id` | integer | yes | Database primary key |
+| `uid` | string | yes | Stable 16-character hex UID |
+| `name` | string | no | Field name; unique within the board's swimlane fields (a card field may reuse the same name) |
+| `field_type` | string | no | One of `"text"`, `"number"`, `"date"`, `"dropdown"`, `"checkbox"`. Immutable once any swimlane holds a value for this definition — see **Errors** below. |
+| `choices` | string[] | no | Permitted values; required and non-empty for `"dropdown"`, rejected for every other type |
+| `position` | integer | yes | Display order; set on create and changed only via `reorder/` |
+| `show_on_row` | boolean | no | Pin the value to the swimlane row header. Max 3 per board |
+| `is_admin_only` | boolean | no | When `true` (the default), this field's **values** are served only to `admin` and `site_admin` role members and are omitted entirely from share-link payloads. Does not affect who can read the *definition* — see [Swimlanes](#swimlanes) for the values visibility rule. |
+| `is_required` | boolean | no | Declared but **not enforced** in this release |
+| `help_text` | string | no | Hint shown next to the input |
+| `created_at` | string | yes | ISO 8601 creation timestamp |
+
+### `GET /api/v1/boards/{id}/swimlane-custom-fields/`
+List the board's swimlane custom field definitions, in `position` order. Available to **all
+board members, including viewers** — a reader needs the schema to make sense of the values
+they can already see. This lists the schema regardless of `is_admin_only`; it is the
+*values* that are withheld from non-admins, not the field's existence. Paginated with the
+project-wide offset pagination.
+
+### `GET /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
+Get a single definition. Available to all board members. A definition `id` belonging to
+another board returns `404 Not Found`.
+
+### `POST /api/v1/boards/{id}/swimlane-custom-fields/`
+Create a definition. Requires board admin.
+
+**Request** `{ "name": "Account Tier", "field_type": "dropdown", "choices": ["Startup", "Growth", "Enterprise"], "show_on_row": true, "is_admin_only": true }`
+
+`position` is server-assigned (appended to the end) and ignored if supplied.
+
+**Errors:**
+- `400 Bad Request` if the name is blank or already used on this board's swimlane fields, a
+  dropdown has no choices, a non-dropdown supplies choices, the board already has 15
+  swimlane field definitions, or a fourth field is pinned with `show_on_row`.
+
+### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
+Update a definition. Requires board admin.
+
+**Writable fields:** `name`, `field_type`, `choices`, `show_on_row`, `is_admin_only`, `is_required`, `help_text`
+
+**Errors:**
+- `400 Bad Request` with a `field_type` key if the request changes `field_type` and at
+  least one swimlane already holds a value for this definition. A definition with zero
+  values stays freely editable. There is no `text` → `dropdown` (or other) conversion path —
+  clear the field's values first, or create a new definition.
+- `400 Bad Request` with a `name` key if the new name collides with another swimlane field
+  on this board.
+
+> Removing a choice from a dropdown does **not** rewrite rows that already hold it: the
+> stored value keeps reading back, but it can no longer be written again.
+
+### `DELETE /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
+Delete a definition. Requires board admin. **Every swimlane's value for that field is
+deleted with it.**
+
+### `PUT /api/v1/boards/{id}/swimlane-custom-fields/reorder/`
+Reorder definitions. Requires board admin. `POST` is accepted as well, matching the column,
+swimlane, and card-custom-field reorder actions.
+
+**Request** `{ "order": [5, 3, 4] }` — swimlane custom field IDs in the new order. IDs
+belonging to another board are silently ignored rather than reordered or exposed.
+
+**Response** the full list in the new order.
+
+---
+
+## Public share endpoint
+
+### `GET /api/share/{token}/`
+Returns a read-only board payload identified by its UUID share token. No authentication is required.
+
+**Authentication:** none required (public endpoint).
+
+**Rate limiting:** 120 requests/hour per IP. Exceeding the limit returns `429 Too Many Requests`.
+
+**Errors:**
+- `404 Not Found` if the token is invalid, has been revoked, or does not exist.
+- `410 Gone` if the token's TTL has elapsed (admin set an expiry at enable time and that timestamp has passed). The token is *not* auto-rotated — an admin must disable and re-enable sharing to get a fresh link. Body: `{"detail": "This share link has expired."}`. Added in 1.1 (#804).
+
+**Response**
+```json
+{
+  "uid": "a1b2c3d4e5f60001",
+  "name": "Sales Pipeline",
+  "columns": [
+    {
+      "id": 1,
+      "uid": "c0l0abc123456701",
+      "name": "Backlog",
+      "position": 0,
+      "color": "#64748B",
+      "wip_limit": null,
+      "weight_limit": null,
+      "allow_card_creation": true,
+      "is_done": false
+    }
+  ],
+  "swimlanes": [
+    { "id": 1, "uid": "sw1mabcdef123401", "name": "Acme Corp", "position": 0, "color": "#3B82F6" }
+  ],
+  "cards": [
+    {
+      "uid": "crd0abc123456701",
+      "column": 1,
+      "swimlane": 1,
+      "title": "Fix login bug",
+      "priority": "high",
+      "assignee": { "display_name": "Alice" },
+      "labels": [{ "id": 3, "name": "Bug", "color": "#EF4444" }],
+      "due_date": "2026-04-01",
+      "weight": 2,
+      "position": 0,
+      "last_moved_at": "2026-03-25T14:30:00Z",
+      "checklist_total": 3,
+      "checklist_done": 1,
+      "is_stale": false,
+      "blocker_count": 1
+    }
+  ],
+  "labels": [
+    { "id": 3, "name": "Bug", "color": "#EF4444" }
+  ]
+}
+```
+
+Response fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `uid` | string | Board stable 16-char hex UID |
+| `name` | string | Board name |
+| `columns` | array | Column objects; includes `is_done` flag (see Columns section) |
+| `swimlanes` | array | Swimlane objects; `contact_email`, `notes`, and `custom_field_values` (since 1.2) are never included — a structural omission, not an `is_admin_only` filter, since the visitor is unauthenticated |
+| `cards` | array | Active (non-archived) card objects |
+| `labels` | array | Label objects |
+
+Card objects in the public payload use `uid` as the identifier (not `id`) and do not include a database `id`. The `assignee` field contains `display_name` only (email, username, and avatar are omitted), or `null` for an unassigned card. Comments and checklist item text are not included; only `checklist_total` and `checklist_done` counts are present. The `is_stale` field is `true` when the card has not moved within the board's `staleness_threshold_days` window.
+
+`blocker_count` (since 1.2) is the number of active cards blocking this one — see [Card relations](/v1.1/api/cards/#relations-since-12). The count is included, but the relation list is not: relations are same-board only, so every blocker is a card this payload already carries, whereas the relation rows themselves carry the creating user and a timestamp that this payload deliberately excludes.

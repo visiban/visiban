@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// Build docs.visiban.com (#2019): two Starlight builds, one site.
+//
+//   /        the newest GA release (owner decision, 2026-11-25): the archived
+//            snapshot src/content/docs/<newest GA>/ staged as the root, with
+//            every archived version in the version dropdown
+//   /next/   unreleased docs: docs/ in the working tree, converted
+//
+// Usage (from docs-site/):
+//   node scripts/build-site.mjs            stage and build both, assemble dist/
+//   node scripts/build-site.mjs --stage next   stage only (npm run dev uses this)
+//
+// Why stage: Starlight reads its content from <srcDir>/content/docs/, and the
+// two builds need different trees there. Each target gets .stage/<target>/src/
+// as its srcDir; nothing under src/content/docs/ is the current tree.
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { convertTree, reprefix, REPO_URL } from './mkdocs-convert.mjs'
+import { workingTree } from './source-tree.mjs'
+import { site } from './write-version.mjs'
+import { assertVersions, newestGA } from './version-slugs.mjs'
+import { versions } from '../docs-versions.mjs'
+
+const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]))
+const write = (p, c) => {
+  mkdirSync(dirname(p), { recursive: true })
+  writeFileSync(p, c)
+}
+// Add front matter keys a page does not already set.
+export function withFrontmatter(text, extra) {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(text)
+  if (!m) return text
+  const add = Object.entries(extra)
+    .filter(([k]) => !new RegExp(`^${k}:`, 'm').test(m[1]))
+    .map(([k, v]) => `${k}: ${v}`)
+  return add.length ? `---\n${m[1]}\n${add.join('\n')}\n---\n` + text.slice(m[0].length) : text
+}
+const isPage = (p) => /\.mdx?$/.test(p)
+
+function stageNext() {
+  const out = join(site, '.stage/next/src')
+  rmSync(join(site, '.stage/next'), { recursive: true, force: true })
+  cpSync(join(site, 'src/content.config.ts'), join(out, 'content.config.ts'))
+  const src = workingTree()
+  const files = convertTree({ ...src, prefix: '/next/', ref: 'main', edit: true })
+  const banner = JSON.stringify('Unreleased docs, built from main. <a href="/">Docs for the current release</a>')
+  for (const [rel, content] of files) {
+    write(join(out, 'content/docs', rel), isPage(rel) ? withFrontmatter(content, { banner: `\n  content: ${banner}` }) : content)
+  }
+  return files.size
+}
+
+function stageGA() {
+  assertVersions(versions)
+  const ga = newestGA(versions)
+  const out = join(site, '.stage/ga/src')
+  rmSync(join(site, '.stage/ga'), { recursive: true, force: true })
+  cpSync(join(site, 'src/content.config.ts'), join(out, 'content.config.ts'))
+  const docs = join(site, 'src/content/docs')
+  const listed = new Set(versions.map((v) => v.slug))
+  for (const name of readdirSync(docs)) {
+    if (!listed.has(name)) throw new Error(`src/content/docs/${name} is not a version in docs-versions.mjs; the current tree is docs/, not this directory`)
+  }
+  // A failed or skipped cut must fail here, loudly: starlight-versions would
+  // otherwise "cut" a listed version with no snapshot by copying the staged
+  // root, which is the PREVIOUS release.
+  for (const { slug } of versions) {
+    for (const p of [join(docs, slug), join(site, 'src/content/versions', `${slug}.json`)]) {
+      if (!existsSync(p)) throw new Error(`docs version ${slug} is listed in docs-versions.mjs but ${relative(site, p)} is missing: run \`npm run cut -- ${slug} <tag>\` (docs/maintainers/docs-site.md)`)
+    }
+  }
+  cpSync(join(site, 'src/content/versions'), join(out, 'content/versions'), { recursive: true })
+  let n = 0
+  for (const file of walk(docs)) {
+    const rel = relative(docs, file)
+    const edit = JSON.stringify(`${REPO_URL}/-/edit/main/docs-site/src/content/docs/${rel}`)
+    const raw = readFileSync(file)
+    const page = isPage(rel) ? withFrontmatter(raw.toString('utf8'), { editUrl: edit, lastUpdated: 'false' }) : raw
+    write(join(out, 'content/docs', rel), page)
+    n++
+    // The newest GA snapshot is also the root.
+    if (rel.startsWith(`${ga.slug}/`)) {
+      const rootRel = rel.slice(ga.slug.length + 1)
+      write(join(out, 'content/docs', rootRel), isPage(rel) ? reprefix(page, `/${ga.slug}/`, '/') : raw)
+      n++
+    }
+  }
+  return n
+}
+
+function build(target) {
+  execFileSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, stdio: 'inherit', env: { ...process.env, DOCS_TARGET: target } })
+}
+
+const args = process.argv.slice(2)
+const stageOnly = args.indexOf('--stage')
+if (stageOnly >= 0) {
+  const t = args[stageOnly + 1] ?? 'next'
+  console.log(`staged ${t}: ${t === 'ga' ? stageGA() : stageNext()} files`)
+} else {
+  console.log(`staged ga: ${stageGA()} files`)
+  build('ga')
+  console.log(`staged next: ${stageNext()} files`)
+  build('next')
+  const dist = join(site, 'dist')
+  rmSync(dist, { recursive: true, force: true })
+  cpSync(join(site, 'dist-ga'), dist, { recursive: true })
+  cpSync(join(site, 'dist-next'), join(dist, 'next'), { recursive: true })
+  // public/ is copied into both builds; the site-wide files belong at the root only.
+  for (const f of ['_redirects', 'googled53d7e4b717185a1.html']) rmSync(join(dist, 'next', f), { force: true })
+  console.log(`assembled dist/: ${walk(dist).length} files`)
+}

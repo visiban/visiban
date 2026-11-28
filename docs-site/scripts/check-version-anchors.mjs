@@ -2,7 +2,7 @@
 // Does every anchor mike published still resolve in the archived versions? (#1271)
 //
 // For each archived version in docs-versions.mjs, takes the pages its snapshot
-// covers (docs/index.md and docs/getting-started/*.md at the version's tag)
+// covers (every docs/ page at the version's source commit, see docs-versions.mjs)
 // and every H2-H6 anchor mike published for them, and requires an element
 // with that id in the BUILT page under dist/<slug>/. A bookmark such as
 // docs.visiban.com/v1.2/getting-started/installation/#prerequisites_1 must keep
@@ -43,14 +43,13 @@ const tryGit = (...a) => {
 const ghPages = tryGit('rev-parse', '--verify', '--quiet', 'origin/gh-pages') ? 'origin/gh-pages' : null
 
 let missing = 0
-for (const { slug, tag } of versions) {
-  const sources = [
-    'docs/index.md',
-    ...git('ls-tree', '--name-only', tag, 'docs/getting-started/').split('\n').filter((p) => p.endsWith('.md')),
-  ]
+for (const { slug, tag, source } of versions) {
+  // The snapshot's source commit (docs-versions.mjs), the whole docs/ tree.
+  const ref = source ?? tag
+  const sources = git('ls-tree', '-r', '--name-only', ref, 'docs/').split('\n').filter((p) => p.endsWith('.md'))
   let total = 0, ok = 0, fromMike = 0, notInTag = 0
   for (const src of sources) {
-    const text = git('show', `${tag}:${src}`)
+    const text = git('show', `${ref}:${src}`)
     const rel = src.replace(/^docs\//, '').replace(/\.md$/, '').replace(/(^|\/)index$/, '')
     const page = join(site, 'dist', slug, rel, 'index.html')
     if (!existsSync(page)) {
@@ -72,7 +71,7 @@ for (const { slug, tag } of versions) {
       if (ids.has(id)) ok++
       else if (!inSource.has(id)) {
         notInTag++
-        console.log(`NOT IN TAG ${slug}: /${slug}/${rel ? rel + '/' : ''}#${id} (published by mike, no such heading at ${tag})`)
+        console.log(`NOT IN TAG ${slug}: /${slug}/${rel ? rel + '/' : ''}#${id} (published by mike, no such heading at ${ref})`)
       } else {
         missing++
         console.log(`MISSING ${slug}: /${slug}/${rel ? rel + '/' : ''}#${id}`)
@@ -80,7 +79,7 @@ for (const { slug, tag } of versions) {
     }
   }
   console.log(
-    `${slug} (from ${tag}): ${ok}/${total} mike-published anchors resolve; ${notInTag} not in the tag's source; ` +
+    `${slug} (from ${ref}): ${ok}/${total} mike-published anchors resolve; ${notInTag} not in the tag's source; ` +
       `${total - ok - notInTag} broken (${fromMike}/${sources.length} pages read from gh-pages HTML, the rest modeled)`,
   )
 }
