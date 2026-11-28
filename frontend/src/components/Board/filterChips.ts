@@ -8,6 +8,7 @@ import { numberFilterDisplay } from "../../utils/numberFilter";
 import { stageSubColumns } from "../../utils/stages";
 import { parentFilterLabel, parentLaneFilterLabel } from "../../utils/parentFilter";
 import { plannedFilterChipLabel } from "../../utils/plannedFilter";
+import { dimensionFilterParts, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import type { FilterState } from "./FilterBar";
 
@@ -196,6 +197,22 @@ export function buildFilterChips(
   for (const def of board.custom_field_definitions) {
     const v = filters.customFields[def.id];
     if (!v || !isCustomFieldFilterActive(v)) continue;
+    // #2653 — a dimension entry: one chip for its states (Resolution words, then
+    // exact choices), one for Unassigned, one for Stale, each dismissed alone.
+    if (v.kind === "choice" && isDimensionFilterActive(v)) {
+      const parts = dimensionFilterParts(v);
+      const set = (next: typeof v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: next } });
+      if (parts.states.length > 0) {
+        chips.push({ key: `cf:${def.id}`, label: `${def.name}: ${parts.states.join(", ")}`, onDismiss: () => set({ ...v, values: [], resolutions: undefined }) });
+      }
+      if (parts.unassigned) {
+        chips.push({ key: `cf:${def.id}:unassigned`, label: `${def.name}: unassigned`, onDismiss: () => set({ ...v, unassigned: undefined }) });
+      }
+      if (parts.stale) {
+        chips.push({ key: `cf:${def.id}:stale`, label: `${def.name}: stale`, onDismiss: () => set({ ...v, stale: undefined }) });
+      }
+      continue;
+    }
     const displayValue = v.kind === "choice" || v.kind === "multi_choice" ? v.values.join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat);
     chips.push({
       key: `cf:${def.id}`,

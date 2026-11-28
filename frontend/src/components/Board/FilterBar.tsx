@@ -10,6 +10,8 @@ import Avatar from "../Common/Avatar";
 import ActiveMark from "../Common/ActiveMark";
 import FilterChip from "./FilterChip";
 import { buildFilterChips, makeLaneValueFormatter } from "./filterChips";
+import type { DimensionFilterKeys } from "../../utils/dimensionFilter";
+import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import { choiceColor, explicitChoiceColor, formatCustomFieldValue } from "../../utils/customFieldValue";
 import { choiceColorBase } from "../../constants/choiceColors";
@@ -49,7 +51,9 @@ export type CustomFieldFilterValue =
   | { kind: "text"; query: string }
   | NumberFilterValue
   | { kind: "date"; equals: string }
-  | { kind: "choice"; values: string[] }
+  // #2653 — a dimension field's Resolution / Unassigned / Stale filters ride on
+  // its choice entry (DimensionFilterKeys), optional so every older entry loads.
+  | ({ kind: "choice"; values: string[] } & DimensionFilterKeys)
   | { kind: "multi_choice"; values: string[] };
 
 // eslint-disable-next-line react-refresh/only-export-components -- re-export keeps the existing import path
@@ -743,6 +747,25 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
         className={`bg-surface border border-line rounded px-2 py-1 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0 ${
           definition.field_type === "number" ? "w-24" : "w-32"
         }`}
+      />
+    );
+  }
+
+  // #2653 — a dimension's Resolution / Unassigned / Stale filters live in the
+  // Filter panel. While one is active the toolbar shows it read-only, as for a
+  // number operator: the plain dropdown would hide it, and picking there would
+  // still keep the keys but read as if only exact states were set.
+  if (value.kind === "choice" && isDimensionFilterActive(value)) {
+    const text = dimensionFilterSummary(value);
+    return (
+      <input
+        type="text"
+        readOnly
+        aria-label={`${definition.name} filter`}
+        value={text}
+        title={`${definition.name}: change this filter in the Filter panel`}
+        className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
+        style={{ width: `${Math.max(6, text.length + 2)}ch` }}
       />
     );
   }

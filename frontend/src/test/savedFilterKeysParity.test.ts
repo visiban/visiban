@@ -8,6 +8,7 @@ import { HEALTH_STATUS_VALUES } from '../constants/healthStatus'
 import { NUMBER_FILTER_OPS } from '../utils/numberFilter'
 import { PARENT_FILTER_MAX_ID } from '../utils/parentFilter'
 import { loadCustomFields } from '../hooks/usePersistedFilters'
+import { DIMENSION_FILTER_RESOLUTIONS } from '../utils/dimensionFilter'
 
 // #2213 — the backend pins the same fixture against
 // SavedFilterSerializer._STATE_V1_KEYS (test_saved_filters.py), so a
@@ -37,7 +38,7 @@ const FILTER_STATE_KEYS: Record<keyof FilterState, true> = {
 describe('FilterState keys parity with backend', () => {
   const fixture = JSON.parse(
     readFileSync(resolve(__dirname, '../../../backend/boards/tests/fixtures/filter_state_keys.json'), 'utf8'),
-  ) as { keys: string[]; numberFilterOps: string[]; numberFilterValidEntries: Record<string, unknown>[]; laneFilterKeys: string[]; trackStates: string[]; stageFilterMaxIds: number; laneBuiltinFields: string[]; healthStatusValues: string[]; laneFilterOps: string[]; laneFilterLimits: { maxItems: number; maxRules: number; maxString: number; maxId: number; maxValues: number } }
+  ) as { keys: string[]; dimensionFilterResolutions: string[]; dimensionFilterValidEntries: Record<string, unknown>[]; numberFilterOps: string[]; numberFilterValidEntries: Record<string, unknown>[]; laneFilterKeys: string[]; trackStates: string[]; stageFilterMaxIds: number; laneBuiltinFields: string[]; healthStatusValues: string[]; laneFilterOps: string[]; laneFilterLimits: { maxItems: number; maxRules: number; maxString: number; maxId: number; maxValues: number } }
 
   it('every FilterState key matches the shared fixture', () => {
     expect(Object.keys(FILTER_STATE_KEYS).sort()).toEqual([...fixture.keys].sort())
@@ -92,5 +93,24 @@ describe('FilterState keys parity with backend', () => {
     expect([...NUMBER_FILTER_OPS].sort()).toEqual([...fixture.numberFilterOps].sort())
     const raw = Object.fromEntries(fixture.numberFilterValidEntries.map((e, i) => [String(i + 1), e]))
     expect(loadCustomFields(raw)).toEqual(raw)
+  })
+
+  // #2653 — the dimension Resolution enum and every choice entry the serializer
+  // accepts (pre-1.3 {kind, values} included) must survive the client's load.
+  it('pins the dimension filter resolutions and valid entries', () => {
+    expect([...DIMENSION_FILTER_RESOLUTIONS].sort()).toEqual([...fixture.dimensionFilterResolutions].sort())
+    const raw = Object.fromEntries(fixture.dimensionFilterValidEntries.map((e, i) => [String(i + 1), e]))
+    expect(loadCustomFields(raw)).toEqual(raw)
+  })
+
+  it('drops a choice entry with malformed dimension keys', () => {
+    const out = loadCustomFields({
+      '1': { kind: 'choice', values: [], resolutions: ['satisfied'] },
+      '2': { kind: 'choice', values: [], unassigned: 'yes' },
+      '3': { kind: 'choice', values: [], stale: 1 },
+      '4': { kind: 'choice', values: [], resolutions: 'open' },
+      '5': { kind: 'choice', values: [], resolutions: ['open'], stale: true },
+    })
+    expect(Object.keys(out)).toEqual(['5'])
   })
 })

@@ -25,6 +25,9 @@ import { isImeComposing } from "../../utils/imeComposition";
 import { removeLaneItem, laneFilterChipItems } from "../../utils/laneFilter";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
 import FilterChip from "./FilterChip";
+import DimensionFilterEditor from "./DimensionFilterEditor";
+import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
+import { isDimensionField } from "../../utils/stages";
 import NumberFilterEditor from "./NumberFilterEditor";
 import { numberFilterDisplay } from "../../utils/numberFilter";
 import { buildFilterChips, makeLaneValueFormatter } from "./filterChips";
@@ -322,7 +325,8 @@ export default function FilterPanel({
       id: `cf:${def.id}`,
       label: def.name,
       value: active
-        ? v.kind === "choice" || v.kind === "multi_choice" ? (def.field_type === "checkbox" ? v.values.map((x) => (x === "true" ? "Yes" : "No")) : v.values).join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat)
+        ? v.kind === "choice" && isDimensionFilterActive(v) ? dimensionFilterSummary(v) // #2653
+        : v.kind === "choice" || v.kind === "multi_choice" ? (def.field_type === "checkbox" ? v.values.map((x) => (x === "true" ? "Yes" : "No")) : v.values).join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat)
         : null,
     });
   }
@@ -518,6 +522,10 @@ export default function FilterPanel({
       const key = explicitChoiceColor(def, c);
       return { value: c, label: c, color: key ? choiceColorBase(key) : choiceColor(c) };
     });
+    // #2653 — a dimension field: Resolution, Unassigned, Stale, exact states collapsed.
+    if (v.kind === "choice" && isDimensionField(def)) {
+      return <DimensionFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} choices={choices} stalenessDays={board.staleness_threshold_days ?? 14} />;
+    }
     return (
       <div role="group" aria-label={def.name}>
         {choices.map((c) => checkbox(c.value, c.label, values.includes(c.value), () => setCustom(def.id, { kind, values: toggleIn(values, c.value) }), c.color))}

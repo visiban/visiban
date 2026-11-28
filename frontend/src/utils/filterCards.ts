@@ -10,6 +10,7 @@ import { isNumberFilterActive, matchesNumberFilter } from "./numberFilter";
 import { matchesParentFilter, matchesParentLaneFilter } from "./parentFilter";
 import { activeDueDate } from "./plannedFields";
 import { matchesPlannedFilter } from "./plannedFilter";
+import { isDimensionFilterActive, matchesDimensionFilter, type DimensionFilterContext } from "./dimensionFilter";
 
 /**
  * Whether any *client-side* filter dimension is active — everything
@@ -152,7 +153,11 @@ export function filterCards(
   doneColumnIds?: ReadonlySet<number>,
   // #2367 — stage structure for the sub-column and track-state filters. Omitted
   // means neither filter can resolve a card, so an active one matches nothing.
-  stageContext?: StageFilterContext
+  stageContext?: StageFilterContext,
+  // #2653 — the board's staleness threshold and "now" for a dimension's Stale
+  // filter; with stageContext it resolves the Resolution and Unassigned filters
+  // too. Omitted means an active dimension key matches nothing.
+  dimensionClock?: { stalenessThresholdDays: number; now: number }
 ): number[] {
   const todayStr = todayOverride ?? getTodayStr();
   const nextWeekStr = getNextWeekStr(todayStr);
@@ -162,6 +167,9 @@ export function filterCards(
   );
 
   const searchResultSet = searchResults != null ? new Set(searchResults) : null;
+
+  const dimensionContext: DimensionFilterContext | undefined =
+    stageContext && dimensionClock ? { definitions: stageContext.definitions, swimlanes: stageContext.swimlanes, ...dimensionClock } : undefined;
 
   return cards
     .filter((card) => {
@@ -229,7 +237,8 @@ export function filterCards(
         if (cf.kind === "text" && cf.query === "") continue;
         if (cf.kind === "number" && !isNumberFilterActive(cf)) continue;
         if (cf.kind === "date" && cf.equals === "") continue;
-        if ((cf.kind === "choice" || cf.kind === "multi_choice") && cf.values.length === 0) continue;
+        if (cf.kind === "multi_choice" && cf.values.length === 0) continue;
+        if (cf.kind === "choice" && cf.values.length === 0 && !isDimensionFilterActive(cf)) continue;
 
         const fieldId = Number(idStr);
         let cardValue = card.custom_field_values.find((v) => v.field_definition === fieldId)?.value;
@@ -247,7 +256,12 @@ export function filterCards(
         } else if (cf.kind === "date") {
           if (cardValue !== cf.equals) return false;
         } else if (cf.kind === "choice") {
-          if (cardValue === undefined || !cf.values.includes(cardValue)) return false;
+          const exactMatch = cardValue !== undefined && cf.values.includes(cardValue);
+          // #2653 — a dimension's Resolution (OR-ed with the exact choices),
+          // Unassigned and Stale filters; see matchesDimensionFilter.
+          if (isDimensionFilterActive(cf)) {
+            if (!matchesDimensionFilter(card, fieldId, cf, exactMatch, dimensionContext)) return false;
+          } else if (!exactMatch) return false;
         } else if (cf.kind === "multi_choice") {
           // #1391 — exact membership in the parsed array, never a substring
           // test on the JSON text ("web" must not match "webhooks"). OR within

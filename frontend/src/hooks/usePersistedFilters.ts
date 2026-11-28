@@ -6,6 +6,7 @@ import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentF
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
 import { sanitizeLaneFilter } from "../utils/laneFilter";
 import { isValidNumberFilterValue, normalizeFiltersForSave } from "../utils/numberFilter";
+import { isValidDimensionFilterKeys } from "../utils/dimensionFilter";
 
 function storageKey(boardId: number): string {
   return `board:${boardId}:filters`;
@@ -22,7 +23,11 @@ function validCustomFieldFilterValue(v: unknown): v is CustomFieldFilterValue {
   // #2357 — number also accepts op/min/max; legacy equals-only entries stay valid.
   if (obj.kind === "number") return isValidNumberFilterValue(obj);
   if (obj.kind === "date") return typeof obj.equals === "string";
-  if (obj.kind === "choice" || obj.kind === "multi_choice") return Array.isArray(obj.values) && obj.values.every((x) => typeof x === "string");
+  if (obj.kind === "choice" || obj.kind === "multi_choice") {
+    if (!(Array.isArray(obj.values) && obj.values.every((x) => typeof x === "string"))) return false;
+    // #2653 — a choice entry may also carry the dimension keys; absent is valid (older entries).
+    return obj.kind === "multi_choice" || isValidDimensionFilterKeys(obj);
+  }
   return false;
 }
 
