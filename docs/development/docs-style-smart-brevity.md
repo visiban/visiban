@@ -111,7 +111,7 @@ Write the callout title as the takeaway, not a category. "Back up first: this de
 - **Prose notes** must survive word for word. A badge doesn't stand in for one.
 - **Every badge** must be well formed, newer than 1.0, and in one of the places above. A badge inside a sentence is reported.
 
-**Yes, but: mkdocs won't style it yet.** The badge is a plain `<span class="vb-version">`, so pages stay `.md` and parse as MDX at a Starlight version cut. Under mkdocs (`docs/`) it renders as plain text "1.2+" until the stylesheet is added with `extra_css`. The rule for doing that lives in #2020; the CSS is `docs-site/src/styles/version-badge.css`.
+**How it renders:** the badge is a plain `<span class="vb-version">`, so pages stay `.md` and parse as MDX at a Starlight version cut. Starlight styles it with `docs-site/src/styles/version-badge.css`, which `docs-site/astro.config.mjs` loads in `customCss`.
 
 ## Headings and links
 

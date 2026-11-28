@@ -16,7 +16,7 @@ Step 4's implementers, a handoff's fresh agent, a fresh fix-round agent and a Fa
   tool has no max-turns parameter, and `general-purpose` is a built-in with no file. With
   `tools:` omitted, a project agent inherits every tool available to subagents, which is what
   `general-purpose` has, so the move changes no tool access.
-  <!-- cc-claim: https://code.claude.com/docs/en/sub-agents checked: 2026-11-02 -->
+[//]: # "cc-claim: https://code.claude.com/docs/en/sub-agents checked: 2026-11-02"
 - **The value.** The expanded budget is 120, so a run stopped at 121 has passed it. The extra
   turn buys a final report only for an agent that has stopped calling tools. An agent still
   calling tools gets none.
@@ -24,7 +24,7 @@ Step 4's implementers, a handoff's fresh agent, a fresh fix-round agent and a Fa
   ceiling of 80 + 121, and each fix-round resume gets another 121.
 - **Turns, not tool calls.** A turn can batch several tool calls, so an agent that batches can
   pass 120 tool calls before the ceiling.
-  <!-- cc-claim: https://code.claude.com/docs/en/agent-sdk/agent-loop checked: 2026-11-02 -->
+[//]: # "cc-claim: https://code.claude.com/docs/en/agent-sdk/agent-loop checked: 2026-11-02"
 
 A `maxTurns` stop arrives with status `completed`, no final report, and only a NOTE that the agent
 stopped at its turn limit, inviting the orchestrator to send it a message. `/wave` reads every
@@ -73,7 +73,7 @@ hook, recorded on macrodream/blueprint#352): every subagent tool call carries `a
 `continue: false` stops the subagent only, and the main thread goes on; `continue: false` alone
 lets the crossing call run, and adding the deny blocks it; the parent sees status `completed`
 with none of the hook's `stopReason`; `SubagentStop` did not fire after a hook stop.
-<!-- cc-claim: https://code.claude.com/docs/en/hooks checked: 2026-11-04 -->
+[//]: # "cc-claim: https://code.claude.com/docs/en/hooks checked: 2026-11-04"
 
 **Accepted risk.** The store sits where an implementer with Bash can write, so an agent can
 delete its own count on purpose. The hook still runs before every call, so that is deliberate

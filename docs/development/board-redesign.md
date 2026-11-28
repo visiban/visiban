@@ -61,7 +61,7 @@ Screenshots: `board-dark.png`, `menus.png`.
 - **Buttons, right-aligned:** Filter, View, Activity, Export (download icon), Settings (gear icon), then the `⋯` kebab. No divider: Row 2 has none. Bordered, 36px tall, icon plus label. Export shows when the viewer can export and Settings for admins; tooltips read "Export board ⌘⇧E" and "Board settings ⌘," (#2435). A button whose panel is open, or Filter while any filter is active, takes the selected treatment (see [Design tokens](#design-tokens)); Filter also shows the count of active filters.
 - **Overflow menu:** Export board (when the viewer can export), Board settings (admins) and Keyboard shortcuts, as the reference draws it (#2450). Export and Settings also stay as toolbar buttons (#2435), so the menu repeats them.
 - **Connection status:** the existing `ConnectionStatus` component, last in the row.
-- **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "<board>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
+- **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "\<board\>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
 - **Board status pill:** beside the star in Row 1. Same data and menu as today.
 - **Board search:** in Row 1, centered, a 38px field with placeholder "Search cards, people, labels, fields" and the ⌘K keycap. Off a board the same field reads "Jump to a board or action" (#2473).
 - **Keyboard shortcuts:** the overflow menu's item and `?` open the same help, which leads with the global keys (⌘K, `[`, `g` `u`, `?`) and then lists the board's own (#2473).
@@ -74,7 +74,7 @@ Screenshot: `menus.png`.
 
 - **Filter panel:** a "Search fields and values to filter" input, then one row per filterable field showing its current value or "Any" (Assignee, Label, Swimlane, Due date, Last moved, Track state, then each custom field). An active row is tinted and bold. Saved filters are listed at the bottom.
 - **Filter chip row:** "Filtered by", one removable chip per active filter, "Clear all", and "Save filter" at the right.
-- **View menu** (in Children mode, #2370, only the Children options render): Preset (select), Card density (segmented: Comfortable, Standard, Dense, active member marked with `ActiveMark`), Overlay (select), Swimlanes (Collapse all, Expand all), "Show sub-columns" (checkbox, as the reference draws it; #2388), and an "On the card: <fields> Change" line naming the fields pinned to the card, where Change opens Board settings on Card fields. The Overlay select shows its value ("None"), not its name.
+- **View menu** (in Children mode, #2370, only the Children options render): Preset (select), Card density (segmented: Comfortable, Standard, Dense, active member marked with `ActiveMark`), Overlay (select), Swimlanes (Collapse all, Expand all), "Show sub-columns" (checkbox, as the reference draws it; #2388), and an "On the card: \<fields\> Change" line naming the fields pinned to the card, where Change opens Board settings on Card fields. The Overlay select shows its value ("None"), not its name.
 
 All three use the existing dropdown primitives and focus containment rules.
 
@@ -213,7 +213,7 @@ Opens from the column menu. Three groups:
 
 - **Sub-columns, in order:** numbered name inputs, ↑ / ↓ reorder buttons (#2368; not in the image, a card follows its sub-column), remove buttons, "Add sub-column". Note: one WIP limit covers the whole stage; time in the last sub-column is recorded as waiting.
 - **Tracks, any order:** name inputs (a rename PATCHes the dimension field before the stage save, #2382), remove buttons, "Add track". Note: each track is open, done or not applicable and shows as a chip on the card.
-- **Rules and exceptions:** "Every track must be done to reach <last sub-column>" (checkbox; not built yet, #1920), a list of swimlane exceptions ("APAC: Business is not applicable") with remove buttons, "Add swimlane exception".
+- **Rules and exceptions:** "Every track must be done to reach \<last sub-column\>" (checkbox; not built yet, #1920), a list of swimlane exceptions ("APAC: Business is not applicable") with remove buttons, "Add swimlane exception".
 
 Save stage (primary) and Cancel. Composite editor rules in § Composite inline editors apply.
 

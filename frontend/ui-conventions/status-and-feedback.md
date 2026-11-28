@@ -188,3 +188,7 @@ A cue that appears in response to a user filter or setting change (for example "
 
 - A checkbox whose state is fixed by the system (checked and `disabled`) uses native `disabled`, `accent-primary`, and `disabled:opacity-40 disabled:cursor-not-allowed` on the input only. Never put a whole-label opacity modifier on it; the reason is a visible sibling line referenced by `aria-describedby`.
 - `MoreDisclosure` (in `IntakeColumnCallout.tsx`) is the one collapsed-by-default More/Less disclosure for column-settings notes. Reuse it; keep `hidden` on the wrapper div.
+
+## Live regions (#1924)
+
+- A transient message placed in a persistent `role=status` region clears itself after about 3 seconds or on the next change to that region, so later updates do not re-announce it.

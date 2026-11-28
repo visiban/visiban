@@ -15,7 +15,7 @@ describe where it lives instead.
 | `SONAR_TOKEN` | SonarCloud user token (inherits its owner's permissions; the owner must be able to run analysis on the project) | TBD — confirm current owner before rotating | GitLab CI/CD variable (protected, masked) | `sonar:scan` (nightly, `SONAR_SCHEDULED=true`) — see [SonarCloud Runbook](sonarcloud.md#sonar_token) | **UNKNOWN** — record the expiry from SonarCloud → My Account → Security |
 | GitHub push-mirror PAT (`visiban-gitlab-mirror`) | GitHub PAT, scope `repo` | TBD — confirm current owner before rotating | GitLab → Settings → Repository → Mirroring (push mirror URL for OSS→GitHub); **also** stored as the `GH_TOKEN` GitLab CI/CD variable (protected, masked) | Push-mirrors OSS to `github.com/visiban/visiban`; `github-release` CI job (`gh release create`, which reads `GH_TOKEN` automatically — see correction below) | **UNKNOWN** — see below |
 | GHCR push PAT (`visiban-ghcr-push`) | GitHub PAT, scope `write:packages` | TBD — confirm current owner before rotating | GitLab CI/CD variable `GHCR_TOKEN` (masked), paired with `GHCR_USER` (masked) | `.kaniko-push-common` / `backend-docker-push`, `frontend-docker-push`, `.arm64-docker-push-base` / `backend-docker-push-arm64`, `frontend-docker-push-arm64`, `.manifest-tool-common` / `backend-manifest`, `frontend-manifest` — pushes images and multi-arch manifests to `ghcr.io/visiban/visiban/*` | **UNKNOWN** — see below |
-| `DOCS_DEPLOY_TOKEN` | GitLab token, `write_repository` scope | TBD | GitLab CI/CD variable (protected, masked) | `docs-deploy` job — `mike` pushes the versioned docs site to the `gh-pages` branch | Not tracked here — see note below |
+| `DOCS_DEPLOY_TOKEN` | GitLab token, `write_repository` scope | TBD | GitLab CI/CD variable (protected, masked) | `cleanup-merged-branches` job — deletes merged branches. Since #2019 the docs deploy pushes nothing and needs no token; rescope this to a token named for branch cleanup at its next rotation, keeping `write_repository` | Not tracked here — see note below |
 | MinIO `AccessKey` / `SecretKey` | S3-compatible object storage credentials | Runner infra owner | Each self-hosted runner's local `config.toml` (`[runners.cache.s3]`), referenced via env interpolation; also present as GitLab CI/CD variables `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` (masked, protected) alongside `MINIO_ENDPOINT` / `MINIO_BUCKET` | Distributed CI cache shared across runners (`.npm-cache`, pip cache templates in `.gitlab-ci.yml`) | Not tracked here — internal-only MinIO instance, not internet-exposed (per issue #141) |
 | `RUNNER_STATUS_TOKEN` | GitLab fine-grained PAT, `read_runner` permission, scoped to the `visiban` group (id 126306686) | `kellyhair` | GitLab CI/CD variable (masked, protected, description "ARM64") | `arm64-runner-preflight` job (#1084) — queries `GET /groups/visiban/runners?scope=online&tag_list=arm64` to fail loud before scheduling the arm64 Docker push legs, instead of letting them hang `pending` with no matching runner | **2027-09-26** |
 | Docker Hub PAT (`DOCKERHUB_TOKEN`) | Docker Hub personal access token, "Public Repo Read-only" scope (view/search/pull public images only — no push access) | TBD — confirm current owner before rotating | GitLab CI/CD variables `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` (masked, protected — only injected on `main` and `v*` tag pipelines) | `backend-docker-build` / `frontend-docker-build` and their `-prod` siblings (per-commit drill images, pushed only to the CI-only `ci/` registry path with the job's own `CI_REGISTRY_*` token, #2492) and `.kaniko-push-common` / `backend-docker-push`, `frontend-docker-push` (main/tag pushes) — populates kaniko's `/kaniko/.docker/config.json` so Docker Hub `FROM` base-image pulls (`python:3.12-slim`, `node:22-alpine`, `nginx:1.30-alpine`) use the authenticated 200-pulls/hour tier instead of the 100/hour anonymous tier shared across the runner's IP (#1198). Being `protected`, it does **not** reach MR pipelines from unprotected branches — those still pull anonymously. | TBD — confirm expiry set on Docker Hub |
@@ -232,6 +232,8 @@ them, create `FUZZ_DEEP_API_TOKEN`, which takes precedence.
 
 ## `DOCS_DEPLOY_TOKEN` — historical note and current status
 
+**Since #2019:** mike and the `docs-deploy` job are retired, so nothing pushes `gh-pages` any more (the branch is frozen). The only consumer left is `cleanup-merged-branches`. The notes below describe the mike era.
+
 **Yes, but:** A memory note dated 2026-04-07 recorded `DOCS_DEPLOY_TOKEN` as mistakenly set to a GitHub
 PAT (`ghp_...`), which GitLab's git auth would reject when `mike` tries to push to
 `gh-pages`.
@@ -293,8 +295,8 @@ its `config.toml` follows the interpolated form — do not hardcode the values a
         v1.2.0-alpha.1 through v1.2.0-alpha.3, was fixed; see the `STABLE_TAGS` gating in
         both jobs).
 
-      - `DOCS_DEPLOY_TOKEN`: run the `docs-deploy` job manually on `main` with a
-        `DOCS_VERSION` set (see the job's comment block in `.gitlab-ci.yml`).
+      - `DOCS_DEPLOY_TOKEN`: run the `cleanup-merged-branches` schedule by hand (Build →
+        Pipeline schedules → play) and confirm the job authenticates.
       - Mirror bot PAT: push any commit to `main` and confirm it appears on
         `visiban/visiban-enterprise` shortly after.
       - `SONAR_TOKEN`: run the Nightly schedule by hand (Build → Pipeline schedules → play) and

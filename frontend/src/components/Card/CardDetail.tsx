@@ -9,6 +9,7 @@ import type { SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
+import CardDimensionsSection from "./CardDimensionsSection";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -1604,6 +1605,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     // A viewer's disabled control cannot take focus, and a read-only field has
     // no control at all: fall back to the section itself (tabIndex -1).
+    // The Readiness fact lands on the Dimensions heading, not its first control (#2617).
+    if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
     };
@@ -2355,6 +2358,24 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                       </div>
                     )}
                   </div>
+                </>
+              )}
+
+              {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
+              {board.custom_field_definitions.some((d) => d.is_dimension === true) && (
+                <>
+                  <div className="border-t border-line" />
+                  <CardDimensionsSection
+                    board={board}
+                    card={localCard}
+                    canEdit={canEdit}
+                    userDateFormat={userDateFormat}
+                    userTimezone={userTimezone}
+                    refreshSignal={refreshSignal}
+                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`)}
+                    onOpenHistory={() => selectTab("history")}
+                    onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
+                  />
                 </>
               )}
 

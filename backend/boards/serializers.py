@@ -4569,6 +4569,67 @@ class ChildrenViewSerializer(serializers.Serializer):
     next_cursor = serializers.CharField(allow_null=True)
 
 
+
+class _DimensionMatrixCellSerializer(serializers.Serializer):
+    """Schema only (#2652): one card's cell for one dimension field."""
+
+    value = serializers.CharField(allow_null=True, help_text="The card's own choice; kept under a lane exception.")
+    resolution = serializers.ChoiceField(choices=["open", "not_set", "done", "not_applicable"])
+    changed_at = serializers.DateTimeField(allow_null=True)
+    owner_id = serializers.IntegerField(allow_null=True)
+    target_date = serializers.DateField(allow_null=True)
+    needs_attention = serializers.BooleanField()
+    lane_rule = serializers.BooleanField(help_text="The card's lane marks this dimension not applicable.")
+    blocks_column_id = serializers.IntegerField(allow_null=True)
+
+
+class _DimensionMatrixRowSerializer(serializers.Serializer):
+    """Schema only (#2652): one card row of the dimension matrix."""
+
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    column = serializers.IntegerField()
+    swimlane = serializers.IntegerField()
+    assignee = serializers.IntegerField(allow_null=True)
+    priority = serializers.CharField()
+    due_date = serializers.DateField(allow_null=True)
+    is_blocked = serializers.BooleanField()
+    column_entered_at = serializers.DateTimeField(allow_null=True)
+    needs_attention = serializers.IntegerField()
+    sitting_days = serializers.IntegerField(allow_null=True)
+    child_count = serializers.IntegerField(allow_null=True)
+    dimensions = serializers.DictField(child=_DimensionMatrixCellSerializer(), help_text="Keyed by field id.")
+
+
+class _DimensionMatrixCountsSerializer(serializers.Serializer):
+    open = serializers.IntegerField()
+    done = serializers.IntegerField()
+    na = serializers.IntegerField()
+    unset = serializers.IntegerField()
+
+
+class _DimensionMatrixGroupSerializer(serializers.Serializer):
+    key = serializers.IntegerField(help_text="A column id (`group=column`) or a lane id (`group=lane`).")
+    total = serializers.IntegerField()
+    not_ready = serializers.IntegerField()
+    next_column_id = serializers.IntegerField(allow_null=True, required=False)
+    not_applicable_field_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+
+
+class DimensionMatrixSerializer(serializers.Serializer):
+    """Schema only (#2652): ``GET /boards/{id}/dimension-matrix/``.
+
+    ``boards.services.dimension_matrix`` returns dicts; a test validates a live
+    response against this shape.
+    """
+
+    dims = serializers.ListField(child=serializers.IntegerField())
+    rows = _DimensionMatrixRowSerializer(many=True)
+    counts = serializers.DictField(child=_DimensionMatrixCountsSerializer(), help_text="Keyed by field id.")
+    groups = _DimensionMatrixGroupSerializer(many=True)
+    total = serializers.IntegerField()
+    next_cursor = serializers.CharField(allow_null=True)
+
 class ParentBoardOptionSerializer(serializers.Serializer):
     """Schema only (#1104): a row of ``GET /boards/{id}/parent-boards/``.
 

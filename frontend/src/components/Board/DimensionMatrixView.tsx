@@ -1,0 +1,837 @@
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { BoardFull, CustomFieldDefinition, DimensionMatrixCell, DimensionMatrixCounts, DimensionMatrixResolution, DimensionMatrixRow } from "../../types";
+import { isDimensionField } from "../../utils/stages";
+import { getInitials } from "../Common/avatarText";
+import SingleSelectDropdown from "../Common/SingleSelectDropdown";
+import { useDimensionMatrix } from "../../hooks/useDimensionMatrix";
+import {
+  ageText, BOARD_ORDER, cellAgeDays, cellLabel, cellLocks, cellShowsOwner, cellStateName, COUNT_SEGMENTS, countsLine,
+  cycleDimSort, entryText, gridMove, groupHeader, isCellStale, MATRIX_PAGE_SIZE, RESOLUTION_WORD, rowGroupKey, rowHealth,
+  showingText, sortParam, toggleSeg, type MatrixGroup, type MatrixQuery,
+} from "../../utils/dimensionMatrix";
+import DimensionMatrixPeek, { PEEK_WIDTH_PX, WarningIcon } from "./DimensionMatrixPeek";
+import { todayInTimezone } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
+
+const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11";
+const QUIET = "inline-flex items-center max-sm:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const CARD_COL = 300;
+const DIM_COL = 184;
+
+/** The Board tab's shared filters the matrix honors (#1924 "Entry point"); the Filter panel stays the owner. */
+export interface MatrixSharedFilters {
+  search: string;
+  assigneeIds: number[];
+  labelIds: number[];
+  priorities: string[];
+}
+
+export interface DimensionMatrixViewProps {
+  board: Pick<BoardFull, "id" | "columns" | "swimlanes" | "cards" | "custom_field_definitions" | "members" | "staleness_threshold_days">;
+  isAdmin: boolean;
+  filters: MatrixSharedFilters;
+  /** Opens the card sheet (#2617) for edits. */
+  onOpenCard: (cardId: number) => void;
+  onBackToCards: () => void;
+  /** Admin only: Board settings › Card fields. */
+  onSetUpDimensions?: () => void;
+  /** Clears the shared Filter panel and search, for the no-results state. */
+  onClearFilters?: () => void;
+  refreshKey?: number;
+  /** Names of active Filter-panel filters the matrix cannot apply; shown as a one-line note. */
+  ignoredFilters?: string[];
+  userDateFormat?: string;
+  /** Epoch ms "now"; tests pin it. */
+  now?: number;
+  /** Below 640 px the matrix is a list with one dimension in focus (#1924 "Phone"). */
+  phone?: boolean;
+}
+
+type SortChoice = "board" | "attention" | "sitting" | `${number}:age` | `${number}:state`;
+
+/**
+ * The dimension matrix (#1924): the Board tab's third layout, one row per card and one column per dimension.
+ * Read-only; a cell opens the floating peek on that dimension. Sort, segment counts, grouping and paging all run on
+ * the server (#2652), so page two continues page one's order and the header counts cover every matching card.
+ */
+export default function DimensionMatrixView({
+  board, isAdmin, filters, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, refreshKey = 0, ignoredFilters = [], userDateFormat, now: nowProp, phone = false,
+}: DimensionMatrixViewProps) {
+  const allDims = useMemo(
+    () => board.custom_field_definitions.filter(isDimensionField).sort((a, b) => a.position - b.position),
+    [board.custom_field_definitions],
+  );
+  const [shownIds, setShownIds] = useState<number[] | null>(null);
+  const [sortGroup, setSortGroup] = useState<Pick<MatrixQuery, "sort" | "group">>({ sort: BOARD_ORDER, group: "column" });
+  const [seg, setSeg] = useState<MatrixQuery["seg"]>({});
+  const [keyVisible, setKeyVisible] = useState(true);
+  const [peek, setPeek] = useState<{ rowId: number; fieldId: number | null } | null>(null);
+  const [focus, setFocus] = useState({ row: 0, col: 0 });
+  const [notice, setNotice] = useState("");
+  const [phoneFocusId, setPhoneFocusId] = useState<number | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const focusAfterLoad = useRef<number | null>(null);
+
+  const dims = useMemo(
+    () => (shownIds ? shownIds.map((id) => allDims.find((d) => d.id === id)).filter((d): d is CustomFieldDefinition => !!d) : allDims),
+    [shownIds, allDims],
+  );
+  const query: MatrixQuery = useMemo(() => ({
+    ...(shownIds ? { dims: dims.map((d) => d.id) } : {}),
+    ...sortGroup,
+    seg,
+    search: filters.search,
+    assignees: filters.assigneeIds,
+    labels: filters.labelIds,
+    priorities: filters.priorities,
+  }), [shownIds, dims, sortGroup, seg, filters]);
+  const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0);
+  // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
+  const now = useMemo(() => nowProp ?? Date.now(), [nowProp, data]);
+  const today = todayInTimezone(instanceTimezone(), new Date(now));
+  const threshold = board.staleness_threshold_days ?? 14;
+
+  const columnName = useCallback((id: number) => board.columns.find((c) => c.id === id)?.name ?? "Unknown column", [board.columns]);
+  const laneName = useCallback((id: number) => board.swimlanes.find((s) => s.id === id)?.name ?? "Unknown lane", [board.swimlanes]);
+  const fieldName = useCallback((id: number) => allDims.find((d) => d.id === id)?.name ?? "Unknown dimension", [allDims]);
+  const memberById = useMemo(() => new Map(board.members.map((m) => [m.user.id, m.user])), [board.members]);
+  const ownerInitials = useCallback((id: number | null) => { const u = id != null ? memberById.get(id) : undefined; return u ? getInitials(u) : null; }, [memberById]);
+  const ownerName = useCallback((id: number | null) => { const u = id != null ? memberById.get(id) : undefined; return u ? (u.display_name || u.username) : null; }, [memberById]);
+
+  // A transient notice in the persistent status region clears itself, so later updates never re-announce it.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 3000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const openPeek = useCallback((rowIdx: number, col: number) => {
+    const row = rows[rowIdx];
+    if (!row) return;
+    setFocus({ row: rowIdx, col });
+    setPeek({ rowId: row.id, fieldId: col > 0 ? dims[col - 1]?.id ?? null : dims[0]?.id ?? null });
+  }, [rows, dims]);
+
+  // After "Show 50 more" lands, focus moves to the first new row (#1924 "Large boards").
+  useEffect(() => {
+    const target = focusAfterLoad.current;
+    if (target == null || moreStatus !== "idle" || rows.length <= target) return;
+    focusAfterLoad.current = null;
+    setFocus({ row: target, col: 0 });
+    gridRef.current?.querySelector<HTMLElement>(`[data-r="${target}"][data-c="0"]`)?.focus();
+  }, [rows.length, moreStatus]);
+
+  const requestMore = useCallback(() => {
+    focusAfterLoad.current = rows.length;
+    loadMore();
+  }, [rows.length, loadMore]);
+
+  if (allDims.length === 0) {
+    return (
+      <div data-testid="matrix-no-dimensions" className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center">
+        <h2 className="text-base font-semibold text-fg">This board has no dimensions yet</h2>
+        <p className="text-sm text-fg-secondary max-w-md">
+          A dimension is a dropdown card field whose choices count as open, done or not applicable. The matrix shows one column per dimension.
+        </p>
+        {isAdmin ? (
+          <button type="button" className={SECONDARY} onClick={onSetUpDimensions}>Set up dimensions</button>
+        ) : (
+          <p className="text-sm text-fg-secondary">Ask a board admin to add one.</p>
+        )}
+      </div>
+    );
+  }
+
+  const total = data?.total ?? 0;
+  // A refetch keeps the previous counts (disabled); the en dash is for the first load only.
+  const counts = status === "error" ? {} : data?.counts ?? {};
+  const sortValue = (sortParam(sortGroup.sort) ?? "board") as SortChoice;
+  const sortOptions: { value: SortChoice; label: string; group?: string }[] = [
+    { value: "board", label: "Board order" },
+    { value: "attention", label: "Needs attention first" },
+    { value: "sitting", label: "Sitting longest first" },
+    ...dims.flatMap((d) => [
+      { value: `${d.id}:age` as SortChoice, label: `${d.name}: Oldest in state`, group: "By one dimension" },
+      { value: `${d.id}:state` as SortChoice, label: `${d.name}: State`, group: "By one dimension" },
+    ]),
+  ];
+  const setSortChoice = (v: SortChoice | null) => {
+    const s = v ?? "board";
+    const sort: MatrixQuery["sort"] = s === "board" || s === "attention" || s === "sitting"
+      ? (s === "board" ? BOARD_ORDER : { kind: s })
+      : { kind: "dim", fieldId: Number(s.split(":")[0]), by: s.endsWith(":age") ? "age" : "state" };
+    setSortGroup((p) => ({ ...p, sort }));
+  };
+
+  const hideDimension = (id: number) => {
+    const next = dims.filter((d) => d.id !== id).map((d) => d.id);
+    if (next.length === 0) return;
+    const hadFilter = !!seg[id] || (sortGroup.sort.kind === "dim" && sortGroup.sort.fieldId === id);
+    setShownIds(next);
+    setSeg((s) => { const o = { ...s }; delete o[id]; return o; });
+    setSortGroup((p) => (p.sort.kind === "dim" && p.sort.fieldId === id ? { ...p, sort: BOARD_ORDER } : p));
+    setNotice(hadFilter ? `${fieldName(id)} hidden; its filter and sort were removed` : `${fieldName(id)} hidden`);
+  };
+  const showDimension = (id: number) => {
+    setShownIds((cur) => {
+      const base = cur ?? allDims.map((d) => d.id);
+      return allDims.map((d) => d.id).filter((x) => x === id || base.includes(x));
+    });
+    setNotice(`${fieldName(id)} shown`);
+  };
+  const moveDimension = (id: number, delta: -1 | 1) => {
+    const order = dims.map((d) => d.id);
+    const i = order.indexOf(id);
+    const j = i + delta;
+    if (j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    setShownIds(order);
+  };
+
+  const segChips = Object.entries(seg).flatMap(([fid, list]) => list.map((res) => ({ fid: Number(fid), res })));
+  const hasSharedFilters = !!filters.search.trim() || filters.assigneeIds.length > 0 || filters.labelIds.length > 0 || filters.priorities.length > 0;
+  const clearAll = () => { setSeg({}); onClearFilters?.(); };
+
+  // Rows interleaved with group header rows; header rows are skipped by the keyboard (#1924 "Keyboard").
+  const grouped = sortGroup.group !== "none" && status === "ready";
+  const groupsByKey = new Map((data?.groups ?? []).map((g) => [g.key, g]));
+  const peekIndex = peek ? rows.findIndex((r) => r.id === peek.rowId) : -1;
+  const peekRow = peekIndex >= 0 ? rows[peekIndex] : null;
+  const peekCard = peekRow ? board.cards.find((c) => c.id === peekRow.id) : undefined;
+
+  const focusCell = (row: number, col: number) => {
+    setFocus({ row, col });
+    gridRef.current?.querySelector<HTMLElement>(`[data-r="${row}"][data-c="${col}"]`)?.focus();
+  };
+  const closePeek = () => {
+    setPeek(null);
+    // Esc and "Back to matrix" return focus to the cell the peek opened from (or moved to with previous/next).
+    requestAnimationFrame(() => focusCell(focus.row, focus.col));
+  };
+  const stepPeek = (delta: -1 | 1) => {
+    const next = rows[peekIndex + delta];
+    if (!next || !peek) return;
+    setFocus((f) => ({ ...f, row: peekIndex + delta }));
+    setPeek({ rowId: next.id, fieldId: peek.fieldId });
+  };
+
+  const onGridKeyDown = (e: React.KeyboardEvent) => {
+    // Only the roving cells own these keys; the sort and count buttons in the column headers keep their own.
+    if (!(e.target as HTMLElement).closest('[role="gridcell"], [role="rowheader"][data-r]')) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openPeek(focus.row, focus.col);
+      return;
+    }
+    if (e.key === "PageDown" && focus.row === rows.length - 1 && data?.next_cursor && moreStatus !== "loading") {
+      e.preventDefault();
+      requestMore();
+      return;
+    }
+    const next = gridMove(e.key, e.ctrlKey || e.metaKey, focus, { rows: rows.length, cols: dims.length + 1 });
+    if (!next) return;
+    e.preventDefault();
+    focusCell(next.row, next.col);
+  };
+
+  const template = `${CARD_COL}px repeat(${dims.length}, ${DIM_COL}px)`;
+  let lastGroup: number | null = null;
+
+  return (
+    <div data-testid="dimension-matrix" className="relative flex-1 min-h-0 flex flex-col bg-canvas">
+      <div role="toolbar" aria-label="Matrix options" className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-line bg-surface">
+        <SingleSelectDropdown<SortChoice> label="Sort" ariaLabel="Sort" optionRole="menuitemradio" options={sortOptions} selected={sortValue} onChange={setSortChoice} />
+        <SingleSelectDropdown<MatrixGroup>
+          label="Group"
+          ariaLabel="Group"
+          optionRole="menuitemradio"
+          options={[{ value: "column", label: "Column" }, { value: "lane", label: "Swimlane" }, { value: "none", label: "None" }]}
+          selected={sortGroup.group}
+          onChange={(g) => setSortGroup((p) => ({ ...p, group: g ?? "none" }))}
+        />
+        <DimensionsMenu all={allDims} shown={dims} onHide={hideDimension} onShow={showDimension} onMove={moveDimension} />
+        <button type="button" className={QUIET} aria-pressed={!keyVisible} onClick={() => setKeyVisible((v) => !v)}>
+          {keyVisible ? "Hide key" : "Show key"}
+        </button>
+        {segChips.map(({ fid, res }) => (
+          <button
+            key={`${fid}:${res}`}
+            type="button"
+            className="inline-flex items-center gap-1 max-sm:min-h-11 text-xs border border-primary-soft text-info bg-surface px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            aria-label={`Remove filter ${fieldName(fid)}: ${RESOLUTION_WORD[res]}`}
+            onClick={() => setSeg((s) => toggleSeg(s, fid, res))}
+          >
+            {fieldName(fid)}: {RESOLUTION_WORD[res]} <span aria-hidden="true">✕</span>
+          </button>
+        ))}
+        <span className="flex-1" />
+        <span role="status" aria-live="polite" data-testid="matrix-showing" className="text-xs text-fg-secondary">
+          {status === "ready" ? showingText(rows.length, total) : status === "loading" ? "Loading cards" : ""}
+          {notice ? <span className="sr-only"> {notice}</span> : null}
+        </span>
+      </div>
+
+      {ignoredFilters.length > 0 && (
+        <p data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
+          Matrix ignores {ignoredFilters.length} {ignoredFilters.length === 1 ? "filter" : "filters"}: {ignoredFilters.join(", ")}
+        </p>
+      )}
+
+      {keyVisible && <MatrixKey />}
+
+      {phone ? (
+        <PhoneMatrixList
+          dims={dims}
+          focusId={phoneFocusId ?? dims[0]?.id ?? null}
+          onFocusDim={setPhoneFocusId}
+          status={status}
+          rows={rows}
+          total={total}
+          counts={counts}
+          groupLabel={sortGroup.group === "column" ? "grouped by column" : sortGroup.group === "lane" ? "grouped by swimlane" : "not grouped"}
+          groupOf={(r) => (sortGroup.group === "column" ? columnName(r.column) : sortGroup.group === "lane" ? laneName(r.swimlane) : null)}
+          now={now}
+          threshold={threshold}
+          ownerInitials={ownerInitials}
+          onOpenCard={onOpenCard}
+          onRetry={retry}
+          hasMore={!!data?.next_cursor}
+          moreStatus={moreStatus}
+          onMore={requestMore}
+        />
+      ) : (
+      <div className="relative flex-1 min-h-0 overflow-auto" data-testid="matrix-scroll" style={peekRow ? { scrollPaddingRight: PEEK_WIDTH_PX } : undefined}>
+        <div
+          ref={gridRef}
+          role="grid"
+          aria-readonly="true"
+          aria-label="Dimension matrix"
+          aria-rowcount={(status === "ready" ? total : rows.length) + 1}
+          aria-colcount={dims.length + 1}
+          onKeyDown={onGridKeyDown}
+          className="w-max min-w-full"
+        >
+          <div role="row" aria-rowindex={1} className="grid sticky top-0 z-20 bg-surface border-b border-line" style={{ gridTemplateColumns: template }}>
+            <div role="columnheader" className="sticky left-0 z-10 bg-surface px-3 py-2 text-sm font-semibold text-fg border-r border-line">Card</div>
+            {dims.map((d) => (
+              <DimensionHeader
+                key={d.id}
+                def={d}
+                entry={entryText(d, board.columns)}
+                counts={counts[String(d.id)]}
+                busy={status === "loading"}
+                active={seg[d.id] ?? []}
+                sortBy={sortGroup.sort.kind === "dim" && sortGroup.sort.fieldId === d.id ? sortGroup.sort.by : null}
+                onSort={() => setSortGroup((p) => ({ ...p, sort: cycleDimSort(p.sort, d.id) }))}
+                onSegment={(res) => setSeg((s) => toggleSeg(s, d.id, res))}
+              />
+            ))}
+          </div>
+
+          {status === "loading" && Array.from({ length: 5 }, (_, i) => (
+            <div key={`sk${i}`} role="row" aria-hidden="true" data-testid="matrix-skeleton-row" className="grid border-b border-line-subtle" style={{ gridTemplateColumns: template }}>
+              <div className="sticky left-0 bg-surface px-3 py-3 border-r border-line"><div className="h-3 w-40 rounded bg-surface-hover" /></div>
+              {dims.map((d) => <div key={d.id} className="px-3 py-3"><div className="h-3 w-24 rounded bg-surface-hover" /></div>)}
+            </div>
+          ))}
+
+          {status === "ready" && rows.map((row, ri) => {
+            const gk = grouped ? rowGroupKey(row, sortGroup.group) : null;
+            const header = gk != null && gk !== lastGroup ? groupsByKey.get(gk) : undefined;
+            lastGroup = gk;
+            const gh = header ? groupHeader(header, sortGroup.group, { column: columnName, lane: laneName, field: fieldName }) : null;
+            return (
+              <Fragment key={row.id}>
+                {gh && (
+                  <div role="row" data-testid="matrix-group-row" className="flex sticky left-0 w-full bg-surface border-b border-line px-3 py-1.5 text-sm">
+                    <div role="rowheader" className="flex flex-wrap gap-x-3">
+                      <span className="font-semibold text-fg">{gh.title}</span>
+                      {gh.note && <span className={gh.warning ? "text-warning font-semibold" : "text-fg-secondary"}>{gh.note}</span>}
+                    </div>
+                  </div>
+                )}
+                <MatrixRow
+                  row={row}
+                  rowIndex={ri}
+                  dims={dims}
+                  template={template}
+                  focusCol={focus.row === ri ? focus.col : -1}
+                  now={now}
+                  threshold={threshold}
+                  columnName={columnName}
+                  ownerInitials={ownerInitials}
+                  ownerName={ownerName}
+                  onOpen={openPeek}
+                  peekOpen={peekRow?.id === row.id}
+                />
+              </Fragment>
+            );
+          })}
+        </div>
+
+        {status === "ready" && total === 0 && (
+          <div data-testid="matrix-no-results" className="flex flex-col items-center gap-2 p-8 text-center">
+            <p className="text-sm font-semibold text-fg">No cards match these filters</p>
+            {(segChips.length > 0 || hasSharedFilters) && (
+              <div className="flex gap-2">
+                <button type="button" className={SECONDARY} onClick={clearAll}>Clear filters</button>
+                {segChips.length > 0 && (
+                  <button type="button" className={QUIET} onClick={() => { const c = segChips[segChips.length - 1]; setSeg((s) => toggleSeg(s, c.fid, c.res)); }}>
+                    Remove {fieldName(segChips[segChips.length - 1].fid)}: {RESOLUTION_WORD[segChips[segChips.length - 1].res]}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {status === "error" && (
+          <div role="alert" data-testid="matrix-error" className="flex flex-col items-center gap-2 p-8 text-center">
+            <p className="text-sm font-semibold text-fg">Couldn&apos;t load the matrix</p>
+            <div className="flex gap-2">
+              <button type="button" className={SECONDARY} onClick={retry}>Try again</button>
+              <button type="button" className={QUIET} onClick={onBackToCards}>Back to Cards</button>
+            </div>
+          </div>
+        )}
+
+        {status === "ready" && data?.next_cursor && (
+          <div className="sticky left-0 flex flex-col items-start gap-1 px-3 py-3">
+            {moreStatus === "error" ? (
+              <div role="alert" className="flex items-center gap-2 text-sm text-fg-secondary">
+                Couldn&apos;t load more cards.
+                <button type="button" className={SECONDARY} onClick={requestMore}>Retry</button>
+              </div>
+            ) : (
+              <button type="button" className={SECONDARY} onClick={requestMore} disabled={moreStatus === "loading"}>
+                {moreStatus === "loading" ? "Loading…" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
+              </button>
+            )}
+            <p className="text-xs text-fg-secondary">Counts in each dimension header are for all {total} cards</p>
+          </div>
+        )}
+      </div>
+      )}
+
+      {peekRow && !phone && (
+        <DimensionMatrixPeek
+          card={peekCard ?? null}
+          fallbackTitle={peekRow.title}
+          fieldId={peek?.fieldId ?? null}
+          definitions={allDims}
+          swimlane={board.swimlanes.find((s) => s.id === peekRow.swimlane)}
+          columnName={columnName(peekRow.column)}
+          today={today}
+          userDateFormat={userDateFormat}
+          onPrev={peekIndex > 0 ? () => stepPeek(-1) : null}
+          onNext={peekIndex < rows.length - 1 ? () => stepPeek(1) : null}
+          onClose={closePeek}
+          onOpenCard={() => onOpenCard(peekRow.id)}
+        />
+      )}
+    </div>
+  );
+}
+
+function DimensionHeader({ def, entry, counts, busy, active, sortBy, onSort, onSegment }: {
+  def: CustomFieldDefinition;
+  entry: string;
+  counts: DimensionMatrixCounts | undefined;
+  /** A refetch is in flight: the previous counts stay, disabled. */
+  busy: boolean;
+  active: DimensionMatrixResolution[];
+  sortBy: "age" | "state" | null;
+  onSort: () => void;
+  onSegment: (res: DimensionMatrixResolution) => void;
+}) {
+  const sum = counts ? counts.open + counts.done + counts.na + counts.unset : 0;
+  const sortWord = sortBy === "age" ? "Oldest in state" : sortBy === "state" ? "State" : "off";
+  return (
+    <div role="columnheader" aria-label={`${def.name}. ${entry}${counts ? `. ${countsLine(counts)}` : ""}`} className="px-3 py-2 border-r border-line-subtle text-sm" data-testid={`matrix-header-${def.id}`}>
+      <div className="flex items-start gap-1">
+        <div className="flex-1 min-w-0">
+          <p className="font-semibold text-fg truncate">{def.name}</p>
+          <p className="text-xs text-fg-secondary truncate">{entry}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onSort}
+          aria-label={`Sort by ${def.name}: ${sortWord}`}
+          title={`Sort: ${sortWord}`}
+          className={`shrink-0 px-1 rounded text-xs focus:outline-none focus:ring-2 focus:ring-primary-emphasis hover:bg-surface-hover ${sortBy ? "text-info font-semibold" : "text-fg-secondary"}`}
+        >
+          {sortBy === "age" ? "Age ↓" : sortBy === "state" ? "State ↓" : "Sort"}
+        </button>
+      </div>
+      {counts && sum > 0 && (
+        <div aria-hidden="true" className="mt-1 flex h-1.5 rounded overflow-hidden bg-surface-hover">
+          <span className="bg-fg-secondary" style={{ width: `${(counts.open / sum) * 100}%` }} />
+          <span className="bg-success" style={{ width: `${(counts.done / sum) * 100}%` }} />
+          <span className="bg-line-strong" style={{ width: `${(counts.na / sum) * 100}%` }} />
+        </div>
+      )}
+      <div className="mt-1 flex flex-wrap gap-x-1 text-xs">
+        {COUNT_SEGMENTS.map((s, i) => {
+          const n = counts ? counts[s.key] : null;
+          const zero = n === 0 && !active.includes(s.res);
+          return (
+            <Fragment key={s.res}>
+              {i > 0 && <span aria-hidden="true" className="text-fg-muted">·</span>}
+              <button
+                type="button"
+                aria-pressed={active.includes(s.res)}
+                aria-disabled={zero || n == null || busy ? true : undefined}
+                tabIndex={zero || n == null ? -1 : undefined}
+                onClick={() => { if (!zero && n != null && !busy) onSegment(s.res); }}
+                className={`rounded min-h-6 px-1 inline-flex items-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${active.includes(s.res) ? "text-info font-semibold underline" : zero ? "text-fg-muted cursor-default" : "text-fg-secondary hover:text-fg"}`}
+              >
+                {n ?? "–"} {s.word}
+              </button>
+            </Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focusCol, now, threshold, columnName, ownerInitials, ownerName, onOpen, peekOpen }: {
+  row: DimensionMatrixRow;
+  rowIndex: number;
+  dims: CustomFieldDefinition[];
+  template: string;
+  /** The focused column in this row, or -1 when focus is elsewhere (a primitive, so other rows skip re-render). */
+  focusCol: number;
+  now: number;
+  threshold: number;
+  columnName: (id: number) => string;
+  ownerInitials: (id: number | null) => string | null;
+  ownerName: (id: number | null) => string | null;
+  onOpen: (row: number, col: number) => void;
+  peekOpen: boolean;
+}) {
+  const health = rowHealth(row, threshold);
+  const tab = (c: number) => (focusCol === c ? 0 : -1);
+  return (
+    <div role="row" aria-rowindex={rowIndex + 2} data-testid="matrix-row" className={`grid border-b border-line-subtle ${peekOpen ? "outline outline-2 outline-primary-emphasis -outline-offset-2" : ""}`} style={{ gridTemplateColumns: template }}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- Enter and Space reach the grid's roving onKeyDown, which opens the peek for the focused cell */}
+      <div
+        role="rowheader"
+        tabIndex={tab(0)}
+        data-r={rowIndex}
+        data-c={0}
+        onClick={() => onOpen(rowIndex, 0)}
+        className="sticky left-0 z-10 bg-surface px-3 py-2 border-r border-line cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+      >
+        <p className="text-sm font-medium text-fg truncate">{row.title}</p>
+        <p className="text-xs text-fg-secondary flex items-center gap-2 truncate">
+          <span>{columnName(row.column)}</span>
+          {row.assignee != null && ownerInitials(row.assignee) && <span aria-label={`Assignee ${ownerName(row.assignee)}`}>{ownerInitials(row.assignee)}</span>}
+          {row.child_count != null && row.child_count > 0 && <span>{row.child_count} {row.child_count === 1 ? "child" : "children"}</span>}
+          {health.tone === "warning" ? (
+            <span className="text-warning font-semibold inline-flex items-center gap-0.5"><WarningIcon />{health.text}</span>
+          ) : (
+            <span>{health.text}</span>
+          )}
+        </p>
+      </div>
+      {dims.map((d, i) => {
+        const cell = row.dimensions[String(d.id)];
+        return (
+          <MatrixCell
+            key={d.id}
+            cell={cell}
+            dimension={d.name}
+            row={row}
+            now={now}
+            threshold={threshold}
+            tabIndex={tab(i + 1)}
+            rowIndex={rowIndex}
+            col={i + 1}
+            ownerInitials={cell ? ownerInitials(cell.owner_id) : null}
+            ownerName={cell ? ownerName(cell.owner_id) : null}
+            blocksColumn={cell?.blocks_column_id != null ? columnName(cell.blocks_column_id) : null}
+            onOpen={onOpen}
+          />
+        );
+      })}
+    </div>
+  );
+});
+
+const CELL_LOOK: Record<DimensionMatrixResolution, string> = {
+  open: "bg-surface",
+  done: "bg-success/10",
+  not_applicable: "bg-canvas",
+  not_set: "border border-dashed border-line-strong",
+};
+
+const NA_STRIPES = { backgroundImage: "repeating-linear-gradient(135deg, transparent 0 6px, rgb(var(--border-subtle) / 0.7) 6px 8px)" };
+
+const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, threshold, tabIndex, rowIndex, col, ownerInitials, ownerName, blocksColumn, onOpen }: {
+  cell: DimensionMatrixCell | undefined;
+  dimension: string;
+  row: DimensionMatrixRow;
+  now: number;
+  threshold: number;
+  tabIndex: number;
+  rowIndex: number;
+  col: number;
+  ownerInitials: string | null;
+  ownerName: string | null;
+  blocksColumn: string | null;
+  onOpen: (row: number, col: number) => void;
+}) {
+  const common = {
+    role: "gridcell" as const,
+    tabIndex,
+    "data-r": rowIndex,
+    "data-c": col,
+    onClick: () => onOpen(rowIndex, col),
+  };
+  const focusCls = "focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis cursor-pointer";
+  if (!cell) {
+    return <div {...common} aria-label={`${dimension}, not in this view, ${row.title}`} className={`px-3 py-2 text-xs text-fg-muted ${focusCls}`}>–</div>;
+  }
+  const days = cellAgeDays(cell, row, now);
+  const stale = isCellStale(cell, days, threshold);
+  const lock = cellLocks(cell);
+  const label = cellLabel({ dimension, cell, days, stale, owner: ownerName, blocksColumn, card: row.title });
+  const muted = cell.resolution === "done" || cell.resolution === "not_applicable";
+  return (
+    <div
+      {...common}
+      aria-label={label}
+      data-resolution={cell.resolution}
+      data-testid="matrix-cell"
+      className={`m-0.5 rounded px-2.5 py-1.5 ${CELL_LOOK[cell.resolution]} ${focusCls}`}
+      style={cell.resolution === "not_applicable" ? NA_STRIPES : undefined}
+    >
+      <p className={`flex items-center gap-1.5 text-sm truncate ${cell.resolution === "open" ? "font-semibold text-fg" : muted ? "text-fg-muted" : "text-fg-secondary"}`}>
+        <ResolutionMark res={cell.resolution} />
+        <span className="truncate">{cellStateName(cell)}</span>
+        {lock && <LockIcon />}
+      </p>
+      <p className="text-xs flex items-center gap-2 mt-0.5">
+        {cell.lane_rule ? (
+          <span className="text-fg-muted">Lane rule</span>
+        ) : stale ? (
+          <span className="text-warning font-semibold inline-flex items-center gap-0.5"><ClockIcon />{ageText(days)}</span>
+        ) : (
+          <span className="text-fg-muted">{ageText(days)}</span>
+        )}
+        {cellShowsOwner(cell) && !cell.lane_rule && (
+          <span className="text-fg-secondary">{ownerInitials ?? "Unassigned"}</span>
+        )}
+      </p>
+    </div>
+  );
+});
+
+function ResolutionMark({ res }: { res: DimensionMatrixResolution }) {
+  if (res === "done") {
+    return <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0 text-success" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 8.5 6.5 12 13 4.5" /></svg>;
+  }
+  if (res === "not_applicable") return <span aria-hidden="true" className="w-3 h-0.5 shrink-0 bg-fg-muted" />;
+  // Not set: a ring with a center dot, distinct from Open's plain ring.
+  if (res === "not_set") {
+    return <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0 text-fg-muted" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2"><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" /></svg>;
+  }
+  return <span aria-hidden="true" className="w-3 h-3 shrink-0 rounded-full border-2 border-fg" />;
+}
+
+function LockIcon() {
+  return (
+    <svg aria-hidden="true" data-testid="matrix-lock" viewBox="0 0 16 16" className="w-3 h-3 shrink-0 text-fg-secondary" fill="currentColor">
+      <path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" />
+    </svg>
+  );
+}
+
+/** The hideable key above the grid (#1924 "Grid"). Shapes, not color, tell the four resolutions apart. */
+function MatrixKey() {
+  const item = "inline-flex items-center gap-1.5";
+  return (
+    <div data-testid="matrix-key" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 text-xs text-fg-secondary border-b border-line bg-surface">
+      <span className={item}><ResolutionMark res="open" />Open</span>
+      <span className={item}><ResolutionMark res="done" />Done</span>
+      <span className={item}><ResolutionMark res="not_applicable" />Not applicable</span>
+      <span className={item}><ResolutionMark res="not_set" />Not set</span>
+      <span className={`${item} text-warning font-semibold`}><ClockIcon />Stale: unchanged past the board&apos;s threshold</span>
+      <span className={item}><LockIcon />Required to enter the next column</span>
+      <span className={item}>Unassigned: no plan owner</span>
+    </div>
+  );
+}
+
+/** Dimensions: show/hide and reorder (#1924 "Toolbar"). "Dimensions 4 of 5". */
+function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
+  all: CustomFieldDefinition[];
+  shown: CustomFieldDefinition[];
+  onHide: (id: number) => void;
+  onShow: (id: number) => void;
+  onMove: (id: number, delta: -1 | 1) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Outside click closes the panel (focus stays where the click put it).
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+  const shownIds = new Set(shown.map((d) => d.id));
+  const ordered = [...shown, ...all.filter((d) => !shownIds.has(d.id))];
+  return (
+    <div ref={rootRef} className="relative" onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); triggerRef.current?.focus(); } }}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((o) => !o)}
+        className={`bg-surface border rounded px-2 py-1 max-sm:min-h-11 text-sm outline-none flex items-center gap-1 transition focus:ring-2 focus:ring-primary-emphasis ${shown.length < all.length ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+      >
+        Dimensions {shown.length} of {all.length}
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Dimensions" className="absolute left-0 top-full mt-1 z-40 w-72 bg-surface border border-line-strong rounded-lg shadow-lg py-1">
+          {ordered.map((d) => {
+            const on = shownIds.has(d.id);
+            const idx = shown.findIndex((x) => x.id === d.id);
+            return (
+              <div key={d.id} className="flex items-center gap-2 px-3 py-1.5 text-sm text-fg-secondary">
+                <label className="flex-1 flex items-center gap-2">
+                  <input type="checkbox" className="accent-primary" checked={on} disabled={on && shown.length === 1} onChange={() => (on ? onHide(d.id) : onShow(d.id))} />
+                  {d.name}
+                </label>
+                {on && (
+                  <>
+                    <button type="button" aria-label={`Move ${d.name} left`} disabled={idx === 0} onClick={() => onMove(d.id, -1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11">←</button>
+                    <button type="button" aria-label={`Move ${d.name} right`} disabled={idx === shown.length - 1} onClick={() => onMove(d.id, 1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11">→</button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "✓", open: "○", not_applicable: "–", not_set: "◎" };
+
+/**
+ * The phone matrix (#1924 "Phone"): dimension chips pick the one in focus; each card shows that dimension's cell in
+ * full and the others as text marks (✓ done, ○ open, – n/a, ◎ not set). Tapping a card opens its card detail.
+ */
+function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, counts, groupLabel, groupOf, now, threshold, ownerInitials, onOpenCard, onRetry, hasMore, moreStatus, onMore }: {
+  dims: CustomFieldDefinition[];
+  focusId: number | null;
+  onFocusDim: (id: number) => void;
+  status: "loading" | "ready" | "error";
+  rows: DimensionMatrixRow[];
+  total: number;
+  counts: Record<string, DimensionMatrixCounts>;
+  groupLabel: string;
+  groupOf: (r: DimensionMatrixRow) => string | null;
+  now: number;
+  threshold: number;
+  ownerInitials: (id: number | null) => string | null;
+  onOpenCard: (id: number) => void;
+  onRetry: () => void;
+  hasMore: boolean;
+  moreStatus: "idle" | "loading" | "error";
+  onMore: () => void;
+}) {
+  const focused = dims.find((d) => d.id === focusId) ?? dims[0];
+  let lastGroup: string | null = null;
+  return (
+    <div data-testid="matrix-phone" className="flex-1 min-h-0 overflow-y-auto">
+      <div role="group" aria-label="Dimension in focus" className="flex gap-2 overflow-x-auto px-4 py-2">
+        {dims.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            aria-pressed={d.id === focused?.id}
+            onClick={() => onFocusDim(d.id)}
+            className={`shrink-0 h-11 px-3 text-sm rounded border focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${d.id === focused?.id ? "border-primary-soft text-info font-medium bg-surface" : "border-line-strong text-fg-secondary bg-surface"}`}
+          >
+            {d.name}
+          </button>
+        ))}
+      </div>
+      {focused && <p className="px-4 text-xs text-fg-secondary">{countsLine(counts[String(focused.id)]) || "Counts loading"}</p>}
+      {status === "ready" && (
+        <p className="px-4 py-1 text-xs text-fg-secondary">Showing {total} {total === 1 ? "card" : "cards"} · {groupLabel} · {focused?.name} in focus</p>
+      )}
+      {status === "loading" && <p className="px-4 py-3 text-sm text-fg-secondary">Loading cards…</p>}
+      {status === "error" && (
+        <div role="alert" className="px-4 py-3 flex items-center gap-2 text-sm text-fg">
+          Couldn&apos;t load the matrix
+          <button type="button" className={SECONDARY} onClick={onRetry}>Try again</button>
+        </div>
+      )}
+      <ul className="px-4 pb-4 space-y-2">
+        {status === "ready" && rows.map((r) => {
+          const g = groupOf(r);
+          const head = g != null && g !== lastGroup ? g : null;
+          lastGroup = g;
+          const cell = focused ? r.dimensions[String(focused.id)] : undefined;
+          const days = cell ? cellAgeDays(cell, r, now) : null;
+          const stale = cell ? isCellStale(cell, days, threshold) : false;
+          const others = dims.filter((d) => d.id !== focused?.id);
+          return (
+            <Fragment key={r.id}>
+              {head && <li className="pt-2 text-xs font-semibold text-fg-secondary">{head}</li>}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenCard(r.id)}
+                  className="w-full text-left bg-surface border border-line rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                >
+                  <span className="block text-sm font-medium text-fg">{r.title}</span>
+                  {cell && focused && (
+                    <span className="flex items-center gap-1.5 text-sm text-fg-secondary">
+                      <ResolutionMark res={cell.resolution} />
+                      {focused.name}: {cellStateName(cell)} · {cell.lane_rule ? "Lane rule" : ageText(days)}
+                      {stale && <span className="text-warning font-semibold">stale</span>}
+                      {cellShowsOwner(cell) && !cell.lane_rule && <span>· {ownerInitials(cell.owner_id) ?? "Unassigned"}</span>}
+                    </span>
+                  )}
+                  {others.length > 0 && (
+                    <span className="block text-xs text-fg-muted">
+                      {others.map((d) => {
+                        const c = r.dimensions[String(d.id)];
+                        return c ? `${TEXT_MARK[c.resolution]} ${d.name}` : null;
+                      }).filter(Boolean).join("  ")}
+                    </span>
+                  )}
+                </button>
+              </li>
+            </Fragment>
+          );
+        })}
+      </ul>
+      {status === "ready" && hasMore && (
+        <div className="px-4 pb-4">
+          <button type="button" className={SECONDARY} onClick={onMore} disabled={moreStatus === "loading"}>
+            {moreStatus === "error" ? "Retry" : `Show ${Math.min(MATRIX_PAGE_SIZE, total - rows.length)} more`}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

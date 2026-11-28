@@ -1,0 +1,622 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
+import DimensionMatrixView, { type DimensionMatrixViewProps } from '../components/Board/DimensionMatrixView'
+import type { DimensionMatrix } from '../types'
+import {
+  ageText, BOARD_ORDER, cellAgeDays, cellLabel, cycleDimSort, entryText, gridMove, groupHeader, isCellStale,
+  matrixQueryParams, rowHealth, showingText, toggleSeg,
+} from '../utils/dimensionMatrix'
+import { useDimensionMatrix } from '../hooks/useDimensionMatrix'
+import { loadShowMode, saveShowMode } from '../utils/childrenMode'
+
+const getDimensionMatrix = vi.fn()
+vi.mock('../api/boards', () => ({ getDimensionMatrix: (...a: unknown[]) => getDimensionMatrix(...a) }))
+
+const NOW = Date.parse('2026-11-28T12:00:00Z')
+const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString()
+
+const defs = [
+  { id: 11, uid: 'f-sec', name: 'Security review', field_type: 'dropdown', choices: ['In review', 'Passed'], position: 0, is_dimension: true, choice_resolutions: { Passed: 'satisfied' } },
+  { id: 12, uid: 'f-fit', name: 'Technical fit', field_type: 'dropdown', choices: ['Pending', 'Approved'], position: 1, is_dimension: true, choice_resolutions: { Approved: 'satisfied' } },
+  { id: 13, uid: 'f-note', name: 'Notes', field_type: 'text', choices: [], position: 2, is_dimension: false, choice_resolutions: {} },
+]
+const priya = { id: 7, username: 'priya', display_name: 'Priya Raman', avatar_url: null }
+
+function makeBoard(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 1,
+    staleness_threshold_days: 14,
+    columns: [
+      { id: 1, name: 'Build', entry_requirements: [] },
+      { id: 2, name: 'Demo', entry_requirements: [{ uid: 'r1', field_uid: 'f-sec', field_set_uid: null, operator: 'is_done', operand: null, position: 0 }] },
+    ],
+    swimlanes: [{ id: 5, name: 'EMEA', not_applicable_field_ids: [] }, { id: 6, name: 'APAC', not_applicable_field_ids: [12] }],
+    members: [{ id: 1, user: priya, role: 'member' }],
+    custom_field_definitions: defs,
+    cards: [
+      {
+        id: 101, title: 'Fix login', description: 'Login fails on Safari\nmore', swimlane: 5,
+        custom_field_values: [{ field_definition: 11, value: 'In review' }, { field_definition: 12, value: 'Approved' }],
+        dimension_plans: [{ field_id: 11, owner: priya, next_action: 'Book the review', target_date: '2026-11-20', updated_at: daysAgo(5) }],
+      },
+      { id: 102, title: 'Add SSO', description: '', swimlane: 6, custom_field_values: [{ field_definition: 12, value: 'Pending' }], dimension_plans: [] },
+    ],
+    ...overrides,
+  } as unknown as DimensionMatrixViewProps['board']
+}
+
+function page(overrides: Partial<DimensionMatrix> = {}): DimensionMatrix {
+  return {
+    dims: [11, 12],
+    rows: [
+      {
+        id: 101, title: 'Fix login', column: 1, swimlane: 5, assignee: 7, priority: 'high', due_date: null, is_blocked: false,
+        column_entered_at: daysAgo(30), needs_attention: 1, sitting_days: 2, child_count: null,
+        dimensions: {
+          '11': { value: 'In review', resolution: 'open', changed_at: daysAgo(20), owner_id: 7, target_date: '2026-11-20', needs_attention: true, lane_rule: false, blocks_column_id: 2 },
+          '12': { value: 'Approved', resolution: 'done', changed_at: daysAgo(0), owner_id: null, target_date: null, needs_attention: false, lane_rule: false, blocks_column_id: null },
+        },
+      },
+      {
+        id: 102, title: 'Add SSO', column: 2, swimlane: 6, assignee: null, priority: 'low', due_date: null, is_blocked: false,
+        column_entered_at: daysAgo(3), needs_attention: 0, sitting_days: 30, child_count: 4,
+        dimensions: {
+          '11': { value: null, resolution: 'not_set', changed_at: null, owner_id: null, target_date: null, needs_attention: false, lane_rule: false, blocks_column_id: null },
+          '12': { value: 'Pending', resolution: 'not_applicable', changed_at: daysAgo(1), owner_id: null, target_date: null, needs_attention: false, lane_rule: true, blocks_column_id: null },
+        },
+      },
+    ],
+    counts: { '11': { open: 1, done: 0, na: 0, unset: 1 }, '12': { open: 0, done: 1, na: 1, unset: 0 } },
+    groups: [{ key: 1, total: 1, not_ready: 1, next_column_id: 2 }, { key: 2, total: 1, not_ready: 0, next_column_id: null }],
+    total: 60,
+    next_cursor: 'c2',
+    ...overrides,
+  }
+}
+
+const filters = { search: '', assigneeIds: [], labelIds: [], priorities: [] }
+
+function renderMatrix(props: Partial<DimensionMatrixViewProps> = {}) {
+  const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+  render(<DimensionMatrixView board={makeBoard()} isAdmin={false} filters={filters} now={NOW} {...handlers} {...props} />)
+  return handlers
+}
+
+/** The query string of the nth call (default: the last). */
+const qs = (n = getDimensionMatrix.mock.calls.length - 1) => (getDimensionMatrix.mock.calls[n][1] as URLSearchParams).toString()
+
+beforeEach(() => {
+  getDimensionMatrix.mockReset()
+  getDimensionMatrix.mockResolvedValue(page())
+  localStorage.clear()
+})
+
+describe('dimensionMatrix utils (#1924)', () => {
+  it('maps sort, group, segments and shared filters to the query string', () => {
+    const p = matrixQueryParams({
+      dims: [12, 11], sort: { kind: 'dim', fieldId: 11, by: 'age' }, group: 'lane',
+      seg: { 11: ['open', 'not_set'], 12: ['done'] }, search: ' login ', assignees: [7], labels: [3, 4], priorities: ['high'],
+    }, 'abc')
+    expect(p.get('dims')).toBe('12,11')
+    expect(p.get('sort')).toBe('11:age')
+    expect(p.get('group')).toBe('lane')
+    expect(p.getAll('seg')).toEqual(['11:open,not_set', '12:done'])
+    expect(p.get('search')).toBe('login')
+    expect(p.get('assignee')).toBe('7')
+    expect(p.get('label')).toBe('3,4')
+    expect(p.get('priority')).toBe('high')
+    expect(p.get('cursor')).toBe('abc')
+    expect(p.get('page_size')).toBe('50')
+    const plain = matrixQueryParams({ sort: BOARD_ORDER, group: 'none', seg: {} })
+    expect(plain.toString()).toBe('group=none&page_size=50')
+    expect(matrixQueryParams({ sort: { kind: 'attention' }, group: 'none', seg: {} }).get('sort')).toBe('attention')
+    expect(matrixQueryParams({ sort: { kind: 'sitting' }, group: 'none', seg: {} }).get('sort')).toBe('sitting')
+  })
+
+  it('cycles a header sort Oldest in state, State, off, and toggles segments', () => {
+    const a = cycleDimSort(BOARD_ORDER, 11)
+    expect(a).toEqual({ kind: 'dim', fieldId: 11, by: 'age' })
+    const b = cycleDimSort(a, 11)
+    expect(b).toEqual({ kind: 'dim', fieldId: 11, by: 'state' })
+    expect(cycleDimSort(b, 11)).toEqual(BOARD_ORDER)
+    expect(cycleDimSort(b, 12)).toEqual({ kind: 'dim', fieldId: 12, by: 'age' })
+    const s = toggleSeg({}, 11, 'open')
+    expect(s).toEqual({ 11: ['open'] })
+    expect(toggleSeg(s, 11, 'done')).toEqual({ 11: ['open', 'done'] })
+    expect(toggleSeg(s, 11, 'open')).toEqual({})
+  })
+
+  it('derives age, stale, health, entry and group text', () => {
+    const row = page().rows[1]
+    expect(cellAgeDays(row.dimensions['11'], row, NOW)).toBe(3)
+    expect(cellAgeDays({ ...row.dimensions['12'], changed_at: null }, row, NOW)).toBeNull()
+    expect(cellAgeDays({ ...row.dimensions['12'], changed_at: 'nope' }, row, NOW)).toBeNull()
+    expect(ageText(0)).toBe('Today')
+    expect(ageText(4)).toBe('4 d')
+    expect(ageText(null)).toBe('Age unknown')
+    expect(isCellStale(row.dimensions['11'], 14, 14)).toBe(true)
+    expect(isCellStale(row.dimensions['11'], 13, 14)).toBe(false)
+    expect(isCellStale(row.dimensions['12'], 99, 14)).toBe(false)
+    expect(rowHealth({ needs_attention: 2, sitting_days: 1 }, 14)).toEqual({ tone: 'warning', text: '2 need attention' })
+    expect(rowHealth({ needs_attention: 1, sitting_days: 1 }, 14).text).toBe('1 needs attention')
+    expect(rowHealth({ needs_attention: 0, sitting_days: 20 }, 14).text).toBe('Sitting 20 d')
+    expect(rowHealth({ needs_attention: 0, sitting_days: null }, 14).text).toBe('Moving')
+    expect(entryText({ uid: 'f-sec' }, makeBoard().columns)).toBe('Entry to Demo')
+    expect(entryText({ uid: 'f-fit' }, makeBoard().columns)).toBe('No entry requirement')
+    const names = { column: (id: number) => (id === 2 ? 'Demo' : 'Build'), lane: () => 'APAC', field: () => 'Technical fit' }
+    expect(groupHeader({ key: 1, total: 10, not_ready: 4, next_column_id: 2 }, 'column', names)).toEqual({ title: 'Build · 10 cards', note: 'Entry to Demo: 4 of 10 not ready', warning: true })
+    expect(groupHeader({ key: 2, total: 1, not_ready: 0, next_column_id: null }, 'column', names)).toEqual({ title: 'Demo · 1 card', note: null, warning: false })
+    expect(groupHeader({ key: 6, total: 2, not_ready: 0, not_applicable_field_ids: [12] }, 'lane', names).note).toBe('Not applicable here: Technical fit')
+    expect(showingText(1, 1)).toBe('Showing 1 of 1 card')
+  })
+
+  it('names a cell in the spec order and never says "satisfied" or "No owner"', () => {
+    const row = page().rows[0]
+    const label = cellLabel({ dimension: 'Security review', cell: row.dimensions['11'], days: 20, stale: true, owner: null, blocksColumn: 'Demo', card: 'Fix login' })
+    expect(label).toBe('Security review, In review, open, 20 days, stale, Unassigned, blocks entry to Demo, Fix login')
+    const na = cellLabel({ dimension: 'Technical fit', cell: page().rows[1].dimensions['12'], days: 1, stale: false, owner: null, blocksColumn: null, card: 'Add SSO' })
+    expect(na).toBe('Technical fit, Not applicable, lane rule, Add SSO')
+    const done = cellLabel({ dimension: 'Technical fit', cell: row.dimensions['12'], days: 0, stale: false, owner: 'Priya', blocksColumn: null, card: 'Fix login' })
+    expect(done).toBe('Technical fit, Approved, done, today, Fix login')
+    expect(`${label}${na}${done}`).not.toMatch(/satisfied|No owner/)
+  })
+
+  it('moves the roving focus by arrows, Home/End, Ctrl+Home/End and pages', () => {
+    const size = { rows: 30, cols: 4 }
+    expect(gridMove('ArrowRight', false, { row: 0, col: 3 }, size)).toEqual({ row: 0, col: 3 })
+    expect(gridMove('ArrowLeft', false, { row: 0, col: 2 }, size)).toEqual({ row: 0, col: 1 })
+    expect(gridMove('ArrowUp', false, { row: 0, col: 2 }, size)).toEqual({ row: 0, col: 2 })
+    expect(gridMove('Home', false, { row: 5, col: 2 }, size)).toEqual({ row: 5, col: 0 })
+    expect(gridMove('End', true, { row: 5, col: 2 }, size)).toEqual({ row: 29, col: 3 })
+    expect(gridMove('Home', true, { row: 5, col: 2 }, size)).toEqual({ row: 0, col: 0 })
+    expect(gridMove('PageDown', false, { row: 25, col: 1 }, size)).toEqual({ row: 29, col: 1 })
+    expect(gridMove('PageUp', false, { row: 5, col: 1 }, size)).toEqual({ row: 0, col: 1 })
+    expect(gridMove('a', false, { row: 0, col: 0 }, size)).toBeNull()
+  })
+
+  it('remembers the Matrix layout per board', () => {
+    saveShowMode(9, 'matrix')
+    expect(loadShowMode(9)).toBe('matrix')
+    saveShowMode(9, 'cards')
+    expect(loadShowMode(9)).toBe('cards')
+  })
+})
+
+describe('DimensionMatrixView (#1924)', () => {
+  it('renders the table from the endpoint response', async () => {
+    renderMatrix()
+    expect(await screen.findByText('Fix login')).toBeInTheDocument()
+    expect(qs(0)).toBe('group=column&page_size=50')
+    expect(getDimensionMatrix.mock.calls[0][0]).toBe(1)
+    const grid = screen.getByRole('grid', { name: 'Dimension matrix' })
+    expect(grid).toHaveAttribute('aria-readonly', 'true')
+    expect(grid).toHaveAttribute('aria-rowcount', '61')
+    // Only dimension fields become columns; Notes is not one.
+    expect(screen.getByTestId('matrix-header-11')).toHaveTextContent('Security review')
+    expect(screen.getByTestId('matrix-header-11')).toHaveTextContent('Entry to Demo')
+    expect(screen.getByTestId('matrix-header-12')).toHaveTextContent('No entry requirement')
+    expect(screen.queryByText('Notes')).toBeNull()
+    expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Showing 2 of 60 cards')
+    const cell = screen.getByRole('gridcell', { name: /^Security review, In review, open, 20 days, stale, Priya Raman, blocks entry to Demo, Fix login$/ })
+    expect(cell).toHaveTextContent('PR')
+    expect(within(cell).getByTestId('matrix-lock')).toBeInTheDocument()
+    expect(screen.getByText('1 needs attention')).toBeInTheDocument()
+    expect(screen.getByText('Sitting 30 d')).toBeInTheDocument()
+    expect(screen.getByText('4 children')).toBeInTheDocument()
+    // Not set reads its age from column entry; done hides the owner.
+    const unset = screen.getByRole('gridcell', { name: 'Security review, Not set, 3 days, Unassigned, Add SSO' })
+    expect(unset).toHaveTextContent('Unassigned')
+    expect(screen.getByRole('gridcell', { name: 'Technical fit, Approved, done, today, Fix login' })).not.toHaveTextContent('Unassigned')
+    // Column grouping is the default: group header rows carry the not-ready note.
+    const groups = screen.getAllByTestId('matrix-group-row')
+    expect(groups[0]).toHaveTextContent('Build · 1 card')
+    expect(groups[0]).toHaveTextContent('Entry to Demo: 1 of 1 not ready')
+    expect(document.body.textContent).not.toMatch(/satisfied|No owner/)
+  })
+
+  it('renders a lane-rule cell as not applicable with "Lane rule" in place of the age', async () => {
+    renderMatrix()
+    const cell = await screen.findByRole('gridcell', { name: 'Technical fit, Not applicable, lane rule, Add SSO' })
+    expect(cell).toHaveAttribute('data-resolution', 'not_applicable')
+    expect(cell).toHaveTextContent('Not applicable')
+    expect(cell).toHaveTextContent('Lane rule')
+    expect(cell).not.toHaveTextContent('Unassigned')
+  })
+
+  it('maps the header sort and count buttons to sort and seg params', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const header = screen.getByTestId('matrix-header-11')
+    fireEvent.click(within(header).getByRole('button', { name: 'Sort by Security review: off' }))
+    await waitFor(() => expect(qs()).toContain('sort=11%3Aage'))
+    fireEvent.click(within(header).getByRole('button', { name: 'Sort by Security review: Oldest in state' }))
+    await waitFor(() => expect(qs()).toContain('sort=11%3Astate'))
+    const open = within(header).getByRole('button', { name: '1 open' })
+    fireEvent.click(open)
+    await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual(['11:open']))
+    expect(within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '1 open' })).toHaveAttribute('aria-pressed', 'true')
+    // The segment is a chip that removes itself.
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove filter Security review: open' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual([]))
+    // A zero count stays visible but is disabled and out of the Tab order.
+    const zero = within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '0 done' })
+    expect(zero).toHaveAttribute('aria-disabled', 'true')
+    expect(zero).toHaveAttribute('tabindex', '-1')
+    const before = getDimensionMatrix.mock.calls.length
+    fireEvent.click(zero)
+    expect(getDimensionMatrix.mock.calls.length).toBe(before)
+  })
+
+  it('passes the shared filters through', async () => {
+    renderMatrix({ filters: { search: 'sso', assigneeIds: [7, -1], labelIds: [3], priorities: ['low'] } })
+    await screen.findByText('Fix login')
+    expect(qs(0)).toBe('group=column&search=sso&assignee=7%2Cnone&label=3&priority=low&page_size=50')
+  })
+
+  it('sends only Unassigned as assignee=none', async () => {
+    renderMatrix({ filters: { search: '', assigneeIds: [-1], labelIds: [], priorities: [] } })
+    await screen.findByText('Fix login')
+    expect(qs(0)).toBe('group=column&assignee=none&page_size=50')
+  })
+
+  it('pages with next_cursor and moves focus to the first new row', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const more = page({
+      rows: [{ ...page().rows[0], id: 103, title: 'Rotate keys', column: 2 }],
+      next_cursor: null,
+    })
+    getDimensionMatrix.mockResolvedValueOnce(more)
+    fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))
+    expect(await screen.findByText('Rotate keys')).toBeInTheDocument()
+    expect(new URLSearchParams(qs()).get('cursor')).toBe('c2')
+    expect(screen.getByText('Fix login')).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Rotate keys'))
+    expect(screen.queryByRole('button', { name: /more$/ })).toBeNull()
+  })
+
+  it('keeps loaded rows and offers Retry when a page fails', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    getDimensionMatrix.mockRejectedValueOnce(new Error('boom'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show 50 more' }))
+    expect(await screen.findByText(/Couldn.t load more cards/)).toBeInTheDocument()
+    expect(screen.getByText('Fix login')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).get('cursor')).toBe('c2'))
+  })
+
+  it('opens the peek on the clicked dimension and returns focus on Esc', async () => {
+    const h = renderMatrix()
+    const cell = await screen.findByRole('gridcell', { name: /^Security review, In review/ })
+    fireEvent.click(cell)
+    const peek = screen.getByRole('complementary', { name: 'Card peek: Fix login' })
+    expect(peek).toHaveTextContent('EMEA · Build')
+    expect(peek).toHaveTextContent('Login fails on Safari')
+    expect(peek).toHaveTextContent('1 dimension needs attention')
+    expect(peek).toHaveTextContent('1 of 2 done · 1 needs attention')
+    const block = within(peek).getByTestId('peek-dimension-11')
+    expect(block).toHaveTextContent('In this state')
+    expect(block).toHaveTextContent('Priya Raman')
+    expect(block).toHaveTextContent('Book the review')
+    expect(block).toHaveTextContent('Nov 20, passed')
+    expect(within(peek).getByTestId('peek-dimension-12')).not.toHaveTextContent('In this state')
+    // Next moves to the next card, keeping the dimension.
+    fireEvent.click(within(peek).getByRole('button', { name: 'Next card' }))
+    const next = screen.getByRole('complementary', { name: 'Card peek: Add SSO' })
+    expect(within(next).getByTestId('peek-dimension-12')).toHaveTextContent('Not applicable in APAC')
+    fireEvent.click(within(next).getByRole('button', { name: 'Previous card' }))
+    fireEvent.click(within(screen.getByRole('complementary')).getByRole('button', { name: 'Open card' }))
+    expect(h.onOpenCard).toHaveBeenCalledWith(101)
+    fireEvent.keyDown(screen.getByRole('complementary'), { key: 'Escape' })
+    expect(screen.queryByRole('complementary')).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('gridcell', { name: /^Security review, In review/ })))
+  })
+
+  it('moves by keyboard with one Tab stop and opens the peek on Enter', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const grid = screen.getByRole('grid')
+    const focusable = grid.querySelectorAll('[role="gridcell"][tabindex="0"], [role="rowheader"][tabindex="0"]')
+    expect(focusable).toHaveLength(1)
+    const first = focusable[0] as HTMLElement
+    first.focus()
+    fireEvent.keyDown(first, { key: 'ArrowRight' })
+    expect(document.activeElement).toHaveAttribute('data-c', '1')
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(document.activeElement).toHaveAccessibleName('Security review, Not set, 3 days, Unassigned, Add SSO')
+    fireEvent.keyDown(document.activeElement!, { key: 'End' })
+    expect(document.activeElement).toHaveAttribute('data-c', '2')
+    expect(document.activeElement).toHaveAttribute('tabindex', '0')
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
+    expect(screen.getByRole('complementary', { name: 'Card peek: Add SSO' })).toBeInTheDocument()
+  })
+
+  it('loads the next page on Page Down at the last loaded row', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const first = screen.getByRole('grid').querySelector<HTMLElement>('[data-r="1"][data-c="0"]')!
+    fireEvent.click(first)
+    fireEvent.keyDown(screen.getByRole('complementary'), { key: 'Escape' })
+    getDimensionMatrix.mockResolvedValueOnce(page({ rows: [{ ...page().rows[0], id: 104, title: 'Audit logs' }], next_cursor: null }))
+    fireEvent.keyDown(first, { key: 'PageDown' })
+    expect(await screen.findByText('Audit logs')).toBeInTheDocument()
+  })
+
+  it('changes sort and group from the toolbar', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    fireEvent.click(screen.getByRole('button', { name: /^Group/ }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Swimlane' }))
+    await waitFor(() => expect(qs()).toContain('group=lane'))
+    fireEvent.click(screen.getByRole('button', { name: /^Sort(?! by)/ }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Needs attention first' }))
+    await waitFor(() => expect(qs()).toContain('sort=attention'))
+  })
+
+  it('hides a dimension, dropping its segment and sort, and hides the key', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    fireEvent.click(within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: 'Sort by Security review: off' }))
+    fireEvent.click(await within(screen.getByTestId('matrix-header-11')).findByRole('button', { name: '1 open' }))
+    await waitFor(() => expect(qs()).toContain('seg=11'))
+    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12'))
+    expect(qs()).not.toContain('seg=')
+    expect(qs()).not.toContain('sort=')
+    expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden; its filter and sort were removed')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('11,12'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Technical fit left' }))
+    await waitFor(() => expect(new URLSearchParams(qs()).get('dims')).toBe('12,11'))
+    expect(screen.getByTestId('matrix-key')).toHaveTextContent('Not applicable')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide key' }))
+    expect(screen.queryByTestId('matrix-key')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Show key' })).toBeInTheDocument()
+  })
+
+  it('shows the no-dimensions state, with Set up dimensions for admins only', () => {
+    const board = makeBoard({ custom_field_definitions: [defs[2]] })
+    const h = renderMatrix({ board, isAdmin: true })
+    expect(screen.getByText('This board has no dimensions yet')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set up dimensions' }))
+    expect(h.onSetUpDimensions).toHaveBeenCalled()
+    expect(getDimensionMatrix).not.toHaveBeenCalled()
+  })
+
+  it('tells a member to ask a board admin', () => {
+    renderMatrix({ board: makeBoard({ custom_field_definitions: [] }) })
+    expect(screen.getByText('Ask a board admin to add one.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set up dimensions' })).toBeNull()
+  })
+
+  it('shows skeleton rows while loading, with headers drawn from the field list', () => {
+    getDimensionMatrix.mockReturnValue(new Promise(() => {}))
+    renderMatrix()
+    expect(screen.getAllByTestId('matrix-skeleton-row')).toHaveLength(5)
+    expect(screen.getByTestId('matrix-header-11')).toHaveTextContent('Security review')
+    expect(within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '– open' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('shows the no-results state with Clear filters and a one-click remove', async () => {
+    getDimensionMatrix.mockResolvedValue(page({ rows: [], total: 0, groups: [], next_cursor: null }))
+    const h = renderMatrix({ filters: { ...filters, search: 'zzz' } })
+    expect(await screen.findByText('No cards match these filters')).toBeInTheDocument()
+    expect(screen.getByTestId('matrix-header-11')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(h.onClearFilters).toHaveBeenCalled()
+  })
+
+  it('shows the load error with Try again and Back to Cards', async () => {
+    getDimensionMatrix.mockRejectedValueOnce(new Error('down'))
+    const h = renderMatrix()
+    expect(await screen.findByText(/Couldn.t load the matrix/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Cards' }))
+    expect(h.onBackToCards).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Fix login')).toBeInTheDocument()
+    expect(getDimensionMatrix).toHaveBeenCalledTimes(2)
+  })
+
+  it('renders the phone list with a dimension in focus and text marks for the others', async () => {
+    const h = renderMatrix({ phone: true })
+    const list = await screen.findByTestId('matrix-phone')
+    expect(screen.queryByRole('grid')).toBeNull()
+    expect(within(list).getByText('Showing 60 cards · grouped by column · Security review in focus')).toBeInTheDocument()
+    expect(list).toHaveTextContent('1 open · 0 done · 0 n/a · 1 not set')
+    const card = within(list).getByRole('button', { name: /Fix login/ })
+    expect(card).toHaveTextContent('Security review: In review · 20 d')
+    expect(card).toHaveTextContent('stale')
+    expect(card).toHaveTextContent('✓ Technical fit')
+    expect(within(list).getByText('Build')).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'Technical fit' }))
+    expect(within(list).getByRole('button', { name: 'Technical fit' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(list).getByRole('button', { name: /Add SSO/ })).toHaveTextContent('Technical fit: Not applicable · Lane rule')
+    expect(within(list).getByRole('button', { name: /Add SSO/ })).toHaveTextContent('◎ Security review')
+    fireEvent.click(within(list).getByRole('button', { name: /Add SSO/ }))
+    expect(h.onOpenCard).toHaveBeenCalledWith(102)
+    getDimensionMatrix.mockResolvedValueOnce(page({ rows: [{ ...page().rows[0], id: 105, title: 'Phone page two' }], next_cursor: null }))
+    fireEvent.click(within(list).getByRole('button', { name: 'Show 50 more' }))
+    expect(await within(list).findByText('Phone page two')).toBeInTheDocument()
+  })
+
+  it('shows the phone load error with Try again', async () => {
+    getDimensionMatrix.mockRejectedValueOnce(new Error('down'))
+    renderMatrix({ phone: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Fix login')).toBeInTheDocument()
+  })
+
+  it('leaves Enter on a header count button to the button: it toggles its segment and opens no peek (#1924 ux-review)', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const count = within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '1 open' })
+    count.focus()
+    fireEvent.keyDown(count, { key: 'Enter' })
+    fireEvent.keyDown(count, { key: ' ' })
+    fireEvent.keyDown(count, { key: 'ArrowRight' })
+    expect(screen.queryByRole('complementary')).toBeNull()
+    fireEvent.click(count)
+    await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual(['11:open']))
+    expect(screen.queryByRole('complementary')).toBeNull()
+    // The sort button is not swallowed either: its keydown is not default-prevented by the grid.
+    const sort = within(screen.getByTestId('matrix-header-12')).getByRole('button', { name: 'Sort by Technical fit: off' })
+    expect(fireEvent.keyDown(sort, { key: 'Enter' })).toBe(true)
+    fireEvent.click(sort)
+    await waitFor(() => expect(qs()).toContain('sort=12%3Aage'))
+  })
+
+  it('sizes the phone controls to 44px with max-sm:min-h-11', async () => {
+    renderMatrix({ phone: true, board: makeBoard() })
+    await screen.findByText('Fix login')
+    for (const name of ['Hide key', 'Dimensions 2 of 2']) {
+      expect(screen.getByRole('button', { name }).className).toContain('max-sm:min-h-11')
+    }
+  })
+
+  it('sizes Try again and Back to Cards to 44px on a phone', async () => {
+    getDimensionMatrix.mockRejectedValue(new Error('boom'))
+    renderMatrix({ phone: true })
+    expect((await screen.findByRole('button', { name: 'Try again' })).className).toContain('max-sm:min-h-11')
+  })
+
+  it('clears the hidden-dimension notice after about 3 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      renderMatrix()
+      await screen.findByText('Fix login')
+      fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
+      expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
+      await vi.advanceTimersByTimeAsync(3100)
+      expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('Security review hidden')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows "Couldn\'t load this card\'s plan." when the row is not in client state', async () => {
+    renderMatrix({ board: makeBoard({ cards: [] }) })
+    fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
+    const peek = screen.getByRole('complementary', { name: 'Card peek: Fix login' })
+    expect(within(peek).getByTestId('peek-load-failed')).toHaveTextContent("Couldn't load this card's plan.")
+    expect(within(peek).queryByTestId('peek-dimension-11')).toBeNull()
+  })
+
+  it('Dimensions menu: haspopup dialog, Escape returns focus, outside click closes, arrows match names', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const trigger = screen.getByRole('button', { name: 'Dimensions 2 of 2' })
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
+    fireEvent.click(trigger)
+    const left = screen.getByRole('button', { name: 'Move Technical fit left' })
+    expect(left).toHaveTextContent('\u2190')
+    expect(screen.getByRole('button', { name: 'Move Security review right' })).toHaveTextContent('\u2192')
+    fireEvent.keyDown(left, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    fireEvent.click(trigger)
+    expect(screen.getByRole('dialog', { name: 'Dimensions' })).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+  })
+
+  it('keeps the previous counts, disabled, while refetching, and says "Loading cards"', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    let resolve!: (v: DimensionMatrix) => void
+    getDimensionMatrix.mockReturnValueOnce(new Promise<DimensionMatrix>((r) => { resolve = r }))
+    fireEvent.click(within(screen.getByTestId('matrix-header-12')).getByRole('button', { name: 'Sort by Technical fit: off' }))
+    await waitFor(() => expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Loading cards'))
+    const open = within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '1 open' })
+    expect(open).toHaveAttribute('aria-disabled', 'true')
+    resolve(page())
+    await waitFor(() => expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('Loading cards'))
+  })
+
+  it('names the Filter-panel filters it ignores, and reserves the peek width on the scroller', async () => {
+    renderMatrix({ ignoredFilters: ['due date', 'blocked only'] })
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Matrix ignores 2 filters: due date, blocked only')
+    expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('')
+    fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
+    expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('384px')
+  })
+
+  it('draws Not set with a different mark than Open', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const key = screen.getByTestId('matrix-key')
+    expect(key.querySelectorAll('svg circle').length).toBeGreaterThan(0)
+  })
+})
+
+describe('live re-read keeps the grid (#1924)', () => {
+  const settle = async () => { await screen.findAllByTestId('matrix-row') }
+
+  async function bump(refreshKey: number) {
+    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+    return (
+      <DimensionMatrixView board={makeBoard()} isAdmin={false} filters={filters} now={NOW} refreshKey={refreshKey} {...handlers} />
+    )
+  }
+
+  it('a refreshKey bump swaps rows in silently: no skeleton, focus and row count kept, no "Loading cards"', async () => {
+    const { rerender } = render(await bump(0))
+    await settle()
+    const cell = screen.getAllByTestId('matrix-cell')[0]
+    cell.focus()
+    expect(document.activeElement).toBe(cell)
+    const changed = page()
+    changed.rows[0] = { ...changed.rows[0], title: 'Fix login (renamed)' }
+    getDimensionMatrix.mockResolvedValue(changed)
+    rerender(await bump(1))
+    await waitFor(() => expect(getDimensionMatrix).toHaveBeenCalledTimes(2))
+    expect(new URLSearchParams(qs()).get('page_size')).toBe('2')
+    expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+    expect(screen.getAllByTestId('matrix-row')).toHaveLength(2)
+    expect(screen.getByTestId('matrix-showing').textContent).not.toMatch(/Loading cards/)
+    await waitFor(() => expect(screen.getAllByText('Fix login (renamed)').length).toBeGreaterThan(0))
+    expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+    expect(document.activeElement).toBe(cell)
+  })
+
+  it('a failed refresh keeps the readable rows and shows no error', async () => {
+    const { rerender } = render(await bump(0))
+    await settle()
+    getDimensionMatrix.mockRejectedValue(new Error('offline'))
+    rerender(await bump(1))
+    await waitFor(() => expect(getDimensionMatrix).toHaveBeenCalledTimes(2))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.getAllByTestId('matrix-row')).toHaveLength(2)
+    expect(screen.queryByTestId('matrix-error')).toBeNull()
+    expect(screen.queryAllByTestId('matrix-skeleton-row')).toHaveLength(0)
+  })
+})
+
+describe('live re-read past the 200-row window (#1924)', () => {
+  it('keeps every loaded row and the old cursor when 250 rows are loaded and the first 200 are re-read', async () => {
+    getDimensionMatrix.mockReset()
+    const row = (id: number, title = `Card ${id}`) => ({ ...page().rows[0], id, title })
+    const chunk = (from: number, n: number, cursor: string | null) =>
+      page({ rows: Array.from({ length: n }, (_, i) => row(from + i)), next_cursor: cursor, total: 400 })
+    getDimensionMatrix.mockResolvedValueOnce(chunk(1, 50, 'c1'))
+    const query = { sort: BOARD_ORDER, group: 'column' as const, seg: {} }
+    const { result, rerender } = renderHook(({ k }) => useDimensionMatrix(1, query, k), { initialProps: { k: 0 } })
+    await waitFor(() => expect(result.current.rows).toHaveLength(50))
+    for (let p = 1; p < 5; p++) {
+      getDimensionMatrix.mockResolvedValueOnce(chunk(1 + p * 50, 50, `c${p + 1}`))
+      act(() => result.current.loadMore())
+      await waitFor(() => expect(result.current.rows).toHaveLength(50 * (p + 1)))
+    }
+    expect(result.current.data?.next_cursor).toBe('c5')
+    // The live re-read asks for 200 rows; row 1 changed and the cursor it returns is for the 200-row window.
+    const refreshed = page({ rows: Array.from({ length: 200 }, (_, i) => row(1 + i, i === 0 ? 'Renamed' : undefined)), next_cursor: 'c-window', total: 400 })
+    getDimensionMatrix.mockResolvedValueOnce(refreshed)
+    rerender({ k: 1 })
+    await waitFor(() => expect(result.current.rows[0].title).toBe('Renamed'))
+    expect(result.current.rows).toHaveLength(250)
+    expect(result.current.rows[249].id).toBe(250)
+    expect(result.current.data?.next_cursor).toBe('c5')
+  })
+})

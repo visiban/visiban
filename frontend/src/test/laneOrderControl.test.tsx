@@ -91,7 +91,7 @@ describe('LaneOrderControl (#2698)', () => {
     expect(screen.getByText('Pinned')).toBeInTheDocument()
     expect(search()).toContain('lsort_pins=3')
     await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by/ }))
-    const chips = screen.getByRole('group', { name: 'Pinned to the top (1)' })
+    const chips = screen.getAllByRole('group', { name: 'Pinned to the top (1)' })[0]
     await user.click(within(chips).getByRole('button', { name: 'Alpha' }))
     expect(order()).toEqual(['Alpha', 'Charlie', 'Bravo'])
   })
@@ -112,9 +112,9 @@ describe('LaneOrderControl (#2698)', () => {
     const user = userEvent.setup()
     renderAt('/b/1?lsort=f:7', { defs: Array.from({ length: 10 }, (_, i) => field(7 + i, i === 0 ? 'Priority' : `Extra ${i}`)) })
     await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by/ }))
-    fireEvent.keyDown(screen.getByRole('option', { name: /Extra 1/ }), { key: 'Enter' })
+    fireEvent.keyDown(within(screen.getByRole('listbox', { name: 'Sort lanes by' })).getByRole('option', { name: /Extra 1/ }), { key: 'Enter' })
     expect(search()).toContain('lsort=f%3A8')
-    fireEvent.keyDown(screen.getByRole('option', { name: /Priority/ }), { key: ' ' })
+    fireEvent.keyDown(within(screen.getByRole('listbox', { name: 'Sort lanes by' })).getByRole('option', { name: /Priority/ }), { key: ' ' })
     expect(search()).toContain('lsort=f%3A7')
   })
 
@@ -165,7 +165,12 @@ describe('LaneOrderControl (#2698)', () => {
 
   it('says how many lanes the lane filters hide', () => {
     renderAt('/b/1?lsort=name', { hidden: 1 })
-    expect(screen.getByText('Sorting 2 of 3 lanes. 1 are hidden by lane filters.')).toBeInTheDocument()
+    expect(screen.getByText('Sorting 2 of 3 lanes. 1 is hidden by lane filters.')).toBeInTheDocument()
+  })
+
+  it('says "are hidden" when more than one lane is hidden', () => {
+    renderAt('/b/1?lsort=name', { hidden: 2 })
+    expect(screen.getByText('Sorting 1 of 3 lanes. 2 are hidden by lane filters.')).toBeInTheDocument()
   })
 
   it('collapses more than 8 fields into a keyboard-operable searchable picker', async () => {
@@ -173,7 +178,7 @@ describe('LaneOrderControl (#2698)', () => {
     const many = Array.from({ length: 9 }, (_, i) => field(20 + i, `Field ${i + 1}`, 'text', []))
     renderAt('/b/1', { defs: many })
     await user.click(screen.getByRole('button', { name: /^Lanes:/ }))
-    const box = screen.getByRole('combobox', { name: 'Sort lanes by' })
+    const box = screen.getByPlaceholderText('Find a field')
     await user.type(box, 'Field 1')
     expect(screen.getByText('1 of 14 fields match "Field 1". Arrow keys to move, Enter to choose.')).toBeInTheDocument()
     expect(box).toHaveFocus()

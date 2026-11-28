@@ -1314,6 +1314,71 @@ export interface ChildrenView {
   next_cursor: string | null;
 }
 
+/** A dimension cell's resolution: the #2653 Resolution filter's vocabulary. */
+export type DimensionMatrixResolution = "open" | "not_set" | "done" | "not_applicable";
+
+/** One card's cell for one dimension field in `GET /boards/{id}/dimension-matrix/` (#2652). */
+export interface DimensionMatrixCell {
+  /** The card's own choice; kept under a lane exception. `null` when unset. */
+  value: string | null;
+  resolution: DimensionMatrixResolution;
+  changed_at: string | null;
+  owner_id: number | null;
+  target_date: string | null;
+  needs_attention: boolean;
+  /** The card's lane marks this dimension not applicable. */
+  lane_rule: boolean;
+  /** When open or not set: the nearest later column whose entry requirements this cell fails. */
+  blocks_column_id: number | null;
+}
+
+export interface DimensionMatrixRow {
+  id: number;
+  title: string;
+  column: number;
+  swimlane: number;
+  assignee: number | null;
+  priority: Card["priority"];
+  due_date: string | null;
+  is_blocked: boolean;
+  column_entered_at: string | null;
+  needs_attention: number;
+  sitting_days: number | null;
+  /** `null` unless the board's cards can have children. */
+  child_count: number | null;
+  /** Keyed by field id. */
+  dimensions: Record<string, DimensionMatrixCell>;
+}
+
+export interface DimensionMatrixCounts {
+  open: number;
+  done: number;
+  na: number;
+  unset: number;
+}
+
+export interface DimensionMatrixGroup {
+  /** A column id (`group=column`) or a lane id (`group=lane`). */
+  key: number;
+  total: number;
+  not_ready: number;
+  /** `group=column` only. */
+  next_column_id?: number | null;
+  /** `group=lane` only. */
+  not_applicable_field_ids?: number[];
+}
+
+/** `GET /boards/{id}/dimension-matrix/` (#2652, since 1.3). */
+export interface DimensionMatrix {
+  dims: number[];
+  rows: DimensionMatrixRow[];
+  /** Keyed by field id; over the whole filtered set, ignoring that field's own `seg`. */
+  counts: Record<string, DimensionMatrixCounts>;
+  groups: DimensionMatrixGroup[];
+  total: number;
+  next_cursor: string | null;
+}
+
 /** One manual block of a card, from `GET .../cards/{id}/blocks/` (#1149). */
 export interface CardBlock {
   id: number;

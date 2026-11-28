@@ -318,6 +318,30 @@ pin_helm_tags() {
   ' "$1"
 }
 
+# docs_patch_slug <version> — prints vX.Y for a GA patch release (X.Y.Z, Z > 0),
+# nothing otherwise (#2019).
+docs_patch_slug() {
+  if printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]*$'; then printf 'v%s' "${1%.*}"; fi
+}
+
+# pin_docs_snapshot <snapshot-dir> <tag> — the same install pins the docs/ seds
+# above write, applied to an archived docs version's snapshot (#2019). A patch
+# release does not cut a version, but `/` and `/vX.Y/` are built from the
+# vX.Y snapshot, so its installation and Kubernetes pages must name the patch.
+# Prints each file it rewrote, for `git add`.
+pin_docs_snapshot() {
+  local dir="$1/getting-started" f
+  for f in "$dir/installation.md" "$dir/installation.mdx"; do
+    [ -f "$f" ] || continue
+    sed_inplace "s|^APP_VERSION=.*|APP_VERSION=$2|" "$f"; printf '%s\n' "$f"
+  done
+  for f in "$dir/kubernetes.md" "$dir/kubernetes.mdx"; do
+    [ -f "$f" ] || continue
+    sed_inplace "s|backend\.image\.tag=v[^ ]*|backend.image.tag=$2|" "$f"
+    sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=$2|" "$f"; printf '%s\n' "$f"
+  done
+}
+
 # bump_chart_app_version <file> <version> — writes the rewritten file to stdout.
 #
 # Only the top-level `appVersion:` line is rewritten. The chart's own
@@ -1073,6 +1097,24 @@ STUB
   else echo "SELF-TEST FAILED: resolve_mr_merge_sha must fail closed after 5 attempts (rc=$gotrc reads=$(cat "$stub/n"))" >&2; rc=1; fi
   _sha_case "resolve_mr_merge_sha fails closed when the SHA is not in local history" "" '{"merge_commit_sha":"0123456789abcdef0123456789abcdef01234567"}'
 
+  # #2019: a GA patch re-pins the archived snapshot's install pages; nothing else does.
+  [[ "$(docs_patch_slug 1.3.1)" == "v1.3" && -z "$(docs_patch_slug 1.3.0)" && -z "$(docs_patch_slug 1.3.1-rc.1)" ]] \
+    && echo "SELF-TEST OK: docs_patch_slug names the minor only for a GA patch" \
+    || { echo "SELF-TEST FAILED: docs_patch_slug" >&2; rc=1; }
+  snap="$tmp/2019-snap/v1.3"; mkdir -p "$snap/getting-started"
+  printf 'x\nAPP_VERSION=v1.3.0\ny\n' > "$snap/getting-started/installation.md"
+  printf -- '  --set backend.image.tag=v1.3.0 \\\n  --set frontend.image.tag=v1.3.0\nSet `backend.image.tag` too.\n' > "$snap/getting-started/kubernetes.mdx"
+  changed="$(pin_docs_snapshot "$snap" v1.3.1)"
+  if grep -qx 'APP_VERSION=v1.3.1' "$snap/getting-started/installation.md" \
+    && grep -q 'backend.image.tag=v1.3.1 ' "$snap/getting-started/kubernetes.mdx" \
+    && grep -q 'frontend.image.tag=v1.3.1$' "$snap/getting-started/kubernetes.mdx" \
+    && grep -q 'Set `backend.image.tag` too.' "$snap/getting-started/kubernetes.mdx" \
+    && [[ "$(printf '%s\n' "$changed" | wc -l | tr -d ' ')" == 2 ]]; then
+    echo "SELF-TEST OK: pin_docs_snapshot re-pins the snapshot's installation and kubernetes pages"
+  else
+    echo "SELF-TEST FAILED: pin_docs_snapshot (changed: $changed)" >&2; rc=1
+  fi
+
   [[ $rc -eq 0 ]] && echo "release: self-test passed."
   exit $rc
 fi
@@ -1365,7 +1407,40 @@ pin_helm_tags helm/visiban/values.yaml "$TAG" > "$TMP" && mv "$TMP" helm/visiban
 TMP=$(mktemp)
 bump_chart_app_version helm/visiban/Chart.yaml "$VERSION" > "$TMP" && mv "$TMP" helm/visiban/Chart.yaml
 
-echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md"
+# Cut the docs version (#2019). A GA minor (X.Y.0) gets its own archived docs
+# version: docs/ as of this release is converted into
+# docs-site/src/content/docs/vX.Y/, its sidebar recorded, and vX.Y added to
+# docs-site/docs-versions.mjs. After the tag's pipeline publishes, / serves
+# this release and /vX.Y/ keeps it at a stable address. Runs after the docs/
+# rewrites above, so the snapshot carries this release's banner and pins.
+# Pre-releases and patch releases do not cut a version. The cut is atomic
+# (docs-site/scripts/write-version.mjs): a failure leaves no partial version.
+# Recovery: docs/maintainers/docs-site.md ("When a cut fails").
+DOCS_CUT=""
+if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.0$'; then
+  DOCS_SLUG="v${VERSION%.0}"
+  echo "Cutting docs version ${DOCS_SLUG}..."
+  if ! (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/cut-version.mjs "$DOCS_SLUG" "$TAG"); then
+    echo "ERROR: cutting docs version ${DOCS_SLUG} failed. Fix the cause (npm run check:mdx names" >&2
+    echo "       an unparseable page) and rerun; see docs/maintainers/docs-site.md." >&2
+    abort_release_branch
+    exit 1
+  fi
+  DOCS_CUT="docs-site/docs-versions.mjs docs-site/src/content/docs/${DOCS_SLUG} docs-site/src/content/versions/${DOCS_SLUG}.json"
+fi
+# A GA patch (X.Y.Z, Z > 0) cuts nothing, but / and /vX.Y/ are built from the
+# vX.Y snapshot: give its install pages the same pins as docs/ above (#2019).
+DOCS_PATCH_SLUG="$(docs_patch_slug "$VERSION")"
+if [ -n "$DOCS_PATCH_SLUG" ]; then
+  if [ -d "docs-site/src/content/docs/${DOCS_PATCH_SLUG}" ]; then
+    DOCS_CUT="$(pin_docs_snapshot "docs-site/src/content/docs/${DOCS_PATCH_SLUG}" "$TAG" | tr '\n' ' ')"
+    echo "Pinned ${TAG} in the ${DOCS_PATCH_SLUG} docs snapshot: ${DOCS_CUT}"
+  else
+    echo "NOTE: no docs-site/src/content/docs/${DOCS_PATCH_SLUG}/ snapshot; its install pins are not updated." >&2
+  fi
+fi
+
+echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md${DOCS_CUT:+, and docs-site: ${DOCS_CUT}}"
 
 # Verify version consistency across key files
 echo "Verifying version consistency..."
@@ -1498,6 +1573,8 @@ fi
 git add CHANGELOG.md .env.example docker-compose.prod.yml \
         frontend/package.json README.md docs/index.md docs/getting-started/installation.md \
         docs/getting-started/kubernetes.md helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
+# shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
+[ -z "$DOCS_CUT" ] || git add $DOCS_CUT
 git commit -m "chore: release ${TAG}"
 git push -u origin "$RELEASE_BRANCH"
 

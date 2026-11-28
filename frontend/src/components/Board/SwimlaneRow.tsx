@@ -23,7 +23,7 @@ import type { LimitFlags, TrippedLimit } from "../../utils/placementLimits";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
-import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
+import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, laneToggleState, type LaneBandField } from "../../utils/laneBand";
 import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
@@ -213,7 +213,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
   const oneLine = bandFields.length > BAND_DEFAULT_COUNT;
   // Per lane: the toggle shows when the lane has more fields behind it or a team row, or when its Band
   // is one line (a value may be truncated), so opening it wraps the values in full (#2668).
-  const showFieldToggle = moreCount > 0 || teamRows > 0 || oneLine;
+  const showFieldToggle = laneToggleState(moreCount, teamRows, bandFields.length).show;
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -429,7 +429,9 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
             <span
               // #2663: on a one-line band the name stops at 24rem so a long one cannot push the
               // fields and stats to a second line.
-              className={`min-w-0 truncate p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${oneLine ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
+              // #2722: opening the band toggle lifts the cap and wraps, so the full name is readable
+              // without hover.
+              className={`min-w-0 p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${fieldsOpen ? "break-words" : "truncate"} ${oneLine && !fieldsOpen ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
             >
@@ -438,7 +440,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
                 <button
                   type="button"
                   ref={renameTriggerRef}
-                  className="block max-w-full truncate text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className={`block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "break-words" : "truncate"}`}
                   title={`${swimlane.name} (click to rename)`}
                   onClick={(e) => { e.stopPropagation(); startRenaming(); }}
                 >
@@ -449,7 +451,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
               )}
             </span>
           )}
-          {!collapsed && isAdmin && swimlane.contact_email && <span className="text-xs text-fg-secondary truncate min-w-0 max-w-48">{swimlane.contact_email}</span>}
+          {!collapsed && isAdmin && swimlane.contact_email && <span className={`text-xs text-fg-secondary min-w-0 ${fieldsOpen ? "break-all" : "truncate max-w-48"}`} title={swimlane.contact_email} data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
 
           {/* Health status (#2243), after the name. Collapsed: shape only. The stop on
               double-click is required: the band's double-click opens the edit modal for
@@ -573,7 +575,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
               data-testid="swimlane-fields-toggle"
               className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              {fieldsOpen ? "Hide details" : moreCount > 0 ? `Show ${moreCount} more` : "Show details"}
+              {fieldsOpen ? "Hide details" : laneToggleState(moreCount, teamRows, bandFields.length).text}
               <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
             </button>
           )}

@@ -1,0 +1,450 @@
+"""The dimension matrix read endpoint (#2652)."""
+from datetime import timedelta
+
+import jsonschema
+
+from django.db import connection
+from django.http import QueryDict
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from drf_spectacular.generators import SchemaGenerator
+from rest_framework.test import APIClient
+
+from accounts.models import User
+from boards.models import (
+    BoardMembership, Card, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition,
+    CustomFieldSet, CustomFieldValue, Swimlane, SwimlaneTrackException,
+)
+from boards.serializers import DimensionMatrixSerializer
+from boards.services import dimension_matrix
+from boards.tests.conftest import _make_board
+from boards.tests.test_move_schema_contract import _openapi3_nullable_to_jsonschema
+from visiban.exceptions import CodedValidationError
+
+
+class _Base(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(username="admin2652", password="pass")
+        self.client.force_authenticate(self.admin)
+        self.board = _make_board(self.admin, staleness_threshold_days=5)
+        self.todo = Column.objects.create(board=self.board, name="To do", position=0)
+        self.demo = Column.objects.create(board=self.board, name="Demo", position=1)
+        self.done = Column.objects.create(board=self.board, name="Done", position=2)
+        self.lane = Swimlane.objects.create(board=self.board, name="A", position=0)
+        self.lane_b = Swimlane.objects.create(board=self.board, name="B", position=1)
+        self.sec = CustomFieldDefinition.objects.create(
+            board=self.board, name="Security", field_type="dropdown",
+            choices_json=["Pending", "Approved", "Skip"], is_dimension=True,
+            choice_resolutions={"Approved": "satisfied", "Skip": "not_applicable"}, position=0,
+        )
+        self.fit = CustomFieldDefinition.objects.create(
+            board=self.board, name="Fit", field_type="dropdown",
+            choices_json=["No", "Yes"], is_dimension=True, choice_resolutions={"Yes": "satisfied"}, position=1,
+        )
+        self.plain = CustomFieldDefinition.objects.create(
+            board=self.board, name="Notes", field_type="text", position=2,
+        )
+        self.url = f"/api/v1/boards/{self.board.pk}/dimension-matrix/"
+        self._pos = 0
+
+    def card(self, title, *, column=None, lane=None, **values):
+        self._pos += 1
+        card = Card.objects.create(
+            board=self.board, column=column or self.todo, swimlane=lane or self.lane, title=title,
+            created_by=self.admin, position=self._pos,
+        )
+        for field, (value, changed) in values.items():
+            CustomFieldValue.objects.create(
+                card=card, field_definition=getattr(self, field), value=value, value_changed_at=changed,
+            )
+        return card
+
+    def get(self, **params):
+        return self.client.get(self.url, params)
+
+    def ids(self, resp):
+        return [r["id"] for r in resp.data["rows"]]
+
+
+class DimensionMatrixAccessTests(_Base):
+    def test_viewer_can_read(self):
+        viewer = User.objects.create_user(username="viewer2652", password="pass")
+        BoardMembership.objects.create(board=self.board, user=viewer, role=BoardMembership.Role.VIEWER)
+        self.card("A")
+        self.client.force_authenticate(viewer)
+        resp = self.get()
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data["total"], 1)
+
+    def test_non_member_is_404(self):
+        outsider = User.objects.create_user(username="out2652", password="pass")
+        self.client.force_authenticate(outsider)
+        self.assertEqual(self.get().status_code, 404)
+
+    def test_anonymous_is_refused(self):
+        self.client.force_authenticate(None)
+        self.assertIn(self.get().status_code, (401, 403))
+
+    def test_post_is_not_allowed(self):
+        self.assertEqual(self.client.post(self.url, {}).status_code, 405)
+
+
+class DimensionMatrixShapeTests(_Base):
+    def test_cells_resolutions_and_lane_exception(self):
+        changed = timezone.now() - timedelta(days=2)
+        a = self.card("Approved", sec=("Approved", changed))
+        b = self.card("Pending", sec=("Pending", None))
+        c = self.card("Skip", sec=("Skip", None))
+        d = self.card("Unset")
+        e = self.card("Lane NA", lane=self.lane_b, sec=("Pending", None))
+        SwimlaneTrackException.objects.create(swimlane=self.lane_b, field_definition=self.sec)
+        # The lane rule wins over a passed target: a lane-N/A cell never needs attention (#2617).
+        CardDimensionPlan.objects.create(
+            card=e, field_definition=self.sec, target_date=timezone.localdate() - timedelta(days=3),
+        )
+        resp = self.get()
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertTrue(DimensionMatrixSerializer(data=resp.data).is_valid())
+        self.assertEqual(resp.data["dims"], [self.sec.pk, self.fit.pk])
+        cells = {r["id"]: r["dimensions"][str(self.sec.pk)] for r in resp.data["rows"]}
+        self.assertEqual(cells[a.pk]["resolution"], "done")
+        self.assertIsNotNone(cells[a.pk]["changed_at"])
+        self.assertEqual(cells[b.pk]["resolution"], "open")
+        self.assertEqual(cells[c.pk]["resolution"], "not_applicable")
+        self.assertEqual(cells[d.pk]["resolution"], "not_set")
+        self.assertIsNone(cells[d.pk]["value"])
+        # The lane exception wins and keeps the card's own value.
+        self.assertEqual(cells[e.pk]["resolution"], "not_applicable")
+        self.assertTrue(cells[e.pk]["lane_rule"])
+        self.assertEqual(cells[e.pk]["value"], "Pending")
+        self.assertFalse(cells[e.pk]["needs_attention"])
+        self.assertEqual(
+            {r["id"]: r["needs_attention"] for r in resp.data["rows"]}[e.pk], 0,
+        )
+        self.assertEqual(
+            resp.data["counts"][str(self.sec.pk)], {"open": 1, "done": 1, "na": 2, "unset": 1},
+        )
+        self.assertEqual(resp.data["counts"][str(self.fit.pk)]["unset"], 5)
+        row = resp.data["rows"][0]
+        self.assertIsNone(row["child_count"])  # board cards cannot have children
+        self.assertNotIn(str(self.plain.pk), row["dimensions"])
+
+    def test_needs_attention_and_plan_fields(self):
+        owner = User.objects.create_user(username="own2652", password="pass")
+        late = self.card("Late", sec=("Pending", None))
+        done = self.card("Done late", sec=("Approved", None))
+        past = timezone.localdate() - timedelta(days=1)
+        CardDimensionPlan.objects.create(card=late, field_definition=self.sec, owner=owner, target_date=past)
+        CardDimensionPlan.objects.create(card=late, field_definition=self.fit, target_date=past)
+        CardDimensionPlan.objects.create(card=done, field_definition=self.sec, target_date=past)
+        rows = {r["id"]: r for r in self.get().data["rows"]}
+        cell = rows[late.pk]["dimensions"][str(self.sec.pk)]
+        self.assertEqual(cell["owner_id"], owner.pk)
+        self.assertEqual(cell["target_date"], past.isoformat())
+        self.assertTrue(cell["needs_attention"])
+        self.assertEqual(rows[late.pk]["needs_attention"], 2)  # open + not set, both past target
+        self.assertEqual(rows[done.pk]["needs_attention"], 0)
+
+    def test_dims_limits_and_orders_output(self):
+        self.card("A")
+        resp = self.get(dims=f"{self.fit.pk},{self.sec.pk}")
+        self.assertEqual(resp.data["dims"], [self.fit.pk, self.sec.pk])
+        self.assertEqual(list(resp.data["counts"]), [str(self.fit.pk), str(self.sec.pk)])
+
+    def test_entry_requirement_blocks_and_not_ready_groups(self):
+        ColumnEntryRequirement.objects.create(
+            column=self.demo, field_definition=self.fit, operator="satisfied",
+        )
+        ready = self.card("Ready", fit=("Yes", None))
+        blocked = self.card("Blocked", fit=("No", None))
+        self.card("Other lane NA", lane=self.lane_b)
+        SwimlaneTrackException.objects.create(swimlane=self.lane_b, field_definition=self.fit)
+        resp = self.get(group="column")
+        rows = {r["id"]: r for r in resp.data["rows"]}
+        self.assertEqual(rows[blocked.pk]["dimensions"][str(self.fit.pk)]["blocks_column_id"], self.demo.pk)
+        self.assertIsNone(rows[ready.pk]["dimensions"][str(self.fit.pk)]["blocks_column_id"])
+        groups = {g["key"]: g for g in resp.data["groups"]}
+        self.assertEqual(groups[self.todo.pk], {"key": self.todo.pk, "total": 3, "not_ready": 1,
+                                                "next_column_id": self.demo.pk})
+        self.assertEqual(groups[self.done.pk]["next_column_id"], None)
+        lanes = {g["key"]: g for g in self.get(group="lane").data["groups"]}
+        self.assertEqual(lanes[self.lane_b.pk]["not_applicable_field_ids"], [self.fit.pk])
+        self.assertEqual(lanes[self.lane.pk]["total"], 2)
+
+
+    def test_lane_scoped_entry_requirement_only_blocks_its_lanes(self):
+        # A SWIMLANES-scope field set limited to lane A: the requirement it
+        # carries gates lane A cards only; a lane B card is never blocked or
+        # counted as not ready (#1923, #1924).
+        field_set = CustomFieldSet.objects.create(
+            board=self.board, name="Lane A set", scope=CustomFieldSet.Scope.SWIMLANES,
+        )
+        field_set.swimlanes.add(self.lane)
+        self.fit.field_set = field_set
+        self.fit.save()
+        ColumnEntryRequirement.objects.create(column=self.demo, field_definition=self.fit, operator="satisfied")
+        in_lane = self.card("Lane A", fit=("No", None))
+        other = self.card("Lane B", lane=self.lane_b, fit=("No", None))
+        resp = self.get(group="column")
+        rows = {r["id"]: r for r in resp.data["rows"]}
+        key = str(self.fit.pk)
+        self.assertEqual(rows[in_lane.pk]["dimensions"][key]["blocks_column_id"], self.demo.pk)
+        self.assertIsNone(rows[other.pk]["dimensions"][key]["blocks_column_id"])
+        groups = {g["key"]: g for g in resp.data["groups"]}
+        self.assertEqual(groups[self.todo.pk]["total"], 2)
+        self.assertEqual(groups[self.todo.pk]["not_ready"], 1)
+
+
+class DimensionMatrixFilterTests(_Base):
+    def test_seg_filters_rows_and_counts_ignore_own_seg(self):
+        self.card("Open", sec=("Pending", None), fit=("Yes", None))
+        approved = self.card("Done", sec=("Approved", None), fit=("Yes", None))
+        self.card("Done, fit no", sec=("Approved", None), fit=("No", None))
+        resp = self.get(seg=[f"{self.sec.pk}:done", f"{self.fit.pk}:done"])
+        self.assertEqual(self.ids(resp), [approved.pk])
+        self.assertEqual(resp.data["total"], 1)
+        # sec counts ignore the sec seg but keep the fit seg (two cards with fit done).
+        self.assertEqual(resp.data["counts"][str(self.sec.pk)], {"open": 1, "done": 1, "na": 0, "unset": 0})
+        self.assertEqual(resp.data["counts"][str(self.fit.pk)], {"open": 1, "done": 1, "na": 0, "unset": 0})
+
+    def test_seg_accepts_several_resolutions(self):
+        self.card("Open", sec=("Pending", None))
+        self.card("Unset")
+        self.card("Done", sec=("Approved", None))
+        self.assertEqual(self.get(seg=f"{self.sec.pk}:open,not_set").data["total"], 2)
+
+    def test_unassigned_and_stale(self):
+        owner = User.objects.create_user(username="own2652b", password="pass")
+        old = timezone.now() - timedelta(days=10)
+        owned = self.card("Owned", sec=("Pending", old))
+        CardDimensionPlan.objects.create(card=owned, field_definition=self.sec, owner=owner)
+        free_old = self.card("Free old", sec=("Pending", old))
+        self.card("Free new", sec=("Pending", timezone.now()))
+        self.card("Done old", sec=("Approved", old))
+        self.assertEqual(
+            sorted(self.ids(self.get(unassigned=self.sec.pk))),
+            sorted([free_old.pk, Card.objects.get(title="Free new").pk]),
+        )
+        self.assertEqual(sorted(self.ids(self.get(stale=self.sec.pk))), sorted([owned.pk, free_old.pk]))
+        self.assertEqual(self.ids(self.get(stale=self.sec.pk, unassigned=self.sec.pk)), [free_old.pk])
+
+    def test_board_filters(self):
+        a = self.card("Alpha", column=self.demo)
+        self.card("Beta", lane=self.lane_b)
+        self.assertEqual(self.ids(self.get(column=self.demo.pk)), [a.pk])
+        self.assertEqual(self.get(lane=self.lane_b.pk).data["total"], 1)
+        self.assertEqual(self.ids(self.get(search="alp")), [a.pk])
+        self.assertEqual(self.get(assignee="none").data["total"], 2)
+        self.assertEqual(self.get(priority="urgent").data["total"], 0)
+
+
+class DimensionMatrixSortAndPagingTests(_Base):
+    def test_sort_age_oldest_first_and_stable_across_pages(self):
+        now = timezone.now()
+        cards = [self.card(f"C{i}", sec=("Pending", now - timedelta(days=i % 3))) for i in range(7)]
+        full = self.ids(self.get(sort=f"{self.sec.pk}:age"))
+        expected = sorted(cards, key=lambda c: (-(cards.index(c) % 3), c.position))
+        self.assertEqual(full, [c.pk for c in expected])
+        walked, cursor = [], None
+        for _ in range(10):
+            params = {"sort": f"{self.sec.pk}:age", "page_size": 2}
+            if cursor:
+                params["cursor"] = cursor
+            resp = self.get(**params)
+            walked += self.ids(resp)
+            self.assertEqual(resp.data["total"], 7)
+            cursor = resp.data["next_cursor"]
+            if cursor is None:
+                break
+        self.assertEqual(walked, full)
+
+    def test_sort_state_attention_sitting(self):
+        now = timezone.now()
+        done = self.card("Done", sec=("Approved", now - timedelta(days=1)))
+        unset = self.card("Unset")
+        open_ = self.card("Open", sec=("Pending", now - timedelta(days=9)))
+        self.assertEqual(self.ids(self.get(sort=f"{self.sec.pk}:state")), [unset.pk, open_.pk, done.pk])
+        CardDimensionPlan.objects.create(
+            card=unset, field_definition=self.sec, target_date=timezone.localdate() - timedelta(days=1),
+        )
+        self.assertEqual(self.ids(self.get(sort="attention"))[0], unset.pk)
+        resp = self.get(sort="sitting")
+        # Longest since the last change first; a card with no evidence of age last.
+        self.assertEqual(self.ids(resp), [open_.pk, done.pk, unset.pk])
+        self.assertEqual(resp.data["rows"][0]["sitting_days"], 9)
+        self.assertIsNone(resp.data["rows"][2]["sitting_days"])
+
+    def test_group_orders_by_group_first(self):
+        b = self.card("B", lane=self.lane_b)
+        a = self.card("A", column=self.demo)
+        self.assertEqual(self.ids(self.get(group="lane")), [a.pk, b.pk])
+        self.assertEqual(self.ids(self.get(group="column")), [b.pk, a.pk])
+
+
+class DimensionMatrixValidationTests(_Base):
+    def assert_400(self, **params):
+        resp = self.get(**params)
+        self.assertEqual(resp.status_code, 400, (params, resp.data))
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_unknown_field_ids_are_400_not_ignored(self):
+        for unknown in (999999, self.plain.pk):  # no such field; a field that is not a dimension
+            self.assert_400(dims=unknown)
+            self.assert_400(sort=f"{unknown}:age")
+            self.assert_400(seg=f"{unknown}:open")
+            self.assert_400(unassigned=unknown)
+            self.assert_400(stale=unknown)
+
+    def test_other_board_dimension_is_400(self):
+        other = _make_board(self.admin, name="Other")
+        dim = CustomFieldDefinition.objects.create(
+            board=other, name="X", field_type="dropdown", choices_json=["a"], is_dimension=True,
+        )
+        self.assert_400(sort=f"{dim.pk}:state")
+
+    def test_malformed_params_are_400(self):
+        for params in (
+            {"seg": ""}, {"seg": f"{self.sec.pk}"}, {"seg": f"{self.sec.pk}:maybe"},
+            {"seg": [f"{self.sec.pk}:open", f"{self.sec.pk}:done"]},
+            {"sort": "nonsense"}, {"sort": f"{self.sec.pk}:size"}, {"group": "label"},
+            {"dims": ""}, {"column": ""}, {"column": "x"}, {"assignee": "me"}, {"priority": "huge"},
+            {"page_size": "0"}, {"page_size": "201"}, {"page_size": "-1"},
+            {"cursor": "!!"}, {"cursor": "WzFd"},  # [1]: wrong length
+            {"search": "a\x00"},
+        ):
+            self.assert_400(**params)
+
+
+class DimensionMatrixInputBoundTests(_Base):
+    """#1075 absent/short-input guards, named individually, plus the #2652 caps."""
+
+    def test_empty_column_param_is_400(self):
+        resp = self.get(column="")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_cursor_of_wrong_length_is_400(self):
+        resp = self.get(cursor="WzFd")  # [1]; a default-sort key is longer
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_cursor_from_another_sort_with_the_same_length_is_accepted_and_only_positions(self):
+        # Current behavior, documented: a cursor is not bound to the sort that
+        # issued it. A same-length cursor from `sort=state` is accepted under
+        # `sort=attention` (both keys have one middle element); it only
+        # positions the caller inside rows they may already read.
+        for i in range(4):
+            self.card(f"C{i}", sec=("Pending", timezone.now()))
+        issued = self.get(sort=f"{self.sec.pk}:state", page_size=1).data["next_cursor"]
+        resp = self.get(sort="attention", cursor=issued)
+        self.assertEqual(resp.status_code, 200)
+
+    def test_search_over_200_chars_is_400(self):
+        ok = self.get(search="a" * 200)
+        self.assertEqual(ok.status_code, 200)
+        resp = self.get(search="a" * 201)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data["code"], "invalid_query_param")
+
+    def test_throttled_429_past_the_rate(self):
+        from unittest.mock import patch
+
+        from django.core.cache import cache
+
+        from boards.views.boards import DimensionMatrixThrottle
+
+        cache.clear()  # throttle history is keyed by user pk, which TestCase reuses
+        with patch.object(DimensionMatrixThrottle, "get_rate", return_value="2/min"):
+            self.assertEqual(self.get().status_code, 200)
+            self.assertEqual(self.get().status_code, 200)
+            self.assertEqual(self.get().status_code, 429)
+
+    def test_values_are_loaded_only_for_the_filtered_cards(self):
+        hit = self.card("hit", sec=("Pending", timezone.now()))
+        self.card("miss", sec=("Approved", timezone.now()))
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.get(search="hit")
+        self.assertEqual(self.ids(resp), [hit.pk])
+        value_sql = [q["sql"] for q in ctx.captured_queries if "custom_field_values" in q["sql"].lower()]
+        self.assertTrue(value_sql)
+        # Only the filtered card's pk is in the IN clause: the other card's values are never read.
+        self.assertTrue(all(f'"card_id" IN ({hit.pk})' in q for q in value_sql), value_sql)
+
+
+class DimensionMatrixAbsentInputGuardTests(TestCase):
+    """#1075: the field-id guards resolve against the board's dimension set.
+    With that set absent (a board with no dimension fields), every field id is
+    refused, never treated as "no filter"."""
+
+    def test_no_dimensions_refuses_every_field_id(self):
+        for query in ("sort=1:age", "seg=1:open", "dims=1", "unassigned=1", "stale=1"):
+            with self.assertRaises(CodedValidationError):
+                dimension_matrix.parse_params(QueryDict(query), dims=[])
+
+    def test_no_dimensions_and_no_field_params_is_an_empty_matrix_request(self):
+        parsed = dimension_matrix.parse_params(QueryDict(""), dims=[])
+        self.assertEqual(parsed["dims"], [])
+        self.assertEqual(parsed["seg"], {})
+
+
+class DimensionMatrixQueryCountTests(_Base):
+    def _count(self, **params):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.get(**params)
+        self.assertEqual(resp.status_code, 200)
+        return len(ctx.captured_queries)
+
+    def test_query_count_is_flat_in_cards_and_page_size(self):
+        ColumnEntryRequirement.objects.create(column=self.demo, field_definition=self.fit, operator="satisfied")
+        SwimlaneTrackException.objects.create(swimlane=self.lane_b, field_definition=self.sec)
+        params = {"group": "column", "sort": f"{self.sec.pk}:age"}
+        self.card("seed", sec=("Pending", timezone.now()))
+        small = self._count(page_size=1, **params)
+        # Board + role (1), dimension fields, columns, lanes, lane exceptions,
+        # entry requirements, cards, dimension values, plans: 9, whatever the
+        # page size or the number of cards (#1886 query-count guard).
+        self.assertEqual(small, 9)
+        for i in range(30):
+            card = self.card(f"N{i}", lane=self.lane_b if i % 2 else self.lane, sec=("Pending", timezone.now()),
+                             fit=("No", None))
+            CardDimensionPlan.objects.create(card=card, field_definition=self.sec, target_date=timezone.localdate())
+        self.assertEqual(self._count(page_size=200, **params), small)
+        self.assertEqual(self._count(page_size=1, **params), small)
+
+    def test_parent_board_adds_one_child_count_query(self):
+        self.board.cards_can_have_children = True
+        self.board.save(update_fields=["cards_can_have_children"])
+        self.card("P")
+        self.assertEqual(self._count(), 10)
+        self.assertEqual(self.get().data["rows"][0]["child_count"], 0)
+
+
+class DimensionMatrixSchemaTests(_Base):
+    """A live response matches the published OpenAPI schema (the #1924 contract)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.schema = SchemaGenerator().get_schema(request=None, public=True)
+
+    def _validate(self, status_code, body):
+        op = self.schema["paths"]["/api/v1/boards/{id}/dimension-matrix/"]["get"]
+        fragment = op["responses"][str(status_code)]["content"]["application/json"]["schema"]
+        jsonschema.validate(
+            instance=body,
+            schema=_openapi3_nullable_to_jsonschema({**fragment, "components": self.schema["components"]}),
+        )
+
+    def test_live_responses_match_the_published_schema(self):
+        owner = User.objects.create_user(username="own2652s", password="pass")
+        card = self.card("A", sec=("Pending", timezone.now()))
+        self.card("B", lane=self.lane_b)
+        CardDimensionPlan.objects.create(
+            card=card, field_definition=self.sec, owner=owner, target_date=timezone.localdate(),
+        )
+        ColumnEntryRequirement.objects.create(column=self.demo, field_definition=self.sec, operator="satisfied")
+        for group in ("none", "column", "lane"):
+            self._validate(200, self.get(group=group, page_size=1).json())
+        self._validate(400, self.get(sort="nope").json())
