@@ -249,7 +249,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               </p>
               <UnavailableChildBoards id={unavailableId} boards={unavailable} />
               {unavailableCap && (
-                <p className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap">{unavailableCap}</p>
+                <p className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap-empty">{unavailableCap}</p>
               )}
             </div>
           ) : options.boards.length === 0 ? (
@@ -276,7 +276,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
                 <p id={capId} className="text-xs text-fg-muted" data-testid="child-board-options-cap">{capLine}</p>
               )}
               {unavailableCap && (
-                <p id={unavailableCapId} className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap">{unavailableCap}</p>
+                <p id={unavailableCapId} className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap-populated">{unavailableCap}</p>
               )}
             </div>
           )}

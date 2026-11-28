@@ -477,6 +477,33 @@ describe('Link existing (#2209)', () => {
     expect(within(dialog).queryByText('Blank')).toBeNull()
   })
 
+  it('says the board list may be incomplete when the server cut it, tied to the select (#2724)', async () => {
+    const boards = Array.from({ length: 100 }, (_, i) => ({ id: 100 + i, name: `Board ${String(i).padStart(3, '0')}`, can_set_default: false }))
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false, boards, boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    const cap = within(dialog).getByTestId('link-existing-boards-cap')
+    expect(cap).toHaveTextContent('Showing 100 of 150 boards, by name. Boards you can link from may be missing.')
+    expect(within(dialog).getByRole('combobox', { name: /Board/ })).toHaveAttribute('aria-describedby', cap.id)
+  })
+
+  it('shows no cap line when the default or the fixed board is the only choice (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: { id: 7, name: 'Delivery' }, can_set_default: false, boards: [], boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).queryByTestId('link-existing-boards-cap')).toBeNull()
+  })
+
   it('picker: no matching cards, a failed search, and a refused link', async () => {
     vi.mocked(getChildCandidates).mockResolvedValueOnce([])
     const onClose = vi.fn()
