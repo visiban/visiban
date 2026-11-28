@@ -740,7 +740,7 @@ With the filter bar hidden, a board where nothing matches says how many filters 
 
 When filters are active and no cards match, every lane shrinks to a **No matching cards** band and a line below the lanes names the cause, so it is clear the board has cards but none satisfy the current criteria. See [Board states](#board-states).
 
-The filter row is a search landmark named **Board filters** (it was "Card filters" before 1.3, when it gained lane filters). Next to the chips, a status line reads, for example, "2 lanes hidden · 5 cards hidden"; screen readers announce it as it changes.
+The filter row is a search landmark named **Board filters** (it was "Card filters" before 1.3, when it gained lane filters). Next to the chips, a status line shows "2 lanes hidden" when lane rules hide lanes; screen readers also hear "5 cards hidden" as it changes, while the visible card count ("5 of 61 cards") sits beside the Filters button.
 
 #### Lane filters
 

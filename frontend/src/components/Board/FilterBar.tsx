@@ -410,10 +410,10 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
     if (card.assignee && !assigneeUsers.has(card.assignee.id)) assigneeUsers.set(card.assignee.id, card.assignee);
   }
 
-  const statusText = [
-    hiddenLaneCount > 0 ? `${hiddenLaneCount} lane${hiddenLaneCount !== 1 ? "s" : ""} hidden` : "",
-    hiddenCount > 0 ? `${hiddenCount} card${hiddenCount !== 1 ? "s" : ""} hidden` : "",
-  ].filter(Boolean).join(" · ");
+  // #2696 — the Filters button owns the visible card count ("N of M cards"), so "N cards hidden" is
+  // spoken only (sr-only); "N lanes hidden" stays visible because no other surface shows it.
+  const laneStatusText = hiddenLaneCount > 0 ? `${hiddenLaneCount} lane${hiddenLaneCount !== 1 ? "s" : ""} hidden` : "";
+  const cardStatusText = hiddenCount > 0 ? `${hiddenCount} card${hiddenCount !== 1 ? "s" : ""} hidden` : "";
 
   // #2696 — every chip (built-in, then lane) as one list, so the bar can show a prefix of it on one line and
   // collapse the rest into "+N more". A lane chip carries its "and" / "or" join in its own item.
@@ -734,7 +734,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
       {/* Row 2: active filter chips (only when at least one chip exists). The
           status beside them is always mounted so its text is announced (#2205). */}
-      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || statusText ? "mt-1.5" : ""}`} data-testid="filter-chip-row">
+      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5" : ""}`} data-testid="filter-chip-row">
         {chipItems.length > 0 && (
           <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0">
             {chipItems.slice(0, shownCount).map((item) => (
@@ -755,7 +755,10 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           </div>
         )}
         <span role="status" aria-live="polite" aria-atomic="true" className="ml-auto text-xs text-fg-tertiary shrink-0 whitespace-nowrap">
-          {statusText}
+          {laneStatusText}
+          {cardStatusText && (
+            <span className="sr-only" data-testid="bar-cards-hidden">{laneStatusText ? " · " : ""}{cardStatusText}</span>
+          )}
         </span>
       </div>
     </div>

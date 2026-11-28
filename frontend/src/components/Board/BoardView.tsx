@@ -2843,15 +2843,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
   }, [showFilters]);
   const showAllCards = useCallback(() => {
-    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them.
+    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them,
+    // so the toast counts without them.
+    const clearedCount = countActiveFilters({ ...effectiveFilters, laneFilter: undefined });
     changeWithUndo(
       filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER,
-      `${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} cleared`,
+      `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
     );
     setShowChip("all");
     // The button unmounts; land on the All cards chip rather than <body>.
     setTimeout(() => document.querySelector<HTMLElement>('[data-show-chip="all"]')?.focus(), 0);
-  }, [changeWithUndo, activeFilterCount, setShowChip, filters.laneFilter]);
+  }, [changeWithUndo, effectiveFilters, setShowChip, filters.laneFilter]);
 
   /**
    * #1147 — the active overlay's per-cell values for the whole grid, built once per

@@ -37,6 +37,10 @@ export function useFilterUndo({ filters, setFilters, activeFilterId, setActiveFi
     latest.current = { filters, activeFilterId, setFilters, setActiveFilterId, notify, dismiss };
   });
 
+  // The serialized filter value this hook last wrote. `filters` may be re-derived (from the URL) into a new
+  // object, so compare by content, not identity.
+  const lastWritten = useRef<string | null>(null);
+
   const endRun = useCallback(() => {
     if (!run.current) return;
     run.current = null;
@@ -47,6 +51,7 @@ export function useFilterUndo({ filters, setFilters, activeFilterId, setActiveFi
     const before = run.current;
     if (!before) return;
     run.current = null;
+    lastWritten.current = JSON.stringify(before.filters);
     latest.current.setFilters(before.filters);
     latest.current.setActiveFilterId(before.activeFilterId);
     // The owner replaces the undo toast with the outcome (same key), so one toast shows at a time.
@@ -57,6 +62,7 @@ export function useFilterUndo({ filters, setFilters, activeFilterId, setActiveFi
     const cur = latest.current;
     if (!run.current) run.current = { filters: cur.filters, activeFilterId: cur.activeFilterId };
     cur.setActiveFilterId(null);
+    lastWritten.current = JSON.stringify(next);
     cur.setFilters(next);
     cur.notify({
       key: FILTERS_UNDO_KEY,
@@ -66,6 +72,14 @@ export function useFilterUndo({ filters, setFilters, activeFilterId, setActiveFi
       announce: opts.announce,
     });
   }, [undo]);
+
+  // Any filter write this hook did not make (a saved-filter load, the All pill, the my-cards shortcut, Clear
+  // lane filters, show child cards, ...) ends the run, so Undo can never overwrite it. Central on purpose:
+  // call sites cannot forget it.
+  useEffect(() => {
+    if (!run.current) return;
+    if (JSON.stringify(filters) !== lastWritten.current) endRun();
+  }, [filters, endRun]);
 
   return { changeWithUndo, endRun };
 }

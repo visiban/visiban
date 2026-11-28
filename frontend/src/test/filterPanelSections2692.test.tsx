@@ -178,6 +178,32 @@ describe('Filter panel sections (#2692)', () => {
   })
 })
 
+describe('Filter panel Active row removal focus (#2692)', () => {
+  const three: FilterState = { ...EMPTY_FILTER, priorities: ['high'], blockedOnly: true, assigneeIds: [2] }
+  const rows = () => [...screen.getByTestId('filter-panel-active').querySelectorAll<HTMLElement>('[data-fp-active-row]')]
+
+  it('deleting the last Active row moves focus to the previous row', async () => {
+    const u = userEvent.setup()
+    render(<Harness b={board(8)} initial={three} />)
+    await openPanel(u)
+    const before = rows()
+    expect(before).toHaveLength(3)
+    before[2].focus()
+    await u.keyboard('{Delete}')
+    expect(before[1]).toHaveFocus()
+  })
+
+  it('deleting a middle Active row moves focus to the next row', async () => {
+    const u = userEvent.setup()
+    render(<Harness b={board(8)} initial={three} />)
+    await openPanel(u)
+    const before = rows()
+    before[1].focus()
+    await u.keyboard('{Delete}')
+    expect(before[2]).toHaveFocus()
+  })
+})
+
 describe('Filter panel Recent (#2692)', () => {
   it('remembers the last values applied, shows one-click rows, and hides one that is already active', async () => {
     const u = userEvent.setup()

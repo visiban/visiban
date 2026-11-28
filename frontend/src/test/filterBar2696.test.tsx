@@ -162,6 +162,11 @@ describe('chip edited in place (#2696)', () => {
     render(<FilterBar board={board(3)} filters={labelFilter(2)} onChange={vi.fn()} hiddenCount={4} onEditChip={vi.fn()} />)
     const status = screen.getAllByRole('status').find((n) => /hidden/.test(n.textContent ?? ''))!
     expect(status).toHaveTextContent('4 cards hidden')
+    // The card count is spoken only; the visible bar text never repeats it (#2696).
+    const spoken = status.querySelector('.sr-only')
+    expect(spoken).toHaveTextContent('4 cards hidden')
+    const visible = [...status.childNodes].filter((n) => n !== spoken).map((n) => n.textContent).join('')
+    expect(visible).not.toMatch(/cards? hidden/)
     expect(status.textContent).not.toMatch(/ of \d+ cards/)
   })
 

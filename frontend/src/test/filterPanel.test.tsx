@@ -474,7 +474,7 @@ describe('FilterPanel (#2301)', () => {
   })
 })
 
-describe('FilterPanel Filtered by row (#2315)', () => {
+describe('FilterPanel Active rows (#2315, #2692)', () => {
   const active: FilterState = { ...EMPTY_FILTER, labelIds: [100], priorities: ['high'], blockedOnly: true }
 
   it('shows no row when nothing is filtered', async () => {

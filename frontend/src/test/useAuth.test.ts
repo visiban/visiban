@@ -158,6 +158,8 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     localStorage.setItem('user:prefs:recent-boards:1', JSON.stringify([{ id: 5, name: 'Secret' }]))
     localStorage.setItem('user:prefs:recent-boards', JSON.stringify([{ id: 6, name: 'Legacy' }]))
     localStorage.setItem('user:prefs:theme', 'dark')
+    // #2692: the Filter panel's Recent values name people and labels, so they go with the session.
+    localStorage.setItem('board:7:user:9:recent', JSON.stringify([{ kind: 'assignee', value: '2' }]))
   })
 
   it('logout clears recent-boards but leaves harmless prefs', async () => {
@@ -168,6 +170,7 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     await act(async () => { await result.current.logout() })
     expect(localStorage.getItem('user:prefs:recent-boards:1')).toBeNull()
     expect(localStorage.getItem('user:prefs:recent-boards')).toBeNull()
+    expect(localStorage.getItem('board:7:user:9:recent')).toBeNull()
     expect(localStorage.getItem('user:prefs:theme')).toBe('dark')
   })
 
@@ -178,6 +181,7 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     act(() => { window.dispatchEvent(new Event('auth:sessionExpired')) })
     expect(localStorage.getItem('user:prefs:recent-boards:1')).toBeNull()
     expect(localStorage.getItem('user:prefs:recent-boards')).toBeNull()
+    expect(localStorage.getItem('board:7:user:9:recent')).toBeNull()
     expect(localStorage.getItem('user:prefs:theme')).toBe('dark')
     expect(result.current.user).toBeNull()
   })

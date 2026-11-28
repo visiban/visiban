@@ -245,11 +245,19 @@ let capturedFilterBarProps: { userDateFormat?: string; scope?: 'board' | 'all'; 
 vi.mock('../components/Board/FilterBar', () => ({
   default: (props: { userDateFormat?: string; scope?: 'board' | 'all'; onScopeChange?: (s: 'board' | 'all') => void; filters?: { labelIds: number[]; assigneeIds: number[]; customFields?: Record<number, unknown>; visibleCustomFieldFilterIds?: number[] } }) => {
     capturedFilterBarProps = props
-    return <div data-testid="filter-bar" data-scope={props.scope}>FilterBar</div>
+    // One stand-in chip when a label filter is on, so BoardView's "focus the first chip" lookup has a target (#2696).
+    return (
+      <div data-testid="filter-bar" data-scope={props.scope}>
+        FilterBar
+        {(props.filters?.labelIds.length ?? 0) > 0 && (
+          <div role="group" aria-label="Active filters"><span role="button" tabIndex={0} data-testid="mock-first-chip">chip</span></div>
+        )}
+      </div>
+    )
   },
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
   // Real enough for #2459: labels and assignees count, so the trigger's "N active" label tracks the filters.
-  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[] }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0),
+  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[]; laneFilter?: unknown }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0) + (f.laneFilter ? 1 : 0),
   // Real enough for the #1928 tests: only a non-empty text query counts as active.
   isCustomFieldFilterActive: (v: { kind: string; query?: string }) => v.kind === 'text' && !!v.query,
 }))
@@ -1478,12 +1486,77 @@ describe('BoardView', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show filter bar' }))
       expect(screen.queryByText('1 filter on')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Hide filter bar' })).toBeInTheDocument()
+      // Show filter bar lands focus on the bar's first chip, not <body>.
+      await waitFor(() => expect(screen.getByTestId('mock-first-chip')).toHaveFocus())
       fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }))
       expect(screen.queryByText('No cards match the active filters')).not.toBeInTheDocument()
       expect(await screen.findByText('1 filter cleared')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
       expect(await screen.findByText('Filters restored')).toBeInTheDocument()
       expect(screen.getByText('No cards match the active filters')).toBeInTheDocument()
+    })
+
+    // #2696 — a filter write the undo hook did not make ends the run, wherever it comes from.
+    describe('undo run ends on any other filter write', () => {
+      // FilterBar is mocked here, so removing a chip is the bar's own call: onChangeUndoable (#2696).
+      const removeFirstChip = async () => {
+        const props = capturedFilterBarProps as unknown as {
+          filters: { labelIds: number[] }
+          onChangeUndoable: (next: unknown, message: string) => void
+        }
+        act(() => { props.onChangeUndoable({ ...props.filters, labelIds: [] }, '1 filter cleared') })
+        expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument()
+      }
+      const setupRun = () => {
+        mockSearchParams = new URLSearchParams('f_labels=100')
+        mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+        mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+        mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+        render(<ToastProvider><BoardView {...defaultProps()} currentUser={{ id: 7 } as never} /></ToastProvider>)
+        fireEvent.keyDown(document, { key: 'f' })
+      }
+      afterEach(() => { mockSavedFilters = [] })
+
+      it('loading a saved filter tab removes the Undo toast, and nothing can restore the old filter', async () => {
+        setupRun()
+        await removeFirstChip()
+        fireEvent.click(screen.getByRole('button', { name: 'High only' }))
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+        expect(screen.queryByText('Filters restored')).not.toBeInTheDocument()
+      })
+
+      it('the All pill removes the Undo toast', async () => {
+        setupRun()
+        // A second filter must survive the removal, so the All pill really writes something new.
+        act(() => { (capturedFilterBarProps as unknown as { onChange: (f: unknown) => void }).onChange({ ...capturedFilterBarProps.filters, assigneeIds: [1] }) })
+        await removeFirstChip()
+        fireEvent.click(screen.getByRole('button', { name: 'All' }))
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+      })
+
+      it('the my-cards shortcut removes the Undo toast', async () => {
+        setupRun()
+        await removeFirstChip()
+        act(() => { window.dispatchEvent(new CustomEvent('visiban:filter-my-cards')) })
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+        expect(screen.queryByText('Filters restored')).not.toBeInTheDocument()
+      })
+
+      it('a filter change calls setSearchParams with replace: true, so Back never undoes a filter', async () => {
+        setupRun()
+        mockSetSearchParams.mockClear()
+        await removeFirstChip()
+        expect(mockSetSearchParams).toHaveBeenCalled()
+        expect(mockSetSearchParams.mock.calls.every(([, opts]) => (opts as { replace?: boolean } | undefined)?.replace === true)).toBe(true)
+      })
+    })
+
+    it('Show all cards counts only card filters: one label plus a lane rule reads "1 filter cleared"', async () => {
+      mockSearchParams = new URLSearchParams('f_labels=100&f_hide_unmatched=1')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      render(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
+      fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }))
+      expect(await screen.findByText('1 filter cleared')).toBeInTheDocument()
     })
 
     it('F and the button stay in sync: F hides, then the button reappears on the next F', async () => {

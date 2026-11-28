@@ -1,5 +1,5 @@
 // Active-filter chip derivation shared by FilterBar's chip row and the Filter
-// panel's "Filtered by" row (#2315), so both dismiss exactly the same way.
+// panel's "Active" rows (#2315, #2692), so both dismiss exactly the same way.
 import type { BoardFull, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
