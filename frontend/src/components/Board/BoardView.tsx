@@ -1136,6 +1136,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "swimlane_custom_field.deleted") {
       const { swimlane_custom_field_uid } = d as { swimlane_custom_field_uid: string };
       onSwimlaneFieldDefinitionsApplied((prev) => prev.filter((f) => f.uid !== swimlane_custom_field_uid));
+    } else if (event.event === "swimlane_custom_field.bulk_updated") {
+      // #2712: every row one write changed (today, materializing the board's tiers), in one
+      // update. Applied row by row, the board would pass through mixed states where a
+      // still-unset Band field takes a Details slot and can push the last field to Hidden
+      // for one frame. A replace by id, so the per-row frames that follow, and a replay
+      // over a `/full/` snapshot (#2130), restate what is already there.
+      const rows = new Map(
+        (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields.map((f) => [f.id, f]),
+      );
+      onSwimlaneFieldDefinitionsApplied((prev) => prev.map((f) => rows.get(f.id) ?? f));
     } else if (event.event === "swimlane_custom_field.reordered") {
       onSwimlaneFieldDefinitionsApplied(
         (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields
