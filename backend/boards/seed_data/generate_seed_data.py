@@ -510,6 +510,72 @@ def _archive_some(cards: list[dict], done_cols: set[str], slug: str) -> None:
         })
 
 
+# ── Analytics history (#2759) ─────────────────────────────────────────────────
+def _history_cards(data: dict, slug: str, history) -> list[dict]:
+    """Finished, archived cards that give the sample Analytics-grade history (#2759).
+
+    ``history`` is ``analytics_history.py``: it plans when each card moved,
+    finished, was blocked and was archived; this writes the plans in the
+    shape the board exporter writes, with the same history pieces every other
+    card carries (creation note, assignee activity, block activities), so the
+    #1889 reconciliation holds. Archived, so the board's face and the
+    manifest's ``card_count`` are unchanged. Private per-card generators, so
+    no other sample value moves.
+    """
+    cols = data["columns"]
+    done_idx = next(
+        (i for i, c in enumerate(cols) if c["is_done"] and not _LOST_RX.search(c["name"])),
+        next(i for i, c in enumerate(cols) if c["is_done"]),
+    )
+    path = [c["name"] for i, c in enumerate(cols[: done_idx + 1]) if not c["is_done"] or i == done_idx]
+    lanes = [s["name"] for s in data["swimlanes"]]
+    cards = []
+    for p in history.plan(slug, len(path), len(lanes)):
+        lane = lanes[p.lane]
+        title = f"{lane} -- finished item {p.seq:02d}"
+        rng = _card_rng(slug, "history:" + title)
+        mover = rng.choice(DEMO_USERS)
+
+        def at(days):
+            return _iso(ANCHOR - timedelta(days=days))
+
+        movs = [{
+            "from_column": path[i - 1] if i else None, "to_column": path[i],
+            "from_swimlane": lane if i else None, "to_swimlane": lane,
+            "moved_at": at(days), "moved_by": mover,
+        } for i, days in p.arrivals]
+        _annotate_movements(movs, path, rng)
+        card = _c(title, path[-1], lane, "medium", None, 1, [], [])
+        card["assignee"] = mover
+        card["movements"] = movs
+        card["created_by"] = mover
+        card["created_at"] = movs[0]["moved_at"]
+        card["activities"] = _gen_activities(card, movs, rng, [])
+        card["custom_field_values"] = {}
+        card["external_ref"] = None
+        if p.block:
+            b = p.block
+            card["blocks"] = [{
+                "blocked_at": at(b.start), "blocked_by": mover, "reason": b.reason,
+                "unblocked_at": at(b.end), "unblocked_by": mover, "resolution": b.resolution,
+                "column": path[p.arrivals[b.step][0]],
+            }]
+            card["activities"] = sorted(card["activities"] + [
+                {"event_type": "blocked", "from_value": "", "to_value": b.reason,
+                 "actor": mover, "created_at": at(b.start)},
+                {"event_type": "unblocked", "from_value": b.reason, "to_value": b.resolution,
+                 "actor": mover, "created_at": at(b.end)},
+            ], key=lambda a: a["created_at"])
+        card["archived_at"] = at(p.archived)
+        movs.append({
+            "from_column": path[-1], "to_column": path[-1], "from_swimlane": lane, "to_swimlane": lane,
+            "moved_at": at(p.archived), "moved_by": mover,
+            "notes": "Archived after the weekly board cleanup.", "movement_type": "archived",
+        })
+        cards.append(card)
+    return cards
+
+
 # ── Manual blocks (#1149, #2061) ──────────────────────────────────────────────
 # Boards that carry block history, and how many cards get a closed block (an
 # activity pair plus an ended `blocks[]` entry) and an open one (blocked now).
@@ -2391,6 +2457,7 @@ def main(json_dir: str | None = None, csv_dir: str | None = None):
     features = _load_module("sample_features.py", "sample_features").FEATURES
     features = {**features, overlay.SALES_OVERLAY["slug"]: overlay.FEATURES}
     gallery = {g["slug"]: g for g in _load_module("sample_gallery.py", "sample_gallery").GALLERY}
+    history = _load_module("analytics_history.py", "analytics_history")
     if set(gallery) != {t["slug"] for t in ALL_TEMPLATES}:
         raise SystemExit("sample_gallery.GALLERY and ALL_TEMPLATES list different slugs")
 
@@ -2420,11 +2487,16 @@ def main(json_dir: str | None = None, csv_dir: str | None = None):
         # no shift_dates_from. Same value as the manifest's date_anchor.
         data = {"schema_version": data["schema_version"], "date_anchor": ANCHOR.date().isoformat(), **data}
 
+        # Analytics history (#2759) goes in the JSON only: the CSV is the
+        # board's face, and a CSV import has no archive or history to put it in.
+        csv_data = {**data, "cards": list(data["cards"])}
+        data["cards"] = data["cards"] + _history_cards(data, slug, history)
+
         json_bytes = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
         with open(os.path.join(json_dir, f"{slug}.json"), "wb") as f:
             f.write(json_bytes)
 
-        _write_csv(os.path.join(csv_dir, f"{slug}.csv"), data)
+        _write_csv(os.path.join(csv_dir, f"{slug}.csv"), csv_data)
         manifest.append(_manifest_entry(gallery[slug], data, json_bytes))
 
         print(f"  ✓  {slug}.json + .csv  ({len(data['cards'])} cards)")
