@@ -15,7 +15,7 @@ Board admins define typed fields in **Board Settings → Card fields** (or **Swi
 
 **By the numbers:** up to **30 card fields**, with up to **2 of them pinned** to the card face (a [track](#dimension-fields-13) shows as a chip instead and cannot be newly pinned). Swimlane fields have smaller caps; see [Swimlane (row) custom fields](#swimlane-row-custom-fields).
 
-**Yes, but:** `is_required` isn't enforced ([#1433](https://gitlab.com/visiban/visiban/-/issues/1433)) and only number filters have operators such as a range; date and choice filters match exact values ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)). See [Limitations in this release](#limitations-in-this-release).
+**Yes, but:** `is_required` isn't enforced ([#1433](https://gitlab.com/visiban/visiban/-/issues/1433)) and only number filters have operators such as a range, and dimension fields filter by resolution, owner and staleness (1.3); date and other choice filters match exact values ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)). See [Limitations in this release](#limitations-in-this-release).
 
 ## Field types
 
@@ -237,6 +237,7 @@ The filter bar shows one control per **pinned** custom field by default, matchin
 | Checkbox | Multi-select of Yes / No; a card that was never checked counts as **No** |
 | URL | Substring match on the full address |
 | Multi-select | Multi-select list of choices; matches a card holding **any** of the checked choices |
+| Dimension (a dropdown marked as a dimension) | **Resolution**, **Unassigned** and **Stale** (1.3+, in the Filter panel), with the exact choices under **Pick exact states**: see [Dimension filters](#dimension-filters) |
 
 ### Number filter operators
 
@@ -255,11 +256,26 @@ In the [Filter panel](board.md#filter-panel), a number field's row has an **is**
 - Saved filters keep the operator. A Visiban release before 1.3 ignores a range, **is empty** or **has a value** filter (it shows no filter on that field), and it keeps the operator when it re-saves the preset, unless you edit that field's filter there, which replaces the operator filter with a plain **equals** one.
 
 !!! note
-    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)).
+    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring. Dimension fields are the exception for choice: they also filter by [resolution, owner and staleness](#dimension-filters) ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)).
 
 - A multi-select filter matches whole values only: checking `web` matches a card holding `web`, never one holding only `webhooks`.
 - Within one field the checked choices are **or**-ed; different fields, and every other filter, are **and**-ed.
 - The extra controls you added via **+ Custom fields**, and their values, persist per board in your browser with the rest of the filter bar state.
+
+### Dimension filters
+
+*Added in 1.3* (#2653). In the [Filter panel](board.md#filter-panel), a [dimension field](#dimension-fields-13)'s row filters by where the dimension stands, not only by its exact value:
+
+- **Resolution**: **Open**, **Not set**, **Done** and **Not applicable**. A value's resolution comes from the field's choice mapping; a value whose choice has no resolution counts as **Open**, and an empty value is **Not set**. A swimlane that marks the dimension not applicable makes every card in it **Not applicable**, whatever the card holds. Adding a choice is safe. A card still holding a renamed or removed choice counts as **Open**, because renaming a done or not-applicable choice drops its resolution mapping.
+- **Unassigned**: the dimension is open or not set, and its [plan](#dimension-plans-owner-next-action-target-date) has no owner.
+- **Stale**: the dimension is open or not set, and it has not changed for the board's [staleness threshold](notifications.md#staleness-threshold) or more. A dimension with a value ages from [when its value last changed](#dimension-fields-13); a cleared one, or a value whose change time is unknown, ages from when the card entered its column. A card with neither time never counts as stale.
+- **Pick exact states**: the field's choices, collapsed by default, and open when the filter already has one picked.
+
+How they combine within one field: the checked resolutions and exact states are **or**-ed ("Open" or "Approved"); **Unassigned** and **Stale** then narrow that set, so **Open** with **Unassigned** shows open dimensions with no owner. Different fields, and every other filter, are **and**-ed as usual.
+
+Each part has its own chip, for example `Security review: open, not set`, `Budget: unassigned` and `Legal: stale`, and removing one keeps the others. While one of these filters is set, the filter bar's own control for the field shows it read-only; change it in the Filter panel.
+
+Saved filters keep the dimension filters. A Visiban release before 1.3 ignores them: it shows only the exact states on that field, or no filter if none are picked.
 
 ---
 

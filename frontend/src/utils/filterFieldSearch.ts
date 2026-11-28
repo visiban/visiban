@@ -241,7 +241,8 @@ export function applyValueHit(filters: FilterState, hit: ValueHit): FilterState 
       next = { kind: "multi_choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
     } else if (hit.fieldType === "dropdown" || hit.fieldType === "checkbox") {
       const values = prev?.kind === "choice" ? prev.values : [];
-      next = { kind: "choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
+      // #2653 — keep a dimension field's Resolution / Unassigned / Stale keys.
+      next = { ...(prev?.kind === "choice" ? prev : {}), kind: "choice", values: values.includes(hit.raw) ? values : [...values, hit.raw] };
     } else if (hit.fieldType === "number") {
       next = { kind: "number", equals: hit.raw };
     } else if (hit.fieldType === "date") {

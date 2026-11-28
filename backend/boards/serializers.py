@@ -6768,6 +6768,11 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     # "between" with one bound left empty.
     _CF_NUMBER_OPS = {"eq", "between", "empty", "not_empty"}
     _CF_KINDS_VALUES = {"choice", "multi_choice"}
+    # #2653 — dimension filter keys a "choice" entry may carry, additive-only and
+    # mirrored in frontend/src/utils/dimensionFilter.ts (pinned by
+    # filter_state_keys.json). "not_set" is its own resolution here, unlike the
+    # track-state filter, which counts an unset dimension as open.
+    _CF_DIMENSION_RESOLUTIONS = {"open", "not_set", "done", "not_applicable"}
     _STATE_V1_DUE_DATE = {"overdue", "today", "this_week", "none"}
     # laneFilter bounds, mirrored in frontend/src/utils/laneFilter.ts. The op
     # enum is additive-only: a new operator is added here and in the client.
@@ -6967,11 +6972,45 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                     )
                 for v in vals:
                     self._reject_nul(v, f"state_json.customFields {kind} values")
+                self._validate_dimension_keys(kind, entry)
             else:
                 raise err(
                     "state_json.customFields kind must be one of "
                     "['choice', 'date', 'multi_choice', 'number', 'text']."
                 )
+
+    def _validate_dimension_keys(self, kind, entry):
+        """#2653 — optional ``resolutions``/``unassigned``/``stale`` on a choice
+        entry (a dimension field's Resolution, Unassigned and Stale filters).
+
+        Additive: an entry saved before 1.3 is ``{kind, values}`` and still
+        passes. Unknown keys on a choice or multi-select entry are ignored, as
+        they were before 1.3 (saved filters are a 1.0 public contract, and the
+        SPA can re-save a stored entry that carries an extra key). Only a
+        malformed value of the three new keys is a 400, and only on ``choice``
+        entries; a ``multi_choice`` entry's dimension keys are ignored. The keys
+        are not checked against the field: this validator has no board context,
+        and the client applies them to dimension fields only.
+        """
+        err = serializers.ValidationError
+        if kind != "choice":
+            return
+        if "resolutions" in entry:
+            res = entry["resolutions"]
+            # isinstance before the set lookup: a list or dict item is a 400, not a 500.
+            if (
+                not isinstance(res, list)
+                or len(res) > len(self._CF_DIMENSION_RESOLUTIONS)
+                or not all(isinstance(r, str) and r in self._CF_DIMENSION_RESOLUTIONS for r in res)
+                or len(set(res)) != len(res)
+            ):
+                raise err(
+                    "state_json.customFields choice resolutions must be a list of distinct values from "
+                    f"{sorted(self._CF_DIMENSION_RESOLUTIONS)}."
+                )
+        for flag in ("unassigned", "stale"):
+            if flag in entry and not isinstance(entry[flag], bool):
+                raise err(f"state_json.customFields choice {flag} must be true or false.")
 
     def _validate_number_operator(self, entry):
         """#2357 — optional ``op``/``min``/``max`` on a number entry, on top of the

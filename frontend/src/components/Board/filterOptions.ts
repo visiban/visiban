@@ -6,9 +6,11 @@ import { PRIORITY_COLORS } from "../../constants/colors";
 import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
 import type { TrackState } from "../../utils/stages";
 import { isNumberFilterActive } from "../../utils/numberFilter";
+import { isDimensionFilterActive } from "../../utils/dimensionFilter";
 
 export function isCustomFieldFilterActive(v: CustomFieldFilterValue): boolean {
   if (v.kind === "number") return isNumberFilterActive(v); // #2357 — op-aware
+  if (v.kind === "choice" && isDimensionFilterActive(v)) return true; // #2653
   return v.kind === "choice" || v.kind === "multi_choice"
     ? v.values.length > 0
     : v.kind === "text" ? v.query !== "" : v.equals !== "";
