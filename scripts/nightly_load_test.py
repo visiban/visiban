@@ -399,6 +399,9 @@ def _overview_urls(base_url, board_id):
 
 # The documented busy refusal of the analytics concurrency limit: 503 with this code.
 ANALYTICS_BUSY_CODE = "analytics_busy"
+# The documented refusal of the analytics request bound (#2644): 503 with this code, no Retry-After.
+# An admitted request ran past ANALYTICS_MAX_SECONDS and the server stopped it and freed its slot.
+ANALYTICS_TIMEOUT_CODE = "analytics_timeout"
 
 
 class AnalyticsBusyRefusal(RuntimeError):
@@ -1103,6 +1106,10 @@ def _self_test():
     for label, exc, want in (
         ("422 analytics_too_large", _http_exc(422, TOO_LARGE_CODE), STATUS_REFUSED),
         ("503 analytics_busy on a single request", _http_exc(503, ANALYTICS_BUSY_CODE), STATUS_ERROR),
+        ("503 analytics_timeout (the request bound, #2644)", _http_exc(503, ANALYTICS_TIMEOUT_CODE), STATUS_REFUSED),
+        ("503 with no code", _http_exc(503, None), STATUS_ERROR),
+        ("503 with another code", _http_exc(503, "other"), STATUS_ERROR),
+        ("422 analytics_timeout (wrong status)", _http_exc(422, ANALYTICS_TIMEOUT_CODE), STATUS_ERROR),
         ("422 with another code", _http_exc(422, "other"), STATUS_ERROR),
         ("500", _http_exc(500, None), STATUS_ERROR),
         ("ReadTimeout", requests.exceptions.ReadTimeout("x"), STATUS_TIMEOUT),
@@ -1114,6 +1121,8 @@ def _self_test():
             failures.append(f"exit run: _failure({label}) is {_failure(exc)[0]!r}, expected {want!r}")
     if "movement cap" not in _failure(_http_exc(422, TOO_LARGE_CODE))[1]:
         failures.append("exit run: a 422 analytics_too_large does not say it is the movement cap")
+    if "ANALYTICS_MAX_SECONDS" not in _failure(_http_exc(503, ANALYTICS_TIMEOUT_CODE))[1]:
+        failures.append("exit run: a 503 analytics_timeout does not say it is the request bound")
     # The timeout detail names the limit that applied (#2595): read vs connect, and a per-call value.
     _rt = _failure(requests.exceptions.ReadTimeout("x"))[1]
     _ct = _failure(requests.exceptions.ConnectTimeout("x"))[1]
@@ -1650,7 +1659,8 @@ _EXIT_IDLE_PROBE_PATH = "metrics/wip-age/"
 # What each exit-run record's ``status`` says (#2595), so a refusal is never read as an error or a
 # timeout, nor any of them as a measurement. Only ``measured`` can pass a bar.
 #   measured: the figure was measured (it may still be over its bar).
-#   refused:  a documented refusal, 422 analytics_too_large: the board is over the movement cap
+#   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap), or
+#             503 analytics_timeout (the request ran past the server's ANALYTICS_MAX_SECONDS bound, #2644)
 #             (ANALYTICS_MAX_MOVEMENTS). Recorded with value null and still FAILS the bar: the bar is
 #             about this board, and the server did not answer for it.
 #   timeout:  no response within EXIT_READ_TIMEOUT_SECONDS.
@@ -1810,6 +1820,10 @@ def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
             return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. The board is "
                                     "over the movement cap (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
                                     "fails because the server did not answer for this board")
+        if resp.status_code == 503 and code == ANALYTICS_TIMEOUT_CODE:
+            return STATUS_REFUSED, (f"503 {ANALYTICS_TIMEOUT_CODE} from {resp.url}: refused, not measured. The server "
+                                    "stopped the request at its bound (ANALYTICS_MAX_SECONDS), a documented limit "
+                                    "that frees the slot; the bar fails because the server did not answer for this board")
         if resp.status_code == 503 and code == ANALYTICS_BUSY_CODE:
             return STATUS_ERROR, (f"503 {ANALYTICS_BUSY_CODE} from {resp.url} although the analytics slot was "
                                   "free just before: the measurement did not run alone; not measured")
