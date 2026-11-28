@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -229,6 +230,8 @@ describe('EntryResolveDialog (#2571)', () => {
     })
     await user.click(screen.getByRole('button', { name: 'Save and move' }))
     expect(await screen.findByText('Still needed:')).toBeInTheDocument()
+    // A live region, so the swap is announced while focus stays on the button.
+    expect(screen.getByRole('status')).toHaveTextContent('Still needed:')
     expect(screen.queryByText('Must be more than 50,000')).not.toBeInTheDocument()
     expect(screen.getByText('Owner')).toBeInTheDocument()
   })
@@ -260,6 +263,52 @@ describe('EntryResolveDialog (#2571)', () => {
   it('a requirement with no editor tells the user to fill it on the card', () => {
     setup({ unmet: [meddicReq], definitions: [amount] })
     expect(screen.getByText('Fill this in on the card.')).toBeInTheDocument()
+  })
+
+  // ux-review (#2656): the toast that opened the dialog is gone when it closes,
+  // so focus goes to the card, never <body>.
+  const Host = ({ moveTo, ...over }: { moveTo?: string } & Partial<Parameters<typeof EntryResolveDialog>[0]>) => {
+    const [open, setOpen] = useState(true)
+    const [column, setColumn] = useState('src')
+    const card = <div tabIndex={-1} data-card-id={1}>Deal</div>
+    return (
+      <>
+        <div data-testid="col-src">{column === 'src' && card}</div>
+        <div data-testid="col-dst">{column === 'dst' && card}</div>
+        {open && (
+          <EntryResolveDialog
+            open card={makeCard()} columnName="Proposal" unmet={[amountReq]} definitions={[amount, owner]} mode="move"
+            save={vi.fn().mockResolvedValue(undefined)}
+            retry={async () => { if (moveTo) setColumn(moveTo); return { ok: true } }}
+            onClose={() => setOpen(false)}
+            {...over}
+          />
+        )}
+      </>
+    )
+  }
+
+  it('a successful move returns focus to the moved card', async () => {
+    const user = userEvent.setup()
+    render(<Host moveTo="dst" />)
+    await user.click(screen.getByRole('button', { name: 'Save and move' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const moved = screen.getByTestId('col-dst').querySelector('[data-card-id="1"]')
+    await waitFor(() => expect(document.activeElement).toBe(moved))
+  })
+
+  it('Cancel returns focus to the card, never <body>', async () => {
+    const user = userEvent.setup()
+    render(<Host />)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Deal')))
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('sets phoneBack so the primary action stays reachable on a phone', () => {
+    setup()
+    expect(screen.getByRole('button', { name: /back to board/i })).toBeInTheDocument()
   })
 
   it('Cancel closes without saving', async () => {

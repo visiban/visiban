@@ -86,6 +86,11 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
   };
 
   const submitLabel = mode === "warn" ? "Save" : "Save and move";
+  // Every close returns focus to the card (ux-review, #2656): the toast action
+  // that opened the dialog is gone by now, so the opener restore cannot apply.
+  // Looked up at close, after the same commit, so a successful move finds the
+  // card's node in its new column; Cancel finds it where it was.
+  const cardNode = () => document.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`);
   return (
     <ModalWrapper
       open={open}
@@ -93,9 +98,16 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
       dismissable={!busy}
       title={mode === "warn" ? `Finish these for ${columnName}` : `Finish these to enter ${columnName}`}
       maxWidth="max-w-md"
+      restoreFocusTo={cardNode}
+      // A phone sheet with text inputs: the back button and the scrolling body
+      // keep "Save and move" reachable above the on-screen keyboard.
+      phoneBack
     >
       <div data-testid="entry-resolve-dialog" className="flex flex-col gap-3">
-        {stillNeeded && <p className="text-sm font-medium text-warning-on-tint">Still needed:</p>}
+        {/* Always mounted, so a refused retry that swaps the editors announces it. */}
+        <p role="status" aria-atomic="true" className={stillNeeded ? "text-sm font-medium text-warning-on-tint" : "sr-only"}>
+          {stillNeeded ? "Still needed:" : ""}
+        </p>
         <ul className="flex flex-col gap-3">
           {editors.map(({ item, fields }) => (
             <li key={item.requirement_uid} className="flex flex-col gap-1">

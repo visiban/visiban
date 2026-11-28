@@ -33,6 +33,8 @@ interface Props {
   customFieldDefinitions?: CustomFieldDefinition[];
   /** #2656: field sets, for the lane scope of the column's entry requirements. */
   customFieldSets?: CustomFieldSet[];
+  /** Cards in this column that do not meet its entry requirements (#2656), counted once by BoardView. Omitted: the header counts `cards` itself. */
+  entryUnmet?: number;
   column: Column;
   cards: Card[];
   boardId: number;
@@ -62,7 +64,7 @@ interface Props {
   addCardLanes?: { id: number; name: string; color: string; collapsed: boolean }[];
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -108,10 +110,13 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
     [customFieldDefinitions, customFieldSets],
   );
   const entryLine = useMemo(() => entryHeaderLine(column, swimlanes ?? [], entryCtx), [column, swimlanes, entryCtx]);
-  const entryUnmet = useMemo(
-    () => (entryLine ? columnEntryUnmetCount(column, cards, swimlanes ?? [], entryCtx) : 0),
-    [entryLine, column, cards, swimlanes, entryCtx],
+  // BoardView passes the count it derived once from its per-card map; the
+  // fallback evaluates the column's cards for a caller that does not.
+  const computedEntryUnmet = useMemo(
+    () => (entryLine && entryUnmetProp === undefined ? columnEntryUnmetCount(column, cards, swimlanes ?? [], entryCtx) : 0),
+    [entryLine, entryUnmetProp, column, cards, swimlanes, entryCtx],
   );
+  const entryUnmet = entryLine ? (entryUnmetProp ?? computedEntryUnmet) : 0;
   const entryStateLabel = entryLine
     ? `, entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}`
     : "";
@@ -280,7 +285,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           <span aria-hidden="true" className="text-xs leading-none text-warning-on-tint">⚠</span>
         )}
         {entryLine && (
-          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className="text-xs leading-none">🔒</span>
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
         )}
         <span
           className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center"
@@ -473,8 +478,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         )}
 
         {/* Count line. No limit: "2 cards". Limit: "2 / 4", and "8 / 6 over" in warning text
-            when over. The word "over" (and the hard-limit glyph) keep it from being color-only. */}
-        <div className={`${hasLimit ? "mt-1.5" : "mt-1"} pl-[18px] text-xs tabular-nums text-fg-secondary`}>
+            when over. The word "over" (and the hard-limit glyph) keep it from being color-only.
+            It wraps rather than truncates in a narrow column, so "N unmet" is never cut (#2656). */}
+        <div className={`${hasLimit ? "mt-1.5" : "mt-1"} pl-[18px] flex flex-wrap items-baseline gap-x-2 text-xs tabular-nums text-fg-secondary`}>
           {overWip ? (
             <span
               data-testid="column-count"
@@ -495,12 +501,12 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             <span data-testid="column-count" title="Cards in column">{cardCountLabel}</span>
           )}
           {overWeight && (
-            <span className="ml-2 font-semibold text-warning-on-tint" title="Over weight budget">
+            <span className="font-semibold text-warning-on-tint" title="Over weight budget">
               Weight {totalWeight}/{column.weight_limit}
             </span>
           )}
           {entryUnmet > 0 && (
-            <span data-testid="column-entry-unmet" className="ml-2 font-semibold text-warning-on-tint" title="Cards that don't meet this column's entry requirements">
+            <span data-testid="column-entry-unmet" className="whitespace-nowrap font-semibold text-warning-on-tint" title="Cards that don't meet this column's entry requirements">
               {entryUnmet} unmet
             </span>
           )}

@@ -412,6 +412,9 @@ const ARCHIVE_TOAST_KEY = "archive";
 const CARD_NOT_FOUND_TOAST_KEY = "card-not-found";
 const CARD_ACTION_TOAST_KEY = "card-action";
 
+/** The per-card and per-column entry counts on a board with no requirements (#2656). */
+const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
+
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
@@ -2696,8 +2699,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // the card face line, from the board payload with no request. Empty (and
   // nothing computed) on a board with no column mode set.
   const entryUnmetByCard = useMemo(() => {
+    // perf-check: one shared empty map, so a board with no requirements hands
+    // the cells and filters the same reference on every card change.
+    if (!boardHasEntryRequirements(board.columns)) return NO_ENTRY_UNMET;
     const m = new Map<number, number>();
-    if (!boardHasEntryRequirements(board.columns)) return m;
     const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
     for (const c of board.cards) {
       if (c.archived_at) continue;
@@ -2706,6 +2711,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
     return m;
   }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
+  // The header's "N unmet" per column, counted once from the per-card map
+  // (perf-check): the header's own fallback re-evaluates every card of its
+  // column whenever its `cards` array changes, which is every board render.
+  const entryUnmetByColumn = useMemo(() => {
+    if (entryUnmetByCard.size === 0) return NO_ENTRY_UNMET;
+    const m = new Map<number, number>();
+    for (const c of board.cards) {
+      if (entryUnmetByCard.has(c.id)) m.set(c.column, (m.get(c.column) ?? 0) + 1);
+    }
+    return m;
+  }, [entryUnmetByCard, board.cards]);
 
   const panelFilteredCardIds: Set<number> | null = useMemo(() => {
     const filters = effectiveFilters;
@@ -4128,6 +4144,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               {board.columns.map((col, idx) => (
                 <React.Fragment key={col.id}>
                   <ColumnHeader
+                    entryUnmet={entryUnmetByColumn.get(col.id) ?? 0}
                     showSubColumns={showSubColumns}
                     column={col}
                     cards={board.cards.filter((c) => c.column === col.id)}

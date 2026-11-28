@@ -782,7 +782,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
     <span
       data-testid="card-entry-unmet"
       data-overridden={card.entry_override_at ? "true" : undefined}
-      className={`min-w-0 truncate text-xs font-semibold text-warning-on-tint${status || planned ? " ml-2" : ""}`}
+      className={`min-w-0 truncate text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
       title={entryFaceText(entryUnmet, !!card.entry_override_at, false)}
     >
       {density === "dense" ? (

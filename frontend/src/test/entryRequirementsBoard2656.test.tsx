@@ -45,13 +45,34 @@ const lanes = [
 
 describe('card face line', () => {
   it('shows "N requirements unmet" after the status, in warning-on-tint, and in the name', () => {
-    render(<CardItem card={makeCard()} entryUnmet={2} />)
+    // A freshly moved card: no aging tint, so the untinted warning tone.
+    const now = new Date().toISOString()
+    render(<CardItem card={makeCard({ last_moved_at: now, column_entered_at: now } as Partial<Card>)} entryUnmet={2} />)
     const line = screen.getByTestId('card-entry-unmet')
     expect(line).toHaveTextContent('2 requirements unmet')
     expect(line.className).toContain('text-warning-on-tint')
     expect(line.className).not.toMatch(/danger/)
     expect(screen.getByTestId('card-status-row')).toContainElement(line)
     expect(screen.getByRole('button', { name: /2 requirements unmet/ })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['stale', 20.5, 'text-warning-on-tint'],
+    ['stale2x', 30.5, 'text-danger-on-tint'],
+    ['stale3x', 45.5, 'text-danger-on-tint'],
+  ] as const)('on a %s tint takes the stage tone, not a bare warning-on-tint (ux-review)', (_stage, idle, tone) => {
+    // Amber on-tint measures 3.94:1 on the red 3x stage, so the line follows
+    // urgencyBadgeToneClass("warning", stage) like the status line beside it.
+    const at = new Date(Date.now() - idle * 86_400_000).toISOString()
+    render(
+      <CardItem
+        card={makeCard({ last_moved_at: at, column_entered_at: at, is_stale: true } as Partial<Card>)}
+        entryUnmet={2} staleness_threshold_days={14} stale_warning_pct={50}
+      />,
+    )
+    const line = screen.getByTestId('card-entry-unmet')
+    expect(line.className).toContain(tone)
+    if (tone === 'text-danger-on-tint') expect(line.className).not.toContain('text-warning-on-tint')
   })
 
   it('singular, and "Overridden · N unmet" when entry_override_at is set', () => {
@@ -122,6 +143,24 @@ describe('column header', () => {
     renderHeader({ column: proposal({ entry_requirements: [proposal().entry_requirements![0]] }), cards: [makeCard({ custom_field_values: [{ field_definition: 1, value: '60000' }] })] })
     expect(screen.queryByTestId('column-entry-unmet')).not.toBeInTheDocument()
     expect(screen.getByTestId('column-entry-line')).toBeInTheDocument()
+  })
+
+  it.each([['warn', '⚠'], ['block', '🔒'], ['hard', '⛔']] as const)('collapsed strip shows the %s glyph %s (ux-review)', (mode, glyph) => {
+    renderHeader({ collapsed: true, column: proposal({ entry_enforcement: mode }) })
+    expect(screen.getByTestId('collapsed-entry-glyph')).toHaveTextContent(glyph)
+  })
+
+  it('the count line wraps in a narrow column and never truncates "N unmet" (ux-review)', () => {
+    renderHeader({ column: proposal({ wip_limit: 1, weight_limit: 1 }) })
+    const unmet = screen.getByTestId('column-entry-unmet')
+    expect(unmet.parentElement!.className).toMatch(/\bflex-wrap\b/)
+    expect(unmet.parentElement!.className).toContain('gap-x-2')
+    expect(unmet.className).not.toMatch(/truncate/)
+  })
+
+  it('takes the count BoardView derived and does not re-evaluate the cards (perf-check)', () => {
+    renderHeader({ entryUnmet: 7 })
+    expect(screen.getByTestId('column-entry-unmet')).toHaveTextContent('7 unmet')
   })
 
   it('collapsed strip: a glyph and the mode and count in the accessible name', () => {
