@@ -179,7 +179,7 @@ export default function TrelloReviewStep({
                     <tr key={c.trello_id} className="border-t border-line-subtle">
                       <td className={`px-4 py-2.5 max-w-0 w-full ${c.archived ? "text-fg-muted" : "text-fg"}`}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="truncate" title={c.name}>{c.name}</span>
+                          <span className="break-words min-w-0" title={c.name}>{c.name}</span>
                           {c.archived && (
                             <span className="px-2 py-0.5 text-xs rounded-full border border-line text-fg-tertiary shrink-0">
                               Archived

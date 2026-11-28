@@ -834,7 +834,7 @@ function FieldRow({ def, editing, dragDisabled, show, onEdit, onDelete, children
             <AdminOnlyFieldGlyph />
           </span>
         )}
-        <span className="flex-1 min-w-0 truncate text-sm text-fg" title={def.name}>{def.name}</span>
+        <span className="flex-1 min-w-0 break-words text-sm text-fg" title={def.name}>{def.name}</span>
         <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
         {show}
         <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
