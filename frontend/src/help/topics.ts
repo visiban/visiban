@@ -369,6 +369,13 @@ export const HELP_TOPICS = {
     subject: "entry requirements",
     summary: "How a column's entry requirements check cards moving in.",
   },
+  "entry-requirements.refused": {
+    path: "features/entry-requirements/",
+    anchor: "when-a-move-is-refused",
+    subject: "refused moves and overrides",
+    linkText: "Why a move is refused",
+    summary: "Why a move into this column is refused and how to resolve or override it.",
+  },
   "column-policies": {
     path: "features/column-policies/",
     anchor: "column-policies",

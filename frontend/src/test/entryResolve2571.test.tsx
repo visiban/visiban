@@ -6,6 +6,7 @@ import MoveBlockedToast from '../components/Board/MoveBlockedToast'
 import EntryWarnToast from '../components/Board/EntryWarnToast'
 import EntryResolveDialog from '../components/Board/EntryResolveDialog'
 import { requirementHint, unmetEditors } from '../components/Board/entryResolve'
+import { docsUrl } from '../help/docsUrl'
 import { ToastProvider } from '../contexts/ToastContext'
 import { toastAnnouncement } from '../utils/toastQueue'
 import { heldSummary, moveCardsToColumn } from '../utils/cardActions'
@@ -186,6 +187,11 @@ describe('EntryResolveDialog (#2571)', () => {
     await user.type(input, value)
     await user.tab()
   }
+
+  it('links to the refused-move docs section (#2592)', () => {
+    setup()
+    expect(screen.getByRole('link', { name: /why a move is refused/i })).toHaveAttribute('href', docsUrl('entry-requirements.refused'))
+  })
 
   it('shows one editor per unmet field with its rule', () => {
     setup()

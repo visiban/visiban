@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Card, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from "../../types";
 import type { MoveOutcome } from "../../hooks/useBoard";
+import HelpLink from "../Common/HelpLink";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldValueInput from "../Card/CustomFieldValueInput";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -118,6 +119,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
             </li>
           ))}
         </ul>
+        <HelpLink topic="entry-requirements.refused" variant="text" className="self-start" />
         <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error}</p>
         <div className="flex justify-end gap-2">
           <button
