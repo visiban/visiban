@@ -50,7 +50,9 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Scan the target release's migration files yourself** if you want a second signal beyond
+3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
+
+4. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
 
     ```bash
@@ -63,7 +65,7 @@ Work through this before touching the cluster.
     upgrade needs one — but it tells you which release finishes a rename or drop that a
     prior release started, so you know what changes shape.
 
-4. **Verify your most recent backup is current and restorable.** This playbook's rollback
+5. **Verify your most recent backup is current and restorable.** This playbook's rollback
    procedure (§4) covers rolling back a *deployment* — reverting to the previous image and,
    where possible, the previous migration. It does not recover data lost to an irreversible
    migration (a column or table drop). Take a fresh backup immediately before upgrading:
@@ -76,7 +78,7 @@ Work through this before touching the cluster.
     If you use an external managed PostgreSQL instance instead of the bundled StatefulSet,
     use your provider's snapshot mechanism instead.
 
-5. **Confirm the current rollout is healthy before starting a new one.**
+6. **Confirm the current rollout is healthy before starting a new one.**
 
     ```bash
     kubectl rollout status deployment/visiban-backend -n visiban --watch=false
@@ -203,7 +205,7 @@ are true for the release you're upgrading to:
   (search for "Maintenance window required" under
   [Release-specific upgrade notes](upgrade.md#release-specific-upgrade-notes) — every
   instance so far has been a pre-1.0 → 1.0 migration, not a 1.x → 1.x one).
-- Your migration scan in checklist step 3 surfaces a `RemoveField`, `DeleteModel`, or raw
+- Your migration scan in checklist step 4 surfaces a `RemoveField`, `DeleteModel`, or raw
   `DROP` that the changelog doesn't explain — treat an unexplained destructive operation as a
   reason to ask before upgrading, not a reason to skip the question.
 - You are skipping multiple minor versions in one upgrade and haven't confirmed that none of
@@ -245,7 +247,7 @@ If the migration itself was mid-way through an irreversible operation when it fa
 since Visiban's rules keep every 1.x migration additive), see
 [Rollback guidance](upgrade.md#rollback-guidance) in the main upgrade page (and its [restore procedure](upgrade.md#restoring-from-backup)) for which
 operations can be reversed with `manage.py migrate <app> <previous_migration>` and which
-require restoring the backup taken in checklist step 4.
+require restoring the backup taken in checklist step 5.
 
 ### The rollout itself is unhealthy (§2 Step 3 or 4)
 
