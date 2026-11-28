@@ -88,6 +88,8 @@ function otherTrippedLimits(
   if (!before || !column || !lane) return [];
   const reported = reportedLimit(code);
   return placementVerdict({ flags: board, columns: board.columns, cards: board.cards, card: before, column, lane })
+    // No entry-requirements verdict here: no `entry` context is passed, so
+    // placementVerdict never predicts one; the 409's own `also` names it (#2656).
     .filter((t) => !(t.scope === reported.scope && t.kind === reported.kind))
     .map((element) => trippedLimitSentence(element, board.allow_assignee_override));
 }

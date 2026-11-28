@@ -60,6 +60,8 @@ interface Props {
   getDropVerdict?: (cardId: number, column: Column, swimlane: Swimlane) => TrippedLimit[];
   /** Entry criteria a dragged card would meet in this column (#1101); empty for none. */
   getEntryCriteria?: (cardId: number, column: Column) => string[];
+  /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
+  entryUnmetByCard?: ReadonlyMap<number, number>;
   /** Opens the card context menu (#2059); passed through to every CardItem. */
   onOpenCardMenu?: (card: Card, anchor: CardMenuAnchor) => void;
   /** The card the context menu targets alone (outside the selection), for its transient outline. */
@@ -72,7 +74,7 @@ interface Props {
   showSubColumns?: boolean;
 }
 
-const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, getDropVerdict, getEntryCriteria, onOpenCardMenu, contextTargetCardId, showSubColumns = true }: Props) {
+const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null, cards, boardId, canEdit, closeEditorOnEnter, filteredCardIds, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onCardAdded, density, userTimezone, currentUserId, userDateFormat, width, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, onCardUpdated, overlayCell, overlayLabel, getDropVerdict, getEntryCriteria, entryUnmetByCard, onOpenCardMenu, contextTargetCardId, showSubColumns = true }: Props) {
   const id = `cell:${column.id}:${swimlane.id}`;
   const subColumns = stageSubColumns(column);
   const split = subColumns.length >= 2 && showSubColumns;
@@ -229,6 +231,7 @@ const BoardCell = memo(function BoardCell({ column, swimlane, laneDefault = null
         contextTarget={contextTargetCardId === card.id}
         trackStates={trackStatesById.get(card.id)}
         gateProgress={subColumns.length >= 2 ? gateProgressById.get(card.id) ?? null : null}
+        entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
       />
   );
 

@@ -1,3 +1,4 @@
+import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -3003,7 +3004,38 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     (cardId: number, column: Column, swimlane: Swimlane) => {
       const card = board.cards.find((c) => c.id === cardId);
       if (!card) return [];
-      return placementVerdict({ flags: board, columns: board.columns, cards: board.cards, card, column, lane: swimlane });
+      return placementVerdict({
+        flags: board, columns: board.columns, cards: board.cards, card, column, lane: swimlane,
+        // #2656: a predicted Block or Hard entry refusal is a verdict too.
+        entry: { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets },
+      });
+    },
+    [board],
+  );
+
+  // Unmet entry requirements per card (#2656), for its own column and lane:
+  // the card face line, from the board payload with no request. Empty (and
+  // nothing computed) on a board with no column mode set.
+  const entryUnmetByCard = useMemo(() => {
+    const m = new Map<number, number>();
+    if (!boardHasEntryRequirements(board.columns)) return m;
+    const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
+    for (const c of board.cards) {
+      if (c.archived_at) continue;
+      const n = cardEntryUnmetCount(c, board.columns, board.swimlanes, ctx);
+      if (n > 0) m.set(c.id, n);
+    }
+    return m;
+  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
+
+  // The Warn-mode drag sentence (#2656): a forward move into a Warn column the
+  // card does not meet goes through and is flagged; say so, with no verdict.
+  const entryWarnSentenceFor = useCallback(
+    (cardId: number, column: Column, swimlane: Swimlane) => {
+      const card = board.cards.find((c) => c.id === cardId);
+      if (!card || entryMode(column) !== "warn" || !isForwardMove(board.columns, card.column, column)) return "";
+      const unmet = unmetRequirements(card, column, swimlane, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets });
+      return entryWarnSentence(column.name, unmet.length);
     },
     [board],
   );
@@ -3133,15 +3165,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // Entry criteria (#1101) are read only when no limit blocks the drop: a
     // blocked move is refused before anyone would check them.
     const criteria = verdict.length > 0 || Number.isNaN(cardId) ? [] : getEntryCriteria(cardId, col);
+    // #2656: a Warn column gives no verdict, but the live region still says
+    // the move will be flagged.
+    const warn = verdict.length > 0 || Number.isNaN(cardId) ? "" : entryWarnSentenceFor(cardId, col, swim);
     const suffix = verdict.length > 0
       ? `. ${verdict.map((element) => trippedLimitSentence(element, board.allow_assignee_override)).join(" ")}`
-      : criteria.length > 0 ? `. ${entryCriteriaSentence(col.name, criteria)}` : "";
+      : (() => {
+          const parts = [warn, criteria.length > 0 ? entryCriteriaSentence(col.name, criteria) : ""].filter(Boolean);
+          return parts.length > 0 ? `. ${parts.join(" ")}` : "";
+        })();
     // The throttle keeps a fast pointer drag from flooding the live region,
     // but it must never swallow a blocked cell's verdict, which is the only
     // non-visual carrier of the drop ring: a cell with a verdict always
     // announces (ux-review on #1150). Entry criteria are the only non-visual
     // carrier of the drop message the same way (#1101).
-    if (dndHoverThrottleRef.current && verdict.length === 0 && criteria.length === 0) return;
+    if (dndHoverThrottleRef.current && verdict.length === 0 && criteria.length === 0 && !warn) return;
     if (dndHoverThrottleRef.current) clearTimeout(dndHoverThrottleRef.current);
     dndHoverThrottleRef.current = setTimeout(() => {
       dndHoverThrottleRef.current = null;
@@ -4015,6 +4053,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && noMatchPanel}
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
+              entryUnmetByCard={entryUnmetByCard}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
               cards={board.cards}
@@ -4097,6 +4136,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isIntakeColumn={col.id === intakeColumnId}
                     swimlanes={board.swimlanes}
                     customFieldDefinitions={board.custom_field_definitions}
+                    customFieldSets={board.custom_field_sets}
                     isAdmin={isAdmin}
                     onColumnUpdated={handleColumnUpdated}
                     onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
@@ -4246,6 +4286,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
                       getDropVerdict={getDropVerdict}
                       getEntryCriteria={getEntryCriteria}
+                      entryUnmetByCard={entryUnmetByCard}
                     />
                   </React.Fragment>
                 ));

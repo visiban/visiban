@@ -14,6 +14,7 @@ import type {
   Card, Column, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, DimensionResolution,
   EntryEnforcement, Swimlane,
 } from "../types";
+import { ENTRY_MODE_LABEL } from "./entryRequirementsEditor";
 
 /** Field types a set-complete requirement ignores: a checkbox has no "unfilled" state. */
 const SET_COMPLETE_IGNORED_TYPES = new Set(["checkbox"]);
@@ -234,7 +235,6 @@ export function isForwardMove(columns: Pick<Column, "id" | "position">[], fromCo
   return from === undefined || to.position > from.position;
 }
 
-export const ENTRY_MODE_LABEL: Record<EntryEnforcement, string> = { warn: "Warn", block: "Block", hard: "Hard" };
 
 /**
  * The header's third line: "Entry: Block · Enterprise, Mid-market". No lane
@@ -266,4 +266,20 @@ export function entryFaceText(unmet: number, overridden: boolean, dense: boolean
   if (dense) return `${unmet} unmet`;
   if (overridden) return `Overridden · ${unmet} unmet`;
   return `${unmet} requirement${unmet === 1 ? "" : "s"} unmet`;
+}
+
+/** The Warn drag sentence: "Column "Proposal" has 2 entry requirements this card doesn't meet. The move will be flagged." */
+export function entryWarnSentence(columnName: string, unmet: number): string {
+  if (unmet <= 0) return "";
+  return `Column "${columnName}" has ${unmet} entry requirement${unmet === 1 ? "" : "s"} this card doesn't meet. The move will be flagged.`;
+}
+
+/** How many of `cards` (a column's cards) do not meet that column's requirements in their own lane. */
+export function columnEntryUnmetCount(
+  column: Column, cards: Array<CardInput & Pick<Card, "swimlane" | "archived_at">>,
+  swimlanes: LaneInput[], ctx: EntryContext,
+): number {
+  if (entryMode(column) === null) return 0;
+  const lanes = new Map(swimlanes.map((s) => [s.id, s]));
+  return cards.filter((c) => !c.archived_at && unmetRequirements(c, column, lanes.get(c.swimlane), ctx).length > 0).length;
 }

@@ -1,0 +1,182 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import CardItem from '../components/Card/CardItem'
+import ColumnHeader from '../components/Board/ColumnHeader'
+import { placementVerdict, trippedLimitLabel, trippedLimitSentence } from '../utils/placementLimits'
+import { entryWarnSentence } from '../utils/entryRequirements'
+import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
+
+// #2656: entry requirements on the board — card face line, header, drag verdict.
+vi.mock('@dnd-kit/core', async (orig) => ({
+  ...(await orig<typeof import('@dnd-kit/core')>()),
+  useDraggable: () => ({ attributes: { role: 'button', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+}))
+vi.mock('../api/boards', () => ({ updateColumn: vi.fn() }))
+
+function makeCard(overrides: Partial<Card> = {}): Card {
+  return {
+    id: 1, uid: 'carduid00001', column: 2, swimlane: 100, title: 'Deal', description: '',
+    assignee: null, labels: [], position: 0, priority: 'none', due_date: null, weight: 1,
+    created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', last_moved_at: null,
+    custom_field_values: [], version: 1, gates_passed: 0, archived_at: null,
+    ...overrides,
+  } as Card
+}
+
+const amount = { id: 1, uid: 'amt', name: 'Amount', field_type: 'number', field_set: null } as CustomFieldDefinition
+const scopedAmount = { ...amount, field_set: 10 } as CustomFieldDefinition
+const dealSet = { id: 10, uid: 'deal', name: 'Deal', scope: 'swimlanes', swimlanes: [100, 200] } as unknown as CustomFieldSet
+
+const proposal = (over: Partial<Column> = {}): Column => ({
+  id: 2, uid: 'c2', name: 'Proposal', position: 1, color: '#3B82F6', wip_limit: null, weight_limit: null,
+  allow_card_creation: true, is_done: false, policy: null, entry_enforcement: 'block',
+  entry_requirements: [
+    { uid: 'r1', field_uid: 'amt', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 },
+    { uid: 'r2', field_uid: 'amt', field_set_uid: null, operator: 'lt', operand: '10', position: 1 },
+  ],
+  ...over,
+})
+const discovery: Column = { ...proposal({ entry_enforcement: null, entry_requirements: [] }), id: 1, uid: 'c1', name: 'Discovery', position: 0 }
+const lanes = [
+  { id: 100, name: 'Enterprise', position: 0, not_applicable_field_ids: [] },
+  { id: 200, name: 'Mid-market', position: 1, not_applicable_field_ids: [] },
+  { id: 300, name: 'SMB', position: 2, not_applicable_field_ids: [] },
+] as unknown as Swimlane[]
+
+describe('card face line', () => {
+  it('shows "N requirements unmet" after the status, in warning-on-tint, and in the name', () => {
+    render(<CardItem card={makeCard()} entryUnmet={2} />)
+    const line = screen.getByTestId('card-entry-unmet')
+    expect(line).toHaveTextContent('2 requirements unmet')
+    expect(line.className).toContain('text-warning-on-tint')
+    expect(line.className).not.toMatch(/danger/)
+    expect(screen.getByTestId('card-status-row')).toContainElement(line)
+    expect(screen.getByRole('button', { name: /2 requirements unmet/ })).toBeInTheDocument()
+  })
+
+  it('singular, and "Overridden · N unmet" when entry_override_at is set', () => {
+    const { rerender } = render(<CardItem card={makeCard()} entryUnmet={1} />)
+    expect(screen.getByTestId('card-entry-unmet')).toHaveTextContent('1 requirement unmet')
+    rerender(<CardItem card={makeCard({ entry_override_at: '2026-11-27T10:00:00Z' })} entryUnmet={2} />)
+    expect(screen.getByTestId('card-entry-unmet')).toHaveTextContent('Overridden · 2 unmet')
+    expect(screen.getByTestId('card-entry-unmet')).toHaveAttribute('data-overridden', 'true')
+  })
+
+  it('dense shows the short form with the words kept for assistive tech', () => {
+    render(<CardItem card={makeCard({ entry_override_at: '2026-11-27T10:00:00Z' })} entryUnmet={2} density="dense" />)
+    const line = screen.getByTestId('card-entry-unmet')
+    expect(line).toHaveTextContent('Overridden, Entry requirements: 2 unmet')
+  })
+
+  it('standard density shows it inline in the metadata row', () => {
+    render(<CardItem card={makeCard()} entryUnmet={3} density="standard" />)
+    expect(screen.getByTestId('card-entry-unmet')).toHaveTextContent('3 requirements unmet')
+    expect(screen.queryByTestId('card-status-row')).not.toBeInTheDocument()
+  })
+
+  it('hidden at 0 and on the compact layout', () => {
+    const { rerender } = render(<CardItem card={makeCard()} entryUnmet={0} />)
+    expect(screen.queryByTestId('card-entry-unmet')).not.toBeInTheDocument()
+    rerender(<CardItem card={makeCard()} entryUnmet={2} compact />)
+    expect(screen.queryByTestId('card-entry-unmet')).not.toBeInTheDocument()
+  })
+})
+
+function renderHeader(over: Partial<React.ComponentProps<typeof ColumnHeader>> = {}) {
+  render(
+    <ColumnHeader
+      column={proposal()} cards={[makeCard({ id: 1 }), makeCard({ id: 2, custom_field_values: [{ field_definition: 1, value: '5' }] })]}
+      boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed={false}
+      onToggleCollapse={vi.fn()} swimlanes={lanes} customFieldDefinitions={[amount]} customFieldSets={[]}
+      {...over}
+    />,
+  )
+}
+
+describe('column header', () => {
+  it('adds "N unmet" to the count line and an "Entry: Block" line with the mode marker', () => {
+    renderHeader()
+    // Card 1 fails both; card 2 (5) fails "more than 50000": both unmet.
+    expect(screen.getByTestId('column-entry-unmet')).toHaveTextContent('2 unmet')
+    expect(screen.getByTestId('column-entry-unmet').className).toContain('text-warning-on-tint')
+    const line = screen.getByTestId('column-entry-line')
+    expect(line).toHaveAttribute('data-entry-mode', 'block')
+    expect(line).toHaveTextContent('Entry: Block')
+    expect(line).toHaveTextContent('Entry requirements: Block, every swimlane')
+    expect(line.textContent).toContain('🔒')
+  })
+
+  it('names the lanes the field set shows in', () => {
+    renderHeader({ customFieldDefinitions: [scopedAmount], customFieldSets: [dealSet] })
+    expect(screen.getByTestId('column-entry-line')).toHaveTextContent('Entry: Block · Enterprise, Mid-market')
+    expect(screen.getByTestId('column-entry-line')).toHaveTextContent('in Enterprise, Mid-market')
+  })
+
+  it('no line and no count when the column evaluates nothing', () => {
+    renderHeader({ column: proposal({ entry_enforcement: null }) })
+    expect(screen.queryByTestId('column-entry-line')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('column-entry-unmet')).not.toBeInTheDocument()
+  })
+
+  it('a met card is not counted', () => {
+    renderHeader({ column: proposal({ entry_requirements: [proposal().entry_requirements![0]] }), cards: [makeCard({ custom_field_values: [{ field_definition: 1, value: '60000' }] })] })
+    expect(screen.queryByTestId('column-entry-unmet')).not.toBeInTheDocument()
+    expect(screen.getByTestId('column-entry-line')).toBeInTheDocument()
+  })
+
+  it('collapsed strip: a glyph and the mode and count in the accessible name', () => {
+    renderHeader({ collapsed: true, column: proposal({ entry_enforcement: 'hard' }) })
+    expect(screen.getByTestId('collapsed-entry-glyph')).toHaveAttribute('data-entry-mode', 'hard')
+    expect(screen.getByRole('button', { name: /Expand Proposal, entry requirements: Hard, 2 unmet/ })).toBeInTheDocument()
+  })
+})
+
+describe('drag verdict', () => {
+  const flags = { enforce_wip_limits: true, enforce_wip_hard: false, enforce_weight_limits: false } as never
+  const ctx = { customFieldDefinitions: [amount], customFieldSets: [] }
+  const moving = makeCard({ id: 9, column: 1 })
+  const verdict = (column: Column, over: { card?: Card; cards?: Card[]; entry?: typeof ctx | undefined } = {}) =>
+    placementVerdict({
+      flags, columns: [discovery, column], cards: over.cards ?? [], card: over.card ?? moving, column,
+      lane: lanes[0], entry: 'entry' in over ? over.entry : ctx,
+    })
+
+  it('Block: an entry verdict for a forward move, with label and sentence', () => {
+    const [t] = verdict(proposal())
+    expect(t).toMatchObject({ kind: 'entry', mode: 'block', name: 'Proposal', current: 2, limit: 2 })
+    expect(trippedLimitLabel(t)).toBe('2 entry requirements unmet · Proposal')
+    expect(trippedLimitSentence(t)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. Admins can override.')
+    expect(trippedLimitSentence(t, true)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. Admins and the card\'s assignee can override.')
+  })
+
+  it('Hard: "No one can override."; singular label', () => {
+    const [t] = verdict(proposal({ entry_enforcement: 'hard', entry_requirements: [proposal().entry_requirements![0]] }))
+    expect(t.mode).toBe('hard')
+    expect(trippedLimitLabel(t)).toBe('1 entry requirement unmet · Proposal')
+    expect(trippedLimitSentence(t)).toMatch(/No one can override\.$/)
+  })
+
+  it('no verdict for Warn, a backward move, a move within the column, or without the entry context', () => {
+    expect(verdict(proposal({ entry_enforcement: 'warn' }))).toEqual([])
+    const back = { ...discovery, entry_enforcement: 'block' as const, entry_requirements: proposal().entry_requirements }
+    expect(placementVerdict({ flags, columns: [back, proposal()], cards: [], card: makeCard({ column: 2 }), column: back, lane: lanes[0], entry: ctx })).toEqual([])
+    expect(verdict(proposal(), { card: makeCard({ column: 2 }) })).toEqual([])
+    expect(verdict(proposal(), { entry: undefined })).toEqual([])
+    expect(verdict(proposal(), { card: makeCard({ id: 9, column: 1, custom_field_values: [{ field_definition: 1, value: '5' }] }) })).toHaveLength(1)
+  })
+
+  it('order: entry before WIP within one mode; hard before soft', () => {
+    const full = [makeCard({ id: 3, column: 2 })]
+    const withWip = proposal({ wip_limit: 1 })
+    expect(verdict(withWip, { cards: full }).map((t) => t.kind)).toEqual(['entry', 'wip'])
+    const hardFlags = { enforce_wip_limits: true, enforce_wip_hard: true, enforce_weight_limits: false } as never
+    const out = placementVerdict({ flags: hardFlags, columns: [discovery, withWip], cards: full, card: moving, column: withWip, lane: lanes[0], entry: ctx })
+    expect(out.map((t) => `${t.kind}:${t.mode}`)).toEqual(['wip:hard', 'entry:block'])
+  })
+
+  it('Warn live-region sentence says the move will be flagged', () => {
+    expect(entryWarnSentence('Proposal', 2)).toBe('Column "Proposal" has 2 entry requirements this card doesn\'t meet. The move will be flagged.')
+    expect(entryWarnSentence('Proposal', 1)).toContain('1 entry requirement this')
+    expect(entryWarnSentence('Proposal', 0)).toBe('')
+  })
+})

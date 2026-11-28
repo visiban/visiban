@@ -3,7 +3,9 @@ import type { BoardColor } from "../../utils/boardColors";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Card, Column, CustomFieldDefinition, Swimlane } from "../../types";
+import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../../types";
+import { columnEntryUnmetCount, entryHeaderLine } from "../../utils/entryRequirements";
+import { ENTRY_MODE_LABEL, MARKER } from "../../utils/entryRequirementsEditor";
 import EditColumnModal, { type EditColumnTab } from "./EditColumnModal";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
@@ -29,6 +31,8 @@ interface Props {
   /** Every board swimlane (hidden included) and field, for the Stage tab (#2278). */
   swimlanes?: Swimlane[];
   customFieldDefinitions?: CustomFieldDefinition[];
+  /** #2656: field sets, for the lane scope of the column's entry requirements. */
+  customFieldSets?: CustomFieldSet[];
   column: Column;
   cards: Card[];
   boardId: number;
@@ -58,7 +62,7 @@ interface Props {
   addCardLanes?: { id: number; name: string; color: string; collapsed: boolean }[];
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -97,6 +101,20 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const atWipLimit = showWipAtLimit && hasLimit && cardCount === column.wip_limit && !overWeight;
   // The button's aria-label replaces its content and `title` is not reliably announced, so the
   // limit state is part of the accessible name (#972); the glyphs stay aria-hidden.
+  // Entry requirements (#2656): the header's third line and the "N unmet"
+  // count, from the board payload. Null / 0 when the column evaluates nothing.
+  const entryCtx = useMemo(
+    () => ({ customFieldDefinitions: customFieldDefinitions ?? [], customFieldSets }),
+    [customFieldDefinitions, customFieldSets],
+  );
+  const entryLine = useMemo(() => entryHeaderLine(column, swimlanes ?? [], entryCtx), [column, swimlanes, entryCtx]);
+  const entryUnmet = useMemo(
+    () => (entryLine ? columnEntryUnmetCount(column, cards, swimlanes ?? [], entryCtx) : 0),
+    [entryLine, column, cards, swimlanes, entryCtx],
+  );
+  const entryStateLabel = entryLine
+    ? `, entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}`
+    : "";
   const collapsedStateLabel = overWip
     ? `, over WIP limit (${cardCount}/${column.wip_limit})`
     : overWeight
@@ -212,7 +230,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         data-no-pan
         tabIndex={0}
         role="button"
-        aria-label={`Expand ${column.name}${collapsedStateLabel}`}
+        aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
         onClick={(e) => {
           // The color-dot drag handle must not expand the column when a click lands on it.
           if ((e.target as HTMLElement).closest("[data-column-drag-handle]")) return;
@@ -260,6 +278,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         )}
         {(overWip || overWeight) && (
           <span aria-hidden="true" className="text-xs leading-none text-warning-on-tint">⚠</span>
+        )}
+        {entryLine && (
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className="text-xs leading-none">🔒</span>
         )}
         <span
           className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center"
@@ -478,7 +499,23 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               Weight {totalWeight}/{column.weight_limit}
             </span>
           )}
+          {entryUnmet > 0 && (
+            <span data-testid="column-entry-unmet" className="ml-2 font-semibold text-warning-on-tint" title="Cards that don't meet this column's entry requirements">
+              {entryUnmet} unmet
+            </span>
+          )}
         </div>
+        {/* Entry requirements line (#2656): mode by glyph, shape and color
+            together (the settings MARKER), lanes after it. */}
+        {entryLine && (
+          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary" title={entryLine.text}>
+            <span aria-hidden="true" className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls}`}>{MARKER[entryLine.mode].glyph}</span>
+            <span aria-hidden="true" className="truncate">{entryLine.text}</span>
+            <span className="sr-only">
+              {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
+            </span>
+          </p>
+        )}
 
         {/* Split stage (#2278, #2386, #2531): its own row so the dividers line up with the lane's. Each cell shows its full name (wraps to two lines) above its count; working cells show the bare count, the last "N waiting". The "Doing: 5 working" sentence stays for assistive tech and the visual pieces are aria-hidden. */}
         {(() => {
