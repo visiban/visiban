@@ -49,9 +49,14 @@ const read = (blob: Blob) => new Promise<string>((resolve) => {
 describe('heatmap swimlane rows under limit (#2548)', () => {
   it('rowsCapped and swimlanesNote speak only when rows were left out', () => {
     expect(rowsCapped(capped)).toBe(true)
-    expect(swimlanesNote(capped)).toBe(
+    expect(swimlanesNote(capped, true)).toBe(
       'Showing 2 of 4 swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another; Export CSV includes them all.',
     )
+    // A viewer who cannot export is not pointed at a button they do not have.
+    expect(swimlanesNote(capped, false)).toBe(
+      'Showing 2 of 4 swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another.',
+    )
+    expect(swimlanesNote(capped)).not.toMatch(/Export CSV/)
     const big = data(Array.from({ length: 300 }, (_, i) => i + 1), { swimlanes_total: 1000, sampled: true })
     expect(swimlanesNote(big)).toMatch(/^Showing 300 of 1,000 swimlanes, by most stalled cards and hot cells\./)
     // An uncapped response (no total), or a limit every row fits in, says nothing.
@@ -80,6 +85,20 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       // The note describes the heatmap region it sits above.
       expect(screen.getByTestId('dwell-scroller')).toHaveAttribute('aria-describedby', 'dwell-swimlanes-note')
       expect(mockGetBoardAnalytics.mock.calls[0][4]).toBe(OVERVIEW_LIST_LIMIT)
+    })
+
+    it('names Export CSV in the note only for a viewer who can export', async () => {
+      mockGetBoardAnalytics.mockResolvedValue(capped)
+      const { unmount } = renderTable()
+      expect(await screen.findByTestId('dwell-swimlanes-note')).toHaveTextContent('Export CSV includes them all')
+      unmount()
+      render(<AnalyticsView boardId={1} currentUserRole="member" />)
+      const group = screen.getByRole('group', { name: 'How work flows view' })
+      fireEvent.click(within(group).getByRole('button', { name: 'table' }))
+      const note = await screen.findByTestId('dwell-swimlanes-note')
+      expect(note).toHaveTextContent('Showing 2 of 4 swimlanes')
+      expect(note).not.toHaveTextContent('Export CSV')
+      expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull()
     })
 
     it('shows no note when every row came back', async () => {
@@ -132,10 +151,27 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       fireEvent.click(button)
       fireEvent.click(button)
       expect(button).toHaveAttribute('aria-disabled', 'true')
+      // Busy label while the fetch is pending; the same button stays mounted.
+      expect(button).toHaveTextContent('Exporting…')
       expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(1)
       resolveFull(full)
       await vi.waitFor(() => expect(blobs).toHaveLength(1))
       await vi.waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+      expect(button).toHaveTextContent('Export CSV')
+    })
+
+    it('clears the failure line when the period changes', async () => {
+      mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => (
+        args[4] === undefined ? Promise.reject(new Error('boom')) : Promise.resolve(capped)
+      ))
+      const user = userEvent.setup()
+      renderTable()
+      await screen.findByTestId('dwell-swimlanes-note')
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+      expect(await screen.findByTestId('export-csv-failed')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /^Date range/ }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Last 30 days' }))
+      await vi.waitFor(() => expect(screen.queryByTestId('export-csv-failed')).toBeNull())
     })
 
     it('re-enables the export button after a failed fetch', async () => {

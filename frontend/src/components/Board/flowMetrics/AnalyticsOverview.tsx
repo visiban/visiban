@@ -175,6 +175,9 @@ export default function AnalyticsOverview({
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
   const exportable = analytics?.swimlanes ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | null>(null);
+  // A failure belongs to the filters it was raised for: new filters make it stale (#2548).
+  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}`;
+  useEffect(() => { setExportFailed(null); }, [shownKey]);
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
@@ -216,14 +219,14 @@ export default function AnalyticsOverview({
         breakdownFields={fields}
         actions={canExport && exportable ? (
           <>
-          {exportFailed !== null && <span role="alert" className="text-sm text-danger" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
+          {exportFailed !== null && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
           <button
             type="button"
             onClick={() => { void exportHeatmap(exportable); }}
             aria-disabled={exporting || undefined}
             className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
           >
-            Export CSV
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
           </>
         ) : undefined}
@@ -335,6 +338,7 @@ export default function AnalyticsOverview({
                 onOpenColumn={openColumn}
                 isolated={isolated}
                 breakdownNoun={noun}
+                canExport={canExport && exportable !== null}
               />
             </RegionSlot>
             <ChartRow>

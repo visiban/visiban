@@ -89,12 +89,13 @@ export function rowsCapped(data: AnalyticsData): boolean {
 /**
  * The heatmap says when it shows only some swimlanes (#2548), in the capped-list
  * wording ("Showing N of M <noun>, by <order>.", ui-conventions/status-and-feedback.md),
- * plus how to reach the others. Null when every row came back.
+ * plus how to reach the others. Export CSV is named only for a viewer who can export (#2548).
+ * Null when every row came back.
  */
-export function swimlanesNote(data: AnalyticsData): string | null {
+export function swimlanesNote(data: AnalyticsData, canExport = false): string | null {
   if (!rowsCapped(data)) return null;
   const n = (value: number) => value.toLocaleString("en-US");
-  return `Showing ${n(data.swimlanes.length)} of ${n(data.swimlanes_total ?? 0)} swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another; Export CSV includes them all.`;
+  return `Showing ${n(data.swimlanes.length)} of ${n(data.swimlanes_total ?? 0)} swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another${canExport ? "; Export CSV includes them all." : "."}`;
 }
 
 export type ViewMode = "age" | "throughput";

@@ -35,6 +35,8 @@ interface Props {
   isolated?: number | null;
   /** What the breakdown colors by, for the section's sentence. */
   breakdownNoun?: string;
+  /** The viewer can export the heatmap, so its cap note may point at Export CSV (#2548). */
+  canExport?: boolean;
 }
 
 /** Names only the shapes on screen: hollow squares when a column is over its limit, the warning connectors when a bottleneck is drawn. */
@@ -54,13 +56,13 @@ function Loading({ failed }: { failed: boolean }) {
     : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
 }
 
-function TableBody({ analytics, mode, onModeChange, days }: Pick<Props, "analytics" | "mode" | "onModeChange"> & { days: number }) {
+function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Props, "analytics" | "mode" | "onModeChange"> & { days: number; canExport: boolean }) {
   const data = analytics?.data?.swimlanes ? analytics.data : null;
   if (data) {
     return (
       <div className="flex flex-col gap-3 min-w-0">
         <ViewModeToggle mode={mode} onChange={onModeChange} />
-        <DwellTable data={data} mode={mode} days={days} />
+        <DwellTable data={data} mode={mode} days={days} canExport={canExport} />
       </div>
     );
   }
@@ -87,7 +89,7 @@ function TableBody({ analytics, mode, onModeChange, days }: Pick<Props, "analyti
  * period; its period, swimlane and label come from the page's filter bar.
  */
 export default function FlowSection({
-  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun,
+  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false,
 }: Props) {
   const grouping = dwell?.grouping;
   const groups: TimeBarGroup[] | undefined = grouping && grouping.groups.length > 0
@@ -107,7 +109,7 @@ export default function FlowSection({
       help="analytics.how-work-flows"
       view={view}
       onViewChange={onViewChange}
-      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={filters.days} />}
+      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={filters.days} canExport={canExport} />}
     >
       {() => cumulative ? (
         <div className="flex flex-col gap-5 min-w-0">

@@ -72,7 +72,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days }: { data: AnalyticsData; mode: ViewMode; days: number }) {
+export default function DwellTable({ data, mode, days, canExport = false }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean }) {
   const { staleness_threshold_days: threshold, stale_warning_pct: warningPct } = data;
 
   const doneCols = new Set(data.done_columns ?? []);
@@ -97,7 +97,7 @@ export default function DwellTable({ data, mode, days }: { data: AnalyticsData; 
       : `No stay in ${col} ended in the last ${days} days`;
   };
 
-  const capNote = swimlanesNote(data);
+  const capNote = swimlanesNote(data, canExport);
 
   return (
       <div className="flex flex-col gap-4 min-w-0">
