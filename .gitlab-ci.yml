@@ -7093,10 +7093,13 @@ pages:
   allow_failure:
     exit_codes: [3]
   script:
-    - test -s docs-site/publish-decision.txt || { echo "ERROR: docs-build wrote no publish decision; not publishing"; exit 1; }
+    # Block scalars: a plain scalar containing "ERROR: " parses as a YAML mapping.
+    - |
+      test -s docs-site/publish-decision.txt || { echo "ERROR: docs-build wrote no publish decision; not publishing"; exit 1; }
     - cat docs-site/publish-decision.txt
     - if grep -q '^skip:' docs-site/publish-decision.txt; then echo "NOT PUBLISHING docs.visiban.com (see the line above)"; exit 3; fi
-    - grep -q '^publish:' docs-site/publish-decision.txt || { echo "ERROR: unreadable publish decision; not publishing"; exit 1; }
+    - |
+      grep -q '^publish:' docs-site/publish-decision.txt || { echo "ERROR: unreadable publish decision; not publishing"; exit 1; }
     - rm -rf public
     - cp -r docs-site/dist public
   artifacts:
