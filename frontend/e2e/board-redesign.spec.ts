@@ -199,6 +199,17 @@ test.describe('board redesign baseline', () => {
       expect((await name.boundingBox())!.width).toBe(nameBefore!.width)
     })
 
+    test('column header kebab stays visible while its menu is open and the pointer is off the header (#2646)', async ({ page }) => {
+      await openBoard(page, 'dark')
+      const header = firstHeader(page)
+      const kebab = header.getByRole('button', { name: /^Actions for column/ })
+      await header.hover()
+      await kebab.click()
+      await expect(kebab).toHaveAttribute('aria-expanded', 'true')
+      await page.mouse.move(0, 0)
+      await expect.poll(async () => Number(await kebab.evaluate((el) => getComputedStyle(el.closest('div.absolute') as HTMLElement).opacity))).toBe(1)
+    })
+
     test('column header count line shares the name x', async ({ page }) => {
       await openBoard(page, 'dark')
       const header = firstHeader(page)

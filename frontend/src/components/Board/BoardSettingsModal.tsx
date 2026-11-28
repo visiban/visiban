@@ -30,6 +30,7 @@ import { applyHealthRecompute, pickBoardHealth } from "../../utils/healthStatus"
 import RoleInfoTooltip from "../Common/RoleInfoTooltip";
 import type { BoardFull, BoardPresetId, CardDensity, CustomFieldDefinition, CustomFieldSet, EffectiveBoardMember, LensConnection, Swimlane, SwimlaneCustomFieldDefinition, User } from "../../types";
 import BoardSettingsFieldsTab from "./BoardSettingsFieldsTab";
+import { ExportIcon } from "./toolbarIcons";
 import BoardSettingsFieldSetsSection, { type FieldSetCloseGuard } from "./BoardSettingsFieldSetsSection";
 import BoardSettingsSwimlaneFieldsTab from "./BoardSettingsSwimlaneFieldsTab";
 import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSettingsWebhooksTab";
@@ -1159,6 +1160,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // Sections are hidden exactly as the old tabs were: Sharing and Webhooks for admins
   // (Webhooks never in demo mode, #863), Issue lens for admins when the instance flag is on,
   // Danger zone for admins who can reach the delete flow.
+  /** Count shown as a muted badge after the sidebar name (#2713); undefined for sections without one. */
+  const sectionCount = (t: Tab): number | undefined =>
+    t === "members" ? members.length
+    : t === "fields" ? (board.custom_field_definitions?.length ?? 0)
+    : t === "swimlane-fields" ? (board.swimlane_custom_field_definitions?.length ?? 0)
+    : undefined;
   const sectionLabel = (t: Tab): string =>
     t === "members" ? `Members (${members.length})`
     : t === "fields" ? `Card fields (${board.custom_field_definitions?.length ?? 0})`
@@ -1318,11 +1325,19 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       tabIndex={tab === t ? 0 : -1}
                       ref={tab === t ? activeTabRef : undefined}
                       onClick={() => selectTab(t)}
-                      className={`text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                      className={`flex items-center gap-2 text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         tab === t ? "border-primary-emphasis bg-primary-emphasis/15 text-fg" : `border-transparent hover:bg-surface-hover ${t === "danger" ? "text-danger" : "text-fg-tertiary hover:text-fg"}`
                       }`}
                     >
-                      {sectionLabel(t)}
+                      {/* Named from content, never aria-label, so the name always contains the visible text
+                          (axe label-content-name-mismatch): "Card fields 7". A hidden comma cannot be added — an
+                          sr-only span is blockified and Chrome reads "Card fields , 7". */}
+                      {sectionCount(t) !== undefined ? (
+                        <>
+                          <span>{SECTION_LABELS[t]}</span>
+                          <span data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-secondary">{sectionCount(t)}</span>
+                        </>
+                      ) : sectionLabel(t)}
                     </button>
                   ))}
                 </Fragment>
@@ -2390,8 +2405,10 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 </fieldset>
                 <button
                   onClick={() => { if (exportFormat === "json") { exportBoardJson(board.id); } else { exportBoardCsv(board.id); } onClose(); }}
-                  className="w-full mt-3 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
+                  {/* The toolbar's Export glyph, shared from ./toolbarIcons (#2713); aria-hidden, so the name stays "Export JSON". */}
+                  {ExportIcon}
                   Export {exportFormat.toUpperCase()}
                 </button>
                 <p className="text-xs text-fg-muted mt-2">Also on the board toolbar · {formatShortcut({ mod: true, shift: true, key: "E" })}</p>

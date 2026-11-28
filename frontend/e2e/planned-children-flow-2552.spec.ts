@@ -164,6 +164,16 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('listbox', { name: 'Needed' })).toBeVisible()
     expect((await sheet.getByRole('button', { name: 'Close' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    // Focus is trapped (#2642): Tab and Shift+Tab alternate between the trigger and Close, never reaching the page behind.
+    const closeBtn = sheet.getByRole('button', { name: 'Close' })
+    await page.keyboard.press('Tab')
+    await expect(closeBtn).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(needed).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(closeBtn).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(needed).toBeFocused()
     for (const name of ['Now', 'When the parent reaches Qualify', 'When the parent reaches Proposal', 'When the parent reaches Done']) {
       const opt = page.getByRole('option', { name })
       await expect(opt).toBeVisible()

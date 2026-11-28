@@ -1052,7 +1052,7 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
-    expect(screen.getByTitle('Collapse column')).toHaveAttribute('aria-label', 'Collapse column')
+    expect(screen.getByTitle('Collapse column Review')).toHaveAttribute('aria-label', 'Collapse column Review')
   })
 })
 

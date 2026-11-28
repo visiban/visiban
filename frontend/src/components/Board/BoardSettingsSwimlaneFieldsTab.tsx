@@ -819,15 +819,15 @@ function FieldRow({ def, editing, dragDisabled, show, onEdit, onDelete, children
           <span aria-hidden="true">⋮⋮</span>
         </button>
         <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[def.field_type]}</span>
-        <span className="flex-1 min-w-0 truncate text-sm text-fg" title={def.name}>{def.name}</span>
-        <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
-        {/* Only the exception is marked. Admin-only is the default, so marking
+        {/* Before the name (#2713), the canvas's place for it. Only the exception is marked. Admin-only is the default, so marking
             it everywhere would be noise; a public field is the surprise. */}
         {def.is_admin_only && (
           <span title="Admin only — members and viewers can't see this field's values" className="shrink-0 flex items-center">
             <AdminOnlyFieldGlyph />
           </span>
         )}
+        <span className="flex-1 min-w-0 truncate text-sm text-fg" title={def.name}>{def.name}</span>
+        <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
         {show}
         <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
           <button type="button" onClick={onEdit} className="text-xs text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded" title={`Edit ${def.name}`} aria-label={`Edit ${def.name}`}>✎</button>

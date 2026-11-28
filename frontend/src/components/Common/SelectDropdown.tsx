@@ -85,6 +85,7 @@ export default function SelectDropdown<T extends string>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   // Trigger rect captured at open time; the menu is a `position: fixed` portal
   // so a scrolling modal or panel ancestor can never clip it (#1480).
   const [anchor, setAnchor] = useState<{ top: number; bottom: number; left: number; minWidth: number } | null>(null);
@@ -244,8 +245,15 @@ export default function SelectDropdown<T extends string>({
         break;
       }
       case "Tab": {
-        // Focus stays on the trigger, so the browser's Tab moves on from it.
-        if (open) close();
+        // Focus stays on the trigger, so the browser's Tab moves on from it. The phone sheet is modal (#2642): the trigger
+        // stands for the listbox (aria-activedescendant), so Tab and Shift+Tab alternate between it and Close and
+        // never reach the page behind.
+        if (open && sheet) {
+          e.preventDefault();
+          closeRef.current?.focus();
+        } else if (open) {
+          close();
+        }
         break;
       }
     }
@@ -395,7 +403,12 @@ export default function SelectDropdown<T extends string>({
             // Visible dismiss row (44px). Focus returns to the trigger, which keeps it for the whole interaction.
             <button
               type="button"
+              ref={closeRef}
               data-testid="select-sheet-close"
+              onKeyDown={(e) => {
+                // Two stops (the trigger and Close), so either direction lands on the other one (#2642).
+                if (e.key === "Tab") { e.preventDefault(); triggerRef.current?.focus(); }
+              }}
               onClick={() => { close(); triggerRef.current?.focus(); }}
               className="mx-3 mt-2 min-h-11 shrink-0 rounded border border-line-strong bg-surface text-sm font-medium text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >

@@ -62,3 +62,14 @@ export const FilterIcon: ReactNode = (
     <path d="M4 6h16M7 12h10M10 18h4" />
   </svg>
 );
+
+/**
+ * Download glyph of the toolbar's Export button. Board Settings' Export section draws it
+ * on its Export button too (#2713), so it lives here rather than being re-inlined there.
+ */
+export const ExportIcon: ReactNode = (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="M12 3v12M8 11l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
