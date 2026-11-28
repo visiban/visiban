@@ -1,8 +1,8 @@
 """#2656: ``entry_override_at`` / ``entry_override_reason`` on the card payload.
 
 The card face shows "Overridden · N unmet" from ``entry_override_at``: the
-newest entry-requirements ``CardOverride`` written for the card's *current*
-column. It rides ``_card_queryset`` as a subquery annotation, so it must add
+newest entry-requirements ``CardOverride`` written during the card's current
+visit to its column. It rides ``_card_queryset`` as a subquery annotation, so it must add
 no query, and it must never reach a share-link (public) payload.
 """
 
@@ -11,7 +11,7 @@ from unittest.mock import patch
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from boards.models import Card, CardOverride
+from boards.models import Card, CardMovement, CardOverride
 from boards.serializers import (
     CardSerializer, PublicCardSerializer, PublicColumnSerializer, _card_queryset,
 )
@@ -55,6 +55,42 @@ class EntryOverrideFieldTests(_Fixture):
         self.assertIsNone(row["entry_override_at"])
         self.assertEqual(row["entry_override_reason"], "")
 
+    def _warn_back_in(self):
+        """Out to src, then back into dst without force: Warn lets the still
+        unmet card in and writes no override."""
+        self.assertEqual(self._move(self.admin, column=self.src).status_code, 200)
+        self.dst.entry_enforcement = "warn"
+        self.dst.save(update_fields=["entry_enforcement"])
+        resp = self._move(self.member)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp
+
+    def test_an_earlier_visits_override_does_not_show_after_a_plain_reentry(self):
+        """broadcast-check on !2656: forced in, out, back in without force must
+        not read the first visit's override."""
+        self._overridden_move("first visit")
+        resp = self._warn_back_in()
+        self.assertIsNone(resp.json()["card"]["entry_override_at"])
+        row = self._card_from_list()
+        self.assertIsNone(row["entry_override_at"])
+        self.assertEqual(row["entry_override_reason"], "")
+        # The unannotated fallback reads the same bound.
+        self.assertEqual(
+            CardSerializer(Card.objects.get(pk=self.card.pk)).data["entry_override_at"], None,
+        )
+
+    def test_a_forced_reentry_shows_the_new_override(self):
+        self._overridden_move("first visit")
+        self.assertEqual(self._move(self.admin, column=self.src).status_code, 200)
+        resp = self._move(self.admin, force=True, reason="second visit")
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["card"]["entry_override_reason"], "second visit")
+        row = self._card_from_list()
+        self.assertEqual(row["entry_override_reason"], "second visit")
+        newest = CardOverride.objects.filter(card=self.card, kind="entry_requirements").first()
+        self.assertEqual(newest.reason, "second visit")
+        self.assertTrue(row["entry_override_at"].startswith(newest.created_at.date().isoformat()))
+
     def test_a_wip_override_is_not_an_entry_override(self):
         CardOverride.objects.create(
             card=self.card, board=self.board, column=self.src, kind="wip", trigger="move",
@@ -89,6 +125,12 @@ class EntryOverrideFieldTests(_Fixture):
             ) for i in range(3)
         ]
         for card in extra:
+            # A creation movement opens each card's visit to dst; the override
+            # is bound to that visit.
+            CardMovement.objects.create(
+                card=card, to_column=self.dst, to_column_name=self.dst.name,
+                to_column_uid=self.dst.uid, to_swimlane=self.lane, moved_by=self.admin,
+            )
             CardOverride.objects.create(
                 card=card, board=self.board, column=self.dst, kind="entry_requirements",
                 trigger="move", actor_basis="admin", reason="r",

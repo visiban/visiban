@@ -3454,6 +3454,24 @@ def _annotate_column_entered_at(qs):
     """
     if "_column_entered_at" in qs.query.annotations:
         return qs
+    return qs.annotate(
+        _column_entered_at=_db_models.Case(
+            _db_models.When(archived_at__isnull=False, then=_db_models.Value(None)),
+            _db_models.When(column__is_done=True, then=_db_models.Value(None)),
+            default=_open_visit_start(),
+            output_field=_db_models.DateTimeField(),
+        )
+    )
+
+
+def _open_visit_start():
+    """The correlated subquery behind ``_column_entered_at``, without its
+    archived / done-column short-circuit: the ``moved_at`` of the movement
+    that opened the card's visit to its current column, or NULL when no visit
+    is open there. ``_annotate_entry_override`` bounds the override to the same
+    visit (#2656), and needs it for done columns too, so both read this one
+    definition of a visit.
+    """
     from .models import CardMovement as _CM
     types = _CM.MovementType
     earlier = _CM.objects.filter(card=_db_models.OuterRef("card_id")).filter(
@@ -3486,13 +3504,8 @@ def _annotate_column_entered_at(qs):
             )
         )
     )
-    return qs.annotate(
-        _column_entered_at=_db_models.Case(
-            _db_models.When(archived_at__isnull=False, then=_db_models.Value(None)),
-            _db_models.When(column__is_done=True, then=_db_models.Value(None)),
-            default=_db_models.Subquery(visit_events.values("_visit_start")[:1]),
-            output_field=_db_models.DateTimeField(),
-        )
+    return _db_models.Subquery(
+        visit_events.values("_visit_start")[:1], output_field=_db_models.DateTimeField(),
     )
 
 
@@ -3798,21 +3811,34 @@ def _annotate_entry_override(qs):
     """Annotate the card's latest entry-requirements override (#2656).
 
     ``_entry_override_at`` / ``_entry_override_reason`` come from the newest
-    ``CardOverride`` of kind ``entry_requirements`` written for the card's
-    *current* column, so the card face can say "Overridden · N unmet" without
-    a request. A correlated subquery in the main SELECT, like
+    ``CardOverride`` of kind ``entry_requirements`` written during the card's
+    *current visit* to its column, so the card face can say "Overridden · N
+    unmet" without a request. A correlated subquery in the main SELECT, like
     ``_annotate_last_move`` (#1883): no per-card query, and the
     ``override_card_created_idx`` (card, -created_at) index serves it. A card
     moved on to another column has no override there until one is written.
     Idempotent like its neighbors.
+
+    Why the visit bound: matching on the column alone let a card that was
+    forced into a column, moved out, and moved back in without force show the
+    old visit's "Overridden". The bound is ``_open_visit_start`` (the start of
+    ``column_entered_at``'s visit, without its done-column short-circuit):
+    every override is written after the movement that opened its visit (create,
+    move and restore save the movement first), so ``created_at >=`` the visit
+    start keeps this visit's override and drops an earlier one. No open visit
+    (archived, or a column changed with no movement) means no override.
     """
     if "_entry_override_at" in qs.query.annotations:
         return qs
     from .models import CardOverride as _CO
+    # ``alias`` keeps the visit start out of the SELECT; the override subquery
+    # inlines it through ``OuterRef``, so it costs no query of its own.
+    qs = qs.alias(_entry_visit_start=_open_visit_start())
     latest = _CO.objects.filter(
         card=_db_models.OuterRef("pk"),
         column=_db_models.OuterRef("column_id"),
         kind=_CO.Kind.ENTRY_REQUIREMENTS,
+        created_at__gte=_db_models.OuterRef("_entry_visit_start"),
     ).order_by("-created_at", "-id")
     return qs.annotate(
         _entry_override_at=_db_models.Subquery(latest.values("created_at")[:1]),
@@ -3821,7 +3847,7 @@ def _annotate_entry_override(qs):
 
 
 def _entry_override(card):
-    """``(created_at, reason)`` of the card's current-column entry override, or
+    """``(created_at, reason)`` of the card's current-visit entry override, or
     ``(None, "")`` (#2656). Reads the ``_annotate_entry_override`` annotation;
     a card from a hand-built queryset runs the same expression for itself, so
     a missed queryset is slow, never wrong (the ``_column_entered_at`` contract).
