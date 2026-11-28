@@ -23,7 +23,8 @@ import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
 import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
 import { useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
-import { analyticsErrorMessage, analyticsErrorRetryable } from "../../../api/analyticsErrors";
+import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
+import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import { useFlowDrill } from "./useFlowDrill";
 
 interface Props {
@@ -54,6 +55,13 @@ interface Props {
   onFetchedFilters?: (filters: FlowFilters | null) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
+}
+
+/** The export's failure copy: a refusal gets its own words, and "Try again" only when retrying can help (#2428, #2645). */
+function exportFailedMessage(kind: AnalyticsErrorKind | null): string {
+  const own = kind === null ? null : analyticsErrorMessage(kind);
+  if (own) return own;
+  return "Export failed. Try again.";
 }
 
 function isEmpty(cycle: FlowCycleTime, throughput: FlowThroughput, cumulative: FlowCumulativeFlow, age: FlowWipAge) {
@@ -166,7 +174,7 @@ export default function AnalyticsOverview({
   useEffect(() => { setIsolated(null); }, [groupSignature]);
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
   const exportable = analytics?.swimlanes ? analytics : null;
-  const [exportFailed, setExportFailed] = useState(false);
+  const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | null>(null);
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
@@ -175,7 +183,7 @@ export default function AnalyticsOverview({
   const exportingRef = useRef(false);
   const exportHeatmap = async (data: AnalyticsData) => {
     if (exportingRef.current) return;
-    setExportFailed(false);
+    setExportFailed(null);
     if (!rowsCapped(data)) {
       exportCsv(data, mode);
       return;
@@ -183,12 +191,13 @@ export default function AnalyticsOverview({
     exportingRef.current = true;
     setExporting(true);
     try {
-      const full = await getBoardAnalytics(
+      // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
+      const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
         boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
-      ) as AnalyticsData;
+      ), cancelableWait) as AnalyticsData;
       exportCsv(full, mode);
-    } catch {
-      setExportFailed(true);
+    } catch (err) {
+      setExportFailed(analyticsErrorKind(err));
     } finally {
       exportingRef.current = false;
       setExporting(false);
@@ -207,7 +216,7 @@ export default function AnalyticsOverview({
         breakdownFields={fields}
         actions={canExport && exportable ? (
           <>
-          {exportFailed && <span role="alert" className="text-sm text-danger" data-testid="export-csv-failed">Export failed. Try again.</span>}
+          {exportFailed !== null && <span role="alert" className="text-sm text-danger" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
           <button
             type="button"
             onClick={() => { void exportHeatmap(exportable); }}

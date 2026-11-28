@@ -13,6 +13,7 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).f
 
 import AnalyticsView from '../components/Board/AnalyticsView'
 import { getBoardAnalytics } from '../api/boards'
+import { analyticsErrorMessage } from '../api/analyticsErrors'
 import { OVERVIEW_LIST_LIMIT } from '../api/analyticsLimits'
 import { rowsCapped, swimlanesNote, type AnalyticsData, type SwimlaneStat } from '../components/Board/flowMetrics/heatmap'
 
@@ -149,6 +150,43 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       expect(button).not.toHaveAttribute('aria-disabled')
       fireEvent.click(button)
       await vi.waitFor(() => expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(2))
+    })
+
+    it('shows the timeout copy, with no Try again, when the full export times out', async () => {
+      const timeout = { response: { status: 503, data: { code: 'analytics_timeout' }, headers: {} } }
+      mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => (
+        args[4] === undefined ? Promise.reject(timeout) : Promise.resolve(capped)
+      ))
+      renderTable()
+      await screen.findByTestId('dwell-swimlanes-note')
+      fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+      const failed = await screen.findByTestId('export-csv-failed')
+      expect(failed).toHaveTextContent(analyticsErrorMessage('timeout') as string)
+      expect(failed).not.toHaveTextContent('Try again')
+      expect(blobs).toHaveLength(0)
+      expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(1)
+    })
+
+    it('retries a busy full export once and exports one CSV', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        const busy = { response: { status: 503, data: { code: 'analytics_busy' }, headers: { 'retry-after': '1' } } }
+        let exportCalls = 0
+        mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => {
+          if (args[4] !== undefined) return Promise.resolve(capped)
+          exportCalls += 1
+          return exportCalls === 1 ? Promise.reject(busy) : Promise.resolve(full)
+        })
+        renderTable()
+        await screen.findByTestId('dwell-swimlanes-note')
+        fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+        await vi.advanceTimersByTimeAsync(1500)
+        await vi.waitFor(() => expect(blobs).toHaveLength(1))
+        expect(exportCalls).toBe(2)
+        expect(screen.queryByTestId('export-csv-failed')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })
