@@ -346,7 +346,8 @@ chart, and the **GitHub** Release. It does not publish the docs for the new rele
   the release commit's snapshot with the rest of the release).
 - **A refused tag cannot publish docs from `main`.** The refused tag stays on origin, but
   `--require-tag` also requires the tag pipeline's `release-main-pipeline-guard` job to be
-  `success` (#2398), so a later docs push to `main` leaves that version out of the build.
+  `success` (#2398), so a later docs push to `main` leaves that version out of the build
+  and, while `.env.example` still names the refused release, publishes nothing.
   A published GitLab Release is not that signal (`release.sh` creates it before the guard
   runs). A failed guard-status lookup fails the `main` `docs-build` job instead of skipping.
 - **A refusal caused by the guard's own job lists needs a new tag.** That covers a renamed
