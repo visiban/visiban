@@ -775,3 +775,85 @@ out blind.
       lock timeout there comes with no `[pg-activity-watch]` report.
     - There is deliberately no `statement_timeout` (it could fail legitimately slow statements)
       and no `idle_in_transaction_session_timeout` (it would kill the leaked holder and hide it).
+
+## `nightly-load-test`: every scenario slower at once on one NUC (#2726)
+
+**Signature:** a scheduled `nightly-load-test` breaches many budgets together, and the
+analytics-free endpoints are slower too: `notifications_unread`, `board_list` and `card_search`
+move with `board_full` and the aged analytics scenarios, instead of one scenario or one family
+moving on its own. A retry on the same runner reproduces the same numbers.
+
+**First seen:** 2026-11-28, pipeline 3125878005 (`main` at `d955d169e`), jobs 18447099746 and
+retry 18447317507, both on `gitlab-runner-nuc-2-visiban`. Every scenario was 1.08x to 1.90x
+slower than the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
+`gitlab-runner-nuc-3-visiban`). Both hosts report the same CPU (AMD Ryzen 7 PRO 8845HS).
+
+**Cause: the host, not the code.** An A/B of the two commits on one machine, on one fixture,
+found no difference:
+
+- The fixture was seeded once at `90c57e992` with the job's flags, then copied per side with
+  `CREATE DATABASE ... TEMPLATE` and migrated forward with each commit's own tree. Each side ran
+  `runserver --noreload` with `DEBUG=True`, as the job does.
+- The runs were interleaved (four rounds of 20 timed requests per scenario, the order flipped each
+  round), twice, with the order of the two servers swapped between the passes.
+- New over old, by scenario:
+
+    | scenario | p95, pass 1 | p95, pass 2 | p50, pass 1 | p50, pass 2 |
+    |---|---|---|---|---|
+    | `notifications_unread` | 1.01 | 0.96 | 0.99 | 1.00 |
+    | `notifications_list` | 1.22 | 0.95 | 0.99 | 0.98 |
+    | `board_list` | 1.00 | 1.11 | 1.00 | 1.01 |
+    | `board_full` | 1.06 | 1.05 | 1.00 | 1.00 |
+    | `card_search` | 1.03 | 0.88 | 1.01 | 0.96 |
+    | `card_list` | 1.01 | 1.00 | 1.01 | 1.02 |
+    | `board_movements` | 1.00 | 1.03 | 0.99 | 1.01 |
+    | `children_view` | 1.02 | 1.02 | 1.01 | 0.98 |
+    | `aged_flow_cycle_time` | 0.95 | 0.97 | 1.00 | 0.99 |
+
+- Every p50 ratio is between 0.96 and 1.02, and no p95 ratio repeats across the two passes, so
+  the differences are inside the job's own run-to-run spread (a median max/min of 1.09, see
+  [`nightly-load-test.md`](../development/nightly-load-test.md#pending-budgets)). CI
+  saw 1.28 to 1.90 on the same scenarios.
+- Neither `scripts/nightly_load_test.py`, the baseline file, `.gitlab-ci.yml` nor the
+  `seed_demo_data` command changed between the two commits, and no middleware, settings or
+  authentication code did either.
+
+The same job logs also carry a timing that the code range cannot have changed:
+`check_email_login_plan.py` times the unchanged `resolve_login_user` lookup at 20,000 users.
+Its p50 was 0.77 to 1.05 ms and its p95 0.92 to 1.50 ms in every run from 2026-11-20 to
+2026-11-27, on both NUCs. On 2026-11-28 it was 1.24/1.81 ms and 1.18/1.76 ms, the highest p95
+on record. The `provision_fuzz_token` steps (a process start plus a password hash) took 1.66 s
+and 1.22 s each, against 0.82 to 1.32 s in the 26 runs before.
+
+**Triage, next time:**
+
+1. Compare the `resolve_login_user at 20000 users: p50=... p95=...` line at the end of the job log
+   with earlier runs. A p95 above the 0.9 to 1.5 ms of earlier runs says the host is slow, whatever
+   the commit.
+2. If that line is normal and the slowdown is real, A/B the two commits on one machine as above
+   before bisecting. A slowdown across the analytics-free endpoints points at a per-request cost
+   (middleware, authentication, settings) or the host. A per-feature regression rarely reaches
+   them.
+3. Never raise a budget to fit a slow host. A budget only changes by the re-derivation rule in
+   [`nightly-load-test.md`](../development/nightly-load-test.md#budget-derivation-the-rule), from a run on a
+   healthy NUC.
+
+**What to check on the slow NUC** (a maintainer with shell access to the host):
+
+- **Jobs from other projects.** This project's CI only shows this project's jobs. If the host also
+  runs jobs for other projects (a group runner, or a second runner registered on the same machine),
+  check for builds running at the same time (`docker ps`, and the `concurrent` setting and the
+  `[[runners]]` entries in `/etc/gitlab-runner/config.toml`).
+- **Leftover containers, networks and volumes** from `compose-prod-drill`, the Helm drills and
+  kind clusters: `docker ps -a`, `docker network ls`, `docker volume ls`, and `docker system df`
+  for disk use. A stopped kind node or a drill database that did not shut down still holds memory
+  and I/O.
+- **Thermal state and clocks.** Both NUCs have the same CPU, so a lasting gap points at
+  throttling: compare `cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq` and
+  `sensors` under load on both hosts, and check the BIOS power profile.
+- **Memory and swap:** `free -h` and `vmstat 1`. Swapping makes every request slower in the same
+  way.
+- **Disk:** the Postgres service writes to the host's disk, so check free space and the disk's
+  health (`df -h`, `smartctl -a`).
+
+After a fix on the host, the soak count on !2136 restarts from the next green scheduled run.
