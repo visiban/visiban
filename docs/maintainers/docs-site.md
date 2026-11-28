@@ -86,7 +86,7 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves. It checks only the versions the build contains (`.stage/built-versions.json`) that mike published. CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`. Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`. `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
 - **`npm run check:sidebar`:** every page is in the sidebar exactly once.
 - **`npm run check:last-updated`:** the built pages show "Last updated" with the right date. On `/next/` it is the last commit of the page's `docs/` source. On `/` and `/vX.Y/` it is the last commit of the snapshot file, so the cut, or a later re-pin or fix. `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
-- **`npm test`:** the version-slug guard, the anchor model and the rewrite fact check, each with negative controls.
+- **`npm test`:** the version-slug guard, the publish decision and release lookup, the anchor model, the rewrite fact check, the converter and the version cut, each with negative controls. The cut suite (`npm run test:cut`) runs the real `cut-version.mjs` on a throwaway copy of the site: a write that fails midway leaves no partial directory, a rerun refuses an existing slug without `--replace`, and the entry added to `docs-versions.mjs` passes the slug and order guard.
 
 ## Deploy
 

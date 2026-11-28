@@ -22,7 +22,8 @@
     "test:anchors": "node scripts/test-anchor-model.mjs",
     "test:facts": "node scripts/test-rewrite-facts.mjs",
     "test:convert": "node scripts/test-mkdocs-convert.mjs",
-    "test": "node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs"
+    "test:cut": "node scripts/test-cut-version.mjs",
+    "test": "node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs && node scripts/test-cut-version.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.41.3",
