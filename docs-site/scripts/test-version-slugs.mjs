@@ -9,6 +9,7 @@ import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
 import { releasedVersions, buildEnv, setFrontmatter } from './build-site.mjs'
 import { shownDate } from './check-last-updated.mjs'
+import { bannerProblems } from './check-banners.mjs'
 import { checkedVersions } from './check-version-anchors.mjs'
 import { publishDecision, newestTag } from './publish-decision.mjs'
 import { NEXT_LABEL, builtVersions, currentEntry, hasSource, pageSources, pagePath, versionMenu } from './version-menu.mjs'
@@ -353,6 +354,19 @@ t('version menu: page sources map a path to .md, .mdx or index files', () => {
 t('version menu: the build reads DOCS_VERSIONS like astro.config.mjs', () => {
   assert.deepEqual(builtVersions(menuVersions, {}), menuVersions)
   assert.deepEqual(builtVersions(menuVersions, { DOCS_VERSIONS: 'v1.1' }), [menuVersions[1]])
+})
+
+t('banners: one ignored "unreleased" banner on /next/, none on releases', () => {
+  const ours = '<div class="vb-next-banner astro-x" data-pagefind-ignore>dev</div>'
+  const fm = '<div class="sl-banner astro-y">old</div>'
+  assert.deepEqual(bannerProblems(`<main>${ours}</main>`, true), [])
+  assert.deepEqual(bannerProblems('<main></main>', false), [])
+  // Negative controls: each way it went wrong, or could.
+  assert.deepEqual(bannerProblems(`${ours}${fm}`, true), ['a second, front-matter banner'])
+  assert.deepEqual(bannerProblems('<main></main>', true), ['0 "unreleased" banners, want 1'])
+  assert.deepEqual(bannerProblems(ours, false), ['an "unreleased" banner on a release page'])
+  assert.deepEqual(bannerProblems('<div class="vb-next-banner">dev</div>', true), ['the "unreleased" banner is in the search index'])
+  assert.deepEqual(bannerProblems(fm, false), []) // a release page's own front-matter banner is fine
 })
 
 console.log(`${passed} tests passed`)

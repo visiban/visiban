@@ -58,10 +58,9 @@ function stageNext() {
   cpSync(join(site, 'src/content.config.ts'), join(out, 'content.config.ts'))
   const src = workingTree()
   const files = convertTree({ ...src, prefix: '/next/', ref: 'main', edit: true })
-  const banner = JSON.stringify('Unreleased docs, built from main. <a href="/">Docs for the current release</a>')
-  for (const [rel, content] of files) {
-    write(join(out, 'content/docs', rel), isPage(rel) ? withFrontmatter(content, { banner: `\n  content: ${banner}` }) : content)
-  }
+  // The "unreleased" banner is src/overrides/NextBanner.astro, not front
+  // matter: a front-matter banner here would render as a second banner.
+  for (const [rel, content] of files) write(join(out, 'content/docs', rel), content)
   return files.size
 }
 
