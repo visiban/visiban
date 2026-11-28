@@ -107,7 +107,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
     let live = true;
     getDefaultChildBoardOptions(board.id)
       .then((o) => { if (live) { setOptions(o.boards); setOptionsTotal(o.boards_total); setUnavailable(o.unavailable ?? []); setUnavailableTotal(o.unavailable_total); } })
-      .catch(() => { if (live) { setOptions([]); setOptionsTotal(undefined); setUnavailable([]); } });
+      .catch(() => { if (live) { setOptions([]); setOptionsTotal(undefined); setUnavailable([]); setUnavailableTotal(undefined); } });
     return () => { live = false; };
   }, [board.id, checked]);
 

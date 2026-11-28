@@ -69,6 +69,17 @@ for (const width of [390, 1440]) {
     await expect(lane).toBeVisible({ timeout: 10_000 })
     await expect(lane).toContainText('2 in progress · 2 planned')
 
+    if (width < 1024) {
+      // The phone draws the same row fold: a toggle, with a 44px target.
+      const phoneFold = lane.getByRole('button', { name: '1 planned · Show' })
+      await expect(phoneFold).toHaveAttribute('aria-expanded', 'false')
+      expect((await phoneFold.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await phoneFold.click()
+      await expect(lane.getByRole('button', { name: '1 planned · Hide' })).toHaveAttribute('aria-expanded', 'true')
+      await lane.getByRole('button', { name: '1 planned · Hide' }).click()
+      await expect(lane.getByRole('button', { name: '1 planned · Show' })).toHaveAttribute('aria-expanded', 'false')
+    }
+
     if (width >= 1024) {
       // The row's planned child folds into the first column; Show unfolds it and the same button folds it back.
       const rowFold = lane.getByRole('button', { name: '1 planned · Show' })

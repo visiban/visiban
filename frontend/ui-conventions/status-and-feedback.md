@@ -63,6 +63,10 @@ When the server caps a list and sends `X-Total-Count` / `X-Truncated`, show `<p 
 
 **A capped option list says "Showing N of M <noun>, by <order>." (#2449).** For a list the server cuts to a limit and reports the full count (`boards_total`): `<p className="text-xs text-fg-muted">`, built only through `boardsCapLine` (`components/Card/childBoardOptionsCap.ts`), or `unavailableCapLine` for the disabled "can't take children yet" options (`unavailable_total`, #2720), so the wording stays in one place, computed once per render, and hidden when M is absent or no more than N. Tie it to its select with `aria-describedby` (`SelectDropdown`'s `ariaDescribedBy`).
 
+A cap line sits under the select it describes, in the same column, never beside it as another item in the select's row (#2720).
+
+A chooser built from a filtered subset of capped lists must still disclose the cap (tracked by a follow-up issue `#TBD-link-existing-cap`).
+
 ## Truncation inside nested flex chips
 
 Any chip built as an `inline-flex` container around one or more `truncate` text spans (custom-field chips, multi-select sub-chips, and any future nested-flex chip) must give **every** truncating span an explicit `min-w-0` (or a numeric `min-w-[Nrem]` floor), and give the **chip itself** `overflow-hidden`. A flex child's default `min-width: auto` is content-based — without an explicit override, `truncate`'s ellipsis never engages inside a flex container, and long content silently overflows the chip's own box onto whatever renders next in the row (#1411: this is why pinned custom-field chips rendered on top of their neighbors instead of clipping). A chip that needs to shrink in its own parent flex context (e.g. the card metadata row) must not be `shrink-0` with only a `max-w` — pair an explicit `min-w-[Nrem]` floor with the `max-w` instead, or it will overflow its parent rather than shrink into it.
