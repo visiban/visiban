@@ -141,10 +141,10 @@ describe('sortLanes rules (#2698)', () => {
     expect(names(sortLanes(ls, by('f:13', { emptyFirst: true, pins: [3] }), options, ctx()).ordered)).toEqual(['Three', 'Two', 'Five', 'Four', 'One'])
   })
   it('breaks ties with the tie-breaker in its default direction, then board order', () => {
-    expect(names(sortLanes(ls, by('f:13', { then: 'name' }), options, ctx()).ordered)).toEqual(['Four', 'One', 'Three', 'Two', 'Five'])
-    expect(names(sortLanes(ls, by('f:13', { then: 'name', reverse: true }), options, ctx()).ordered).slice(0, 2)).toEqual(['One', 'Three'])
+    expect(names(sortLanes(ls, by('f:13', { thenBy: 'name' }), options, ctx()).ordered)).toEqual(['Four', 'One', 'Three', 'Two', 'Five'])
+    expect(names(sortLanes(ls, by('f:13', { thenBy: 'name', reverse: true }), options, ctx()).ordered).slice(0, 2)).toEqual(['One', 'Three'])
     const t = [lane(1, 'B', { custom_field_values: [val(13, 'High')] }), lane(2, 'A', { custom_field_values: [val(13, 'High')] })]
-    expect(names(sortLanes(t, by('f:13', { then: 'name' }), options, ctx()).ordered)).toEqual(['A', 'B'])
+    expect(names(sortLanes(t, by('f:13', { thenBy: 'name' }), options, ctx()).ordered)).toEqual(['A', 'B'])
     expect(names(sortLanes(t, by('f:13'), options, ctx()).ordered)).toEqual(['B', 'A'])
   })
   it('keeps pinned lanes on top in board order, ignoring the sort', () => {
@@ -166,9 +166,10 @@ describe('sortLanes rules (#2698)', () => {
 describe('lane sort URL state (#2698)', () => {
   it('round-trips and never writes defaults', () => {
     expect(writeLaneSortParams(new URLSearchParams('view=board'), by('name')).toString()).toBe('view=board&lsort=name')
-    const full = by('f:13', { reverse: true, then: 'name', emptyFirst: true, pins: [3, 1], keepSorted: false })
+    const full = by('f:13', { reverse: true, thenBy: 'name', emptyFirst: true, pins: [3, 1], keepSorted: false })
     const p = writeLaneSortParams(new URLSearchParams(), full)
     expect(parseLaneSortParams(p)).toEqual(full)
+    expect(p.get("lsort_then")).toBe("name") // #2727: the shared-link param name is unchanged by the thenBy rename
     expect(writeLaneSortParams(p, null).toString()).toBe('')
   })
   it('ignores unknown and malformed values', () => {
@@ -188,13 +189,13 @@ describe('lane sort summary and accessible name (#2698)', () => {
     expect(laneSortSummary(by('f:13'), options, 0)).toBe('Lanes: Sorted by Priority ↓')
     expect(laneSortSummary(by('f:13', { reverse: true }), options, 0)).toBe('Lanes: Sorted by Priority ↑')
     expect(laneSortSummary(by('name'), options, 0)).toBe('Lanes: Sorted by Name A→Z')
-    expect(laneSortSummary(by('f:13', { then: 'name' }), options, 1)).toBe('Lanes: Sorted by Priority ↓ +2')
-    expect(laneSortSummary(by('f:13', { then: 'name', emptyFirst: true }), options, 3)).toBe('Lanes: Sorted by Priority ↓ +3')
+    expect(laneSortSummary(by('f:13', { thenBy: 'name' }), options, 1)).toBe('Lanes: Sorted by Priority ↓ +2')
+    expect(laneSortSummary(by('f:13', { thenBy: 'name', emptyFirst: true }), options, 3)).toBe('Lanes: Sorted by Priority ↓ +3')
     // Name always has a value, so "no value first" is not a rule there.
     expect(laneSortSummary(by('name', { emptyFirst: true }), options, 0)).toBe('Lanes: Sorted by Name A→Z')
   })
   it('spells the full rule, reading → as "to"', () => {
-    const s = by('f:13', { then: 'name' })
+    const s = by('f:13', { thenBy: 'name' })
     expect(laneSortRuleText(s, options, 1)).toBe('Priority, Critical → Low. Then Name, A → Z. 1 lane pinned. Lanes with no value last.')
     expect(laneSortAccessibleName(s, options, 1)).toBe(
       'Lanes: Sorted by Priority, Critical to Low. Then Name, A to Z. 1 lane pinned. Lanes with no value last. Change lane order',

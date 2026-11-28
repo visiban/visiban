@@ -152,7 +152,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
             options={options}
             selected={sort?.key ?? null}
             emptyKeys={emptyKeys}
-            onSelect={(key) => apply(key === null ? null : { ...(sort ?? newLaneSort(key)), key, reverse: false, then: sort?.then === key ? null : sort?.then ?? null })}
+            onSelect={(key) => apply(key === null ? null : { ...(sort ?? newLaneSort(key)), key, reverse: false, thenBy: sort?.thenBy === key ? null : sort?.thenBy ?? null })}
           />
           {sort && main && (
             <>
@@ -173,8 +173,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
                   className="w-full"
                   escapePriority={26}
                   options={[{ value: NOTHING, label: "Nothing (board order)" }, ...options.filter((o) => o.key !== sort.key).map((o) => ({ value: o.key, label: o.label, group: o.group }))]}
-                  selected={sort.then ?? NOTHING}
-                  onChange={(v) => apply({ ...sort, then: !v || v === NOTHING ? null : v })}
+                  selected={sort.thenBy ?? NOTHING}
+                  onChange={(v) => apply({ ...sort, thenBy: !v || v === NOTHING ? null : v })}
                 />
               </div>
               {!main.alwaysHasValue && (

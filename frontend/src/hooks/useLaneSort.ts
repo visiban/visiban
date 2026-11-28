@@ -86,7 +86,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
   }, [writeSort]);
 
   const mainOk = requested ? options.some((o) => o.key === requested.key) : true;
-  const thenOk = requested?.then ? options.some((o) => o.key === requested.then) : true;
+  const thenOk = requested?.thenBy ? options.some((o) => o.key === requested.thenBy) : true;
 
   useEffect(() => {
     if (!requested) return;
@@ -96,17 +96,17 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
       // (admin-only for a member, or unknown to this board) "can't be used".
       setNotice(label ? { kind: "deleted", field: label } : { kind: "cant_use" });
       writeSort(null);
-    } else if (!thenOk && requested.then) {
-      const label = labels.current.get(requested.then);
+    } else if (!thenOk && requested.thenBy) {
+      const label = labels.current.get(requested.thenBy);
       if (label) setNotice({ kind: "then_deleted", field: label });
-      writeSort({ ...requested, then: null });
+      writeSort({ ...requested, thenBy: null });
     }
   }, [requested, mainOk, thenOk, writeSort]);
 
   const sort = useMemo<LaneSort | null>(() => {
     if (!requested || !mainOk) return null;
     const laneIds = new Set(swimlanes.map((l) => l.id));
-    return { ...requested, then: thenOk ? requested.then : null, pins: requested.pins.filter((id) => laneIds.has(id)) };
+    return { ...requested, thenBy: thenOk ? requested.thenBy : null, pins: requested.pins.filter((id) => laneIds.has(id)) };
   }, [requested, mainOk, thenOk, swimlanes]);
 
   const ctx = useMemo<LaneSortContext>(() => ({ cards, columns, shownCardIds }), [cards, columns, shownCardIds]);
@@ -117,7 +117,7 @@ export function useLaneSort({ swimlanes, laneFieldDefs, cardFieldDefs, isAdmin, 
     const out = new Set<string>();
     for (const o of options) {
       if (o.alwaysHasValue) continue;
-      if (sortLanes(swimlanes, { key: o.key, reverse: false, then: null, emptyFirst: false, pins: [], keepSorted: true }, [o], ctx).noValuesYet) out.add(o.key);
+      if (sortLanes(swimlanes, { key: o.key, reverse: false, thenBy: null, emptyFirst: false, pins: [], keepSorted: true }, [o], ctx).noValuesYet) out.add(o.key);
     }
     return out;
   }, [options, swimlanes, ctx]);
