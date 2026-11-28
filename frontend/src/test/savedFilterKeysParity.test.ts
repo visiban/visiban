@@ -33,6 +33,7 @@ const FILTER_STATE_KEYS: Record<keyof FilterState, true> = {
   parentFilter: true,
   parentLaneFilter: true,
   plannedFilter: true,
+  entryFilter: true,
 }
 
 describe('FilterState keys parity with backend', () => {

@@ -7,6 +7,7 @@ import { sanitizeLaneFilter } from "../utils/laneFilter";
 import { sanitizeSubColumnIds, sanitizeTrackStates } from "../utils/stageFilter";
 import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentFilter";
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
+import { sanitizeEntryFilter } from "../utils/entryFilter";
 import { normalizeFiltersForSave } from "../utils/numberFilter";
 
 export { normalizeFiltersForSave };
@@ -99,6 +100,7 @@ export function useSavedFilters(boardId: number) {
     const parentLaneFilter = sanitizeParentLaneFilter(s["parentLaneFilter"]);
     // #2550 — absent in a filter saved before the Planned filter existed.
     const plannedFilter = sanitizePlannedFilter(s["plannedFilter"]);
+    const entryFilter = sanitizeEntryFilter(s["entryFilter"]);
     return {
       search: typeof s["search"] === "string" ? s["search"] : EMPTY_FILTER.search,
       assigneeIds: Array.isArray(s["assigneeIds"])
@@ -134,6 +136,7 @@ export function useSavedFilters(boardId: number) {
       ...(parentFilter !== undefined ? { parentFilter } : {}),
       ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
       ...(plannedFilter !== undefined ? { plannedFilter } : {}),
+      ...(entryFilter !== undefined ? { entryFilter } : {}),
     };
   }, []);
 

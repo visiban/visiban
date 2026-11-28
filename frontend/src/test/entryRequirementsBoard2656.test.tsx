@@ -180,3 +180,50 @@ describe('drag verdict', () => {
     expect(entryWarnSentence('Proposal', 0)).toBe('')
   })
 })
+
+describe('Entry requirements filter', () => {
+  it('sanitizes, matches, labels and chips', async () => {
+    const { sanitizeEntryFilter, matchesEntryFilter, entryFilterLabel, entryFilterChipLabel } = await import('../utils/entryFilter')
+    expect(sanitizeEntryFilter('unmet')).toBe('unmet')
+    expect(sanitizeEntryFilter('overridden')).toBe('overridden')
+    expect(sanitizeEntryFilter('bogus')).toBeUndefined()
+    expect(sanitizeEntryFilter(1)).toBeUndefined()
+    const counts = new Map([[1, 2], [2, 1]])
+    const a = { id: 1, entry_override_at: null }
+    const b = { id: 2, entry_override_at: '2026-11-27T10:00:00Z' }
+    const c = { id: 3, entry_override_at: '2026-11-27T10:00:00Z' }
+    expect([a, b, c].filter((x) => matchesEntryFilter(x, 'unmet', counts)).map((x) => x.id)).toEqual([1, 2])
+    expect([a, b, c].filter((x) => matchesEntryFilter(x, 'overridden', counts)).map((x) => x.id)).toEqual([2])
+    expect(matchesEntryFilter(a, undefined, undefined)).toBe(true)
+    // Deny on absent input (#1075): an active filter without counts matches nothing.
+    expect(matchesEntryFilter(a, 'unmet', undefined)).toBe(false)
+    expect(entryFilterLabel(undefined)).toBeNull()
+    expect(entryFilterLabel('unmet')).toBe('Unmet entry requirements')
+    expect(entryFilterLabel('overridden')).toBe('Overridden')
+    expect(entryFilterChipLabel('unmet')).toBe('Entry: unmet')
+    expect(entryFilterChipLabel('overridden')).toBe('Entry: overridden')
+  })
+
+  it('filterCards applies it and counts it as active', async () => {
+    const { filterCards, hasActiveClientFilters } = await import('../utils/filterCards')
+    const { EMPTY_FILTER, countActiveFilters } = await import('../components/Board/FilterBar')
+    const cards = [makeCard({ id: 1 }), makeCard({ id: 2 })]
+    const f = { ...EMPTY_FILTER, entryFilter: 'unmet' as const }
+    expect(hasActiveClientFilters(f)).toBe(true)
+    expect(countActiveFilters(f)).toBe(1)
+    expect(filterCards(cards, f, null, undefined, undefined, undefined, undefined, undefined, new Map([[2, 1]]))).toEqual([2])
+    expect(filterCards(cards, f)).toEqual([])
+  })
+
+  it('chip dismisses back to Any', async () => {
+    const { buildFilterChips } = await import('../components/Board/filterChips')
+    const { EMPTY_FILTER } = await import('../components/Board/FilterBar')
+    const onChange = vi.fn()
+    const board = { columns: [], swimlanes: [], cards: [], labels: [], members: [], custom_field_definitions: [], swimlane_custom_field_definitions: [] } as never
+    const chips = buildFilterChips(board, { ...EMPTY_FILTER, entryFilter: 'overridden' }, onChange, 'MM/DD/YYYY')
+    const chip = chips.find((x) => x.key === 'entry')!
+    expect(chip.label).toBe('Entry: overridden')
+    chip.onDismiss()
+    expect(onChange.mock.calls[0][0]).not.toHaveProperty('entryFilter')
+  })
+})

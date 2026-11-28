@@ -6808,8 +6808,12 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         "search", "assigneeIds", "labelIds", "priorities", "dueDate", "blockedOnly",
         "customFields", "visibleCustomFieldFilterIds", "laneFilter",
         "subColumnIds", "trackStates", "parentFilter", "plannedFilter",
-        "parentLaneFilter",
+        "parentLaneFilter", "entryFilter",
     }
+    # entryFilter (#2656) is additive and optional: "unmet" or "overridden",
+    # the board's Entry requirements facet, matched client-side. Mirrored in
+    # frontend/src/utils/entryFilter.ts (pinned by filter_state_keys.json).
+    _ENTRY_FILTER_VALUES = {"unmet", "overridden"}
     # plannedFilter (#2550) is additive and optional: "hide" or "only" planned
     # children, matched client-side on the card's own planned state. Mirrored
     # in frontend/src/utils/plannedFilter.ts (pinned by filter_state_keys.json).
@@ -6888,7 +6892,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     state_json = serializers.DictField(
         help_text=(
             "Serialized FilterState: {search, assigneeIds, labelIds, priorities, dueDate, "
-            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter}."
+            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter}."
         ),
     )
 
@@ -6977,6 +6981,10 @@ class SavedFilterSerializer(serializers.ModelSerializer):
             pl = value["plannedFilter"]
             if not (isinstance(pl, str) and pl in self._PLANNED_FILTER_VALUES):
                 raise serializers.ValidationError('state_json.plannedFilter must be "hide" or "only".')
+        if "entryFilter" in value:
+            ef = value["entryFilter"]
+            if not (isinstance(ef, str) and ef in self._ENTRY_FILTER_VALUES):
+                raise serializers.ValidationError('state_json.entryFilter must be "unmet" or "overridden".')
         if "customFields" in value:
             self._validate_custom_fields(value["customFields"])
         if "laneFilter" in value:

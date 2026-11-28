@@ -2692,6 +2692,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The Filter panel and search result alone, before the Show chip narrows it.
   // `hiddenCount` and its "Clear" control belong to this set: a chip is cleared
   // from the Show row, not from the filter bar.
+  // Unmet entry requirements per card (#2656), for its own column and lane:
+  // the card face line, from the board payload with no request. Empty (and
+  // nothing computed) on a board with no column mode set.
+  const entryUnmetByCard = useMemo(() => {
+    const m = new Map<number, number>();
+    if (!boardHasEntryRequirements(board.columns)) return m;
+    const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
+    for (const c of board.cards) {
+      if (c.archived_at) continue;
+      const n = cardEntryUnmetCount(c, board.columns, board.swimlanes, ctx);
+      if (n > 0) m.set(c.id, n);
+    }
+    return m;
+  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
+
   const panelFilteredCardIds: Set<number> | null = useMemo(() => {
     const filters = effectiveFilters;
     const clientFiltersActive = hasActiveClientFilters(filters);
@@ -2699,8 +2714,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchMatchIds !== null) return searchMatchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchMatchIds ? [...searchMatchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }));
-  }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days]);
+    return new Set(filterCards(board.cards, filters, searchMatchIds ? [...searchMatchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard));
+  }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
 
   const filteredCardIds: Set<number> | null = useMemo(() => {
     if (showChip === "all") return panelFilteredCardIds;
@@ -3012,21 +3027,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     },
     [board],
   );
-
-  // Unmet entry requirements per card (#2656), for its own column and lane:
-  // the card face line, from the board payload with no request. Empty (and
-  // nothing computed) on a board with no column mode set.
-  const entryUnmetByCard = useMemo(() => {
-    const m = new Map<number, number>();
-    if (!boardHasEntryRequirements(board.columns)) return m;
-    const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
-    for (const c of board.cards) {
-      if (c.archived_at) continue;
-      const n = cardEntryUnmetCount(c, board.columns, board.swimlanes, ctx);
-      if (n > 0) m.set(c.id, n);
-    }
-    return m;
-  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
 
   // The Warn-mode drag sentence (#2656): a forward move into a Warn column the
   // card does not meet goes through and is flagged; say so, with no verdict.
