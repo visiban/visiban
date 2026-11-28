@@ -134,6 +134,15 @@ export function laneTierFields(lane: Swimlane, definitions: SwimlaneCustomFieldD
   };
 }
 
+/**
+ * The lane details toggle (#2662, #2668): shown when fields sit behind it, a default-team row does,
+ * or the Band is one line (a value may be clipped). Its text counts the fields behind it ("Show N
+ * more") or, at N=0, says "Show details". One rule for the lane and the Swimlane fields Preview (#2723).
+ */
+export function laneToggleState(moreCount: number, teamRows: number, bandLength: number): { show: boolean; text: string } {
+  return { show: moreCount > 0 || teamRows > 0 || bandLength > BAND_DEFAULT_COUNT, text: moreCount > 0 ? `Show ${moreCount} more` : "Show details" };
+}
+
 export interface LaneBandLimit {
   usage: LaneUsage;
   reading: LaneLimitReading;

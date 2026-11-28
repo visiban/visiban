@@ -3,7 +3,7 @@ import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { BoardFull, CustomFieldType, LaneTier, SwimlaneCustomFieldDefinition } from "../../types";
-import { BAND_MAX_COUNT, DEFAULT_LANE_DETAILS_CAP, LANE_DETAILS_CAP_OPTIONS, effectiveLaneDetailsCap, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
+import { BAND_MAX_COUNT, laneToggleState, DEFAULT_LANE_DETAILS_CAP, LANE_DETAILS_CAP_OPTIONS, effectiveLaneDetailsCap, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
@@ -762,6 +762,8 @@ function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
   const details = fields.filter((f) => tierOf(f) === "details");
   const hidden = fields.filter((f) => tierOf(f) === "hidden");
   const more = onBand.length - band.length + details.length + hidden.length;
+  // The lane's rule (#2723): no default-team row in a preview.
+  const toggle = laneToggleState(more, 0, band.length);
   return (
     <div className="mt-3" data-testid="swimlane-tier-preview">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Preview</p>
@@ -774,7 +776,13 @@ function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
             ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
             : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
         })}
-        {more > 0 && <span className="text-xs text-fg-secondary">Show {more} more</span>}
+        {toggle.show && (
+          // The lane's toggle, drawn inert (#2723): after the Band fields, text-link color, chevron.
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-info-on-tint" data-testid="swimlane-tier-preview-toggle">
+            {toggle.text}
+            <svg aria-hidden="true" className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
+          </span>
+        )}
       </div>
       <p className="mt-1 text-xs text-fg-muted">Details: {more > hidden.length ? [...onBand.slice(band.length), ...details].map((f) => f.name).join(", ") : "none"}</p>
       <p className="text-xs text-fg-muted">Hidden on band: {hidden.length ? hidden.map((f) => f.name).join(", ") : "none"}</p>
