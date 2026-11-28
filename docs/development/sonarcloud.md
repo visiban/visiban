@@ -132,8 +132,8 @@ Measured on 2026-11-28 in `node:22-alpine` with `docker --memory=2g`, using a ho
 |---|---|---|---|---|
 | Single run, all of `src/` (before #2532) | 1536 MB | passes | 1.72 GB | 37 s |
 | Single run, all of `src/` (before #2532) | 1408 MB | `Reached heap limit` | 1.59 GB | 32 s |
-| `app` + `src/test` without the default-project file (single run) | 1408 MB | passes | 1.59 GB | 25 s |
-| `app` + `src/test` without the default-project file (single run) | 1344 MB | `Reached heap limit` | 1.53 GB | 32 s |
+| `app` + `src/test` without the default-project file (single run) | 1408 MB | passes | 1.59 GB | 33 s |
+| `app` + `src/test` without the default-project file (single run) | 1344 MB | `Reached heap limit` | 1.53 GB | 41 s |
 | `app` | 1536 MB | passes | 1.41 GB | 12 s |
 | `app` | 1152 MB | passes | 1.21 GB | 15 s |
 | `app` | 896 MB | passes | 1.06 GB | 19 s |
