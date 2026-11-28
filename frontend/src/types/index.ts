@@ -1005,6 +1005,12 @@ export interface Card {
   blocked_at: string | null;
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
+  /** #2656: when the card was overridden past its current column's entry
+   *  requirements (Block column, `force`: an admin or the eligible assignee) during its current visit there, or null. Read-only; drives the face's
+   *  "Overridden · N unmet". Optional so pre-1.3 fixtures type-check; never on the share payload. */
+  entry_override_at?: string | null;
+  /** #2656: the reason recorded with that override; `""` when `entry_override_at` is null. */
+  entry_override_reason?: string;
   /** #1923: id of the user who set the current assignee; null when unassigned, imported, or the assigner was deleted. Read-only. */
   assigned_by?: number | null;
   /** Gated stages (#1102): index of the card's sub-column in `column.sub_columns`; 0 on a plain column. */

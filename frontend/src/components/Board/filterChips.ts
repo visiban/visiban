@@ -8,6 +8,7 @@ import { numberFilterDisplay } from "../../utils/numberFilter";
 import { stageSubColumns } from "../../utils/stages";
 import { parentFilterLabel, parentLaneFilterLabel } from "../../utils/parentFilter";
 import { plannedFilterChipLabel } from "../../utils/plannedFilter";
+import { entryFilterChipLabel } from "../../utils/entryFilter";
 import { dimensionFilterParts, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import type { FilterState } from "./FilterBar";
@@ -137,6 +138,18 @@ export function buildFilterChips(
       label: `Parent lane: ${parentLaneLabel}`,
       onDismiss: () => {
         const { parentLaneFilter: _dropped, ...rest } = filters;
+        onChange(rest);
+      },
+    });
+  }
+
+  // #2656 — "Entry: unmet" / "Entry: overridden"; removing it is Any again.
+  if (filters.entryFilter !== undefined) {
+    chips.push({
+      key: "entry",
+      label: entryFilterChipLabel(filters.entryFilter),
+      onDismiss: () => {
+        const { entryFilter: _dropped, ...rest } = filters;
         onChange(rest);
       },
     });

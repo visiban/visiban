@@ -154,11 +154,16 @@ export function activityLabel(
     // assigner (admin basis, older or imported row, deleted account) the row
     // names no one rather than guessing.
     case "override_used": {
-      const list = (d.to_value ?? "").split(",").filter(Boolean).map((k) => (k === "wip" ? "WIP" : k));
+      const raw = (d.to_value ?? "").split(",").filter(Boolean);
+      const list = raw.filter((k) => k !== "entry_requirements").map((k) => (k === "wip" ? "WIP" : k));
       const kinds = list.join(" and ");
       const noun = list.length > 1 ? "limits" : "limit";
       const basis = d.from_value === "assignee" ? "assignee override" : "admin override";
-      const head = `${kinds ? `${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}` : "Card"} ${noun} overridden (${basis})`;
+      // #2571: an entry-requirements override reads as the move it was, never
+      // as the raw kind ("Entry_requirements limit overridden").
+      const head = raw.includes("entry_requirements")
+        ? `Moved this in anyway past its entry requirements${kinds ? ` and the ${kinds} ${noun}` : ""} (${basis})`
+        : `${kinds ? `${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}` : "Card"} ${noun} overridden (${basis})`;
       const withReason = d.item_text ? `${head}. Reason: ${d.item_text}` : head;
       return `${withReason}${overrideAssignerSuffix(event_type, data)}`;
     }

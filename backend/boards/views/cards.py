@@ -1088,6 +1088,9 @@ class CardViewSet(viewsets.ModelViewSet):
         # broadcast payload already computed the open visit (#459), so hand it
         # over rather than spending a query on the same answer.
         serializer.instance._column_entered_at = result.payload["column_entered_at"]
+        # Likewise the entry override (#2656) the service parked on its card.
+        serializer.instance._entry_override_at = getattr(result.card, "_entry_override_at", None)
+        serializer.instance._entry_override_reason = getattr(result.card, "_entry_override_reason", "")
         # A card created in this request has no dimension plans (#1922), so
         # park the empty list rather than let the 201 body query the manager.
         setattr(serializer.instance, _PARKED_DIMENSION_PLANS, [])

@@ -57,6 +57,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -1392,6 +1393,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     );
 
   const column = board.columns.find((c) => c.id === localCard.column);
+  // #2571: "1 entry requirement for Proposal not met" / "Moved in anyway · 2 not met".
+  const entryDetailLine = cardEntryDetailLine(
+    column && boardHasEntryRequirements(board.columns)
+      ? cardEntryUnmetCount(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets })
+      : 0,
+    column?.name ?? "", !!localCard.entry_override_at,
+  );
   const cardHasTracks = (column?.tracks?.length ?? 0) > 0;
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
@@ -1748,6 +1756,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 </div>
               )}
             </div>
+            {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
+            {entryDetailLine && <p className="mt-0.5 px-1 text-xs text-warning-on-tint" data-testid="card-entry-status">{entryDetailLine}</p>}
             {/* Parent chip (#2455): on a card that has children, named by the board's
                 parent_name_singular. The count is the live rollup's total (#2210), never
                 a second field; it also counts children on boards the viewer cannot open.

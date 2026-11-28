@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type RefObject } from "react";
 import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
 import type { PlannedFilter } from "../../utils/plannedFilter";
+import type { EntryFilter } from "../../utils/entryFilter";
 import type { BoardFull, BoardUser, CustomFieldDefinition, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
@@ -114,6 +115,8 @@ export interface FilterState {
    * from EMPTY_FILTER (absent = Any), like `parentFilter`. Matched on the card's own `planned` field.
    */
   plannedFilter?: PlannedFilter;
+  /** #2656 — the Entry requirements facet; optional and absent from EMPTY_FILTER (absent = Any), like `plannedFilter`. */
+  entryFilter?: EntryFilter;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion
@@ -143,6 +146,7 @@ export function countActiveFilters(f: FilterState): number {
     f.parentFilter !== undefined,
     f.parentLaneFilter !== undefined,
     f.plannedFilter !== undefined,
+    f.entryFilter !== undefined,
     // #2205 — all lane rules count as one dimension; the per-rule count is on the Lanes trigger.
     isLaneFilterActive(f.laneFilter),
   ].filter(Boolean).length;

@@ -202,6 +202,8 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `is_blocked` | boolean | yes | no | *Added in 1.3* (#1149). `true` when the card is blocked manually (`blocked_at` is set) or by at least one active `blocks` relation (`blocker_count` > 0). Derived; the one signal the card face and the board's **Blocked only** filter show. |
 | `blocked_at` | string / null | yes | no | *Added in 1.3* (#1149). When the card's open [manual block](#block-and-unblock-since-13) started, or `null` when it is not manually blocked. Changes only through the block and unblock endpoints; PATCH ignores it. |
 | `blocked_reason` | string | yes | no | *Added in 1.3* (#1149). The open manual block's reason; `""` when not manually blocked. Changes only through the block endpoint. |
+| `entry_override_at` | string (ISO 8601) \| null | yes | no | *Added in 1.3* (#2656). When the card was last moved (or created, or restored) past the entry requirements of its **current** column with an override (`?force=true` on a Block column, by an admin or the card's eligible assignee; a Hard column refuses every role), during the current visit to its column, or `null`. Moving to another column clears it until an override is written there, and an override from an earlier visit to the same column does not count: a card moved out and back in without an override reads `null`. `null` also for an archived card (archiving ends the visit). The board shows "Overridden · N unmet" from it. Never on share-link payloads. |
+| `entry_override_reason` | string | yes | no | *Added in 1.3* (#2656). The reason recorded with that override; `""` when `entry_override_at` is `null`. Never on share-link payloads. |
 | `blocker_count` | integer | yes | no | Number of active cards blocking this one — see [Relations](#relations-since-12). Counts only the `blocks` relation type, only where this card is the blocked end, and only where the blocking card is not archived. `relates_to` never contributes. The relation list itself is not on the card payload; fetch it from the relations endpoint. |
 
 **Example response**
@@ -246,7 +248,9 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
   "blocker_count": 1,
   "is_blocked": true,
   "blocked_at": null,
-  "blocked_reason": ""
+  "blocked_reason": "",
+  "entry_override_at": null,
+  "entry_override_reason": ""
 }
 ```
 
@@ -1802,7 +1806,7 @@ They are in the timeline's `field` group and carry `item_text` like `custom_fiel
 - **Who:** board admins and site admins, as before. When the board's `allow_assignee_override` is `true` (default `false`, admin-only to change), also the card's assignee with role `member`, provided someone else assigned the card to them (`assigned_by` is set and is not the caller).
 - **`override_reason`** (optional body field, string): stripped, at most 500 characters, no NUL bytes; otherwise `400 {"override_reason": ["..."]}`. **Required** for an assignee override: `400 {"code": "override_reason_required", "detail": "..."}`. Optional for an admin force (recorded as `""`), so existing clients keep working. Visible to everyone on the board.
 - **403 body** gains `code` (additive): `{"detail": "Only board admins can override a WIP limit.", "code": "force_not_permitted"}`. On a board with the switch on, `detail` reads `"Only board admins, or the card's assignee when someone else assigned it to them, can override a WIP limit."` (or `weight`). A self-assigned assignee on a board with the switch on gets `{"detail": "You assigned this card to yourself, so a board admin needs to move it anyway.", "code": "force_not_permitted", "reason": "self_assigned"}`.
-- **Response/broadcast:** when a limit was overridden, the create (`201`), move and restore bodies and the `card.moved` / `card.created` / `card.unarchived` frames carry an additive `override: {kinds: ["wip"|"weight", ...], actor_basis: "admin"|"site_admin"|"assignee", actor: {id, username}, reason}`. Absent otherwise.
+- **Response/broadcast:** when a limit was overridden, the create (`201`), move and restore bodies and the `card.moved` / `card.created` / `card.unarchived` frames carry an additive `override: {kinds: ["wip"|"weight"|"entry_requirements", ...], actor_basis: "admin"|"site_admin"|"assignee", actor: {id, username}, reason}`. Absent otherwise.
 - **Card field `assigned_by`** (read-only, user id or `null`): who set the current assignee. `null` when unassigned, imported, or the assigner was deleted; a `null` value is never eligible for the assignee basis.
-- **History:** each override writes one `CardOverride` row per kind and an `override_used` activity (`from_value` = basis, `to_value` = kinds, `item_text` = reason, `assigned_by` = who assigned the card on an `assignee` basis, #2594). The card's History reads "… (assignee override). Reason: … · Assigned by {name}"; with no assigner on the row it names no one.
+- **History:** each override writes one `CardOverride` row per kind and an `override_used` activity (`from_value` = basis, `to_value` = kinds, `item_text` = reason, `assigned_by` = who assigned the card on an `assignee` basis, #2594). The card's History reads "… (assignee override). Reason: … · Assigned by {name}"; with no assigner on the row it names no one. Since 1.3 (#2571), an `entry_requirements` kind reads "Moved this in anyway past its entry requirements (admin override). Reason: ..." and names any WIP or weight limit the same reason covered. Only the History text changed: the activity's `event_type`, `from_value`, `to_value` and `item_text` shapes are as before, and no request or response field was added or changed.
 - MCP tools take no `force`: a Block limit acts as Hard over MCP.
