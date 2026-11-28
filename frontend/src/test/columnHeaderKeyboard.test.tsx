@@ -213,6 +213,9 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     act(() => nameBtn.focus())
     expect(nameBtn.className).not.toContain('truncate')
     expect(nameBtn.className).toContain('whitespace-normal')
+    // Word boundaries first, never mid-word ("Prosp/ect", #2389): break-words, not overflow-wrap:anywhere (#2713).
+    expect(nameBtn.className).toContain('break-words')
+    expect(nameBtn.className).not.toContain('overflow-wrap:anywhere')
     await user.tab()
     expect(nameBtn.className).toContain('truncate')
   })
@@ -228,9 +231,13 @@ describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)',
     expect(name.className).toContain('truncate')
   })
 
-  it('the chevron has a 44px hit area under a coarse pointer without changing the glyph (#2646)', () => {
+  // jsdom evaluates no media query, so the geometry (44x44, never over the column separator) is proven in
+  // e2e/column-header-touch-target-2713.spec.ts. This only pins the shape: a real box, no escaping pseudo-element.
+  it('the chevron is a 44px box under a coarse pointer, with no pseudo-element hit area (#2646, #2713)', () => {
     renderHeader()
-    expect(screen.getByRole('button', { name: 'Collapse column Backlog' }).className).toContain('[@media(pointer:coarse)]:before:-inset-y-[18px] [@media(pointer:coarse)]:before:-inset-x-[19px]')
+    const chevron = screen.getByRole('button', { name: 'Collapse column Backlog' })
+    expect(chevron.className).toContain('[@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11')
+    expect(chevron.className).not.toContain('before:')
   })
 
   it('a non-admin name truncates too and carries the full name as its title', () => {

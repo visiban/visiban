@@ -279,7 +279,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         ref={setNodeRef}
         style={{ ...style, ...columnTintStyle(column.color), ...(width != null ? { width } : {}) }}
         // A tinted panel (#2270): bg-surface / border-line are the fallback when the color is not a hex.
-        className="relative min-w-0 self-start box-border px-2.5 py-2 bg-surface border border-line rounded-lg group/col transition"
+        // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
+        className="relative min-w-0 self-start box-border px-2.5 [@media(pointer:coarse)]:pl-11 py-2 bg-surface border border-line rounded-lg group/col transition"
         data-no-pan
         onDoubleClick={isAdmin ? () => setEditTab("settings") : undefined}
       >
@@ -290,8 +291,11 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
             // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
             // Absolute, in the header's left padding (#2450): it reserves no width, so the name keeps the room the
-            // reference gives it and hover does not reflow the row.
-            className="absolute left-0 top-[13px] flex text-fg-secondary [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:-inset-y-[18px] [@media(pointer:coarse)]:before:-inset-x-[19px] hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+            // reference gives it and hover does not reflow the row. Under a coarse pointer the button itself is a
+            // 44x44 box in the header's 44px left padding (#2713), the glyph kept at its fine-pointer offset from
+            // the dot. Never a pseudo-element that reaches past the header: that covered the column separator, so
+            // a tap meant to insert or resize a column collapsed the next one.
+            className="absolute left-0 top-[13px] flex [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:items-start [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:pt-[13px] [@media(pointer:coarse)]:pr-[3px] text-fg-secondary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
             // Names the column it acts on (#2646): a screen-reader user hears one "Collapse column" per column otherwise.
             title={`Collapse column ${column.name}`}
             aria-label={`Collapse column ${column.name}`}
@@ -324,7 +328,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <button
                 type="button"
                 ref={renameTriggerRef}
-                className={`flex-1 font-semibold text-fg text-[13px] leading-snug min-w-0 text-left cursor-text ${nameShown ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate"}  hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                className={`flex-1 font-semibold text-fg text-[13px] leading-snug min-w-0 text-left cursor-text ${nameShown ? "whitespace-normal break-words" : "truncate"}  hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
                 title={`${column.name} (click to rename)`}
@@ -339,7 +343,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 tabIndex={0}
                 onFocus={() => setNameShown(true)}
                 onBlur={() => setNameShown(false)}
-                className={`flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${nameShown ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate"}`}
+                className={`flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${nameShown ? "whitespace-normal break-words" : "truncate"}`}
                 title={column.name}
               >
                 {column.name}
