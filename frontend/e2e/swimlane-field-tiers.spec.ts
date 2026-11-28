@@ -41,6 +41,8 @@ for (const role of ['admin', 'member'] as const) {
 // #2663 — six Band fields marked, as many shown as the width fits. Past two shown the band uses the
 // one-line layout; the 1440px case shows two, so it uses the wrapping layout and this fixture fits.
 const SIX = ['Account owner', 'Region', 'Annual value', 'Renewal date', 'Support tier', 'Industry']
+// The first is longer than the 20 characters the closed band clips it to (#2668).
+const LONG_VALUE = 'Ada Lovelace-Byron of the Strategic Accounts Group'
 const VALUES = ['Ada Lovelace', 'Europe and Africa', '1,250,000', 'December 2026', 'Premium support', 'Manufacturing']
 
 for (const [width, fit] of [[1440, 2], [1920, 5], [2560, 6]] as const) {
@@ -55,7 +57,8 @@ for (const [width, fit] of [[1440, 2], [1920, 5], [2560, 6]] as const) {
         ...SWIMLANE,
         name: 'Northern Hemisphere Strategic Enterprise Accounts and Partnerships',
         health_status: 'at_risk', effective_health_status: 'at_risk', wip_limit: 1,
-        custom_field_values: VALUES.map((value, i) => ({ field_definition: 81 + i, value })),
+        // The long value only on the one-line widths: at 1440px the wrapping band would grow a row.
+        custom_field_values: VALUES.map((value, i) => ({ field_definition: 81 + i, value: i === 0 && fit > 2 ? LONG_VALUE : value })),
       }],
     }
     await page.setViewportSize({ width, height: 900 })
@@ -68,7 +71,8 @@ for (const [width, fit] of [[1440, 2], [1920, 5], [2560, 6]] as const) {
     const fields = band.getByTestId('swimlane-band-fields').locator(':scope > span')
     await expect(fields).toHaveCount(fit)
     if (fit < 6) await expect(band.getByRole('button', { name: new RegExp(`^Show ${6 - fit} more fields`) })).toBeVisible()
-    else await expect(band.getByTestId('swimlane-fields-toggle')).toHaveCount(0)
+    // A one-line band keeps a toggle with nothing to count (#2668): it wraps a truncated value.
+    else await expect(band.getByTestId('swimlane-fields-toggle')).toHaveText('Show details')
 
     const stats = band.getByTestId('swimlane-band-stats')
     await expect(stats).toBeVisible()
@@ -84,6 +88,14 @@ for (const [width, fit] of [[1440, 2], [1920, 5], [2560, 6]] as const) {
     const widths: number[] = []
     for (let i = 0; i < fit; i++) widths.push(Math.round((await fields.nth(i).boundingBox())!.width))
     for (const w of widths) expect(w).toBeGreaterThan(90)
+
+    // #2668 (one-line widths): opening the band shows the long value in full, not clipped by CSS or to 20 characters.
+    if (fit <= 2) return
+    await band.getByTestId('swimlane-fields-toggle').click()
+    const longValue = band.getByText(LONG_VALUE, { exact: true })
+    await expect(longValue).toBeVisible()
+    await expect(longValue).toHaveText(LONG_VALUE)
+    expect(await longValue.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 }
 

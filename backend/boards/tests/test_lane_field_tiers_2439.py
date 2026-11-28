@@ -315,6 +315,19 @@ class GrowCapToFitTests(_Base):
     def test_twelve_fields_grow_the_cap_to_twelve(self):
         self.assertEqual(self._first_write(12), (["band"] * 2 + ["details"] * 10, 12))
 
+    def test_setting_any_details_position_to_details_on_an_untiered_ten_field_board_is_accepted(self):
+        # #2670: positions 2 to 9 already resolve to Details (cap grown to 9), so an explicit
+        # "details" on any of them must not project a count over the cap. Each position gets a
+        # fresh untiered board, so one write cannot tier the next case's fields.
+        for pos in range(2, 10):
+            with self.subTest(position=pos):
+                SwimlaneCustomFieldDefinition.objects.filter(board=self.board).delete()
+                type(self.board).objects.filter(pk=self.board.pk).update(lane_details_cap=6)
+                defs = [_defn(self.board, f"F{pos}_{i}", i) for i in range(10)]
+                r = self._patch(defs[pos], band_visibility="details")
+                self.assertEqual(r.status_code, 200, r.data)
+                self.assertEqual(self._tiers(), ["band"] * 2 + ["details"] * 8)
+
     def test_twenty_fields_keep_sixteen_in_details_and_two_hidden(self):
         self.assertEqual(self._first_write(20), (["band"] * 2 + ["details"] * 16 + ["hidden"] * 2, 16))
 

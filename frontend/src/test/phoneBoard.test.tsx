@@ -852,6 +852,9 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     expect(more).toHaveTextContent('Show 2 more')
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('swimlane-lane-details')).toBeNull()
+    // #2662: the Band fields come before the toggle.
+    const bandEl = screen.getByTestId('phone-lane-band-details')
+    expect(bandEl.textContent!.indexOf('Avery')).toBeLessThan(bandEl.textContent!.indexOf('Show 2 more'))
     await user.click(more)
     const open = screen.getByTestId('swimlane-lane-details')
     expect(within(open).getByText('Region')).toBeInTheDocument()
@@ -864,6 +867,30 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     expect(screen.queryByTestId('swimlane-lane-details')).toBeNull()
   })
 
+  it('shows a long Band value in full on the phone band (#2668)', () => {
+    const long = 'abcdefghij'.repeat(4)
+    const lane1 = { ...tiered, custom_field_values: [{ field_definition: 1, value: long }] } as unknown as Swimlane
+    setup({ swimlanes: [lane1], swimlaneFieldDefinitions: defs, isAdmin: false })
+    expect(screen.getByTestId('phone-lane-band-details')).toHaveTextContent(long)
+  })
+
+  it('leaves a zero count out of the footer (#2662)', async () => {
+    const user = userEvent.setup()
+    // Details only: no "hidden on band" text.
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: [tdef(1, 'Owner', 'band'), tdef(2, 'Region', 'details')], isAdmin: false })
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    let footer = screen.getByTestId('swimlane-lane-details-footer')
+    expect(footer).toHaveTextContent('1 in details')
+    expect(footer).not.toHaveTextContent('hidden on band')
+    cleanup()
+    // Hidden only: no "in details" text.
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: [tdef(1, 'Owner', 'band'), tdef(3, 'Site', 'hidden')], isAdmin: false })
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    footer = screen.getByTestId('swimlane-lane-details-footer')
+    expect(footer).toHaveTextContent('1 hidden on band')
+    expect(footer).not.toHaveTextContent('in details')
+  })
+
   it('shows at most two Band fields and moves the rest behind "Show N more" (#2663)', async () => {
     const user = userEvent.setup()
     const many = [tdef(1, 'Owner', 'band'), tdef(2, 'Region', 'band'), tdef(3, 'Site', 'band')]
@@ -874,7 +901,9 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
     const open = screen.getByTestId('swimlane-lane-details')
     expect(within(open).getByText('Site')).toBeInTheDocument()
-    expect(open).toHaveTextContent('1 in details · 0 hidden on band')
+    expect(open).toHaveTextContent('1 in details')
+    expect(open).not.toHaveTextContent('hidden on band ·')
+    expect(within(open).getByTestId('swimlane-lane-details-footer')).not.toHaveTextContent('0 hidden')
   })
 
   it('never shows an admin-only field to a non-admin, and shows it to an admin', async () => {

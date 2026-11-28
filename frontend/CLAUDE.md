@@ -150,6 +150,8 @@ When a native `<input type="checkbox">` or `<input type="radio">` is rendered wi
 ## Focus ring consistency
 
 The permitted focus-ring form is `focus:ring-2 focus:ring-primary-emphasis` (or `focus:ring-danger-emphasis` for destructive actions, `focus:ring-warning-emphasis` for amber confirms). `focus-visible:` is **not permitted** on standalone buttons, dropdown triggers, or tab controls — Firefox and desktop Safari treat `:focus-visible` as more restrictive than `:focus` and skip the ring on pointer-driven focus, leaving keyboard users with no indicator after a click+keyboard-handoff sequence.
+A focusable child inside a clipping parent (`truncate`, `overflow-hidden`) needs `p-0.5 -m-0.5` on the parent so its ring is not cut off (#2663, #2669).
+
 
 `focus-visible:` is permitted only on elements that receive programmatic focus from drag-and-drop libraries (e.g. `CardItem` while a drag is mid-flight) where suppressing the ring during pointer drag is intentional.
 

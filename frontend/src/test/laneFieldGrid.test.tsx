@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import LaneFieldGrid from "../components/Board/LaneFieldGrid";
+import LaneFieldGrid, { LaneTierDetails } from "../components/Board/LaneFieldGrid";
 import CustomFieldValueDisplay from "../components/Card/CustomFieldValueDisplay";
 import { laneGridFields } from "../utils/laneBand";
 import type { Swimlane, SwimlaneCustomFieldDefinition } from "../types";
+import type { LaneBandField } from "../utils/laneBand";
 
 const def = (id: number, name: string, extra: Record<string, unknown> = {}) =>
   ({ id, uid: `sf${id}`, name, field_type: "text", choices: [], position: id, show_on_row: false, is_admin_only: false, choice_colors: {}, ...extra }) as unknown as SwimlaneCustomFieldDefinition;
@@ -124,5 +125,32 @@ describe('CustomFieldValueDisplay variant="grid-value" (#2354)', () => {
     const defs = [def(1, "Owner"), def(2, "ARR", { is_admin_only: true })];
     expect(laneGridFields(lane([[2, "9"]]), defs, false).map((f) => f.def.name)).toEqual(["Owner"]);
     expect(laneGridFields(lane([[2, "9"]]), defs, true).map((f) => f.def.name)).toEqual(["Owner", "ARR"]);
+  });
+});
+
+describe("LaneTierDetails footer (#2662)", () => {
+  const f = (id: number) => ({ def: { id, name: `F${id}`, field_type: "text", choices: [] }, value: "x" }) as unknown as LaneBandField;
+  const footer = (details: LaneBandField[], hidden: LaneBandField[], onManage?: () => void) => {
+    render(<LaneTierDetails id="x" laneColor="" tiers={{ band: [], details, hidden }} userDateFormat="MM/DD/YYYY" onManage={onManage} />);
+    return screen.getByTestId("swimlane-lane-details-footer");
+  };
+
+  it("shows both counts, then the link with no separator before it", () => {
+    const el = footer([f(1)], [f(2), f(3)], vi.fn());
+    expect(el).toHaveTextContent("1 in details · 2 hidden on band");
+    expect(el).toHaveTextContent(/hidden on bandManage swimlane fields$/);
+    expect(el).not.toHaveTextContent("band ·Manage");
+  });
+
+  it("leaves out a zero count", () => {
+    expect(footer([f(1), f(2)], []).textContent).toBe("2 in details");
+  });
+
+  it("leaves out Details when only Hidden has fields, and shows no count text when both are 0", () => {
+    const { unmount } = render(<LaneTierDetails id="a" laneColor="" tiers={{ band: [], details: [], hidden: [f(1)] }} userDateFormat="MM/DD/YYYY" />);
+    expect(screen.getByTestId("swimlane-lane-details-footer").textContent).toBe("1 hidden on band");
+    unmount();
+    const el = footer([], [], vi.fn());
+    expect(el.textContent).toBe("Manage swimlane fields");
   });
 });

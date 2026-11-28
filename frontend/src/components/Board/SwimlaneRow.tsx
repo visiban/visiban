@@ -202,13 +202,16 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
   const laneDefault = useMemo(() => laneDefaultAssignee(swimlane, members), [swimlane, members]);
   const teamNames = useMemo(() => teamRowNames(swimlane, members), [swimlane, members]);
   const teamRows = teamNames.length > 0 ? 1 : 0;
-  const moreCount = tiers.details.length + tiers.hidden.length + teamRows;
-  // Per board, so every lane shows the toggle or none does; a lane with a team also shows it.
-  const showFieldToggle = moreCount > 0;
+  // #2662: N is the Band fields that did not fit + Details + Hidden; the default-team row is behind
+  // the toggle but is not counted.
+  const moreCount = tiers.details.length + tiers.hidden.length;
   const bandFields = tiers.band;
   // #2663: only more than the default two share one clipping line (and cap the name to make room).
   // Two or fewer keep the wrapping band, so a narrow screen shows them in full.
   const oneLine = bandFields.length > BAND_DEFAULT_COUNT;
+  // Per lane: the toggle shows when the lane has more fields behind it or a team row, or when its Band
+  // is one line (a value may be truncated), so opening it wraps the values in full (#2668).
+  const showFieldToggle = moreCount > 0 || teamRows > 0 || oneLine;
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -337,7 +340,10 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
       // #2663: a one-line band does not wrap a multi-select.
-      singleLine={oneLine}
+      singleLine={oneLine && !fieldsOpen}
+      // #2668: opened, the band shows each label and value in full. A wrapping band (two or fewer
+      // Band fields) has no one-line clip, and may have no toggle, so it is always in full.
+      full={fieldsOpen || !oneLine}
     />
   );
 
@@ -421,7 +427,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
             <span
               // #2663: on a one-line band the name stops at 24rem so a long one cannot push the
               // fields and stats to a second line.
-              className={`min-w-0 truncate text-[17px] font-semibold text-fg ${oneLine ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
+              className={`min-w-0 truncate p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${oneLine ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
             >
@@ -541,23 +547,6 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
           <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
-          {/* The "Show N more" toggle sits before the Band fields, so opening and closing never
-              moves it; the Band fields stay while the details are open. */}
-          {showFieldToggle && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setFieldsOpen((o) => !o); }}
-              aria-expanded={fieldsOpen}
-              aria-controls={fieldsOpen ? extraFieldsId : undefined}
-              // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
-              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : `Show ${moreCount} more fields for ${swimlane.name}`}
-              data-testid="swimlane-fields-toggle"
-              className={`inline-flex items-center gap-1 min-h-6 text-xs px-2 py-0.5 rounded-full border shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "bg-info/10 text-info-on-tint border-info/40" : "border-line-strong text-fg-secondary hover:text-fg hover:bg-surface-hover"}`}
-            >
-              {fieldsOpen ? "Hide details" : `Show ${moreCount} more`}
-              <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
-            </button>
-          )}
           {/* The lane fields as "Label value". They stay in the band when the lane
               is collapsed (the band is the collapsed lane's header). */}
           {/* Band fields stay while open. More than two (#2663) share one group that takes
@@ -565,9 +554,26 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
               keeps a link's focus ring inside the clip. Two or fewer: `contents`, no box, so they
               wrap with the band like any other item. */}
           {bandFields.length > 0 && (
-            <div className={oneLine ? "flex flex-1 basis-0 min-w-48 items-center gap-x-3 overflow-hidden p-0.5 -m-0.5" : "contents"} data-testid="swimlane-band-fields">
+            <div className={oneLine ? `flex flex-1 basis-0 min-w-48 items-center gap-x-3 p-0.5 -m-0.5 ${fieldsOpen ? "flex-wrap gap-y-1" : "overflow-hidden"}` : "contents"} data-testid="swimlane-band-fields">
               {bandFields.map((bandField) => renderField(bandField))}
             </div>
+          )}
+          {/* The "Show N more" toggle follows the Band fields (#2662, canvas LaneFields order: name,
+              Band fields, toggle) as a borderless text button. */}
+          {showFieldToggle && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setFieldsOpen((o) => !o); }}
+              aria-expanded={fieldsOpen}
+              aria-controls={fieldsOpen ? extraFieldsId : undefined}
+              // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
+              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : moreCount > 0 ? `Show ${moreCount} more fields for ${swimlane.name}` : `Show details for ${swimlane.name}`}
+              data-testid="swimlane-fields-toggle"
+              className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              {fieldsOpen ? "Hide details" : moreCount > 0 ? `Show ${moreCount} more` : "Show details"}
+              <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
+            </button>
           )}
           {!oneLine && <div className="flex-1 min-w-0" />}
 
