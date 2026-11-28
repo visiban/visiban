@@ -3,7 +3,7 @@
 #
 #   /          the newest GA release (docs-versions.mjs: its first GA entry)
 #   /vX.Y/     that release, at a stable address; mike's minor aliases, so no
-#              rule is needed for /v1.2/ and /v1.1/
+#              rule is needed for /v1.2/, /v1.1/ and /v1.0/
 #   /next/     unreleased docs from main: a real build, never redirected
 #
 # Splat rules keep the rest of the path, so a deep link lands on the same page
