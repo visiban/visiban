@@ -1,5 +1,7 @@
 # Entry requirements
 
+<a id="entry-requirements"></a>
+
 !!! info "New in 1.3"
 
 Entry requirements let a column say what a card needs before it enters: an
