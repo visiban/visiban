@@ -784,8 +784,9 @@ move with `board_full` and the aged analytics scenarios, instead of one scenario
 moving on its own. A retry on the same runner reproduces the same numbers.
 
 **First seen:** 2026-11-28, pipeline 3125878005 (`main` at `d955d169e`), jobs 18447099746 and
-retry 18447317507, both on `gitlab-runner-nuc-2-visiban`. Every scenario was 1.08x to 1.90x
-slower than the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
+retry 18447317507, both on `gitlab-runner-nuc-2-visiban` (runner 56787877, host
+`gitlab-nuc-02`). On the retry every scenario was 1.08x to 1.90x slower; on attempt 1 all but
+`board_movements_deep` (0.95x) were slower. The baseline is the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
 `gitlab-runner-nuc-3-visiban`). Both hosts report the same CPU (AMD Ryzen 7 PRO 8845HS).
 
 **Cause: most likely the host, found by elimination.** An A/B of the two commits on one
@@ -795,9 +796,9 @@ script (`scripts/nightly_load_test.py`). So it shows the code range did not slow
 there; it does not show the NUC is the cause.
 
 **What would overturn this:** a NUC run of `90c57e992` that does not show the fast numbers, or a
-run of `d955d169e` on another NUC (`Runner-03-NUC` in
-[`ci-runners.md`](ci-runners.md), or the runner the CI logs name `gitlab-runner-nuc-3-visiban`)
-that is also slow.
+run of `d955d169e` on another NUC (`Runner-03-NUC`, which logs as
+`gitlab-runner-nuc-3-visiban` on `gitlab-nuc-03`, or `runner-04-NUC`, runner 56277916; see
+[`ci-runners.md`](ci-runners.md)) that is also slow.
 
 - The fixture was seeded once at `90c57e992` with the job's flags, then copied per side with
   `CREATE DATABASE ... TEMPLATE` and migrated forward with each commit's own tree. Each side ran
@@ -824,9 +825,12 @@ that is also slow.
   [`nightly-load-test.md`](../development/nightly-load-test.md#pending-budgets)). CI
   saw 1.28 to 1.90 on the same scenarios.
 - Neither `scripts/nightly_load_test.py`, the baseline file nor the `seed_demo_data` command
-  changed between the two commits. `.gitlab-ci.yml` changed by 32 lines, in the `backend-test*`
-  `changes:` rules and `script-tests` lines, with no hunk in the `nightly-load-test` job. Settings,
-  middleware and requirements are unchanged. In `accounts/` and `visiban/`, two files changed:
+  changed between the two commits. `.gitlab-ci.yml` changed by 32 inserted lines: 24 are a new
+  `frontend-claude-md-size` lint job (its rules do match `main` branch pipelines), and the rest are
+  the `backend-test*` `changes:` and `script-tests` lines. There is still no hunk in the
+  `nightly-load-test` job. Settings, middleware and requirements are unchanged. In `accounts/` and
+  `visiban/`, two non-test files changed (plus the test file
+  `backend/accounts/tests/test_user_signal_receivers_strong_2145.py`):
   `backend/accounts/signals.py` (`weak=False` on the `User` receivers) and
   `backend/visiban/field_enforcement.py`.
 
@@ -838,8 +842,7 @@ a database or authentication change could move it too, so it supports the host r
 proving it.
 
 The `provision_fuzz_token` steps are weaker still and are not evidence about the code (a
-`manage.py` start imports the merged code and migrations 0150 to 0155). For the record, attempt 1
-only: the mean over the four provisioning steps was 1.67 s on attempt 1 and 1.20 s on the retry,
+`manage.py` start imports the merged code and migrations 0150 to 0155). For the record, the mean over the four provisioning steps was 1.67 s on attempt 1 and 1.20 s on the retry,
 against 0.81 to 1.27 s per job in the 27 earlier runs (single steps 0.78 to 1.41 s). The retry is
 inside that envelope (2026-11-19 was 1.27 s on `nuc-2`, green).
 
@@ -858,20 +861,23 @@ inside that envelope (2026-11-19 was 1.27 s on `nuc-2`, green).
    healthy NUC.
 
 **What to check on the slow NUC** (a maintainer with shell access to the host; runner inventory
-is in [`ci-runners.md`](ci-runners.md)). The 2026-11-27 job log names its runner
-`gitlab-runner-nuc-3-visiban` on host `gitlab-nuc-03`, while `ci-runners.md` lists the third NUC
-as `Runner-03-NUC` (56277672), so match by host when you compare.
+is in [`ci-runners.md`](ci-runners.md)). The slow host is `gitlab-nuc-02` (runner
+`gitlab-runner-nuc-2-visiban`, id 56787877); both 2026-11-28 job logs say "via gitlab-nuc-02". The
+fast 2026-11-27 job log names its runner `gitlab-runner-nuc-3-visiban` on host `gitlab-nuc-03`,
+while `ci-runners.md` lists that NUC as `Runner-03-NUC` (56277672), so match by host when you
+compare.
 
-- **Jobs from other projects.** This project's CI only shows this project's jobs. The runner host
-  `gitlab-nuc-03` is shared with TruePPM (see [`ci-runners.md`](ci-runners.md)), so this is a live
-  check there: look for builds running at the same time for builds running at the same time (`docker ps`, and the `concurrent` setting and the
-  `[[runners]]` entries in `/etc/gitlab-runner/config.toml`).
+- **Jobs from other projects.** This project's CI only shows this project's jobs.
+  [`ci-runners.md`](ci-runners.md) records TruePPM sharing only for `gitlab-nuc-03` (line 133);
+  for `gitlab-nuc-02` it is unchecked. On `gitlab-nuc-02`, check the runner's `config.toml` (the
+  `concurrent` setting and the `[[runners]]` entries in `/etc/gitlab-runner/config.toml`),
+  `docker ps`, and any builds from other projects running at the same time.
 - **Leftover containers, networks and volumes** from `compose-prod-drill`, the Helm drills and
   kind clusters: `docker ps -a`, `docker network ls`, `docker volume ls`, and `docker system df`
   for disk use. A stopped kind node or a drill database that did not shut down still holds memory
   and I/O.
 - **Thermal state and clocks.** Both NUCs have the same CPU, so a lasting gap points at
-  throttling: compare `cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq` and
+  throttling on `gitlab-nuc-02`: compare `cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq` and
   `sensors` under load on both hosts, and check the BIOS power profile.
 - **Memory and swap:** `free -h` and `vmstat 1`. Swapping makes every request slower in the same
   way.
