@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ChildCardsSettings from "../components/Board/ChildCardsSettings";
-import { linkableChildBoards, unavailableCapLine, unavailableOption, unavailableReasonCopy } from "../components/Card/childBoardOptionsCap";
+import { linkableCapLine, linkableChildBoards, unavailableCapLine, unavailableOption, unavailableReasonCopy } from "../components/Card/childBoardOptionsCap";
 import { getDefaultChildBoardOptions } from "../api/boards";
 
 vi.mock("../api/boards", () => ({
@@ -121,5 +121,23 @@ describe("ChildCardsSettings default child board select (#2719)", () => {
     await user.click(select);
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["None (ask each time)"]);
     expect(select.getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);
+  });
+});
+
+describe("linkableCapLine (#2724)", () => {
+  const LINE = "This list may be incomplete. Boards you can link from may be missing.";
+  const row = (id: number) => ({ id, name: `B${id}`, can_set_default: false });
+  const un = (id: number) => ({ id, name: `U${id}`, reason: "first_column_closed" as const });
+  it("says the list may be incomplete when boards was cut, without claiming a linkable count", () => {
+    const line = linkableCapLine({ boards: [row(1), row(2)], boards_total: 150, unavailable: [] });
+    expect(line).toBe(LINE);
+  });
+  it("says it when only unavailable was cut", () => {
+    const line = linkableCapLine({ boards: [row(1)], boards_total: 1, unavailable: [un(2)], unavailable_total: 130 });
+    expect(line).toBe(LINE);
+  });
+  it("is null when neither list was cut or no totals are sent", () => {
+    expect(linkableCapLine({ boards: [row(1)], boards_total: 1, unavailable: [un(2)], unavailable_total: 1 })).toBeNull();
+    expect(linkableCapLine({ boards: [row(1)] })).toBeNull();
   });
 });

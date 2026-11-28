@@ -477,6 +477,60 @@ describe('Link existing (#2209)', () => {
     expect(within(dialog).queryByText('Blank')).toBeNull()
   })
 
+  it('says the board list may be incomplete when the server cut it, tied to the select (#2724)', async () => {
+    const boards = Array.from({ length: 100 }, (_, i) => ({ id: 100 + i, name: `Board ${String(i).padStart(3, '0')}`, can_set_default: false }))
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false, boards, boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    const cap = within(dialog).getByTestId('link-existing-boards-cap')
+    expect(cap).toHaveTextContent('This list may be incomplete. Boards you can link from may be missing.')
+    expect(within(dialog).getByRole('combobox', { name: /Board/ })).toHaveAttribute('aria-describedby', cap.id)
+  })
+
+  it('shows no cap line when the default or the fixed board is the only choice (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: { id: 7, name: 'Delivery' }, can_set_default: false, boards: [], boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).queryByTestId('link-existing-boards-cap')).toBeNull()
+  })
+
+  it('shows no cap line for a fixed board even when the server cut the board list (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: { hidden: false, id: 7, name: 'Delivery', can_add: true }, default: null, can_set_default: false,
+      boards: [{ id: 8, name: 'Ops', can_set_default: false }], boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).queryByTestId('link-existing-boards-cap')).toBeNull()
+  })
+
+  it('says the list may be incomplete when only the unavailable list was cut (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false,
+      boards: [{ id: 8, name: 'Ops', can_set_default: false }], boards_total: 1,
+      unavailable: [{ id: 9, name: 'Archive', reason: 'first_column_closed' }], unavailable_total: 120,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).getByTestId('link-existing-boards-cap')).toHaveTextContent('This list may be incomplete.')
+  })
+
   it('picker: no matching cards, a failed search, and a refused link', async () => {
     vi.mocked(getChildCandidates).mockResolvedValueOnce([])
     const onClose = vi.fn()

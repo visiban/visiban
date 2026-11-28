@@ -35,6 +35,20 @@ export function linkableChildBoards(o: Pick<ChildBoardOptions, "boards" | "unava
 }
 
 /**
+ * Link existing's cap line (#2724). Its list is built from two capped lists (`boards` and the `first_column_closed`
+ * rows of `unavailable`), so when either was cut the list may miss a board the link write would accept. The hidden
+ * rows may be ones linking can't use (no column, no swimlane), so the line never claims an exact count. Null when
+ * neither list was cut, or the server sends no totals.
+ */
+export function linkableCapLine(o: Pick<ChildBoardOptions, "boards" | "boards_total" | "unavailable" | "unavailable_total">): string | null {
+  const boardsCut = boardsCapLine(o.boards.length, o.boards_total);
+  const unavailableCut = unavailableCapLine((o.unavailable ?? []).length, o.unavailable_total);
+  if (!boardsCut && !unavailableCut) return null;
+  // Count-free: the chooser merges both lists, so no N-of-M here would match what the select shows (ux-review #2724).
+  return "This list may be incomplete. Boards you can link from may be missing.";
+}
+
+/**
  * Why a board the viewer may add cards to cannot take a child yet (#2719), in plain words. The server's rule
  * (`_child_rule_failure`): a board with no columns, a board with no swimlanes (a card needs one), or a first column
  * that doesn't allow new cards (Add child puts the card there). An unknown reason from a newer server still reads.

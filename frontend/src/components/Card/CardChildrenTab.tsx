@@ -23,7 +23,7 @@ import Avatar from "../Common/Avatar";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
-import { linkableChildBoards } from "./childBoardOptionsCap";
+import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
 
 type Segment = "done" | "doing" | "blocked" | "todo" | "planned";
@@ -111,6 +111,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const [wide, setWide] = useState(true);
   const [adding, setAdding] = useState(false);
   const [linkBoards, setLinkBoards] = useState<{ id: number; name: string }[] | null>(null);
+  // #2724: set only when the chooser lists `linkableChildBoards`, never for the fixed or default board.
+  const [linkCapLine, setLinkCapLine] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [announcement, setAnnouncementState] = useState({ text: "", n: 0 });
   // Every call re-announces, even identical text: the counter alternates a trailing no-break space so the live
@@ -197,9 +199,13 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
       }
       const fixed = o.fixed_board && !o.fixed_board.hidden ? [{ id: o.fixed_board.id, name: o.fixed_board.name }] : null;
       // #2721: the link write's rule, not Add child's creation rule (a closed first column still links).
+      const listed = !fixed && !o.default;
       const boards = fixed ?? (o.default ? [o.default] : linkableChildBoards(o));
       if (boards.length === 0) setLinkError("There is no board you can link children from.");
-      else setLinkBoards(boards);
+      else {
+        setLinkCapLine(listed ? linkableCapLine(o) : null);
+        setLinkBoards(boards);
+      }
     } catch {
       setLinkError("Couldn't load the child boards. Try again.");
     }
@@ -723,6 +729,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           cardId={cardId}
           cardTitle={cardTitle}
           boards={linkBoards}
+          capLine={linkCapLine}
           onWriteStart={beginWrite}
           onWriteFailed={() => { localWrite.current = false; }}
           onClose={() => { setLinkBoards(null); queueMicrotask(() => linkRef.current?.focus()); }}
