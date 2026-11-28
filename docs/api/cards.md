@@ -1356,7 +1356,8 @@ Any role on this card's board.
  "boards": [{"id": 7, "name": "Delivery", "can_set_default": true}],
  "boards_total": 1,
  "disabled_reason": null,
- "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}]}
+ "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}],
+ "unavailable_total": 1}
 ```
 
 - `fixed_board`: the board this card's children are already on, as
@@ -1385,7 +1386,13 @@ Any role on this card's board.
   no swimlanes) or `first_column_closed` (its first column does not allow card
   creation). A board whose cards can have children and this card's own board
   are never listed; boards where you are below `member` are not named. Empty
-  when unauthenticated.
+  when unauthenticated. Every reason is about creating a card: the link write
+  (`POST .../cards/{id}/parent/`, Link existing) checks none of them, so a client may
+  offer a `first_column_closed` board for linking (#2721).
+- `unavailable_total` (since 1.3, #2720): how many boards fail the rule in all.
+  `unavailable` holds at most 100 of them; when `unavailable_total` is greater
+  than its length the list was cut, so a client can say "Showing 100 of N".
+  `0` when unauthenticated.
 - `disabled_reason` (since 1.3, #2447): `"parent_archived"` when this card is
   archived, since Add child refuses an archived parent with that code; else `null`.
 - `default_team` (#2211, since 1.3): the default team of this card's lane, as

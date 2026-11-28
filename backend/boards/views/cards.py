@@ -3258,7 +3258,7 @@ class CardViewSet(viewsets.ModelViewSet):
     @extend_schema(
         responses={200: OpenApiResponse(response=ChildBoardOptionsSerializer, description=(
             "`{fixed_board, default, boards, can_set_default, boards_total, disabled_reason, default_team, "
-            "unavailable}`, "
+            "unavailable, unavailable_total}`, "
             "computed for the caller. "
             "`fixed_board` is the board this card's children are already on "
             "(`{hidden: true}` when the caller cannot open it; otherwise with `can_add`, "
@@ -3271,7 +3271,8 @@ class CardViewSet(viewsets.ModelViewSet):
             "entry and a visible `fixed_board` also carry `default_assignee_id`. `unavailable` "
             "(since 1.3, #2719) lists the boards where the caller is member or higher that cannot "
             "take a child yet, as `{id, name, reason}` (`no_column`, `no_swimlane` or "
-            "`first_column_closed`), at most 100, by name, so the chooser can show them disabled."
+            "`first_column_closed`), at most 100, by name, so the chooser can show them disabled; "
+            "`unavailable_total` (since 1.3, #2720) counts them all."
         ))},
         description=(
             "The Add child chooser's options for this card (#2208, since 1.3). Minimum "

@@ -458,6 +458,25 @@ describe('Link existing (#2209)', () => {
     expect(await screen.findByText('There is no board you can link children from.')).toBeInTheDocument()
   })
 
+  it('offers a child board whose first column is closed: linking creates nothing (#2721)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false, boards: [],
+      unavailable: [
+        { id: 9, name: 'Archive', reason: 'first_column_closed' },
+        { id: 10, name: 'Blank', reason: 'no_column' },
+      ],
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(screen.queryByText('There is no board you can link children from.')).toBeNull()
+    expect(within(dialog).getByText('Archive')).toBeInTheDocument()
+    // No column means no card on it to link: not offered.
+    expect(within(dialog).queryByText('Blank')).toBeNull()
+  })
+
   it('picker: no matching cards, a failed search, and a refused link', async () => {
     vi.mocked(getChildCandidates).mockResolvedValueOnce([])
     const onClose = vi.fn()

@@ -4,7 +4,7 @@ import { getChildrenSettingBlockers, getDefaultChildBoardOptions } from "../../a
 import type { Board, ChildrenSettingBlockers, UnavailableChildBoard } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import ParentNameSettings from "./ParentNameSettings";
-import { boardsCapLine, unavailableOption } from "../Card/childBoardOptionsCap";
+import { boardsCapLine, unavailableCapLine, unavailableOption } from "../Card/childBoardOptionsCap";
 import { buttonClasses } from "../Page/buttonClasses";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -46,6 +46,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
   const defaultId = `${uid}-default`;
   const defaultHelpId = `${uid}-default-help`;
   const defaultCapId = `${uid}-default-cap`;
+  const unavailableCapId = `${uid}-unavailable-cap`;
   const reasonsRef = useRef<HTMLDivElement>(null);
   const checked = board.cards_can_have_children;
   // The reason link is router navigation (no full page load); a bare render with no
@@ -58,6 +59,7 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
   const [options, setOptions] = useState<{ id: number; name: string }[]>([]);
   // How many boards qualify in all (#2449): the list holds at most 100.
   const [optionsTotal, setOptionsTotal] = useState<number | undefined>(undefined);
+  const [unavailableTotal, setUnavailableTotal] = useState<number | undefined>(undefined);
   // #2719: boards this admin could pick once they qualify, shown in the select as disabled options with why.
   const [unavailable, setUnavailable] = useState<UnavailableChildBoard[]>([]);
   // A failed blockers read must not leave the switch looking usable with no explanation (#2448).
@@ -104,8 +106,8 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
     if (!checked) return;
     let live = true;
     getDefaultChildBoardOptions(board.id)
-      .then((o) => { if (live) { setOptions(o.boards); setOptionsTotal(o.boards_total); setUnavailable(o.unavailable ?? []); } })
-      .catch(() => { if (live) { setOptions([]); setOptionsTotal(undefined); setUnavailable([]); } });
+      .then((o) => { if (live) { setOptions(o.boards); setOptionsTotal(o.boards_total); setUnavailable(o.unavailable ?? []); setUnavailableTotal(o.unavailable_total); } })
+      .catch(() => { if (live) { setOptions([]); setOptionsTotal(undefined); setUnavailable([]); setUnavailableTotal(undefined); } });
     return () => { live = false; };
   }, [board.id, checked]);
 
@@ -220,6 +222,9 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
   ];
 
   const capLine = boardsCapLine(options.length, optionsTotal);
+  // #2720: the disabled options are capped too; say so rather than cut them silently.
+  const unavailableCap = unavailableCapLine(unavailable.length, unavailableTotal);
+  const selectDescribedBy = [defaultHelpId, capLine ? defaultCapId : null, unavailableCap ? unavailableCapId : null].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-3">
       <button
@@ -357,16 +362,22 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
               Only boards you administer are listed (setting a default needs admin on both boards). Changing this affects parents with no children yet.
             </p>
           </div>
-          <SelectDropdown
-            id={defaultId}
-            ariaDescribedBy={capLine ? `${defaultHelpId} ${defaultCapId}` : defaultHelpId}
-            value={board.default_child_board != null ? String(board.default_child_board) : "none"}
-            onChange={(v) => save({ default_child_board: v === "none" ? null : Number(v) })}
-            options={selectOptions}
-          />
-          {capLine && (
-            <p id={defaultCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-cap">{capLine}</p>
-          )}
+          {/* The cap lines sit under the select, not beside it as extra row items (#2720 ux-review). */}
+          <div className="flex flex-col max-sm:w-full">
+            <SelectDropdown
+              id={defaultId}
+              ariaDescribedBy={selectDescribedBy}
+              value={board.default_child_board != null ? String(board.default_child_board) : "none"}
+              onChange={(v) => save({ default_child_board: v === "none" ? null : Number(v) })}
+              options={selectOptions}
+            />
+            {capLine && (
+              <p id={defaultCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-cap">{capLine}</p>
+            )}
+            {unavailableCap && (
+              <p id={unavailableCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-unavailable-cap">{unavailableCap}</p>
+            )}
+          </div>
         </div>
       )}
 

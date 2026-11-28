@@ -128,6 +128,26 @@ class ChildBoardOptionsUnavailableTests(AddChildFixture):
         with mock.patch.object(card_links, "CHILD_BOARD_OPTIONS_LIMIT", 3):
             out = self.options(self.member)
         self.assertEqual([b["name"] for b in out["unavailable"]], ["Lane-less 0", "Lane-less 1", "Lane-less 2"])
+        # #2720: the total counts every failing board, so the chooser can say more are not shown.
+        self.assertEqual(out["unavailable_total"], 4)
+
+    def test_total_equals_the_list_length_under_the_cap(self):
+        self.grant(lane_less_board(self.admin, "Lane-less"))
+        out = self.options(self.member)
+        self.assertEqual(out["unavailable_total"], len(out["unavailable"]))
+        self.assertEqual(out["unavailable_total"], 1)
+
+    def test_total_excludes_boards_the_viewer_cannot_add_to(self):
+        """#2720: the count is the list's own rule, so it never discloses a board the viewer may not see listed."""
+        self.grant(lane_less_board(self.admin, "Viewer only"), role=Role.VIEWER)
+        lane_less_board(self.admin, "No access")
+        self.assertEqual(self.options(self.member)["unavailable_total"], 0)
+
+    def test_link_write_accepts_a_closed_first_column_board(self):
+        """#2721: ``first_column_closed`` is creation-only. The link write checks the tier and role, not the column."""
+        closed = self.grant(make_board(self.admin, "Archive", first_column_creates=False))
+        self.assertEqual(self.options(self.member)["unavailable"][0]["reason"], "first_column_closed")
+        self.assertEqual(card_links.resolve_link_child_board(self.member, self.parent_card, closed.pk), closed)
 
     def test_absent_user_fails_closed_with_an_empty_list(self):
         self.grant(lane_less_board(self.admin, "Hidden"))
@@ -136,6 +156,7 @@ class ChildBoardOptionsUnavailableTests(AddChildFixture):
                 out = card_links.child_board_options_for_viewer(self.parent_card, user)
                 self.assertEqual(out["boards"], [])
                 self.assertEqual(out["unavailable"], [])
+                self.assertEqual(out["unavailable_total"], 0)
 
     def test_a_non_parent_card_gets_an_empty_list(self):
         self.grant(lane_less_board(self.admin, "No lane"))
@@ -163,6 +184,16 @@ class DefaultChildBoardOptionsUnavailableTests(DefaultChildBoardFixture):
         out = self.options(self.admin)
         self.assertEqual(out["unavailable"], [{"id": no_lane.pk, "name": "No lane", "reason": "no_swimlane"}])
         self.assertEqual([b["name"] for b in out["boards"]], ["Delivery"])
+        self.assertEqual(out["unavailable_total"], 1)
+
+    def test_the_list_is_capped_with_a_total(self):
+        for i in range(3):
+            b = lane_less_board(self.admin, f"Lane-less {i}")
+            BoardMembership.objects.create(board=b, user=self.admin, role=Role.ADMIN)
+        with mock.patch.object(card_links, "CHILD_BOARD_OPTIONS_LIMIT", 2):
+            out = self.options(self.admin)
+        self.assertEqual([b["name"] for b in out["unavailable"]], ["Lane-less 0", "Lane-less 1"])
+        self.assertEqual(out["unavailable_total"], 3)
 
     def test_no_viewer_fails_closed(self):
         BoardMembership.objects.create(board=lane_less_board(self.admin, "Hidden"), user=self.admin, role=Role.ADMIN)
@@ -170,7 +201,7 @@ class DefaultChildBoardOptionsUnavailableTests(DefaultChildBoardFixture):
             with self.subTest(user=user):
                 self.assertEqual(
                     card_links.default_child_board_options_for_admin(self.parent, user),
-                    {"boards": [], "boards_total": 0, "unavailable": []},
+                    {"boards": [], "boards_total": 0, "unavailable": [], "unavailable_total": 0},
                 )
 
 

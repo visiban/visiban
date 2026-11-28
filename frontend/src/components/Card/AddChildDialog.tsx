@@ -6,7 +6,7 @@ import type { ChildBoardOptions, EffectiveBoardMember } from "../../types";
 import LaneTeamAssignee from "../Board/LaneTeamAssignee";
 import { assignableMembers, childCaption, memberName } from "../../utils/swimlaneDefaultTeam";
 import { linkErrorCopy } from "./cardParent";
-import { boardsCapLine, unavailableOption, unavailableReasonCopy } from "./childBoardOptionsCap";
+import { boardsCapLine, unavailableCapLine, unavailableOption, unavailableReasonCopy } from "./childBoardOptionsCap";
 import UnavailableChildBoards from "./UnavailableChildBoards";
 import ModalWrapper from "../shared/ModalWrapper";
 import SelectDropdown from "../Common/SelectDropdown";
@@ -145,6 +145,10 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   // #2719: boards the viewer can add cards to that fail the child-board rule stay in the chooser as disabled
   // options, after the ones that can be picked, each with what to fix; never dropped silently.
   const unavailable = options?.unavailable ?? [];
+  // #2720: that list is capped too; say so rather than cut it silently.
+  const unavailableCap = unavailableCapLine(unavailable.length, options?.unavailable_total);
+  const unavailableCapId = `${uid}-unavailable-cap`;
+  const selectDescribedBy = [capLine ? capId : null, unavailableCap ? unavailableCapId : null].filter(Boolean).join(" ") || undefined;
   const hasTitle = title.trim().length > 0;
   const ready = canPick && hasTitle && !submitting;
 
@@ -244,6 +248,9 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
                 No board can take new children from {boardName} yet. Fix one of these first, or ask a board admin to.
               </p>
               <UnavailableChildBoards id={unavailableId} boards={unavailable} />
+              {unavailableCap && (
+                <p className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap">{unavailableCap}</p>
+              )}
             </div>
           ) : options.boards.length === 0 ? (
             <p className="text-sm text-fg-secondary">
@@ -255,7 +262,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               <label htmlFor={selectId} className="text-sm text-fg-secondary">Child board</label>
               <SelectDropdown
                 id={selectId}
-                ariaDescribedBy={capLine ? capId : undefined}
+                ariaDescribedBy={selectDescribedBy}
                 value={chosen}
                 onChange={(v) => { setChosen(v); setMakeDefault(false); setUnassigned(false); }}
                 placeholder="Choose a board"
@@ -267,6 +274,9 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               <p className="text-xs text-fg-muted">Only boards you can add cards to are listed.</p>
               {capLine && (
                 <p id={capId} className="text-xs text-fg-muted" data-testid="child-board-options-cap">{capLine}</p>
+              )}
+              {unavailableCap && (
+                <p id={unavailableCapId} className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap">{unavailableCap}</p>
               )}
             </div>
           )}

@@ -3175,10 +3175,11 @@ The child boards are the boards this lane's parent cards already have children o
 
 ```json
 {"boards": [{"id": 7, "name": "Delivery"}], "boards_total": 1,
- "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}]}
+ "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}],
+ "unavailable_total": 1}
 ```
 
-Only boards where you are admin, whose cards cannot have children, that have a swimlane, and whose first column allows card creation are listed: the same rule the `PATCH` applies, so the select never offers a board the write would refuse. At most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3, #2449); `boards_total` counts every qualifying board. `unavailable` (since 1.3, #2719) lists the boards you administer whose cards cannot have children but that cannot be a default child board yet, as `{"id", "name", "reason"}`, by name, at most 100. `reason` is `no_column` (no columns), `no_swimlane` (no swimlanes) or `first_column_closed` (its first column does not allow card creation). Boards whose cards can have children and this board itself are never listed. This board's current `default_child_board`, when it qualifies for you, is always listed: past the first 100 it takes the last slot. The read costs the same number of queries however many boards qualify (pinned in `boards/tests/test_query_counts.py`).
+Only boards where you are admin, whose cards cannot have children, that have a swimlane, and whose first column allows card creation are listed: the same rule the `PATCH` applies, so the select never offers a board the write would refuse. At most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3, #2449); `boards_total` counts every qualifying board. `unavailable` (since 1.3, #2719) lists the boards you administer whose cards cannot have children but that cannot be a default child board yet, as `{"id", "name", "reason"}`, by name, at most 100. `reason` is `no_column` (no columns), `no_swimlane` (no swimlanes) or `first_column_closed` (its first column does not allow card creation). `unavailable_total` (since 1.3, #2720) counts every such board; when it is greater than the length of `unavailable` the list was cut. Boards whose cards can have children and this board itself are never listed. This board's current `default_child_board`, when it qualifies for you, is always listed: past the first 100 it takes the last slot. The read costs the same number of queries however many boards qualify (pinned in `boards/tests/test_query_counts.py`).
 
 ### Delete impact (since 1.3)
 

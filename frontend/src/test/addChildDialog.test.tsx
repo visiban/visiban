@@ -428,6 +428,33 @@ describe('AddChildDialog unavailable boards (#2719)', () => {
     expect(document.getElementById(describedBy[1])).toHaveTextContent("Unavailable: Archive (Its first column doesn't allow new cards).")
   })
 
+  it('says more unavailable boards are not shown when the server cut that list, tied to the select (#2720)', async () => {
+    setup({ ...BASE, boards_total: 150, unavailable: UNAVAILABLE.slice(0, 1), unavailable_total: 120 })
+    const cap = await screen.findByTestId('child-board-options-cap')
+    const more = await screen.findByTestId('unavailable-child-boards-cap')
+    expect(more).toHaveTextContent("Showing 1 of 120 boards that can't take children yet, by name.")
+    const describedBy = screen.getByRole('combobox', { name: /Child board/ }).getAttribute('aria-describedby')!.split(' ')
+    expect(describedBy.slice(0, 2)).toEqual([cap.id, more.id])
+  })
+
+  it('says more are not shown under the empty-state list too, and nothing when the list is complete (#2720)', async () => {
+    setup({ ...BASE, boards: [], unavailable: UNAVAILABLE.slice(2), unavailable_total: 101 })
+    expect(await screen.findByTestId('unavailable-child-boards-cap')).toHaveTextContent("Showing 1 of 101 boards that can't take children yet, by name.")
+  })
+
+  it('shows no cap line under the empty-state list when the total matches the list (#2720)', async () => {
+    setup({ ...BASE, boards: [], unavailable: UNAVAILABLE.slice(2), unavailable_total: UNAVAILABLE.slice(2).length })
+    expect(await screen.findByTestId('unavailable-child-boards')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /Child board/ })).toBeNull()
+    expect(screen.queryByTestId('unavailable-child-boards-cap')).toBeNull()
+  })
+
+  it('shows no unavailable cap line when the total matches the list (#2720)', async () => {
+    setup({ ...BASE, unavailable: UNAVAILABLE.slice(0, 1), unavailable_total: 1 })
+    await screen.findByRole('combobox', { name: /Child board/ })
+    expect(screen.queryByTestId('unavailable-child-boards-cap')).toBeNull()
+  })
+
   it('shows no disabled option and no extra description when every board qualifies', async () => {
     const { user } = setup({ ...BASE, unavailable: [] })
     const select = await screen.findByRole('combobox', { name: /Child board/ })

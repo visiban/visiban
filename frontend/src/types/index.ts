@@ -3242,6 +3242,8 @@ export interface ChildBoardOptions {
   disabled_reason?: "parent_archived" | null;
   /** Boards the viewer may add cards to that can't take a child yet, by name, at most 100 (#2719, since 1.3). */
   unavailable?: UnavailableChildBoard[];
+  /** How many boards fail the rule in all; `unavailable` holds at most 100 of them (#2720, since 1.3). */
+  unavailable_total?: number;
 }
 
 /** `GET /boards/{id}/default-child-board-options/` (#2208): the Rules page's default child board select. */
@@ -3252,6 +3254,8 @@ export interface DefaultChildBoardOptions {
   boards_total?: number;
   /** Boards the viewer administers that can't be a child board yet, by name, at most 100 (#2719, since 1.3). */
   unavailable?: UnavailableChildBoard[];
+  /** How many boards fail the rule in all; `unavailable` holds at most 100 of them (#2720, since 1.3). */
+  unavailable_total?: number;
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ChildCardsSettings from "../components/Board/ChildCardsSettings";
-import { unavailableOption, unavailableReasonCopy } from "../components/Card/childBoardOptionsCap";
+import { linkableChildBoards, unavailableCapLine, unavailableOption, unavailableReasonCopy } from "../components/Card/childBoardOptionsCap";
 import { getDefaultChildBoardOptions } from "../api/boards";
 
 vi.mock("../api/boards", () => ({
@@ -37,7 +37,53 @@ describe("unavailableReasonCopy / unavailableOption (#2719)", () => {
   });
 });
 
+describe("unavailableCapLine (#2720)", () => {
+  it("says how many are shown when the server cut the list, and nothing otherwise", () => {
+    expect(unavailableCapLine(100, 130)).toBe("Showing 100 of 130 boards that can't take children yet, by name.");
+    expect(unavailableCapLine(3, 3)).toBeNull();
+    expect(unavailableCapLine(0, 0)).toBeNull();
+    // An older server sends no total: no line, never a guess.
+    expect(unavailableCapLine(100, undefined)).toBeNull();
+  });
+});
+
+describe("linkableChildBoards (#2721)", () => {
+  it("adds the closed-first-column boards to the chooser boards, by name, and leaves out boards with no cards to link", () => {
+    expect(linkableChildBoards({
+      boards: [{ id: 7, name: "Delivery", can_set_default: false }, { id: 8, name: "ops", can_set_default: false }],
+      unavailable: [
+        { id: 9, name: "Archive", reason: "first_column_closed" },
+        { id: 10, name: "Blank", reason: "no_column" },
+        { id: 11, name: "No lane", reason: "no_swimlane" },
+        { id: 12, name: "Next", reason: "first_column_closed" },
+      ],
+    })).toEqual([{ id: 9, name: "Archive" }, { id: 7, name: "Delivery" }, { id: 12, name: "Next" }, { id: 8, name: "ops" }]);
+  });
+
+  it("is the chooser boards alone from a server that sends no unavailable list", () => {
+    expect(linkableChildBoards({ boards: [{ id: 7, name: "Delivery", can_set_default: false }] })).toEqual([{ id: 7, name: "Delivery" }]);
+    expect(linkableChildBoards({ boards: [] })).toEqual([]);
+  });
+});
+
 describe("ChildCardsSettings default child board select (#2719)", () => {
+  it("says more unavailable boards are not shown when the server cut that list, tied to the select (#2720)", async () => {
+    vi.mocked(getDefaultChildBoardOptions).mockReset().mockResolvedValue({ ...OPTIONS, unavailable_total: 140 });
+    render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
+    const cap = await screen.findByTestId("default-child-board-unavailable-cap");
+    expect(cap).toHaveTextContent("Showing 1 of 140 boards that can't take children yet, by name.");
+    const select = screen.getByRole("combobox", { name: /Default child board/ });
+    expect(select.getAttribute("aria-describedby")?.split(" ")).toContain(cap.id);
+  });
+
+  it("shows no unavailable cap line when the list is complete (#2720)", async () => {
+    vi.mocked(getDefaultChildBoardOptions).mockReset().mockResolvedValue({ ...OPTIONS, unavailable_total: 1 });
+    render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
+    await waitFor(() => expect(getDefaultChildBoardOptions).toHaveBeenCalled());
+    await screen.findByRole("combobox", { name: /Default child board/ });
+    expect(screen.queryByTestId("default-child-board-unavailable-cap")).toBeNull();
+  });
+
   it("offers the boards the admin could pick once they qualify as disabled options, after the selectable ones", async () => {
     const user = userEvent.setup();
     render(<ChildCardsSettings board={{ ...base, cards_can_have_children: true }} onUpdate={vi.fn()} />);
