@@ -23,6 +23,9 @@ import { workingTree, repo } from './source-tree.mjs'
 import { site } from './write-version.mjs'
 import { assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
+import { publishDecision } from './publish-decision.mjs'
+
+export const builtManifest = join(site, '.stage/built-versions.json')
 
 const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]))
 const write = (p, c) => {
@@ -53,25 +56,38 @@ function stageNext() {
   return files.size
 }
 
-// #1997/#2398: on main (DOCS_RELEASED_ONLY=1), a version is built only once
-// its release is published: its tag exists and the tag pipeline's
-// release-main-pipeline-guard succeeded. The release merge commits the new
-// version's snapshot before the tag exists, and must not switch / to it.
-// scripts/resolve-docs-version.sh --require-tag owns that check (exit 0
+// #1997/#2398: on main (DOCS_RELEASED_ONLY=1), the newest listed version is
+// built only once its release is published: its tag exists and the tag
+// pipeline's release-main-pipeline-guard succeeded. The release merge commits
+// the new version's snapshot before the tag exists, and must not switch / to
+// it. scripts/resolve-docs-version.sh --require-tag owns that check (exit 0
 // published, 3 no tag yet, 5 guard not success, anything else: lookup failed,
 // which fails the build rather than guessing).
+//
+// Only the newest entry is looked up. Every older entry was the newest once
+// and has been published since, and a tag pipeline that predates the guard
+// (v1.1.0's has no release-main-pipeline-guard job) would answer 5 forever.
 export function releasedVersions(list, run = resolveRelease) {
-  if (process.env.DOCS_RELEASED_ONLY !== '1') return list
-  return list.filter(({ slug, tag }) => {
-    const rc = run(tag)
-    if (rc === 0) return true
-    if (rc === 3 || rc === 5) {
-      console.log(`INFO: ${slug} left out of this build: release ${tag} is not published yet (${rc === 3 ? 'no tag' : 'guard not success'}); its tag pipeline publishes it (#1997)`)
-      return false
-    }
-    throw new Error(`could not tell whether ${tag} is published (resolve-docs-version.sh exit ${rc}); refusing to guess`)
-  })
+  if (process.env.DOCS_RELEASED_ONLY !== '1' || list.length === 0) return list
+  const [{ slug, tag }, ...older] = list
+  const rc = run(tag)
+  if (rc === 0) return list
+  if (rc === 3 || rc === 5) {
+    console.log(`INFO: ${slug} left out of this build: release ${tag} is not published yet (${rc === 3 ? 'no tag' : 'guard not success'}); its tag pipeline publishes it (#1997)`)
+    return older
+  }
+  throw new Error(`could not tell whether ${tag} is published (resolve-docs-version.sh exit ${rc}); refusing to guess`)
 }
+
+// What astro build sees: this process's environment without any *_TOKEN
+// variable (GITLAB_API_TOKEN is read above, by resolve-docs-version.sh, and
+// the build needs none).
+export function buildEnv(env, extra = {}) {
+  const out = {}
+  for (const [k, v] of Object.entries(env)) if (!/TOKEN$/i.test(k)) out[k] = v
+  return { ...out, ...extra }
+}
+
 function resolveRelease(tag) {
   const dir = mkdtempSync(join(tmpdir(), 'docs-release-'))
   const env = join(dir, 'release.env')
@@ -125,7 +141,7 @@ function stageGA(active) {
 
 function build(target, active) {
   const only = active.map((v) => v.slug).join(',')
-  execFileSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, stdio: 'inherit', env: { ...process.env, DOCS_TARGET: target, DOCS_VERSIONS: only } })
+  execFileSync(join(site, 'node_modules/.bin/astro'), ['build'], { cwd: site, stdio: 'inherit', env: buildEnv(process.env, { DOCS_TARGET: target, DOCS_VERSIONS: only }) })
 }
 
 // Run only when invoked directly, so the tests can import releasedVersions.
@@ -140,6 +156,8 @@ if (stageOnly >= 0) {
   const t = args[stageOnly + 1] ?? 'next'
   console.log(`staged ${t}: ${t === 'ga' ? stageGA(active) : stageNext()} files`)
 } else {
+  // A failed build must not leave the previous build's manifest or decision behind.
+  for (const f of [builtManifest, join(site, 'publish-decision.txt')]) rmSync(f, { force: true })
   console.log(`staged ga: ${stageGA(active)} files`)
   build('ga', active)
   console.log(`staged next: ${stageNext()} files`)
@@ -151,5 +169,13 @@ if (stageOnly >= 0) {
   // public/ is copied into both builds; the site-wide files belong at the root only.
   for (const f of ['_redirects', 'googled53d7e4b717185a1.html']) rmSync(join(dist, 'next', f), { force: true })
   console.log(`assembled dist/: ${walk(dist).length} files`)
+  // What was built, for check-version-anchors.mjs, and whether `pages` may
+  // publish it (scripts/publish-decision.mjs).
+  write(builtManifest, JSON.stringify({ versions: active.map((v) => v.slug) }, null, 2) + '\n')
+  const tag = process.env.CI_COMMIT_TAG ?? ''
+  const tags = tag ? execFileSync('git', ['-C', repo, 'tag', '--list', 'v*'], { encoding: 'utf8' }).split('\n').filter(Boolean) : []
+  const d = publishDecision({ listed: versions, built: active, tag, tags, releasedOnly: process.env.DOCS_RELEASED_ONLY === '1' })
+  writeFileSync(join(site, 'publish-decision.txt'), `${d.publish ? 'publish' : 'skip'}: ${d.reason}\n`)
+  console.log(`publish decision: ${d.publish ? 'publish' : 'skip'}: ${d.reason}`)
 }
 }

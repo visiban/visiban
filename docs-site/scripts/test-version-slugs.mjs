@@ -5,7 +5,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
-import { releasedVersions } from './build-site.mjs'
+import { releasedVersions, buildEnv } from './build-site.mjs'
+import { checkedVersions } from './check-version-anchors.mjs'
+import { publishDecision, newestTag } from './publish-decision.mjs'
 
 let passed = 0
 const t = (name, fn) => {
@@ -110,21 +112,73 @@ t('newestGA picks the first GA minor, and refuses a list without one (negative c
   assert.throws(() => newestGA(v('v1.3.0-rc.1')), /no GA minor/)
 })
 
-t('on main, an unpublished release is left out and a failed lookup refuses (#1997, #2398)', () => {
-  const list = [{ slug: 'v1.3', tag: 'v1.3.0' }, { slug: 'v1.2', tag: 'v1.2.0' }, { slug: 'v1.1', tag: 'v1.1.0' }]
+const withReleasedOnly = (value, fn) => {
   const prev = process.env.DOCS_RELEASED_ONLY
   try {
-    delete process.env.DOCS_RELEASED_ONLY
-    assert.equal(releasedVersions(list, () => 3).length, 3) // MR and tag builds: everything
-    process.env.DOCS_RELEASED_ONLY = '1'
-    const rc = { 'v1.3.0': 3, 'v1.2.0': 0, 'v1.1.0': 0 }
-    assert.deepEqual(releasedVersions(list, (tag) => rc[tag]).map((x) => x.slug), ['v1.2', 'v1.1']) // no tag yet
-    assert.deepEqual(releasedVersions(list, (tag) => (tag === 'v1.3.0' ? 5 : 0)).map((x) => x.slug), ['v1.2', 'v1.1']) // guard not success
-    assert.throws(() => releasedVersions(list, () => 4), /refusing to guess/) // negative control: never fail open
+    if (value === undefined) delete process.env.DOCS_RELEASED_ONLY
+    else process.env.DOCS_RELEASED_ONLY = value
+    fn()
   } finally {
     if (prev === undefined) delete process.env.DOCS_RELEASED_ONLY
     else process.env.DOCS_RELEASED_ONLY = prev
   }
+}
+const list = [{ slug: 'v1.3', tag: 'v1.3.0' }, { slug: 'v1.2', tag: 'v1.2.0' }, { slug: 'v1.1', tag: 'v1.1.0' }]
+
+t('on main, an unpublished release is left out and a failed lookup refuses (#1997, #2398)', () => {
+  withReleasedOnly(undefined, () => assert.equal(releasedVersions(list, () => 3).length, 3)) // MR and tag builds: everything
+  withReleasedOnly('1', () => {
+    assert.deepEqual(releasedVersions(list, (tag) => (tag === 'v1.3.0' ? 3 : 0)).map((x) => x.slug), ['v1.2', 'v1.1']) // no tag yet
+    assert.deepEqual(releasedVersions(list, (tag) => (tag === 'v1.3.0' ? 5 : 0)).map((x) => x.slug), ['v1.2', 'v1.1']) // guard not success
+    assert.throws(() => releasedVersions(list, () => 4), /refusing to guess/) // negative control: never fail open
+  })
+})
+
+t('on main, an older version whose tag pipeline has no guard job stays in the build', () => {
+  // v1.1.0's tag pipeline predates release-main-pipeline-guard: its lookup is 5 forever.
+  const rc = { 'v1.3.0': 0, 'v1.2.0': 0, 'v1.1.0': 5 }
+  const asked = []
+  withReleasedOnly('1', () => {
+    const got = releasedVersions(list, (tag) => (asked.push(tag), rc[tag]))
+    assert.deepEqual(got.map((x) => x.slug), ['v1.3', 'v1.2', 'v1.1'])
+  })
+  assert.deepEqual(asked, ['v1.3.0']) // only the newest listed version is looked up
+})
+
+t('the anchor check covers only the versions built, and only those mike published (partial build)', () => {
+  const listed = [{ slug: 'v1.3' }, { slug: 'v1.2' }, { slug: 'v1.1' }]
+  const mike = (slug) => slug !== 'v1.3'
+  // main before the v1.3.0 tag: v1.3 is listed but left out of the build
+  assert.deepEqual(checkedVersions(listed, ['v1.2', 'v1.1'], mike).map((x) => x.slug), ['v1.2', 'v1.1'])
+  // the release MR: v1.3 is built, but mike never published it
+  assert.deepEqual(checkedVersions(listed, ['v1.3', 'v1.2', 'v1.1'], mike).map((x) => x.slug), ['v1.2', 'v1.1'])
+  // negative control: no manifest means no build, never "nothing to check"
+  assert.throws(() => checkedVersions(listed, null, mike), /npm run build/)
+})
+
+t('main publishes only a build with the newest listed version (#2019)', () => {
+  const built = list.slice(1)
+  assert.equal(publishDecision({ listed: list, built: list, releasedOnly: true }).publish, true)
+  const d = publishDecision({ listed: list, built, releasedOnly: true })
+  assert.equal(d.publish, false)
+  assert.match(d.reason, /leaves out v1\.3/)
+})
+
+t('a tag publishes only if it is the newest release tag (#2019)', () => {
+  const tags = ['v1.1.0', 'v1.2.0', 'v1.2.1', 'v1.3.0-rc.1', 'v1.3.0', 'not-a-release', 'v1.10.0-alpha.1']
+  assert.equal(newestTag(tags), 'v1.10.0-alpha.1') // numeric, not string order
+  assert.equal(newestTag(['v1.3.0-rc.1', 'v1.3.0', 'v1.3.0-rc.2']), 'v1.3.0') // GA above its pre-releases
+  const at = (tag, all) => publishDecision({ listed: list, built: list, tag, tags: all }).publish
+  assert.equal(at('v1.3.0', ['v1.2.0', 'v1.3.0']), true)
+  assert.equal(at('v1.2.0', ['v1.2.0', 'v1.3.0']), false) // a re-run of an older tag
+  assert.equal(at('v1.2.1', ['v1.2.0', 'v1.2.1', 'v1.3.0']), false) // a patch on an older line
+  assert.equal(at('v1.3.0', []), false) // negative control: no tags visible refuses
+})
+
+t('astro build gets no *_TOKEN variable', () => {
+  const env = buildEnv({ PATH: '/bin', GITLAB_API_TOKEN: 'x', CI_JOB_TOKEN: 'y', GH_TOKEN: 'z', DOCS_TARGET: 'old' }, { DOCS_TARGET: 'ga' })
+  assert.deepEqual(env, { PATH: '/bin', DOCS_TARGET: 'ga' })
+  assert.ok(!Object.keys(buildEnv(process.env)).some((k) => /TOKEN$/i.test(k)))
 })
 
 console.log(`${passed} tests passed`)

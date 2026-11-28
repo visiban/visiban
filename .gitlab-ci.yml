@@ -3802,6 +3802,8 @@ docs-build:
   artifacts:
     paths:
       - docs-site/dist/
+      # Whether `pages` may publish this build (docs-site/scripts/publish-decision.mjs).
+      - docs-site/publish-decision.txt
     expire_in: 1 week
 
 # ─── Frontend — test ──────────────────────────────────────────────────────────
@@ -7065,19 +7067,37 @@ schedule-config-check:
 # job name must be exactly "pages". Runs on release tags (after the guard, like
 # every publish job) and on main when the docs change, so a docs fix to either
 # the GA snapshot or docs/ is live once it merges.
+#
+# A deploy replaces the whole site, so a build older than what is live must not
+# publish: on main, one that left out the newest listed version (its release is
+# not published yet); on a tag, any tag but the newest release tag (a re-run, or
+# a patch on an older line). docs-build decides (publish-decision.txt); a skip
+# exits 3, an allowed failure, so nothing deploys and the pipeline stays green
+# (WARN_TOLERATED in scripts/wait-for-main-pipeline.py). A missing decision
+# fails the job.
 pages:
   interruptible: false  # GitLab Pages deploy (#2419)
   retry: 0  # GitLab Pages deploy; not re-run blindly (#2462)
   stage: deploy
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
   needs: [docs-build, release-main-pipeline-guard]
+  allow_failure:
+    exit_codes: [3]
   script:
+    - test -s docs-site/publish-decision.txt || { echo "ERROR: docs-build wrote no publish decision; not publishing"; exit 1; }
+    - cat docs-site/publish-decision.txt
+    - if grep -q '^skip:' docs-site/publish-decision.txt; then echo "NOT PUBLISHING docs.visiban.com (see the line above)"; exit 3; fi
+    - grep -q '^publish:' docs-site/publish-decision.txt || { echo "ERROR: unreadable publish decision; not publishing"; exit 1; }
     - rm -rf public
     - cp -r docs-site/dist public
   artifacts:
     paths:
       - public/
   rules:
+    # docs-build never runs on a schedule, and a `needs:` on a job that is not
+    # in the pipeline makes GitLab refuse to create it.
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes: *docs-build-paths

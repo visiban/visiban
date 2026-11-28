@@ -188,6 +188,9 @@ ALWAYS_REQUIRED = (
 WARN_TOLERATED = {
     "dep-scan-osv": "exit 2 is the MEDIUM/LOW/unscored warn tier, non-blocking by "
     "design (#1288); exit 1 (HIGH/CRITICAL) reports allow_failure: false and refuses",
+    "pages": "exit 3 is a deliberate skip: on the release merge commit the build leaves out "
+    "the release whose tag does not exist yet, and publishing it would roll the site back (#2019); "
+    "any other failure reports allow_failure: false and refuses",
 }
 
 # Jobs whose status says nothing about the commit. Every job NOT listed here

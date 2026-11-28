@@ -4,3 +4,4 @@ dist-ga/
 dist-next/
 .astro/
 node_modules/
+publish-decision.txt
