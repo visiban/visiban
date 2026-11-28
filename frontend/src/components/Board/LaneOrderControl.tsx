@@ -4,6 +4,7 @@ import type { Swimlane } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { buttonClasses } from "../Page/buttonClasses";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import type { LaneSortState } from "../../hooks/useLaneSort";
@@ -82,12 +83,11 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   useDropdownEscape(open && !isPhone, () => setOpen(false), triggerRef);
   // Below sm the popover is a modal bottom sheet: Tab is trapped and focus returns to the Lanes control (#2702).
   useFocusTrap(panelRef, open && isPhone, () => triggerRef.current);
-  useEffect(() => {
-    if (!open || !isPhone) return;
-    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") close(true); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, isPhone]);
+  // Escape goes through the stack so a nested dropdown (priority 26) closes before the sheet (24).
+  useEscapeStack(() => {
+    if (!open || !isPhone) return false;
+    close(true);
+  }, 24);
   useEffect(() => {
     if (!open) return;
     const outside = (t: Node) => !panelRef.current?.contains(t) && !triggerRef.current?.contains(t);
@@ -104,9 +104,18 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   }, [open, isPhone]);
   // Move focus inside on open so it is announced and reachable (ux-review, #2698).
   useEffect(() => { if (open) panelRef.current?.focus(); }, [open]);
+  // The mode swap unmounts the pressed button, so focus moves on purpose (#2702).
+  useEffect(() => {
+    if (!open) return;
+    if (mode === "reorder") panelRef.current?.querySelector<HTMLElement>("[data-reorder-back]")?.focus();
+    else panelRef.current?.focus();
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps -- only a mode swap moves focus; open is handled above
 
-  const canReorder = isAdmin && !sort && !!onReorderLanes;
-  const startReorder = () => { setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
+  const canReorder = isAdmin && !!onReorderLanes;
+  const reorderBlocked = !!sort;
+  const startReorder = () => {
+    if (reorderBlocked) return;
+    setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
   const move = (index: number, delta: -1 | 1) => {
     const target = index + delta;
     if (!onReorderLanes || target < 0 || target >= lanes.length) return;
@@ -202,8 +211,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
         // role=status: a fallback can appear with no user action (a field deleted while looking, a link).
         // Collapsed on a phone the text is clipped (sr-only), not removed, so it is still announced once;
         // its buttons are removed so focus never lands on something invisible.
-        <div role="status" data-status-line="notice" className="flex flex-wrap items-center gap-2 text-xs text-fg-secondary" data-lane-order-notice>
-          <span className={`min-w-0 ${lineCls("notice", "max-sm:sr-only")}`}>{noticeText}</span>
+        <div role="status" data-status-line="notice" className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls("notice", "max-sm:sr-only")}`} data-lane-order-notice>
+          <span className="min-w-0">{noticeText}</span>
           {noticeChoose && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={chooseAnother}>Choose another field</button>}
           {noticeDismiss && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={dismissNotice}>Dismiss</button>}
         </div>
@@ -298,15 +307,18 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
             </>
           )}
           {canReorder && (
-            <button type="button" data-reorder-lanes className={`sm:hidden ${buttonClasses("secondary")} max-sm:min-h-11`} onClick={startReorder}>Reorder lanes</button>
+            <>
+              <button type="button" data-reorder-lanes aria-disabled={reorderBlocked || undefined} aria-describedby={reorderBlocked ? `${popoverId}-reorder-why` : undefined} className={`sm:hidden ${buttonClasses("secondary")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={startReorder}>Reorder lanes</button>
+              {reorderBlocked && <p id={`${popoverId}-reorder-why`} className="sm:hidden text-xs text-fg-secondary">Turn off your sort to reorder lanes.</p>}
+            </>
           )}
           </>)}
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0">
             {mode === "reorder"
-              ? <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11`} disabled={!undoOrder} onClick={undo}>Undo</button>
-              : !isAdmin ? <span className="text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span />}
-            <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11`} onClick={() => close(true)}>Done</button>
+              ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
+              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span />}
+            <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0`} onClick={() => close(true)}>Done</button>
           </div>
         </div>
       )}
@@ -322,11 +334,14 @@ function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
   onMove: (index: number, delta: -1 | 1) => void;
   onBack: () => void;
 }) {
+  const uid = useId().replace(/:/g, "");
   const who = memberCount && memberCount > 0 ? `all ${memberCount} members` : "everyone";
-  const btn = `min-h-11 min-w-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover aria-disabled:opacity-50 aria-disabled:cursor-not-allowed ${focusRing}`;
+  const btn = `min-h-11 min-w-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent ${focusRing}`;
   return (
     <>
-      <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 self-start`} onClick={onBack}>Back to lane order</button>
+      <button type="button" data-reorder-back className={`${buttonClasses("quiet")} max-sm:min-h-11 self-start`} onClick={onBack}>Back to lane order</button>
+      <span id={`${uid}-first`} className="sr-only">Already first</span>
+      <span id={`${uid}-last`} className="sr-only">Already last</span>
       <p className="text-xs text-fg-secondary">{`This is the board order. Moving a lane changes it for ${who}.`}</p>
       <ul className="flex flex-col gap-1" aria-label="Lanes in board order">
         {lanes.map((l, i) => {
@@ -334,9 +349,9 @@ function ReorderList({ lanes, memberCount, lastMoved, onMove, onBack }: {
           const last = i === lanes.length - 1;
           return (
             <li key={l.id} data-moved={lastMoved === l.id || undefined} className={`flex items-center gap-2 rounded border px-2 ${lastMoved === l.id ? "border-primary-soft ring-1 ring-primary-emphasis" : "border-line"}`}>
-              <span className="min-w-0 flex-1 truncate text-fg">{l.name}</span>
-              <button type="button" data-move="up" aria-disabled={first || undefined} aria-label={first ? `Move ${l.name} up, already first` : `Move ${l.name} up`} className={btn} onClick={() => { if (!first) onMove(i, -1); }}><span aria-hidden="true">↑</span></button>
-              <button type="button" data-move="down" aria-disabled={last || undefined} aria-label={last ? `Move ${l.name} down, already last` : `Move ${l.name} down`} className={btn} onClick={() => { if (!last) onMove(i, 1); }}><span aria-hidden="true">↓</span></button>
+              <span className="min-w-0 flex-1 break-words text-fg">{l.name}</span>
+              <button type="button" data-move="up" aria-disabled={first || undefined} aria-describedby={first ? `${uid}-first` : undefined} aria-label={`Move ${l.name} up`} className={btn} onClick={() => { if (!first) onMove(i, -1); }}><span aria-hidden="true">↑</span></button>
+              <button type="button" data-move="down" aria-disabled={last || undefined} aria-describedby={last ? `${uid}-last` : undefined} aria-label={`Move ${l.name} down`} className={btn} onClick={() => { if (!last) onMove(i, 1); }}><span aria-hidden="true">↓</span></button>
             </li>
           );
         })}

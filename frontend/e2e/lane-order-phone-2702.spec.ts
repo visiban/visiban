@@ -55,7 +55,7 @@ test.describe('lane order on a phone (#2702)', () => {
     await expect(up).toBeFocused()
     // The phone board lists one lane at a time, so the sheet's own list is where the new order shows.
     await expect.poll(() => sheet.getByRole('list', { name: 'Lanes in board order' }).locator('li > span').allInnerTexts()).toEqual(['Acme', 'Initech', 'Globex'])
-    await expect(sheet.getByRole('button', { name: 'Move Acme up, already first' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(sheet.getByRole('button', { name: 'Move Acme up' })).toHaveAttribute('aria-disabled', 'true')
 
     await sheet.getByRole('button', { name: 'Move Initech down' }).click()
     await expect.poll(() => posts.at(-1)).toEqual([1, 2, 3])

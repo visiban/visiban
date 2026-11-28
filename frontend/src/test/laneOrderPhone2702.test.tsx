@@ -98,13 +98,15 @@ describe('Lane order bottom sheet (#2702)', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Charlie moved down. Now 3rd of 3 lanes.'))
   })
 
-  it('disables Move up on the first lane and Move down on the last, with the reason in the name', async () => {
+  it('disables Move up on the first lane and Move down on the last, with the reason in the description, not the name', async () => {
     const persist = vi.fn()
     const user = setup({ onPersist: persist })
     await user.click(trigger())
     await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
-    const first = screen.getByRole('button', { name: 'Move Alpha up, already first' })
-    const last = screen.getByRole('button', { name: 'Move Charlie down, already last' })
+    const first = screen.getByRole('button', { name: 'Move Alpha up' })
+    const last = screen.getByRole('button', { name: 'Move Charlie down' })
+    expect(first).toHaveAccessibleDescription('Already first')
+    expect(last).toHaveAccessibleDescription('Already last')
     expect(first).toHaveAttribute('aria-disabled', 'true')
     expect(last).toHaveAttribute('aria-disabled', 'true')
     await user.click(first)
@@ -117,7 +119,7 @@ describe('Lane order bottom sheet (#2702)', () => {
     const user = setup({ onPersist: persist })
     await user.click(trigger())
     await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute('aria-disabled', 'true')
     await user.click(screen.getByRole('button', { name: 'Move Bravo down' }))
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(persist).toHaveBeenLastCalledWith([1, 2, 3])
@@ -165,7 +167,7 @@ describe('Lane order bottom sheet (#2702)', () => {
 
 describe('One status line on phones (#2702)', () => {
   const lines = () => Array.from(document.querySelectorAll<HTMLElement>('[data-status-line]'))
-  const collapsed = (el: HTMLElement) => /max-sm:hidden/.test(el.className)
+  const collapsed = (el: HTMLElement) => /max-sm:(hidden|sr-only)/.test(el.className)
 
   it('shows only the most recent line and opens the others from "2 more", which becomes "Show less"', async () => {
     const user = setup({ sorted: true, hidden: 1, filterNotice: true })
@@ -221,5 +223,68 @@ describe('One status line on phones (#2702)', () => {
     await user.click(screen.getByRole('button', { name: '1 more status message' }))
     await user.click(document.querySelector('[data-drop]') as HTMLElement)
     expect(trigger()).not.toHaveFocus()
+  })
+})
+
+describe('Focus, Escape and reorder gating (#2702 ux-review)', () => {
+  it('moves focus to Back on entering reorder and to the panel on leaving it', async () => {
+    const user = setup()
+    await user.click(trigger())
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    expect(screen.getByRole('button', { name: 'Back to lane order' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Back to lane order' }))
+    expect(screen.getByRole('dialog', { name: 'Lane order' })).toHaveFocus()
+  })
+
+  it('keeps focus on Undo after pressing it (aria-disabled, not disabled)', async () => {
+    const user = setup()
+    await user.click(trigger())
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    await user.click(screen.getByRole('button', { name: 'Move Bravo down' }))
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    expect(undo).not.toHaveAttribute('aria-disabled')
+    await user.click(undo)
+    expect(undo).toHaveFocus()
+    expect(undo).toHaveAttribute('aria-disabled', 'true')
+    expect(undo).not.toBeDisabled()
+  })
+
+  it('Escape closes an open "Then by" menu first and the sheet on the next press', async () => {
+    const user = setup({ sorted: true })
+    await user.click(screen.getByRole('button', { name: /^Lanes: / }))
+    await user.click(screen.getByRole('button', { name: /Then by/ }))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Lane order' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows Reorder lanes aria-disabled with a reason while a personal sort is on, and does not enter reorder', async () => {
+    const user = setup({ sorted: true })
+    await user.click(screen.getByRole('button', { name: /^Lanes: / }))
+    const btn = screen.getByRole('button', { name: 'Reorder lanes' })
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
+    expect(btn).toHaveAccessibleDescription('Turn off your sort to reorder lanes.')
+    await user.click(btn)
+    expect(screen.queryByRole('button', { name: 'Back to lane order' })).toBeNull()
+  })
+
+  it('keeps the Move button name stable after a move to the end', async () => {
+    const user = setup()
+    await user.click(trigger())
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    await user.click(screen.getByRole('button', { name: 'Move Bravo down' }))
+    expect(screen.getByRole('button', { name: 'Move Bravo down' })).toHaveAccessibleDescription('Already last')
+  })
+
+  it('wraps long lane names instead of truncating them', async () => {
+    const user = setup()
+    await user.click(trigger())
+    await user.click(screen.getByRole('button', { name: 'Reorder lanes' }))
+    const name = screen.getByText('Alpha')
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
   })
 })
