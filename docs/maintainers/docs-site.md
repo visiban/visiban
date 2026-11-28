@@ -79,16 +79,23 @@ Then set `source:` for v1.2 in `docs-versions.mjs` to that sha. A re-snapshot dr
 
 ## Checks
 
-The `docs-site-test` job runs on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`:
+Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it:
 
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
 - **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
-- **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves.
+- **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves. It checks only the versions the build contains (`.stage/built-versions.json`) that mike published. CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`. Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`. `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
 - **`npm run check:sidebar`:** every page is in the sidebar exactly once.
 - **`npm test`:** the version-slug guard, the anchor model and the rewrite fact check, each with negative controls.
 
 ## Deploy
 
-`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch, so the deploy needs no token.
+`docs-build` builds `dist/` on every pipeline that runs the docs jobs. `pages` publishes it on `main` and on `v*` tags, so a release tag publishes the site end to end. Nothing pushes to a branch. On `main`, `docs-build` reads `GITLAB_API_TOKEN` to ask whether the newest listed version's release is published (`scripts/resolve-docs-version.sh --require-tag`); `astro build` gets an environment without any `*_TOKEN` variable.
 
-The `gh-pages` branch that mike wrote to is **frozen**. Nothing reads or writes it. Keep it for one release cycle as an archive, then delete it.
+A deploy replaces the whole site, so `pages` publishes only a build that is not older than what is live. `docs-build` decides, in `docs-site/scripts/publish-decision.mjs`, and writes the reason to `publish-decision.txt`:
+
+- **On `main`,** a build that left out the newest listed version, because its release is not published yet, is not published. That is every release merge commit: the tag pipeline publishes.
+- **On a tag,** only the newest release tag publishes. A re-run of an older tag's pipeline, or a patch on an older line, does not.
+
+A skip exits 3. GitLab shows it as an allowed failure, nothing deploys, and the release guard tolerates it. The job log names the reason. Any other `pages` failure is a real one. Whether a live Pages deploy behaves this way is verified in #2734.
+
+The `gh-pages` branch that mike wrote to is **frozen**. Nothing writes it. Only `check:version-anchors` and its `--write-fixtures` read it, and only when it is fetched. Keep it for one release cycle as an archive, then delete it (#2731).
