@@ -13,7 +13,8 @@
 //         is what readers saw and every anchor mike published still resolves.
 //
 // Only GA minors are versions (#2019): a pre-release's docs are superseded by
-// its GA, and its old URLs redirect there. v1.0 is redirected, not backfilled.
+// its GA, and its old URLs redirect there. v1.0 was first redirected (#2019) and
+// then backfilled (#2758), from the commit mike last deployed into /v1.0.0/.
 // The first GA entry is what the site root serves.
 //
 // Order is the dropdown order and is not sorted by anything; the slug guard
@@ -23,4 +24,5 @@
 export const versions = [
   { slug: 'v1.2', label: 'v1.2', tag: 'v1.2.0', source: '6a3ba968b' },
   { slug: 'v1.1', label: 'v1.1', tag: 'v1.1.0', source: '5956ff2f' },
+  { slug: 'v1.0', label: 'v1.0', tag: 'v1.0.0', source: '882909db' },
 ]
