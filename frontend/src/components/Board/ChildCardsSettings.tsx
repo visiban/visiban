@@ -362,19 +362,22 @@ export default function ChildCardsSettings({ board, onUpdate, error = null, onSh
               Only boards you administer are listed (setting a default needs admin on both boards). Changing this affects parents with no children yet.
             </p>
           </div>
-          <SelectDropdown
-            id={defaultId}
-            ariaDescribedBy={selectDescribedBy}
-            value={board.default_child_board != null ? String(board.default_child_board) : "none"}
-            onChange={(v) => save({ default_child_board: v === "none" ? null : Number(v) })}
-            options={selectOptions}
-          />
-          {capLine && (
-            <p id={defaultCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-cap">{capLine}</p>
-          )}
-          {unavailableCap && (
-            <p id={unavailableCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-unavailable-cap">{unavailableCap}</p>
-          )}
+          {/* The cap lines sit under the select, not beside it as extra row items (#2720 ux-review). */}
+          <div className="flex flex-col max-sm:w-full">
+            <SelectDropdown
+              id={defaultId}
+              ariaDescribedBy={selectDescribedBy}
+              value={board.default_child_board != null ? String(board.default_child_board) : "none"}
+              onChange={(v) => save({ default_child_board: v === "none" ? null : Number(v) })}
+              options={selectOptions}
+            />
+            {capLine && (
+              <p id={defaultCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-cap">{capLine}</p>
+            )}
+            {unavailableCap && (
+              <p id={unavailableCapId} className="text-xs text-fg-muted mt-1" data-testid="default-child-board-unavailable-cap">{unavailableCap}</p>
+            )}
+          </div>
         </div>
       )}
 
