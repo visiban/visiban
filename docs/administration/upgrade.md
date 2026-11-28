@@ -453,14 +453,23 @@ Read the notes for every version between your current release and the target bef
 !!! note "Custom field date and number values are canonicalized"
     Since 1.3, date custom-field values (card and swimlane) are stored as `YYYY-MM-DD` and digit-group underscores and non-ASCII digits in number values are rewritten (`1_000` becomes `1000`), on every write and, through the data migration `boards.0102_canonicalize_custom_field_values`, for values already stored (#2218). The value is the same day or number and still a string, but a script that compares a value it reads back with the spelling it once wrote (`20260105`, `2026-W02-1`) sees the canonical form instead. The migration changes data only and is safe during a rolling deploy. A value written through the API by a pod still on the previous release while the rollout is in progress is canonicalized the next time it is edited; until then the web app shows it without a threshold mark.
 
-!!! note "A one-time backfill of custom field \"changed at\" times (`boards.0152`)"
-    Since 1.3, each custom field value on a card records when it last changed (#2651). Migration `boards.0151` adds the column, and `boards.0152` fills it for existing values from the card's history. Values with no matching history stay empty, and the API reports `changed_at: null` for them instead of a guessed time.
+!!! note "Data backfills in 1.3 (`boards.0120` and `boards.0152`)"
+    1.3 has three data migrations: `boards.0102` (see the note above), `boards.0120` and `boards.0152`. The two below can touch many rows, so time them on a copy of your database if your tables are large.
 
-    - **Designed for a rolling upgrade.** `0152` works in batches of 5000 rows and commits each batch on its own, so a write from a pod still on the previous release waits for at most one batch. In a synthetic test with a concurrent writer, no transaction failed.
-    - **How long it takes.** In a synthetic test on one local PostgreSQL 17 container (not production hardware), 2,000,000 custom field values took about 45 seconds. Time grows with the size of your `custom_field_values` table and the speed of your disk. If that table is large, run `migrate` against a copy of your database first.
+    **`boards.0120`: activity snapshots.** It rewrites every `card_activities` row that has a card but no board snapshot yet, filling in the board, the card's uid and the card's title (#1799). On an upgrade from 1.2 that is every existing activity row. It works in batches of 5000 rows and commits each batch on its own, and it only selects rows that still have no board, so if `migrate` is interrupted, run it again and it resumes where it stopped. Time grows with the size of your `card_activities` table; no timing was measured for it.
+
+    **`boards.0152`: custom field "changed at" times (#2651).** Each custom field value on a card now records when it last changed. Migration `boards.0151` adds the column, and `boards.0152` fills it from the card's history, which only exists for changes made on a 1.3 pre-release build.
+
+    - **Upgrading from 1.2.x, every existing value starts with `changed_at: null`.** A 1.2 release recorded no history that `0152` can read, so it finds nothing to fill. The API reports `null` (not a guessed time), and a value gets a time the next time it changes under 1.3. `0152` only fills values on installs that ran a pre-release 1.3 build, which wrote that history.
+    - **Designed for a rolling upgrade.** `0152` works in batches of 5000 rows and commits each batch on its own. By design, a write from a pod still on the previous release waits for at most one batch. In a synthetic test, a concurrent writer ran during the backfill and no transaction failed; maximum latency was not captured, so this is not a measured non-blocking guarantee.
+    - **How long it takes.** About 45 seconds for 2,000,000 values is an upper bound: it was measured on one local PostgreSQL 17 container with synthetic data (not production hardware) where every row matched history, a data shape no released install has. Time grows with the size of your `custom_field_values` table and the speed of your disk.
     - **If `migrate` is interrupted,** run it again. The backfill only touches values that are still empty, so it resumes where it stopped.
 
-    For how the migration is written, see [Backfilling a column with RunPython](../development/database-migrations.md#backfilling-a-column-with-runpython).
+    During a rolling upgrade, a custom field value written by a pod still on the previous release stays `changed_at: null` until it is next edited under 1.3.
+
+    **On Helm,** the `migrate` init container runs under `migrate_with_lock`. Other new pods wait for its lock for up to `backend.migrate.lockTimeout` seconds (900 by default), and their init containers fail if they wait longer. A long backfill on a big table can exceed that, so raise `lockTimeout` if you expect it to.
+
+    For how the migrations are written, see [Backfilling a column with RunPython](../development/database-migrations.md#backfilling-a-column-with-runpython).
 
 !!! note "Custom WebSocket clients: a failed access re-check now closes with `4503`"
     When the server cannot complete its access re-check on an open board or group WebSocket (a database or cache outage, for example), it now closes with the retryable code `4503` (4000 plus HTTP 503, like `4001` and `4003`). In 1.2 this case surfaced as `1011`, and the 1.2.0 notes told API clients to reconnect on `1011`. A custom client that lists the retryable codes must treat `4503` like `1011` (`1011` still arrives after an unexpected server error). The web app and the documented example already reconnect on `4503` and `1011`. See the [WebSocket API](../api/websockets.md).

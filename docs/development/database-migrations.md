@@ -571,7 +571,7 @@ example; its docstring carries the reasoning.
 3. **Select only the rows that will change.** `0152` filters on `value_changed_at__isnull=True`
    and `Exists(history)`, so a row with no matching history is never touched. **Why:**
    rewriting `NULL` to `NULL` still writes a new row version, which is table and WAL bloat for
-   nothing. It also makes the cursor walk past such rows without re-reading them.
+   nothing. A re-run does not rewrite them again.
 4. **Make it idempotent and resumable.** Because it only selects rows still `NULL`, an
    interrupted `migrate` that is run again picks up where it stopped. This is what makes
    `atomic = False` acceptable here, given the [warning above](#the-rule-that-matters-more-than-the-syntax)
@@ -589,7 +589,7 @@ example; its docstring carries the reasoning.
 
 ### Measured: `0152` at 2,000,000 rows
 
-These figures come from one by-hand run on 2026-11-28 with synthetic data on a local
+These figures come from one by-hand session on 2026-11-28 with synthetic data on a local
 `postgres:17-alpine` container. They are not production hardware, and timing scales with table
 size and disk, so time the backfill on a production-sized snapshot before you rely on them.
 
@@ -597,8 +597,7 @@ size and disk, so time the backfill on a production-sized snapshot before you re
   3,100,000 `card_activities` rows (1,900,000 of them `custom_field_changed`).
 - **Result:** `0152` applied in 42-45 seconds. 1,720,000 values were filled and 280,000 were
   left `NULL`, with 0 wrong timestamps and 0 missed matches.
-- **Under load:** a 4-client `pgbench` writer ran while the backfill did, with 0 failed transactions. Throughput was about 10,600-13,000 tps during the backfill and
-  about 14,000 after, at an average latency of 0.27-0.37 ms. Maximum latency was not captured.
+- **Under load:** a 4-client `pgbench` writer ran `update custom_field_values set value=value where id=<random>` while the backfill did, with 0 failed transactions. Throughput was about 10,600-13,000 tps during the backfill and about 14,000 after, at an average latency of 0.27-0.37 ms. Maximum latency was not captured, and random ids rarely collide with the batch being updated, so this shows the writer was not failed by the backfill, not that a write to the same rows never waits.
 - **Reverse and re-apply:** reversing to `0151` and applying again left the values in place.
 - **No wasted writes:** a 12,000-row run with `BATCH_SIZE` 5000 updated exactly as many rows as
   it filled, confirming no `NULL`-to-`NULL` rewrites.
@@ -619,6 +618,8 @@ migration un-runnable there.
 because SQLite takes a whole-database lock for any DDL regardless and those installs have no
 concurrent traffic to protect. **Always import from `visiban.db_operations`, never from
 `django.contrib.postgres.operations` directly.**
+
+The [backfill recipe](#backfilling-a-column-with-runpython) is ORM DML, so it needs no vendor guard (unlike `RunPython` DDL) and runs on SQLite, where each batch briefly takes the database-wide write lock. `pk__in` binds `BATCH_SIZE` parameters, so keep `BATCH_SIZE` modest on SQLite.
 
 Hand-written `RunSQL` / `RunPython` DDL must carry its own
 `schema_editor.connection.vendor != "postgresql"` guard, as in the unique-constraint example

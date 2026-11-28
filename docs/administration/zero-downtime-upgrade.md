@@ -50,7 +50,7 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, including `boards.0152`, which runs in batches and is designed for a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
+3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
 
 4. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
