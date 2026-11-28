@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, SwimlaneDefaultTeamAccess } from "../types";
+import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, SwimlaneDefaultTeamAccess, DimensionMatrix } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -534,3 +534,11 @@ export const getDefaultChildBoardOptions = (id: number) =>
 /** `GET /boards/{id}/delete-impact/` (board owner or site admin). */
 export const getBoardDeleteImpact = (id: number) =>
   client.get<BoardDeleteImpact>(`/api/v1/boards/${id}/delete-impact/`).then((r) => r.data);
+
+/**
+ * The dimension matrix (#1924) from `GET /boards/{id}/dimension-matrix/` (#2652): one page of rows, sorted and
+ * filtered on the server, with per-dimension counts over the whole filtered set. `params` comes from
+ * `matrixQueryParams` (utils/dimensionMatrix), which repeats `seg` once per field.
+ */
+export const getDimensionMatrix = (boardId: number, params: URLSearchParams, signal?: AbortSignal) =>
+  client.get<DimensionMatrix>(`/api/v1/boards/${boardId}/dimension-matrix/`, { params, signal }).then((r) => r.data);

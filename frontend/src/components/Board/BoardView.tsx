@@ -89,7 +89,7 @@ import {
 } from "../../utils/cardActions";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
-import { cardMovedActivity, cardSubColumnIndex, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors } from "../../utils/stages";
+import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors } from "../../utils/stages";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
 import LensView from "./Lens/LensView";
@@ -136,6 +136,7 @@ import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/
 import { type LaneFieldKey, countUnusableLaneRules, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
 import ChildrenModeView from "./ChildrenModeView";
+import DimensionMatrixView from "./DimensionMatrixView";
 import { ToggleField } from "../Common/Toggle";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
@@ -2635,6 +2636,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   const childrenMode = childrenModeAvailable && (showParam === "children" || restoringChildren);
   childrenModeRef.current = childrenMode;
+  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
+  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state.
+  const matrixAvailable = isAdmin || board.custom_field_definitions.some((d) => isDimensionField(d));
+  const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
+  const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
+  const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
+  // The Filter panel rows the matrix endpoint can apply server-side (#1924 "Shared with Cards"): search,
+  // assignee, label and priority. The rest of the panel is not yet a matrix query param.
+  const matrixFilters = useMemo(
+    () => ({ search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[] }),
+    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities],
+  );
   // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
   // Clearing it here ("All lanes", un-pressing Focus) needs no restore of its own: the `focusedSwimlaneId` effect
@@ -2662,15 +2675,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     saveChildrenOptions(board.id, next);
   }, [board.id]);
   useEffect(() => {
-    if (!childrenModeAvailable || searchParams.get("show") !== null || loadShowMode(board.id) !== "children") return;
-    setSearchParams((prev) => { prev.set("show", "children"); return prev; }, { replace: true });
+    if (searchParams.get("show") !== null || searchParams.get("layout") !== null) return;
+    const remembered = loadShowMode(board.id);
+    if (remembered === "children" && childrenModeAvailable) setSearchParams((prev) => { prev.set("show", "children"); return prev; }, { replace: true });
+    else if (remembered === "matrix" && matrixAvailable) setSearchParams((prev) => { prev.set("layout", "matrix"); return prev; }, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restore the remembered mode once per board, not per URL change
-  }, [board.id, childrenModeAvailable]);
+  }, [board.id, childrenModeAvailable, matrixAvailable]);
   const setShowMode = useCallback((mode: BoardShowMode) => {
     saveShowMode(board.id, mode);
     setSearchParams((prev) => {
-      if (mode === "children") prev.set("show", "children");
-      else { prev.delete("show"); prev.delete("lane"); }
+      if (mode === "children") { prev.set("show", "children"); prev.delete("layout"); }
+      else if (mode === "matrix") { prev.set("layout", "matrix"); prev.delete("show"); prev.delete("lane"); }
+      else { prev.delete("show"); prev.delete("lane"); prev.delete("layout"); }
       return prev;
     }, { replace: true });
   }, [board.id, setSearchParams]);
@@ -3520,19 +3536,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
-          {childrenModeAvailable && view === "board" && (
+          {boardLayouts.length > 1 && view === "board" && (
             <div role="group" aria-label="Show" data-testid="show-mode" className="flex items-center gap-1.5 max-sm:order-first max-sm:basis-full max-sm:pt-1">
               <span className="text-xs text-fg-secondary">Show</span>
               <div className="flex border border-line-strong rounded overflow-hidden">
-                {(["cards", "children"] as const).map((m, i) => (
+                {boardLayouts.map((m, i) => (
                   <button
                     key={m}
                     type="button"
-                    aria-pressed={(m === "children") === childrenMode}
+                    aria-pressed={m === currentLayout}
                     onClick={() => setShowMode(m)}
-                    className={`text-sm px-3 h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${(m === "children") === childrenMode ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
+                    className={`text-sm px-3 h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
                   >
-                    <span className="inline-flex items-center gap-1"><ActiveMark active={(m === "children") === childrenMode} />{m === "cards" ? "Cards" : "Children"}</span>
+                    <span className="inline-flex items-center gap-1"><ActiveMark active={m === currentLayout} />{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
                   </button>
                 ))}
               </div>
@@ -3930,7 +3946,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{dndAnnouncement}</div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{overlayAnnouncement}</div>
 
-      {board.columns.length > 0 && !childrenMode && (
+      {board.columns.length > 0 && !childrenMode && !matrixMode && (
         <ShowChips
           active={showChip}
           counts={showChipCountsValue}
@@ -3984,6 +4000,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               userDateFormat={userDateFormat}
             />
           )}
+        </SectionErrorBoundary>
+      ) : matrixMode ? (
+        <SectionErrorBoundary section="Dimension matrix">
+          <DimensionMatrixView
+            board={board}
+            isAdmin={isAdmin}
+            filters={matrixFilters}
+            onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
+            onBackToCards={() => setShowMode("cards")}
+            onSetUpDimensions={isAdmin ? openCardFields : undefined}
+            onClearFilters={() => { setFilters(EMPTY_FILTER); setActiveFilterId(null); }}
+            userDateFormat={userDateFormat}
+          />
         </SectionErrorBoundary>
       ) : (
       <SectionErrorBoundary section="Board grid">

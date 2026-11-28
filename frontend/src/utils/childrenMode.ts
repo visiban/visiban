@@ -7,7 +7,8 @@ import type { ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from "../ty
  * `GET /boards/{id}/children-view/`; nothing re-derives "planned" or "blocked" (Rule 19, #449).
  */
 
-export type BoardShowMode = "cards" | "children";
+/** The Board tab's layouts: Cards, Children (#2370) and Matrix (#1924). */
+export type BoardShowMode = "cards" | "children" | "matrix";
 export type PlannedOption = "any" | "hide" | "only";
 
 export interface ChildrenModeOptions {
@@ -37,7 +38,8 @@ const optionsKey = (boardId: number) => `board:${boardId}:children-options`;
 /** The remembered Show choice for this board, per browser user; anything unreadable decays to Cards. */
 export function loadShowMode(boardId: number): BoardShowMode {
   try {
-    return localStorage.getItem(modeKey(boardId)) === "children" ? "children" : "cards";
+    const v = localStorage.getItem(modeKey(boardId));
+    return v === "children" || v === "matrix" ? v : "cards";
   } catch {
     return "cards";
   }
@@ -45,7 +47,7 @@ export function loadShowMode(boardId: number): BoardShowMode {
 
 export function saveShowMode(boardId: number, mode: BoardShowMode): void {
   try {
-    if (mode === "children") localStorage.setItem(modeKey(boardId), "children");
+    if (mode !== "cards") localStorage.setItem(modeKey(boardId), mode);
     else localStorage.removeItem(modeKey(boardId));
   } catch {
     // Storage unavailable (private window, quota): the URL still carries the mode.
