@@ -3481,10 +3481,18 @@ frontend-lint:
 # run does not fit frontend-lint's 1024 MB heap cap: with the rule in
 # eslint.config.js, `npm run lint` died with "Reached heap limit" under
 # --max-old-space-size=1024 (node:22-alpine), and frontend-lint's 1500 MB
-# attempt was already OOM-killed (exit 137) on the 2 GB runner. Measured
-# 2026-11-22 on its own (node:22-alpine, docker --memory=2g): the smallest
-# heap cap that passes is 1408 MB (1344 fails), peak RSS about 1.6 GB, about
-# 25 s. 1536 adds about 9% headroom and is still well under the 2 GB limit.
+# attempt was already OOM-killed (exit 137) on the 2 GB runner. Peak heap grows
+# with the number of files the rule asks for types on, and the 420-odd src/test
+# files dominate it, so `npm run lint:typeaware` is four sequential ESLint
+# processes (#2532), each with its own heap: non-test src/, src/test names
+# starting a-d, the rest of src/test, and cardPeek.test.tsx alone (it only parses
+# through allowDefaultProject). The splits are --ignore-pattern complements in
+# package.json, so every file lints exactly once and new files are covered.
+# Measured 2026-11-28 (node:22-alpine, docker --memory=2g): the old single run
+# needed about 1.5 GB of heap and peaked at 1.72 GB RSS at 1536 (it died at that
+# cap on main); the largest split process passes at 1024 MB (fails at 896), peak
+# RSS about 1.2 GB. 1536 therefore leaves about a third of headroom; do not raise
+# it (1500 was OOM-killed above).
 # allow_failure: true until it has passed on the real runners: no runner's
 # memory is recorded in docs/maintainers/ci-runners.md, and the frontend-lint
 # 1500 MB kill above says the real headroom is smaller than a 2 GB container's.

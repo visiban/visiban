@@ -105,7 +105,7 @@ Sonar scans `main` nightly, so a branch can't see the findings it introduces. Wh
 
 | Sonar rule | What it flags | Lint rule | Config | CI job | Status |
 |---|---|---|---|---|---|
-| `typescript:S9383` | Floating promise | `@typescript-eslint/no-floating-promises` | `frontend/eslint.typeaware.config.js` | `frontend-lint-typeaware` | `error` (type-aware, `projectService`); the job is `allow_failure: true` for now, see below |
+| `typescript:S9383` | Floating promise | `@typescript-eslint/no-floating-promises` | `frontend/eslint.typeaware.config.js` | `frontend-lint-typeaware` | `error` (type-aware, `projectService`; four processes, see below); the job is `allow_failure: true` for now, see below |
 | `typescript:S1082` | Click handler with no key handler | `jsx-a11y/click-events-have-key-events` | `frontend/eslint.config.js` | `frontend-lint` | `error` |
 | `typescript:S7727` | Function reference passed to an array callback method | `unicorn/no-array-callback-reference` | `frontend/eslint.config.js` | `frontend-lint` | `error` (only this rule, not the unicorn preset) |
 | `python:S1244` | Float equality | none | none | none | Uncovered: ruff runs with its default rule set and has no equivalent enabled, and `scripts/` is not linted by ruff at all (`ruff check backend/`) |
@@ -115,7 +115,40 @@ Sonar scans `main` nightly, so a branch can't see the findings it introduces. Wh
 
 `no-floating-promises` needs type information, so ESLint has to build the TypeScript program for all of `src/` (`parserOptions.projectService`). That costs several times the memory of the untyped lint. With the rule in `eslint.config.js`, `npm run lint` died with `Reached heap limit` under `frontend-lint`'s `--max-old-space-size=1024`, and `frontend-lint` cannot raise its cap: a 1500 MB cap was already OOM-killed (exit 137) on the 2 GB runner. So the rule lives in `eslint.typeaware.config.js`, which enables only that rule, and runs in `frontend-lint-typeaware` with its own heap. `npm run lint` and editors keep the fast untyped parse and never see the rule.
 
-Measured on 2026-11-22 in `node:22-alpine` with `docker --memory=2g`, `src/` only:
+`npm run lint:typeaware` is four ESLint processes, one after the other, so each heap is freed before the next starts (#2532). Peak heap tracks how many files the rule asks for types on, and the 420-odd files in `src/test` dominate it:
+
+| Script | Config | Files |
+|---|---|---|
+| `lint:typeaware:app` | `eslint.typeaware.config.js` | `src/` minus `src/test/**` |
+| `lint:typeaware:test-ad` | `eslint.typeaware.config.js` | `src/test/` entries whose name starts with `a`-`d` |
+| `lint:typeaware:test-rest` | `eslint.typeaware.config.js` | the rest of `src/test/` (other letters, uppercase) |
+| `lint:typeaware:default-project` | `eslint.typeaware.defaultproject.config.js` | `src/test/cardPeek.test.tsx` only, with `projectService.allowDefaultProject` |
+
+The first three share one config and are partitioned with `--ignore-pattern` complements in `package.json`, not file lists, so a new file or top-level directory under `src/` is linted automatically, exactly once. A 2026-11-28 check of the four runs' file lists against `find src -name '*.ts' -o -name '*.tsx'` gave 456 + 172 + 249 + 1 = 878 files, 878 in the find, no file in two runs and none missing. The default-project file shares a stem with `cardPeek.test.ts`, so `tsc` skips it and only the default project can parse it. Rules, plugins and `DEFAULT_PROJECT_FILES` live in `eslint.typeaware.base.js`; add a file there if the main runs report a parse error for another file `tsc` skips.
+
+Measured on 2026-11-28 in `node:22-alpine` with `docker --memory=2g`, using a host `node_modules` mounted read-only (the 2026-11-22 table below used `npm ci` in the container, so compare rows within a date):
+
+| Run | Heap cap | Result | Peak RSS | Wall clock |
+|---|---|---|---|---|
+| Single run, all of `src/` (before #2532) | 1536 MB | passes | 1.72 GB | 37 s |
+| Single run, all of `src/` (before #2532) | 1408 MB | `Reached heap limit` | 1.59 GB | 32 s |
+| `app` + `src/test` without the default-project file (single run) | 1408 MB | passes | 1.59 GB | 33 s |
+| `app` + `src/test` without the default-project file (single run) | 1344 MB | `Reached heap limit` | 1.53 GB | 41 s |
+| `app` | 1536 MB | passes | 1.41 GB | 12 s |
+| `app` | 1152 MB | passes | 1.21 GB | 15 s |
+| `app` | 896 MB | passes | 1.06 GB | 19 s |
+| all of `src/test` in one run | 1280 MB | passes | 1.41 GB | 26 s |
+| all of `src/test` in one run | 1152 MB | `Reached heap limit` | 1.33 GB | 29 s |
+| `test-ad` | 1024 MB | passes | 1.18 GB | 35 s |
+| `test-ad` | 896 MB | `Reached heap limit` | 1.06 GB | 31 s |
+| `test-rest` | 1152 MB | passes | 1.20 GB | 16 s |
+| `test-rest` | 1024 MB | passes | 1.16 GB | 34 s |
+| `test-rest` | 896 MB | `Reached heap limit` | 1.07 GB | 33 s |
+| `default-project` | 1536 MB | passes | 0.40 GB | 3 s |
+
+Splitting only the default-project file off the single run was not enough: the main run still needed 1408 MB. Splitting by file count is what helps: all of `src/test` in one process needs about 1280 MB, each half passes at 1024 MB, and non-test `src/` passes at 896 MB. Every process therefore has at least a third of headroom under the job's 1536 MB cap and peaks well under the 2 GB runner limit. (Timings vary with whether the container was cold; the 12 to 35 s spread is not a property of the split.)
+
+The first measurement on 2026-11-22, for reference (unsplit):
 
 | Run | Heap cap | Result | Peak RSS | Wall clock |
 |---|---|---|---|---|
@@ -125,7 +158,7 @@ Measured on 2026-11-22 in `node:22-alpine` with `docker --memory=2g`, `src/` onl
 | `npm run lint:typeaware` | 1536 MB (the job's cap) | passes | 1.66 GB | 19 s |
 | `npm run lint:typeaware` | none (Node's default in a 2 GB container) | `Reached heap limit` | 1.18 GB | 13 s |
 
-The job's 1536 MB cap is about 9% above the smallest one that passes. It is `allow_failure: true` until it has passed on the real runners: [CI Runners](../maintainers/ci-runners.md) records no runner's memory, and `frontend-lint`'s 1500 MB kill (that job also runs `tsc`) suggests the runner has less headroom than a 2 GB container. If the job reports `Reached heap limit` as `src/` grows, raise the cap only while it stays clear of the runner's limit. Past that, one option is to lint the two `allowDefaultProject` test files in a separate invocation: they open a second TypeScript program, and without them the rest passed at a 1280 MB cap (macOS, Node 24) instead of 1408 MB.
+The job was `allow_failure: true` when a main-pipeline run of the old single process died at the 1536 MB cap (exit 134, `Reached heap limit`) on 2026-11-28 while the same job had passed about 11 minutes earlier (pipeline 3126903899 at 15:51Z, then 3126919278 at 16:02Z). It stays `allow_failure: true` until it has passed on the real runners: [CI Runners](../maintainers/ci-runners.md) records no runner's memory, and `frontend-lint`'s 1500 MB kill (that job also runs `tsc`) suggests the runner has less headroom than a 2 GB container. Do not raise the cap past 1536 MB; if a process starts hitting the limit as `src/test` grows, split it further with another `--ignore-pattern` pair.
 
 Run it locally from `frontend/`:
 
