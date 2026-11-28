@@ -251,7 +251,7 @@ Modals, focus containment, dropdown primitives and the shared toast region.
 - **Post-import notice (ImportSkippedToast)** — The post-import summary is an informational `info` toast, never amber. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Common dropdown primitives** — Use the shared dropdown primitives in `components/Common/`; never re-implement them inline. → `frontend/ui-conventions/overlays-and-menus.md`
 - **Admin offboarding modal** — Destructive admin actions with preconditions use a dedicated modal, not `ConfirmDialog`. → `frontend/ui-conventions/overlays-and-menus.md`
-- **Focus containment for modal surfaces (#1732)** — Any `aria-modal` element uses `ModalWrapper` or `useFocusTrap` and restores focus on close. Exempt: the `SelectDropdown` phone sheet (no `aria-modal`, focus stays on the trigger; see `card-detail.md`). → `frontend/ui-conventions/overlays-and-menus.md`
+- **Focus containment for modal surfaces (#1732)** — Any `aria-modal` element uses `ModalWrapper` or `useFocusTrap` and restores focus on close. Exempt: the `SelectDropdown` phone sheet (no `aria-modal`; focus stays on the trigger). → `frontend/ui-conventions/overlays-and-menus.md`
 
 ### Status, badges and feedback — `frontend/ui-conventions/status-and-feedback.md`
 
