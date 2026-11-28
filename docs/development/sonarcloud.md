@@ -105,7 +105,7 @@ Sonar scans `main` nightly, so a branch can't see the findings it introduces. Wh
 
 | Sonar rule | What it flags | Lint rule | Config | CI job | Status |
 |---|---|---|---|---|---|
-| `typescript:S9383` | Floating promise | `@typescript-eslint/no-floating-promises` | `frontend/eslint.typeaware.config.js` | `frontend-lint-typeaware` | `error` (type-aware, `projectService`; two processes, see below); the job is `allow_failure: true` for now, see below |
+| `typescript:S9383` | Floating promise | `@typescript-eslint/no-floating-promises` | `frontend/eslint.typeaware.config.js` | `frontend-lint-typeaware` | `error` (type-aware, `projectService`; four processes, see below); the job is `allow_failure: true` for now, see below |
 | `typescript:S1082` | Click handler with no key handler | `jsx-a11y/click-events-have-key-events` | `frontend/eslint.config.js` | `frontend-lint` | `error` |
 | `typescript:S7727` | Function reference passed to an array callback method | `unicorn/no-array-callback-reference` | `frontend/eslint.config.js` | `frontend-lint` | `error` (only this rule, not the unicorn preset) |
 | `python:S1244` | Float equality | none | none | none | Uncovered: ruff runs with its default rule set and has no equivalent enabled, and `scripts/` is not linted by ruff at all (`ruff check backend/`) |
@@ -132,6 +132,8 @@ Measured on 2026-11-28 in `node:22-alpine` with `docker --memory=2g`, using a ho
 |---|---|---|---|---|
 | Single run, all of `src/` (before #2532) | 1536 MB | passes | 1.72 GB | 37 s |
 | Single run, all of `src/` (before #2532) | 1408 MB | `Reached heap limit` | 1.59 GB | 32 s |
+| `app` + `src/test` without the default-project file (single run) | 1408 MB | passes | 1.59 GB | 25 s |
+| `app` + `src/test` without the default-project file (single run) | 1344 MB | `Reached heap limit` | 1.53 GB | 32 s |
 | `app` | 1536 MB | passes | 1.41 GB | 12 s |
 | `app` | 1152 MB | passes | 1.21 GB | 15 s |
 | `app` | 896 MB | passes | 1.06 GB | 19 s |
@@ -156,7 +158,7 @@ The first measurement on 2026-11-22, for reference (unsplit):
 | `npm run lint:typeaware` | 1536 MB (the job's cap) | passes | 1.66 GB | 19 s |
 | `npm run lint:typeaware` | none (Node's default in a 2 GB container) | `Reached heap limit` | 1.18 GB | 13 s |
 
-The job was `allow_failure: true` when a main-pipeline run of the old single process died at the 1536 MB cap (exit 134, `Reached heap limit`) on 2026-11-28 while the same job had passed 15 minutes earlier. It stays `allow_failure: true` until it has passed on the real runners: [CI Runners](../maintainers/ci-runners.md) records no runner's memory, and `frontend-lint`'s 1500 MB kill (that job also runs `tsc`) suggests the runner has less headroom than a 2 GB container. Do not raise the cap past 1536 MB; if a process starts hitting the limit as `src/test` grows, split it further with another `--ignore-pattern` pair.
+The job was `allow_failure: true` when a main-pipeline run of the old single process died at the 1536 MB cap (exit 134, `Reached heap limit`) on 2026-11-28 while the same job had passed about 11 minutes earlier (pipeline 3126903899 at 15:51Z, then 3126919278 at 16:02Z). It stays `allow_failure: true` until it has passed on the real runners: [CI Runners](../maintainers/ci-runners.md) records no runner's memory, and `frontend-lint`'s 1500 MB kill (that job also runs `tsc`) suggests the runner has less headroom than a 2 GB container. Do not raise the cap past 1536 MB; if a process starts hitting the limit as `src/test` grows, split it further with another `--ignore-pattern` pair.
 
 Run it locally from `frontend/`:
 

@@ -14,7 +14,7 @@
     "lint:typeaware:app": "eslint -c eslint.typeaware.config.js src/ --ignore-pattern \"src/test/**\"",
     "lint:typeaware:test-ad": "eslint -c eslint.typeaware.config.js src/test/ --ignore-pattern \"src/test/[!a-d]*\"",
     "lint:typeaware:test-rest": "eslint -c eslint.typeaware.config.js src/test/ --ignore-pattern \"src/test/[a-d]*\"",
-    "lint:typeaware:default-project": "eslint -c eslint.typeaware.defaultproject.config.js src/test/cardPeek.test.tsx",
+    "lint:typeaware:default-project": "eslint -c eslint.typeaware.defaultproject.config.js src/test/",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",

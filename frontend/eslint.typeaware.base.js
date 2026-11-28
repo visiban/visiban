@@ -14,7 +14,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 // cardPeek.test.ts), so tsc and thus the project service skip them. They only
 // parse through the default project, which opens a second TypeScript program
 // on top of the main one, so they run alone in their own process (#2532),
-// excluded from the others. Add a file here when
+// excluded from the others. Entries must be under src/test/ (the default-project
+// script lints that directory, filtered to this list). Add a file here when
 // `npm run lint:typeaware` reports a parse error saying it is "not found by
 // the project service".
 export const DEFAULT_PROJECT_FILES = ['src/test/cardPeek.test.tsx']
