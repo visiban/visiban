@@ -788,8 +788,16 @@ retry 18447317507, both on `gitlab-runner-nuc-2-visiban`. Every scenario was 1.0
 slower than the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
 `gitlab-runner-nuc-3-visiban`). Both hosts report the same CPU (AMD Ryzen 7 PRO 8845HS).
 
-**Cause: the host, not the code.** An A/B of the two commits on one machine, on one fixture,
-found no difference:
+**Cause: most likely the host, found by elimination.** An A/B of the two commits on one
+machine, on one fixture, found no difference. The A/B ran on a laptop, not on a NUC, with a
+hand-written driver that hits the same URLs as the same users as the job but is not the job's
+script (`scripts/nightly_load_test.py`). So it shows the code range did not slow those requests
+there; it does not show the NUC is the cause.
+
+**What would overturn this:** a NUC run of `90c57e992` that does not show the fast numbers, or a
+run of `d955d169e` on another NUC (`Runner-03-NUC` in
+[`ci-runners.md`](ci-runners.md), or the runner the CI logs name `gitlab-runner-nuc-3-visiban`)
+that is also slow.
 
 - The fixture was seeded once at `90c57e992` with the job's flags, then copied per side with
   `CREATE DATABASE ... TEMPLATE` and migrated forward with each commit's own tree. Each side ran
@@ -810,26 +818,37 @@ found no difference:
     | `children_view` | 1.02 | 1.02 | 1.01 | 0.98 |
     | `aged_flow_cycle_time` | 0.95 | 0.97 | 1.00 | 0.99 |
 
-- Every p50 ratio is between 0.96 and 1.02, and no p95 ratio repeats across the two passes, so
-  the differences are inside the job's own run-to-run spread (a median max/min of 1.09, see
+- Every p50 ratio is between 0.96 and 1.02, and no p95 ratio above 1.06 repeats across the two
+  passes (`board_full` 1.06/1.05, `children_view` 1.02/1.02 and `card_list` 1.01/1.00 do repeat,
+  all inside the spread), so the differences are inside the job's own run-to-run spread (a median max/min of 1.09, see
   [`nightly-load-test.md`](../development/nightly-load-test.md#pending-budgets)). CI
   saw 1.28 to 1.90 on the same scenarios.
-- Neither `scripts/nightly_load_test.py`, the baseline file, `.gitlab-ci.yml` nor the
-  `seed_demo_data` command changed between the two commits, and no middleware, settings or
-  authentication code did either.
+- Neither `scripts/nightly_load_test.py`, the baseline file nor the `seed_demo_data` command
+  changed between the two commits. `.gitlab-ci.yml` changed by 32 lines, in the `backend-test*`
+  `changes:` rules and `script-tests` lines, with no hunk in the `nightly-load-test` job. Settings,
+  middleware and requirements are unchanged. In `accounts/` and `visiban/`, two files changed:
+  `backend/accounts/signals.py` (`weak=False` on the `User` receivers) and
+  `backend/visiban/field_enforcement.py`.
 
-The same job logs also carry a timing that the code range cannot have changed:
-`check_email_login_plan.py` times the unchanged `resolve_login_user` lookup at 20,000 users.
-Its p50 was 0.77 to 1.05 ms and its p95 0.92 to 1.50 ms in every run from 2026-11-20 to
-2026-11-27, on both NUCs. On 2026-11-28 it was 1.24/1.81 ms and 1.18/1.76 ms, the highest p95
-on record. The `provision_fuzz_token` steps (a process start plus a password hash) took 1.66 s
-and 1.22 s each, against 0.82 to 1.32 s in the 26 runs before.
+The same job logs carry a weaker, supporting signal: `check_email_login_plan.py` times the
+`resolve_login_user` lookup at 20,000 users. Its p50 was 0.77 to 1.05 ms and its p95 0.92 to
+1.50 ms in each of the 9 runs from 2026-11-20 to 2026-11-27, on both NUCs. On 2026-11-28 it was
+1.24/1.81 ms and 1.18/1.76 ms, the highest p95 on record. That is 9 samples, all under 2 ms, and
+a database or authentication change could move it too, so it supports the host reading without
+proving it.
+
+The `provision_fuzz_token` steps are weaker still and are not evidence about the code (a
+`manage.py` start imports the merged code and migrations 0150 to 0155). For the record, attempt 1
+only: the mean over the four provisioning steps was 1.67 s on attempt 1 and 1.20 s on the retry,
+against 0.81 to 1.27 s per job in the 27 earlier runs (single steps 0.78 to 1.41 s). The retry is
+inside that envelope (2026-11-19 was 1.27 s on `nuc-2`, green).
 
 **Triage, next time:**
 
 1. Compare the `resolve_login_user at 20000 users: p50=... p95=...` line at the end of the job log
-   with earlier runs. A p95 above the 0.9 to 1.5 ms of earlier runs says the host is slow, whatever
-   the commit.
+   with earlier runs. A p95 above the 0.9 to 1.5 ms of earlier runs is a signal to check the host
+   first (the range rests on 9 sub-2 ms samples, and a database or authentication change could
+   also move that lookup).
 2. If that line is normal and the slowdown is real, A/B the two commits on one machine as above
    before bisecting. A slowdown across the analytics-free endpoints points at a per-request cost
    (middleware, authentication, settings) or the host. A per-feature regression rarely reaches
@@ -838,11 +857,14 @@ and 1.22 s each, against 0.82 to 1.32 s in the 26 runs before.
    [`nightly-load-test.md`](../development/nightly-load-test.md#budget-derivation-the-rule), from a run on a
    healthy NUC.
 
-**What to check on the slow NUC** (a maintainer with shell access to the host):
+**What to check on the slow NUC** (a maintainer with shell access to the host; runner inventory
+is in [`ci-runners.md`](ci-runners.md)). The 2026-11-27 job log names its runner
+`gitlab-runner-nuc-3-visiban` on host `gitlab-nuc-03`, while `ci-runners.md` lists the third NUC
+as `Runner-03-NUC` (56277672), so match by host when you compare.
 
-- **Jobs from other projects.** This project's CI only shows this project's jobs. If the host also
-  runs jobs for other projects (a group runner, or a second runner registered on the same machine),
-  check for builds running at the same time (`docker ps`, and the `concurrent` setting and the
+- **Jobs from other projects.** This project's CI only shows this project's jobs. The runner host
+  `gitlab-nuc-03` is shared with TruePPM (see [`ci-runners.md`](ci-runners.md)), so this is a live
+  check there: look for builds running at the same time for builds running at the same time (`docker ps`, and the `concurrent` setting and the
   `[[runners]]` entries in `/etc/gitlab-runner/config.toml`).
 - **Leftover containers, networks and volumes** from `compose-prod-drill`, the Helm drills and
   kind clusters: `docker ps -a`, `docker network ls`, `docker volume ls`, and `docker system df`
@@ -856,4 +878,5 @@ and 1.22 s each, against 0.82 to 1.32 s in the 26 runs before.
 - **Disk:** the Postgres service writes to the host's disk, so check free space and the disk's
   health (`df -h`, `smartctl -a`).
 
-After a fix on the host, the soak count on !2136 restarts from the next green scheduled run.
+#2726 stays open until a scheduled `nightly-load-test` is green on `main` after these host checks.
+The soak count on !2136 restarts at that green run.
