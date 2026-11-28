@@ -1064,6 +1064,9 @@ Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to d
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (History tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
 - **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
 
+!!! note "Parent/child links are not exported (1.3+)"
+    JSON export carries the board's parent and child names and the **Cards on this board can have children** setting, but not the links between cards. It also leaves out planned children (their needed-at column and planned release date), the record of removed links and the board's default child board. See [Import](#import) for what a restored board looks like. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are exported.
+
 > **Added in 1.1** — export permission threshold and audit history (#842, #843)
 
 By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold limits only the export action and file formats; it does not change what members can read on the board.
@@ -1092,6 +1095,14 @@ Click **Import** on Home to create a new board from a previously exported Visiba
 - Card creation date (since 1.2, #1906) — each card keeps the `created_at` from the file, so it is dated before its own history. If the file has none, or the date is in the future or later than the card's first movement, activity, or comment, the card is dated to the import instead. Files without the field import as before.
 - Comments — posted under your name with their original times. Since 1.2 the comment's `author` from the file is kept as text the same way and shown after the time in the card's comment list ("imported, originally alice").
 - Custom fields (since 1.2) — the board's card and swimlane custom field definitions, with their number formatting and choice colors, and every card's and swimlane's values. A value the field's type would refuse is skipped; the rest of the import goes ahead
+
+!!! note "Parent/child links are not imported (1.3+)"
+    A JSON file does not carry parent/child links, planned children, the record of removed links or the default child board, so a restored board is not a full backup of a parent/child setup:
+
+    - An imported **parent board** keeps the child-cards setting and the parent item names, but every parent has no children. Rollups are empty, planned children are gone and the default child board is unset.
+    - An imported **child board** comes back with no parent: its cards are plain cards.
+
+    The original boards are untouched, because import always creates a new board. To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/boards.md#export-import).
 
 **CSV import** creates cards with their current field values only. Movement history and activity log are not restored.
 
