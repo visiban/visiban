@@ -38,6 +38,11 @@ class GroupBroadcastWiringTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.user)
         self.group = _make_group(self.user)
+        # Warm the SiteSetting row and cache before any test counts on_commit callbacks:
+        # on a cold cache MaintenanceModeMiddleware creates the row mid-request and
+        # SiteSetting.save() queues one extra callback, so an exact count is
+        # order-dependent (red only in whichever shard runs this test first).
+        SiteSetting.get()
 
     def _group_broadcast_calls(self, mock):
         return [c.args for c in mock.call_args_list]
