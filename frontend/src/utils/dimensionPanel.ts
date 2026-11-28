@@ -166,6 +166,14 @@ export function counterText(len: number): { text: string; atLimit: boolean } | n
     : { text: `${len} / ${NEXT_ACTION_MAX}`, atLimit: false };
 }
 
+/**
+ * The announce threshold a length has reached (160, 190 or 200), or 0 below the first. A live region fed this band
+ * announces when a threshold is crossed, even when typing or pasting jumps over the exact number (#1924).
+ */
+export function counterAnnounceBand(len: number): number {
+  return [...(COUNTER_ANNOUNCE as readonly number[])].sort((a, b) => b - a).find((t) => len >= t) ?? 0;
+}
+
 export function shouldAnnounceCounter(len: number): boolean {
   return (COUNTER_ANNOUNCE as readonly number[]).includes(len);
 }

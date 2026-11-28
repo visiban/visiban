@@ -6,8 +6,14 @@ import { userDisplayName } from "../../types";
 const QUIET = "inline-flex items-center px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
+/** The peek's width in px (`w-96`); the matrix scroller reserves it with `scroll-padding-right`. */
+export const PEEK_WIDTH_PX = 384;
+
 export interface DimensionMatrixPeekProps {
-  card: Pick<Card, "id" | "title" | "description" | "custom_field_values" | "dimension_plans">;
+  /** Null when the row's card is missing from client state: the peek says so instead of showing empty defaults. */
+  card: Pick<Card, "id" | "title" | "description" | "custom_field_values" | "dimension_plans"> | null;
+  /** The matrix row's title, for the heading when `card` is null. */
+  fallbackTitle: string;
   /** The dimension the cell drilled into: expanded, the others one line each. */
   fieldId: number | null;
   definitions: CustomFieldDefinition[];
@@ -29,23 +35,24 @@ export interface DimensionMatrixPeekProps {
  * sheet can never disagree on a count.
  */
 export default function DimensionMatrixPeek({
-  card, fieldId, definitions, swimlane, columnName, today, userDateFormat = "MM/DD/YYYY", onPrev, onNext, onClose, onOpenCard,
+  card, fallbackTitle, fieldId, definitions, swimlane, columnName, today, userDateFormat = "MM/DD/YYYY", onPrev, onNext, onClose, onOpenCard,
 }: DimensionMatrixPeekProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const blocks = buildDimensionBlocks(card, definitions, swimlane, today);
+  const title = card?.title ?? fallbackTitle;
+  const blocks = card ? buildDimensionBlocks(card, definitions, swimlane, today) : [];
   const summary = sectionSummary(readiness(blocks));
   const attention = blocks.filter((b) => b.needsAttention).length;
-  const description = (card.description ?? "").split("\n").find((l) => l.trim()) ?? "";
+  const description = (card?.description ?? "").split("\n").find((l) => l.trim()) ?? "";
 
   // Moving to the previous or next card lands on its title, so a screen reader hears which card it is.
   useEffect(() => {
     headingRef.current?.focus();
-  }, [card.id]);
+  }, [card?.id]);
 
   return (
     <aside
       role="complementary"
-      aria-label={`Card peek: ${card.title}`}
+      aria-label={`Card peek: ${title}`}
       data-testid="matrix-peek"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -63,7 +70,7 @@ export default function DimensionMatrixPeek({
       </div>
       <div className="px-4 py-3 space-y-1">
         <p className="text-xs text-fg-secondary">{swimlane?.name ?? ""}{swimlane ? " · " : ""}{columnName}</p>
-        <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-fg focus:outline-none">{card.title}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold text-fg focus:outline-none">{title}</h2>
         {description && <p className="text-sm text-fg-secondary truncate">{description}</p>}
         {attention > 0 && (
           <p className="text-sm font-semibold text-warning flex items-center gap-1">
@@ -72,7 +79,8 @@ export default function DimensionMatrixPeek({
           </p>
         )}
       </div>
-      <div className="px-4 pb-3">
+      {!card && <p role="alert" data-testid="peek-load-failed" className="px-4 pb-3 text-sm text-fg-secondary">Couldn&apos;t load this card&apos;s plan.</p>}
+      {card && <div className="px-4 pb-3">
         <h3 className="text-sm font-semibold text-fg">Dimensions</h3>
         <p className="text-xs text-fg-secondary mb-2">{summary}</p>
         <ul className="space-y-2">
@@ -86,7 +94,7 @@ export default function DimensionMatrixPeek({
             </li>
           ))}
         </ul>
-      </div>
+      </div>}
       <div className="mt-auto px-4 py-3 border-t border-line">
         <button type="button" className={SECONDARY} onClick={onOpenCard}>Open card</button>
       </div>

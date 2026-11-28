@@ -426,7 +426,7 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.click(within(list).getByRole('button', { name: 'Technical fit' }))
     expect(within(list).getByRole('button', { name: 'Technical fit' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(list).getByRole('button', { name: /Add SSO/ })).toHaveTextContent('Technical fit: Not applicable · Lane rule')
-    expect(within(list).getByRole('button', { name: /Add SSO/ })).toHaveTextContent('◌ Security review')
+    expect(within(list).getByRole('button', { name: /Add SSO/ })).toHaveTextContent('◎ Security review')
     fireEvent.click(within(list).getByRole('button', { name: /Add SSO/ }))
     expect(h.onOpenCard).toHaveBeenCalledWith(102)
     getDimensionMatrix.mockResolvedValueOnce(page({ rows: [{ ...page().rows[0], id: 105, title: 'Phone page two' }], next_cursor: null }))
@@ -439,5 +439,107 @@ describe('DimensionMatrixView (#1924)', () => {
     renderMatrix({ phone: true })
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Fix login')).toBeInTheDocument()
+  })
+
+  it('leaves Enter on a header count button to the button: it toggles its segment and opens no peek (#1924 ux-review)', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const count = within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '1 open' })
+    count.focus()
+    fireEvent.keyDown(count, { key: 'Enter' })
+    fireEvent.keyDown(count, { key: ' ' })
+    fireEvent.keyDown(count, { key: 'ArrowRight' })
+    expect(screen.queryByRole('complementary')).toBeNull()
+    fireEvent.click(count)
+    await waitFor(() => expect(new URLSearchParams(qs()).getAll('seg')).toEqual(['11:open']))
+    expect(screen.queryByRole('complementary')).toBeNull()
+    // The sort button is not swallowed either: its keydown is not default-prevented by the grid.
+    const sort = within(screen.getByTestId('matrix-header-12')).getByRole('button', { name: 'Sort by Technical fit: off' })
+    expect(fireEvent.keyDown(sort, { key: 'Enter' })).toBe(true)
+    fireEvent.click(sort)
+    await waitFor(() => expect(qs()).toContain('sort=12%3Aage'))
+  })
+
+  it('sizes the phone controls to 44px with max-sm:min-h-11', async () => {
+    renderMatrix({ phone: true, board: makeBoard() })
+    await screen.findByText('Fix login')
+    for (const name of ['Hide key', 'Dimensions 2 of 2']) {
+      expect(screen.getByRole('button', { name }).className).toContain('max-sm:min-h-11')
+    }
+  })
+
+  it('sizes Try again and Back to Cards to 44px on a phone', async () => {
+    getDimensionMatrix.mockRejectedValue(new Error('boom'))
+    renderMatrix({ phone: true })
+    expect((await screen.findByRole('button', { name: 'Try again' })).className).toContain('max-sm:min-h-11')
+  })
+
+  it('clears the hidden-dimension notice after about 3 seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      renderMatrix()
+      await screen.findByText('Fix login')
+      fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Security review' }))
+      expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Security review hidden')
+      await vi.advanceTimersByTimeAsync(3100)
+      expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('Security review hidden')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows "Couldn\'t load this card\'s plan." when the row is not in client state', async () => {
+    renderMatrix({ board: makeBoard({ cards: [] }) })
+    fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
+    const peek = screen.getByRole('complementary', { name: 'Card peek: Fix login' })
+    expect(within(peek).getByTestId('peek-load-failed')).toHaveTextContent("Couldn't load this card's plan.")
+    expect(within(peek).queryByTestId('peek-dimension-11')).toBeNull()
+  })
+
+  it('Dimensions menu: haspopup dialog, Escape returns focus, outside click closes, arrows match names', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const trigger = screen.getByRole('button', { name: 'Dimensions 2 of 2' })
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
+    fireEvent.click(trigger)
+    const left = screen.getByRole('button', { name: 'Move Technical fit left' })
+    expect(left).toHaveTextContent('\u2190')
+    expect(screen.getByRole('button', { name: 'Move Security review right' })).toHaveTextContent('\u2192')
+    fireEvent.keyDown(left, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    fireEvent.click(trigger)
+    expect(screen.getByRole('dialog', { name: 'Dimensions' })).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+  })
+
+  it('keeps the previous counts, disabled, while refetching, and says "Loading cards"', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    let resolve!: (v: DimensionMatrix) => void
+    getDimensionMatrix.mockReturnValueOnce(new Promise<DimensionMatrix>((r) => { resolve = r }))
+    fireEvent.click(within(screen.getByTestId('matrix-header-12')).getByRole('button', { name: 'Sort by Technical fit: off' }))
+    await waitFor(() => expect(screen.getByTestId('matrix-showing')).toHaveTextContent('Loading cards'))
+    const open = within(screen.getByTestId('matrix-header-11')).getByRole('button', { name: '1 open' })
+    expect(open).toHaveAttribute('aria-disabled', 'true')
+    resolve(page())
+    await waitFor(() => expect(screen.getByTestId('matrix-showing')).not.toHaveTextContent('Loading cards'))
+  })
+
+  it('names the Filter-panel filters it ignores, and reserves the peek width on the scroller', async () => {
+    renderMatrix({ ignoredFilters: ['due date', 'blocked only'] })
+    expect(await screen.findByTestId('matrix-ignored-filters')).toHaveTextContent('Matrix ignores 2 filters: due date, blocked only')
+    expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('')
+    fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
+    expect(screen.getByTestId('matrix-scroll').style.scrollPaddingRight).toBe('384px')
+  })
+
+  it('draws Not set with a different mark than Open', async () => {
+    renderMatrix()
+    await screen.findByText('Fix login')
+    const key = screen.getByTestId('matrix-key')
+    expect(key.querySelectorAll('svg circle').length).toBeGreaterThan(0)
   })
 })

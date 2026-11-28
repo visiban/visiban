@@ -174,6 +174,8 @@ Use `SplitButton` whenever a toolbar action has a dominant single-click behavior
 
 - **`SingleSelectDropdown` — `triggerPrefix` slot for decorative icons.** When a trigger needs a leading icon (e.g. `🔍 This board ▾`), pass it via the `triggerPrefix` prop. The component wraps the node in `aria-hidden="true"` — keep the accessible name on the dropdown label, not the icon. Do not bake icons into each option label; that duplicates the glyph across the menu panel and couples the icon to the option rather than the trigger.
 
+- **`aria-haspopup` matches the popup's role (#1924).** `aria-haspopup` must match the popup's role. A panel of checkboxes uses `aria-haspopup="dialog"` or none, never `true`. Closing returns focus to the trigger, including on Escape.
+
 ## Admin offboarding modal
 
 When a destructive admin action has preconditions requiring data collection (e.g. board ownership transfer before user deactivation), use a dedicated modal — not `ConfirmDialog`:

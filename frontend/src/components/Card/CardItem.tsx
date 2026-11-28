@@ -246,10 +246,17 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.card.gates_passed === next.card.gates_passed &&
     prev.card.version === next.card.version &&
     prev.trackStatesSpelledOut === next.trackStatesSpelledOut &&
-    prev.laneNotApplicableIds === next.laneNotApplicableIds &&
+    sameIds(prev.laneNotApplicableIds, next.laneNotApplicableIds) &&
     sameTrackStates(prev.trackStates, next.trackStates) &&
     sameGateProgress(prev.gateProgress, next.gateProgress)
   );
+}
+
+/** Compares by content: the swimlane serializer hands a fresh array on every board reload (#1924). */
+function sameIds(a: number[] | undefined, b: number[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((id, i) => id === b[i]);
 }
 
 function sameTrackStates(a: CardTrackState[] | undefined, b: CardTrackState[] | undefined): boolean {

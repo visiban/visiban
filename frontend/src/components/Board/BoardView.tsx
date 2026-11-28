@@ -67,7 +67,7 @@ import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import ActiveMark from "../Common/ActiveMark";
 import { ExportIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
-import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
+import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
 import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
 import { useLaneSort } from "../../hooks/useLaneSort";
 import { laneSortBandValue } from "../../utils/laneSort";
@@ -404,6 +404,8 @@ function parentRowChanged(shown: Card | undefined, next: Card): boolean {
 }
 /** At most one children-view re-read per this many ms, trailing: a burst of pings is one read (#2370 item 9). */
 export const CHILDREN_VIEW_REFETCH_MS = 2000;
+/** The matrix re-reads this long after the last card event of a burst (#1924). */
+const MATRIX_REFETCH_MS = 1000;
 /** Above this many ids, a `card.parent_changed` re-reads the board, not each card (#1104). */
 const PARENT_REFETCH_MAX_CARDS = 20;
 
@@ -984,8 +986,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       childrenTickTimer.current = null;
     };
   }, [bumpChildrenView]);
+  // Matrix live updates (#1924): a burst of card events is one trailing re-read, not one per event.
+  const [matrixTick, setMatrixTick] = useState(0);
+  const matrixModeRef = useRef(false);
+  const matrixTickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bumpMatrix = useCallback(() => {
+    if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current);
+    matrixTickTimer.current = setTimeout(() => { matrixTickTimer.current = null; setMatrixTick((n) => n + 1); }, MATRIX_REFETCH_MS);
+  }, []);
+  useEffect(() => () => { if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current); }, []);
   const handleSocketEvent = useCallback((event: BoardEvent) => {
     const d = event.data;
+    if (event.event.startsWith("card.") && matrixModeRef.current) bumpMatrix();
     if (CHILDREN_VIEW_EVENTS.has(event.event)) {
       // A card without children moving changes no Children count: no re-read for it (#2370 fix A12). A card
       // whose rollup is unknown (absent) is read as a parent, never skipped.
@@ -1230,7 +1242,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [bumpChildrenView, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [bumpMatrix, bumpChildrenView, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.
@@ -2641,6 +2653,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // phone: there the switch takes its own toolbar row, and a board with no dimensions has nothing to show in it.
   const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
+  matrixModeRef.current = matrixMode;
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
   // The Filter panel rows the matrix endpoint can apply server-side (#1924 "Shared with Cards"): search,
@@ -2649,6 +2662,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     () => ({ search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[] }),
     [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities],
   );
+  // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
+  const matrixIgnoredFilters = useMemo(() => {
+    const out: string[] = [];
+    if (filters.dueDate) out.push("due date");
+    if (Object.values(filters.customFields).some((v) => isCustomFieldFilterActive(v))) out.push("card fields");
+    if (filters.blockedOnly) out.push("blocked only");
+    if (filters.subColumnIds?.length) out.push("sub-columns");
+    if (filters.trackStates?.length) out.push("track states");
+    if (filters.laneFilter?.items?.length) out.push("lane filter");
+    if (filters.parentFilter && filters.parentFilter !== "any") out.push("parent");
+    if (filters.parentLaneFilter != null) out.push("parent lane");
+    if (filters.plannedFilter) out.push("planned");
+    return out;
+  }, [filters]);
   // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
   // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
   // Clearing it here ("All lanes", un-pressing Focus) needs no restore of its own: the `focusedSwimlaneId` effect
@@ -4008,6 +4035,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             board={board}
             isAdmin={isAdmin}
             filters={matrixFilters}
+            ignoredFilters={matrixIgnoredFilters}
+            refreshKey={matrixTick}
             onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
             onBackToCards={() => setShowMode("cards")}
             onSetUpDimensions={isAdmin ? openCardFields : undefined}

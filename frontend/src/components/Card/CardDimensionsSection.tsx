@@ -8,7 +8,7 @@ import { trackStateLabel } from "../../utils/stages";
 import { trackToneClass } from "../../utils/dimensionChips";
 import {
   FOLD_AT, HISTORY_CAP, NEXT_ACTION_MAX, activityDate, attentionLine, buildDimensionBlocks, collapsedSummary, counterText,
-  defaultOpenIds, lastPlanEdit, readiness, sectionSummary, shortDate, shouldAnnounceCounter, sortDimensionBlocks, valueChangeText,
+  counterAnnounceBand, defaultOpenIds, lastPlanEdit, readiness, sectionSummary, shortDate, sortDimensionBlocks, valueChangeText,
   valueChanges, type DimensionBlock,
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
@@ -70,6 +70,8 @@ function DimensionBlockView({
   const [status, setStatus] = useState("");
   const [error, setError] = useState<SaveError | null>(null);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ownerBusy = useRef(false);
+  const ownerQueued = useRef<{ id: number | null } | null>(null);
   useEffect(() => () => { if (statusTimer.current) clearTimeout(statusTimer.current); }, []);
 
   const ownerId = plan?.owner?.id ?? null;
@@ -119,17 +121,31 @@ function DimensionBlockView({
     attempt();
   };
 
+  // One owner save at a time: a second change while a PUT is in flight waits for it and then saves the latest
+  // choice, so two PUTs never race and land out of order.
   const saveOwner = (id: number | null) => {
+    if (ownerBusy.current) { ownerQueued.current = { id }; return; }
     if (id === ownerId) return;
     const wanted = id === null ? "Unassigned" : userDisplayName(members.find((u) => u.id === id)!);
     const was = plan?.owner ? userDisplayName(plan.owner) : "Unassigned";
-    const attempt = () => void send(
-      { owner_id: id, next_action: plan?.next_action ?? "", target_date: plan?.target_date ?? null },
-      () => flash("Owner saved"),
-      { kind: "owner", message: `Couldn't change owner to ${wanted}, so it is back to ${was}.`, retry: attempt },
-    );
+    const attempt = () => {
+      ownerBusy.current = true;
+      void send(
+        { owner_id: id, next_action: plan?.next_action ?? "", target_date: plan?.target_date ?? null },
+        () => flash("Owner saved"),
+        { kind: "owner", message: `Couldn't change owner to ${wanted}, so it is back to ${was}.`, retry: attempt },
+      ).finally(() => {
+        ownerBusy.current = false;
+        const queued = ownerQueued.current;
+        ownerQueued.current = null;
+        // Next tick: the success render has to land first, so the queued save reads the updated plan.
+        if (queued) setTimeout(() => saveOwnerRef.current(queued.id), 0);
+      });
+    };
     attempt();
   };
+  const saveOwnerRef = useRef(saveOwner);
+  saveOwnerRef.current = saveOwner;
 
   const values = valueChanges(activities, def.name);
   const lastChange = values[0] ?? null;
@@ -245,7 +261,7 @@ function DimensionBlockView({
                   </p>
                 )}
                 <span className="sr-only" role="status" aria-live="polite">
-                  {shouldAnnounceCounter(nextAction.length) ? counterText(nextAction.length)?.text : ""}
+                  {counterText(counterAnnounceBand(nextAction.length))?.text ?? ""}
                 </span>
               </div>
               <p className="min-h-4 text-xs text-fg-secondary" role="status" aria-live="polite">{status}</p>

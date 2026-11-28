@@ -94,6 +94,8 @@ describe("dimensionPanel derivations (#2617)", () => {
     expect(panel.counterText(172)).toEqual({ text: "172 / 200", atLimit: false });
     expect(panel.counterText(200)).toEqual({ text: "200 / 200, limit reached", atLimit: true });
     expect([159, 160, 175, 190, 200].filter((n) => panel.shouldAnnounceCounter(n))).toEqual([160, 190, 200]);
+    // Announces on crossing a threshold, even when a paste jumps over the exact number.
+    expect([0, 159, 160, 175, 189, 195, 200].map((n) => panel.counterAnnounceBand(n))).toEqual([0, 0, 160, 160, 160, 190, 200]);
   });
 
   it("readiness fact covers every case of the table", () => {

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardFull, CustomFieldDefinition, DimensionMatrixCell, DimensionMatrixCounts, DimensionMatrixResolution, DimensionMatrixRow } from "../../types";
 import { isDimensionField } from "../../utils/stages";
 import { getInitials } from "../Common/avatarText";
@@ -9,10 +9,10 @@ import {
   cycleDimSort, entryText, gridMove, groupHeader, isCellStale, MATRIX_PAGE_SIZE, RESOLUTION_WORD, rowGroupKey, rowHealth,
   showingText, sortParam, toggleSeg, type MatrixGroup, type MatrixQuery,
 } from "../../utils/dimensionMatrix";
-import DimensionMatrixPeek, { WarningIcon } from "./DimensionMatrixPeek";
+import DimensionMatrixPeek, { PEEK_WIDTH_PX, WarningIcon } from "./DimensionMatrixPeek";
 
-const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
-const QUIET = "inline-flex items-center px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11";
+const QUIET = "inline-flex items-center max-sm:min-h-11 px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const CARD_COL = 300;
 const DIM_COL = 184;
 
@@ -36,6 +36,8 @@ export interface DimensionMatrixViewProps {
   /** Clears the shared Filter panel and search, for the no-results state. */
   onClearFilters?: () => void;
   refreshKey?: number;
+  /** Names of active Filter-panel filters the matrix cannot apply; shown as a one-line note. */
+  ignoredFilters?: string[];
   userDateFormat?: string;
   /** Epoch ms "now"; tests pin it. */
   now?: number;
@@ -51,7 +53,7 @@ type SortChoice = "board" | "attention" | "sitting" | `${number}:age` | `${numbe
  * the server (#2652), so page two continues page one's order and the header counts cover every matching card.
  */
 export default function DimensionMatrixView({
-  board, isAdmin, filters, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, refreshKey = 0, userDateFormat, now: nowProp, phone = false,
+  board, isAdmin, filters, onOpenCard, onBackToCards, onSetUpDimensions, onClearFilters, refreshKey = 0, ignoredFilters = [], userDateFormat, now: nowProp, phone = false,
 }: DimensionMatrixViewProps) {
   const allDims = useMemo(
     () => board.custom_field_definitions.filter(isDimensionField).sort((a, b) => a.position - b.position),
@@ -82,7 +84,9 @@ export default function DimensionMatrixView({
     priorities: filters.priorities,
   }), [shownIds, dims, sortGroup, seg, filters]);
   const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0);
-  const now = nowProp ?? Date.now();
+  // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
+  const now = useMemo(() => nowProp ?? Date.now(), [nowProp, data]);
   const today = new Date(now).toLocaleDateString("en-CA");
   const threshold = board.staleness_threshold_days ?? 14;
 
@@ -90,6 +94,22 @@ export default function DimensionMatrixView({
   const laneName = useCallback((id: number) => board.swimlanes.find((s) => s.id === id)?.name ?? "Unknown lane", [board.swimlanes]);
   const fieldName = useCallback((id: number) => allDims.find((d) => d.id === id)?.name ?? "Unknown dimension", [allDims]);
   const memberById = useMemo(() => new Map(board.members.map((m) => [m.user.id, m.user])), [board.members]);
+  const ownerInitials = useCallback((id: number | null) => { const u = id != null ? memberById.get(id) : undefined; return u ? getInitials(u) : null; }, [memberById]);
+  const ownerName = useCallback((id: number | null) => { const u = id != null ? memberById.get(id) : undefined; return u ? (u.display_name || u.username) : null; }, [memberById]);
+
+  // A transient notice in the persistent status region clears itself, so later updates never re-announce it.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 3000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const openPeek = useCallback((rowIdx: number, col: number) => {
+    const row = rows[rowIdx];
+    if (!row) return;
+    setFocus({ row: rowIdx, col });
+    setPeek({ rowId: row.id, fieldId: col > 0 ? dims[col - 1]?.id ?? null : dims[0]?.id ?? null });
+  }, [rows, dims]);
 
   // After "Show 50 more" lands, focus moves to the first new row (#1924 "Large boards").
   useEffect(() => {
@@ -122,7 +142,8 @@ export default function DimensionMatrixView({
   }
 
   const total = data?.total ?? 0;
-  const counts = status === "ready" ? data?.counts ?? {} : {};
+  // A refetch keeps the previous counts (disabled); the en dash is for the first load only.
+  const counts = status === "error" ? {} : data?.counts ?? {};
   const sortValue = (sortParam(sortGroup.sort) ?? "board") as SortChoice;
   const sortOptions: { value: SortChoice; label: string; group?: string }[] = [
     { value: "board", label: "Board order" },
@@ -181,12 +202,6 @@ export default function DimensionMatrixView({
     setFocus({ row, col });
     gridRef.current?.querySelector<HTMLElement>(`[data-r="${row}"][data-c="${col}"]`)?.focus();
   };
-  const openPeek = (rowIdx: number, col: number) => {
-    const row = rows[rowIdx];
-    if (!row) return;
-    setFocus({ row: rowIdx, col });
-    setPeek({ rowId: row.id, fieldId: col > 0 ? dims[col - 1]?.id ?? null : dims[0]?.id ?? null });
-  };
   const closePeek = () => {
     setPeek(null);
     // Esc and "Back to matrix" return focus to the cell the peek opened from (or moved to with previous/next).
@@ -200,6 +215,8 @@ export default function DimensionMatrixView({
   };
 
   const onGridKeyDown = (e: React.KeyboardEvent) => {
+    // Only the roving cells own these keys; the sort and count buttons in the column headers keep their own.
+    if (!(e.target as HTMLElement).closest('[role="gridcell"], [role="rowheader"][data-r]')) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openPeek(focus.row, focus.col);
@@ -239,7 +256,7 @@ export default function DimensionMatrixView({
           <button
             key={`${fid}:${res}`}
             type="button"
-            className="inline-flex items-center gap-1 text-xs border border-primary-soft text-info bg-surface px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center gap-1 max-sm:min-h-11 text-xs border border-primary-soft text-info bg-surface px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             aria-label={`Remove filter ${fieldName(fid)}: ${RESOLUTION_WORD[res]}`}
             onClick={() => setSeg((s) => toggleSeg(s, fid, res))}
           >
@@ -248,10 +265,16 @@ export default function DimensionMatrixView({
         ))}
         <span className="flex-1" />
         <span role="status" aria-live="polite" data-testid="matrix-showing" className="text-xs text-fg-secondary">
-          {status === "ready" ? showingText(rows.length, total) : ""}
+          {status === "ready" ? showingText(rows.length, total) : status === "loading" ? "Loading cards" : ""}
           {notice ? <span className="sr-only"> {notice}</span> : null}
         </span>
       </div>
+
+      {ignoredFilters.length > 0 && (
+        <p data-testid="matrix-ignored-filters" className="px-3 py-1 text-xs text-fg-secondary border-b border-line bg-surface">
+          Matrix ignores {ignoredFilters.length} {ignoredFilters.length === 1 ? "filter" : "filters"}: {ignoredFilters.join(", ")}
+        </p>
+      )}
 
       {keyVisible && <MatrixKey />}
 
@@ -268,7 +291,7 @@ export default function DimensionMatrixView({
           groupOf={(r) => (sortGroup.group === "column" ? columnName(r.column) : sortGroup.group === "lane" ? laneName(r.swimlane) : null)}
           now={now}
           threshold={threshold}
-          ownerInitials={(id) => { const u = id != null ? memberById.get(id) : undefined; return u ? getInitials(u) : null; }}
+          ownerInitials={ownerInitials}
           onOpenCard={onOpenCard}
           onRetry={retry}
           hasMore={!!data?.next_cursor}
@@ -276,7 +299,7 @@ export default function DimensionMatrixView({
           onMore={requestMore}
         />
       ) : (
-      <div className="relative flex-1 min-h-0 overflow-auto" data-testid="matrix-scroll">
+      <div className="relative flex-1 min-h-0 overflow-auto" data-testid="matrix-scroll" style={peekRow ? { scrollPaddingRight: PEEK_WIDTH_PX } : undefined}>
         <div
           ref={gridRef}
           role="grid"
@@ -295,6 +318,7 @@ export default function DimensionMatrixView({
                 def={d}
                 entry={entryText(d, board.columns)}
                 counts={counts[String(d.id)]}
+                busy={status === "loading"}
                 active={seg[d.id] ?? []}
                 sortBy={sortGroup.sort.kind === "dim" && sortGroup.sort.fieldId === d.id ? sortGroup.sort.by : null}
                 onSort={() => setSortGroup((p) => ({ ...p, sort: cycleDimSort(p.sort, d.id) }))}
@@ -330,12 +354,12 @@ export default function DimensionMatrixView({
                   rowIndex={ri}
                   dims={dims}
                   template={template}
-                  focus={focus}
+                  focusCol={focus.row === ri ? focus.col : -1}
                   now={now}
                   threshold={threshold}
                   columnName={columnName}
-                  ownerInitials={(id) => { const u = id != null ? memberById.get(id) : undefined; return u ? getInitials(u) : null; }}
-                  ownerName={(id) => { const u = id != null ? memberById.get(id) : undefined; return u ? (u.display_name || u.username) : null; }}
+                  ownerInitials={ownerInitials}
+                  ownerName={ownerName}
                   onOpen={openPeek}
                   peekOpen={peekRow?.id === row.id}
                 />
@@ -390,7 +414,8 @@ export default function DimensionMatrixView({
 
       {peekRow && !phone && (
         <DimensionMatrixPeek
-          card={peekCard ?? { id: peekRow.id, title: peekRow.title, description: "", custom_field_values: [], dimension_plans: [] }}
+          card={peekCard ?? null}
+          fallbackTitle={peekRow.title}
           fieldId={peek?.fieldId ?? null}
           definitions={allDims}
           swimlane={board.swimlanes.find((s) => s.id === peekRow.swimlane)}
@@ -407,10 +432,12 @@ export default function DimensionMatrixView({
   );
 }
 
-function DimensionHeader({ def, entry, counts, active, sortBy, onSort, onSegment }: {
+function DimensionHeader({ def, entry, counts, busy, active, sortBy, onSort, onSegment }: {
   def: CustomFieldDefinition;
   entry: string;
   counts: DimensionMatrixCounts | undefined;
+  /** A refetch is in flight: the previous counts stay, disabled. */
+  busy: boolean;
   active: DimensionMatrixResolution[];
   sortBy: "age" | "state" | null;
   onSort: () => void;
@@ -452,10 +479,10 @@ function DimensionHeader({ def, entry, counts, active, sortBy, onSort, onSegment
               <button
                 type="button"
                 aria-pressed={active.includes(s.res)}
-                aria-disabled={zero || n == null ? true : undefined}
+                aria-disabled={zero || n == null || busy ? true : undefined}
                 tabIndex={zero || n == null ? -1 : undefined}
-                onClick={() => { if (!zero && n != null) onSegment(s.res); }}
-                className={`rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${active.includes(s.res) ? "text-info font-semibold underline" : zero ? "text-fg-muted cursor-default" : "text-fg-secondary hover:text-fg"}`}
+                onClick={() => { if (!zero && n != null && !busy) onSegment(s.res); }}
+                className={`rounded min-h-6 px-1 inline-flex items-center focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${active.includes(s.res) ? "text-info font-semibold underline" : zero ? "text-fg-muted cursor-default" : "text-fg-secondary hover:text-fg"}`}
               >
                 {n ?? "–"} {s.word}
               </button>
@@ -467,12 +494,13 @@ function DimensionHeader({ def, entry, counts, active, sortBy, onSort, onSegment
   );
 }
 
-function MatrixRow({ row, rowIndex, dims, template, focus, now, threshold, columnName, ownerInitials, ownerName, onOpen, peekOpen }: {
+const MatrixRow = memo(function MatrixRow({ row, rowIndex, dims, template, focusCol, now, threshold, columnName, ownerInitials, ownerName, onOpen, peekOpen }: {
   row: DimensionMatrixRow;
   rowIndex: number;
   dims: CustomFieldDefinition[];
   template: string;
-  focus: { row: number; col: number };
+  /** The focused column in this row, or -1 when focus is elsewhere (a primitive, so other rows skip re-render). */
+  focusCol: number;
   now: number;
   threshold: number;
   columnName: (id: number) => string;
@@ -482,7 +510,7 @@ function MatrixRow({ row, rowIndex, dims, template, focus, now, threshold, colum
   peekOpen: boolean;
 }) {
   const health = rowHealth(row, threshold);
-  const tab = (c: number) => (focus.row === rowIndex && focus.col === c ? 0 : -1);
+  const tab = (c: number) => (focusCol === c ? 0 : -1);
   return (
     <div role="row" aria-rowindex={rowIndex + 2} data-testid="matrix-row" className={`grid border-b border-line-subtle ${peekOpen ? "outline outline-2 outline-primary-emphasis -outline-offset-2" : ""}`} style={{ gridTemplateColumns: template }}>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- Enter and Space reach the grid's roving onKeyDown, which opens the peek for the focused cell */}
@@ -519,7 +547,8 @@ function MatrixRow({ row, rowIndex, dims, template, focus, now, threshold, colum
             tabIndex={tab(i + 1)}
             rowIndex={rowIndex}
             col={i + 1}
-            owner={cell ? { initials: ownerInitials(cell.owner_id), name: ownerName(cell.owner_id) } : null}
+            ownerInitials={cell ? ownerInitials(cell.owner_id) : null}
+            ownerName={cell ? ownerName(cell.owner_id) : null}
             blocksColumn={cell?.blocks_column_id != null ? columnName(cell.blocks_column_id) : null}
             onOpen={onOpen}
           />
@@ -527,7 +556,7 @@ function MatrixRow({ row, rowIndex, dims, template, focus, now, threshold, colum
       })}
     </div>
   );
-}
+});
 
 const CELL_LOOK: Record<DimensionMatrixResolution, string> = {
   open: "bg-surface",
@@ -538,7 +567,7 @@ const CELL_LOOK: Record<DimensionMatrixResolution, string> = {
 
 const NA_STRIPES = { backgroundImage: "repeating-linear-gradient(135deg, transparent 0 6px, rgb(var(--border-subtle) / 0.7) 6px 8px)" };
 
-function MatrixCell({ cell, dimension, row, now, threshold, tabIndex, rowIndex, col, owner, blocksColumn, onOpen }: {
+const MatrixCell = memo(function MatrixCell({ cell, dimension, row, now, threshold, tabIndex, rowIndex, col, ownerInitials, ownerName, blocksColumn, onOpen }: {
   cell: DimensionMatrixCell | undefined;
   dimension: string;
   row: DimensionMatrixRow;
@@ -547,7 +576,8 @@ function MatrixCell({ cell, dimension, row, now, threshold, tabIndex, rowIndex, 
   tabIndex: number;
   rowIndex: number;
   col: number;
-  owner: { initials: string | null; name: string | null } | null;
+  ownerInitials: string | null;
+  ownerName: string | null;
   blocksColumn: string | null;
   onOpen: (row: number, col: number) => void;
 }) {
@@ -565,7 +595,7 @@ function MatrixCell({ cell, dimension, row, now, threshold, tabIndex, rowIndex, 
   const days = cellAgeDays(cell, row, now);
   const stale = isCellStale(cell, days, threshold);
   const lock = cellLocks(cell);
-  const label = cellLabel({ dimension, cell, days, stale, owner: owner?.name ?? null, blocksColumn, card: row.title });
+  const label = cellLabel({ dimension, cell, days, stale, owner: ownerName, blocksColumn, card: row.title });
   const muted = cell.resolution === "done" || cell.resolution === "not_applicable";
   return (
     <div
@@ -590,19 +620,22 @@ function MatrixCell({ cell, dimension, row, now, threshold, tabIndex, rowIndex, 
           <span className="text-fg-muted">{ageText(days)}</span>
         )}
         {cellShowsOwner(cell) && !cell.lane_rule && (
-          <span className="text-fg-secondary">{owner?.initials ?? "Unassigned"}</span>
+          <span className="text-fg-secondary">{ownerInitials ?? "Unassigned"}</span>
         )}
       </p>
     </div>
   );
-}
+});
 
 function ResolutionMark({ res }: { res: DimensionMatrixResolution }) {
   if (res === "done") {
     return <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0 text-success" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 8.5 6.5 12 13 4.5" /></svg>;
   }
   if (res === "not_applicable") return <span aria-hidden="true" className="w-3 h-0.5 shrink-0 bg-fg-muted" />;
-  if (res === "not_set") return <span aria-hidden="true" className="w-3 h-3 shrink-0 rounded-full border-2 border-dotted border-fg-muted" />;
+  // Not set: a ring with a center dot, distinct from Open's plain ring.
+  if (res === "not_set") {
+    return <svg aria-hidden="true" viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0 text-fg-muted" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2"><circle cx="8" cy="8" r="6" /><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none" /></svg>;
+  }
   return <span aria-hidden="true" className="w-3 h-3 shrink-0 rounded-full border-2 border-fg" />;
 }
 
@@ -647,21 +680,31 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
   onMove: (id: number, delta: -1 | 1) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Outside click closes the panel (focus stays where the click put it).
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
   const shownIds = new Set(shown.map((d) => d.id));
   const ordered = [...shown, ...all.filter((d) => !shownIds.has(d.id))];
   return (
-    <div className="relative" onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); } }}>
+    <div ref={rootRef} className="relative" onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); triggerRef.current?.focus(); } }}>
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={open}
-        aria-haspopup="true"
+        aria-haspopup="dialog"
         onClick={() => setOpen((o) => !o)}
-        className={`bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:ring-2 focus:ring-primary-emphasis ${shown.length < all.length ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+        className={`bg-surface border rounded px-2 py-1 max-sm:min-h-11 text-sm outline-none flex items-center gap-1 transition focus:ring-2 focus:ring-primary-emphasis ${shown.length < all.length ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
       >
         Dimensions {shown.length} of {all.length}
       </button>
       {open && (
-        <div role="group" aria-label="Dimensions" className="absolute left-0 top-full mt-1 z-40 w-72 bg-surface border border-line-strong rounded-lg shadow-lg py-1">
+        <div role="dialog" aria-label="Dimensions" className="absolute left-0 top-full mt-1 z-40 w-72 bg-surface border border-line-strong rounded-lg shadow-lg py-1">
           {ordered.map((d) => {
             const on = shownIds.has(d.id);
             const idx = shown.findIndex((x) => x.id === d.id);
@@ -673,8 +716,8 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
                 </label>
                 {on && (
                   <>
-                    <button type="button" aria-label={`Move ${d.name} left`} disabled={idx === 0} onClick={() => onMove(d.id, -1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed">↑</button>
-                    <button type="button" aria-label={`Move ${d.name} right`} disabled={idx === shown.length - 1} onClick={() => onMove(d.id, 1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed">↓</button>
+                    <button type="button" aria-label={`Move ${d.name} left`} disabled={idx === 0} onClick={() => onMove(d.id, -1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11">←</button>
+                    <button type="button" aria-label={`Move ${d.name} right`} disabled={idx === shown.length - 1} onClick={() => onMove(d.id, 1)} className="px-1 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed max-sm:min-h-11 max-sm:min-w-11">→</button>
                   </>
                 )}
               </div>
@@ -686,11 +729,11 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
   );
 }
 
-const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "✓", open: "○", not_applicable: "–", not_set: "◌" };
+const TEXT_MARK: Record<DimensionMatrixResolution, string> = { done: "✓", open: "○", not_applicable: "–", not_set: "◎" };
 
 /**
  * The phone matrix (#1924 "Phone"): dimension chips pick the one in focus; each card shows that dimension's cell in
- * full and the others as text marks (✓ done, ○ open, – n/a, ◌ not set). Tapping a card opens its card detail.
+ * full and the others as text marks (✓ done, ○ open, – n/a, ◎ not set). Tapping a card opens its card detail.
  */
 function PhoneMatrixList({ dims, focusId, onFocusDim, status, rows, total, counts, groupLabel, groupOf, now, threshold, ownerInitials, onOpenCard, onRetry, hasMore, moreStatus, onMore }: {
   dims: CustomFieldDefinition[];
