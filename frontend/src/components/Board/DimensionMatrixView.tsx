@@ -668,7 +668,7 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
             return (
               <div key={d.id} className="flex items-center gap-2 px-3 py-1.5 text-sm text-fg-secondary">
                 <label className="flex-1 flex items-center gap-2">
-                  <input type="checkbox" checked={on} disabled={on && shown.length === 1} onChange={() => (on ? onHide(d.id) : onShow(d.id))} />
+                  <input type="checkbox" className="accent-primary" checked={on} disabled={on && shown.length === 1} onChange={() => (on ? onHide(d.id) : onShow(d.id))} />
                   {d.name}
                 </label>
                 {on && (
