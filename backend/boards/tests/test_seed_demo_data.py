@@ -2499,7 +2499,8 @@ class DemoSiteBoardStructureTests(TestCase):
         self.assertEqual(warned.count(), 1)
         movement = warned.get()
         self.assertEqual(movement.to_column_id, commit.pk)
-        self.assertEqual([tuple(item) for item in movement.entry_unmet], [UNMET_ITEM_KEYS])
+        # PostgreSQL JSONB does not preserve key order, so compare key sets.
+        self.assertEqual([set(item) for item in movement.entry_unmet], [set(UNMET_ITEM_KEYS)])
         self.assertEqual(movement.entry_unmet[0]["field_name"], "Champion")
         self.assertEqual(movement.entry_unmet[0]["requirement_uid"], commit.entry_requirements.get(position=0).uid)
 
