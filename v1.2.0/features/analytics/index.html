@@ -4963,7 +4963,7 @@
 </ul>
 <h3 id="share-a-view-by-its-url">Share a view by its URL<a class="headerlink" href="#share-a-view-by-its-url" title="Permanent link">&para;</a></h3>
 <p><span class="vb-version" title="Added in 1.3">1.3+</span></p>
-<p>Period, Swimlane, Label, <strong>Break down by</strong> and the Overview/Swimlanes choice are kept in the page's URL, beside <code>?view=analytics</code>. Reload the page, or send the address to a teammate, and they see the same view. Changing a filter replaces the current history entry, so Back still leaves the Analytics tab rather than stepping through every filter you tried.</p>
+<p>Period, Swimlane, Label, <strong>Break down by</strong>, <strong>Group lanes by</strong>, <strong>Sort</strong> and the Overview/Swimlanes choice are kept in the page's URL, beside <code>?view=analytics</code>. Reload the page, or send the address to a teammate, and they see the same view. Changing a filter replaces the current history entry, so Back still leaves the Analytics tab rather than stepping through every filter you tried.</p>
 <table>
 <thead>
 <tr>
@@ -4997,6 +4997,16 @@
 <td><code>a_tab</code></td>
 <td><code>swimlanes</code></td>
 <td><strong>Overview</strong></td>
+</tr>
+<tr>
+<td><code>a_group</code></td>
+<td>A swimlane custom field id (Swimlanes view, Group lanes by)</td>
+<td><strong>None</strong></td>
+</tr>
+<tr>
+<td><code>a_sort</code></td>
+<td><code>fastest</code>, <code>blocked</code>, <code>name</code> or <code>board</code> (Swimlanes view, Sort)</td>
+<td><strong>Slowest first</strong></td>
 </tr>
 </tbody>
 </table>
