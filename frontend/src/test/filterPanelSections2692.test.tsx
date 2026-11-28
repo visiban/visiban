@@ -222,7 +222,7 @@ describe('filterRecent store (#2692)', () => {
   it('addedValues reports only what is new', () => {
     const next = f({ assigneeIds: [1, 2], labelIds: [100], priorities: ['high'], customFields: { 50: { kind: 'choice', values: ['Gold'] }, 51: { kind: 'text', query: 'x' } } })
     const prev = f({ assigneeIds: [1] })
-    expect(addedValues(prev, next).map(entryKey)).toEqual(['assignee::2', 'label::100', 'priority::high', 'cf:50:Gold'])
+    expect(addedValues(prev, next).map((e) => entryKey(e))).toEqual(['assignee::2', 'label::100', 'priority::high', 'cf:50:Gold'])
   })
 
   it('applyRecent adds the value and isRecentActive sees it', () => {
@@ -242,7 +242,7 @@ describe('filterRecent store (#2692)', () => {
   it('recordRecent puts new values first, dedupes, prunes stale ones, and caps the list', () => {
     recordRecent(7, 9, [{ kind: 'label', value: '1' }, { kind: 'label', value: '2' }], () => true)
     const out = recordRecent(7, 9, [{ kind: 'label', value: '2' }], (e) => e.value !== '1')
-    expect(out.map(entryKey)).toEqual(['label::2'])
+    expect(out.map((e) => entryKey(e))).toEqual(['label::2'])
     const many = Array.from({ length: 15 }, (_, i) => ({ kind: 'label' as const, value: String(i) }))
     expect(recordRecent(7, 9, many, () => true)).toHaveLength(10)
     expect(recordRecent(7, null, many, () => true)).toEqual([])
