@@ -2637,8 +2637,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const childrenMode = childrenModeAvailable && (showParam === "children" || restoringChildren);
   childrenModeRef.current = childrenMode;
   // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
-  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state.
-  const matrixAvailable = isAdmin || board.custom_field_definitions.some((d) => isDimensionField(d));
+  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
+  // phone: there the switch takes its own toolbar row, and a board with no dimensions has nothing to show in it.
+  const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
   const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
   const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
   const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
@@ -3531,7 +3532,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
-      <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${childrenModeAvailable && view === "board" ? "" : "max-sm:flex-nowrap"}`}>
+      <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${boardLayouts.length > 1 && view === "board" ? "" : "max-sm:flex-nowrap"}`}>
         <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
