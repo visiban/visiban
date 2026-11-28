@@ -11,6 +11,7 @@ import { releasedVersions, buildEnv, setFrontmatter } from './build-site.mjs'
 import { shownDate } from './check-last-updated.mjs'
 import { checkedVersions } from './check-version-anchors.mjs'
 import { publishDecision, newestTag } from './publish-decision.mjs'
+import { NEXT_LABEL, builtVersions, currentEntry, hasSource, pageSources, pagePath, versionMenu } from './version-menu.mjs'
 import { appVersion, lookupReleases, readLookup, unpublished } from './release-lookup.mjs'
 
 let passed = 0
@@ -291,6 +292,67 @@ t('astro build gets no *_TOKEN variable', () => {
   const env = buildEnv({ PATH: '/bin', GITLAB_API_TOKEN: 'x', CI_JOB_TOKEN: 'y', GH_TOKEN: 'z', DOCS_TARGET: 'old' }, { DOCS_TARGET: 'ga' })
   assert.deepEqual(env, { PATH: '/bin', DOCS_TARGET: 'ga' })
   assert.ok(!Object.keys(buildEnv(process.env)).some((k) => /TOKEN$/i.test(k)))
+})
+
+const menuVersions = [
+  { slug: 'v1.2', label: 'v1.2' },
+  { slug: 'v1.1', label: 'v1.1' },
+]
+const menuLatest = { slug: 'v1.2', label: 'v1.2' }
+const hrefs = (menu) => menu.map(({ href }) => href)
+const picked = (menu) => menu.filter(({ selected }) => selected).map(({ id }) => id)
+
+t('version menu: /next/ is first, then the latest release, then each version', () => {
+  const menu = versionMenu('/administration/sso/', 'ga', menuVersions, menuLatest)
+  assert.deepEqual(
+    menu.map(({ label }) => label),
+    [NEXT_LABEL, 'v1.2 (latest)', 'v1.2', 'v1.1'],
+  )
+  assert.deepEqual(hrefs(menu), ['/next/administration/sso/', '/administration/sso/', '/v1.2/administration/sso/', '/v1.1/administration/sso/'])
+  assert.deepEqual(picked(menu), ['latest'])
+})
+
+t('version menu: every entry keeps the page path, from any version', () => {
+  const want = ['/next/a/b/', '/a/b/', '/v1.2/a/b/', '/v1.1/a/b/']
+  assert.deepEqual(hrefs(versionMenu('/next/a/b/', 'next', menuVersions, menuLatest)), want)
+  assert.deepEqual(hrefs(versionMenu('/v1.1/a/b/', 'ga', menuVersions, menuLatest)), want)
+  assert.deepEqual(hrefs(versionMenu('/', 'ga', menuVersions, menuLatest)), ['/next/', '/', '/v1.2/', '/v1.1/'])
+})
+
+t('version menu: exactly one entry is selected, the page\'s own', () => {
+  assert.deepEqual(picked(versionMenu('/next/a/', 'next', menuVersions, menuLatest)), ['next'])
+  assert.deepEqual(picked(versionMenu('/v1.1/a/', 'ga', menuVersions, menuLatest)), ['v1.1'])
+  assert.deepEqual(picked(versionMenu('/v1.2/a/', 'ga', menuVersions, menuLatest)), ['v1.2'])
+  assert.equal(currentEntry('/a/', 'ga', menuVersions), 'latest')
+})
+
+t('version menu: a path that only looks like a version is a root page (negative control)', () => {
+  // v1.0 is redirected, not a built version, and "nextgen" is not "next".
+  assert.equal(pagePath('/v1.0/a/', menuVersions), 'v1.0/a/')
+  assert.equal(pagePath('/nextgen/a/', menuVersions), 'nextgen/a/')
+  assert.equal(currentEntry('/v1.0/a/', 'ga', menuVersions), 'latest')
+})
+
+t('version menu: a version without the page links its home page', () => {
+  // The page was added after v1.1 shipped: only v1.1 falls back.
+  const has = (source) => source !== 'v1.1'
+  assert.deepEqual(hrefs(versionMenu('/next/new/', 'next', menuVersions, menuLatest, has)), ['/next/new/', '/new/', '/v1.2/new/', '/v1.1/'])
+})
+
+t('version menu: page sources map a path to .md, .mdx or index files', () => {
+  const files = new Set(['d/index.md', 'd/a/b.md', 'd/c.mdx', 'd/e/index.mdx'])
+  const exists = (f) => files.has(f)
+  for (const page of ['', 'a/b/', 'c/', 'e/']) assert.ok(hasSource('d', page, exists), page)
+  for (const page of ['a/', 'x/', '404/']) assert.ok(!hasSource('d', page, exists), page) // negative controls
+  const seen = []
+  pageSources('/s', (f) => (seen.push(f), false))('next', 'a/')
+  pageSources('/s', (f) => (seen.push(f), false))('v1.1', 'a/')
+  assert.ok(seen.includes('/s/../docs/a.md') && seen.includes('/s/src/content/docs/v1.1/a.md'))
+})
+
+t('version menu: the build reads DOCS_VERSIONS like astro.config.mjs', () => {
+  assert.deepEqual(builtVersions(menuVersions, {}), menuVersions)
+  assert.deepEqual(builtVersions(menuVersions, { DOCS_VERSIONS: 'v1.1' }), [menuVersions[1]])
 })
 
 console.log(`${passed} tests passed`)

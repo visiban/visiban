@@ -9,6 +9,9 @@
 //                            every archived version is in the version dropdown
 //   next  served at /next/   unreleased docs, converted from main's docs/
 //
+// Both builds show one version dropdown listing /next/ and every release
+// (scripts/version-menu.mjs), so a reader can move between them.
+//
 // A docs fix between releases is a commit to the snapshot under
 // src/content/docs/<slug>/ (the GA docs) or to docs/ (main); every main
 // pipeline republishes both builds. See docs/maintainers/docs-site.md.
@@ -18,6 +21,7 @@ import starlightVersions from 'starlight-versions'
 import { readFileSync } from 'node:fs'
 import { assertVersions, newestGA } from './scripts/version-slugs.mjs'
 import { versions } from './docs-versions.mjs'
+import { builtVersions } from './scripts/version-menu.mjs'
 import { sidebar as currentSidebar } from './sidebar.mjs'
 
 // Archived versions live in docs-versions.mjs (newest first, with the tag
@@ -32,8 +36,7 @@ assertVersions(versions)
 
 // scripts/build-site.mjs passes the versions it built (DOCS_VERSIONS): on main
 // it leaves out a release whose tag has not been published yet (#1997).
-const only = process.env.DOCS_VERSIONS?.split(',')
-const built = only ? versions.filter(({ slug }) => only.includes(slug)) : versions
+const built = builtVersions(versions)
 
 const target = process.env.DOCS_TARGET === 'ga' ? 'ga' : 'next'
 const srcDir = process.env.DOCS_SRC_DIR ?? `./.stage/${target}/src`
@@ -68,6 +71,14 @@ export default defineConfig({
       // custom.css: the Visiban accent on Starlight's tokens. .vb-version: the
       // inline "added in" badge (a plain <span>, so pages stay .md).
       customCss: ['./src/styles/custom.css', './src/styles/version-badge.css'],
+      // The version dropdown (src/components/VersionSelect.astro) lists /next/
+      // and every release in both builds; starlight-versions' own dropdown can
+      // list only the versions inside its build. /next/ also gets a banner
+      // saying its pages document unreleased changes.
+      components: {
+        ThemeSelect: './src/overrides/ThemeSelect.astro',
+        ...(target === 'next' ? { Banner: './src/overrides/NextBanner.astro' } : {}),
+      },
       plugins:
         target === 'ga'
           ? [
