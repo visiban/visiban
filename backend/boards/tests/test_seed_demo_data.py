@@ -59,6 +59,17 @@ def _seed(**kwargs):
     return out.getvalue(), err.getvalue()
 
 
+def _frozen_now(instant):
+    """Hold ``timezone.now()`` (and so ``localdate()`` and ``auto_now*``) at ``instant``.
+
+    Any test comparing time-derived values across two seeds needs this (#2812):
+    demo-site rows count back from UTC midnight, the analytics history in whole
+    hours (#2759), so a live clock changes ages at every hour boundary and
+    dates at midnight.
+    """
+    return mock.patch("django.utils.timezone.now", return_value=instant)
+
+
 @override_settings(DEBUG=True)
 class SeedCreateTests(TestCase):
     def test_creates_board_with_correct_structure(self):
@@ -1554,12 +1565,37 @@ class DemoSiteResetIsDeterministicTests(TestCase):
         )
         return cards, card_values, row_values, labels, last_moves
 
+    def _assert_reseed_reproduces_at(self, instant):
+        """Seed, wipe and reseed with the clock held just before a boundary (#2812)."""
+        # One instant for both seeds AND both snapshots: ``last_moves`` ages are
+        # whole days from "now", and history stamps sit whole hours from midnight.
+        with _frozen_now(instant):
+            _seed(demo_site=True)
+            first = self._snapshot()
+            _seed(demo_site=True, wipe=True)
+            self.assertEqual(first, self._snapshot())
+        # ``instant`` is in the past, so a seed path reading the real clock would
+        # date a move after it.
+        self.assertGreaterEqual(min(days for _, _, days in first[4]), 0)
+        # The boundary is a live one: a second later the same rows give other
+        # ages, which is what a run on an unfrozen clock compared.
+        with _frozen_now(instant + datetime.timedelta(seconds=1)):
+            self.assertNotEqual(first[4], self._snapshot()[4])
+
+    @staticmethod
+    def _yesterday_at(hour):
+        """The last tenth of a second of ``hour``:59 UTC, yesterday."""
+        yesterday = timezone.now() - datetime.timedelta(days=1)
+        return yesterday.replace(hour=hour, minute=59, second=59, microsecond=900_000)
+
     @pytest.mark.slow
     def test_wipe_and_reseed_reproduces_the_same_content(self):
-        _seed(demo_site=True)
-        first = self._snapshot()
-        _seed(demo_site=True, wipe=True)
-        self.assertEqual(first, self._snapshot())
+        # 18:59 -> 19:00 UTC is the boundary the #2812 failure crossed.
+        self._assert_reseed_reproduces_at(self._yesterday_at(18))
+
+    @pytest.mark.slow
+    def test_wipe_and_reseed_reproduces_the_same_content_before_utc_midnight(self):
+        self._assert_reseed_reproduces_at(self._yesterday_at(23))
 
 
 class DemoSiteDataModuleTests(TestCase):
@@ -1654,10 +1690,12 @@ class DemoSiteDoesNotPerturbDefaultSeedTests(TestCase):
                 .values_list("title", "priority", "due_date", "column__name", "swimlane__name")
             )
 
-        _seed()
-        plain = snapshot()
-        _seed(wipe=True, demo_site=True)
-        self.assertEqual(plain, snapshot())
+        # Due dates count from today, so both seeds need the same day (#2812).
+        with _frozen_now(timezone.now()):
+            _seed()
+            plain = snapshot()
+            _seed(wipe=True, demo_site=True)
+            self.assertEqual(plain, snapshot())
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
@@ -2883,8 +2921,10 @@ class DemoSiteActivityVocabularyTests(TestCase):
                 "card__board__name", "card__title", "event_type", "from_value", "to_value", "item_text",
             ), key=lambda r: tuple(str(x) for x in r))
 
-        _seed(demo_site=True)
-        first, first_fp = corpus(), fingerprint()
-        _seed(demo_site=True, wipe=True)
-        self.assertEqual(first, corpus())
-        self.assertEqual(first_fp, fingerprint())
+        # from_value / to_value carry dates counted from today (#2812).
+        with _frozen_now(timezone.now()):
+            _seed(demo_site=True)
+            first, first_fp = corpus(), fingerprint()
+            _seed(demo_site=True, wipe=True)
+            self.assertEqual(first, corpus())
+            self.assertEqual(first_fp, fingerprint())
