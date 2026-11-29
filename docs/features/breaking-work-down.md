@@ -32,6 +32,9 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 
 **Child card.** The same renewal needs a security review that the security team runs on its own board, with its own columns. Make it a child card: a board admin turns on **Cards on this board can have children** in **Board settings → Rules & limits → Child cards**, then **Add child** on the card's **Children** tab creates it on the child board. The parent card's footer shows the child's progress.
 
+!!! note "Child cards and board export (1.3+)"
+    JSON export and import do not carry parent/child links, planned children, the record of removed links or a board's default child board. An imported parent board keeps the setting and the parent item names but has no children, and an imported child board's cards have no parent. See [Export & import](board.md#export-import).
+
 **Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting. Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time.
 
 **Tracks.** Every card in **Review** needs a Legal sign-off and a Security sign-off, in either order. Add two tracks, "Legal" and "Security", in the **Stage** tab instead of typing them into each card's checklist. Each card shows a chip per track, and its value is set in the card's **Custom fields**. A swimlane where Legal does not apply can mark that track not applicable for all its cards.
