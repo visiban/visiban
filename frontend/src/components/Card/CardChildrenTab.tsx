@@ -221,6 +221,14 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     return `${childUrl(clickedChild.id)}${scroll}`;
   };
 
+  // The pin and ring belong to one open well: closing it by any path (Hide preview, Collapse all, E, Esc) must clear
+  // them, or re-expanding later shows the old line, steals focus into the well and opens Open board on a stale card.
+  const wasPreviewOpen = useRef(false);
+  useEffect(() => {
+    if (wasPreviewOpen.current && !previewOpen) setClicked(null);
+    wasPreviewOpen.current = previewOpen;
+  }, [previewOpen]);
+
   // A row click moves focus into the well (so Esc and O reach it) and brings it into view.
   useEffect(() => {
     if (!clicked) return;

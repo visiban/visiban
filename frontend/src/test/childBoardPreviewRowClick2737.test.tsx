@@ -153,6 +153,25 @@ describe('Children tab row click opens the preview (#2737)', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/boards/7?card=10&from_parent=5')
   })
 
+  it.each([
+    ['Hide preview', async () => { await userEvent.click(screen.getByRole('button', { name: 'Hide preview' })) }],
+    ['Collapse all previews', async () => { await userEvent.click(screen.getByRole('button', { name: /Collapse all previews/ })) }],
+    ['E', async () => { rowBtn(/^Card vault migration/).focus(); await userEvent.keyboard('e') }],
+  ])('closing the well with %s clears the clicked row, so a toggle-opened well is plain', async (_name, close) => {
+    mockReads()
+    renderRouted()
+    await userEvent.click(rowBtn(/^Card vault migration/))
+    await screen.findByTestId('preview-pinned')
+    await close()
+    expect(screen.queryByRole('region', { name: 'Preview of Payments API' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Preview board' }))
+    await screen.findByText('1 of 4 done · 25%')
+    expect(screen.queryByTestId('preview-pinned')).not.toBeInTheDocument()
+    expect(rowBtn(/^Card vault migration/)).not.toHaveClass('ring-2')
+    expect(well()).not.toHaveFocus()
+    expect(screen.getByRole('link', { name: /Open board/ })).toHaveAttribute('href', '/boards/7')
+  })
+
   it('Open board without a clicked row has no from_parent', async () => {
     mockReads()
     renderRouted()
@@ -199,15 +218,12 @@ describe('Expand all previews and E (#2738)', () => {
 
   it('E inside the tab toggles the previews and does not reach the board', async () => {
     mockReads()
-    const boardKeys = vi.fn()
-    document.addEventListener('keydown', boardKeys)
     renderTab()
     rowBtn(/^Docs/).focus()
     await userEvent.keyboard('e')
     expect(await screen.findByRole('region', { name: 'Preview of Payments API' })).toBeInTheDocument()
     await userEvent.keyboard('E')
     expect(screen.queryByRole('region', { name: 'Preview of Payments API' })).not.toBeInTheDocument()
-    document.removeEventListener('keydown', boardKeys)
   })
 
   it('E works inside the card sheet dialog that surrounds the tab, but not inside a dialog opened in the tab', async () => {

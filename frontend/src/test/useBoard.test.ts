@@ -3928,6 +3928,21 @@ describe('useBoard seed from a child board preview (#2749)', () => {
     await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
   })
 
+  it('a real read that fails (not 403/404) after a seeded paint surfaces the load error, and the seed is gone', async () => {
+    mockGetBoardFull.mockRejectedValue({ response: { status: 500 } })
+    stashBoardSeed(makeBoard({ id: 1, name: 'Seeded' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board?.name).toBe('Seeded')
+    await waitFor(() => expect(result.current.error).toBe('Failed to load board'))
+    expect(result.current.unavailable).toBe(false)
+    expect(result.current.loading).toBe(false)
+    // Retry reads the board for real: a spent seed cannot repaint stale columns.
+    mockGetBoardFull.mockResolvedValue(makeBoard({ id: 1, name: 'Fresh' }))
+    await act(async () => { result.current.reload() })
+    await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
+    expect(result.current.error).toBeNull()
+  })
+
   it('a board with no seed (reload, pasted link) loads normally, and a seed for another board is ignored', async () => {
     mockGetBoardFull.mockResolvedValue(makeBoard({ id: 1, name: 'Real' }))
     stashBoardSeed(makeBoard({ id: 9, name: 'Other' }))

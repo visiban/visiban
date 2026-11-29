@@ -1166,7 +1166,7 @@ describe('BoardView', () => {
       expect(screen.getByTestId('summary-view')).toBeInTheDocument()
     })
 
-    it.each(['f', 'h', 'a', 's', 'b', 'y', 'c', '.', 'e'])('"%s" does not reach the board from inside the Children tab scope (#2738)', (key) => {
+    it.each(['f', 'h', 'a', 's', 'b', 'y', 'c', '.', 'e'])('"%s" does not reach the board from inside the Children tab scope, but does outside it (#2738)', (key) => {
       const { container } = render(<BoardView {...defaultProps()} />)
       const scope = document.createElement('div')
       scope.setAttribute('data-shortcut-scope', 'children-previews')
@@ -1174,16 +1174,17 @@ describe('BoardView', () => {
       scope.appendChild(inner)
       container.appendChild(scope)
       inner.focus()
-      fireEvent.keyDown(inner, { key })
+      // Every branch of the board's single-key handler calls preventDefault, so a returned `true` (not
+      // canceled) proves no branch ran; the outside-scope control proves the key is handled at all.
+      expect(fireEvent.keyDown(inner, { key })).toBe(true)
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
       expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
       expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
       expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
-      // Outside the scope the same key still acts (regression: shortcuts unchanged).
-      if (key === 's') {
-        fireEvent.keyDown(document.body, { key })
-        expect(screen.getByTestId('summary-view')).toBeInTheDocument()
-      }
+      // #2738 AC1: E in the tab leaves the board's column collapse state alone.
+      expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+      expect(screen.getByTestId('col-11')).toHaveAttribute('data-collapsed', 'false')
+      expect(fireEvent.keyDown(document.body, { key })).toBe(false)
     })
 
     it('S switches to the Summary view', () => {
