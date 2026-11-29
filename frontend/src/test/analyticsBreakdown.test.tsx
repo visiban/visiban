@@ -29,13 +29,13 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).w
   getFlowBlocked: vi.fn(),
   getFlowAttention: vi.fn(),
 }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn() }))
+vi.mock('../api/cards', () => ({ getCardTimeline: vi.fn() }))
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 
 import {
   getFlowAttention, getFlowBlocked, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell, getFlowThroughput, getFlowWipAge,
 } from '../api/flowMetrics'
-import { getCardMovements } from '../api/cards'
+import { getCardTimeline } from '../api/cards'
 import { getBoardAnalytics } from '../api/boards'
 
 const cycleMock = vi.mocked(getFlowCycleTime)
@@ -147,7 +147,7 @@ const pick = (name: string) => userEvent.click(screen.getByRole('button', { name
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(getCardMovements).mockResolvedValue([])
+  vi.mocked(getCardTimeline).mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
   mockEndpoints()
 })
 

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { getCardMovements } from "../../../api/cards";
+import { getCardTimeline } from "../../../api/cards";
 import { useEscapeStack } from "../../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
-import type { CardMovement, FlowCard } from "../../../types";
+import type { CardTimelineEntry, FlowCard } from "../../../types";
 import { formatDate, formatDays, pluralize, resolveZone } from "./flowFormat";
+import type { FlowRowSubColumn } from "./flowRowData";
+import type { GateData, MoveData, StageColumns } from "./drillMoves";
+import { gateText, moveText, skippedText, TRANSITION_LIMIT } from "./drillMoves";
 
 export interface DrillFact {
   label: string;
@@ -50,6 +53,12 @@ export type DrillSelection =
       /** Cards with an age left out of `cards` because the Overview downsamples a large column (#2429). */
       notSampled?: number;
       cards: ColumnDrillCard[];
+      /** Gated stages (#2753): the median's work and wait parts; absent for a plain column. */
+      split?: { work: number | null; wait: number | null };
+      /** Gated stages (#2752): each sub-column now, its own median and queue change. */
+      subColumns?: FlowRowSubColumn[];
+      /** Gated stages (#2757): blocked days in work and in wait sub-columns; absent with no blocked time. */
+      blocked?: { work: number; wait: number };
     };
 
 /** A card in a column drawer: its days in progress, blocked state and time by column. */
@@ -68,26 +77,28 @@ const COLUMN_PREVIEW = 5;
 const ownerName = (card: FlowCard | undefined) =>
   card?.assignee ? card.assignee.display_name || card.assignee.username : "Unassigned";
 
-function transitionText(movement: CardMovement) {
-  if (movement.movement_type === "archived") return `Archived in ${movement.to_column_name || "a deleted column"}`;
-  if (movement.movement_type === "unarchived") return `Restored in ${movement.to_column_name || "a deleted column"}`;
-  if (!movement.from_column_name) return `Created in ${movement.to_column_name || "a deleted column"}`;
-  if (movement.from_column_name === movement.to_column_name) return `Changed swimlane in ${movement.to_column_name}`;
-  return `${movement.from_column_name} → ${movement.to_column_name || "a deleted column"}`;
-}
-
-/** The card's transitions, oldest first, from the existing card movements endpoint. */
-function Transitions({ boardId, card, onBeforeRetry, timeZone }: { boardId: number; card: FlowCard; onBeforeRetry: () => void; timeZone: string }) {
-  const [movements, setMovements] = useState<CardMovement[] | null>(null);
+/**
+ * The card's moves between columns and between sub-columns, oldest first (#2753), from the card
+ * timeline (`event_types=move,gate`, #2365), so they match the card's History. A kind the drawer
+ * does not know is skipped.
+ */
+function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boardId: number; card: FlowCard; onBeforeRetry: () => void; timeZone: string; columns: StageColumns }) {
+  const [entries, setEntries] = useState<CardTimelineEntry[] | null>(null);
+  const [older, setOlder] = useState(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
-    setMovements(null);
+    setEntries(null);
     setFailed(false);
-    getCardMovements(boardId, card.id)
-      .then((rows) => { if (current) setMovements([...rows].reverse()); })
+    getCardTimeline(boardId, card.id, { event_types: "move,gate", limit: TRANSITION_LIMIT })
+      .then((page) => {
+        if (!current) return;
+        setOlder(Math.max(0, page.count - page.results.length));
+        // Newest first from the server; the drawer reads oldest first.
+        setEntries(page.results.filter((e) => e.kind === "move" || e.kind === "gate").reverse());
+      })
       .catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [boardId, card.id, attempt]);
@@ -106,26 +117,45 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone }: { boardId: numb
       </p>
     );
   }
-  if (!movements) return <p className="text-sm text-fg-tertiary">Loading transitions…</p>;
-  if (movements.length === 0) return <p className="text-xs text-fg-tertiary">No recorded transitions.</p>;
+  if (!entries) return <p className="text-sm text-fg-tertiary">Loading transitions…</p>;
+  const rows = entries.map((e) => ({
+    id: `${e.kind}-${e.id}`,
+    kind: e.kind,
+    ts: e.ts,
+    actor: e.actor,
+    text: e.kind === "gate" ? gateText(e.data as GateData, columns) : moveText(e.data as MoveData, columns),
+    note: e.kind === "move" ? skippedText(e.data as MoveData, columns) : null,
+  }));
+  if (rows.length === 0) return <p className="text-xs text-fg-tertiary">No recorded transitions.</p>;
   return (
-    <ol className="flex flex-col gap-1 text-sm" aria-label="Transitions">
-      {movements.map((movement) => (
-        <li key={movement.id} className="flex items-baseline justify-between gap-3">
-          <span className="text-fg-secondary min-w-0 truncate" title={transitionText(movement)}>{transitionText(movement)}</span>
-          <span className="text-xs text-fg-tertiary shrink-0">
-            {formatDate(movement.moved_at, timeZone)}
-            {movement.moved_by ? ` · ${movement.moved_by.display_name || movement.moved_by.username}` : ""}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <>
+      {older > 0 && <p className="text-xs text-fg-tertiary">{pluralize(older, "older move")} not shown.</p>}
+      <ol className="flex flex-col gap-1 text-sm" aria-label="Transitions">
+        {rows.map((row) => (
+          <li key={row.id} data-kind={row.kind} className={`flex items-baseline justify-between gap-3 ${row.kind === "gate" ? "pl-4" : ""}`}>
+            <span className="text-fg-secondary min-w-0 flex flex-col">
+              <span className="truncate" title={row.text}>
+                <span aria-hidden="true" className="text-fg-tertiary">{row.kind === "gate" ? "› " : "→ "}</span>
+                {row.text}
+              </span>
+              {row.note && <span className="text-xs text-fg-tertiary">{row.note}</span>}
+            </span>
+            <span className="text-xs text-fg-tertiary shrink-0">
+              {formatDate(row.ts, timeZone)}
+              {row.actor ? ` · ${row.actor.display_name || row.actor.username}` : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
 function CardBody({
-  boardId, selection, card, onOpenCard, onClose, onBeforeRetry, timeZone,
+  boardId, selection, card, onOpenCard, onClose, onBeforeRetry, timeZone, columns,
 }: {
+  /** The board's columns, to name a split stage's sub-columns in the transitions (#2753). */
+  columns: StageColumns;
   boardId: number;
   selection: Extract<DrillSelection, { kind: "card" }>;
   /** The resolved board zone a transition's instant is dated in (#2051). */
@@ -169,7 +199,7 @@ function CardBody({
       {card && (
         <section aria-label="Transitions section" className="flex flex-col gap-1.5">
           <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Transitions</h3>
-          <Transitions boardId={boardId} card={card} onBeforeRetry={onBeforeRetry} timeZone={timeZone} />
+          <Transitions boardId={boardId} card={card} onBeforeRetry={onBeforeRetry} timeZone={timeZone} columns={columns} />
         </section>
       )}
       {card && onOpenCard && !card.archived && (
@@ -231,6 +261,47 @@ function ColumnBody({
           </div>
         ))}
       </dl>
+      {selection.split && selection.medianWait !== null && (
+        <p className="text-sm text-fg-secondary" data-testid="column-split">
+          Median work {selection.split.work !== null ? formatDays(selection.split.work) : "—"}, median wait {selection.split.wait !== null ? formatDays(selection.split.wait) : "—"}, over visits with a sub-column record.
+        </p>
+      )}
+      {selection.subColumns && (
+        <section aria-label={`Inside ${selection.name}`} className="flex flex-col gap-1.5">
+          <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Inside {selection.name}</h3>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-fg-tertiary text-left">
+                <th scope="col" className="font-medium py-1">Sub-column</th>
+                <th scope="col" className="font-medium py-1 text-right">Cards now</th>
+                <th scope="col" className="font-medium py-1 text-right">Median time</th>
+                <th scope="col" className="font-medium py-1 text-right">Queue change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {selection.subColumns.map((sub) => (
+                <tr key={sub.name} className="border-t border-line">
+                  <th scope="row" className="font-normal text-left py-1 text-fg-secondary">
+                    {sub.name}
+                    {sub.isWait && <span className="ml-2 text-xs font-medium text-fg-tertiary uppercase tracking-wide">Wait</span>}
+                  </th>
+                  <td className="py-1 text-right font-mono text-fg-secondary">{sub.count}</td>
+                  <td className="py-1 text-right font-mono text-fg-secondary">{sub.median !== null ? formatDays(sub.median) : "—"}</td>
+                  <td className="py-1 text-right font-mono text-fg-secondary">
+                    {sub.queueDelta === null ? "—" : sub.queueDelta > 0 ? `+${sub.queueDelta}` : String(sub.queueDelta)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-xs text-fg-tertiary">Each sub-column has its own median, so they need not add up to the column&apos;s.</p>
+          {selection.blocked && (
+            <p className="text-xs text-fg-tertiary" data-testid="column-blocked-split">
+              Blocked: {formatDays(selection.blocked.work)} in work and {formatDays(selection.blocked.wait)} in wait, each counted in the sub-column where it happened.
+            </p>
+          )}
+        </section>
+      )}
       {oldest && (
         <section aria-label="Oldest card" className="bg-sunken border border-line rounded-lg p-3 flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
@@ -386,10 +457,14 @@ interface Props {
   onOpenCard?: (cardId: number) => void;
   /** The board zone transitions are dated in (#2051); UTC when unset or unknown to this browser. */
   timeZone?: string;
+  /** The board's columns (#2753): a split stage's sub-columns name its moves. Without them a move names columns only. */
+  columns?: StageColumns;
 }
 
+const NO_COLUMNS: StageColumns = [];
+
 /** The click-through for every metric: the cards behind a mark, their transitions and owners. */
-export default function FlowDrillDrawer({ boardId, selection, cards, onChange, onClose, onOpenCard, timeZone = "UTC" }: Props) {
+export default function FlowDrillDrawer({ boardId, selection, cards, onChange, onClose, onOpenCard, timeZone = "UTC", columns = NO_COLUMNS }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   useEscapeStack(onClose, 30);
   useFocusTrap(panelRef, true);
@@ -446,7 +521,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
           {selection.kind === "column" ? (
             <ColumnBody selection={selection} cards={cards} onChange={onChange} onOpenCard={onOpenCard} onClose={onClose} />
           ) : selection.kind === "card" ? (
-            <CardBody boardId={boardId} selection={selection} card={card} onOpenCard={onOpenCard} onClose={onClose} onBeforeRetry={() => panelRef.current?.focus()} timeZone={resolveZone(timeZone)} />
+            <CardBody boardId={boardId} selection={selection} card={card} onOpenCard={onOpenCard} onClose={onClose} onBeforeRetry={() => panelRef.current?.focus()} timeZone={resolveZone(timeZone)} columns={columns} />
           ) : (
             <CardList
               selection={selection}

@@ -31,14 +31,14 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).w
   getFlowBlocked: vi.fn(),
   getFlowAttention: vi.fn(),
 }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn() }))
+vi.mock('../api/cards', () => ({ getCardTimeline: vi.fn() }))
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 
 import {
   getFlowAttention, getFlowBlocked, getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell,
   getFlowThroughput, getFlowWipAge,
 } from '../api/flowMetrics'
-import { getCardMovements } from '../api/cards'
+import { getCardTimeline } from '../api/cards'
 import { getBoardAnalytics } from '../api/boards'
 
 /** The Overview under the page's filter state, as AnalyticsView hosts it (#2261). */
@@ -58,7 +58,19 @@ const throughputMock = vi.mocked(getFlowThroughput)
 const cumulativeMock = vi.mocked(getFlowCumulativeFlow)
 const dayMock = vi.mocked(getFlowCumulativeDay)
 const ageMock = vi.mocked(getFlowWipAge)
-const movementsMock = vi.mocked(getCardMovements)
+const timelineMock = vi.mocked(getCardTimeline)
+// The drawer reads the card timeline's moves (#2753); these tests state them as movement rows, newest first.
+const movesPage = (rows: { id: number; moved_at: string; moved_by?: unknown; movement_type?: string }[]) => ({
+  count: rows.length, next: null, previous: null,
+  results: rows.map((m) => ({
+    id: m.id, kind: 'move' as const, ts: m.moved_at, actor: (m.moved_by ?? null) as never,
+    event_type: m.movement_type ?? 'move', data: m as unknown as Record<string, unknown>, imported_from_username: null,
+  })),
+})
+const movementsMock = {
+  mockResolvedValue: (rows: unknown) => timelineMock.mockResolvedValue(movesPage(rows as Parameters<typeof movesPage>[0])),
+  mockRejectedValueOnce: (error: unknown) => timelineMock.mockRejectedValueOnce(error),
+}
 const dwellMock = vi.mocked(getFlowDwell)
 const blockedMock = vi.mocked(getFlowBlocked)
 const attentionMock = vi.mocked(getFlowAttention)
@@ -682,7 +694,7 @@ describe('the drill-down drawer', () => {
     expect(rows[0]).toHaveTextContent('Created in Doing')
     expect(rows[1]).toHaveTextContent('Doing → Review')
     expect(rows[1]).toHaveTextContent('Pat Lee')
-    expect(movementsMock).toHaveBeenCalledWith(9, cardA.id)
+    expect(timelineMock).toHaveBeenCalledWith(9, cardA.id, { event_types: 'move,gate', limit: 100 })
     await userEvent.click(body.getByRole('button', { name: 'Open card' }))
     expect(onOpenCard).toHaveBeenCalledWith(cardA.id)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

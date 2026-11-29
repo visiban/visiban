@@ -1255,6 +1255,8 @@ class EndpointFixture(FlowFixture):
 GROUPING_ONLY_KEYS = {"grouping", "group_keys", "by_group"}
 # The #2429 cap's keys are documented but present only with `limit`.
 LIMIT_ONLY_KEYS = {"sampled", "samples_total", "items_total", "past_p85_count", "sample_count"}
+# #2752: documented, present only on a gated stage's dwell column.
+GATED_ONLY_KEYS = {"sub_columns"}
 # Malformed period parameters every flow endpoint refuses the same way, the swimlane comparison included.
 BAD_RANGE_PARAMS = (
     {"from_date": "nope"},
@@ -2123,8 +2125,9 @@ class FlowRedesignEndpointTests(EndpointFixture):
 
     def assert_documented(self, component, obj):
         documented = set(self.schema["components"]["schemas"][component]["properties"])
-        # The #2265 breakdown keys are documented but present only with group_by, the #2429 ones only with limit.
-        self.assertEqual(set(obj), documented - ((GROUPING_ONLY_KEYS | LIMIT_ONLY_KEYS) - set(obj)), component)
+        # The #2265 breakdown keys are documented but present only with group_by, the #2429 ones only with
+        # limit, and #2752's sub_columns only on a gated stage.
+        self.assertEqual(set(obj), documented - ((GROUPING_ONLY_KEYS | LIMIT_ONLY_KEYS | GATED_ONLY_KEYS) - set(obj)), component)
 
     def test_a_user_who_must_change_their_password_is_refused(self):
         self.user.must_change_password = True
