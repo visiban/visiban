@@ -392,7 +392,7 @@
       "measured_p99_ms": 950.6,
       "budget_p95_ms": 1335,
       "budget_peak_rss_mb": 380,
-      "note": "The overview open on the active-only board (#2430). Since #2426 the overview fires two reads (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); wall time to the last response, peak RSS of the one server process.",
+      "note": "The overview open on the active-only board (#2430). Two reads fired together (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); opening the Overview sends only the first, the second only for the Table view or Export (#2778); wall time to the last response, peak RSS of the one server process.",
       "measured_peak_rss_mb": 269.5
     },
     "aged_analytics_overview": {
@@ -402,7 +402,7 @@
       "measured_p99_ms": 1468.4,
       "budget_p95_ms": 2060,
       "budget_peak_rss_mb": 390,
-      "note": "The overview open on the aged board (#2430). Since #2426 the overview fires two reads (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); wall time to the last response, peak RSS of the one server process.",
+      "note": "The overview open on the aged board (#2430). Two reads fired together (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); opening the Overview sends only the first, the second only for the Table view or Export (#2778); wall time to the last response, peak RSS of the one server process.",
       "measured_peak_rss_mb": 278.3
     },
     "children_view": {

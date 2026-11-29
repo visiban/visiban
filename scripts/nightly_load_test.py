@@ -34,7 +34,7 @@ cursor page, as a one-board user (#1805).
   - linked_card_list        GET  .../{linked board}/cards/           (#2424)
   - children_view           GET  .../{parent board}/children-view/   (#2538, 500 parents x ~100 children)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
-  - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); the web app sends them one after the other
+  - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -263,11 +263,12 @@ _MEMORY_GATED = (
     + _CHILDREN_VIEW_SCENARIOS
 )
 
-# The overview's two reads, which this script fires together into one server process (the web
-# app itself sends them one after the other since #2428, so this is a stricter shape): since #2426 the
-# seven flow charts come from one metrics/overview request (getFlowOverview in
-# frontend/src/api/flowMetrics.ts:101) and the heatmap from analytics/ (getBoardAnalytics in
-# frontend/src/api/boards.ts:188), both fired by useAnalyticsOverviewData.ts.
+# The overview's two reads, which this script fires together into one server process. This is a
+# stricter shape than the web app's: since #2426 the seven flow charts come from one
+# metrics/overview request (getFlowOverview in frontend/src/api/flowMetrics.ts), which is all that
+# opening the Overview sends (useAnalyticsOverviewData.ts). The heatmap comes from analytics/
+# (getBoardAnalytics in frontend/src/api/boards.ts), sent only when the Table view opens
+# (useAnalyticsHeatmapData.ts) or Export is clicked (#2778).
 _OVERVIEW_PATHS = ("metrics/overview/", "analytics/")
 
 
@@ -727,9 +728,9 @@ def _self_test():
         failures.append("_gated_sample_card must refuse a fixture with no gated card")
     if set(_linked_endpoints("http://x", 8)) != set(_LINKED_SCENARIOS):
         failures.append("_linked_endpoints and _LINKED_SCENARIOS disagree")
-    # Exactly what useAnalyticsOverviewData.ts fires since #2426 (two requests; it never calls
-    # summary/ or the single-chart endpoints); drift here means the fan-out stops measuring what
-    # the overview does. Query strings included: days=90&limit=300 on both (no swimlane or label
+    # Exactly the two reads the web app can ask for: metrics/overview/ on open, and analytics/ when
+    # the Table view opens or Export is clicked (#2778); never summary/ or the single-chart
+    # endpoints. Drift here means the fan-out stops measuring what the page asks for. Query strings included: days=90&limit=300 on both (no swimlane or label
     # filter, no grouping, no period, by default).
     _want_overview = {
         "http://x/api/v1/boards/1/metrics/overview/?days=90&limit=300",
@@ -737,7 +738,7 @@ def _self_test():
     }
     _got_overview = _overview_urls("http://x", 1)
     if len(_got_overview) != 2 or set(_got_overview) != _want_overview:
-        failures.append("the overview fan-out must be exactly the two reads useAnalyticsOverviewData fires")
+        failures.append("the overview fan-out must be exactly metrics/overview/ and analytics/ as the web app requests them")
     if _aged_endpoints("http://x", 7)["aged_flow_overview"] != "http://x/api/v1/boards/7/metrics/overview/?days=90&limit=300":
         failures.append("aged_flow_overview must send exactly the overview's ?days=90&limit=300")
     # The cap must be the frontend's (#2429): a drift would time a response the page never asks for.
@@ -2595,7 +2596,7 @@ def run(args):
         measure(name, lambda sess=sess, url=url: _time_requests(sess, url, args.iterations, args.warmup),
                 args.iterations, args.warmup)
 
-    # The overview, as a plain member: its two reads fired together on the active-only board (the web app sends them in sequence).
+    # The overview, as a plain member: its two reads fired together on the active-only board (opening the web Overview sends only the first).
     measure(
         "analytics_overview",
         lambda: _fan_out_samples(dict(session.headers), _overview_urls(base_url, board_id),

@@ -277,6 +277,19 @@ describe('superseded and waiting on-demand fetches (#2776)', () => {
     expect(signalOf(0).aborted).toBe(true)
   })
 
+  it('a board zone change aborts the export in flight and frees the button (#2051)', async () => {
+    analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
+    const { rerender } = render(<Harness swimlanes={lanes} timeZone="UTC" />)
+    await ready()
+    const button = screen.getByRole('button', { name: 'Export CSV' })
+    await userEvent.click(button)
+    expect(button).toHaveTextContent('Exporting…')
+    expect(signalOf(0).aborted).toBe(false)
+    rerender(<Harness swimlanes={lanes} timeZone="Asia/Tokyo" />)
+    await waitFor(() => expect(signalOf(0).aborted).toBe(true))
+    await waitFor(() => expect(button).toHaveTextContent('Export CSV'))
+  })
+
   it('closing the Table view aborts the running request', async () => {
     analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
     render(<Harness swimlanes={lanes} />)

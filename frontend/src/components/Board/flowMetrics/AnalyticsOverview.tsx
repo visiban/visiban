@@ -190,15 +190,15 @@ export default function AnalyticsOverview({
     && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
     && heatmapFilters.labelId === shownFilters.labelId && heatmap.fetchedTimeZone === timeZone ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
-  // A failure belongs to the filters it was raised for: new filters make it stale (#2548).
-  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}`;
+  // A failure belongs to the filters and board zone it was raised for: new ones make it stale (#2548, #2051).
+  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${timeZone}`;
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
   const [exporting, setExporting] = useState(false);
   // The ref is the guard (a second click in the same tick still sees the old state); the state only drives aria-disabled.
   const exportRequest = useRef<AbortController | null>(null);
-  // New filters, or leaving the page, abort the export (its busy retry and wait too) and free the button (#2776).
+  // New filters or board zone, or leaving the page, abort the export (its busy retry and wait too) and free the button (#2776).
   useEffect(() => {
     setExportFailed(null);
     return () => {
