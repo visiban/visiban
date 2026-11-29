@@ -42,6 +42,10 @@ Usage:
 
 Output: `orchestrator-tokens: <N>` on stdout; the breakdown, skip counts and one
         `orchestrator-tokens: model <id> <N>` line per model on stderr (macrodream/blueprint#383).
+        An empty window adds one fixed stderr line, `orchestrator-tokens: none in the window`
+        (#2810): the transcript was read and holds no usage between --since and --until. It is
+        not a ledger line (stdout stays empty); scripts/cost-table.py reads it from the split to
+        tell a measured, empty orchestrator window from one that was never measured.
 Exit:   0 measured - 1 no orchestrator usage in the window (no line printed: an empty
         window is a wrong window, not a measured 0) - 2 usage error or unreadable input
         - 3 the cost ledger is off or its setting is unreadable (nothing read, nothing printed)
@@ -89,6 +93,10 @@ def ledger_enabled():
                               capture_output=True, timeout=30).returncode
     except (OSError, subprocess.SubprocessError):
         return 2
+
+
+# The measured-empty statement (#2810); scripts/cost-table.py ORCH_NONE_LINE must stay equal to it.
+NONE_IN_WINDOW = "orchestrator-tokens: none in the window"
 
 
 def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled):
@@ -152,6 +160,10 @@ def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled):
     for model in sorted(per_model):
         print("orchestrator-tokens: model %s %d" % (model, sum(per_model[model])), file=err)
     if stats["messages"] == 0:
+        # #2810: say on stderr, in one fixed line, that the window WAS read and is empty. A record 1 posted
+        # seconds after another MR of the same session has exactly this window, and without the line
+        # cost-table cannot tell it from an orchestrator that was never measured (exit 2 prints no such line).
+        print(NONE_IN_WINDOW, file=err)
         print("FAIL: no orchestrator usage in the window; check the transcript and --since/--until", file=err)
         return 1
     print("orchestrator-tokens: %d" % sum(totals), file=out)
@@ -251,6 +263,11 @@ def _self_test_cases(tmp, lines, check):
     rc, out, err = call(path, "--since", "2027-01-01T00:00:00Z")
     check("empty window exits 1 and prints no ledger line", rc == 1 and out == "" and "FAIL" in err,
           repr((rc, out)))
+    check("#2810: an empty window states `none in the window` on stderr, never on stdout",
+          (NONE_IN_WINDOW + "\n") in err and out == "", repr((out, err)))
+    rc, out, err = call(os.path.join(tmp, "missing.jsonl"))
+    check("#2810 absent input: an unreadable transcript (exit 2) never states `none in the window`",
+          rc == 2 and NONE_IN_WINDOW not in err, repr((rc, err)))
     for name, args in [
         ("unreadable file", (os.path.join(tmp, "missing.jsonl"),)),
         ("unknown session id", ("deadbeef", "--projects-dir", os.path.join(tmp, "projects"))),
@@ -300,6 +317,7 @@ def _self_test_cases(tmp, lines, check):
         f.write(with_model("z1", "2026-11-01T10:01:00Z", zero, "<synthetic>") + "\n")
     rc, out, err = call(zpath)
     check("a window holding only empty responses is no usage (exit 1), never a measured 0", rc == 1 and out == "", repr((rc, out)))
+    check("#2810: a window of only empty responses is `none in the window` (stderr only)", NONE_IN_WINDOW in err, err)
 
 
 def main(argv):

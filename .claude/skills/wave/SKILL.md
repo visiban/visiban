@@ -662,8 +662,10 @@ Every agent finishes by, in order:
    - **A line the measuring cannot print is not sent**, and the reason goes in `## Notes`: it
      fails closed (an agent id with no transcript, a session that does not resolve; for
      `est-cost-usd:`, a stale, missing or rowless price table, fast mode, a non-global
-     `inference_geo` or non-standard `service_tier`), and stderr says why. Never type an estimate
-     into a measured line. A branch whose agents ran in another session is still measured:
+     `inference_geo` or non-standard `service_tier`), and stderr says why. An orchestrator window
+     with no usage prints no `orchestrator-tokens:` line, while `est-cost-usd:` still prices the
+     subagents; an unreadable orchestrator transcript makes it `<N.NN>+ (prices YYYY-MM-DD)`, a
+     lower bound (#2810). Send both unchanged. Never type an estimate into a measured line. A branch whose agents ran in another session is still measured:
      `--measure`, the hook and `--round` also count another session's subagent whose home (where
      its Edit/Write calls land, else its `cd` targets, never its brief) is this branch's worktree,
      over that session's own watermark, and never that session's orchestrator, whose spend stays

@@ -1250,6 +1250,10 @@ def post_record(runner, cwd, iid, gitdir, sid, sdir, opts, since, exclusive, unt
     # the next record. Record 1 (round_k False) is the anchor every later record needs and is unchanged (#2286).
     # The rule is "record K never posts without an `orchestrator-tokens:` line", so any measuring failure of
     # that script (not only the no-usage exit) takes the same no-post path.
+    # Record 1 posts either way (#2810). A window orchestrator-tokens.py READ and found empty (NO_ORCH_USAGE, e.g.
+    # a second MR opened seconds after the first) is stated on its stderr (`none in the window`), est-cost.py
+    # still prices the subagents, and cost-table renders the orchestrator as none in the window with a real
+    # total. An unmeasured one (NO_ORCH_UNMEASURED) states nothing, so its row stays n/a, never 0.
     if round_k and orch_gap:
         return orch_gap, False
     # `subagent-tokens: 0` is what --no-agents prints (a measured zero, not usage), so on its own it
@@ -2098,6 +2102,73 @@ def golden_cases(check):
               no_orchestrator_usage(1, "FAIL: no orchestrator usage in the window; check the transcript and --since/--until\n")
               and not no_orchestrator_usage(2, "ERROR: session x: 0 transcripts under /p (need exactly 1)\n")
               and not no_orchestrator_usage(1, "") and not no_orchestrator_usage(0, ""))
+        # #2810: the same empty orchestrator window (11:30 to 11:59, subagent usage at 11:40-11:50) as the RECORD 1
+        # of a new MR on the same branch: one session opening a second MR seconds after the first (!2196, !2199).
+        # It used to post every USD cell n/a, the Subagents row included. Now the Subagents row is priced, the
+        # Orchestrator row reads `none in the window` and the Total is real, so the next record's running total works.
+        # An orchestrator transcript that cannot be read still prices nothing for it: n/a, never 0, total partial.
+        raw_2810, graw_2810 = open(spath, "rb").read(), open(gstate, "rb").read()
+        gs = json.load(open(gstate, encoding="utf-8"))
+        gs["mrs"]["16"] = {"iid": 16, "description": "", "source_branch": "feat/101-a"}
+        with open(gstate, "w", encoding="utf-8") as f:
+            json.dump(gs, f)
+        graw16 = open(gstate, "rb").read()
+
+        def notes16():
+            return [n["body"] for n in json.load(open(gstate, encoding="utf-8"))["notes"].get("16", [])]
+
+        def rows_of(body):
+            return {r.split(" | ")[0]: r for r in body.split("\n") if r.startswith("| ")}
+        import transcript_usage as tu_2810
+        main_2810 = tu_2810.session_paths(sid, projects)[0]
+        try:
+            globals()["now_utc"] = lambda: "2026-11-07T11:59:00Z"
+            m16 = process(hook_payload(16), opts, crun) or ""
+            b16 = (notes16() or [""])[-1]
+            r16, p16 = rows_of(b16), ct.parse_record(b16) or {}
+            check("golden #2810 record 1, empty orchestrator window: posted, with a priced Subagents row",
+                  m16.startswith("Posted") and re.search(r"\| [0-9]+\.[0-9]{2} USD \|$", r16.get("| Subagents", ""))
+                  and "n/a" not in r16.get("| Subagents", ""), m16 + "\n" + b16)
+            check("golden #2810 record 1: the Orchestrator row is `none in the window`, never a 0 or n/a",
+                  r16.get("| Orchestrator", "").endswith("| none in the window | none in the window |")
+                  and "n/a" not in r16.get("| Orchestrator", ""), b16)
+            check("golden #2810 record 1: a real total (tokens and USD) that parses back",
+                  "n/a" not in r16.get("| **Total**", "x n/a") and isinstance(p16.get("total", {}).get(("tok", "all")), int)
+                  and p16.get("total", {}).get(("usd", "all")) is not None, b16)
+            globals()["now_utc"] = lambda: "2026-11-07T13:05:00Z"
+            k16 = process_round(16, sid, repo, opts, crun)
+            b16k = (notes16() or [""])[-1]
+            run16 = rows_of(b16k).get("| **Running total, records 1-2**", "")
+            check("golden #2810: a record 2 after that record 1 has a numeric running total",
+                  k16.startswith("Posted") and (ct.parse_record(b16k) or {}).get("k") == 2 and run16 and "n/a" not in run16
+                  and "Running total: the last row, records 1-2" in b16k, k16 + "\n" + b16k)
+            # Unmeasurable orchestrator: a directory where the session transcript should be (unreadable even as root).
+            with open(spath, "wb") as f:
+                f.write(raw_2810)
+            with open(gstate, "wb") as f:
+                f.write(graw16)
+            globals()["now_utc"] = lambda: "2026-11-07T11:59:00Z"
+            os.rename(main_2810, main_2810 + ".2810")
+            os.makedirs(main_2810)
+            try:
+                mu = process(hook_payload(16), opts, crun) or ""
+            finally:
+                os.rmdir(main_2810)
+                os.rename(main_2810 + ".2810", main_2810)
+            bu = (notes16() or [""])[-1]
+            ru = rows_of(bu)
+            check("golden #2810 record 1, unmeasurable orchestrator: still posts, the Orchestrator row is n/a, never 0 or "
+                  "`none in the window`",
+                  mu.startswith("Posted") and "n/a" in ru.get("| Orchestrator", "") and "none in the window" not in bu
+                  and not re.search(r"\| 0 \|", ru.get("| Orchestrator", "")), mu + "\n" + bu)
+            check("golden #2810 record 1, unmeasurable orchestrator: the Subagents row is priced and the total is partial (`+`)",
+                  re.search(r"\| [0-9]+\.[0-9]{2} USD \|$", ru.get("| Subagents", ""))
+                  and re.search(r"\| \*\*[0-9]+\.[0-9]{2}\+ USD\*\* \|$", ru.get("| **Total**", "")), bu)
+        finally:
+            with open(spath, "wb") as f:
+                f.write(raw_2810)
+            with open(gstate, "wb") as f:
+                f.write(graw_2810)
         globals()["now_utc"] = lambda: "2026-11-07T13:05:00Z"
         low = process_round(11, sid, repo, opts, crun)
         last11 = note_bodies_11()[-1]
