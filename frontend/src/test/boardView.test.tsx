@@ -1187,6 +1187,19 @@ describe('BoardView', () => {
       expect(fireEvent.keyDown(document.body, { key })).toBe(false)
     })
 
+    it('the modifier chords still work from inside the Children tab scope (#2738)', () => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'children-previews')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      // ⌘⇧E is handled (preventDefault called, so keyDown returns false) exactly as it is outside the scope.
+      expect(fireEvent.keyDown(document.body, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+      expect(fireEvent.keyDown(inner, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+    })
+
     it('S switches to the Summary view', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()

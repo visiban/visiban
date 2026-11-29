@@ -267,6 +267,15 @@ describe('board seed handoff (#2749)', () => {
     expect(peekBoardSeed(7)).toBeNull()
   })
 
+  it('a modified click on Open board (new tab) does not stash a seed', async () => {
+    mockReads()
+    renderRouted()
+    await userEvent.click(screen.getByRole('button', { name: 'Preview board' }))
+    await screen.findByText('1 of 4 done · 25%')
+    fireEvent.click(screen.getByRole('link', { name: /Open board/ }), { ctrlKey: true })
+    expect(peekBoardSeed(7)).toBeNull()
+  })
+
   it('a seed expires', () => {
     vi.useFakeTimers()
     try {

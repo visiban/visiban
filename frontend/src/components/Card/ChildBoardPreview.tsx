@@ -50,10 +50,11 @@ const OpenBoardLink = forwardRef<HTMLAnchorElement, { href: string; getHref: () 
         to={href}
         className={className}
         onClick={(e) => {
-          onOpen();
           if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            // Stash only when this tab navigates: a modified click opens another tab that never reads the seed.
+            onOpen();
             e.preventDefault();
-            navigate(getHref());
+            void navigate(getHref());
           }
         }}
       >

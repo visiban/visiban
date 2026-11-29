@@ -2322,7 +2322,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // every role="dialog", so the card detail's behavior is unchanged.
       // The card sheet's Children tab (#2738) owns its keys too (E expands the previews, O opens
       // a board): none of the board's single-key shortcuts may act on the board behind the sheet.
-      if ((e.target as HTMLElement).closest?.('[data-shortcut-scope="popover"], [data-shortcut-scope="children-previews"]')) return;
+      // The Children tab's scope skips only the single-key shortcuts: the modifier chords below stay global.
+      const inChildrenScope = !!(e.target as HTMLElement).closest?.('[data-shortcut-scope="children-previews"]');
+      if ((e.target as HTMLElement).closest?.('[data-shortcut-scope="popover"]')) return;
+      if (inChildrenScope && !e.metaKey && !e.ctrlKey) return;
       // ⌘⇧E / Ctrl+Shift+E — open export modal (only when export is permitted)
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "e" || e.key === "E")) {
         if (!canExport) return;
