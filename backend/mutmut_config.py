@@ -123,6 +123,9 @@ _IMPORT_EXPORT_TESTS = (
     # messages, gate transitions, deleted-card history). Fast, so it sits ahead of
     # the slow schema/attribution files below.
     "test_import_json_mutation_gaps_2513.py",
+    # #2769: exact values for the dimension-plan, relation and deleted-card-block
+    # helpers. Pure-function tests, so they run before the slow files below.
+    "test_import_dimensions_relations_mutation_gaps_2769.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
