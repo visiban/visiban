@@ -224,8 +224,8 @@ export const reorderSwimlanes = (boardId: number, order: number[]) =>
   client.post<Swimlane[]>(`/api/v1/boards/${boardId}/swimlanes/reorder/`, { order }).then((r) => r.data);
 
 // Analytics
-export const getBoardSummary = (id: number) =>
-  client.get<BoardSummary>(`/api/v1/boards/${id}/summary/`).then((r) => r.data);
+export const getBoardSummary = (id: number, { signal }: { signal?: AbortSignal } = {}) =>
+  client.get<BoardSummary>(`/api/v1/boards/${id}/summary/`, { signal }).then((r) => r.data);
 
 /**
  * Optional flow filters for `getBoardAnalytics`, as on the `metrics/*` endpoints (#2280).

@@ -23,11 +23,11 @@ export default function SummaryView({ boardId, columns }: Props) {
   useEffect(() => {
     let current = true;
     // The summary is admitted through the analytics limits (#2428): a busy server is retried
-    // once after Retry-After, and the pending retry is canceled on unmount or a board change.
+    // once after Retry-After. Unmount or a board change aborts the request and any pending retry (#2776).
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    withAnalyticsBusyRetry(() => getBoardSummary(boardId), cancelableWait, controller.signal)
+    withAnalyticsBusyRetry(() => getBoardSummary(boardId, { signal: controller.signal }), cancelableWait, controller.signal)
       .then((d) => { if (current) { setData(d); setLoading(false); } })
       .catch((reason: unknown) => { if (current) { setError(analyticsErrorKind(reason)); setLoading(false); } });
     return () => { current = false; controller.abort(); };
