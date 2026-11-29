@@ -57,6 +57,8 @@ export type DrillSelection =
       split?: { work: number | null; wait: number | null };
       /** Gated stages (#2752): each sub-column now, its own median and queue change. */
       subColumns?: FlowRowSubColumn[];
+      /** Gated stages (#2757): blocked days in work and in wait sub-columns; absent with no blocked time. */
+      blocked?: { work: number; wait: number };
     };
 
 /** A card in a column drawer: its days in progress, blocked state and time by column. */
@@ -293,6 +295,11 @@ function ColumnBody({
             </tbody>
           </table>
           <p className="text-xs text-fg-tertiary">Each sub-column has its own median, so they need not add up to the column&apos;s.</p>
+          {selection.blocked && (
+            <p className="text-xs text-fg-tertiary" data-testid="column-blocked-split">
+              Blocked: {formatDays(selection.blocked.work)} in work and {formatDays(selection.blocked.wait)} in wait, each counted in the sub-column where it happened.
+            </p>
+          )}
         </section>
       )}
       {oldest && (

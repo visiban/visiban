@@ -1,6 +1,22 @@
-import type { Column, FlowCumulativeFlow, FlowDwell, FlowWipAge } from "../../../types";
+import type { Column, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
 import { effectiveLimit, subColumnsOf, wipCount } from "./flowRowData";
 import type { DrillSelection } from "./FlowDrillDrawer";
+
+/**
+ * A gated stage's blocked days split into work and wait (#2757), or nothing when it had none.
+ * Owner decision: blocked time is never subtracted; it counts in the sub-column where it
+ * happened, so the last sub-column's is wait and the others' is work. `blocked_days` is absent
+ * from a server that predates it, which reads as no blocked time.
+ */
+function blockedSplit(column: Pick<FlowDwellColumn, "sub_columns"> | undefined): { blocked?: { work: number; wait: number } } {
+  let work = 0;
+  let wait = 0;
+  for (const sub of column?.sub_columns ?? []) {
+    if (sub.is_wait) wait += sub.blocked_days ?? 0;
+    else work += sub.blocked_days ?? 0;
+  }
+  return work + wait > 0 ? { blocked: { work, wait } } : {};
+}
 
 /**
  * The column drawer's contents (#2262), from the responses already on screen.
@@ -43,6 +59,7 @@ export function buildColumnSelection(
       split: { work: dwellColumn.work_percentiles.p50, wait: dwellColumn.wait_percentiles.p50 },
     }),
     ...(subColumnsOf(dwellColumn) && { subColumns: subColumnsOf(dwellColumn) }),
+    ...blockedSplit(dwellColumn),
     pastP85: p85 === null ? null : (column?.past_p85_count ?? samples.filter((s) => s.value_days > p85).length),
     notSampled: Math.max(0, aged - samples.length),
     cards: samples.map((s) => ({

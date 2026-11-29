@@ -14,7 +14,7 @@ import type { FlowCard, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowDwel
 const p = (p50: number | null) => ({ p50, p85: null, p95: null })
 const sub = (name: string, over: Partial<FlowDwellSubColumn> = {}): FlowDwellSubColumn => ({
   sub_column_uid: name.toLowerCase(), name, is_wait: false, current_count: 0, start_count: 0, end_count: 0,
-  sample_size: 0, percentiles: p(null), ...over,
+  sample_size: 0, percentiles: p(null), blocked_days: 0, ...over,
 })
 const build: FlowDwellColumn = {
   column_uid: 'build', column_name: 'Build', sample_size: 9, percentiles: p(6.2),
@@ -86,6 +86,30 @@ describe('sub-column figures (#2752)', () => {
     const rows = within(inside).getAllByRole('row').slice(1)
     expect(rows.map((r) => r.textContent)).toEqual(['Doing31.5d-1', 'Review31.0d0', 'ReadyWait52.6d+4'])
     expect(inside).toHaveTextContent('need not add up')
+    // No blocked time: no blocked line (#2757).
+    expect(selection.blocked).toBeUndefined()
+    expect(screen.queryByTestId('column-blocked-split')).toBeNull()
+  })
+
+  it('splits blocked time into work and wait by the sub-column it happened in (#2757)', () => {
+    const blockedBuild: FlowDwellColumn = {
+      ...build,
+      sub_columns: [
+        sub('Doing', { blocked_days: 0.5 }),
+        sub('Review', { blocked_days: 0.3 }),
+        sub('Ready', { is_wait: true, blocked_days: 0.5 }),
+      ],
+    }
+    const blockedDwell: FlowDwell = { ...dwell, columns: [plain, blockedBuild] }
+    const selection = buildColumnSelection('build', { cumulative, dwell: blockedDwell, wipAge, columns: [] })
+    expect(selection.blocked).toEqual({ work: 0.8, wait: 0.5 })
+    render(<FlowDrillDrawer boardId={1} selection={selection} cards={new Map()} onChange={() => {}} onClose={() => {}} />)
+    expect(screen.getByTestId('column-blocked-split')).toHaveTextContent(
+      'Blocked: 0.8d in work and 0.5d in wait, each counted in the sub-column where it happened.',
+    )
+    // A server without blocked_days reads as no blocked time.
+    const old = { ...build, sub_columns: build.sub_columns!.map(({ blocked_days: _b, ...rest }) => rest) } as unknown as FlowDwellColumn
+    expect(buildColumnSelection('build', { cumulative, dwell: { ...dwell, columns: [old] }, wipAge, columns: [] }).blocked).toBeUndefined()
   })
 })
 

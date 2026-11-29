@@ -3160,6 +3160,11 @@ export interface FlowDwellSubColumn {
   sample_size: number;
   /** Its own percentiles of closed visits' time there: they need not add up to the stage's. */
   percentiles: FlowPercentiles;
+  /**
+   * Blocked time in it inside the range, in days (#2757): never subtracted, counted in the
+   * sub-column the card was in while blocked, so wait in the last one and work before it.
+   */
+  blocked_days: number;
 }
 
 export interface FlowDwell {
