@@ -428,7 +428,11 @@ class _DeadlineWrapper:
 
 
 def _log(user_id, board_id, endpoint, movements, streamed, started, outcome):
-    logger.info(
+    # A refusal or a failure is a WARNING so it can be alerted on (#2780). "error"
+    # is WARNING, not ERROR: whatever raised is logged (with its traceback) by its
+    # own handler, and a second ERROR for one request would double the alert.
+    logger.log(
+        logging.INFO if outcome == "ok" else logging.WARNING,
         "analytics.replay user_id=%d board_id=%d endpoint=%s movements=%d streamed=%d duration_ms=%d outcome=%s",
         user_id, board_id, endpoint, movements, streamed, int((time.monotonic() - started) * 1000), outcome,
     )

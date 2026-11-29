@@ -14,6 +14,7 @@ import threading
 from types import SimpleNamespace
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
@@ -25,7 +26,7 @@ from accounts.models import User
 from boards.models import Board, BoardMembership, CardBlock, CardMovement, Column, Swimlane
 from boards.services import analytics_admission as admission
 from boards.services import flow_metrics
-from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTooLarge, analytics_slot
+from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge, analytics_slot
 from boards.tests.test_flow_metrics import UTC, FlowFixture
 from boards.views.analytics import BoardAnalyticsMixin
 from visiban.analytics_limits import parse_positive_int
@@ -195,6 +196,31 @@ class AdmissionTests(SimpleTestCase):
         )
         self.assertIn("user_id=8 board_id=3 endpoint=metrics_overview movements=0", logs.output[1])
         self.assertIn("outcome=busy", logs.output[1])
+
+
+    def test_a_refusal_or_failure_is_a_warning_and_a_served_request_is_not(self):
+        # #2780: throttling must be visible without INFO logging.
+        name = "boards.services.analytics_admission"
+        for raised, outcome in ((AnalyticsTooLarge, "too_large"), (AnalyticsTimedOut, "timeout"), (KeyError, "error")):
+            with self.assertLogs(name, "WARNING") as logs, self.assertRaises(raised):
+                with analytics_slot(_user(7), board_id=3, endpoint="metrics_overview"):
+                    raise raised()
+            self.assertEqual(logs.records[0].levelname, "WARNING")
+            self.assertIn(f"outcome={outcome}", logs.output[0])
+        with analytics_slot(_user(7), board_id=3, endpoint="metrics_overview"):
+            with self.assertLogs(name, "WARNING") as logs, self.assertRaises(AnalyticsBusy):
+                with analytics_slot(_user(8), board_id=3, endpoint="metrics_overview"):
+                    pass
+        self.assertIn("outcome=busy", logs.output[0])
+        with self.assertLogs(name, logging.INFO) as logs:
+            with analytics_slot(_user(7), board_id=3, endpoint="metrics_overview"):
+                pass
+        self.assertEqual((logs.records[0].levelname, "outcome=ok" in logs.output[0]), ("INFO", True))
+
+    def test_the_logger_is_configured_to_the_console(self):
+        # Unconfigured, its INFO line shows only where the server configures the root logger.
+        entry = settings.LOGGING["loggers"]["boards.services.analytics_admission"]
+        self.assertEqual((entry["handlers"], entry["level"], entry["propagate"]), (["console"], "INFO", False))
 
 
 class SettingsParsingTests(SimpleTestCase):
