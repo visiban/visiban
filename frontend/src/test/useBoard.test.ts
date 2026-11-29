@@ -3,6 +3,7 @@ import { renderHook, waitFor, act, render, screen } from '@testing-library/react
 import { createElement } from 'react'
 import BoardSettingsModal from '../components/Board/BoardSettingsModal'
 import { useBoard, reorderWithinCellOptimistically, carryParent } from '../hooks/useBoard'
+import { stashBoardSeed, clearBoardSeed } from '../hooks/boardSeed'
 import { mergeSwimlaneFromBroadcast, swimlaneForRole } from '../utils/swimlaneMerge'
 import type { BoardFull, Card, CardChildrenRollup, CardSiblingPosition, Column, Swimlane, Label, CustomFieldDefinition, SwimlaneCustomFieldDefinition } from '../types'
 
@@ -3907,5 +3908,47 @@ describe('useBoard entry requirements (#1923)', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
     await act(async () => { await result.current.forceMoveCardTo(100, 10, 20, 0) })
     expect(result.current.entryWarning).toMatchObject({ cardId: 100, columnName: 'To Do', unmet })
+  })
+})
+
+
+describe('useBoard seed from a child board preview (#2749)', () => {
+  beforeEach(() => { clearBoardSeed(); vi.clearAllMocks(); mockParamId = '1' })
+  afterEach(() => { clearBoardSeed() })
+
+  it('paints the seeded board with no loading skeleton, then replaces it with the real read', async () => {
+    let resolve!: (b: BoardFull) => void
+    mockGetBoardFull.mockReturnValue(new Promise<BoardFull>((r) => { resolve = r }))
+    stashBoardSeed(makeBoard({ id: 1, name: 'Seeded' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board?.name).toBe('Seeded')
+    expect(result.current.loading).toBe(false)
+    expect(mockGetBoardFull).toHaveBeenCalledTimes(1)
+    await act(async () => { resolve(makeBoard({ id: 1, name: 'Fresh' })) })
+    await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
+  })
+
+  it('a real read that fails (not 403/404) after a seeded paint surfaces the load error, and the seed is gone', async () => {
+    mockGetBoardFull.mockRejectedValue({ response: { status: 500 } })
+    stashBoardSeed(makeBoard({ id: 1, name: 'Seeded' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board?.name).toBe('Seeded')
+    await waitFor(() => expect(result.current.error).toBe('Failed to load board'))
+    expect(result.current.unavailable).toBe(false)
+    expect(result.current.loading).toBe(false)
+    // Retry reads the board for real: a spent seed cannot repaint stale columns.
+    mockGetBoardFull.mockResolvedValue(makeBoard({ id: 1, name: 'Fresh' }))
+    await act(async () => { result.current.reload() })
+    await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
+    expect(result.current.error).toBeNull()
+  })
+
+  it('a board with no seed (reload, pasted link) loads normally, and a seed for another board is ignored', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard({ id: 1, name: 'Real' }))
+    stashBoardSeed(makeBoard({ id: 9, name: 'Other' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board).toBeNull()
+    expect(result.current.loading).toBe(true)
+    await waitFor(() => expect(result.current.board?.name).toBe('Real'))
   })
 })

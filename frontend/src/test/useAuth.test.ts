@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
+import { stashBoardSeed, peekBoardSeed } from '../hooks/boardSeed'
+import type { BoardFull } from '../types'
 import { useAuth, sessionRetryDelayMs, SESSION_RETRY_DEFAULT_MS } from '../hooks/useAuth'
 
 // Mock the auth API
@@ -172,6 +174,19 @@ describe('useAuth — recent-boards cleared on sign-out (#1955)', () => {
     expect(localStorage.getItem('user:prefs:recent-boards')).toBeNull()
     expect(localStorage.getItem('board:7:user:9:recent')).toBeNull()
     expect(localStorage.getItem('user:prefs:theme')).toBe('dark')
+  })
+
+  it('logout and session expiry drop the in-memory board seed (#2749)', async () => {
+    mockGetCurrentUser.mockResolvedValue(fakeUser)
+    mockLogout.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useAuth())
+    await waitFor(() => expect(result.current.user).toEqual(fakeUser))
+    stashBoardSeed({ id: 7 } as BoardFull)
+    await act(async () => { await result.current.logout() })
+    expect(peekBoardSeed(7)).toBeNull()
+    stashBoardSeed({ id: 7 } as BoardFull)
+    act(() => { window.dispatchEvent(new Event('auth:sessionExpired')) })
+    expect(peekBoardSeed(7)).toBeNull()
   })
 
   it('auth:sessionExpired clears recent-boards', async () => {

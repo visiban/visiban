@@ -1,3 +1,4 @@
+import { clearBoardSeed, peekBoardSeed } from "./boardSeed";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { pruneSetFields, pruneSetLane } from "../utils/fieldSets";
 import { useParams } from "react-router-dom";
@@ -887,7 +888,11 @@ export function useBoard() {
   }, [boardId]);
 
   const load = useCallback(() => {
-    setLoading(true);
+    // #2749: arriving from a child board preview, paint its already-fetched read at once; the real read below
+    // still runs (no skeleton) and replaces it, so stale preview columns never persist.
+    const seeded = peekBoardSeed(boardId);
+    if (seeded) setBoard(seeded);
+    setLoading(!seeded);
     // A retry from the load-error state must clear it, or the error and the skeleton show together.
     setError(null);
     const seq = ++fetchSeqRef.current;
@@ -900,6 +905,7 @@ export function useBoard() {
         loadPendingRef.current = false;
         archivedCountGen.current += 1;
         lastFullAtRef.current = Date.now();
+        clearBoardSeed();
         setUnavailable(false);
         applyFullSnapshot(b, touches);
         if (touches.recountArchived) refreshArchivedCount(b.archived_card_count);
@@ -907,6 +913,7 @@ export function useBoard() {
       .catch((err) => {
         // A superseded failure must not surface: the newer request owns state.
         if (seq !== fetchSeqRef.current) return;
+        clearBoardSeed();
         if (fetchTouchesRef.current === touches) fetchTouchesRef.current = null;
         loadPendingRef.current = false;
         if (err?.response?.status === 404 || err?.response?.status === 403) {

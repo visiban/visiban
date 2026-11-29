@@ -252,7 +252,7 @@ test('planned flow: add child at a later column, parent reaches it, release, pul
   await dialog.getByRole('button', { name: /^Add to / }).click()
   await expect.poll(() => state.posted).toEqual([expect.objectContaining({ title: 'Proposal workshop', needed_at_column: 4, due_date: '2030-12-04' })])
   await expect(dialog).toBeHidden()
-  await expect(tab.getByRole('link', { name: /^Proposal workshop/ })).toBeVisible()
+  await expect(tab.getByRole('button', { name: /^Proposal workshop/ })).toBeVisible()
   await expect(planned()).toHaveCount(2)
   // 2. SIMULATED: the parent reaches Proposal. The server releases the child planned for it (its planned line goes
   // away, the other stays planned for Done); the page re-reads the board and the children, as it does on the socket event.
@@ -260,7 +260,7 @@ test('planned flow: add child at a later column, parent reaches it, release, pul
   state.children.find((c) => c.id === 30)!.planned = false
   await page.goto(`/boards/${BOARD.id}?card=${CARD.id}&tab=children`)
   await expect(tab).toBeVisible({ timeout: 10_000 })
-  await expect(tab.getByRole('link', { name: /^Proposal workshop/ })).toBeVisible()
+  await expect(tab.getByRole('button', { name: /^Proposal workshop/ })).toBeVisible()
   await expect(planned()).toHaveCount(1)
   // 3. Pull the other planned child early: its Move warns, then it leaves planned.
   await tab.getByRole('button', { name: 'Move Pilot kickoff' }).click()

@@ -1,3 +1,4 @@
+import { encodeScrollParam } from "../../utils/parentReturnScroll";
 import { focusSurvivor } from "../../utils/focusSurvivor";
 import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
 import { allChildrenLinkText } from "../../utils/childrenMode";
@@ -27,6 +28,9 @@ import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
+
+/** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
+const CLICK_NOTE_KEY = "visiban:children-click-note-dismissed";
 
 type Segment = "done" | "doing" | "blocked" | "todo" | "planned";
 
@@ -160,6 +164,16 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const previews = useChildBoardPreviews(() => reload());
   const previewId = useId();
   const previewToggleRef = useRef<HTMLButtonElement>(null);
+  // #2737: the child row the person clicked; its board's well pins a "You clicked" line for it and the row stays
+  // ringed while the well is open. `tick` re-runs the focus/scroll effect when the same row is clicked again.
+  const [clicked, setClicked] = useState<{ id: number; tick: number } | null>(null);
+  const [noteDismissed, setNoteDismissed] = useState(() => {
+    try { return window.localStorage.getItem(CLICK_NOTE_KEY) === "1"; } catch { return false; }
+  });
+  const dismissNote = () => {
+    setNoteDismissed(true);
+    try { window.localStorage.setItem(CLICK_NOTE_KEY, "1"); } catch { /* private mode: the note returns next visit */ }
+  };
 
   useLayoutEffect(() => {
     const el = rootRef.current;
@@ -186,6 +200,64 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const boardName = childBoard?.name ?? "";
   // `from_parent` makes the child's sheet header read "‹ <this card>" and return here (#2209 Back link).
   const childUrl = (id: number) => `/boards/${childBoard?.id}?card=${id}&from_parent=${cardId}`;
+
+  const previewOpen = !!childBoard && previews.isExpanded(childBoard.id);
+  const clickedChild = previewOpen && clicked ? children.find((c) => c.id === clicked.id) ?? null : null;
+  // The pinned line always exists for the clicked card, even when it is in none of the well's lists (#2737).
+  const pinnedLine = clickedChild
+    ? `You clicked ${clickedChild.title} · ${columns.find((c) => c.id === clickedChild.column_id)?.name ?? ""}${
+      clickedChild.blocked
+        ? ` · blocked${clickedChild.blocked_at && !Number.isNaN(Date.parse(clickedChild.blocked_at)) ? ` ${formatBlockedDuration(clock - Date.parse(clickedChild.blocked_at), 1)}` : ""}`
+        : ""}`
+    : null;
+  // Open board from a row-opened well lands on the clicked card with `from_parent`, so "‹ parent" returns here (R-G).
+  // Read at click time (a docked sheet leaves the board scrollable), and only when a card rides along: the
+  // child's "‹ parent" link hands it back as `restore_scroll` (#2740).
+  const openBoardHref = () => {
+    if (!childBoard) return "";
+    if (!clickedChild) return `/boards/${childBoard.id}`;
+    const el = document.querySelector<HTMLElement>("[data-board-scroll]");
+    const scroll = el && (el.scrollLeft > 0 || el.scrollTop > 0) ? `&from_scroll=${encodeScrollParam({ left: el.scrollLeft, top: el.scrollTop })}` : "";
+    return `${childUrl(clickedChild.id)}${scroll}`;
+  };
+
+  // The pin and ring belong to one open well: closing it by any path (Hide preview, Collapse all, E, Esc) must clear
+  // them, or re-expanding later shows the old line, steals focus into the well and opens Open board on a stale card.
+  const wasPreviewOpen = useRef(false);
+  useEffect(() => {
+    if (wasPreviewOpen.current && !previewOpen) setClicked(null);
+    wasPreviewOpen.current = previewOpen;
+  }, [previewOpen]);
+
+  // A row click moves focus into the well (so Esc and O reach it) and brings it into view.
+  useEffect(() => {
+    if (!clicked) return;
+    const well = document.getElementById(`${previewId}-well`);
+    if (!well) return;
+    well.focus({ preventScroll: true });
+    well.scrollIntoView?.({ block: "nearest" });
+  }, [clicked, previewId, previewOpen]);
+
+  const childBoardId = childBoard?.id;
+  const toggleAllPreviews = () => {
+    if (childBoardId === undefined) return;
+    // The tab holds one child board today; each board not yet loaded is fetched by `open`, a held read is reused.
+    if (previews.isExpanded(childBoardId)) previews.close(childBoardId);
+    else previews.open(childBoardId, previewToggleRef.current);
+  };
+  // E (scoped to this tab, #2738) toggles every preview. The board's own guard skips this scope, so the board's
+  // collapse state never moves. Typing and open dialogs keep their keys.
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.defaultPrevented || isImeComposing(e)) return;
+    if ((e.key !== "e" && e.key !== "E") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement;
+    // The card sheet is itself the surrounding dialog: only a dialog opened inside the tab (Add child, Move) keeps E.
+    const dialog = t.closest('[role="dialog"], [aria-modal="true"]');
+    if (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || (dialog && rootRef.current?.contains(dialog))) return;
+    if (childBoardId === undefined) return;
+    e.preventDefault();
+    toggleAllPreviews();
+  };
 
   const historyUrl = `/boards/${childBoard?.id}?view=history&parent=${cardId}`;
   const byColumn = (colId: number) =>
@@ -524,6 +596,12 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     ];
     return (
       <div className="flex flex-col gap-4">
+        {!noteDismissed && (
+          <div role="note" data-testid="children-click-note" className="flex items-center gap-2 flex-wrap rounded border border-info/40 px-3 py-2 text-sm text-fg-secondary">
+            <span className="flex-1 min-w-0">New: clicking a child shows its board here. To go to it, use Open board.</span>
+            <button type="button" onClick={dismissNote} className={`${tgt} px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}>Got it</button>
+          </div>
+        )}
         <div className={`flex gap-3 ${wide ? "items-center justify-between" : "flex-col"}`}>
           <div className="flex flex-col gap-1 min-w-0 flex-1">
             <div className="flex items-baseline gap-3 flex-wrap">
@@ -580,6 +658,15 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                 <span className="text-sm text-fg-secondary">{summary}</span>
                 <span className="flex-1" />
                 <button
+                  type="button"
+                  onClick={toggleAllPreviews}
+                  data-testid="expand-all-previews"
+                  className={`${tgt} inline-flex items-center gap-1.5 px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                >
+                  {expanded ? "Collapse all previews" : "Expand all previews"}
+                  <kbd aria-hidden="true" className="px-1 rounded border border-line bg-surface font-sans text-xs text-fg-secondary">E</kbd>
+                </button>
+                <button
                   ref={previewToggleRef}
                   type="button"
                   aria-expanded={expanded}
@@ -607,8 +694,11 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                     inRouter={inRouter}
                     userTimezone={userTimezone}
                     now={clock}
+                    pinnedLine={pinnedLine}
+                    getOpenHref={openBoardHref}
                     onRefresh={() => previews.refresh(childBoard.id)}
                     onClose={() => {
+                      setClicked(null);
                       const opener = previews.close(childBoard.id);
                       (opener?.isConnected ? opener : previewToggleRef.current)?.focus();
                     }}
@@ -676,17 +766,25 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                 </div>
                 {list.map((child, i) => (
                   <div key={child.id} className="flex flex-col gap-1 rounded border border-line bg-surface p-2">
-                    <a
-                      href={childUrl(child.id)}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        if (!childBoard) return;
+                        // #2737: a row click opens its board's preview in place; only Open board navigates.
+                        previews.open(childBoard.id, e.currentTarget);
+                        setClicked((c) => ({ id: child.id, tick: (c?.tick ?? 0) + 1 }));
+                      }}
+                      aria-expanded={previewOpen}
+                      aria-controls={previewId}
                       data-child-id={child.id}
                       tabIndex={child.id === rovingId ? 0 : -1}
                       onFocus={() => setActiveId(child.id)}
                       onKeyDown={(e) => onCardStopKeyDown(e, child)}
                       aria-label={`${child.title}, ${col.name}${child.assignee ? `, ${child.assignee.display_name || child.assignee.username}` : ""}${child.blocked ? ", blocked" : ""}, ${i + 1} of ${list.length}`}
-                      className={`${tgt} ${wide ? "" : "flex items-center"} text-sm text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}
+                      className={`${tgt} ${wide ? "" : "flex items-center"} text-left text-sm text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded ${clickedChild?.id === child.id ? "ring-2 ring-primary-emphasis" : ""}`}
                     >
                       {child.title}
-                    </a>
+                    </button>
                     <ChildCardFace child={child} userTimezone={userTimezone} userDateFormat={userDateFormat} />
                     <div className="flex items-center gap-2 text-xs">
                       {child.assignee && <Avatar user={child.assignee} size="sm" />}
@@ -747,7 +845,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   })();
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-4 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
+    <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
       {body}
       {error && data && (
         <div role="alert" className="flex items-center gap-2 text-xs text-danger">

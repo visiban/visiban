@@ -1,3 +1,4 @@
+import { parseScrollParam } from "../../utils/parentReturnScroll";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
@@ -1572,7 +1573,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // card, so its header offers "‹ <parent>"; `focus_child` is the child that link returns focus to.
       const fromParent = Number(searchParams.get("from_parent")) || null;
       const focusChild = Number(searchParams.get("focus_child")) || null;
-      setChildrenNav(fromParent || focusChild ? { cardId, fromParent, focusChild } : null);
+      // `from_scroll` (#2740) is the parent board's scroll position, handed back through "‹ parent" as `restore_scroll`.
+      const rawScroll = searchParams.get("from_scroll");
+      const fromScroll = parseScrollParam(rawScroll) ? rawScroll : null;
+      setChildrenNav(fromParent || focusChild ? { cardId, fromParent, focusChild, fromScroll } : null);
       setSelectedCard(card);
       setHighlightedCardId(cardId);
       if (highlightedCardTimerRef.current !== null) {
@@ -1582,9 +1586,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setHighlightedCardId(null);
         highlightedCardTimerRef.current = null;
       }, 1500);
-      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
+      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
     } else {
-      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
+      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
       // Check whether the card is archived so we can show a contextual message.
       getCardStatus(board.id, cardId)
         .then((status) => {
@@ -1894,6 +1898,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
 
+  // Back on the parent board from "‹ parent" (#2740): put the scroll back where Open board left it, then strip
+  // the param so a reload or a shared link never re-applies it (the same rule as `from_parent`).
+  useEffect(() => {
+    const raw = searchParams.get("restore_scroll");
+    if (!raw || !isRouteBoard) return;
+    const pos = parseScrollParam(raw);
+    if (pos && !scrollEl) return;
+    if (pos && scrollEl) {
+      const target = scrollEl;
+      requestAnimationFrame(() => target.scrollTo?.({ left: pos.left, top: pos.top }));
+    }
+    setSearchParams((prev) => { prev.delete("restore_scroll"); return prev; }, { replace: true });
+  }, [isRouteBoard, scrollEl, searchParams, setSearchParams]);
+
   // "Card archived" is a `success` toast in the shared region (#2060,
   // frontend/CLAUDE.md § Toasts), keyed so a second archive replaces it. It
   // keeps its shipped 5 s rather than the 4 s success default, since it
@@ -1968,7 +1986,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [cardMenu, setCardMenu] = useState<{ cardIds: number[]; originId: number; anchor: CardMenuAnchor } | null>(null);
   // Bumped by a ?card=&tab= deep link so an already-open card switches tab (#967).
   const [tabRequest, setTabRequest] = useState<{ tab: CardDetailTab; n: number } | undefined>(undefined);
-  const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null } | null>(null);
+  const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   // Outcome of a menu/palette action (#2059, #2107). A failure is a `danger`
@@ -2302,6 +2320,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // row or button inside it must not fire the board's single-key shortcuts
       // (h, a, e, y, f, /, .) behind it (#2301). Scoped to those popovers, not
       // every role="dialog", so the card detail's behavior is unchanged.
+      // The card sheet's Children tab (#2738) owns its keys too (E expands the previews, O opens
+      // a board): none of the board's single-key shortcuts may act on the board behind the sheet.
+      // The Children tab's scope skips the single-key shortcuts only: the three modifier chords below stay global.
+      const inChildrenScope = !!(e.target as HTMLElement).closest?.('[data-shortcut-scope="children-previews"]');
       if ((e.target as HTMLElement).closest?.('[data-shortcut-scope="popover"]')) return;
       // ⌘⇧E / Ctrl+Shift+E — open export modal (only when export is permitted)
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "e" || e.key === "E")) {
@@ -2326,6 +2348,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setCardLayout(cardLayoutRef.current === "compact" ? "expanded" : "compact");
         return;
       }
+      if (inChildrenScope) return;
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.
         // Reuses setView's replace-history behavior so tab switching doesn't
@@ -3638,6 +3661,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
+            backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
         )}
@@ -4677,6 +4701,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
+            backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
         </SectionErrorBoundary>

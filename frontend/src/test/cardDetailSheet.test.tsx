@@ -1067,6 +1067,11 @@ describe('Back to parent from the Children tab (#2209)', () => {
     const back = screen.getByRole('link', { name: 'Back to Initech: security review' })
     expect(back).toHaveAttribute('href', `/boards/3?card=900&tab=children&focus_child=${card.id}`)
   })
+  it('hands the parent board scroll back as restore_scroll (#2740)', () => {
+    const card = makeCard({ parent })
+    render(<CardDetail {...defaultProps()} card={card} backToParentId={900} backScroll="120x340" />)
+    expect(screen.getByRole('link', { name: 'Back to Initech: security review' })).toHaveAttribute('href', `/boards/3?card=900&tab=children&focus_child=${card.id}&restore_scroll=120x340`)
+  })
   it('shows nothing for another parent id, a hidden parent, or no request', () => {
     const { unmount } = render(<CardDetail {...defaultProps()} card={makeCard({ parent })} backToParentId={901} />)
     expect(screen.queryByTestId('back-to-parent')).not.toBeInTheDocument()

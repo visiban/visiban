@@ -951,6 +951,9 @@ Read the notes for every version between your current release and the target bef
 !!! note "The sidebar is replaced by a navigation drawer in 1.3"
     1.3 removes the persistent left sidebar and its collapsed icon rail (#2473). Every signed-in page has one header whose menu button (or the `[` key) opens a navigation drawer. The browser keys `user:prefs:sidebar-collapsed` and `user:prefs:sidebar-groups-expanded` are no longer read or written; values already saved stay in the browser and are ignored. Custom browser tests that look for the sidebar, the "Open navigation menu" button or the `mobile-nav-bar` test id must change: the menu button is now labeled "Open navigation" and the drawer is the dialog "Main navigation".
 
+!!! note "Children tab: clicking a child row now opens its preview"
+    In 1.3, clicking a child row in a card's Children tab (or pressing Enter on it) opens that child board's preview in place instead of navigating to the child card (#2737). **Open board** (or `O`) in the preview is now the only way to go to the child board. Because a row is a button rather than a link, middle-click, Ctrl/Cmd-click and "open in new tab" on a row no longer work; custom browser tests that click a row and expect the URL to change must click Open board. A one-time note under the tab header explains this; it is remembered per browser.
+
 !!! note "1.2 pre-release changes: change feed `next_cursor` and custom-field reorder"
     These affect only installs or clients that ran a 1.2 alpha, beta or release candidate; neither surface existed in 1.1.
 
