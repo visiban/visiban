@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterPanel from '../components/Board/FilterPanel'
 import { EMPTY_FILTER } from '../components/Board/FilterBar'
@@ -122,5 +122,41 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(screen.queryByTestId('filter-sheet-handle')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument()
     expect(within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Filter bar' })).toBeInTheDocument()
+  })
+
+  describe('visual viewport (soft keyboard)', () => {
+    let vv: EventTarget & { height: number; width: number; offsetTop: number; offsetLeft: number }
+    beforeEach(() => {
+      vv = Object.assign(new EventTarget(), { height: window.innerHeight, width: window.innerWidth, offsetTop: 0, offsetLeft: 0 })
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+    })
+    afterEach(() => { Object.defineProperty(window, 'visualViewport', { configurable: true, value: undefined }) })
+
+    it('the sheet bottom and height follow the visual viewport when the keyboard opens', async () => {
+      const { trigger } = setup()
+      await userEvent.click(trigger)
+      await userEvent.click(handle()) // full height
+      expect(sheet().style.bottom).toBe('0px')
+      act(() => { vv.height = window.innerHeight - 300; vv.dispatchEvent(new Event('resize')) })
+      expect(sheet().style.bottom).toBe('300px')
+      expect(sheet().style.height).toBe(`${window.innerHeight - 300}px`)
+      act(() => { vv.offsetTop = 40; vv.height = window.innerHeight - 340; vv.dispatchEvent(new Event('scroll')) })
+      expect(sheet().style.bottom).toBe('300px')
+    })
+
+    it('a window scroll (the browser panning to a focused input) does not close the sheet on a phone', async () => {
+      const { trigger } = setup()
+      await userEvent.click(trigger)
+      fireEvent.scroll(document.body)
+      expect(sheet()).toBeInTheDocument()
+    })
+
+    it('a window scroll still closes the anchored panel on a larger screen', async () => {
+      phone.value = false
+      const { trigger } = setup()
+      await userEvent.click(trigger)
+      fireEvent.scroll(document.body)
+      expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
+    })
   })
 })

@@ -46,6 +46,8 @@ describe('Filter panel Lanes row Edit rules (#2748)', () => {
     expect(lanePopover()).toBeInTheDocument()
     expect(btn).toHaveAttribute('aria-expanded', 'true')
     expect(btn).toHaveAttribute('aria-controls', lanePopover()!.id)
+    // The popover is a non-modal dialog outside the panel, so the panel must not be modal while it is open.
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('aria-modal', 'false')
     // It does not hand off to the bar's popover, and the panel stays open.
     expect(onOpenLaneFilters).not.toHaveBeenCalled()
     expect(screen.getByTestId('filter-panel')).toBeInTheDocument()
@@ -61,6 +63,7 @@ describe('Filter panel Lanes row Edit rules (#2748)', () => {
     expect(lanePopover()).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(lanePopover()).not.toBeInTheDocument()
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByTestId('filter-panel')).toBeInTheDocument()
     expect(editRules()).toHaveFocus()
     await userEvent.keyboard('{Escape}')

@@ -4,7 +4,7 @@ import { DueDateEditor } from "./DueDateEditor";
 import { createPortal } from "react-dom";
 import type { BoardFull, BoardUser, CustomFieldDefinition, SavedFilter } from "../../types";
 import { userDisplayName } from "../../types";
-import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
+import { POPOVER_VIEWPORT_MARGIN, getVisibleViewport, subscribeVisualViewport, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { isCardBlocked } from "../../utils/blockedState";
 import { parentFilterAvailable, parentFilterLabel, parentFilterOptions, parentLaneFilterLabel, parentLaneFilterOptions, type ParentFilter } from "../../utils/parentFilter";
 import { plannedFilterAvailable, plannedFilterLabel, type PlannedFilter } from "../../utils/plannedFilter";
@@ -300,6 +300,9 @@ export default function FilterPanel({
       close();
     };
     const onScroll = (e: Event) => {
+      // On a phone the browser pans the page to keep a focused input above the keyboard; that is not an outside
+      // scroll, and the modal sheet has a scrim for dismissal (#2697).
+      if (isPhone) return;
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       if (e.target instanceof Element && e.target.closest("[data-lane-filter-popover]")) return;
       close();
@@ -322,7 +325,15 @@ export default function FilterPanel({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open]);
+  }, [open, isPhone]);
+
+  // #2697 — the sheet is anchored to the visible viewport, which the on-screen keyboard shrinks while the layout
+  // viewport stays put; re-render on every visual viewport resize/scroll so its bottom and height follow.
+  const [, setViewportTick] = useState(0);
+  useEffect(() => {
+    if (!open || !isPhone) return;
+    return subscribeVisualViewport(() => setViewportTick((n) => n + 1));
+  }, [open, isPhone]);
 
   // The panel is portaled to <body>: move focus to Find a field on open so Tab from the button does not skip it.
   useEffect(() => {
@@ -1116,8 +1127,11 @@ export default function FilterPanel({
     }
   };
   const visibleHeight = visibleMaxHeight(0);
+  const vv = getVisibleViewport();
+  // Gap between the layout viewport's bottom and the visible region's bottom: the keyboard's height.
+  const sheetBottom = typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - (vv.top + vv.height));
   const panelStyle: React.CSSProperties = isPhone
-    ? { position: "fixed", left: 0, right: 0, bottom: 0, height: sheetIsFull ? visibleHeight : `calc(${visibleHeight} * ${SHEET_OPEN_FRACTION})` }
+    ? { position: "fixed", left: 0, right: 0, bottom: sheetBottom, height: sheetIsFull ? visibleHeight : `calc(${visibleHeight} * ${SHEET_OPEN_FRACTION})` }
     : { position: "fixed", top: anchor?.top, right: anchor?.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: panelMaxHeight(visibleMaxHeight((anchor?.top ?? 0) + POPOVER_VIEWPORT_MARGIN)) };
 
   const panel = open && anchor ? (
@@ -1125,7 +1139,8 @@ export default function FilterPanel({
       ref={panelRef}
       id={`${id}-panel`}
       role="dialog"
-      aria-modal="true"
+      // The Edit rules popover is a non-modal dialog portaled outside the panel; a modal panel would make it inert (#2748).
+      aria-modal={laneEditor === null}
       aria-label="Filters"
       data-testid="filter-panel"
       data-shortcut-scope="popover"
