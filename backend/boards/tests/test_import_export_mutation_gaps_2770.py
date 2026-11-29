@@ -39,7 +39,13 @@ from boards.models import (
 from boards.tests.test_export_relations_history_2413 import _Fixture, _at, _relation_set
 from boards.views import import_export as ie
 
-ALL_ON = {"cards": True, "labels": True, "comments": True, "checklist": True, "history": True}
+ALL_ON = {
+    "cards": True,
+    "labels": True,
+    "comments": True,
+    "checklist": True,
+    "history": True,
+}
 HISTORY_OFF = dict(ALL_ON, history=False)
 CARDS_OFF = dict(ALL_ON, cards=False)
 
@@ -54,7 +60,9 @@ def base_rows():
 
 
 def validate(data):
-    return ie._validate_json_import_values({"columns": [], "swimlanes": [], "cards": [], **data})
+    return ie._validate_json_import_values(
+        {"columns": [], "swimlanes": [], "cards": [], **data}
+    )
 
 
 class ConstantTests(SimpleTestCase):
@@ -79,10 +87,12 @@ class SkipCountTests(SimpleTestCase):
     GATES = [{"kind": "pass"}, {"kind": "reopen"}, {"kind": "bogus"}, {"kind": 5}]
 
     def test_live_card_blocks_and_gates_are_counted_by_what_the_importer_writes(self):
-        data = {"cards": [
-            {"blocks": self.BLOCKS, "gate_transitions": self.GATES},
-            {"blocks": self.BLOCKS[:1], "gate_transitions": self.GATES[:1]},
-        ]}
+        data = {
+            "cards": [
+                {"blocks": self.BLOCKS, "gate_transitions": self.GATES},
+                {"blocks": self.BLOCKS[:1], "gate_transitions": self.GATES[:1]},
+            ]
+        }
         skipped = ie._json_skip_counts(data, HISTORY_OFF)
         # Two closed blocks on the first card plus one on the second.
         self.assertEqual(skipped["blocks"], 3)
@@ -112,7 +122,11 @@ class SkipCountTests(SimpleTestCase):
         self.assertEqual(skipped["gate_transitions"], 1 + 2 + 2)
 
     def test_deleted_history_alone_with_history_on_counts_nothing(self):
-        data = {"deleted_card_history": [{"blocks": self.BLOCKS, "gate_transitions": self.GATES}]}
+        data = {
+            "deleted_card_history": [
+                {"blocks": self.BLOCKS, "gate_transitions": self.GATES}
+            ]
+        }
         skipped = ie._json_skip_counts(data, ALL_ON)
         self.assertEqual((skipped["blocks"], skipped["gate_transitions"]), (0, 0))
 
@@ -147,7 +161,11 @@ class RelationPairTests(SimpleTestCase):
 
     def test_symmetric_pair_is_put_lower_index_first_and_deduplicated(self):
         pairs = ie._relation_pairs(
-            [{"from": 1, "to": 0, "kind": "relates_to"}, {"from": 0, "to": 1, "kind": "relates_to"}], 2,
+            [
+                {"from": 1, "to": 0, "kind": "relates_to"},
+                {"from": 0, "to": 1, "kind": "relates_to"},
+            ],
+            2,
         )
         self.assertEqual(pairs, [(0, "relates_to", 1)])
 
@@ -164,10 +182,13 @@ class RowBoundTests(SimpleTestCase):
         self.assertIsNone(validate({"relations": [{}] * limit}))
         self.assertEqual(
             validate({"relations": [{}] * (limit + 1)}),
-            ie._limit_error(f"'relations' has {limit + 1} entries; the limit is {limit}"),
+            ie._limit_error(
+                f"'relations' has {limit + 1} entries; the limit is {limit}"
+            ),
         )
         self.assertEqual(
-            validate({"relations": {}}), "'relations' must be a list",
+            validate({"relations": {}}),
+            "'relations' must be a list",
         )
 
     def test_relations_count_toward_the_total_row_limit(self):
@@ -176,13 +197,19 @@ class RowBoundTests(SimpleTestCase):
             self.assertIsNone(validate({"relations": [{}] * 5}))
             self.assertEqual(
                 validate({"relations": [{}] * 6}),
-                ie._limit_error(f"Import would write more than {base + 5} rows in total."),
+                ie._limit_error(
+                    f"Import would write more than {base + 5} rows in total."
+                ),
             )
             # Rows from a deleted card's history and the relations add up.
             gates = [{"kind": "pass"}] * 3
             entry = {"card_uid": "0123456789abcdef", "gate_transitions": gates}
-            self.assertIsNone(validate({"deleted_card_history": [entry], "relations": [{}] * 2}))
-            self.assertIsNotNone(validate({"deleted_card_history": [entry], "relations": [{}] * 3}))
+            self.assertIsNone(
+                validate({"deleted_card_history": [entry], "relations": [{}] * 2})
+            )
+            self.assertIsNotNone(
+                validate({"deleted_card_history": [entry], "relations": [{}] * 3})
+            )
 
 
 class DeletedHistoryValidationTests(SimpleTestCase):
@@ -200,22 +227,29 @@ class DeletedHistoryValidationTests(SimpleTestCase):
         for key in ("blocked_at", "unblocked_at"):
             msg = self.check(blocks=[dict(ok, **{key: "nope"})])
             self.assertEqual(
-                msg, f"{self.WHERE}, block at index 0: invalid timestamp for '{key}': 'nope'",
+                msg,
+                f"{self.WHERE}, block at index 0: invalid timestamp for '{key}': 'nope'",
             )
 
     def test_block_and_gate_username_keys_must_be_strings(self):
         ok = {"blocked_at": "2026-01-01T00:00:00Z", "reason": "r"}
         for key in ("blocked_by", "unblocked_by", "imported_from_username"):
             msg = self.check(blocks=[dict(ok, **{key: 5})])
-            self.assertEqual(msg, f"{self.WHERE}, block at index 0: '{key}' must be a string")
+            self.assertEqual(
+                msg, f"{self.WHERE}, block at index 0: '{key}' must be a string"
+            )
         for key in ("actor", "imported_from_username"):
             msg = self.check(gate_transitions=[{"kind": "pass", key: 5}])
-            self.assertEqual(msg, f"{self.WHERE}, gate transition at index 0: '{key}' must be a string")
+            self.assertEqual(
+                msg,
+                f"{self.WHERE}, gate transition at index 0: '{key}' must be a string",
+            )
 
     def test_gate_timestamp_is_checked(self):
         msg = self.check(gate_transitions=[{"kind": "pass", "created_at": "nope"}])
         self.assertEqual(
-            msg, f"{self.WHERE}, gate transition at index 0: invalid timestamp for 'created_at': 'nope'",
+            msg,
+            f"{self.WHERE}, gate transition at index 0: invalid timestamp for 'created_at': 'nope'",
         )
 
     def test_a_block_needs_a_reason(self):
@@ -231,20 +265,30 @@ class DeletedHistoryValidationTests(SimpleTestCase):
         with mock.patch.object(ie, "_IMPORT_MAX_ROWS", base + 3):
             self.assertIsNone(self.check(blocks=[block] * 3))
             self.assertIsNone(self.check(gate_transitions=[gate] * 3))
-            expected = ie._limit_error(f"Import would write more than {base + 3} rows in total.")
+            expected = ie._limit_error(
+                f"Import would write more than {base + 3} rows in total."
+            )
             self.assertEqual(self.check(blocks=[block] * 4), expected)
             self.assertEqual(self.check(gate_transitions=[gate] * 4), expected)
-            self.assertEqual(self.check(blocks=[block] * 2, gate_transitions=[gate] * 2), expected)
+            self.assertEqual(
+                self.check(blocks=[block] * 2, gate_transitions=[gate] * 2), expected
+            )
 
     def test_long_usernames_on_blocks_and_gates_are_refused_by_key(self):
-        limit = ie._field_max_length(ie.User, "username") if hasattr(ie, "User") else 150
+        limit = (
+            ie._field_max_length(ie.User, "username") if hasattr(ie, "User") else 150
+        )
         long = "u" * (limit + 1)
         block = {"blocked_at": "2026-01-01T00:00:00Z", "reason": "r"}
         for key in ("blocked_by", "unblocked_by"):
             msg = self.check(blocks=[dict(block, **{key: long})])
-            self.assertEqual(msg, f"{self.WHERE}: '{key}' must be at most {limit} characters")
+            self.assertEqual(
+                msg, f"{self.WHERE}: '{key}' must be at most {limit} characters"
+            )
         msg = self.check(gate_transitions=[{"kind": "pass", "actor": long}])
-        self.assertEqual(msg, f"{self.WHERE}: 'actor' must be at most {limit} characters")
+        self.assertEqual(
+            msg, f"{self.WHERE}: 'actor' must be at most {limit} characters"
+        )
         # A name at the limit is accepted.
         self.assertIsNone(self.check(blocks=[dict(block, blocked_by="u" * limit)]))
 
@@ -253,14 +297,20 @@ class CsvChunkTests(SimpleTestCase):
     def test_chunks_are_exact_and_the_counter_counts_rows(self):
         emitted = [0]
         with mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", 2):
-            chunks = list(ie._csv_export_chunks(["h1", "h2"], [["a", "1"], ["b", "2"], ["c", "3"]], emitted))
+            chunks = list(
+                ie._csv_export_chunks(
+                    ["h1", "h2"], [["a", "1"], ["b", "2"], ["c", "3"]], emitted
+                )
+            )
         self.assertEqual(chunks, ["h1,h2\r\na,1\r\nb,2\r\n", "c,3\r\n"])
         self.assertEqual(emitted, [3])
 
     def test_an_exact_multiple_of_the_chunk_size_ends_without_an_empty_chunk(self):
         emitted = [0]
         with mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", 2):
-            chunks = list(ie._csv_export_chunks(["h"], [["a"], ["b"], ["c"], ["d"]], emitted))
+            chunks = list(
+                ie._csv_export_chunks(["h"], [["a"], ["b"], ["c"], ["d"]], emitted)
+            )
         self.assertEqual(chunks, ["h\r\na\r\nb\r\n", "c\r\nd\r\n"])
         self.assertEqual(emitted, [4])
 
@@ -304,7 +354,10 @@ class StreamUnderAsgiTests(SimpleTestCase):
         with self.assertLogs(ie.logger, level="ERROR") as logs:
             seen, cancelled = async_to_sync(run)()
         self.assertEqual((seen, cancelled), ([b"ok"], True))
-        self.assertEqual(logs.records[0].getMessage(), "CSV export of board 7 failed after the response started")
+        self.assertEqual(
+            logs.records[0].getMessage(),
+            "CSV export of board 7 failed after the response started",
+        )
 
     def test_a_chunk_that_cannot_be_encoded_cancels_the_stream(self):
         async def run():
@@ -329,8 +382,12 @@ class IterExportRowsTests(TestCase):
         self.lane = Swimlane.objects.create(board=self.board, name="L", position=0)
         self.cards = [
             Card.objects.create(
-                board=self.board, column=self.col, swimlane=self.lane, title=f"c{i}",
-                created_by=self.user, position=i,
+                board=self.board,
+                column=self.col,
+                swimlane=self.lane,
+                title=f"c{i}",
+                created_by=self.user,
+                position=i,
             )
             for i in range(5)
         ]
@@ -350,7 +407,9 @@ class IterExportRowsTests(TestCase):
             with self.subTest(size=size):
                 self.assertEqual(self.rows(size), ["c0", "c1", "c2", "c3", "c4"])
 
-    def test_a_card_deleted_after_the_id_list_is_read_is_skipped_not_yielded_as_none(self):
+    def test_a_card_deleted_after_the_id_list_is_read_is_skipped_not_yielded_as_none(
+        self,
+    ):
         # Size 2: c0, c1 are the held first page; deleting c4 after the first
         # item is out removes a card the id list already names.
         titles = self.rows(2, mid=lambda: self.cards[4].delete())
@@ -359,8 +418,12 @@ class IterExportRowsTests(TestCase):
     def test_a_card_created_meanwhile_is_included(self):
         def add():
             Card.objects.create(
-                board=self.board, column=self.col, swimlane=self.lane, title="late",
-                created_by=self.user, position=9,
+                board=self.board,
+                column=self.col,
+                swimlane=self.lane,
+                title="late",
+                created_by=self.user,
+                position=9,
             )
 
         # The id list is read when the first item is pulled, before ``add``.
@@ -370,13 +433,18 @@ class IterExportRowsTests(TestCase):
         queryset = Card.objects.filter(board=self.board)
 
         def queries(size):
-            with mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", size), CaptureQueriesContext(connection) as ctx:
+            with (
+                mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", size),
+                CaptureQueriesContext(connection) as ctx,
+            ):
                 list(ie._iter_export_rows(queryset, ("position", "id")))
             return len(ctx.captured_queries)
 
         self.assertEqual(queries(6), 1)  # fewer than a page: one query
         self.assertEqual(queries(5), 2)  # exactly a page: first page plus the id list
-        self.assertEqual(queries(2), 4)  # first page, ids, then one fetch per later window
+        self.assertEqual(
+            queries(2), 4
+        )  # first page, ids, then one fetch per later window
 
     def test_ids_are_read_as_a_flat_list_of_primary_keys(self):
         queryset = Card.objects.filter(board=self.board)
@@ -391,7 +459,9 @@ class IterExportRowsTests(TestCase):
 class AssignCellPositionTests(SimpleTestCase):
     def test_cards_sort_by_arrival_position_then_file_order(self):
         col, lane = SimpleNamespace(pk=1), SimpleNamespace(pk=1)
-        cards = [SimpleNamespace(column=col, swimlane=lane, position=p) for p in (5, 9, 5, 0)]
+        cards = [
+            SimpleNamespace(column=col, swimlane=lane, position=p) for p in (5, 9, 5, 0)
+        ]
         ie._assign_cell_positions(cards)
         # (5, idx0) (9, idx1) (5, idx2) (0, idx3) -> order idx3, idx0, idx2, idx1
         self.assertEqual([c.position for c in cards], [1, 3, 2, 0])
@@ -403,9 +473,13 @@ class ParentSettingsTests(SimpleTestCase):
             ie._validate_import_parent_settings({"allow_assignee_override": "yes"}),
             (None, "'allow_assignee_override' must be true or false."),
         )
-        out, err = ie._validate_import_parent_settings({"allow_assignee_override": True})
+        out, err = ie._validate_import_parent_settings(
+            {"allow_assignee_override": True}
+        )
         self.assertEqual((out["allow_assignee_override"], err), (True, None))
-        out, err = ie._validate_import_parent_settings({"allow_assignee_override": False})
+        out, err = ie._validate_import_parent_settings(
+            {"allow_assignee_override": False}
+        )
         self.assertEqual((out["allow_assignee_override"], err), (False, None))
         out, _ = ie._validate_import_parent_settings({})
         self.assertNotIn("allow_assignee_override", out)
@@ -418,36 +492,65 @@ class _RoundTrip(_Fixture):
         super().setUp()
         self.refs = self.build_rich_board()
         self.amount = CustomFieldDefinition.objects.create(
-            board=self.board, name="Amount", field_type="number", position=0,
+            board=self.board,
+            name="Amount",
+            field_type="number",
+            position=0,
         )
         self.champion = CustomFieldDefinition.objects.create(
-            board=self.board, name="Champion", field_type="text", position=1,
+            board=self.board,
+            name="Champion",
+            field_type="text",
+            position=1,
         )
         self.security = CustomFieldDefinition.objects.create(
-            board=self.board, name="Security", field_type="dropdown",
-            choices_json=["Pending", "Approved"], is_dimension=True,
-            choice_resolutions={"Approved": "satisfied"}, position=2,
+            board=self.board,
+            name="Security",
+            field_type="dropdown",
+            choices_json=["Pending", "Approved"],
+            is_dimension=True,
+            choice_resolutions={"Approved": "satisfied"},
+            position=2,
         )
         self.fset = CustomFieldSet.objects.create(
-            board=self.board, name="MEDDIC", description="Qualification", position=0,
-            default_size=CustomFieldSet.Size.values[-1], scope=CustomFieldSet.Scope.SWIMLANES,
+            board=self.board,
+            name="MEDDIC",
+            description="Qualification",
+            position=0,
+            default_size=CustomFieldSet.Size.values[-1],
+            scope=CustomFieldSet.Scope.SWIMLANES,
         )
         self.fset.swimlanes.set([self.lane_b])
-        CustomFieldDefinition.objects.filter(pk=self.champion.pk).update(field_set=self.fset)
-        ColumnEntryRequirement.objects.create(
-            column=self.doing, field_definition=self.amount, operator="gt", operand="5", position=0,
+        CustomFieldDefinition.objects.filter(pk=self.champion.pk).update(
+            field_set=self.fset
         )
         ColumnEntryRequirement.objects.create(
-            column=self.doing, field_set=self.fset, operator="set_complete", position=1,
+            column=self.doing,
+            field_definition=self.amount,
+            operator="gt",
+            operand="5",
+            position=0,
+        )
+        ColumnEntryRequirement.objects.create(
+            column=self.doing,
+            field_set=self.fset,
+            operator="set_complete",
+            position=1,
         )
         Column.objects.filter(pk=self.doing.pk).update(entry_enforcement="block")
         alpha = self.refs["a"]
         CustomFieldValue.objects.create(
-            card=alpha, field_definition=self.amount, value="10", value_changed_at=_at(40),
+            card=alpha,
+            field_definition=self.amount,
+            value="10",
+            value_changed_at=_at(40),
         )
         CardDimensionPlan.objects.create(
-            card=alpha, field_definition=self.security, owner=self.owner,
-            next_action="Book the review", target_date=datetime.date(2026, 12, 1),
+            card=alpha,
+            field_definition=self.security,
+            owner=self.owner,
+            next_action="Book the review",
+            target_date=datetime.date(2026, 12, 1),
             updated_by=self.owner,
         )
 
@@ -466,23 +569,43 @@ class ExportShapeTests(_RoundTrip):
         self.assertEqual(
             doing["entry_requirements"],
             [
-                {"field": "Amount", "field_set": None, "operator": "gt", "operand": "5"},
-                {"field": None, "field_set": "MEDDIC", "operator": "set_complete", "operand": None},
+                {
+                    "field": "Amount",
+                    "field_set": None,
+                    "operator": "gt",
+                    "operand": "5",
+                },
+                {
+                    "field": None,
+                    "field_set": "MEDDIC",
+                    "operator": "set_complete",
+                    "operand": None,
+                },
             ],
         )
         self.assertEqual(
             data["field_sets"],
-            [{
-                "name": "MEDDIC", "description": "Qualification", "position": 0,
-                "default_size": CustomFieldSet.Size.values[-1], "scope": "swimlanes",
-                "fields": ["Champion"], "swimlanes": ["B"],
-            }],
+            [
+                {
+                    "name": "MEDDIC",
+                    "description": "Qualification",
+                    "position": 0,
+                    "default_size": CustomFieldSet.Size.values[-1],
+                    "scope": "swimlanes",
+                    "fields": ["Champion"],
+                    "swimlanes": ["B"],
+                }
+            ],
         )
 
     def test_field_set_members_are_ordered_by_position_then_id(self):
         CustomFieldDefinition.objects.filter(pk=self.champion.pk).update(position=10)
         CustomFieldDefinition.objects.create(
-            board=self.board, name="AAA", field_type="text", position=5, field_set=self.fset,
+            board=self.board,
+            name="AAA",
+            field_type="text",
+            position=5,
+            field_set=self.fset,
         )
         [fs] = self.export_json()["field_sets"]
         self.assertEqual(fs["fields"], ["AAA", "Champion"])
@@ -490,11 +613,19 @@ class ExportShapeTests(_RoundTrip):
     def test_relations_point_at_the_exported_card_indexes(self):
         data = self.export_json()
         titles = [c["title"] for c in data["cards"]]
-        pairs = {(titles[r["from"]], r["kind"], titles[r["to"]]) for r in data["relations"]}
-        self.assertEqual(pairs, {("Alpha", "blocks", "Beta"), ("Gamma", "relates_to", "Delta")} | pairs)
+        pairs = {
+            (titles[r["from"]], r["kind"], titles[r["to"]]) for r in data["relations"]
+        }
+        self.assertEqual(
+            pairs,
+            {("Alpha", "blocks", "Beta"), ("Gamma", "relates_to", "Delta")} | pairs,
+        )
         self.assertIn(("Alpha", "blocks", "Beta"), pairs)
         self.assertEqual(len(data["relations"]), 2)
-        self.assertEqual(titles.index("Alpha"), next(r["from"] for r in data["relations"] if r["kind"] == "blocks"))
+        self.assertEqual(
+            titles.index("Alpha"),
+            next(r["from"] for r in data["relations"] if r["kind"] == "blocks"),
+        )
 
     def test_deleted_card_history_carries_blocks_gates_and_the_movement_index(self):
         [entry] = self.export_json()["deleted_card_history"]
@@ -503,29 +634,51 @@ class ExportShapeTests(_RoundTrip):
         self.assertEqual(len(entry["blocks"]), 1)
         self.assertEqual([g["movement_index"] for g in entry["gate_transitions"]], [0])
 
-    def test_gate_of_another_deleted_card_does_not_point_into_this_entrys_movements(self):
+    def test_gate_of_another_deleted_card_does_not_point_into_this_entrys_movements(
+        self,
+    ):
         self._deleted_card("Other", minutes=300)
         entries = self.export_json()["deleted_card_history"]
         self.assertEqual(len(entries), 2)
         for entry in entries:
-            self.assertEqual([g["movement_index"] for g in entry["gate_transitions"]], [0])
+            self.assertEqual(
+                [g["movement_index"] for g in entry["gate_transitions"]], [0]
+            )
             self.assertEqual(len(entry["movements"]), 1)
             self.assertEqual(len(entry["blocks"]), 1)
 
     def test_a_gate_whose_movement_belongs_to_another_card_has_no_index(self):
         self._deleted_card("Other", minutes=300)
-        rows = list(CardGateTransition.objects.filter(board=self.board, card__isnull=True).order_by("pk"))
+        rows = list(
+            CardGateTransition.objects.filter(
+                board=self.board, card__isnull=True
+            ).order_by("pk")
+        )
         first, second = rows[0], rows[1]
         self.assertNotEqual(first.card_uid, second.card_uid)
-        CardGateTransition.objects.filter(pk=second.pk).update(movement_id=first.movement_id)
+        CardGateTransition.objects.filter(pk=second.pk).update(
+            movement_id=first.movement_id
+        )
         entries = {e["card_uid"]: e for e in self.export_json()["deleted_card_history"]}
-        self.assertEqual([g["movement_index"] for g in entries[first.card_uid]["gate_transitions"]], [0])
-        self.assertEqual([g["movement_index"] for g in entries[second.card_uid]["gate_transitions"]], [None])
+        self.assertEqual(
+            [g["movement_index"] for g in entries[first.card_uid]["gate_transitions"]],
+            [0],
+        )
+        self.assertEqual(
+            [g["movement_index"] for g in entries[second.card_uid]["gate_transitions"]],
+            [None],
+        )
 
     def test_deleted_blocks_and_gates_of_live_cards_are_not_in_the_history(self):
         # The live cards own blocks and gates too; only card-less rows belong.
-        self.assertTrue(CardBlock.objects.filter(board=self.board, card__isnull=False).exists())
-        self.assertTrue(CardGateTransition.objects.filter(board=self.board, card__isnull=False).exists())
+        self.assertTrue(
+            CardBlock.objects.filter(board=self.board, card__isnull=False).exists()
+        )
+        self.assertTrue(
+            CardGateTransition.objects.filter(
+                board=self.board, card__isnull=False
+            ).exists()
+        )
         [entry] = self.export_json()["deleted_card_history"]
         self.assertEqual(entry["card_uid"], self.refs["deleted_uid"])
         self.assertEqual(len(entry["blocks"]), 1)
@@ -539,7 +692,9 @@ class ExportShapeTests(_RoundTrip):
     def test_a_tie_on_the_first_timestamp_keeps_a_single_first_value(self):
         # Two rows of one card at the same instant must leave ``first`` unchanged.
         uid = self.refs["deleted_uid"]
-        CardBlock.objects.filter(board=self.board, card_uid=uid).update(blocked_at=_at(100))
+        CardBlock.objects.filter(board=self.board, card_uid=uid).update(
+            blocked_at=_at(100)
+        )
         [entry] = self.export_json()["deleted_card_history"]
         self.assertEqual(entry["card_uid"], uid)
 
@@ -547,7 +702,9 @@ class ExportShapeTests(_RoundTrip):
 class CsvExportAuditTests(_RoundTrip):
     def test_the_audit_row_ends_with_the_rows_actually_sent(self):
         BoardExportLog.objects.all().delete()
-        response = self.client.get(f"/api/v1/boards/{self.board.pk}/export/", {"format": "csv"})
+        response = self.client.get(
+            f"/api/v1/boards/{self.board.pk}/export/", {"format": "csv"}
+        )
         body = b"".join(response.streaming_content).decode("utf-8")
         rows = [r for r in __import__("csv").reader(io.StringIO(body, newline=""))]
         [log] = BoardExportLog.objects.filter(board=self.board)
@@ -556,10 +713,14 @@ class CsvExportAuditTests(_RoundTrip):
     def test_an_interrupted_count_is_corrected_to_the_rows_sent(self):
         BoardExportLog.objects.all().delete()
         real = Card.objects.filter
-        archived_before = Card.objects.filter(board=self.board, archived_at__isnull=False).count()
+        archived_before = Card.objects.filter(
+            board=self.board, archived_at__isnull=False
+        ).count()
         self.assertGreaterEqual(archived_before, 0)
         with mock.patch.object(ie, "_EXPORT_CHUNK_SIZE", 1):
-            response = self.client.get(f"/api/v1/boards/{self.board.pk}/export/", {"format": "csv"})
+            response = self.client.get(
+                f"/api/v1/boards/{self.board.pk}/export/", {"format": "csv"}
+            )
             body = b"".join(response.streaming_content).decode("utf-8")
         del real
         [log] = BoardExportLog.objects.filter(board=self.board)
@@ -570,8 +731,12 @@ class CsvExportAuditTests(_RoundTrip):
         BoardExportLog.objects.all().delete()
         Card.objects.filter(board=self.board).update(archived_at=None)
         # The initial count is the board's card count; make the stream send fewer.
-        with mock.patch.object(ie, "_iter_export_cards", side_effect=lambda cards: iter([])):
-            response = self.client.get(f"/api/v1/boards/{self.board.pk}/export/", {"format": "csv"})
+        with mock.patch.object(
+            ie, "_iter_export_cards", side_effect=lambda cards: iter([])
+        ):
+            response = self.client.get(
+                f"/api/v1/boards/{self.board.pk}/export/", {"format": "csv"}
+            )
             b"".join(response.streaming_content)
         [log] = BoardExportLog.objects.filter(board=self.board)
         self.assertEqual(log.row_count, 0)
@@ -597,16 +762,25 @@ class ImportRoundTripTests(_RoundTrip):
         self.assertEqual(fs.scope, "all")
         self.assertEqual(list(fs.swimlanes.all()), [])
 
-    def test_two_field_sets_keep_their_own_members_and_requirements_resolve_by_name(self):
+    def test_two_field_sets_keep_their_own_members_and_requirements_resolve_by_name(
+        self,
+    ):
         other = CustomFieldDefinition.objects.create(
-            board=self.board, name="Other", field_type="text", position=3,
+            board=self.board,
+            name="Other",
+            field_type="text",
+            position=3,
         )
-        second = CustomFieldSet.objects.create(board=self.board, name="Second", position=1)
+        second = CustomFieldSet.objects.create(
+            board=self.board, name="Second", position=1
+        )
         CustomFieldDefinition.objects.filter(pk=other.pk).update(field_set=second)
         _, board = self.imported()
         sets = {fs.name: fs for fs in board.custom_field_sets.all()}
-        self.assertEqual({n: [d.name for d in fs.fields.all()] for n, fs in sets.items()},
-                         {"MEDDIC": ["Champion"], "Second": ["Other"]})
+        self.assertEqual(
+            {n: [d.name for d in fs.fields.all()] for n, fs in sets.items()},
+            {"MEDDIC": ["Champion"], "Second": ["Other"]},
+        )
         doing = board.columns.get(name="Doing")
         reqs = list(doing.entry_requirements.order_by("position"))
         self.assertEqual(reqs[1].field_set, sets["MEDDIC"])
@@ -617,7 +791,12 @@ class ImportRoundTripTests(_RoundTrip):
         data = self.export_json()
         doing = next(c for c in data["columns"] if c["name"] == "Doing")
         doing["entry_requirements"].append(
-            {"field": "NoSuchField", "field_set": None, "operator": "gt", "operand": "1"},
+            {
+                "field": "NoSuchField",
+                "field_set": None,
+                "operator": "gt",
+                "operand": "1",
+            },
         )
         resp, board = self.imported(data)
         warnings = resp.data["import_summary"]["warnings"]
@@ -642,11 +821,18 @@ class ImportRoundTripTests(_RoundTrip):
         data = self.export_json()
         data["field_sets"] = "nope"
         resp = self.do_import(data)
-        self.assertEqual((resp.status_code, resp.data["detail"]), (400, "'field_sets' must be a list."))
+        self.assertEqual(
+            (resp.status_code, resp.data["detail"]),
+            (400, "'field_sets' must be a list."),
+        )
 
     def test_entry_enforcement_and_requirements_are_validated(self):
         for key, value, fragment in (
-            ("entry_enforcement", "sometimes", 'must be null, "warn", "block" or "hard"'),
+            (
+                "entry_enforcement",
+                "sometimes",
+                'must be null, "warn", "block" or "hard"',
+            ),
             ("entry_requirements", "nope", "must be a list of at most"),
         ):
             data = self.export_json()
@@ -662,11 +848,22 @@ class ImportRoundTripTests(_RoundTrip):
             (r.from_card.title, r.relation_type, r.to_card.title)
             for r in CardRelation.objects.filter(from_card__board=board)
         }
-        self.assertEqual(rels, {(a, k, b) if k != "relates_to" else (min(a, b), k, max(a, b)) for a, k, b in rels} and _relation_set(board))
+        self.assertEqual(
+            rels,
+            {
+                (a, k, b) if k != "relates_to" else (min(a, b), k, max(a, b))
+                for a, k, b in rels
+            }
+            and _relation_set(board),
+        )
         self.assertEqual(_relation_set(board), _relation_set(self.board))
         self.assertEqual(len(rels), 2)
         self.assertEqual(
-            {r.created_by_id for r in CardRelation.objects.filter(from_card__board=board)} - {None},
+            {
+                r.created_by_id
+                for r in CardRelation.objects.filter(from_card__board=board)
+            }
+            - {None},
             {self.owner.pk},
         )
 
@@ -688,7 +885,9 @@ class ImportRoundTripTests(_RoundTrip):
 
     def test_custom_value_timestamps_and_dimension_plan_owner_are_restored(self):
         _, board = self.imported()
-        value = CustomFieldValue.objects.get(card__board=board, field_definition__name="Amount")
+        value = CustomFieldValue.objects.get(
+            card__board=board, field_definition__name="Amount"
+        )
         self.assertEqual((value.value, value.value_changed_at), ("10", _at(40)))
         plan = CardDimensionPlan.objects.get(card__board=board)
         self.assertEqual(plan.owner, self.owner)
@@ -701,11 +900,15 @@ class ImportRoundTripTests(_RoundTrip):
         alpha["position"] = 7
         twin = dict(alpha, title="Twin", position=2)
         data["cards"].insert(0, alpha)
-        data["cards"] = [c for i, c in enumerate(data["cards"]) if c is not alpha or i == 0]
+        data["cards"] = [
+            c for i, c in enumerate(data["cards"]) if c is not alpha or i == 0
+        ]
         data["cards"].append(twin)
         data["relations"] = []
         _, board = self.imported(data)
-        cell = Card.objects.filter(board=board, column__name="To Do", swimlane__name="A").order_by("position")
+        cell = Card.objects.filter(
+            board=board, column__name="To Do", swimlane__name="A"
+        ).order_by("position")
         self.assertEqual([c.title for c in cell], ["Twin", "Alpha"])
         self.assertEqual([c.position for c in cell], [0, 1])
 
@@ -719,7 +922,9 @@ class ImportRoundTripTests(_RoundTrip):
         data["relations"] = []
         data["deleted_card_history"] = []
         _, board = self.imported(data)
-        cell = Card.objects.filter(board=board, column__name="To Do", swimlane__name="A").order_by("position")
+        cell = Card.objects.filter(
+            board=board, column__name="To Do", swimlane__name="A"
+        ).order_by("position")
         self.assertEqual([c.title for c in cell], ["NoPos", "Pos1"])
 
     def test_deleted_card_gates_and_activities_are_restored(self):
@@ -736,18 +941,28 @@ class ImportRoundTripTests(_RoundTrip):
     def test_an_unknown_deleted_card_activity_type_is_skipped(self):
         data = self.export_json()
         entry = data["deleted_card_history"][0]
-        entry["activities"].append(dict(entry["activities"][0], event_type="not_an_event"))
+        entry["activities"].append(
+            dict(entry["activities"][0], event_type="not_an_event")
+        )
         entry["activities"].append(dict(entry["activities"][0], event_type=None))
-        entry["activities"].append({k: v for k, v in entry["activities"][0].items() if k != "event_type"})
+        entry["activities"].append(
+            {k: v for k, v in entry["activities"][0].items() if k != "event_type"}
+        )
         _, board = self.imported(data)
         from boards.models import CardActivity
 
-        self.assertEqual(CardActivity.objects.filter(board=board, card__isnull=True).count(), 1)
+        self.assertEqual(
+            CardActivity.objects.filter(board=board, card__isnull=True).count(), 1
+        )
 
     def test_an_unknown_activity_type_on_a_live_card_is_skipped(self):
         data = self.export_json()
         card = next(c for c in data["cards"] if c["title"] == "Alpha")
-        base = {"from_value": "a", "to_value": "b", "created_at": "2026-01-01T00:00:00Z"}
+        base = {
+            "from_value": "a",
+            "to_value": "b",
+            "created_at": "2026-01-01T00:00:00Z",
+        }
         card["activities"] = [
             dict(base, event_type="title_change"),
             dict(base, event_type="not_an_event"),
@@ -756,9 +971,13 @@ class ImportRoundTripTests(_RoundTrip):
         _, board = self.imported(data)
         from boards.models import CardActivity
 
-        acts = CardActivity.objects.filter(card__board=board, card__title="Alpha", event_type="title_change")
+        acts = CardActivity.objects.filter(
+            card__board=board, card__title="Alpha", event_type="title_change"
+        )
         self.assertEqual(acts.count(), 1)
-        self.assertFalse(CardActivity.objects.filter(card__board=board, event_type="").exists())
+        self.assertFalse(
+            CardActivity.objects.filter(card__board=board, event_type="").exists()
+        )
 
     def test_a_file_without_a_schema_version_is_imported(self):
         data = self.export_json()
@@ -770,13 +989,18 @@ class ImportRoundTripTests(_RoundTrip):
         data = self.export_json()
         data["schema_version"] = "2"
         resp = self.do_import(data)
-        self.assertEqual((resp.status_code, resp.data["detail"]), (400, "'schema_version' must be an integer."))
+        self.assertEqual(
+            (resp.status_code, resp.data["detail"]),
+            (400, "'schema_version' must be an integer."),
+        )
 
 
 def _relation_titles(board):
     return {
         (r.from_card.title, r.relation_type, r.to_card.title)
-        for r in CardRelation.objects.filter(from_card__board=board).select_related("from_card", "to_card")
+        for r in CardRelation.objects.filter(from_card__board=board).select_related(
+            "from_card", "to_card"
+        )
     }
 
 
@@ -806,20 +1030,29 @@ class CsvImportTests(TestCase):
         self.assertEqual(resp.status_code, 201, resp.content)
         board = Board.objects.get(pk=resp.data["id"])
         cards = list(board.cards.order_by("position"))
-        self.assertEqual([(c.title, c.position, c.priority, c.weight) for c in cards],
-                         [("One", 0, "medium", 1), ("Two", 1, "medium", 1)])
+        self.assertEqual(
+            [(c.title, c.position, c.priority, c.weight) for c in cards],
+            [("One", 0, "medium", 1), ("Two", 1, "medium", 1)],
+        )
         self.assertEqual(board.name, "Imported: cards")
 
     def test_weight_is_only_range_checked_when_cards_are_imported(self):
         text = "Title,Column,Swimlane,Weight\r\nOne,Todo,Lane,99999999999\r\n"
         resp = self.upload(text)
         self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.data["detail"], "Row 2: Weight out of range: '99999999999'")
+        self.assertEqual(
+            resp.data["detail"], "Row 2: Weight out of range: '99999999999'"
+        )
         self.assertEqual(self.upload(text, options={"cards": False}).status_code, 201)
 
     def test_an_invalid_due_date_is_refused_with_the_row_number(self):
-        resp = self.upload("Title,Column,Swimlane,Due Date\r\nOne,Todo,Lane,2020-02-30\r\n")
-        self.assertEqual((resp.status_code, resp.data["detail"]), (400, "Row 2: invalid Due Date: '2020-02-30'"))
+        resp = self.upload(
+            "Title,Column,Swimlane,Due Date\r\nOne,Todo,Lane,2020-02-30\r\n"
+        )
+        self.assertEqual(
+            (resp.status_code, resp.data["detail"]),
+            (400, "Row 2: invalid Due Date: '2020-02-30'"),
+        )
 
     def test_custom_columns_are_created_as_text_fields(self):
         text = "Title,Column,Swimlane,Custom: Notes,Swimlane Custom: Region\r\nOne,Todo,Lane,n1,EMEA\r\n"
@@ -827,11 +1060,18 @@ class CsvImportTests(TestCase):
         self.assertEqual(resp.status_code, 201, resp.content)
         board = Board.objects.get(pk=resp.data["id"])
         self.assertEqual(
-            [(d.name, d.field_type) for d in CustomFieldDefinition.objects.filter(board=board)], [("Notes", "text")],
+            [
+                (d.name, d.field_type)
+                for d in CustomFieldDefinition.objects.filter(board=board)
+            ],
+            [("Notes", "text")],
         )
         from boards.models import SwimlaneCustomFieldDefinition
 
         self.assertEqual(
-            [(d.name, d.field_type) for d in SwimlaneCustomFieldDefinition.objects.filter(board=board)],
+            [
+                (d.name, d.field_type)
+                for d in SwimlaneCustomFieldDefinition.objects.filter(board=board)
+            ],
             [("Region", "text")],
         )
