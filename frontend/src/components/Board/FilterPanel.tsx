@@ -1511,8 +1511,9 @@ export default function FilterPanel({
         </button>
         </span>
       </Tooltip>
-      {/* #2696 — the result count lives here, once, whether the bar is open or hidden. */}
-      {activeCount > 0 && resultCount && (
+      {/* #2696 — the result count lives here, once, whether the bar is open or hidden. On a phone BoardView puts it
+          on its own line under the toolbar instead (#2697). */}
+      {!isPhone && activeCount > 0 && resultCount && (
         <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0">
           {resultCount.shown} of {resultCount.total} cards
         </span>

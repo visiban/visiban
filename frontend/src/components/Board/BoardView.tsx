@@ -3448,6 +3448,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [pendingPolicyMove, board.cards, board.columns]);
 
   const activeCount = countActiveFilters(effectiveFilters);
+  // #2696 — "N of M cards" while a filter is active. Beside the Filters button on a desktop; on a phone it is its
+  // own line under the toolbar (#2697), with the filter bar open or hidden.
+  const filterResultCount = activeCount > 0 && panelFilteredCardIds !== null
+    ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length }
+    : null;
 
   const hiddenCount = panelFilteredCardIds !== null
     ? board.cards.filter((c) => !c.archived_at).length - panelFilteredCardIds.size
@@ -3739,7 +3744,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onChange={(next) => { endFilterUndoRun(); setActiveFilterId(null); setFilters(next); }}
               onChangeUndoable={changeWithUndo}
               request={panelRequest}
-              resultCount={activeCount > 0 && panelFilteredCardIds !== null ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length } : null}
+              resultCount={filterResultCount}
               activeCount={activeCount}
               icon={FilterIcon}
               savedFilters={savedFilters}
@@ -3934,6 +3939,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       </nav>
 
+      {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
+      {isPhone && !childrenMode && filterResultCount && (
+        <p data-testid="filters-result-count" className="px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
+          {filterResultCount.shown} of {filterResultCount.total} cards
+        </p>
+      )}
+
       {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
       {showFilters && !childrenMode && (
         <>
@@ -3961,7 +3973,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </div>
           )}
           {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lane filters popover is portaled (#2697) and lifts its own controls. */}
-          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+          {/* #2697 — on a phone the bar is one line: the saved-filters menu, controls and chips scroll sideways together
+              and the hide chevron stays fixed at the right edge, outside the scroller. */}
+          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+            <div data-filter-bar-scroll className="contents max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:flex-1 max-sm:min-w-0 max-sm:overflow-x-auto">
             <SavedFiltersDropdown
               boardId={board.id}
               filters={effectiveFilters}
@@ -4003,6 +4018,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onScopeChange={setScope}
               userDateFormat={userDateFormat}
             />
+            </div>
             <HideFilterBarButton onHide={() => { setShowFilters(false); focusFiltersTrigger(); }} />
           </div>
         </>

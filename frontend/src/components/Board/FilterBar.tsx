@@ -20,6 +20,7 @@ import { choiceColor, explicitChoiceColor, formatCustomFieldValue } from "../../
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isCardBlocked } from "../../utils/blockedState";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { LaneFilterControl } from "./LaneFilterPopover";
 import {
   isLaneFilterActive,
@@ -482,7 +483,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   const [fit, setFit] = useState<{ keys: string; count: number } | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const settled = fit !== null && fit.keys === chipKeys;
-  const shownCount = settled ? Math.min(fit.count, chipItems.length) : chipItems.length;
+  // #2697 — on a phone the whole bar scrolls sideways as one line, so every chip shows and none folds into "+N more".
+  const isPhone = useIsPhoneViewport();
+  const shownCount = settled && !isPhone ? Math.min(fit.count, chipItems.length) : chipItems.length;
   const hiddenChipCount = chipItems.length - shownCount;
   // The first Active row the bar does not show; falls back to the first hidden chip's row when every row has a chip shown.
   const shownRows = new Set(chipItems.slice(0, shownCount).map((c) => c.rowId));
@@ -509,9 +512,10 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   }, [hasChipItems]);
 
   return (
-    <div className="flex flex-col w-full">
+    // #2697 — on a phone the two rows become one line (controls, then chips) inside the bar's sideways scroller.
+    <div className="flex flex-col w-full max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:w-max">
       {/* Row 1: filter controls */}
-      <div className="flex items-center gap-2 flex-wrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
+      <div className="flex items-center gap-2 flex-wrap max-sm:flex-nowrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
         <span className="w-px h-4 bg-surface-active shrink-0" />
 
         {currentUser && (
@@ -749,9 +753,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
       {/* Row 2: active filter chips (only when at least one chip exists). The
           status beside them is always mounted so its text is announced (#2205). */}
-      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5" : ""}`} data-testid="filter-chip-row">
+      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5 max-sm:mt-0" : ""}`} data-testid="filter-chip-row">
         {chipItems.length > 0 && (
-          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0">
+          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0 max-sm:overflow-visible max-sm:flex-none">
             {chipItems.slice(0, shownCount).map((item) => (
               <span key={item.key} data-chip-item className="inline-flex items-center gap-1.5 shrink-0">{item.node}</span>
             ))}
