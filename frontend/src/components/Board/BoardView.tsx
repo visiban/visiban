@@ -1,5 +1,5 @@
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
-import { parseDueRangeParams } from "../../utils/dueRangeFilter";
+import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -2693,7 +2693,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
   const matrixIgnoredFilters = useMemo(() => {
     const out: string[] = [];
-    if (filters.dueDate) out.push("due date");
+    if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
     if (Object.values(filters.customFields).some((v) => isCustomFieldFilterActive(v))) out.push("card fields");
     if (filters.blockedOnly) out.push("blocked only");
     if (filters.subColumnIds?.length) out.push("sub-columns");
