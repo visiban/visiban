@@ -24,6 +24,7 @@
 # Exit 0 = clean, 1 = violation or self-test failure.
 # Portable bash 3.2 + BusyBox grep (no -P, no associative arrays).
 
+# pipefail-grep-q-exempt: the self-test fixtures below are deliberately bad snippets held in strings
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
