@@ -2859,12 +2859,22 @@ export interface FlowSwimlaneRow {
   rolling_median: FlowSwimlaneRollingPoint[];
   status: 'slower' | 'in_line' | 'faster' | null;
   trend: FlowSwimlaneTrend | null;
+  /** Work days in sub-columns (#2751); null on a board with no gated stage or under 5 cards. Absent from older servers. */
+  split_work_days?: number | null;
+  /** Wait days (a stage's last sub-column, #2751); null like `split_work_days`. */
+  split_wait_days?: number | null;
+  /** Cards behind the split (#2751); null on a board with no gated stage. */
+  split_finished?: number | null;
 }
 
 /** `GET /boards/{id}/metrics/swimlanes/` (#2266). Status and trend come from the server. */
 export interface FlowSwimlaneComparison {
   definition: string;
-  board: { finished: number; median_days: number | null; p85_days: number | null };
+  board: {
+    finished: number; median_days: number | null; p85_days: number | null;
+    /** The board's split (#2751), as on each row. Absent from older servers. */
+    split_work_days?: number | null; split_wait_days?: number | null; split_finished?: number | null;
+  };
   status_threshold_pct: number;
   status_min_finished: number;
   swimlanes: FlowSwimlaneRow[];
@@ -2920,6 +2930,8 @@ export interface FlowGrouping<G extends FlowGroupBase> {
 export interface FlowCycleTimeGroup extends FlowGroupBase {
   sample_size: number;
   percentiles: FlowPercentiles;
+  /** The group's lead time under the same rules (#2756). Absent from older servers. */
+  lead_time?: { sample_size: number; percentiles: FlowPercentiles };
 }
 
 export interface FlowThroughputGroup extends FlowGroupBase {
@@ -2973,6 +2985,35 @@ export interface FlowCycleTime {
    * Only with `limit` (#2429): true when a per-card list here was cut to it.
    * Every count and percentile is still computed from the whole set.
    */
+  sampled?: boolean;
+  /**
+   * Lead time (#2756): creation to first done, for the same range, filters,
+   * sample-size rule, grouping and `limit`. `cards` names its cards too.
+   * Absent from older servers.
+   */
+  lead_time?: FlowLeadTime;
+}
+
+export interface FlowLeadTimeSample {
+  card_uid: string;
+  value_days: number;
+  start: string;
+  end: string;
+  reopened: boolean;
+  /** With `group_by` only. */
+  group_keys?: string[];
+}
+
+/** `lead_time` on `metrics/cycle-time` (#2756): the cycle-time shape without the work/wait split. */
+export interface FlowLeadTime {
+  definition: string;
+  sample_size: number;
+  excluded_incomplete_history: number;
+  percentiles: FlowPercentiles;
+  samples: FlowLeadTimeSample[];
+  /** Only with `limit`. */
+  samples_total?: number;
+  /** Only with `limit`. */
   sampled?: boolean;
 }
 

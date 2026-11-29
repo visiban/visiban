@@ -4,6 +4,8 @@ import { dayUnit } from "./flowFormat";
 /** Spec constants the server also applies (#2266); the page only words them. */
 export const MEDIAN_APPEARS_AT = 5;
 export const P85_APPEARS_AT = 7;
+/** The sample floor under which the server withholds the work/wait sums (#2751, MIN_PERCENTILE_SAMPLE_SIZE). */
+export const SPLIT_APPEARS_AT = 5;
 
 export type SwimlaneSort = "slowest" | "fastest" | "blocked" | "name" | "board";
 
@@ -119,4 +121,26 @@ export function findingText(data: FlowSwimlaneComparison): { heading: string; se
       : ".";
   }
   return { heading, sentence };
+}
+
+export type SplitView =
+  | { kind: "shown"; work: number; wait: number; text: string }
+  | { kind: "withheld"; text: string };
+
+/**
+ * The lane's sub-column work/wait line (#2751). Null hides it: a board with no
+ * gated stage returns all three fields null (so does a gated board with no cards
+ * in range), and an older server omits them. Percentages are rounded once and
+ * the wait share is the remainder, so the pair always reads as 100.
+ */
+export function splitView(row: Pick<FlowSwimlaneRow, "split_work_days" | "split_wait_days" | "split_finished">): SplitView | null {
+  const { split_work_days: work, split_wait_days: wait, split_finished: finished } = row;
+  if (finished === null || finished === undefined) return null;
+  if (work === null || work === undefined || wait === null || wait === undefined) {
+    return { kind: "withheld", text: `Sub-columns: not enough cards yet (${finished} of ${SPLIT_APPEARS_AT})` };
+  }
+  const total = work + wait;
+  if (!(total > 0)) return null;
+  const workPct = Math.round((work / total) * 100);
+  return { kind: "shown", work: workPct, wait: 100 - workPct, text: `Sub-columns: ${workPct}% work, ${100 - workPct}% wait` };
 }

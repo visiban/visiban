@@ -61,14 +61,15 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
   useEffect(() => { closeDrill(); }, [filters, timeZone, closeDrill]);
   useEffect(() => cancelDrillRetry, [cancelDrillRetry]);
 
-  const selectCycleSample = (sample: FlowCycleTimeSample) =>
+  // ``measure`` (#2756): a lead-time sample starts at creation, so its facts say so.
+  const selectCycleSample = (sample: FlowCycleTimeSample, measure: "cycle" | "lead" = "cycle") =>
     setDrill({
       kind: "card",
       uid: sample.card_uid,
       facts: [
-        { label: "Cycle time", value: formatDays(sample.value_days) },
+        { label: measure === "lead" ? "Lead time" : "Cycle time", value: formatDays(sample.value_days) },
         // Instants, so they read in the board zone; a YYYY-MM-DD bucket day below stays UTC (#2051).
-        { label: "Started", value: formatDate(sample.start, zone) },
+        { label: measure === "lead" ? "Created" : "Started", value: formatDate(sample.start, zone) },
         { label: "Finished", value: formatDate(sample.end, zone) },
         ...(sample.reopened ? [{ label: "Reopened", value: "Yes, after finishing" }] : []),
       ],
