@@ -293,6 +293,16 @@ class BlockRowsCountTests(FlowFixture):
                 list(flow_metrics._block_spans(flow, last))
             self.assertEqual(ticket.movements, 3)
 
+    def test_serving_both_blocked_shapes_reads_and_charges_the_blocks_once(self):
+        self._blocks()
+        last = flow_metrics.rolling_range(30, now=self.now, zone=UTC)
+        flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
+            with analytics_slot(self.user, board_id=self.board.pk, endpoint="test") as ticket:
+                both = flow_metrics.blocked_time_and_summary(flow, last)
+            self.assertEqual(ticket.movements, 3)
+        self.assertEqual(both, (flow_metrics.blocked_time(flow, last), flow_metrics.blocked_summary(flow, last)))
+
     def test_in_progress_blocked_seconds_count_as_held_rows(self):
         card = self._blocks()
         flow = flow_metrics.load_board_flow(self.board, now=self.now)

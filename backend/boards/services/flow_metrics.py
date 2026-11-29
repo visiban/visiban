@@ -2176,13 +2176,16 @@ def _range_block_spans(flow, flow_range):
     return flow.block_spans[key]
 
 
-def _done_entries(flow, card_ids, counter):
+def _done_entries(flow, card_ids, counter, after):
     """``{card_id: [moved_at, ...]}``, oldest first: each move into a done column from one that is not (#2775).
 
     The same rule as ``completion_at`` and ``recompletions`` in ``_analyze_card``,
     read from the movements because the blocked metrics must give the same figure
     whatever ``flow.cards`` holds. One query for every blocked card. A done to
-    done move is not an entry: the card was already finished.
+    done move is not an entry: the card was already finished. Only moves after
+    ``after`` (the oldest block's start) are read, since no earlier entry can end
+    a block. There is no upper bound: an entry past the range's end still tells
+    the block apart from one set on an already finished card.
     """
     done = [c for c in flow.columns if c.is_done]
     if not done:
@@ -2193,6 +2196,7 @@ def _done_entries(flow, card_ids, counter):
             Q(to_column_uid__in=uids) | Q(to_column_uid="", to_column_id__in=ids),
             card_id__in=card_ids,
             movement_type=_MOVE,
+            moved_at__gt=after,
         )
         # Done to done rows are not entries: leave them unread, so they cost nothing
         # against the held-rows budget. A blank source is settled below.
@@ -2254,7 +2258,8 @@ def _block_spans(flow, flow_range):
     # No block on a live card, no movements to read (a deleted card's block has none to join).
     done_entries = {}
     if any(row["card_id"] is not None for row in blocks):
-        done_entries = _done_entries(flow, rows.order_by().values("card_id"), counter)
+        # ``blocks`` is newest first, so the last one started earliest.
+        done_entries = _done_entries(flow, rows.order_by().values("card_id"), counter, blocks[-1]["blocked_at"])
     done_column_ids = {c.id for c in flow.columns if c.is_done}
     for row in blocks:
         end = _counted_block_end(
@@ -2276,7 +2281,7 @@ def _reason_key(reason):
     return " ".join(reason.split()).casefold()
 
 
-def blocked_time(flow, flow_range):
+def blocked_time(flow, flow_range, intervals=None):
     """Blocked time per column name and the most common reasons, for ``/analytics/`` and MCP (#1149).
 
     Time is attributed to the column the card was in when it was blocked
@@ -2301,7 +2306,9 @@ def blocked_time(flow, flow_range):
     reasons: dict[str, dict] = {}
     total_seconds = 0.0
     total_blocks = 0
-    for _card_id, column_id, reason, seconds in _block_intervals(flow, flow_range):
+    if intervals is None:
+        intervals = _block_intervals(flow, flow_range)
+    for _card_id, column_id, reason, seconds in intervals:
         total_seconds += seconds
         total_blocks += 1
         name = col_id_to_name.get(column_id)
@@ -2349,7 +2356,7 @@ def _live_wip(flow):
     return [card for card in flow.cards if card.archived_at is None and card.column_uid not in flow.done_uids]
 
 
-def blocked_summary(flow, flow_range):
+def blocked_summary(flow, flow_range, intervals=None):
     """Blocked time for the Analytics redesign: by column uid and by reason, unrounded (#2260).
 
     The same intervals as ``blocked_time``, keyed by ``column_uid`` rather than
@@ -2360,7 +2367,9 @@ def blocked_summary(flow, flow_range):
     reasons: dict[str, dict] = {}
     total_seconds = 0.0
     total_blocks = 0
-    for _card_id, column_id, reason, seconds in _block_intervals(flow, flow_range):
+    if intervals is None:
+        intervals = _block_intervals(flow, flow_range)
+    for _card_id, column_id, reason, seconds in intervals:
         total_seconds += seconds
         total_blocks += 1
         if column_id in per_column:
@@ -2389,6 +2398,15 @@ def blocked_summary(flow, flow_range):
         ],
         "reason_count": len(reasons),
     }
+
+
+def blocked_time_and_summary(flow, flow_range):
+    """``(blocked_time, blocked_summary)`` from one read of the blocks, for a caller serving both (MCP).
+
+    Reading twice would also charge the same rows twice against the request's size limit.
+    """
+    intervals = list(_block_intervals(flow, flow_range))
+    return blocked_time(flow, flow_range, intervals), blocked_summary(flow, flow_range, intervals)
 
 
 def _blocked_seconds_in_progress(flow, in_progress):

@@ -1587,6 +1587,7 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
             lead = flow_metrics.lead_time(flow, flow_range)
             throughput = flow_metrics.throughput(flow, flow_range, "week")
             wip = flow_metrics.wip(flow)
+            blocked, blocked_summary = flow_metrics.blocked_time_and_summary(flow, flow_range)
             column_ids = {c.uid: c.id for c in flow.columns}
             return {
                 "window_days": window_days,
@@ -1624,8 +1625,8 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
                         for c in wip["columns"]
                     ],
                 },
-                "blocked": flow_metrics.blocked_time(flow, flow_range),
-                "blocked_summary": flow_metrics.blocked_summary(flow, flow_range),
+                "blocked": blocked,
+                "blocked_summary": blocked_summary,
                 # Additive (#2751): metrics/swimlanes' board split, from the same service.
                 **flow_metrics.split_fields(flow, list(flow_metrics.split_by_swimlane(flow, flow_range).values())),
             }

@@ -1256,10 +1256,13 @@ class BlockedTimeStopsAtDoneTests(FlowFixture):
         self.block(card, 10, 1)
         self.assertEqual(self.days(), 9)
         flow = self.flow()
+        counter = fm.analytics_admission.row_counter()
         self.assertEqual(
-            fm._done_entries(flow, [card.pk], fm.analytics_admission.row_counter()),
+            fm._done_entries(flow, [card.pk], counter, self.ago(40)),
             {card.pk: [CardMovement.objects.get(card=card, to_column=self.done).moved_at]},
         )
+        # An entry no later than the oldest block can end nothing, so it is not read.
+        self.assertEqual(fm._done_entries(flow, [card.pk], counter, self.ago(10)), {})
 
     def test_marking_a_column_done_drops_an_open_block_from_past_ranges(self):
         card = self.path(self.backlog, 40, self.review, 35)

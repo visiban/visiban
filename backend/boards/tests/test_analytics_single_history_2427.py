@@ -4,7 +4,8 @@
 (``boards/views/analytics.py`` at origin/main, before #2427) with the pinned clock ``NOW``
 below, by running this module's ``_pinned_responses()`` against that code. It must keep
 passing on both the old and the new view. The ``blocked`` sections were updated for #2775:
-the fixture's two blocks set on cards already in Done no longer count.
+two blocks no longer count. Both are recorded against Done on cards now in Done, and the
+fixture's moves carry no source column, so no entry into Done can be told from them.
 """
 import datetime
 import json
