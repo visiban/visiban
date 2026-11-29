@@ -32,7 +32,8 @@ export type DrillSelection =
        * Null while the list is loading. `total` is the group's full size when the response
        * listed only its first cards (#2779: a capped cumulative-flow day).
        */
-      groups: { label: string | null; uids: string[]; total?: number }[] | null;
+      /** `key` tells apart groups that share a label (several deleted columns). */
+      groups: { key?: string; label: string | null; uids: string[]; total?: number }[] | null;
       /** Cards the response counted but did not list (#2429: a capped period). */
       more?: number;
       failed?: boolean;
@@ -377,7 +378,7 @@ function CardGroup({
         </button>
       )}
       {unlisted > 0 && (
-        <p className="text-xs text-fg-tertiary">{pluralize(unlisted, "more card")} not listed.</p>
+        <p className="text-xs text-fg-tertiary">{pluralize(unlisted, "other card")} not listed.</p>
       )}
     </section>
   );
@@ -414,10 +415,11 @@ function CardList({
   return (
     <div className="flex flex-col gap-4">
       {groups.map((group) => (
-        <CardGroup key={group.label ?? "cards"} group={group} cards={cards} onSelectCard={onSelectCard} />
+        // The title is in the key so one list's "Show N more" never carries over to another.
+        <CardGroup key={`${selection.title}|${group.key ?? group.label ?? "cards"}`} group={group} cards={cards} onSelectCard={onSelectCard} />
       ))}
       {(selection.more ?? 0) > 0 && (
-        <p className="text-xs text-fg-tertiary">{pluralize(selection.more ?? 0, "more card")} not listed.</p>
+        <p className="text-xs text-fg-tertiary">{pluralize(selection.more ?? 0, "other card")} not listed.</p>
       )}
     </div>
   );

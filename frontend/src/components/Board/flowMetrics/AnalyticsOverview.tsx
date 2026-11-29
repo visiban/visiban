@@ -133,9 +133,7 @@ export default function AnalyticsOverview({
   const tableOpen = views.flow === "table";
   const heatmap = useAnalyticsHeatmapData(boardId, filters, { wanted: tableOpen, paused: loading, attempt });
   // The heatmap's failure joins the page's failure line (and its Retry) only while its view is open.
-  // A refetch after a failure is a load, not the old failure (the Table view shows its loading state).
-  const heatmapRetrying = heatmap.loading && heatmap.result?.error !== undefined;
-  const heatmapError = tableOpen && !heatmapRetrying ? heatmap.result?.error : undefined;
+  const heatmapError = tableOpen ? heatmap.result?.error : undefined;
   const failed = overview.failed || heatmapError !== undefined;
   const failedKind = heatmapError === undefined ? overview.failedKind : worstAnalyticsErrorKind([...overview.errors, heatmapError]);
 
@@ -188,48 +186,63 @@ export default function AnalyticsOverview({
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
   // The rows on screen can be exported as they are when they were fetched for the filters on screen.
   const heatmapFilters = heatmap.fetchedFilters;
-  const exportable = analytics?.swimlanes && heatmapFilters !== null
+  const exportable = analytics?.swimlanes?.length && heatmapFilters !== null
     && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
     && heatmapFilters.labelId === shownFilters.labelId ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
   // A failure belongs to the filters it was raised for: new filters make it stale (#2548).
   const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}`;
-  useEffect(() => { setExportFailed(null); }, [shownKey]);
-  // The filters an export was started for: an answer that lands after they changed is discarded.
-  const shownKeyRef = useRef(shownKey);
-  shownKeyRef.current = shownKey;
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
   const [exporting, setExporting] = useState(false);
   // The ref is the guard (a second click in the same tick still sees the old state); the state only drives aria-disabled.
-  const exportingRef = useRef(false);
+  const exportRequest = useRef<AbortController | null>(null);
+  // New filters, or leaving the page, abort the export (its busy retry and wait too) and free the button (#2776).
+  useEffect(() => {
+    setExportFailed(null);
+    return () => {
+      exportRequest.current?.abort();
+      exportRequest.current = null;
+      setExporting(false);
+    };
+  }, [shownKey]);
   // With no rows loaded (the Table view never opened, #2778), Export fetches every row itself: one request.
   const exportHeatmap = async (data: AnalyticsData | null) => {
-    if (exportingRef.current) return;
+    if (exportRequest.current) return;
     setExportFailed(null);
     if (data && !rowsCapped(data)) {
       exportCsv(data, mode);
       return;
     }
-    exportingRef.current = true;
+    const controller = new AbortController();
+    exportRequest.current = controller;
     setExporting(true);
-    const startedFor = shownKey;
     try {
       // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
       const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
         boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
-      ), cancelableWait) as AnalyticsData | null;
-      if (shownKeyRef.current !== startedFor) return;
-      if (full?.swimlanes) exportCsv(full, mode);
+        undefined, { signal: controller.signal },
+      ), cancelableWait, controller.signal) as AnalyticsData | null;
+      if (controller.signal.aborted) return;
+      if (full?.swimlanes?.length) exportCsv(full, mode);
       else setExportFailed("empty");
     } catch (err) {
-      if (shownKeyRef.current === startedFor) setExportFailed(analyticsErrorKind(err));
+      if (!controller.signal.aborted) setExportFailed(analyticsErrorKind(err));
     } finally {
-      exportingRef.current = false;
-      setExporting(false);
+      if (exportRequest.current === controller) {
+        exportRequest.current = null;
+        setExporting(false);
+      }
     }
   };
+
+  // One always-mounted status region: only its text changes, so each message is announced.
+  let status = "";
+  if (loading) status = results === null ? "Loading flow metrics" : "Updating";
+  else if (exportFailed === "empty") status = exportFailedMessage(exportFailed);
+  else if (tableOpen && heatmap.result === undefined) status = "Loading analytics";
+  else if (empty) status = narrowed ? "No cards match these filters" : "Nothing has moved yet";
 
   return (
     <div className="flex flex-col gap-4 min-w-0" data-testid="flow-metrics">
@@ -243,7 +256,7 @@ export default function AnalyticsOverview({
         breakdownFields={fields}
         actions={canExport && settled ? (
           <>
-          {exportFailed === "empty" && <span role="status" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
+          {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
           {exportFailed !== null && exportFailed !== "empty" && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
           <button
             type="button"
@@ -273,7 +286,7 @@ export default function AnalyticsOverview({
         </p>
       )}
       <p role="status" className="sr-only">
-        {loading ? (results === null ? "Loading flow metrics" : "Updating") : (empty ? (narrowed ? "No cards match these filters" : "Nothing has moved yet") : "")}
+        {status}
       </p>
       {failed && (
         <div className="flex flex-wrap items-center gap-2">
@@ -349,7 +362,8 @@ export default function AnalyticsOverview({
           <AnalyticsQuestion id="stuck" title="Where is work stuck?" hint="Which columns queue, and which in-progress cards are getting old.">
             <RegionSlot busy={busy || (tableOpen && heatmap.loading && heatmap.result !== undefined)}>
               <FlowSection
-                analytics={heatmapRetrying ? undefined : heatmap.result}
+                analytics={heatmap.result}
+                analyticsDays={heatmap.fetchedFilters?.days}
                 cumulative={cumulative}
                 dwell={dwell}
                 wipAge={wipAge}

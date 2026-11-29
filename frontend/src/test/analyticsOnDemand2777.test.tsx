@@ -143,7 +143,8 @@ describe('the heatmap loads on demand (#2778)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }))
     // A neutral status, not a failure alert.
     expect(await screen.findByTestId('export-csv-empty')).toHaveTextContent('Nothing to export for these filters.')
-    expect(screen.getByTestId('export-csv-empty')).toHaveAttribute('role', 'status')
+    // Announced through the page's one status region, which was already mounted.
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing to export for these filters.')
     expect(screen.queryByTestId('export-csv-failed')).toBeNull()
     expect(blobs).toHaveLength(0)
   })
@@ -205,5 +206,113 @@ describe('the heatmap loads on demand (#2778)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
     await waitFor(() => expect(blobs).toHaveLength(1))
     expect(analyticsMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('superseded and waiting on-demand fetches (#2776)', () => {
+  let blobs: Blob[]
+  beforeEach(() => {
+    blobs = []
+    URL.createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:x' }) as never
+    URL.revokeObjectURL = vi.fn()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  const lanes = [{ id: 3, name: 'Customer A' }]
+  const signalOf = (call: number) => (analyticsMock.mock.calls[call][5] as { signal: AbortSignal }).signal
+  const breakDown = () => userEvent.click(screen.getByRole('button', { name: 'Break down by swimlane' }))
+  const ready = async () => {
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+  }
+
+  it('a breakdown change leaves the running heatmap request alone; leaving aborts it', async () => {
+    analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
+    const { unmount } = render(<Harness swimlanes={lanes} />)
+    await ready()
+    openTable()
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(1))
+    // The load is announced by the page's one status region.
+    expect(screen.getByRole('status')).toHaveTextContent('Loading analytics')
+    await breakDown()
+    await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Loading analytics'))
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    expect(signalOf(0).aborted).toBe(false)
+    unmount()
+    expect(signalOf(0).aborted).toBe(true)
+  })
+
+  it('closing the Table view aborts the running request', async () => {
+    analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
+    render(<Harness swimlanes={lanes} />)
+    await ready()
+    openTable()
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(1))
+    fireEvent.click(within(screen.getByRole('group', { name: 'How work flows view' })).getByRole('button', { name: 'chart' }))
+    expect(signalOf(0).aborted).toBe(true)
+  })
+
+  it('an earlier key\'s failure is not shown while the new fetch waits for the Overview', async () => {
+    analyticsMock.mockRejectedValueOnce(new Error('boom'))
+    analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
+    const { rerender } = render(<Harness swimlanes={lanes} query="a_swimlane=3" />)
+    await ready()
+    openTable()
+    await screen.findByText('Failed to load analytics.')
+    overviewMock.mockImplementationOnce(() => new Promise(() => {}))
+    rerender(<Harness swimlanes={[]} query="a_swimlane=3" />)
+    // The filter change is debounced; wait until the Overview's request is the one running.
+    await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('Loading analytics…')).toBeInTheDocument()
+    expect(screen.queryByText('Failed to load analytics.')).toBeNull()
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['a filter change', 'leaving'])('%s aborts the export and downloads nothing', async (how) => {
+    let answer: (value: AnalyticsData) => void = () => {}
+    analyticsMock.mockImplementation(() => new Promise((resolve) => { answer = resolve }) as never)
+    const { rerender, unmount } = render(<Harness swimlanes={lanes} query="a_swimlane=3" />)
+    await ready()
+    const button = await screen.findByRole('button', { name: 'Export CSV' })
+    fireEvent.click(button)
+    if (how === 'leaving') unmount()
+    else rerender(<Harness swimlanes={[]} query="a_swimlane=3" />)
+    await waitFor(() => expect(signalOf(0).aborted).toBe(true))
+    if (how !== 'leaving') {
+      // At once, with the request still unanswered.
+      expect(button).toHaveTextContent('Export CSV')
+      expect(button).not.toHaveAttribute('aria-disabled')
+    }
+    answer(heatmap)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(blobs).toHaveLength(0)
+  })
+
+  it('an answer with no swimlane rows is "Nothing to export", not a header-only file', async () => {
+    analyticsMock.mockResolvedValue({ ...heatmap, swimlanes: [] } as never)
+    render(<Harness swimlanes={lanes} />)
+    await ready()
+    openTable()
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    expect(await screen.findByTestId('export-csv-empty')).toHaveTextContent('Nothing to export for these filters.')
+    expect(blobs).toHaveLength(0)
+  })
+
+  it('previous Table rows keep their own period while a new one loads', async () => {
+    analyticsMock.mockResolvedValueOnce(heatmap as never)
+    analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
+    render(<Harness swimlanes={lanes} />)
+    await ready()
+    openTable()
+    await screen.findByTestId('dwell-scroller')
+    fireEvent.click(screen.getByRole('button', { name: 'In period' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Date range/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /30 days/ }))
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
+    expect(screen.getByText(/cards that exited in the last 90 days/)).toBeInTheDocument()
   })
 })

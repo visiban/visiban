@@ -106,7 +106,7 @@ describe('capped analytics responses (#2429)', () => {
     unmount()
     const list: DrillSelection = { kind: 'cards', title: 'Finished', groups: [{ label: null, uids: ['u1'] }], more: 5 }
     render(<FlowDrillDrawer boardId={1} selection={list} cards={cards} onChange={vi.fn()} onClose={vi.fn()} />)
-    expect(screen.getByText('5 more cards not listed.')).toBeTruthy()
+    expect(screen.getByText('5 other cards not listed.')).toBeTruthy()
   })
 
   it('a throughput period opens with its whole count, the unlisted cards named as more', () => {
@@ -119,5 +119,31 @@ describe('capped analytics responses (#2429)', () => {
     expect(result.current.drill).toMatchObject({ kind: 'cards', more: 5, groups: [{ label: null, uids: ['a', 'b'] }] })
     act(() => result.current.selectThroughputSample({ ...sample, count: 2 }))
     expect(result.current.drill).not.toHaveProperty('more')
+  })
+})
+
+describe('card groups that share a label (#2779)', () => {
+  it('expand on their own, and another list starts collapsed', async () => {
+    const uids = (prefix: string) => Array.from({ length: 22 }, (_, i) => `${prefix}${i}`)
+    const list = (title: string): DrillSelection => ({
+      kind: 'cards',
+      title,
+      groups: [
+        { key: 'col-a', label: 'Deleted columns', uids: uids('a') },
+        { key: 'col-b', label: 'Deleted columns', uids: uids('b') },
+      ],
+    })
+    const drawer = (selection: DrillSelection) => (
+      <FlowDrillDrawer boardId={1} selection={selection} cards={new Map()} onChange={vi.fn()} onClose={vi.fn()} />
+    )
+    const errors = vi.spyOn(console, 'error')
+    const { rerender } = render(drawer(list('Cards on Jun 1')))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Show 2 more in Deleted columns' })[0])
+    expect(screen.getAllByRole('listitem')).toHaveLength(42)
+    rerender(drawer(list('Cards on Jun 2')))
+    expect(screen.getAllByRole('listitem')).toHaveLength(40)
+    // No duplicate-key warning.
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
   })
 })

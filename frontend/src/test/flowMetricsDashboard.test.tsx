@@ -762,7 +762,7 @@ describe('the drill-down drawer', () => {
     // The heading counts the whole band; 20 rows show, then Show 5 more, and the rest are counted.
     expect(doing.getByRole('heading')).toHaveTextContent('Doing (400)')
     expect(doing.getAllByRole('listitem')).toHaveLength(20)
-    expect(doing.getByText('375 more cards not listed.')).toBeInTheDocument()
+    expect(doing.getByText('375 other cards not listed.')).toBeInTheDocument()
     await userEvent.click(doing.getByRole('button', { name: 'Show 5 more in Doing' }))
     expect(doing.getAllByRole('listitem')).toHaveLength(25)
     expect(doing.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()

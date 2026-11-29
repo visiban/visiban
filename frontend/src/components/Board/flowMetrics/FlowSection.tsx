@@ -26,6 +26,8 @@ interface Props {
   onViewChange: (view: ChartPanelView) => void;
   /** The period the numbers on screen were fetched for. */
   filters: FlowFilters;
+  /** The period of the Table view's rows: they are fetched on their own (#2778) and stay on screen while a new period loads. */
+  analyticsDays?: number;
   /** A swimlane or label filter is on: the board-wide WIP limit no longer applies to the counts shown. */
   filtered?: boolean;
   /** Every request has answered once: a missing response is then a failure, not a load. */
@@ -68,9 +70,9 @@ function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Prop
   }
   if (analytics === undefined) {
     return (
-      // Announced: the Table view loads its data on demand (#2778), so a screen reader user hears it.
-      <div role="status" className="flex items-center justify-center py-12 gap-2">
-        <div aria-hidden="true" className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      // Hidden from screen readers: the Overview's always-mounted status region announces this load (#2778).
+      <div aria-hidden="true" className="flex items-center justify-center py-12 gap-2">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin motion-reduce:animate-none" />
         <span className="text-sm text-fg-tertiary">Loading analytics…</span>
       </div>
     );
@@ -90,7 +92,7 @@ function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Prop
  * period; its period, swimlane and label come from the page's filter bar.
  */
 export default function FlowSection({
-  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false,
+  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays,
 }: Props) {
   const grouping = dwell?.grouping;
   const groups: TimeBarGroup[] | undefined = grouping && grouping.groups.length > 0
@@ -110,7 +112,7 @@ export default function FlowSection({
       help="analytics.how-work-flows"
       view={view}
       onViewChange={onViewChange}
-      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={filters.days} canExport={canExport} />}
+      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} />}
     >
       {() => cumulative ? (
         <div className="flex flex-col gap-5 min-w-0">

@@ -128,6 +128,7 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
             kind: "cards",
             title,
             groups: day.columns.map((column) => ({
+              key: String(column.column_uid),
               label: columnNames.get(column.column_uid) ?? "Deleted columns",
               uids: column.card_uids,
               ...(column.card_uids_total !== undefined && { total: column.card_uids_total }),
