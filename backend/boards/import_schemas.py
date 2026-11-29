@@ -79,6 +79,14 @@ class ImportSkippedCountsSerializer(serializers.Serializer):
     relations = serializers.IntegerField(help_text=(
         "Card relations the import would have written with `cards` on (#1448)."
     ))
+    team_members = serializers.IntegerField(help_text=(
+        "Swimlane default-team usernames that matched no user the importer can see, "
+        "so the person is not on the imported team (#2761)."
+    ))
+    board_settings = serializers.IntegerField(help_text=(
+        "Board settings that name a column or field the file does not define "
+        "(commitment column, swimlane rollup field), left unset (#2761)."
+    ))
 
 
 class ImportSummarySerializer(serializers.Serializer):

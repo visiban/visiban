@@ -1082,6 +1082,10 @@ Every successful export is recorded in an audit log capturing the actor, the rol
 
 This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** in Visiban Enterprise, which records administrative activity across the whole instance.
 
+#### Board settings in a JSON export (since 1.3)
+
+A JSON export also carries the board's time zone, commitment column, swimlane rollup field, default view preset, health settings (the manual status and its note, "Review status every N days", and auto health with its threshold) and each swimlane's default team, and a JSON import (and so a duplicate made by exporting and importing) restores them. Columns and fields are matched by name. A commitment column or rollup field the file does not define is left unset, and a default-team person the importer cannot see (someone they share no board or group with) is left off the team; both are counted in the notice shown after the import. The health pin is attributed to the person importing, and health history, the setting-change log and the override log are not carried. CSV carries no board settings. Field details: [Boards API](../api/boards.md).
+
 ### Import
 
 Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.

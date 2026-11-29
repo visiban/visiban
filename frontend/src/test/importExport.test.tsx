@@ -526,6 +526,15 @@ describe('formatImportSkipped (#119)', () => {
     )
   })
 
+  it('lists unmatched default team members and unresolved board settings (#2761)', () => {
+    expect(formatImportSkipped(summaryOf({ team_members: 1 }))).toBe(
+      'Board imported. Skipped: 1 default team member.',
+    )
+    expect(formatImportSkipped(summaryOf({ team_members: 2, board_settings: 1 }))).toBe(
+      'Board imported. Skipped: 2 default team members, 1 board setting.',
+    )
+  })
+
   it('caps at three items then "and N more"', () => {
     expect(formatImportSkipped(summaryOf({ cards: 2, comments: 3, checklist_items: 4, label_refs: 1, movements: 5 }))).toBe(
       'Board imported. Skipped: 2 cards, 3 comments, 4 checklist items, and 2 more.',
