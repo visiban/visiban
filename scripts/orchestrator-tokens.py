@@ -46,8 +46,8 @@ Output: `orchestrator-tokens: <N>` on stdout; the breakdown, skip counts and one
         (#2810): the transcript was read and holds no usage between --since and --until. It is
         not a ledger line (stdout stays empty); scripts/cost-table.py reads it from the split to
         tell a measured, empty orchestrator window from one that was never measured.
-        A transcript that is zero bytes, or that has no usage in the window and any unparseable
-        line, was not measured: it exits 2 and never prints that statement.
+        A transcript with no line that parses as a JSON object (zero bytes, whitespace only), or
+        with no usage in the window and any malformed line, was not measured: it exits 2 and never prints that statement.
 Exit:   0 measured - 1 no orchestrator usage in the window (no `orchestrator-tokens:` ledger
         line is printed, never a 0; stderr carries the `none in the window` statement)
         - 2 usage error, unreadable input or an unmeasurable transcript (see above)
@@ -151,7 +151,6 @@ def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled):
         path = resolve(target, projects_dir)
         with open(path, encoding="utf-8", errors="replace") as f:
             totals, stats, per_model = measure_detail(f, since, until)
-            size = os.fstat(f.fileno()).st_size
     except (OSError, ValueError) as e:
         print("ERROR: %s" % e, file=err)
         return 2
@@ -163,10 +162,10 @@ def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled):
     # ledger line is unchanged. The model name is sanitized by the shared parser.
     for model in sorted(per_model):
         print("orchestrator-tokens: model %s %d" % (model, sum(per_model[model])), file=err)
-    if unmeasured(stats, size):
+    if unmeasured(stats):
         # #2810: opened but not measured. Exit 2, like an unreadable file: never the `none in the window` statement.
-        print("ERROR: the orchestrator window could not be measured: the transcript is zero bytes, or it holds "
-              "unparseable lines and no usage in the window", file=err)
+        print("ERROR: the orchestrator window could not be measured: the transcript holds no parseable "
+              "entry, or it holds malformed lines and no usage in the window", file=err)
         return 2
     if stats["messages"] == 0:
         # #2810: say on stderr, in one fixed line, that the window WAS read and is empty. A record 1 posted
@@ -281,7 +280,7 @@ def _self_test_cases(tmp, lines, check):
     check("#2810 absent input: an unreadable transcript (exit 2) never states `none in the window`",
           rc == 2 and NONE_IN_WINDOW not in err, repr((rc, err)))
     for label, text in (("a transcript of only a truncated line", '{"type": "assistant", "timest'),
-                        ("a zero-byte transcript", "")):
+                        ("a zero-byte transcript", ""), ("a whitespace-only transcript", " \n\n\t\n")):
         bad = os.path.join(tmp, "unmeasured.jsonl")
         with open(bad, "w", encoding="utf-8") as f:
             f.write(text)

@@ -221,8 +221,8 @@ def estimate(sid, ids, since, until, projects_dir, table, err, orchestrator_only
     try:
         with open(main_path, encoding="utf-8", errors="replace") as f:
             orows, ostats = tu.measure_rows(f, since, until, side="main")
-            # #2810: a zero-byte or damaged transcript opens fine and yields nothing; that is not "empty".
-            unread = not orchestrator_only and tu.unmeasured(ostats, os.fstat(f.fileno()).st_size)
+            # #2810: a zero-byte, blank or damaged transcript opens fine and yields nothing; that is not "empty".
+            unread = not orchestrator_only and tu.unmeasured(ostats)
     except OSError:
         if orchestrator_only:
             raise Omit("a transcript could not be read")
@@ -588,7 +588,7 @@ def _cases(tmp, check):
               rc == 0 and o.getvalue() == want and "orchestrator transcript could not be read" in e.getvalue()
               and "est-cost: orchestrator model" not in e.getvalue() and "est-cost: subagent model m-b 30.00 USD" in e.getvalue(),
               repr((rc, o.getvalue(), e.getvalue())))
-    # A transcript that opens but cannot be measured (only a truncated line, or zero bytes) is the same lower
+    # A transcript that opens but cannot be measured (only a truncated line, zero bytes or whitespace) is the same lower
     # bound, and the whole chain agrees: no statement, a `+` line, an `n/a` Orchestrator row.
     import importlib.util as _ilu
     mods = []
@@ -601,7 +601,7 @@ def _cases(tmp, check):
     with open(os.path.join(base, sid6, "subagents", "agent-%s.meta.json" % a6), "w") as f:
         json.dump({}, f)
     win6 = ["--since", "2026-11-01T09:00:00Z", "--until", "2026-11-01T11:00:00Z", "--projects-dir", projects]
-    for label, text in (("only a truncated line", '{"type": "assistant", "timest'), ("zero bytes", "")):
+    for label, text in (("only a truncated line", '{"type": "assistant", "timest'), ("zero bytes", ""), ("whitespace only", " \n\n\t\n")):
         with open(os.path.join(base, sid6 + ".jsonl"), "w", encoding="utf-8") as f:
             f.write(text)
         o, e = io.StringIO(), io.StringIO()
