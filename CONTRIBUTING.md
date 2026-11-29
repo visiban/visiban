@@ -11,6 +11,7 @@ Thank you for taking the time to contribute. This document covers how to report 
 - [Requesting a feature](#requesting-a-feature)
 - [Setting up for development](#setting-up-for-development)
 - [Running tests](#running-tests)
+- [Working on the docs](#working-on-the-docs)
 - [Submitting a merge request](#submitting-a-merge-request)
 - [Code style](#code-style)
 
@@ -119,6 +120,10 @@ The pipeline must pass before an MR can be merged. License checks are blocking. 
 **Running the pipeline on your own fork:** the main repo's CI pulls Docker Hub base images through the GitLab Dependency Proxy (`DOCKERHUB_MIRROR`, defaulting to `${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}`) to avoid Docker Hub's anonymous-pull rate limit — see [`docs/maintainers/ci-runners.md`](docs/maintainers/ci-runners.md#dependency-proxy). The Dependency Proxy is a **group-level-only** GitLab feature, so it does not exist for a personal-namespace fork. If your fork's pipeline fails with an image pull error like `/python:3.12-slim: not found` or similar, set a project CI/CD variable `DOCKERHUB_MIRROR=docker.io` (Settings → CI/CD → Variables) to pull directly from Docker Hub instead.
 
 ---
+
+## Working on the docs
+
+Documentation source lives in `docs/`; the docs.visiban.com site (Astro + Starlight) is built from it. Preview locally with `cd docs-site && npm ci && npm run dev` (Node 22.12+, served at http://localhost:4321/next/), and run `npm run build && npm run check` before opening a merge request. A new page also needs an entry in `docs-site/sidebar.mjs`, or `npm run check:sidebar` fails. The full runbook, including where fixes to released docs go, is in [`docs/maintainers/docs-site.md`](docs/maintainers/docs-site.md).
 
 ## Submitting a merge request
 
