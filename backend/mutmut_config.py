@@ -150,6 +150,9 @@ _IMPORT_EXPORT_TESTS = (
     # #2769: exact values for the dimension-plan, relation and deleted-card-block
     # helpers. Pure-function tests, so they run before the slow files below.
     "test_import_dimensions_relations_mutation_gaps_2769.py",
+    # #2768: exact-value tests for the field-set and entry-requirement import
+    # helpers (#2570, #1923).
+    "test_import_entry_requirements_mutation_gaps_2768.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
