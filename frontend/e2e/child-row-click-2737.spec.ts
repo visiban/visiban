@@ -163,10 +163,10 @@ test('the parent board keeps its scroll and filters across Open board and back, 
   await page.keyboard.press('o')
   await expect(page).toHaveURL(/\/boards\/7\?card=10&from_parent=\d+/)
   await expect(page.getByText('Firewall review').first()).toBeVisible()
-  // Open board revalidates in the background (#2749); let that read land before using the sheet. `force`: the
-  // sheet's header keeps re-rendering while the opened card is highlighted, which Playwright reads as unstable.
+  // Open board revalidates in the background (#2749); let that read land before using the sheet, so the header
+  // is stable when clicked (no `force`).
   await expect.poll(() => counts.full).toBe(2)
-  await page.getByTestId('back-to-parent').click({ force: true })
+  await page.getByTestId('back-to-parent').click()
   await expect(page).toHaveURL(new RegExp(`/boards/${PARENT_BOARD.id}`))
   await expect(page).not.toHaveURL(/restore_scroll|from_scroll|from_parent|focus_child/)
   await expect(filtersBtn).toHaveText(/Filters\s*1/)
