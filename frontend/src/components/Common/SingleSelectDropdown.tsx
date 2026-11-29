@@ -131,6 +131,12 @@ export interface SingleSelectDropdownProps<T extends string | number> {
    * Opt-in: every other caller keeps showing `label`.
    */
   unselectedLabel?: string;
+  /**
+   * #2742 — style the trigger as active (the selected-value border and text) though no option is selected,
+   * for a filter set by something other than these options (the filter bar's Due date with a Custom range).
+   * Defaults to `selected !== null`.
+   */
+  active?: boolean;
 }
 
 const MIN_MENU_WIDTH = 140;
@@ -154,6 +160,7 @@ export default function SingleSelectDropdown<T extends string | number>({
   menuActions,
   optionRole = "menuitem",
   unselectedLabel,
+  active,
 }: SingleSelectDropdownProps<T>) {
   const actions = menuActions ?? [];
   // Actions come first in the roving order, then the options (#1146).
@@ -428,7 +435,7 @@ export default function SingleSelectDropdown<T extends string | number>({
             : undefined
         }
         className={`max-sm:min-h-11 bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
-          selected !== null
+          (active ?? selected !== null)
             ? "border-primary-soft text-info"
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
         } ${className ?? ""}`}

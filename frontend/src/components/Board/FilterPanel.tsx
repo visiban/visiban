@@ -1165,7 +1165,7 @@ export default function FilterPanel({
             onTouchCancel={() => { grabStart.current = null; }}
             className="-mt-3 flex w-full items-center justify-center min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            <span aria-hidden="true" className="block h-1 w-10 rounded-full bg-line-strong" />
+            <span aria-hidden="true" className="block h-1 w-10 rounded-full bg-line-boundary" />
           </button>
         )}
         <div className="flex items-center justify-between gap-2">

@@ -48,6 +48,8 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(within(screen.getByTestId('filter-panel-header')).getByTestId('filter-sheet-handle')).toBeInTheDocument()
     expect(within(screen.getByTestId('filter-panel-footer')).getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(handle()).toHaveClass('min-h-11')
+    // The bar is the handle's only visual cue, so it uses the 3:1 boundary token, not border-line-strong (2.56:1).
+    expect(handle().querySelector('span')).toHaveClass('bg-line-boundary')
   })
 
   it('the full-width Filter bar switch has no F shortcut hint on a phone, the desktop one keeps it', async () => {

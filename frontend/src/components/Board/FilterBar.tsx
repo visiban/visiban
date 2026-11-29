@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
+import { dueRangeLabel, isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
 import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
 import type { PlannedFilter } from "../../utils/plannedFilter";
@@ -654,7 +654,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   onOpenChange={(open) => handleFacetOpenChange("priority", open)}
                 />
               );
-            case "dueDate":
+            case "dueDate": {
+              // #2742 — a Custom range (set in the Filter panel) has no option here: the trigger names it and reads as active.
+              const rangeLabel = filters.dueDate === null ? dueRangeLabel(filters.dueRange) : null;
               return (
                 <SingleSelectDropdown
                   key="dueDate"
@@ -662,6 +664,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   label="Due date"
                   options={DUE_DATE_OPTIONS}
                   selected={filters.dueDate}
+                  unselectedLabel={rangeLabel !== null ? `Due date: ${rangeLabel}` : undefined}
+                  active={rangeLabel !== null || filters.dueDate !== null}
                   onChange={(dueDate) => {
                     // #2742 — a preset replaces a Custom range; the two never apply together.
                     const { dueRange: _range, ...rest } = filters;
@@ -670,6 +674,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   onOpenChange={(open) => handleFacetOpenChange("dueDate", open)}
                 />
               );
+            }
             case "blocked":
               return (
                 <SingleSelectDropdown
