@@ -83,7 +83,7 @@ check "regression-check positive = 2" \
 check "regression-check yield = 66.7% (2 of 3 runs found something)" \
   "$([ "$(get gates regression-check yield_pct)" == "66.7" ] && echo 0 || echo 1)"
 check "regression-check verdict is inconclusive below the 10-run threshold" \
-  "$(get gates regression-check verdict | grep -q 'inconclusive' && echo 0 || echo 1)"
+  "$(get gates regression-check verdict | grep >/dev/null 'inconclusive' && echo 0 || echo 1)"
 
 # --- n/a must never count toward the run denominator -----------------------
 check "migration-check has 0 runs (its only line is n/a)" \
@@ -128,7 +128,7 @@ PYEOF
 check "changelog has 0 numeric runs and 1 unscored (deliverable) line" \
   "$([ "$(get gates changelog runs)" == "0" ] && [ "$(get gates changelog unscored)" == "1" ] && echo 0 || echo 1)"
 check "changelog verdict names it a deliverable gate, not a yield verdict" \
-  "$(get gates changelog verdict | grep -q 'deliverable gate' && echo 0 || echo 1)"
+  "$(get gates changelog verdict | grep >/dev/null 'deliverable gate' && echo 0 || echo 1)"
 
 # --- Text-mode output runs without crashing and mentions adoption ----------
 TEXT_OUT="$(python3 "$SCRIPT" --input "$FIXTURE")"
@@ -412,12 +412,12 @@ sys.exit(0 if ok else 1)
 PYEOF
 )"
 check "rescue text report names the section and the fable row" \
-  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep -q 'fable  *1  (resolved 1' && echo 0 || echo 1)"
+  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep >/dev/null 'fable  *1  (resolved 1' && echo 0 || echo 1)"
 check "rescue text report carries the unrecordable-counts note (macrodream/blueprint#403)" \
-  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep -q 'not recordable from MR ledgers.*storage artifact, not a measurement' && echo 0 || echo 1)"
+  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep >/dev/null 'not recordable from MR ledgers.*storage artifact, not a measurement' && echo 0 || echo 1)"
 check "rescue JSON: no malformed line, so malformed is 0 and no warning is printed" \
   "$(python3 -c "import json,sys; sys.exit(0 if json.load(open('$TMP/rescue.json'))['rescue']['malformed']==0 else 1)" \
-     && ! python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep -q 'malformed .rescue:' && echo 0 || echo 1)"
+     && ! python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep >/dev/null 'malformed .rescue:' && echo 0 || echo 1)"
 
 # Malformed `rescue:` lines are not counted as rescues; the count is exposed and the text report warns.
 cat > "$TMP/rescue_malformed.json" <<'JSONEOF'
@@ -436,7 +436,7 @@ sys.exit(0 if r["malformed"] == 2 and r["rescues"] == 1 and r["reported"] == 1 a
 PYEOF
 )"
 check "rescue malformed: the text report warns they are not counted" \
-  "$(python3 "$SCRIPT" --input "$TMP/rescue_malformed.json" | grep -q 'warning: 2 malformed .rescue:. line(s).*not counted' && echo 0 || echo 1)"
+  "$(python3 "$SCRIPT" --input "$TMP/rescue_malformed.json" | grep >/dev/null 'warning: 2 malformed .rescue:. line(s).*not counted' && echo 0 || echo 1)"
 
 echo ""
 if [[ "$fail" -eq 0 ]]; then

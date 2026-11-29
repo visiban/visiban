@@ -105,7 +105,7 @@ has_description() {
   local f="$1" first_line
   first_line="$(head -n1 "$f" 2>/dev/null || true)"
   [ "$first_line" = "---" ] || return 1
-  awk 'NR==1{next} /^---$/{exit} {print}' "$f" | grep -qE '^description:'
+  awk 'NR==1{next} /^---$/{exit} {print}' "$f" | grep >/dev/null -E '^description:'
 }
 
 run_check() {

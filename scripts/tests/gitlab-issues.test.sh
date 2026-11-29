@@ -95,7 +95,7 @@ check "batch call succeeds" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
 check "batch output resolves iid 1 as opened" "$(grep -qx $'1\topened' <<<"$out" && echo 0 || echo 1)"
 check "batch output resolves iid 2 as closed" "$(grep -qx $'2\tclosed' <<<"$out" && echo 0 || echo 1)"
 check "batch output resolves iid 3 as opened" "$(grep -qx $'3\topened' <<<"$out" && echo 0 || echo 1)"
-check "a single call carries all three iids" "$(grep -c 'iids\[\]=1' "$CALL_LOG" | grep -qx 1 && echo 0 || echo 1)"
+check "a single call carries all three iids" "$(grep -c 'iids\[\]=1' "$CALL_LOG" | grep >/dev/null -x 1 && echo 0 || echo 1)"
 # Each logged invocation's args embed a literal newline (the curl -w format
 # string starts with one), so a plain `wc -l` over-counts by 2x — count
 # request URLs instead via the "per_page=100" marker that appears exactly

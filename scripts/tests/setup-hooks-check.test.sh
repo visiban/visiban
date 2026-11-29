@@ -31,7 +31,7 @@ expect() { # <desc> <want-rc> [substring...]
 new_repo
 check
 expect "missing hooks -> rc 1, both named" 1 "pre-push hook is MISSING" "pre-commit hook is MISSING"
-if compgen -G "$TMP/r/.git/hooks/pre-*" | grep -qv sample; then echo "  FAIL: --check wrote a hook"; fail=$((fail + 1)); else echo "  ok: --check wrote no hook"; fi
+if compgen -G "$TMP/r/.git/hooks/pre-*" | grep >/dev/null -v sample; then echo "  FAIL: --check wrote a hook"; fail=$((fail + 1)); else echo "  ok: --check wrote no hook"; fi
 
 new_repo
 (cd "$TMP/r" && bash "$SCRIPT" >/dev/null 2>&1)

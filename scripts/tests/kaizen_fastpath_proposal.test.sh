@@ -109,7 +109,7 @@ check "table still untouched after the refused write" "$([ "$(shasum "$TMP/table
 
 # Without --evidence-out the summary is still the LAST line of stderr.
 check "summary is the last stderr line without --evidence-out" \
-  "$(tail -n 1 "$TMP/err2" | grep -q 'diff edit(s)' && echo 0 || echo 1)"
+  "$(tail -n 1 "$TMP/err2" | grep >/dev/null 'diff edit(s)' && echo 0 || echo 1)"
 
 # A missing or typo'd --state exits 2 instead of reading as "no candidates".
 rc=0; fp --state "$TMP/typo.json" --table "$TMP/table.md" >/dev/null 2>"$TMP/err8" || rc=$?
@@ -119,7 +119,7 @@ check "missing --state exits 2" "$([ "$rc" -eq 2 ] && grep -q -- '--state file n
 rc=0; python3 "$SCRIPT" --now 2026-11-15T00:00:00Z --state "$FIX/fastpath_state.json" --declined "$TMP/none.json" \
   --table "$TMP/table.md" --evidence-out "$TMP/ev9.md" >/dev/null 2>"$TMP/err9" || rc=$?
 check "stale state still exits 0" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
-check "stale warning is the first stderr line" "$(head -n 1 "$TMP/err9" | grep -q 'STALE SIGNAL' && echo 0 || echo 1)"
+check "stale warning is the first stderr line" "$(head -n 1 "$TMP/err9" | grep >/dev/null 'STALE SIGNAL' && echo 0 || echo 1)"
 check "stale warning is in the evidence section" "$(has "$TMP/ev9.md" '> **Stale signal:** the state watermark (2026-10-01T00:00:00Z, !1200) is 45 days old')"
 
 # An unexpected error (malformed state) exits 2 with a message, never a traceback.

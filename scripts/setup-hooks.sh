@@ -126,7 +126,7 @@ check_hook() { # check_hook <name> <chain-hint-line> <managed-script-basename>
   fi
   # A legacy hook chained as the advice below says: the managed script is invoked on
   # a non-comment line. Without this the advice would leave --check red forever.
-  if [[ -f "$hook_path" ]] && grep -v '^[[:space:]]*#' "$hook_path" 2>/dev/null | grep -qF "$script"; then
+  if [[ -f "$hook_path" ]] && grep -v '^[[:space:]]*#' "$hook_path" 2>/dev/null | grep >/dev/null -F "$script"; then
     ok "$name hook is chained (unmanaged hook invokes $script)"
     return 0
   fi

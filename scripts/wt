@@ -332,7 +332,7 @@ issue_from_branch() {
 }
 
 ensure_lock_label() {
-  forge_run glab label list | grep -qF "$WT_LOCK_LABEL" && return 0
+  forge_run glab label list | grep >/dev/null -F "$WT_LOCK_LABEL" && return 0
   forge_run glab label create -n "$WT_LOCK_LABEL" -c "#ec9a29" \
     -d "Checked out by an agent/worktree (scripts/wt) — do not grab in parallel" \
     >/dev/null || true
