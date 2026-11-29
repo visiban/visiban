@@ -815,12 +815,14 @@ Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by defau
   {
     "sub_column_uid": "s4d8f2h6j9l3", "name": "Doing", "is_wait": false,
     "current_count": 3, "start_count": 2, "end_count": 4,
-    "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null }
+    "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
+    "blocked_days": 0.8
   },
   {
     "sub_column_uid": "s7k1m5p9q2w6", "name": "Ready to pull", "is_wait": true,
-    "current_count": 5, "start_count": null, "end_count": null,
-    "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null }
+    "current_count": 5, "start_count": 1, "end_count": 5,
+    "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
+    "blocked_days": 0.5
   }
 ]
 ```
@@ -831,12 +833,13 @@ Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by defau
 | `name` | string | Sub-column name |
 | `is_wait` | boolean | `true` for the stage's last sub-column, counted as wait time (#1102) |
 | `current_count` | integer | Cards not archived in this sub-column now |
-| `start_count` | integer or null | Cards here at the end of the range's first day, as cumulative flow's `start_count`; `null` when the range has no whole day yet (as cumulative flow) |
+| `start_count` | integer or null | Cards here at the end of the range's first day, as cumulative flow's `start_count`; `null` when the range has no whole day yet (as cumulative flow), and then `null` in every entry |
 | `end_count` | integer or null | Cards here at the end of the range's last day, never past now; `null` as for `start_count` |
 | `sample_size` | integer | Closed visits in the range that spent time in this sub-column |
 | `percentiles` | object | `{p50, p85, p95}` of the time those visits spent in this sub-column, in days, under the same sample-size rule; each is `null` when the sample is too small |
+| `blocked_days` | number | *Added in 1.3* (#2757): blocked time in this sub-column inside the range, in days, unrounded. Never subtracted from any time: a block counts in the sub-column the card was in while blocked, so in the last sub-column it is wait and before it work |
 
-Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles.
+Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles. A visit with no gate record (its entering move predates gate recording, 1.3, and no gate changed during it) has no recorded sub-column, so it is left out of every field but `current_count`, and its dwell sample carries no work/wait split. `blocked_days` reads the range's block rows (as `metrics/blocked/`): `metrics/overview/` reads them once for both sections, and `metrics/dwell/` on a board with a gated stage makes one more query for them.
 
 #### `GET /api/v1/boards/{id}/metrics/blocked/`
 
