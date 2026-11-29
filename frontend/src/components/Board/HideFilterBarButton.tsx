@@ -33,19 +33,20 @@ export default function HideFilterBarButton({ onHide }: { onHide: () => void }) 
  * with `aria-pressed` instead of naming one action. Clicking it keeps the panel open and focus on
  * the switch; the caller only flips the shared show/hide state.
  */
-export function FilterBarSwitch({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
-  return (
-    <Tooltip content={filterBarToggleTooltip(shown)}>
-      <span className="inline-flex shrink-0">
+export function FilterBarSwitch({ shown, onToggle, fullWidth = false }: { shown: boolean; onToggle: () => void; fullWidth?: boolean }) {
+  // #2697 — on the phone sheet the switch is its own full-width 44px row, label at the start and the track at the end.
+  // There is no F key on a phone, so that row drops the shortcut tooltip and aria-keyshortcuts (#2697).
+  const control = (
+      <span className={fullWidth ? "flex w-full" : "inline-flex shrink-0"}>
         <button
           type="button"
           aria-pressed={shown}
-          aria-keyshortcuts={FILTER_BAR_SHORTCUT}
+          aria-keyshortcuts={fullWidth ? undefined : FILTER_BAR_SHORTCUT}
           onClick={onToggle}
           data-filter-bar-switch
-          className="inline-flex items-center gap-2 h-8 px-2 rounded text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className={`${fullWidth ? "flex w-full justify-between min-h-11" : "inline-flex h-8"} items-center gap-2 px-2 rounded text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
         >
-          <span>{FILTER_BAR_NAME}</span>
+          <span>{fullWidth ? `Show ${FILTER_BAR_NAME.toLowerCase()}` : FILTER_BAR_NAME}</span>
           <kbd aria-hidden="true" className="text-xs text-fg-secondary border border-line-strong rounded px-1 leading-4 max-sm:hidden">F</kbd>
           <span
             aria-hidden="true"
@@ -56,8 +57,8 @@ export function FilterBarSwitch({ shown, onToggle }: { shown: boolean; onToggle:
           </span>
         </button>
       </span>
-    </Tooltip>
   );
+  return fullWidth ? control : <Tooltip content={filterBarToggleTooltip(shown)}>{control}</Tooltip>;
 }
 
 /** Focus the toolbar Filters trigger after its filter row is hidden. Deferred so the row has unmounted first. */

@@ -1,5 +1,6 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
+import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -1696,13 +1697,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const fParent = searchParams.get("f_parent");
     // #2370 — the Parent lane filter travels as f_parent_lane=<lane id>.
     const fParentLane = searchParams.get("f_parent_lane");
-    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null;
+    // #2742 — the Due date Custom range travels as f_due_from / f_due_to (YYYY-MM-DD, either optional).
+    const fDueFrom = searchParams.get("f_due_from");
+    const fDueTo = searchParams.get("f_due_to");
+    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
     if (!hasUrlFilters) return persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
     const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
+    const dueRange = parseDueRangeParams(fDueFrom, fDueTo);
+    const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
+      ? (fDue as typeof persistedFilters["dueDate"])
+      : null;
     return {
       ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
+      // A hand-edited link naming both: the preset wins, the same exclusivity the panel keeps.
+      ...(dueRange && duePreset === null ? { dueRange } : {}),
       ...(laneFilter ? { laneFilter } : {}),
       ...(parentFilter !== undefined ? { parentFilter } : {}),
       search: fSearch ?? "",
@@ -1711,9 +1721,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       priorities: fPriorities
         ? (fPriorities.split(",").filter((v) => ["low", "medium", "high", "urgent"].includes(v)) as typeof persistedFilters["priorities"])
         : [],
-      dueDate: (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
-        ? (fDue as typeof persistedFilters["dueDate"])
-        : null,
+      dueDate: duePreset,
       // #371 — custom field filters aren't URL-shareable in this phase; a
       // URL-driven filter link never carries one, so it always starts empty.
       // The visible-controls set still carries over from localStorage so an
@@ -1776,6 +1784,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_parent");
       if (next.parentLaneFilter !== undefined) prev.set("f_parent_lane", String(next.parentLaneFilter));
       else prev.delete("f_parent_lane");
+      if (next.dueRange?.from !== undefined) prev.set("f_due_from", next.dueRange.from);
+      else prev.delete("f_due_from");
+      if (next.dueRange?.to !== undefined) prev.set("f_due_to", next.dueRange.to);
+      else prev.delete("f_due_to");
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);
@@ -2704,7 +2716,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
   const matrixIgnoredFilters = useMemo(() => {
     const out: string[] = [];
-    if (filters.dueDate) out.push("due date");
+    if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
     if (Object.values(filters.customFields).some((v) => isCustomFieldFilterActive(v))) out.push("card fields");
     if (filters.blockedOnly) out.push("blocked only");
     if (filters.subColumnIds?.length) out.push("sub-columns");
@@ -3459,6 +3471,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, [pendingPolicyMove, board.cards, board.columns]);
 
   const activeCount = countActiveFilters(effectiveFilters);
+  // #2696 — "N of M cards" while a filter is active. Beside the Filters button on a desktop; on a phone it is its
+  // own line under the toolbar (#2697), with the filter bar open or hidden.
+  const filterResultCount = activeCount > 0 && panelFilteredCardIds !== null
+    ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length }
+    : null;
 
   const hiddenCount = panelFilteredCardIds !== null
     ? board.cards.filter((c) => !c.archived_at).length - panelFilteredCardIds.size
@@ -3751,7 +3768,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onChange={(next) => { endFilterUndoRun(); setActiveFilterId(null); setFilters(next); }}
               onChangeUndoable={changeWithUndo}
               request={panelRequest}
-              resultCount={activeCount > 0 && panelFilteredCardIds !== null ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length } : null}
+              resultCount={filterResultCount}
               activeCount={activeCount}
               icon={FilterIcon}
               savedFilters={savedFilters}
@@ -3761,6 +3778,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               filterBarShown={showFilters}
               onToggleFilterBar={() => setShowFilters((v) => !v)}
               onOpenLaneFilters={openLaneFilters}
+              laneCardFilterActive={filteredCardIds !== null}
+              ignoredLaneRuleCount={ignoredLaneRuleCount}
               onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               userDateFormat={userDateFormat}
               onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
@@ -3944,6 +3963,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       </nav>
 
+      {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
+      {isPhone && !childrenMode && filterResultCount && (
+        <p data-testid="filters-result-count" className="px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
+          {filterResultCount.shown} of {filterResultCount.total} cards
+        </p>
+      )}
+
       {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
       {showFilters && !childrenMode && (
         <>
@@ -3970,8 +3996,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               />
             </div>
           )}
-          {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lanes popover is not portaled, so its checkbox label row carries its own max-sm:min-h-11. */}
-          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+          {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lane filters popover is portaled (#2697) and lifts its own controls. */}
+          {/* #2697 — on a phone the bar is one line: the saved-filters menu, controls and chips scroll sideways together
+              and the hide chevron stays fixed at the right edge, outside the scroller. */}
+          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+            <div data-filter-bar-scroll className="contents max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:flex-1 max-sm:min-w-0 max-sm:overflow-x-auto">
             <SavedFiltersDropdown
               boardId={board.id}
               filters={effectiveFilters}
@@ -4013,6 +4042,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onScopeChange={setScope}
               userDateFormat={userDateFormat}
             />
+            </div>
             <HideFilterBarButton onHide={() => { setShowFilters(false); focusFiltersTrigger(); }} />
           </div>
         </>

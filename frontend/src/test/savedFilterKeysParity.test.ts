@@ -9,6 +9,7 @@ import { NUMBER_FILTER_OPS } from '../utils/numberFilter'
 import { PARENT_FILTER_MAX_ID } from '../utils/parentFilter'
 import { loadCustomFields } from '../hooks/usePersistedFilters'
 import { DIMENSION_FILTER_RESOLUTIONS } from '../utils/dimensionFilter'
+import { DUE_RANGE_KEYS, sanitizeDueRange } from '../utils/dueRangeFilter'
 
 // #2213 — the backend pins the same fixture against
 // SavedFilterSerializer._STATE_V1_KEYS (test_saved_filters.py), so a
@@ -34,6 +35,7 @@ const FILTER_STATE_KEYS: Record<keyof FilterState, true> = {
   parentLaneFilter: true,
   plannedFilter: true,
   entryFilter: true,
+  dueRange: true,
 }
 
 describe('FilterState keys parity with backend', () => {
@@ -102,6 +104,13 @@ describe('FilterState keys parity with backend', () => {
     expect([...DIMENSION_FILTER_RESOLUTIONS].sort()).toEqual([...fixture.dimensionFilterResolutions].sort())
     const raw = Object.fromEntries(fixture.dimensionFilterValidEntries.map((e, i) => [String(i + 1), e]))
     expect(loadCustomFields(raw)).toEqual(raw)
+  })
+
+  // #2742 — the Custom range keys and every range the serializer accepts must survive the client's load.
+  it('pins the due range keys and valid entries', () => {
+    const f = JSON.parse(readFileSync(resolve(__dirname, '../../../backend/boards/tests/fixtures/filter_state_keys.json'), 'utf8')) as { dueRangeKeys: string[]; dueRangeValidEntries: Record<string, string>[] }
+    expect([...DUE_RANGE_KEYS].sort()).toEqual([...f.dueRangeKeys].sort())
+    for (const entry of f.dueRangeValidEntries) expect(sanitizeDueRange(entry)).toEqual(entry)
   })
 
   it('drops a choice entry with malformed dimension keys', () => {

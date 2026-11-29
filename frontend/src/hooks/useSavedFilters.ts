@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { sanitizeDueRange } from "../utils/dueRangeFilter";
 import type { SavedFilter } from "../types";
 import type { FilterState } from "../components/Board/FilterBar";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
@@ -101,6 +102,8 @@ export function useSavedFilters(boardId: number) {
     // #2550 — absent in a filter saved before the Planned filter existed.
     const plannedFilter = sanitizePlannedFilter(s["plannedFilter"]);
     const entryFilter = sanitizeEntryFilter(s["entryFilter"]);
+    // #2742 — absent in a filter saved before the Custom range existed.
+    const dueRange = sanitizeDueRange(s["dueRange"]);
     return {
       search: typeof s["search"] === "string" ? s["search"] : EMPTY_FILTER.search,
       assigneeIds: Array.isArray(s["assigneeIds"])
@@ -137,6 +140,7 @@ export function useSavedFilters(boardId: number) {
       ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
       ...(plannedFilter !== undefined ? { plannedFilter } : {}),
       ...(entryFilter !== undefined ? { entryFilter } : {}),
+      ...(dueRange ? { dueRange } : {}),
     };
   }, []);
 

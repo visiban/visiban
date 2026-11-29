@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { dueRangeLabel, isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
 import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
 import type { PlannedFilter } from "../../utils/plannedFilter";
@@ -19,6 +20,7 @@ import { choiceColor, explicitChoiceColor, formatCustomFieldValue } from "../../
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isCardBlocked } from "../../utils/blockedState";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { LaneFilterControl } from "./LaneFilterPopover";
 import {
   isLaneFilterActive,
@@ -118,6 +120,11 @@ export interface FilterState {
   plannedFilter?: PlannedFilter;
   /** #2656 — the Entry requirements facet; optional and absent from EMPTY_FILTER (absent = Any), like `plannedFilter`. */
   entryFilter?: EntryFilter;
+  /**
+   * #2742 — the Due date Custom range (inclusive YYYY-MM-DD bounds, either optional). Optional and absent
+   * from EMPTY_FILTER, like `plannedFilter`; the panel keeps it and a `dueDate` preset mutually exclusive.
+   */
+  dueRange?: DueRange;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion
@@ -148,6 +155,7 @@ export function countActiveFilters(f: FilterState): number {
     f.parentLaneFilter !== undefined,
     f.plannedFilter !== undefined,
     f.entryFilter !== undefined,
+    isDueRangeActive(f.dueRange),
     // #2205 — all lane rules count as one dimension; the per-rule count is on the Lanes trigger.
     isLaneFilterActive(f.laneFilter),
   ].filter(Boolean).length;
@@ -321,7 +329,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
     filters.assigneeIds.length > 0,
     filters.labelIds.length > 0,
     filters.priorities.length > 0,
-    filters.dueDate !== null,
+    filters.dueDate !== null || isDueRangeActive(filters.dueRange),
     !!filters.blockedOnly,
   ].filter(Boolean).length;
 
@@ -475,7 +483,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   const [fit, setFit] = useState<{ keys: string; count: number } | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const settled = fit !== null && fit.keys === chipKeys;
-  const shownCount = settled ? Math.min(fit.count, chipItems.length) : chipItems.length;
+  // #2697 — on a phone the whole bar scrolls sideways as one line, so every chip shows and none folds into "+N more".
+  const isPhone = useIsPhoneViewport();
+  const shownCount = settled && !isPhone ? Math.min(fit.count, chipItems.length) : chipItems.length;
   const hiddenChipCount = chipItems.length - shownCount;
   // The first Active row the bar does not show; falls back to the first hidden chip's row when every row has a chip shown.
   const shownRows = new Set(chipItems.slice(0, shownCount).map((c) => c.rowId));
@@ -502,9 +512,10 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
   }, [hasChipItems]);
 
   return (
-    <div className="flex flex-col w-full">
+    // #2697 — on a phone the two rows become one line (controls, then chips) inside the bar's sideways scroller.
+    <div className="flex flex-col w-full max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:w-max">
       {/* Row 1: filter controls */}
-      <div className="flex items-center gap-2 flex-wrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
+      <div className="flex items-center gap-2 flex-wrap max-sm:flex-nowrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
         <span className="w-px h-4 bg-surface-active shrink-0" />
 
         {currentUser && (
@@ -520,6 +531,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             back to "This board" restores the user's search. */}
         {onScopeChange && (
           <SingleSelectDropdown
+            portalMenu
             label="This board"
             triggerPrefix={<span>🔍</span>}
             options={[
@@ -642,21 +654,32 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   onOpenChange={(open) => handleFacetOpenChange("priority", open)}
                 />
               );
-            case "dueDate":
+            case "dueDate": {
+              // #2742 — a Custom range (set in the Filter panel) has no option here: the trigger names it and reads as active.
+              const rangeLabel = filters.dueDate === null ? dueRangeLabel(filters.dueRange) : null;
               return (
                 <SingleSelectDropdown
                   key="dueDate"
+                  portalMenu
                   label="Due date"
                   options={DUE_DATE_OPTIONS}
                   selected={filters.dueDate}
-                  onChange={(dueDate) => onChange({ ...filters, dueDate: dueDate as FilterState["dueDate"] })}
+                  unselectedLabel={rangeLabel !== null ? `Due date: ${rangeLabel}` : undefined}
+                  active={rangeLabel !== null || filters.dueDate !== null}
+                  onChange={(dueDate) => {
+                    // #2742 — a preset replaces a Custom range; the two never apply together.
+                    const { dueRange: _range, ...rest } = filters;
+                    onChange({ ...rest, dueDate: dueDate as FilterState["dueDate"] });
+                  }}
                   onOpenChange={(open) => handleFacetOpenChange("dueDate", open)}
                 />
               );
+            }
             case "blocked":
               return (
                 <SingleSelectDropdown
                   key="blocked"
+                  portalMenu
                   label="Blocked"
                   options={[{ value: "blocked" as const, label: `Blocked only (${blockedCount})` }]}
                   selected={filters.blockedOnly ? "blocked" : null}
@@ -738,9 +761,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
       {/* Row 2: active filter chips (only when at least one chip exists). The
           status beside them is always mounted so its text is announced (#2205). */}
-      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5" : ""}`} data-testid="filter-chip-row">
+      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5 max-sm:mt-0" : ""}`} data-testid="filter-chip-row">
         {chipItems.length > 0 && (
-          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0">
+          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0 max-sm:overflow-visible max-sm:flex-none">
             {chipItems.slice(0, shownCount).map((item) => (
               <span key={item.key} data-chip-item className="inline-flex items-center gap-1.5 shrink-0">{item.node}</span>
             ))}

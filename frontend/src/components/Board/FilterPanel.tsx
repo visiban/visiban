@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { dueRangeLabel } from "../../utils/dueRangeFilter";
+import { DueDateEditor } from "./DueDateEditor";
 import { createPortal } from "react-dom";
 import type { BoardFull, BoardUser, CustomFieldDefinition, SavedFilter } from "../../types";
 import { userDisplayName } from "../../types";
-import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
+import { POPOVER_VIEWPORT_MARGIN, getVisibleViewport, subscribeVisualViewport, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { isCardBlocked } from "../../utils/blockedState";
 import { parentFilterAvailable, parentFilterLabel, parentFilterOptions, parentLaneFilterLabel, parentLaneFilterOptions, type ParentFilter } from "../../utils/parentFilter";
 import { plannedFilterAvailable, plannedFilterLabel, type PlannedFilter } from "../../utils/plannedFilter";
@@ -10,7 +12,8 @@ import { entryFilterLabel, type EntryFilter } from "../../utils/entryFilter";
 import { boardHasEntryRequirements, cardEntryUnmetCount } from "../../utils/entryRequirements";
 import { choiceColor, explicitChoiceColor, formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
 import { choiceColorBase } from "../../constants/choiceColors";
-import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, summarizeLaneFilter } from "../../utils/laneFilter";
+import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
+import LaneFilterPopover from "./LaneFilterPopover";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
@@ -18,6 +21,8 @@ import { stageSubColumns } from "../../utils/stages";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { SWIPE_DISMISS_DISTANCE } from "../../hooks/useSwipeDownDismiss";
 import { FilterBarSwitch } from "./HideFilterBarButton";
 import { FILTER_BAR_SHORTCUT } from "./filterBarToggle";
 import { resolveLaneTiers } from "../../utils/laneBand";
@@ -52,6 +57,9 @@ interface Props {
   onToggleFilterBar: () => void;
   /** Opens the Lanes popover; with a field id, preselects that field's rule (#2660). */
   onOpenLaneFilters: (fieldId?: LaneFieldKey) => void;
+  /** #2748 — passed to the Lane filters popover the Lanes row's Edit rules control opens (see FilterBar). */
+  laneCardFilterActive?: boolean;
+  ignoredLaneRuleCount?: number;
   /** The same save handler the filter bar's Saved dropdown uses; resolves with an error message on failure. */
   onSaveFilter?: (name: string) => Promise<{ error?: string }>;
   userDateFormat?: string;
@@ -92,6 +100,8 @@ export interface FilterPanelRequest {
 const PANEL_WIDTH = 520;
 /** #2691 — the pinned shell's height cap, `min(600px, 80vh)`, under the visible viewport cap. */
 const panelMaxHeight = (visible: string) => `min(600px, 80vh, ${visible})`;
+/** #2697 — the phone sheet opens to this share of the visible viewport, and grows to all of it. */
+const SHEET_OPEN_FRACTION = 0.82;
 
 /** #2694 — a checklist with more options than this gets an inner search. */
 const OPTION_SEARCH_AT = 8;
@@ -146,7 +156,7 @@ const GROUP_LABEL: Record<GroupId, string> = { card: "Card fields", lane: "Swiml
 const rowGroup = (rid: string): GroupId => (rid === "lanes" ? "lane" : rid.startsWith("cf:") ? "custom" : "card");
 /** The FilterState keys a row clears; an optional key is dropped, a required one reset, like Clear all. */
 const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
-  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds"], priority: ["priorities"], dueDate: ["dueDate"], planned: ["plannedFilter"],
+  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds"], priority: ["priorities"], dueDate: ["dueDate", "dueRange"], planned: ["plannedFilter"],
   blocked: ["blockedOnly"], parent: ["parentFilter"], parentLane: ["parentLaneFilter"], subColumn: ["subColumnIds"], trackState: ["trackStates"], lanes: ["laneFilter"],
 };
 /** "A, B +1": the first two values, then a count of the rest. */
@@ -183,7 +193,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -215,9 +225,27 @@ export default function FilterPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const id = useId();
+  // #2697 — below 640px the panel is a bottom sheet: 82% tall, full height when dragged up or while typing.
+  const isPhone = useIsPhoneViewport();
+  const [sheetFull, setSheetFull] = useState(false);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const grabStart = useRef<number | null>(null);
+
+  // #2748 — the Lanes row's Edit rules control opens the Lane filters popover over the panel, anchored to it.
+  const editRulesRef = useRef<HTMLButtonElement>(null);
+  const [laneEditor, setLaneEditor] = useState<DOMRect | null>(null);
+  // An empty host inside the panel the popover is portaled into, so it is part of the modal panel (focus trap,
+  // aria-modal, outside-click test) rather than a sibling at the end of <body>.
+  const [laneEditorHost, setLaneEditorHost] = useState<HTMLDivElement | null>(null);
+  const closeLaneEditor = useRef((refocus: boolean) => {
+    setLaneEditor(null);
+    if (refocus) editRulesRef.current?.focus();
+  }).current;
 
   const close = () => {
     setOpen(false);
+    setLaneEditor(null);
+    setSheetFull(false);
     setAnchor(null);
     setQuery("");
     setAddedNote("");
@@ -239,7 +267,8 @@ export default function FilterPanel({
   // #2694 — priority 26, between the name input (27) and the panel (25): Escape closes an open editor first,
   // then a typed query (below), then the panel.
   useEscapeStack(() => {
-    if (!open || expanded === null) return false;
+    // The Lane filters popover over the panel (#2748) owns Escape at its own tier 25 while it is open.
+    if (!open || expanded === null || laneEditor) return false;
     closeEditor();
   }, 26);
   // A row that just opened moves focus to its editor's first control, so the keyboard lands where it is editing.
@@ -251,7 +280,7 @@ export default function FilterPanel({
   }, [expanded]);
   // Popover tier 25, like the View menu. Escape clears a typed query first (#2437), then closes.
   useEscapeStack(() => {
-    if (!open) return false;
+    if (!open || laneEditor) return false;
     if (query !== "") {
       setQuery("");
       findRef.current?.focus();
@@ -268,10 +297,14 @@ export default function FilterPanel({
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (panelRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
+      // The Lane filters popover opened from Edit rules (#2748) is portaled into the panel, so `contains` covers it.
+      if (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || scrimRef.current?.contains(t)) return;
       close();
     };
     const onScroll = (e: Event) => {
+      // On a phone the browser pans the page to keep a focused input above the keyboard; that is not an outside
+      // scroll, and the modal sheet has a scrim for dismissal (#2697).
+      if (isPhone) return;
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
       close();
     };
@@ -293,7 +326,15 @@ export default function FilterPanel({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open]);
+  }, [open, isPhone]);
+
+  // #2697 — the sheet is anchored to the visible viewport, which the on-screen keyboard shrinks while the layout
+  // viewport stays put; re-render on every visual viewport resize/scroll so its bottom and height follow.
+  const [, setViewportTick] = useState(0);
+  useEffect(() => {
+    if (!open || !isPhone) return;
+    return subscribeVisualViewport(() => setViewportTick((n) => n + 1));
+  }, [open, isPhone]);
 
   // The panel is portaled to <body>: move focus to Find a field on open so Tab from the button does not skip it.
   useEffect(() => {
@@ -303,6 +344,8 @@ export default function FilterPanel({
 
   // #2691 — focus is contained while the panel is open: Tab wraps at either end (frontend/CLAUDE.md
   // § Focus containment for modal surfaces), so the panel is aria-modal and uses the shared trap.
+  // It stays on while the Lane filters popover (#2748) is open: the popover is portaled into the panel and pushes
+  // its own trap on top, so Tab cycles inside the popover, and Escape or Done there returns focus to Edit rules.
   useFocusTrap(panelRef, open && anchor !== null, () => triggerRef.current);
   const focusables = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
   // The board's single-key handler ignores keys inside the panel (data-shortcut-scope="popover"), so the
@@ -442,7 +485,7 @@ export default function FilterPanel({
     value: filters.priorities.length ? PRIORITY_OPTIONS.filter((o) => filters.priorities.includes(o.value)).map((o) => o.label).join(", ") : null,
     parts: PRIORITY_OPTIONS.filter((o) => filters.priorities.includes(o.value)).map((o) => o.label),
   });
-  rows.push({ id: "dueDate", label: "Due date", value: DUE_DATE_OPTIONS.find((o) => o.value === filters.dueDate)?.label ?? null });
+  rows.push({ id: "dueDate", label: "Due date", value: DUE_DATE_OPTIONS.find((o) => o.value === filters.dueDate)?.label ?? dueRangeLabel(filters.dueRange) });
   // #2550 — the Planned row, right after Due date, when the board has planned cards (or while it is active).
   if (plannedFilterAvailable(board.cards, filters.plannedFilter)) {
     const value = plannedFilterLabel(filters.plannedFilter);
@@ -588,6 +631,7 @@ export default function FilterPanel({
     : rows;
   const laneNameHits = needle && showNames ? result.names.filter((h) => h.scope === "lane" && !isLaneBuiltinField(h.fieldId)) : [];
   const valueHits = result.values;
+  const laneTextChoices = useMemo(() => laneTextValueChoices(board.swimlanes, laneFields), [board.swimlanes, laneFields]);
   const laneValueFmt = useMemo(
     () => makeLaneValueFormatter(board.swimlane_custom_field_definitions, userDateFormat),
     [board.swimlane_custom_field_definitions, userDateFormat],
@@ -855,16 +899,7 @@ export default function FilterPanel({
       case "priority":
         return checklist("Priority", PRIORITY_OPTIONS.map((o) => ({ key: o.value, label: o.label, checked: filters.priorities.includes(o.value), onToggle: () => onChange({ ...filters, priorities: toggleIn(filters.priorities, o.value) }), dot: o.color, count: counts.priority.get(o.value) ?? 0 })));
       case "dueDate":
-        return (
-          <div role="radiogroup" aria-label="Due date">
-            {[{ value: null, label: "Any" }, ...DUE_DATE_OPTIONS].map((o) => (
-              <label key={o.value ?? "any"} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
-                <input type="radio" name={`${id}-due`} checked={filters.dueDate === o.value} onChange={() => onChange({ ...filters, dueDate: o.value })} className="accent-primary" />
-                {o.label}
-              </label>
-            ))}
-          </div>
-        );
+        return <DueDateEditor filters={filters} onChange={onChange} name={`${id}-due`} />;
       case "entry": {
         // Counts follow the blockedCount pattern: live cards on the whole board.
         const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
@@ -1014,7 +1049,7 @@ export default function FilterPanel({
         aria-describedby={isSwitch ? `${id}-blocked-count` : undefined}
         aria-expanded={row.id === "lanes" || isSwitch ? undefined : isOpen}
         aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
-        className={`${variant === "active" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
@@ -1025,9 +1060,27 @@ export default function FilterPanel({
         <span className={`truncate text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
       </button>
     );
+    // #2748 — beside the Lanes row, Edit rules opens the Lane filters popover over the panel; the row itself still
+    // hands off to the filter bar's popover (#2205). Escape or Done there returns focus here.
+    const editRules = row.id === "lanes" ? (
+      <button
+        ref={editRulesRef}
+        type="button"
+        data-fp-edit-rules
+        aria-haspopup="dialog"
+        aria-expanded={laneEditor !== null}
+        aria-controls={laneEditor ? `${id}-lane-rules` : undefined}
+        onClick={(e) => setLaneEditor(laneEditor ? null : e.currentTarget.getBoundingClientRect())}
+        className={`shrink-0 whitespace-nowrap inline-flex items-center px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+      >
+        Edit rules
+      </button>
+    ) : null;
     return (
       <li key={row.id}>
-        {variant === "active" ? (
+        {editRules && variant !== "active" ? (
+          <div className="flex items-center gap-1">{button}{editRules}</div>
+        ) : variant === "active" ? (
           <div className="flex items-center gap-1">
             <Tooltip content={row.value ?? ""} position="top">{button}</Tooltip>
             <button
@@ -1039,6 +1092,7 @@ export default function FilterPanel({
             >
               <span aria-hidden="true">&times;</span>
             </button>
+            {editRules}
           </div>
         ) : button}
         {isSwitch && <span id={`${id}-blocked-count`} className="sr-only">{blockedCount === 1 ? "1 blocked card" : `${blockedCount} blocked cards`}</span>}
@@ -1049,28 +1103,78 @@ export default function FilterPanel({
     );
   };
 
+  // #2697 — Done, the scrim and a swipe down close the sheet like Escape does: focus goes back to the Filters
+  // button (or to the bar chip that opened the panel, while it is still there).
+  const closeAndRestore = () => {
+    close();
+    const back = returnFocusRef.current;
+    returnFocusRef.current = null;
+    (back?.isConnected ? back : triggerRef.current)?.focus();
+  };
+  // Typing grows the sheet to full height (the saved row hides with a query), so results stay above the keyboard.
+  const sheetIsFull = sheetFull || query !== "";
+  const onGrabStart = (e: React.TouchEvent) => { grabStart.current = e.touches[0]?.clientY ?? null; };
+  const onGrabEnd = (e: React.TouchEvent) => {
+    const start = grabStart.current;
+    grabStart.current = null;
+    const y = e.changedTouches[0]?.clientY;
+    if (start === null || y === undefined) return;
+    const dy = y - start;
+    if (dy <= -SWIPE_DISMISS_DISTANCE) setSheetFull(true);
+    else if (dy >= SWIPE_DISMISS_DISTANCE) {
+      // Down from full height returns to 82%; down from 82% (or while typing) closes the sheet.
+      if (sheetFull && query === "") setSheetFull(false);
+      else closeAndRestore();
+    }
+  };
+  const visibleHeight = visibleMaxHeight(0);
+  const vv = getVisibleViewport();
+  // Gap between the layout viewport's bottom and the visible region's bottom: the keyboard's height.
+  const sheetBottom = typeof window === "undefined" ? 0 : Math.max(0, window.innerHeight - (vv.top + vv.height));
+  const panelStyle: React.CSSProperties = isPhone
+    ? { position: "fixed", left: 0, right: 0, bottom: sheetBottom, height: sheetIsFull ? visibleHeight : `calc(${visibleHeight} * ${SHEET_OPEN_FRACTION})` }
+    : { position: "fixed", top: anchor?.top, right: anchor?.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: panelMaxHeight(visibleMaxHeight((anchor?.top ?? 0) + POPOVER_VIEWPORT_MARGIN)) };
+
   const panel = open && anchor ? (
     <div
       ref={panelRef}
       id={`${id}-panel`}
       role="dialog"
+      // The Edit rules popover (#2748) is portaled into the panel's own host below, so the panel stays modal.
       aria-modal="true"
       aria-label="Filters"
       data-testid="filter-panel"
       data-shortcut-scope="popover"
       onKeyDown={onPanelKeyDown}
-      style={{ position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: panelMaxHeight(visibleMaxHeight(anchor.top + POPOVER_VIEWPORT_MARGIN)) }}
-      className="z-50 flex flex-col overflow-hidden bg-surface border border-line-strong rounded-lg shadow-lg max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11"
+      data-sheet={isPhone ? (sheetIsFull ? "full" : "open") : undefined}
+      style={panelStyle}
+      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t rounded-t-xl transition-[height] duration-150 ease-out motion-reduce:transition-none" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11`}
     >
       {/* #2691 pinned shell: this header block and the footer never scroll; only the body between them does. */}
       <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b border-line">
+        {isPhone && (
+          // The grab handle: drag up for full height, down to shrink or close; a tap toggles the height.
+          <button
+            type="button"
+            data-testid="filter-sheet-handle"
+            aria-label={sheetIsFull ? "Shrink the Filters sheet" : "Expand the Filters sheet to full height"}
+            aria-expanded={sheetIsFull}
+            onClick={() => setSheetFull(!sheetFull)}
+            onTouchStart={onGrabStart}
+            onTouchEnd={onGrabEnd}
+            onTouchCancel={() => { grabStart.current = null; }}
+            className="-mt-3 flex w-full items-center justify-center min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            <span aria-hidden="true" className="block h-1 w-10 rounded-full bg-line-boundary" />
+          </button>
+        )}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <h2 className="text-sm font-semibold text-fg">Filters</h2>
             {activeCount > 0 && <span data-testid="filter-panel-active-count" className="text-xs text-fg-secondary">{activeCount} active</span>}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />
+            {!isPhone && <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />}
             {onOpenViewOptions && (
               <button
                 type="button"
@@ -1342,6 +1446,18 @@ export default function FilterPanel({
             </div>
           )}
         </div>
+        {isPhone && (
+          <>
+            <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} fullWidth />
+            <button
+              type="button"
+              onClick={closeAndRestore}
+              className="w-full min-h-11 text-sm font-medium text-on-primary bg-button-primary hover:bg-button-primary-hover rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
+            >
+              Done
+            </button>
+          </>
+        )}
         {saveMode && (
           <div className="px-0.5">
             <label className="block text-xs text-fg-secondary mb-1" htmlFor={`${id}-save-name`}>Save current filters as:</label>
@@ -1372,6 +1488,8 @@ export default function FilterPanel({
           </div>
         )}
       </div>
+      {/* #2748 — the Lane filters popover's host: empty, so React's own children of the panel are never touched. */}
+      <div ref={setLaneEditorHost} data-testid="lane-editor-host" />
     </div>
   ) : null;
 
@@ -1411,13 +1529,38 @@ export default function FilterPanel({
         </button>
         </span>
       </Tooltip>
-      {/* #2696 — the result count lives here, once, whether the bar is open or hidden. */}
-      {activeCount > 0 && resultCount && (
+      {/* #2696 — the result count lives here, once, whether the bar is open or hidden. On a phone BoardView puts it
+          on its own line under the toolbar instead (#2697). */}
+      {!isPhone && activeCount > 0 && resultCount && (
         <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0">
           {resultCount.shown} of {resultCount.total} cards
         </span>
       )}
+      {panel && isPhone && createPortal(
+        <div ref={scrimRef} data-testid="filter-sheet-scrim" aria-hidden="true" onClick={closeAndRestore} className="fixed inset-0 z-40 bg-backdrop/60" />,
+        document.body,
+      )}
       {panel && createPortal(panel, document.body)}
+      {panel && laneEditor && laneEditorHost && (
+        <LaneFilterPopover
+          container={laneEditorHost}
+          id={`${id}-lane-rules`}
+          filter={filters.laneFilter}
+          fields={laneFields}
+          onChange={(laneFilter) => {
+            const next = { ...filters, laneFilter };
+            if (!laneFilter) delete next.laneFilter;
+            onChange(next);
+          }}
+          anchorRect={laneEditor}
+          triggerRef={editRulesRef}
+          onClose={closeLaneEditor}
+          fmt={laneValueFmt}
+          textChoices={laneTextChoices}
+          cardFilterActive={laneCardFilterActive}
+          ignoredCount={ignoredLaneRuleCount}
+        />
+      )}
     </>
   );
 }

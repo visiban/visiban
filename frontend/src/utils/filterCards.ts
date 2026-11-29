@@ -11,6 +11,7 @@ import { matchesParentFilter, matchesParentLaneFilter } from "./parentFilter";
 import { activeDueDate } from "./plannedFields";
 import { matchesPlannedFilter } from "./plannedFilter";
 import { matchesEntryFilter } from "./entryFilter";
+import { isDueRangeActive, matchesDueRange } from "./dueRangeFilter";
 import { isDimensionFilterActive, matchesDimensionFilter, type DimensionFilterContext } from "./dimensionFilter";
 
 /**
@@ -41,7 +42,8 @@ export function hasActiveClientFilters(filters: FilterState): boolean {
     filters.parentFilter !== undefined ||
     filters.parentLaneFilter !== undefined ||
     filters.plannedFilter !== undefined ||
-    filters.entryFilter !== undefined
+    filters.entryFilter !== undefined ||
+    isDueRangeActive(filters.dueRange)
   );
 }
 
@@ -222,6 +224,9 @@ export function filterCards(
           if (!card.due_date || card.due_date < todayStr || card.due_date >= nextWeekStr) return false;
         }
       }
+
+      // #2742 — the Custom range, on the card's own due date like Today / This week.
+      if (!matchesDueRange(card.due_date, filters.dueRange)) return false;
 
       // #2367 — sub-column and track state, AND-combined like every other dimension.
       if (!matchesStageFilters(card, filters.subColumnIds, filters.trackStates, stageContext)) return false;

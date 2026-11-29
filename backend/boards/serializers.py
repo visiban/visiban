@@ -6895,8 +6895,14 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         "search", "assigneeIds", "labelIds", "priorities", "dueDate", "blockedOnly",
         "customFields", "visibleCustomFieldFilterIds", "laneFilter",
         "subColumnIds", "trackStates", "parentFilter", "plannedFilter",
-        "parentLaneFilter", "entryFilter",
+        "parentLaneFilter", "entryFilter", "dueRange",
     }
+    # dueRange (#2742) is additive and optional: the Due date Custom range,
+    # {from?, to?} inclusive YYYY-MM-DD bounds, matched client-side on
+    # Card.due_date. A separate key rather than a new dueDate value, so an
+    # older client reads a saved range as "no due-date filter". Mirrored in
+    # frontend/src/utils/dueRangeFilter.ts (pinned by filter_state_keys.json).
+    _DUE_RANGE_KEYS = {"from", "to"}
     # entryFilter (#2656) is additive and optional: "unmet" or "overridden",
     # the board's Entry requirements facet, matched client-side. Mirrored in
     # frontend/src/utils/entryFilter.ts (pinned by filter_state_keys.json).
@@ -6979,7 +6985,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     state_json = serializers.DictField(
         help_text=(
             "Serialized FilterState: {search, assigneeIds, labelIds, priorities, dueDate, "
-            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter}."
+            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter, dueRange}."
         ),
     )
 
@@ -7031,6 +7037,8 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     f"state_json.dueDate must be null or one of {sorted(self._STATE_V1_DUE_DATE)}."
                 )
+        if "dueRange" in value:
+            self._validate_due_range(value["dueRange"])
         if "blockedOnly" in value and not isinstance(value["blockedOnly"], bool):
             raise serializers.ValidationError("state_json.blockedOnly must be true or false.")
         if "subColumnIds" in value:
@@ -7096,6 +7104,24 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         it as a 400. Reuses ``reject_nul_byte``; its ValidationError carries a
         plain string message, which the view flattens to the string ``detail``."""
         reject_nul_byte(value, field_label=label)
+
+    def _validate_due_range(self, rng):
+        """#2742 — {from?, to?}, each a real YYYY-MM-DD date. No other key,
+        and no ordering rule: a From after To is saved as typed (it matches
+        nothing, and the editor says so), like a number "between" whose min
+        exceeds its max."""
+        err = 'state_json.dueRange must be an object with optional "from" and "to" dates (YYYY-MM-DD).'
+        if not isinstance(rng, dict) or set(rng) - self._DUE_RANGE_KEYS:
+            raise serializers.ValidationError(err)
+        for bound in rng.values():
+            # The pattern first: date.fromisoformat also takes "20260301" and
+            # ISO week dates ("2026-W09-1"), which the client never writes.
+            if not isinstance(bound, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", bound):
+                raise serializers.ValidationError(err)
+            try:
+                datetime.date.fromisoformat(bound)
+            except ValueError:
+                raise serializers.ValidationError(err) from None
 
     def _validate_custom_fields(self, cf):
         """Shape check for ``customFields``: {"<field id>": {kind, ...}}.

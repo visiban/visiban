@@ -998,6 +998,7 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 | `labelIds` | integer[] | Label IDs to include |
 | `priorities` | string[] | Subset of `low`, `medium`, `high`, `urgent` |
 | `dueDate` | string \| null | One of `overdue`, `today`, `this_week`, `none`, or `null` for "no filter" |
+| `dueRange` | object | *Added in 1.3* (#2742). The Due date Custom range: `{from?, to?}`, each a calendar date `YYYY-MM-DD`, both inclusive. Either key may be left out for an open range; no other key is accepted, and a bound that is not a real date (`2026-02-30`, `20260301`, an empty string) is a `400` with `state_json.dueRange must be an object with optional "from" and "to" dates (YYYY-MM-DD).` The server does not order the bounds: a `from` after `to` is saved and matches nothing. Optional; absent means no range. Matched in the browser on each card's `due_date`. A separate key from `dueDate` so a client that predates it reads a saved range as no due-date filter |
 | `blockedOnly` | boolean | *Added in 1.3* (#1149). `true` shows only blocked cards (manual or relation). Absent means `false` |
 | `customFields` | object | Custom-field filter values keyed by numeric field id (digit string), at most 50 entries. Each value is `{kind: "text", query}`, `{kind: "number" \| "date", equals}` (strings), or `{kind: "choice" \| "multi_choice", values}` (at most 50 strings). Strings are capped at 500 characters. *Added in 1.3* (#2357): a `number` value may also carry `op`, one of `eq` (the default when absent), `between`, `empty` or `not_empty`, and `min` / `max` strings. A `between` needs a non-blank `min` or `max`; one empty bound means "at least" or "at most", both bounds are inclusive, and `min` greater than `max` is accepted (it matches no card). Every number value still carries `equals`, and clients write `equals: ""` for any op other than `eq`. An unknown `op` returns `400`. `date` values are unchanged: `equals` only. *Added in 1.3* (#2653): a `choice` value, used for a dimension field, may also carry `resolutions` (distinct strings from `open`, `not_set`, `done`, `not_applicable`), `unassigned` (boolean) and `stale` (boolean), all optional. A `{kind, values}` entry saved earlier stays valid. Unknown keys on a `choice` or `multi_choice` entry are ignored, as before 1.3, and so are these three keys on a `multi_choice` entry. |
 | `visibleCustomFieldFilterIds` | integer[] | IDs of custom-field filters shown in the filter bar, at most 50 |
@@ -1038,6 +1039,19 @@ All keys are optional. The total serialized size of `state_json` must not exceed
 | `stale` | boolean | Narrows to cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` or more |
 
 The server checks shape only and does not check the keys against the field. The client applies them to dimension fields. Matching is client-side: `resolutions` and the exact `values` are OR-ed, then `unassigned` and `stale` narrow the result. Additive, so older `{kind, values}` entries and clients are unaffected.
+
+**Due date Custom range (#2742, *Added in 1.3*):** `dueRange` is optional and additive. The client writes `dueDate: null` alongside it; the server does not enforce that pairing.
+
+```json
+{
+  "state_json": {
+    "dueDate": null,
+    "dueRange": { "from": "2026-03-01", "to": "2026-03-31" }
+  }
+}
+```
+
+`{"from": "2026-03-01"}` (no end) and `{"to": "2026-03-31"}` (no start) are valid. A malformed `dueRange` returns `400` with the message given in the `dueRange` row above. A filter saved without `dueRange` reads back unchanged.
 
 **Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, a filter with the same name already exists for this user on this board, `state_json` contains unknown keys or wrong-typed values, or `state_version` is not an integer between 1 and 32767. Since 1.3 (#2653) also `400` when a `choice` entry's `resolutions` is not a list of distinct values from `open`, `not_set`, `done`, `not_applicable`, or `unassigned` / `stale` is not a boolean. The error body is `{"detail": "..."}`.
 

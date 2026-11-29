@@ -223,6 +223,31 @@ test.describe('board phone layout', () => {
     await expect(filter).toBeFocused()
   })
 
+  test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
+    const filter = page.getByRole('button', { name: 'Filters and view options' })
+    await filter.click()
+    const sheet = page.getByTestId('filter-panel')
+    await expect(sheet).toHaveAttribute('data-sheet', 'open')
+    const vh = page.viewportSize()!.height
+    await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height) }).toBe(vh)
+    const box = (await sheet.boundingBox())!
+    expect(box.x).toBe(0)
+    expect(Math.round(box.width)).toBe(390)
+    expect(Math.abs(box.height - vh * 0.82)).toBeLessThanOrEqual(2)
+    await expect(page.getByTestId('filter-sheet-scrim')).toBeVisible()
+    // The Custom range editor's date inputs are 44px too (#2742).
+    await sheet.getByRole('button', { name: /^Due date/ }).first().click()
+    await sheet.getByRole('radio', { name: 'Custom range' }).check()
+    for (const name of ['From', 'To']) expect(Math.round((await sheet.getByLabel(name, { exact: true }).boundingBox())!.height)).toBeGreaterThanOrEqual(44)
+    await sheet.getByRole('textbox', { name: 'Search fields and values to filter' }).fill('pri')
+    await expect(sheet).toHaveAttribute('data-sheet', 'full')
+    await expect(sheet.getByTestId('filter-panel-saved')).toHaveCount(0)
+    expect(await smallControls(page, ['[data-testid="filter-panel"]'])).toEqual([])
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(filter).toBeFocused()
+  })
+
   test('every control in the open panels, menus, drawer and notifications is at least 44px (#2341)', async ({ page }) => {
     await page.route(/\/api\/v1\/notifications\/$/, (route) => route.fulfill({
       status: 200, contentType: 'application/json',
@@ -280,19 +305,53 @@ test.describe('board phone layout', () => {
     await sweep('[role="dialog"][aria-label="Main navigation"]')
   })
 
+  test('a single-select facet menu is not clipped by the sideways-scrolling filter bar (#2697)', async ({ page }) => {
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
+    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
+    await page.keyboard.press('Escape')
+    const bar = page.getByRole('search', { name: 'Board filters' })
+    await expect(bar).toBeVisible()
+    const addFilter = bar.getByRole('button', { name: '+ Filter' })
+    await addFilter.scrollIntoViewIfNeeded()
+    await addFilter.click()
+    await page.locator('[role="group"] label:has(input[type="checkbox"])', { hasText: 'Due date' }).click()
+    await page.keyboard.press('Escape')
+    const due = bar.getByRole('button', { name: /^Due date/ })
+    await due.scrollIntoViewIfNeeded()
+    await due.click()
+    const menu = page.getByRole('menu').last()
+    await expect(menu).toBeVisible()
+    // A menu clipped by the bar's overflow keeps its full content height in scrollHeight but renders shorter.
+    const m = await menu.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top, bottom: r.bottom, height: r.height, scrollHeight: el.scrollHeight, vh: window.innerHeight }
+    })
+    expect(m.height).toBeGreaterThanOrEqual(m.scrollHeight - 1)
+    expect(m.top).toBeGreaterThanOrEqual(0)
+    expect(m.bottom).toBeLessThanOrEqual(m.vh)
+    // Portaled out of the bar, so the bar's overflow cannot clip it.
+    expect(await bar.locator('[role="menu"]').count()).toBe(0)
+  })
+
   test('the filter bar facet menus, Activity drawer, Board Health popover and command palette are 44px (#2350, #2351)', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const rowHeights = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
     // Facet menus render at document.body, so they carry their own rules. The option's checkbox is a decorative 16px mark inside a 44px row (intended).
     await page.getByRole('button', { name: 'Filters and view options' }).click()
-    await page.getByRole('button', { name: 'Filter bar', exact: true }).click()
+    await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
     expect(await smallControls(page, ['[role="search"]'])).toEqual([])
-    // The "+ Filter" menu is a CheckboxDropdown, as is every facet; its menu is portaled to document.body.
-    await bar.getByRole('button', { name: '+ Filter' }).click()
+    // The "+ Filter" menu is a CheckboxDropdown (the assignee, label and priority facets are too); its menu is portaled to document.body.
+    // The bar is one sideways-scrolling line (#2697): bring a control into view before opening its menu, or the
+    // scroll Playwright's click makes lands after the open and the anchored menu closes on it.
+    const addFilter = bar.getByRole('button', { name: '+ Filter' })
+    await addFilter.scrollIntoViewIfNeeded()
+    await addFilter.click()
     const optionRows = page.locator('[role="group"] label:has(input[type="checkbox"])')
     await expect(optionRows.first()).toBeVisible()
     const rows = await optionRows.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
@@ -300,7 +359,9 @@ test.describe('board phone layout', () => {
     expect(Math.min(...rows)).toBeGreaterThanOrEqual(44)
     await page.keyboard.press('Escape')
     // The Saved filters menu is portaled too (AnchoredMenuPanel), so it carries its own descendant rule.
-    await bar.getByRole('button', { name: 'Saved filters' }).click()
+    const savedBtn = bar.getByRole('button', { name: 'Saved filters' })
+    await savedBtn.scrollIntoViewIfNeeded()
+    await savedBtn.click()
     await expect(page.getByRole('group', { name: 'Saved filters' })).toBeVisible()
     expect(await smallControls(page, ['[role="group"][aria-label="Saved filters"]'])).toEqual([])
     await page.keyboard.press('Escape')
@@ -424,7 +485,7 @@ test.describe('board phone layout', () => {
   })
 
   test('the Lanes popover in the filter bar has 44px targets, its checkbox row included (#2350)', async ({ page }) => {
-    // Two lanes offer the Lanes control. Its popover is not portaled, so it sits inside role=search, whose
+    // Two lanes offer the Lanes control. Its popover is portaled to <body> (#2697), so it lifts its own controls; its
     // descendant rule skips a checkbox: the "Hide lanes with no matching cards" label row carries its own 44px.
     await routeBoard(page, { ...BOARD_FULL, swimlanes: [SWIMLANE, { ...SWIMLANE, id: 2, uid: 'swimlane02x', name: 'Second lane', position: 1 }] })
     await page.goto(`/boards/${BOARD_FULL.id}`)
@@ -432,12 +493,46 @@ test.describe('board phone layout', () => {
     await page.keyboard.press('/')
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
-    await bar.getByRole('button', { name: /^Lane filters/ }).click()
-    const pop = bar.getByRole('dialog', { name: 'Lane filters' })
+    const lanes = bar.getByRole('button', { name: /^Lane filters/ })
+    await lanes.scrollIntoViewIfNeeded()
+    await lanes.click()
+    const pop = page.getByRole('dialog', { name: 'Lane filters' })
     await expect(pop).toBeVisible()
     const row = pop.locator('label:has([data-testid="lane-filter-hide-unmatched"])')
     expect(Math.round((await row.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
-    expect(await smallControls(page, ['[role="search"] [role="dialog"]'])).toEqual([])
+    expect(await smallControls(page, ['[data-lane-filter-popover]'])).toEqual([])
+  })
+
+  test('the filter bar is one sideways-scrolling line with the hide chevron fixed at the right edge (#2697)', async ({ page }) => {
+    const labels = Array.from({ length: 8 }, (_, i) => ({ id: 300 + i, uid: `lbl30${i}xxxx`, name: `Release blocker ${i + 1}`, color: '#2563eb' }))
+    await routeBoard(page, { ...BOARD_FULL, labels } as unknown as typeof BOARD_FULL)
+    await page.goto(`/boards/${BOARD_FULL.id}?f_labels=${labels.map((l) => l.id).join(',')}`)
+    await expect(page.getByRole('button', { name: /^Filters/ })).toBeVisible({ timeout: 10_000 })
+    // The count is its own line under the toolbar, whether the bar is open or hidden.
+    const count = page.getByTestId('filters-result-count')
+    await expect(count).toHaveText(/^0 of \d+ cards$/)
+    const toolbar = (await page.locator('nav').filter({ has: page.getByRole('button', { name: /^Filters/ }) }).first().boundingBox())!
+    expect((await count.boundingBox())!.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height - 1)
+    const bar = page.getByRole('search', { name: 'Board filters' })
+    if (!(await bar.isVisible())) await page.keyboard.press('/')
+    await expect(bar).toBeVisible()
+    await expect(count).toBeVisible()
+    // One line: every chip is rendered (no +N more), all on the hide chevron's line, and the scroller overflows.
+    const barBox = (await bar.boundingBox())!
+    await expect(bar.locator('[data-chip-more]')).toHaveCount(0)
+    await expect(bar.locator('[data-chip-item]')).toHaveCount(8)
+    const mid = (b: { y: number; height: number }) => b.y + b.height / 2
+    const hideMid = mid((await bar.getByRole('button', { name: 'Hide filter bar' }).boundingBox())!)
+    for (const chip of await bar.locator('[data-chip-item]').all()) expect(Math.abs(mid((await chip.boundingBox())!) - hideMid)).toBeLessThanOrEqual(8)
+    const scroller = bar.locator('[data-filter-bar-scroll]')
+    expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    // The chevron stays at the right edge, outside the scroller, before and after scrolling.
+    const hide = bar.getByRole('button', { name: 'Hide filter bar' })
+    const before = (await hide.boundingBox())!
+    expect(before.x + before.width).toBeGreaterThan(barBox.x + barBox.width - 20)
+    await scroller.evaluate((el) => { el.scrollLeft = el.scrollWidth })
+    expect((await hide.boundingBox())!.x).toBe(before.x)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
   test('the column policy popover is 44px (#2350)', async ({ page }) => {

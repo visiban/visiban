@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { SwimlaneCustomFieldDefinition } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import CheckboxDropdown from "../Common/CheckboxDropdown";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import ActiveMark from "../Common/ActiveMark";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import {
@@ -79,6 +81,12 @@ interface Props {
   ignoredCount?: number;
   /** #2660 — focus this field's rule on open, adding one when the filter has none for it. */
   preselectField?: LaneFieldKey | null;
+  /**
+   * Where the popover is portaled (default <body>). The Filter panel passes an empty host inside itself (#2748), so
+   * the popover is part of the panel's modal dialog: the panel's trap, `aria-modal` and outside-click test hold, and
+   * the popover traps Tab in itself on top of the panel's trap.
+   */
+  container?: HTMLElement;
 }
 
 type FocusTarget = { kind: "row"; id: number } | { kind: "add" };
@@ -105,9 +113,20 @@ function MenuUnmountGuard({ ruleId, onGone }: { ruleId: number; onGone: (key: st
  * Complete rules apply live (filters are reversible view state); Done only
  * closes. Inner menus are deliberately not portaled: a portaled menu would sit
  * outside the panel and the focusin-outside close would fire on it.
+ *
+ * The popover itself is portaled out of its trigger's DOM (#2697/#2748): the filter bar
+ * is a single scrolling line on phones, so the bar's copy goes to <body>. The Filter
+ * panel opens it from its Lanes row's Edit rules control (#2748) and portals it into an
+ * empty host inside the panel (`container`), so it is part of the panel's modal dialog;
+ * `position: fixed` is not clipped there (the panel has no transform), and z-[60] puts
+ * it above the panel's other content. Outside the bar, it lifts its own controls to
+ * 44px on phones (`max-sm:` rules on its root).
  */
-export default function LaneFilterPopover({ filter, fields, onChange, anchorRect, triggerRef, onClose, fmt, id, textChoices, cardFilterActive = false, ignoredCount = 0, preselectField = null }: Props) {
+export default function LaneFilterPopover({ filter, fields, onChange, anchorRect, triggerRef, onClose, fmt, id, textChoices, cardFilterActive = false, ignoredCount = 0, preselectField = null, container }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Inside the Filter panel (#2748) the popover is a nested dialog of a modal one: Tab cycles inside it, and the
+  // trap stack lets only this innermost trap act. In the filter bar it stays untrapped (focus leaving closes it).
+  useFocusTrap(panelRef, container !== undefined);
   const listRef = useRef<HTMLDivElement>(null);
   // #2231 — the inner menus are in-flow (not portaled, see frontend/CLAUDE.md
   // #2205), so an `absolute` menu opened from a short rule list is clipped by
@@ -155,10 +174,19 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
   const typeOf = (r: LaneRule): RuleFieldType | null =>
     r.field === null ? null : ((fieldsById.get(r.field)?.field_type as RuleFieldType | undefined) ?? null);
 
+  const lastWidthRef = useRef(typeof window === "undefined" ? 0 : window.innerWidth);
   const top = useAnchoredPlacement(panelRef, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
     deps: [ruleCount, items.length, menuReserve],
-    onResize: () => onClose(false),
+    // A soft keyboard resizes the viewport (height only) when a value input takes focus; closing on that would shut
+    // the popover as the user starts typing. Ignore a height-only resize while focus is inside it, like the Filter
+    // panel does (#2697).
+    onResize: () => {
+      const widthChanged = window.innerWidth !== lastWidthRef.current;
+      lastWidthRef.current = window.innerWidth;
+      if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
+      onClose(false);
+    },
     onOutsideScroll: () => onClose(false),
   });
 
@@ -499,15 +527,16 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
     );
   };
 
-  return (
+  return createPortal(
     <div
       ref={panelRef}
       id={id}
       role="dialog"
       tabIndex={-1}
+      data-lane-filter-popover
       aria-labelledby={headingId}
       aria-describedby={readsAsId}
-      className="fixed z-50 bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none"
+      className="fixed z-[60] bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
       // Single-key board shortcuts (`f`, `e`, …) listen on the document and only
       // skip text fields, so a printable key on a button in here would reach
       // them. Escape and modified keys still propagate (the Escape stack).
@@ -647,7 +676,8 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
           Done
         </button>
       </div>
-    </div>
+    </div>,
+    container ?? document.body,
   );
 }
 
