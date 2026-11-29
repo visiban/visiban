@@ -192,6 +192,9 @@ def add_analytics_history(board, *, key, actor, anchor, assignees=(), **counts):
     CardActivity.objects.bulk_update(activities, ["created_at"], batch_size=_BATCH)
     CardBlock.objects.bulk_create(blocks, batch_size=_BATCH)
     CardGateTransition.objects.bulk_create(gates, batch_size=_BATCH)
+    # The plan gates one stage; any other stage split into sub-columns gets its
+    # passes here, so every gated stage has a work/wait split (#2759).
+    add_history_gates(board, actor=actor)
     return len(cards)
 
 
@@ -217,8 +220,11 @@ def add_history_gates(board, *, actor):
     # plan depends on the planner's row estimates, and on CI tables churned by
     # earlier seeding tests it picked a plan that ran for over 25 minutes.
     card_ids = set(board.cards.filter(title__contains=HISTORY_TITLE_MARK).values_list("id", flat=True))
-    card_ids -= set(
-        CardGateTransition.objects.filter(card_id__in=card_ids).values_list("card_id", flat=True)
+    # A visit already carrying passes is skipped per (card, stage), not per
+    # card: the planner gates one stage per board, so a board with two gated
+    # stages (Customer Implementation's Build and UAT) has the second to fill.
+    done_visits = set(
+        CardGateTransition.objects.filter(card_id__in=card_ids).values_list("card_id", "column_id")
     )
     if not card_ids:
         return 0
@@ -234,7 +240,7 @@ def add_history_gates(board, *, actor):
     for card_moves in by_card.values():
         for i, mv in enumerate(card_moves[:-1]):
             subs = gated.get(mv.to_column_id)
-            if not subs:
+            if not subs or (mv.card_id, mv.to_column_id) in done_visits:
                 continue
             # The movement fields move_card writes: entered at gate 0, left
             # with every gate passed and none open.
