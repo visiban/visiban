@@ -820,3 +820,18 @@ class CsvImportTests(TestCase):
     def test_an_invalid_due_date_is_refused_with_the_row_number(self):
         resp = self.upload("Title,Column,Swimlane,Due Date\r\nOne,Todo,Lane,2020-02-30\r\n")
         self.assertEqual((resp.status_code, resp.data["detail"]), (400, "Row 2: invalid Due Date: '2020-02-30'"))
+
+    def test_custom_columns_are_created_as_text_fields(self):
+        text = "Title,Column,Swimlane,Custom: Notes,Swimlane Custom: Region\r\nOne,Todo,Lane,n1,EMEA\r\n"
+        resp = self.upload(text)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        board = Board.objects.get(pk=resp.data["id"])
+        self.assertEqual(
+            [(d.name, d.field_type) for d in CustomFieldDefinition.objects.filter(board=board)], [("Notes", "text")],
+        )
+        from boards.models import SwimlaneCustomFieldDefinition
+
+        self.assertEqual(
+            [(d.name, d.field_type) for d in SwimlaneCustomFieldDefinition.objects.filter(board=board)],
+            [("Region", "text")],
+        )
