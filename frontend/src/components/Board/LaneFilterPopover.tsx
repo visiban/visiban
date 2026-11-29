@@ -107,7 +107,7 @@ function MenuUnmountGuard({ ruleId, onGone }: { ruleId: number; onGone: (key: st
  * closes. Inner menus are deliberately not portaled: a portaled menu would sit
  * outside the panel and the focusin-outside close would fire on it.
  *
- * The popover itself is portaled to <body> (#2697/#2744): the filter bar is a single
+ * The popover itself is portaled to <body> (#2697/#2748): the filter bar is a single
  * scrolling line on phones, and the Filter panel opens it from its Lanes row's Edit
  * rules control (#2748), so it cannot sit inside either. Being outside the bar, it
  * lifts its own controls to 44px on phones (`max-sm:` rules on its root), and
