@@ -221,6 +221,8 @@ def estimate(sid, ids, since, until, projects_dir, table, err, orchestrator_only
     try:
         with open(main_path, encoding="utf-8", errors="replace") as f:
             orows, ostats = tu.measure_rows(f, since, until, side="main")
+            # #2810: a zero-byte or damaged transcript opens fine and yields nothing; that is not "empty".
+            unread = not orchestrator_only and tu.unmeasured(ostats, os.fstat(f.fileno()).st_size)
     except OSError:
         if orchestrator_only:
             raise Omit("a transcript could not be read")
@@ -586,7 +588,34 @@ def _cases(tmp, check):
               rc == 0 and o.getvalue() == want and "orchestrator transcript could not be read" in e.getvalue()
               and "est-cost: orchestrator model" not in e.getvalue() and "est-cost: subagent model m-b 30.00 USD" in e.getvalue(),
               repr((rc, o.getvalue(), e.getvalue())))
+    # A transcript that opens but cannot be measured (only a truncated line, or zero bytes) is the same lower
+    # bound, and the whole chain agrees: no statement, a `+` line, an `n/a` Orchestrator row.
     import importlib.util as _ilu
+    mods = []
+    for name, fname in (("orch_tokens_est_2810", "orchestrator-tokens.py"), ("cost_table_est_2810", "cost-table.py")):
+        spec = _ilu.spec_from_file_location(name, os.path.join(HERE, fname))
+        mods.append(_ilu.module_from_spec(spec))
+        spec.loader.exec_module(mods[-1])
+    sid6, a6 = "6a6b6c6d-1111-2222-3333-444455556666", "a6666666666666666"
+    write(os.path.join(base, sid6, "subagents", "agent-%s.jsonl" % a6), [entry("s7", ts, u(0, 0, 0, 1000000), True, "m-b")])
+    with open(os.path.join(base, sid6, "subagents", "agent-%s.meta.json" % a6), "w") as f:
+        json.dump({}, f)
+    win6 = ["--since", "2026-11-01T09:00:00Z", "--until", "2026-11-01T11:00:00Z", "--projects-dir", projects]
+    for label, text in (("only a truncated line", '{"type": "assistant", "timest'), ("zero bytes", "")):
+        with open(os.path.join(base, sid6 + ".jsonl"), "w", encoding="utf-8") as f:
+            f.write(text)
+        o, e = io.StringIO(), io.StringIO()
+        rc = run(["--agent", a6, "--prices", good, "--session", sid6] + win6, o, e, enabled=lambda: 0, today=TODAY)
+        oo, oe = io.StringIO(), io.StringIO()
+        mods[0].run([sid6] + win6, oo, oe, enabled=lambda: 0)
+        body = "## Gates\n\nsubagent-tokens: 1000000\n%s%s" % (oo.getvalue(), o.getvalue())
+        table_ = "\n".join(mods[1].comment_lines(body, 2810, None, oe.getvalue() + e.getvalue()))
+        row = next((r for r in table_.split("\n") if r.startswith("| Orchestrator")), "")
+        check("#2810: an orchestrator transcript of %s gives a `+` line, no statement and an n/a Orchestrator row" % label,
+              rc == 0 and o.getvalue() == "est-cost-usd: 30.00+ (prices 2026-11-03)\n" and oo.getvalue() == ""
+              and mods[0].NONE_IN_WINDOW not in oe.getvalue() and "none in the window" not in e.getvalue()
+              and "n/a" in row and "none in the window" not in table_ and "30.00+ USD" in table_,
+              repr((rc, o.getvalue(), e.getvalue(), oe.getvalue(), table_)))
     _sp = _ilu.spec_from_file_location("cost_ledger_lines_2810", os.path.join(HERE, "cost_ledger_lines.py"))
     _cl = _ilu.module_from_spec(_sp)
     _sp.loader.exec_module(_cl)

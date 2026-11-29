@@ -147,6 +147,13 @@ def _new_stats():
     return {"messages": 0, "malformed": 0, "sidechain": 0, "duplicate": 0, "outside": 0, "empty": 0}
 
 
+def unmeasured(stats, size):
+    """True when a transcript that opened must still count as NOT read (#2810): it is zero bytes, or it
+    yielded no usage while holding lines that would not parse (a truncated or damaged file). Either way
+    "no usage" is not a measurement, so it is never reported as an empty window."""
+    return size == 0 or (stats["messages"] == 0 and stats["malformed"] > 0)
+
+
 def _collect(lines, since, until, side, stats, by_id, anon):
     """Fold one source's entries into by_id/anon/stats (the body of measure_rows_sources)."""
     for raw in lines:
