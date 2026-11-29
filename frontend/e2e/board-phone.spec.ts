@@ -223,6 +223,31 @@ test.describe('board phone layout', () => {
     await expect(filter).toBeFocused()
   })
 
+  test('the Filter panel is a bottom sheet: 82% tall, full height while typing, Done returns focus (#2697)', async ({ page }) => {
+    const filter = page.getByRole('button', { name: 'Filters and view options' })
+    await filter.click()
+    const sheet = page.getByTestId('filter-panel')
+    await expect(sheet).toHaveAttribute('data-sheet', 'open')
+    const vh = page.viewportSize()!.height
+    await expect.poll(async () => { const b = (await sheet.boundingBox())!; return Math.round(b.y + b.height) }).toBe(vh)
+    const box = (await sheet.boundingBox())!
+    expect(box.x).toBe(0)
+    expect(Math.round(box.width)).toBe(390)
+    expect(Math.abs(box.height - vh * 0.82)).toBeLessThanOrEqual(2)
+    await expect(page.getByTestId('filter-sheet-scrim')).toBeVisible()
+    // The Custom range editor's date inputs are 44px too (#2742).
+    await sheet.getByRole('button', { name: /^Due date/ }).first().click()
+    await sheet.getByRole('radio', { name: 'Custom range' }).check()
+    for (const name of ['From', 'To']) expect(Math.round((await sheet.getByLabel(name, { exact: true }).boundingBox())!.height)).toBeGreaterThanOrEqual(44)
+    await sheet.getByRole('textbox', { name: 'Search fields and values to filter' }).fill('pri')
+    await expect(sheet).toHaveAttribute('data-sheet', 'full')
+    await expect(sheet.getByTestId('filter-panel-saved')).toHaveCount(0)
+    expect(await smallControls(page, ['[data-testid="filter-panel"]'])).toEqual([])
+    await sheet.getByRole('button', { name: 'Done' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(filter).toBeFocused()
+  })
+
   test('every control in the open panels, menus, drawer and notifications is at least 44px (#2341)', async ({ page }) => {
     await page.route(/\/api\/v1\/notifications\/$/, (route) => route.fulfill({
       status: 200, contentType: 'application/json',
@@ -286,7 +311,7 @@ test.describe('board phone layout', () => {
     const rowHeights = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))
     // Facet menus render at document.body, so they carry their own rules. The option's checkbox is a decorative 16px mark inside a 44px row (intended).
     await page.getByRole('button', { name: 'Filters and view options' }).click()
-    await page.getByRole('button', { name: 'Filter bar', exact: true }).click()
+    await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()

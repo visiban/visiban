@@ -20,6 +20,8 @@ import { stageSubColumns } from "../../utils/stages";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
+import { SWIPE_DISMISS_DISTANCE } from "../../hooks/useSwipeDownDismiss";
 import { FilterBarSwitch } from "./HideFilterBarButton";
 import { FILTER_BAR_SHORTCUT } from "./filterBarToggle";
 import { resolveLaneTiers } from "../../utils/laneBand";
@@ -94,6 +96,8 @@ export interface FilterPanelRequest {
 const PANEL_WIDTH = 520;
 /** #2691 — the pinned shell's height cap, `min(600px, 80vh)`, under the visible viewport cap. */
 const panelMaxHeight = (visible: string) => `min(600px, 80vh, ${visible})`;
+/** #2697 — the phone sheet opens to this share of the visible viewport, and grows to all of it. */
+const SHEET_OPEN_FRACTION = 0.82;
 
 /** #2694 — a checklist with more options than this gets an inner search. */
 const OPTION_SEARCH_AT = 8;
@@ -217,9 +221,15 @@ export default function FilterPanel({
   const panelRef = useRef<HTMLDivElement>(null);
   const findRef = useRef<HTMLInputElement>(null);
   const id = useId();
+  // #2697 — below 640px the panel is a bottom sheet: 82% tall, full height when dragged up or while typing.
+  const isPhone = useIsPhoneViewport();
+  const [sheetFull, setSheetFull] = useState(false);
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const grabStart = useRef<number | null>(null);
 
   const close = () => {
     setOpen(false);
+    setSheetFull(false);
     setAnchor(null);
     setQuery("");
     setAddedNote("");
@@ -270,7 +280,7 @@ export default function FilterPanel({
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (panelRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
+      if (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || scrimRef.current?.contains(t)) return;
       close();
     };
     const onScroll = (e: Event) => {
@@ -1042,6 +1052,35 @@ export default function FilterPanel({
     );
   };
 
+  // #2697 — Done, the scrim and a swipe down close the sheet like Escape does: focus goes back to the Filters
+  // button (or to the bar chip that opened the panel, while it is still there).
+  const closeAndRestore = () => {
+    close();
+    const back = returnFocusRef.current;
+    returnFocusRef.current = null;
+    (back?.isConnected ? back : triggerRef.current)?.focus();
+  };
+  // Typing grows the sheet to full height (the saved row hides with a query), so results stay above the keyboard.
+  const sheetIsFull = sheetFull || query !== "";
+  const onGrabStart = (e: React.TouchEvent) => { grabStart.current = e.touches[0]?.clientY ?? null; };
+  const onGrabEnd = (e: React.TouchEvent) => {
+    const start = grabStart.current;
+    grabStart.current = null;
+    const y = e.changedTouches[0]?.clientY;
+    if (start === null || y === undefined) return;
+    const dy = y - start;
+    if (dy <= -SWIPE_DISMISS_DISTANCE) setSheetFull(true);
+    else if (dy >= SWIPE_DISMISS_DISTANCE) {
+      // Down from full height returns to 82%; down from 82% (or while typing) closes the sheet.
+      if (sheetFull && query === "") setSheetFull(false);
+      else closeAndRestore();
+    }
+  };
+  const visibleHeight = visibleMaxHeight(0);
+  const panelStyle: React.CSSProperties = isPhone
+    ? { position: "fixed", left: 0, right: 0, bottom: 0, height: sheetIsFull ? visibleHeight : `calc(${visibleHeight} * ${SHEET_OPEN_FRACTION})` }
+    : { position: "fixed", top: anchor?.top, right: anchor?.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: panelMaxHeight(visibleMaxHeight((anchor?.top ?? 0) + POPOVER_VIEWPORT_MARGIN)) };
+
   const panel = open && anchor ? (
     <div
       ref={panelRef}
@@ -1052,18 +1091,35 @@ export default function FilterPanel({
       data-testid="filter-panel"
       data-shortcut-scope="popover"
       onKeyDown={onPanelKeyDown}
-      style={{ position: "fixed", top: anchor.top, right: anchor.right, width: PANEL_WIDTH, maxWidth: `calc(100vw - ${2 * POPOVER_VIEWPORT_MARGIN}px)`, maxHeight: panelMaxHeight(visibleMaxHeight(anchor.top + POPOVER_VIEWPORT_MARGIN)) }}
-      className="z-50 flex flex-col overflow-hidden bg-surface border border-line-strong rounded-lg shadow-lg max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11"
+      data-sheet={isPhone ? (sheetIsFull ? "full" : "open") : undefined}
+      style={panelStyle}
+      className={`z-50 flex flex-col overflow-hidden bg-surface border-line-strong shadow-lg ${isPhone ? "border-t rounded-t-xl transition-[height] duration-150 ease-out motion-reduce:transition-none" : "border rounded-lg"} max-sm:[&_button]:min-h-11 max-sm:[&_input[type=text]]:min-h-11 max-sm:[&_input[type=number]]:min-h-11 max-sm:[&_input[type=date]]:min-h-11`}
     >
       {/* #2691 pinned shell: this header block and the footer never scroll; only the body between them does. */}
       <div data-testid="filter-panel-header" className="shrink-0 px-3 pt-3 pb-2 space-y-2 border-b border-line">
+        {isPhone && (
+          // The grab handle: drag up for full height, down to shrink or close; a tap toggles the height.
+          <button
+            type="button"
+            data-testid="filter-sheet-handle"
+            aria-label={sheetIsFull ? "Shrink the Filters sheet" : "Expand the Filters sheet to full height"}
+            aria-expanded={sheetIsFull}
+            onClick={() => setSheetFull(!sheetFull)}
+            onTouchStart={onGrabStart}
+            onTouchEnd={onGrabEnd}
+            onTouchCancel={() => { grabStart.current = null; }}
+            className="-mt-3 flex w-full items-center justify-center min-h-11 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            <span aria-hidden="true" className="block h-1 w-10 rounded-full bg-line-strong" />
+          </button>
+        )}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-2 min-w-0">
             <h2 className="text-sm font-semibold text-fg">Filters</h2>
             {activeCount > 0 && <span data-testid="filter-panel-active-count" className="text-xs text-fg-secondary">{activeCount} active</span>}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />
+            {!isPhone && <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} />}
             {onOpenViewOptions && (
               <button
                 type="button"
@@ -1335,6 +1391,18 @@ export default function FilterPanel({
             </div>
           )}
         </div>
+        {isPhone && (
+          <>
+            <FilterBarSwitch shown={filterBarShown} onToggle={onToggleFilterBar} fullWidth />
+            <button
+              type="button"
+              onClick={closeAndRestore}
+              className="w-full min-h-11 text-sm font-medium text-on-primary bg-button-primary hover:bg-button-primary-hover rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
+            >
+              Done
+            </button>
+          </>
+        )}
         {saveMode && (
           <div className="px-0.5">
             <label className="block text-xs text-fg-secondary mb-1" htmlFor={`${id}-save-name`}>Save current filters as:</label>
@@ -1409,6 +1477,10 @@ export default function FilterPanel({
         <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0">
           {resultCount.shown} of {resultCount.total} cards
         </span>
+      )}
+      {panel && isPhone && createPortal(
+        <div ref={scrimRef} data-testid="filter-sheet-scrim" aria-hidden="true" onClick={closeAndRestore} className="fixed inset-0 z-40 bg-backdrop/60" />,
+        document.body,
       )}
       {panel && createPortal(panel, document.body)}
     </>
