@@ -584,7 +584,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 
 | Endpoint | What `limit` cuts | Added with `limit` |
 |---|---|---|
-| `cycle-time` | `samples`, downsampled: the `limit / 4` longest cycle times are always kept, the rest an even spread over the others in their usual order (by completion) | `samples_total`, `sampled` |
+| `cycle-time` | `samples`, downsampled: the `limit / 4` longest cycle times are always kept, the rest an even spread over the others in their usual order (by completion) | `samples_total`, `sampled`; the same cut applies to `lead_time.samples`, with `lead_time.samples_total` and `lead_time.sampled`. Top-level `sampled` is `true` if either list was cut (*1.3*, #2756) |
 | `wip-age` | `samples`, downsampled the same way: the oldest are always kept | `samples_total`, `past_p85_count` (samples older than the cycle-time p85, strict `>`), each column's `sample_count` and `past_p85_count`, `sampled` |
 | `throughput` | each period's `card_uids` (and `by_group[].card_uids`) to the first `limit`; `count` is never cut | `sampled` |
 | `attention` | `items` to the first `limit`, in their usual order: cards in progress first, oldest first, then the rest by days without movement, so a card not in progress is cut before any card in progress | `items_total`, `sampled` |
@@ -598,7 +598,7 @@ Response sizes quoted for `limit` are raw JSON bytes. The shipped nginx and Helm
 <a id="flow-metric-breakdowns"></a>
 **Breakdowns** (`group_by`, #2265). The new parameters follow the 1.0+ compatibility rules, but may still change until 1.3 GA. Without `group_by` every response is exactly what it was before this parameter existed. With it, the response is the same plus:
 
-- a top-level `grouping`: `{by, field_id, excluded, overlapping, groups}`. `overlapping` (*new in 1.3*, #2297) is `true` when at least one of the board's cards in the range counts in two or more groups, which only label grouping can do, so the group sizes can add up to more than an endpoint's ungrouped total (the flag reflects label overlap across the cards active in the range, not only the ones that endpoint counts; a card finished before the range does not set it); `false` otherwise. Each group is `{key, name, member_keys, ...}` with the endpoint's own aggregates: cycle-time `{sample_size, percentiles}`, throughput `{total, median}`, wip-age `{sample_size}`, dwell `{sample_size, columns}` (the same per-column shape and order as the top-level `columns`);
+- a top-level `grouping`: `{by, field_id, excluded, overlapping, groups}`. `overlapping` (*new in 1.3*, #2297) is `true` when at least one of the board's cards in the range counts in two or more groups, which only label grouping can do, so the group sizes can add up to more than an endpoint's ungrouped total (the flag reflects label overlap across the cards active in the range, not only the ones that endpoint counts; a card finished before the range does not set it); `false` otherwise. Each group is `{key, name, member_keys, ...}` with the endpoint's own aggregates: cycle-time `{sample_size, percentiles, lead_time: {sample_size, percentiles}}` (`lead_time` *added in 1.3*, #2756), throughput `{total, median}`, wip-age `{sample_size}`, dwell `{sample_size, columns}` (the same per-column shape and order as the top-level `columns`);
 - on each cycle-time and wip-age sample, `group_keys`: the card's keys, `[]` when it has none; on each throughput sample, `by_group`: one `{key, count, card_uids}` per entry of `grouping.groups`, in the same order, zeros included. Throughput's `started` and wip-age's `cycle_time_percentiles` stay board-level. Dwell has no samples.
 
 Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"`/`"false"` for a checkbox. `name` is the swimlane, label or choice text, and `null` for a checkbox value. Label and custom-field groups use each card's **current** labels and field value, as the filters do. Swimlane groups are dated by the sample (*changed in 1.3*, #2334): cycle-time samples and throughput completions count under the swimlane the card was in at its first completion, a dwell visit under the swimlane the card was in when it left the column (the one in effect just before the move that ended the visit, even when that move also changed swimlane), and a wip-age sample under the card's current swimlane. Each sample is in exactly one swimlane group, so `overlapping` stays `false`; a sample whose swimlane was deleted, or an imported movement whose swimlane name matched none on the board, counts in `excluded`. The `swimlane_id` filter still selects the cards now in that swimlane, and `cards[].swimlane` stays current. Groups are ranked by how many of their cards are active in the range (started and not yet done, first completed in the range or on one of its bucketed days, or with a visit that closed in the range), so all four endpoints list the same groups in the same order; ties go by swimlane position, label name, choice order, or `true` before `false`. A group with no active card is left out; a listed group may still have size `0` on one endpoint. With more than five groups, the five first are named and the rest collapse into one last group with `key` and `name` `null` and every collapsed key in `member_keys`. A group's index in `groups` is its chart color, and Other is always last. Group percentiles follow the same sample-size rule as the board's.
@@ -639,6 +639,24 @@ Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"
 
 `excluded_incomplete_history` counts the cards left out only because their history is missing, broken or misdated. `reopened` is `true` when the card was reopened after this completion; its number does not change.
 
+*Added in 1.3* (#2756). The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
+
+```json
+"lead_time": {
+  "definition": "the time from when a card was created to its first entry into a done column. A card created in a done column has no lead time.",
+  "sample_size": 41,
+  "excluded_incomplete_history": 1,
+  "percentiles": { "p50": 6.3, "p85": 11.9, "p95": 17.2 },
+  "samples": [
+    { "card_uid": "3a9f1c2d7e4b8a05", "value_days": 9.4, "start": "2026-05-31T08:00:00Z", "end": "2026-06-09T12:21:36Z", "reopened": false, "group_keys": ["7"] }
+  ]
+}
+```
+
+`group_keys` is present only with `group_by`. `samples_total` and `sampled` appear only with `limit`. `cards` also names cards that appear only in `lead_time.samples`. With `group_by`, each `grouping.groups[]` entry gains `lead_time: {sample_size, percentiles}`. Top-level `sampled` is `true` if either `samples` or `lead_time.samples` was cut.
+
+*Added in 1.3* (#2755). A [planned child](../features/board.md) does not count its planned time: dwell (Current and In period), WIP age samples and `past_p85` leave it out, and a released child is measured from its release. WIP counts are unchanged.
+
 #### `GET /api/v1/boards/{id}/metrics/throughput/`
 
 Adds an optional `period`, `week` (the default) or `day`.
@@ -675,11 +693,12 @@ One row per swimlane for the Swimlanes tab of Analytics, plus the board median f
 
 Response (cycle time is the same measure as `metrics/cycle-time/`; every number is computed on the server). A card counts under the swimlane it was in at the time (*changed in 1.3*, #2334): `finished`, `median_days`, `p85_days` and `rolling_median` use the swimlane at the card's first completion, `in_progress` its current swimlane, and `blocked_share` splits each in-progress second across the swimlanes the card was in. Counts follow the swimlane at their moment and `blocked_share` the swimlane the time was spent in, so a card moved into done and into another swimlane in one move is `finished` in the new swimlane and blocked in the one it left. A completion in a swimlane since deleted is in `board` and in no row. The `summary` endpoint's per-swimlane velocity and `avg_cycle_days` stay on each card's current swimlane.
 
-- `definition`, `board` `{finished, median_days, p85_days}`, and the two thresholds `status_threshold_pct` (20) and `status_min_finished` (10).
-- `swimlanes`: every swimlane in position order, empty ones included, each `{id, name, position, group, finished, in_progress, median_days, p85_days, blocked_share, rolling_median, status, trend}`.
+- `definition`, `board` `{finished, median_days, p85_days, split_work_days, split_wait_days, split_finished}`, and the two thresholds `status_threshold_pct` (20) and `status_min_finished` (10).
+- `swimlanes`: every swimlane in position order, empty ones included, each `{id, name, position, group, finished, in_progress, median_days, p85_days, blocked_share, rolling_median, status, trend, split_work_days, split_wait_days, split_finished}`.
     - `median_days` is `null` below 5 finished cards; `p85_days` is `null` below 7.
     - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now), so blocked share covers the same in-progress time as age and `in_progress` (*changed in 1.3*, #2297; before, the window ended at the first completion); `null` when no card was in progress.
     - `rolling_median` has eight `{at, median_days, sample_size}` points. Each is the median of the cards finished in a window half as long as the period, ending at `at`; the first window ends at the middle of the period and the last at its end, or at now when the period ends later (a `to_date` of today ends at tomorrow's midnight). A window with fewer than 5 cards has `median_days: null`.
+    - `split_work_days`, `split_wait_days`, `split_finished` (*added in 1.3*, #2751; also on `board`): the work/wait split of In-period visits to gated stages (stages with sub-columns), each attributed to the swimlane the card left the column from. `split_work_days` and `split_wait_days` are floats, `null` on a board with no gated stage or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no gated stage.
     - `status` is `slower`, `in_line` or `faster` against the board median: more than 20% above or below, and only with at least 10 finished cards. Otherwise `null`.
     - `trend` is `{direction, first_days, last_days}` comparing the first and last rolling medians with the same 20% rule (`slower`, `steady`, `faster`). `null` with fewer than 5 finished cards or when either end point is withheld.
 - `grouping`: `null`, or with `group_by_field_id`, `{field_id, field_name, field_type, groups: [{key, name}]}` in the field's order; each swimlane's `group` is its value, `null` when it has none.

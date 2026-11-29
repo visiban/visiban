@@ -2693,7 +2693,11 @@ class SwimlaneComparisonTests(EndpointFixture):
         row = self.lane_row(body, self.lane)
         # Nearest rank: p50 = ceil(.5 * 7) = 4th value, p85 = ceil(.85 * 7) = 6th.
         self.assertEqual((row["finished"], row["median_days"], row["p85_days"]), (7, 4.0, 6.0))
-        self.assertEqual(body["board"], {"finished": 7, "median_days": 4.0, "p85_days": 6.0})
+        self.assertEqual(body["board"], {
+            "finished": 7, "median_days": 4.0, "p85_days": 6.0,
+            # Additive (#2751): null on a board with no gated stage.
+            "split_work_days": None, "split_wait_days": None, "split_finished": None,
+        })
         empty = self.lane_row(body, self.other_lane)
         self.assertEqual((empty["finished"], empty["median_days"], empty["status"], empty["trend"]), (0, None, None, None))
 

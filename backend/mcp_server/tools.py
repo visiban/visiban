@@ -1650,7 +1650,7 @@ def _aging_sub_columns(board, page):
     ):
         stages.setdefault(column_id, []).append({"uid": uid, "name": name})
     found = {}
-    for card_id, column_id, gates in Card.objects.filter(pk__in=ids).values_list("id", "column_id", "gates_passed"):
+    for card_id, column_id, gates in Card.objects.filter(board=board, pk__in=ids).values_list("id", "column_id", "gates_passed"):
         subs = stages.get(column_id)
         if subs and len(subs) > 1:
             index = min(max(gates, 0), len(subs) - 1)
