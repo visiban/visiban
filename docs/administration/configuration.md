@@ -460,7 +460,7 @@ off switch, and `0`, a negative number or a non-integer stops the server at
 startup with a configuration error.
 
 No account is exempt, site admins included. Each user may also have at most two
-Analytics requests running or waiting at once (the Analytics page sends two, one after the other), and
+Analytics requests running or waiting at once (the Analytics page sends one, and a second, after it, only for the heatmap's Table view or Export), and
 at most four requests wait for a slot per process. In
 [demo mode](demo-data.md) every visitor shares one login, so the per-user limit
 there is effectively the process-wide one.
