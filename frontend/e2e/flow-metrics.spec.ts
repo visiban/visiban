@@ -173,14 +173,18 @@ async function openAnalytics(page: Page) {
   await metric('dwell', dwell)
   await metric('blocked', blocked)
   await metric('attention', attention)
-  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/*/movements/`, (route) =>
+  // The drill-down drawer reads a card's moves from the card timeline (#2753), not movements/.
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/*/timeline/**`, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([{
-        id: 1, card_uid: cards[0].uid, card_title: cards[0].title, from_column_name: '', to_column_name: 'Backlog',
-        movement_type: 'move', moved_at: isoDaysAgo(9), moved_by: owner,
-      }]),
+      body: JSON.stringify({
+        count: 1, next: null, previous: null,
+        results: [{
+          id: 1, kind: 'move', ts: isoDaysAgo(9), actor: owner, event_type: 'move', imported_from_username: null,
+          data: { from_column_name: '', to_column_name: 'Backlog', movement_type: 'move' },
+        }],
+      }),
     }),
   )
   await page.goto(`/boards/${BOARD_FULL.id}?view=analytics`)

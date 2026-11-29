@@ -3142,6 +3142,32 @@ export interface FlowDwellColumn {
   /** Gated stages only (#2360): work and wait percentiles; null for a stage with no sub-columns. */
   work_percentiles?: FlowPercentiles | null;
   wait_percentiles?: FlowPercentiles | null;
+  /**
+   * Gated stages only (#2752): one entry per current sub-column, in board order; absent for a
+   * stage with no sub-columns and from a server older than 1.3.
+   */
+  sub_columns?: FlowDwellSubColumn[];
+}
+
+/** One sub-column of a gated stage in `FlowDwellColumn.sub_columns` (#2752). */
+export interface FlowDwellSubColumn {
+  sub_column_uid: string;
+  name: string;
+  /** The stage's last sub-column, counted as wait time (#1102). */
+  is_wait: boolean;
+  /** Cards not archived in it now. */
+  current_count: number;
+  /** Cards in it at cumulative flow's first and last count; null when the range has no whole day. */
+  start_count: number | null;
+  end_count: number | null;
+  sample_size: number;
+  /** Its own percentiles of closed visits' time there: they need not add up to the stage's. */
+  percentiles: FlowPercentiles;
+  /**
+   * Blocked time in it inside the range, in days (#2757): never subtracted, counted in the
+   * sub-column the card was in while blocked, so wait in the last one and work before it.
+   */
+  blocked_days: number;
 }
 
 export interface FlowDwell {
