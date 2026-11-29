@@ -132,6 +132,10 @@ describe('drawer moves (#2753)', () => {
     expect(moveText({ ...move, from_column_name: '' }, columns)).toBe('Created in Build · Doing')
     expect(moveText({ ...move, movement_type: 'archived' }, columns)).toBe('Archived in Build')
     expect(skippedText({ ...move, movement_type: 'unarchived', to_gates_passed: 2 }, columns)).toBeNull()
+    // A swimlane change inside a split stage records its gate too, but skipped nothing.
+    const lane = { ...move, from_column: 2, from_column_name: 'Build', to_gates_passed: 2 }
+    expect(moveText(lane, columns)).toBe('Changed swimlane in Build')
+    expect(skippedText(lane, columns)).toBeNull()
     expect(moveText({ ...move, to_column_name: '' })).toBe('Up next → a deleted column')
   })
 

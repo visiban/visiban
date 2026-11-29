@@ -47,11 +47,13 @@ export function moveText(data: MoveData, columns: StageColumns = []) {
 
 /**
  * The sub-columns a move skipped as it landed past them (#2753): "via Doing, Review, no time spent
- * there". Null when it landed in the first sub-column, outside a split stage, or before 1.3.
+ * there". Null when it landed in the first sub-column, outside a split stage, or before 1.3, and
+ * on a swimlane change: that records the card's gate too, but the card skipped nothing.
  */
 export function skippedText(data: MoveData, columns: StageColumns = []) {
   const subs = subNames(columns, data.to_column);
   const gates = data.to_gates_passed ?? 0;
+  if (data.from_column_name && data.from_column_name === data.to_column_name) return null;
   if (subs.length < 2 || gates <= 0 || data.movement_type === "archived" || data.movement_type === "unarchived") return null;
   const skipped = subs.slice(0, Math.min(gates, subs.length - 1));
   return `via ${skipped.join(", ")}, no time spent there`;
