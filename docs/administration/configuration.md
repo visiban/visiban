@@ -533,8 +533,6 @@ people or tabs open Analytics at once, expect a "busy" message, and raise
 `ANALYTICS_MAX_CONCURRENT`
 together with the pod's CPU and memory.
 
----
-
 ### The analytics log line
 
 *New in 1.3* (#2780). Each Analytics computation (REST or MCP), served or
@@ -555,6 +553,8 @@ A served request logs at `INFO`; every other outcome logs at `WARNING`.
 | `too_large` | Refused with `422` `analytics_too_large`: the request passed the row limit. | `ANALYTICS_MAX_MOVEMENTS`, with the pod's memory limit. |
 | `timeout` | Stopped with `503` `analytics_timeout` after running too long. | `ANALYTICS_MAX_SECONDS`. |
 | `error` | Any other exception ended the request. | Not a limit: look for the matching error in the server log. |
+
+---
 
 ## Comment and checklist limits
 
