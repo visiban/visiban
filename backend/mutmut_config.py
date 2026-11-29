@@ -63,6 +63,8 @@ _RBAC_TESTS = (
     "test_permissions_unit_mutation_gaps.py",
     # #2517: card-detail extension registry, admin-only events, absent-subject denial.
     "test_permissions_mutation_gaps_2517.py",
+    # #2772: sibling-frame predicate, audience gate, group-derived role.
+    "test_permissions_mutation_gaps_2772.py",
 )
 # The movement-record suites: the six files the CardMovement re-measure used (2026-10-08).
 _MOVEMENT_TESTS = (
@@ -110,6 +112,14 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     "test_entry_unmet_history_2655.py",
     "test_assignee_override_1923.py",
     "test_override_assigned_by_2594.py",
+    # #2772: the 1.3 assigner stamp and notification, creation/restore slot and
+    # override payloads, dimension-plan hooks and denial text.
+    "test_card_service_mutation_gaps_2772.py",
+    # #2772: feature suites for code that landed after the list was written
+    # (dimension plans #1922, their history #2703, position collisions #2562/#2563).
+    "test_dimension_plans_1922.py",
+    "test_dimension_plan_history_2703.py",
+    "test_position_collisions_2562_2563.py",
 )
 # The union of the head (#1502) and remainder (#1484) re-measures, plus the
 # custom-field CSV suite for the code #1449 added after them (#1546).
