@@ -1195,9 +1195,21 @@ describe('BoardView', () => {
       scope.appendChild(inner)
       container.appendChild(scope)
       inner.focus()
-      // ⌘⇧E is handled (preventDefault called, so keyDown returns false) exactly as it is outside the scope.
-      expect(fireEvent.keyDown(document.body, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+      // ⌘⇧E is handled (preventDefault called, so keyDown returns false) even from inside the scope.
       expect(fireEvent.keyDown(inner, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+    })
+
+    it.each(['f', 's', 'b', 'a', 'h'])('Cmd+%s from inside the Children tab scope is left to the browser (#2738)', (key) => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'children-previews')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      // Not canceled: no single-key branch ran, so the browser chord (find, save, select all) is untouched.
+      expect(fireEvent.keyDown(inner, { key, metaKey: true })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
     })
 
     it('S switches to the Summary view', () => {
