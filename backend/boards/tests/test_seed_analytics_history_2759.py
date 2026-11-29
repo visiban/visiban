@@ -19,13 +19,14 @@ from unittest import mock
 
 import pytest
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
 from boards.models import Board, Card, SubColumn
 from boards.tests.test_sample_boards import MANIFEST, SAMPLE_DIR
-from boards.tests.test_seed_demo_data import _DEMO_SITE_SETTINGS, BOARD_NAME, _seed
+from boards.tests.test_seed_demo_data import _DEMO_SITE_SETTINGS, BOARD_NAME, _frozen_now, _seed
 from boards.views.import_export import BoardImportThrottle
 
 WINDOW = {"days": 90}
@@ -125,7 +126,11 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        # Kept so the reseed test can repeat this seed's clock: the class can
+        # straddle UTC midnight, which moves every history stamp a day (#2812).
+        cls.seeded_at = timezone.now()
+        with _frozen_now(cls.seeded_at):
+            _seed(demo_site=True)
 
     def test_every_showcase_board_meets_the_swimlanes_floors(self):
         from boards.management.commands.seed_demo_data import DEMO_SITE_BOARDS
@@ -214,7 +219,8 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
 
         first = snapshot()
         self.assertTrue(first)
-        _seed(demo_site=True, wipe=True)
+        with _frozen_now(self.seeded_at):
+            _seed(demo_site=True, wipe=True)
         # The anchor is the reset day, so a same-day reseed repeats every stamp.
         self.assertEqual(first, snapshot())
 
