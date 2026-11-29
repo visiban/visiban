@@ -8,7 +8,7 @@ Requires Node 22.12+.
 npm ci          # install dependencies
 npm run dev     # preview at http://localhost:4321/next/
 npm run build   # production build
-npm run check   # MDX, sidebar, links, version anchors, last-updated, banners
+npm run check   # needs a prior build: MDX, sidebar, links, version anchors, last-updated, banners
 ```
 
 Full runbook (where to write, adding pages, versioned snapshots): [`../docs/maintainers/docs-site.md`](../docs/maintainers/docs-site.md).

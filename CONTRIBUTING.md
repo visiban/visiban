@@ -123,7 +123,7 @@ The pipeline must pass before an MR can be merged. License checks are blocking. 
 
 ## Working on the docs
 
-Documentation source lives in `docs/`; the docs.visiban.com site (Astro + Starlight) is built from it. Preview locally with `cd docs-site && npm ci && npm run dev` (Node 22.12+, served at http://localhost:4321/next/), and run `npm run check` before opening a merge request. A new page also needs an entry in `docs-site/sidebar.mjs`, or `npm run check:sidebar` fails. The full runbook, including where fixes to released docs go, is in [`docs/maintainers/docs-site.md`](docs/maintainers/docs-site.md).
+Documentation source lives in `docs/`; the docs.visiban.com site (Astro + Starlight) is built from it. Preview locally with `cd docs-site && npm ci && npm run dev` (Node 22.12+, served at http://localhost:4321/next/), and run `npm run build && npm run check` before opening a merge request. A new page also needs an entry in `docs-site/sidebar.mjs`, or `npm run check:sidebar` fails. The full runbook, including where fixes to released docs go, is in [`docs/maintainers/docs-site.md`](docs/maintainers/docs-site.md).
 
 ## Submitting a merge request
 
