@@ -1309,6 +1309,13 @@ class BlockedTimeOutsideDoneTests(FlowFixture):
         self.block(self.card(self.done), 10)
         self.assertEqual(self.days(), 3)
 
+    def test_a_move_dated_after_now_is_ignored(self):
+        # As in _analyze_card: a misdated exit would otherwise put every earlier day in done.
+        card = self.card(self.done)
+        self.block(card, 10, 7)
+        self.row(card, self.done, self.doing, -2)
+        self.assertEqual(self.days(), 3)
+
     def test_an_entry_after_a_past_range_does_not_zero_the_block(self):
         card = self.path(self.backlog, 20, self.doing, 15, self.done, 3)
         self.block(card, 10)

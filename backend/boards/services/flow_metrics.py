@@ -2189,8 +2189,9 @@ def _done_transitions(flow, card_ids, counter, after):
     figure whatever ``flow.cards`` holds. One query for every blocked card. Only
     moves after ``after`` (the oldest block's start) are read: an earlier one
     cannot fall inside a block, and the first exit read says the card was in done
-    before it. There is no upper bound, since a move past the range's end still
-    tells where the card was inside the range.
+    before it. The range's end is no bound, since a move past it still tells
+    where the card was inside the range, but now is: a move dated after the
+    request is misdated, and ``_analyze_card`` ignores it too (``_live_rows``).
     """
     done = [c for c in flow.columns if c.is_done]
     if not done:
@@ -2199,7 +2200,9 @@ def _done_transitions(flow, card_ids, counter, after):
     into = Q(to_column_uid__in=uids) | Q(to_column_uid="", to_column_id__in=ids)
     out_of = Q(from_column_uid__in=uids) | Q(from_column_uid="", from_column_id__in=ids)
     rows = (
-        CardMovement.objects.filter(card_id__in=card_ids, movement_type=_MOVE, moved_at__gt=after)
+        CardMovement.objects.filter(
+            card_id__in=card_ids, movement_type=_MOVE, moved_at__gt=after, moved_at__lte=flow.now,
+        )
         # Done to done and not-done to not-done rows change nothing: leave them unread, so
         # they cost nothing against the held-rows budget. A blank side is settled below.
         .filter((into & ~out_of) | (out_of & ~into))
