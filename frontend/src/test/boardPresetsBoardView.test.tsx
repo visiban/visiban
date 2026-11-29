@@ -86,6 +86,9 @@ vi.mock('../api/boards', () => ({
   updateSwimlane: vi.fn(),
 }))
 vi.mock('../api/cards', () => ({ createCard: vi.fn(), updateCard: vi.fn() }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({
+  default: ({ ignoredFilters = [] }: { ignoredFilters?: string[] }) => <p data-testid="matrix-ignored">{ignoredFilters.join(',')}</p>,
+}))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Card/CardDetail', () => ({ default: () => <div data-testid="card-detail" /> }))
@@ -96,10 +99,12 @@ vi.mock('../components/Board/BoardSettingsModal', () => ({
     <div data-testid="settings-modal" data-density-source={JSON.stringify(densityPresetSource ?? null)} />
   ),
 }))
+// The latest props BoardView gave the bar, so a test can drive its onChange (#2742).
+const barProps = vi.hoisted(() => ({ current: null as null | { filters: Record<string, unknown>; onChange: (f: Record<string, unknown>) => void } }))
 vi.mock('../components/Board/FilterBar', () => ({
-  default: () => <div data-testid="filter-bar" />,
+  default: (props: { filters: Record<string, unknown>; onChange: (f: Record<string, unknown>) => void }) => { barProps.current = props; return <div data-testid="filter-bar" /> },
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
-  countActiveFilters: () => 0,
+  countActiveFilters: (f: { dueDate?: unknown; dueRange?: unknown }) => (f.dueDate ? 1 : 0) + (f.dueRange ? 1 : 0),
   isCustomFieldFilterActive: () => false,
 }))
 vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({ default: () => <div /> }))
@@ -977,5 +982,44 @@ describe('BoardView — Show chips (#2272)', () => {
   it('says so when only the chip empties the board, and does not count chip-hidden cards as filtered out', () => {
     renderBoard(makeBoard({ cards: [makeCard(1, { title: 'Calm one' })] }), 'show=overdue')
     expect(screen.getByText('No cards are overdue')).toBeInTheDocument()
+  })
+})
+
+describe('Due date Custom range in the board view (#2742, #2697)', () => {
+  const lastParams = () => urlHistory[urlHistory.length - 1]
+  beforeEach(() => { urlHistory.length = 0; barProps.current = null })
+
+  it('writes f_due_from / f_due_to to the URL when a range is set and removes them when it is cleared', async () => {
+    renderBoard()
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, dueRange: { from: '2026-03-01', to: '2026-03-31' } }) })
+    expect(lastParams().get('f_due_from')).toBe('2026-03-01')
+    expect(lastParams().get('f_due_to')).toBe('2026-03-31')
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, dueRange: { from: '2026-03-01' } }) })
+    expect(lastParams().get('f_due_from')).toBe('2026-03-01')
+    expect(lastParams().has('f_due_to')).toBe(false)
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, dueRange: undefined }) })
+    expect(lastParams().has('f_due_from')).toBe(false)
+    expect(lastParams().has('f_due_to')).toBe(false)
+  })
+
+  it('the matrix names an active Custom due range among the filters it ignores', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_due_from=2026-03-01&f_due_to=2026-03-31')
+    expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('due date')
+  })
+
+  it('on a phone the result count is its own line under the toolbar while a filter is active', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    })
+    try {
+      renderBoard(makeBoard(), '?f_due_from=2026-03-01')
+      expect(screen.getByTestId('filters-result-count')).toHaveTextContent('2 of 3 cards')
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
   })
 })
