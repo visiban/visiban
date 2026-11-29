@@ -116,12 +116,20 @@ class SampleAnalyticsFloorTests(FloorAssertions, TestCase):
 @pytest.mark.slow
 @override_settings(**_DEMO_SITE_SETTINGS)
 class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
-    """Every hosted-demo board after a fresh ``--demo-site`` reset."""
+    """Every hosted-demo board after a fresh ``--demo-site`` reset.
+
+    One seed for the whole class: the tests only read it (the reseed test
+    wipes and reseeds inside its own rolled-back transaction), and a demo
+    seed is the dominant cost of ``backend-test-slow``.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        _seed(demo_site=True)
 
     def test_every_showcase_board_meets_the_swimlanes_floors(self):
         from boards.management.commands.seed_demo_data import DEMO_SITE_BOARDS
 
-        _seed(demo_site=True)
         client = APIClient()
         for spec in DEMO_SITE_BOARDS:
             board = Board.objects.get(name=spec["name"])
@@ -151,7 +159,6 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
                 self.assertEqual(mv.from_gates_open, 0)
 
     def test_every_demo_board_with_sub_columns_has_gated_movement_fields(self):
-        _seed(demo_site=True)
         checked = 0
         for board in Board.objects.all():
             if not SubColumn.objects.filter(column__board=board).exists():
@@ -171,7 +178,6 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
         """block_card / unblock_card write one activity beside each CardBlock row (#2759)."""
         from boards.models import CardActivity, CardBlock
 
-        _seed(demo_site=True)
         total = 0
         for board in Board.objects.all():
             history = board.cards.filter(title__contains=HISTORY_TITLE_MARK)
@@ -191,11 +197,9 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
         self.assertGreater(total, 0)
 
     def test_software_team_review_moves_carry_gate_counts(self):
-        _seed(demo_site=True)
         self._assert_gated_movement_fields(Board.objects.get(name="Software Team"), {"Review"})
 
     def test_overlay_gate_moves_carry_gate_counts(self):
-        _seed(demo_site=True)
         self._assert_gated_movement_fields(
             Board.objects.get(name="Sales Territory (Overlay)"), {"Validate", "Commercial"},
         )
@@ -208,8 +212,8 @@ class DemoSiteAnalyticsFloorTests(FloorAssertions, TestCase):
                 )
             )
 
-        _seed(demo_site=True)
         first = snapshot()
+        self.assertTrue(first)
         _seed(demo_site=True, wipe=True)
         # The anchor is the reset day, so a same-day reseed repeats every stamp.
         self.assertEqual(first, snapshot())

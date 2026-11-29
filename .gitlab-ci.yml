@@ -288,6 +288,31 @@ default:
   - -c
   - track_activity_query_size=16384
 
+# The flags above plus autovacuum=off, for the pytest jobs (the backend-test
+# shards, backend-test-migrations and backend-test-slow) (#2759). Django's TestCase keeps each
+# test's rows in a transaction it rolls back, so an autovacuum ANALYZE that fires
+# mid-test cannot see them and records the tables as empty; the planner then
+# picks nested-loop plans for the rest of the job. Measured on the demo seed
+# (1,586 cards): 24 analytics requests 0.7 s -> 88 s, a reseed 10 s -> 31 s,
+# after one ANALYZE from another session. Whether it fires depends on the
+# 1-minute autovacuum naptime, which is why the same job ran 645 s or 1,074 s on
+# main. With it off the tables are never analyzed and the planner sizes them
+# from their real page count. Not for a job that measures committed data (the
+# fuzz jobs, the load test): those want the statistics.
+# A YAML list cannot extend another, so the shared flags are repeated here.
+.pg-ci-test-flags: &pg_ci_test_flags
+  - postgres
+  - -c
+  - fsync=off
+  - -c
+  - synchronous_commit=off
+  - -c
+  - full_page_writes=off
+  - -c
+  - track_activity_query_size=16384
+  - -c
+  - autovacuum=off
+
 # ─── Rule templates ───────────────────────────────────────────────────────────
 #
 # Extend jobs with .on-mr to restrict them to MR pipelines only.
@@ -967,7 +992,7 @@ backend-test:
   services: &backend-test-services
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
       alias: postgres
-      command: *pg_ci_fast_flags
+      command: *pg_ci_test_flags
     - name: ${DOCKERHUB_MIRROR}/valkey/valkey:8-alpine
       alias: valkey
   variables: &backend-test-variables
@@ -1072,7 +1097,7 @@ backend-test-migrations:
 
 # The slow tests (#2524): @pytest.mark.slow marks tests that cost >= ~10 s on
 # Postgres (the seed/sample command suites: 35 tests; duration: see the latest
-# pipeline, the #2759 floor tests add five full demo seeds).
+# pipeline, the #2759 floor tests add two full demo seeds).
 # backend-test deselects them; this single job runs them, so the MR path keeps
 # the cheap seed tests and pays for the expensive ones only where they can
 # change. It runs on:
@@ -1393,7 +1418,9 @@ backend-test-pg-matrix:
       alias: postgres
       # Server defaults otherwise (this matrix tests stock settings); the full
       # statement text lets pg-activity-watch EXPLAIN a stall (#2536).
-      command: ["postgres", "-c", "track_activity_query_size=16384"]
+      # autovacuum=off for the reason on .pg-ci-test-flags (#2759): a mid-test
+      # ANALYZE took the [15] leg past this job's timeout on the seed tests.
+      command: ["postgres", "-c", "track_activity_query_size=16384", "-c", "autovacuum=off"]
     - name: ${DOCKERHUB_MIRROR}/valkey/valkey:8-alpine
       alias: valkey
   variables:
