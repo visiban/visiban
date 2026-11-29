@@ -35,13 +35,13 @@ export default function HideFilterBarButton({ onHide }: { onHide: () => void }) 
  */
 export function FilterBarSwitch({ shown, onToggle, fullWidth = false }: { shown: boolean; onToggle: () => void; fullWidth?: boolean }) {
   // #2697 — on the phone sheet the switch is its own full-width 44px row, label at the start and the track at the end.
-  return (
-    <Tooltip content={filterBarToggleTooltip(shown)}>
+  // There is no F key on a phone, so that row drops the shortcut tooltip and aria-keyshortcuts (#2697).
+  const control = (
       <span className={fullWidth ? "flex w-full" : "inline-flex shrink-0"}>
         <button
           type="button"
           aria-pressed={shown}
-          aria-keyshortcuts={FILTER_BAR_SHORTCUT}
+          aria-keyshortcuts={fullWidth ? undefined : FILTER_BAR_SHORTCUT}
           onClick={onToggle}
           data-filter-bar-switch
           className={`${fullWidth ? "flex w-full justify-between min-h-11" : "inline-flex h-8"} items-center gap-2 px-2 rounded text-sm text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
@@ -57,8 +57,8 @@ export function FilterBarSwitch({ shown, onToggle, fullWidth = false }: { shown:
           </span>
         </button>
       </span>
-    </Tooltip>
   );
+  return fullWidth ? control : <Tooltip content={filterBarToggleTooltip(shown)}>{control}</Tooltip>;
 }
 
 /** Focus the toolbar Filters trigger after its filter row is hidden. Deferred so the row has unmounted first. */

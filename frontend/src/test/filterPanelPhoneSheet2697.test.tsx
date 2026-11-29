@@ -50,6 +50,15 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(handle()).toHaveClass('min-h-11')
   })
 
+  it('the full-width Filter bar switch has no F shortcut hint on a phone, the desktop one keeps it', async () => {
+    const { trigger } = setup()
+    await userEvent.click(trigger)
+    const sw = within(screen.getByTestId('filter-panel')).getByRole('button', { name: /filter bar/i })
+    expect(sw).not.toHaveAttribute('aria-keyshortcuts')
+    await userEvent.hover(sw)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
   it('the handle expands to full height and back; a drag up expands, a drag down shrinks then closes', async () => {
     const { trigger } = setup()
     await userEvent.click(trigger)
@@ -121,7 +130,7 @@ describe('Filter panel phone bottom sheet (#2697)', () => {
     expect(screen.queryByTestId('filter-sheet-scrim')).not.toBeInTheDocument()
     expect(screen.queryByTestId('filter-sheet-handle')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Filter bar' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Filter bar' })).toHaveAttribute('aria-keyshortcuts', 'f')
   })
 
   describe('visual viewport (soft keyboard)', () => {
