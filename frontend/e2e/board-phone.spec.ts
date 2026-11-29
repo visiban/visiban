@@ -449,7 +449,7 @@ test.describe('board phone layout', () => {
   })
 
   test('the Lanes popover in the filter bar has 44px targets, its checkbox row included (#2350)', async ({ page }) => {
-    // Two lanes offer the Lanes control. Its popover is not portaled, so it sits inside role=search, whose
+    // Two lanes offer the Lanes control. Its popover is portaled to <body> (#2697), so it lifts its own controls; its
     // descendant rule skips a checkbox: the "Hide lanes with no matching cards" label row carries its own 44px.
     await routeBoard(page, { ...BOARD_FULL, swimlanes: [SWIMLANE, { ...SWIMLANE, id: 2, uid: 'swimlane02x', name: 'Second lane', position: 1 }] })
     await page.goto(`/boards/${BOARD_FULL.id}`)
@@ -458,11 +458,11 @@ test.describe('board phone layout', () => {
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
     await bar.getByRole('button', { name: /^Lane filters/ }).click()
-    const pop = bar.getByRole('dialog', { name: 'Lane filters' })
+    const pop = page.getByRole('dialog', { name: 'Lane filters' })
     await expect(pop).toBeVisible()
     const row = pop.locator('label:has([data-testid="lane-filter-hide-unmatched"])')
     expect(Math.round((await row.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
-    expect(await smallControls(page, ['[role="search"] [role="dialog"]'])).toEqual([])
+    expect(await smallControls(page, ['[data-lane-filter-popover]'])).toEqual([])
   })
 
   test('the column policy popover is 44px (#2350)', async ({ page }) => {

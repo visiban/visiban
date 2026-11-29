@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { SwimlaneCustomFieldDefinition } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import CheckboxDropdown from "../Common/CheckboxDropdown";
@@ -105,6 +106,13 @@ function MenuUnmountGuard({ ruleId, onGone }: { ruleId: number; onGone: (key: st
  * Complete rules apply live (filters are reversible view state); Done only
  * closes. Inner menus are deliberately not portaled: a portaled menu would sit
  * outside the panel and the focusin-outside close would fire on it.
+ *
+ * The popover itself is portaled to <body> (#2697/#2744): the filter bar is a single
+ * scrolling line on phones, and the Filter panel opens it from its Lanes row's Edit
+ * rules control (#2748), so it cannot sit inside either. Being outside the bar, it
+ * lifts its own controls to 44px on phones (`max-sm:` rules on its root), and
+ * `data-lane-filter-popover` lets an owner that dismisses on outside clicks (the
+ * Filter panel) treat it as part of itself. z-[60] puts it above the panel (z-50).
  */
 export default function LaneFilterPopover({ filter, fields, onChange, anchorRect, triggerRef, onClose, fmt, id, textChoices, cardFilterActive = false, ignoredCount = 0, preselectField = null }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -499,15 +507,16 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
     );
   };
 
-  return (
+  return createPortal(
     <div
       ref={panelRef}
       id={id}
       role="dialog"
       tabIndex={-1}
+      data-lane-filter-popover
       aria-labelledby={headingId}
       aria-describedby={readsAsId}
-      className="fixed z-50 bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none"
+      className="fixed z-[60] bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
       // Single-key board shortcuts (`f`, `e`, …) listen on the document and only
       // skip text fields, so a printable key on a button in here would reach
       // them. Escape and modified keys still propagate (the Escape stack).
@@ -647,7 +656,8 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
           Done
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
