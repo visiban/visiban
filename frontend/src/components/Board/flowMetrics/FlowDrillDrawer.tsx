@@ -369,6 +369,8 @@ function CardGroup({
         <button
           type="button"
           onClick={() => setShowAll(true)}
+          // Several bands can each show one: the name says which (it starts with the visible text).
+          aria-label={group.label ? `Show ${group.uids.length - CARD_GROUP_PREVIEW} more in ${group.label}` : undefined}
           className="self-start text-sm text-info rounded px-2 py-1 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           Show {group.uids.length - CARD_GROUP_PREVIEW} more

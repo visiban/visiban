@@ -141,8 +141,59 @@ describe('the heatmap loads on demand (#2778)', () => {
     await screen.findByTestId('flow-throughput')
     await loaded()
     fireEvent.click(await screen.findByRole('button', { name: 'Export CSV' }))
-    expect(await screen.findByTestId('export-csv-failed')).toHaveTextContent('Nothing to export for these filters.')
+    // A neutral status, not a failure alert.
+    expect(await screen.findByTestId('export-csv-empty')).toHaveTextContent('Nothing to export for these filters.')
+    expect(screen.getByTestId('export-csv-empty')).toHaveAttribute('role', 'status')
+    expect(screen.queryByTestId('export-csv-failed')).toBeNull()
     expect(blobs).toHaveLength(0)
+  })
+
+  it('with the Table view open, a filter change sends the heatmap only after the Overview answers', async () => {
+    const { rerender } = render(<Harness swimlanes={[{ id: 3, name: 'Customer A' }]} query="a_swimlane=3" />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    await screen.findByTestId('dwell-scroller')
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    const answered = await overviewMock.mock.results[0].value
+    let answer: (value: typeof answered) => void = () => {}
+    overviewMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    rerender(<Harness swimlanes={[]} query="a_swimlane=3" />)
+    // Not at once, and not while the Overview's own request is running (#2428, #2776).
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(2))
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    answer(answered)
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('discards an export answer that arrives after the filters changed', async () => {
+    let answer: (value: AnalyticsData) => void = () => {}
+    analyticsMock.mockImplementation(() => new Promise((resolve) => { answer = resolve }) as never)
+    const { rerender } = render(<Harness swimlanes={[{ id: 3, name: 'Customer A' }]} query="a_swimlane=3" />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    const button = await screen.findByRole('button', { name: 'Export CSV' })
+    fireEvent.click(button)
+    // The filtered lane is deleted: the filter drops while the export is still in flight.
+    rerender(<Harness swimlanes={[]} query="a_swimlane=3" />)
+    answer(heatmap)
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+    expect(blobs).toHaveLength(0)
+    expect(screen.queryByTestId('export-csv-failed')).toBeNull()
+  })
+
+  it('a Retry of a failed Table view load shows the loading state, not the old failure', async () => {
+    analyticsMock.mockRejectedValueOnce(new Error('boom'))
+    analyticsMock.mockImplementation(() => new Promise(() => {}) as never)
+    render(<Harness swimlanes={[{ id: 3, name: 'Customer A' }]} />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    await userEvent.click(await screen.findByRole('button', { name: /retry/i }))
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('Loading analytics…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
   })
 
   it('Export uses the rows already loaded by the Table view without fetching again', async () => {

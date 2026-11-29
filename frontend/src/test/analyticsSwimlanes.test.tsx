@@ -355,3 +355,22 @@ describe('splitView', () => {
     expect(splitView({ ...base, split_work_days: 0, split_wait_days: 0 })).toBeNull()
   })
 })
+
+describe('rapid filter changes (#2776)', () => {
+  it('send one request, for the value they settle on, and abort the superseded one', async () => {
+    vi.mocked(getFlowSwimlanes).mockReset()
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data(lanes))
+    const { rerender } = render(<AnalyticsView {...props} timeZone={null} />)
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Swimlanes' }))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledTimes(1))
+    const first = vi.mocked(getFlowSwimlanes).mock.calls[0][3]!.signal!
+    for (const timeZone of ['Pacific/Auckland', 'Europe/Paris', 'Asia/Tokyo']) {
+      rerender(<AnalyticsView {...props} timeZone={timeZone} />)
+    }
+    expect(first.aborted).toBe(true)
+    expect(getFlowSwimlanes).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(getFlowSwimlanes).toHaveBeenCalledTimes(2)
+  })
+})

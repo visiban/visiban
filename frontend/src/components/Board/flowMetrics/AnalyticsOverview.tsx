@@ -133,7 +133,9 @@ export default function AnalyticsOverview({
   const tableOpen = views.flow === "table";
   const heatmap = useAnalyticsHeatmapData(boardId, filters, { wanted: tableOpen, paused: loading, attempt });
   // The heatmap's failure joins the page's failure line (and its Retry) only while its view is open.
-  const heatmapError = tableOpen ? heatmap.result?.error : undefined;
+  // A refetch after a failure is a load, not the old failure (the Table view shows its loading state).
+  const heatmapRetrying = heatmap.loading && heatmap.result?.error !== undefined;
+  const heatmapError = tableOpen && !heatmapRetrying ? heatmap.result?.error : undefined;
   const failed = overview.failed || heatmapError !== undefined;
   const failedKind = heatmapError === undefined ? overview.failedKind : worstAnalyticsErrorKind([...overview.errors, heatmapError]);
 
@@ -193,6 +195,9 @@ export default function AnalyticsOverview({
   // A failure belongs to the filters it was raised for: new filters make it stale (#2548).
   const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}`;
   useEffect(() => { setExportFailed(null); }, [shownKey]);
+  // The filters an export was started for: an answer that lands after they changed is discarded.
+  const shownKeyRef = useRef(shownKey);
+  shownKeyRef.current = shownKey;
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
@@ -209,15 +214,17 @@ export default function AnalyticsOverview({
     }
     exportingRef.current = true;
     setExporting(true);
+    const startedFor = shownKey;
     try {
       // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
       const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
         boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
       ), cancelableWait) as AnalyticsData | null;
+      if (shownKeyRef.current !== startedFor) return;
       if (full?.swimlanes) exportCsv(full, mode);
       else setExportFailed("empty");
     } catch (err) {
-      setExportFailed(analyticsErrorKind(err));
+      if (shownKeyRef.current === startedFor) setExportFailed(analyticsErrorKind(err));
     } finally {
       exportingRef.current = false;
       setExporting(false);
@@ -236,7 +243,8 @@ export default function AnalyticsOverview({
         breakdownFields={fields}
         actions={canExport && settled ? (
           <>
-          {exportFailed !== null && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
+          {exportFailed === "empty" && <span role="status" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
+          {exportFailed !== null && exportFailed !== "empty" && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
           <button
             type="button"
             onClick={() => { void exportHeatmap(exportable); }}
@@ -341,7 +349,7 @@ export default function AnalyticsOverview({
           <AnalyticsQuestion id="stuck" title="Where is work stuck?" hint="Which columns queue, and which in-progress cards are getting old.">
             <RegionSlot busy={busy || (tableOpen && heatmap.loading && heatmap.result !== undefined)}>
               <FlowSection
-                analytics={heatmap.result}
+                analytics={heatmapRetrying ? undefined : heatmap.result}
                 cumulative={cumulative}
                 dwell={dwell}
                 wipAge={wipAge}

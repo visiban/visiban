@@ -763,7 +763,7 @@ describe('the drill-down drawer', () => {
     expect(doing.getByRole('heading')).toHaveTextContent('Doing (400)')
     expect(doing.getAllByRole('listitem')).toHaveLength(20)
     expect(doing.getByText('375 more cards not listed.')).toBeInTheDocument()
-    await userEvent.click(doing.getByRole('button', { name: 'Show 5 more' }))
+    await userEvent.click(doing.getByRole('button', { name: 'Show 5 more in Doing' }))
     expect(doing.getAllByRole('listitem')).toHaveLength(25)
     expect(doing.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
     // Focus moves to the first revealed row, inside the drawer.

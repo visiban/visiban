@@ -68,8 +68,9 @@ function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Prop
   }
   if (analytics === undefined) {
     return (
-      <div className="flex items-center justify-center py-12 gap-2">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      // Announced: the Table view loads its data on demand (#2778), so a screen reader user hears it.
+      <div role="status" className="flex items-center justify-center py-12 gap-2">
+        <div aria-hidden="true" className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
         <span className="text-sm text-fg-tertiary">Loading analytics…</span>
       </div>
     );

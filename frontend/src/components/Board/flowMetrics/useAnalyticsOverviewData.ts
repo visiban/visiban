@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { OVERVIEW_LIST_LIMIT } from "../../../api/analyticsLimits";
 import { getFlowOverview } from "../../../api/flowMetrics";
 import { cancelableWait, worstAnalyticsErrorKind, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
@@ -46,8 +46,13 @@ export const FILTER_DEBOUNCE_MS = 250;
 export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, attempt: number, grouping?: FlowGroupingParams, timeZone?: string | null) {
   // The filters travel with the answers they fetched, swapped in together, so period-labelled copy
   // never names a period the numbers on screen were not computed for.
-  const [settled, setSettled] = useState<{ results: OverviewResults; filters: FlowFilters } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [settled, setSettled] = useState<{ results: OverviewResults; filters: FlowFilters; request: object } | null>(null);
+  // One object per set of inputs. `loading` is derived from it, so it is true in the very render
+  // that changes an input: a flag set by the effect lags one render, and in that gap the heatmap,
+  // which waits on it, would send its request alongside this one (#2428, #2778).
+  // timeZone is a refetch key only: a board.updated frame that changes the zone re-buckets every series (#2051).
+  const request = useMemo(() => ({ boardId, filters, attempt, grouping, timeZone }), [boardId, filters, attempt, grouping, timeZone]);
+  const loading = settled?.request !== request;
   // The attempt the last request was sent for: null before the first. A first load and a Retry
   // (a new attempt) go at once; any other change of key waits out FILTER_DEBOUNCE_MS.
   const sentAttempt = useRef<number | null>(null);
@@ -57,7 +62,7 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
     let current = true;
     // Aborts the request itself and a pending busy retry when this one is superseded or the page unmounts (#2428, #2776).
     const controller = new AbortController();
-    setLoading(true);
+    const { boardId, filters, attempt, grouping } = request;
     const send = () => {
       sentAttempt.current = attempt;
       // A busy server is retried once after its Retry-After (#2428); anything else fails as before.
@@ -74,7 +79,7 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
         // One failed request fails every chart it carried, each in its own frame.
         const section = <K extends keyof FlowOverview>(key: K): Result<FlowOverview[K]> =>
           overview.status === "fulfilled" ? { data: overview.value[key] } : { error: overview.reason };
-        setSettled({ filters, results: {
+        setSettled({ request, filters, results: {
           cycle: section("cycle_time"),
           throughput: section("throughput"),
           cumulative: section("cumulative_flow"),
@@ -83,15 +88,13 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
           blocked: section("blocked"),
           attention: section("attention"),
         } });
-        setLoading(false);
       });
     };
     const immediate = sentAttempt.current === null || sentAttempt.current !== attempt;
     const timer = immediate ? undefined : setTimeout(send, FILTER_DEBOUNCE_MS);
     if (immediate) send();
     return () => { current = false; clearTimeout(timer); controller.abort(); };
-    // timeZone is a refetch key only: a board.updated frame that changes the zone re-buckets every series (#2051).
-  }, [boardId, filters, attempt, grouping, timeZone]);
+  }, [request]);
 
   const results = settled?.results ?? null;
   const fetchedFilters = settled?.filters ?? null;
