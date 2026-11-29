@@ -2931,7 +2931,7 @@ def unarchive_card(
         if cell.filter(archived_at__isnull=True, position=card.position).exists():
             highest = cell.aggregate(m=Max("position"))["m"]
             card.position = (
-                0  # pragma: no mutate -- equivalent: the exists() above proves a peer, so highest is never None (#2772)
+                0  # pragma: no mutate -- unobservable in tests: highest is None only if every peer is hard-deleted between the exists() check and the aggregate (delete_card does not take the column lock), and the 0-vs-1 slot in an emptied cell is behaviorally irrelevant (#2772)
                 if highest is None else highest + 1
             )
         card.archived_at = None
