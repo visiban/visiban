@@ -224,6 +224,8 @@ NOROW_RE = re.compile(r"^est-cost: model " + SPLIT_MODEL + r" has no row in the 
 # (unreadable or missing transcript, a usage error) never print it. Must equal its NONE_IN_WINDOW.
 ORCH_NONE_LINE = "orchestrator-tokens: none in the window"
 ORCH_NONE_CELL = "none in the window"
+ORCH_UNREAD_NOTE = ("- The Total est. cost is a lower bound (`+`): the orchestrator window was not measured, so only the "
+                    "subagents are priced.")
 ORCH_NONE_NOTE = ("- Orchestrator: none in the window. Its transcript was read and holds no usage between this window's "
                   "start and end, so the record's total is the subagents' alone.")
 TOTAL_ROW_RE = re.compile(r"^\| \*\*Total\*\* \| (.{1,4000}) \|$")
@@ -451,6 +453,9 @@ def _render(body, issue, until, split_text, record=1, since=None, prior=None, se
                        % (got.quantize(CENT), f["usd"][0][0]))
     if orch_none:
         out.append(ORCH_NONE_NOTE)
+    elif f["usd"][0] and f.get("excludes") and not sp.get("norow") and f["orchestrator"][0] is None:
+        # #2810: a `+` with no unpriced model is est-cost.py's lower bound for an orchestrator it could not read.
+        out.append(ORCH_UNREAD_NOTE)
     for mdl in sp.get("norow") or []:
         out.append("- Model `%s` has no row in `.claude/model-prices.json`, so it is left out of every dollar figure; "
                    "the figures for the other models are lower bounds marked `+`. Add its price row to that file." % mdl)
@@ -1644,6 +1649,11 @@ def self_test():
     tp = next((row for row in rp.split("\n") if row.startswith("| **Total**")), "")
     check("#2810: an unmeasured orchestrator with a lower-bound estimate: Total est. cost is `1.68+ USD`, tokens n/a",
           tp.endswith("| **1.68+ USD** |") and "**n/a (needs both" in tp and ORCH_NONE_CELL not in rp, rp)
+    check("#2810: ... and a note says what the `+` means there", ORCH_UNREAD_NOTE in rp, rp)
+    check("#2810: the unread note is not added for an unpriced model's `+`, nor for a whole total",
+          ORCH_UNREAD_NOTE not in "\n".join(comment_lines(desc("subagent-tokens: 12\norchestrator-tokens: 0\nest-cost-usd: 2.00+ (prices 2026-11-03, excludes claude-fable-9)"),
+                                                           1, None, "est-cost: model claude-fable-9 has no row in the price table; excluded from the estimate"))
+          and ORCH_UNREAD_NOTE not in r0 and ORCH_UNREAD_NOTE not in r1)
     import importlib.util as _ilu
     _sp = _ilu.spec_from_file_location("orch_tokens_2810", os.path.join(HERE, "orchestrator-tokens.py"))
     _ot = _ilu.module_from_spec(_sp)
