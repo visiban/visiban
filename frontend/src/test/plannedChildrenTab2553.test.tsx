@@ -140,7 +140,7 @@ describe('Children tab Move popover (#2550)', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Doing' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
     expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 101, position: 1 }, false)
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Proposal readout with Hooli CFO/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Proposal readout with Hooli CFO/ })).toHaveFocus())
   })
   it('does not warn for an ordinary child', async () => {
     renderTab(state(read([row({ due_date: '2020-12-04' })])))

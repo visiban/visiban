@@ -215,7 +215,7 @@ for (const width of [390, 880]) {
       await back.click()
       const tab = page.getByTestId('card-children-tab')
       await expect(tab).toBeVisible({ timeout: 10_000 })
-      await expect(tab.locator(`a[data-child-id="${CHILD_CARD.id}"]`)).toBeFocused()
+      await expect(tab.locator(`button[data-child-id="${CHILD_CARD.id}"]`)).toBeFocused()
       // The parent's own sheet, not the child's: the parent has no parent, so no "‹ <parent>" header.
       await expect(back).toHaveCount(0)
       await expect(page).toHaveURL(`/boards/${PARENT_BOARD.id}?view=board`)
