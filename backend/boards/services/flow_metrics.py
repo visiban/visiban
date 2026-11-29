@@ -2770,7 +2770,7 @@ def _wait_by_swimlane(flow, visits):
 
 
 def completed_wait_by_swimlane(flow, flow_range):
-    """Wait share of the heatmap's In period cells (#2360)."""
+    """Mean wait time of the heatmap's In period cells, over visits with a gate record (#2360, #2752)."""
     return _wait_by_swimlane(
         flow,
         (
@@ -2782,7 +2782,7 @@ def completed_wait_by_swimlane(flow, flow_range):
 
 
 def current_wait_by_swimlane(flow):
-    """Wait share of the heatmap's Age cells (#2360)."""
+    """Mean wait time of the heatmap's Age cells, over visits with a gate record (#2360, #2752)."""
     return _wait_by_swimlane(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
 
 

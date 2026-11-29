@@ -81,7 +81,7 @@ describe('sub-column figures (#2752)', () => {
     expect(buildColumnSelection('todo', { cumulative, dwell, wipAge, columns: [] }).subColumns).toBeUndefined()
     expect(buildColumnSelection('todo', { cumulative, dwell, wipAge, columns: [] }).split).toBeUndefined()
     render(<FlowDrillDrawer boardId={1} selection={selection} cards={new Map()} onChange={() => {}} onClose={() => {}} />)
-    expect(screen.getByTestId('column-split')).toHaveTextContent('Of the 6.2d median time: work 3.6d, wait 2.6d.')
+    expect(screen.getByTestId('column-split')).toHaveTextContent('Median work 3.6d, median wait 2.6d, over visits with a sub-column record.')
     const inside = screen.getByRole('region', { name: 'Inside Build' })
     const rows = within(inside).getAllByRole('row').slice(1)
     expect(rows.map((r) => r.textContent)).toEqual(['Doing31.5d-1', 'Review31.0d0', 'ReadyWait52.6d+4'])

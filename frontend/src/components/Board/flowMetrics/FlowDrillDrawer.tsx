@@ -263,7 +263,7 @@ function ColumnBody({
       </dl>
       {selection.split && selection.medianWait !== null && (
         <p className="text-sm text-fg-secondary" data-testid="column-split">
-          Of the {formatDays(selection.medianWait)} median time: work {selection.split.work !== null ? formatDays(selection.split.work) : "—"}, wait {selection.split.wait !== null ? formatDays(selection.split.wait) : "—"}.
+          Median work {selection.split.work !== null ? formatDays(selection.split.work) : "—"}, median wait {selection.split.wait !== null ? formatDays(selection.split.wait) : "—"}, over visits with a sub-column record.
         </p>
       )}
       {selection.subColumns && (

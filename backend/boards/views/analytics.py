@@ -142,7 +142,10 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                 ),
                 "age_wait_avg_days_per_column": serializers.DictField(
                     child=serializers.FloatField(allow_null=True),
-                    help_text="The same wait-time mean for current dwell (Age mode). Additive (#2360).",
+                    help_text=(
+                        "The same wait-time mean for current dwell (Age mode), visits with a gate record "
+                        "only. Additive (#2360)."
+                    ),
                 ),
                 "deal_velocity_days": serializers.FloatField(allow_null=True),
                 "stalled_cards": inline_serializer(
