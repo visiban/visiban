@@ -531,6 +531,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             back to "This board" restores the user's search. */}
         {onScopeChange && (
           <SingleSelectDropdown
+            portalMenu
             label="This board"
             triggerPrefix={<span>🔍</span>}
             options={[
@@ -657,6 +658,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               return (
                 <SingleSelectDropdown
                   key="dueDate"
+                  portalMenu
                   label="Due date"
                   options={DUE_DATE_OPTIONS}
                   selected={filters.dueDate}
@@ -672,6 +674,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               return (
                 <SingleSelectDropdown
                   key="blocked"
+                  portalMenu
                   label="Blocked"
                   options={[{ value: "blocked" as const, label: `Blocked only (${blockedCount})` }]}
                   selected={filters.blockedOnly ? "blocked" : null}

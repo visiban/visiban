@@ -305,6 +305,36 @@ test.describe('board phone layout', () => {
     await sweep('[role="dialog"][aria-label="Main navigation"]')
   })
 
+  test('a single-select facet menu is not clipped by the sideways-scrolling filter bar (#2697)', async ({ page }) => {
+    await page.goto(`/boards/${BOARD_FULL.id}`)
+    await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
+    await page.getByRole('button', { name: 'Filters and view options' }).click()
+    await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
+    await page.keyboard.press('Escape')
+    const bar = page.getByRole('search', { name: 'Board filters' })
+    await expect(bar).toBeVisible()
+    const addFilter = bar.getByRole('button', { name: '+ Filter' })
+    await addFilter.scrollIntoViewIfNeeded()
+    await addFilter.click()
+    await page.locator('[role="group"] label:has(input[type="checkbox"])', { hasText: 'Due date' }).click()
+    await page.keyboard.press('Escape')
+    const due = bar.getByRole('button', { name: /^Due date/ })
+    await due.scrollIntoViewIfNeeded()
+    await due.click()
+    const menu = page.getByRole('menu').last()
+    await expect(menu).toBeVisible()
+    // A menu clipped by the bar's overflow keeps its full content height in scrollHeight but renders shorter.
+    const m = await menu.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top, bottom: r.bottom, height: r.height, scrollHeight: el.scrollHeight, vh: window.innerHeight }
+    })
+    expect(m.height).toBeGreaterThanOrEqual(m.scrollHeight - 1)
+    expect(m.top).toBeGreaterThanOrEqual(0)
+    expect(m.bottom).toBeLessThanOrEqual(m.vh)
+    // Portaled out of the bar, so the bar's overflow cannot clip it.
+    expect(await bar.locator('[role="menu"]').count()).toBe(0)
+  })
+
   test('the filter bar facet menus, Activity drawer, Board Health popover and command palette are 44px (#2350, #2351)', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
@@ -316,7 +346,7 @@ test.describe('board phone layout', () => {
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
     expect(await smallControls(page, ['[role="search"]'])).toEqual([])
-    // The "+ Filter" menu is a CheckboxDropdown, as is every facet; its menu is portaled to document.body.
+    // The "+ Filter" menu is a CheckboxDropdown (the assignee, label and priority facets are too); its menu is portaled to document.body.
     // The bar is one sideways-scrolling line (#2697): bring a control into view before opening its menu, or the
     // scroll Playwright's click makes lands after the open and the anchored menu closes on it.
     const addFilter = bar.getByRole('button', { name: '+ Filter' })
