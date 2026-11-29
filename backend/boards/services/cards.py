@@ -2930,7 +2930,10 @@ def unarchive_card(
         ).exclude(pk=card.pk)
         if cell.filter(archived_at__isnull=True, position=card.position).exists():
             highest = cell.aggregate(m=Max("position"))["m"]
-            card.position = 0 if highest is None else highest + 1
+            card.position = (
+                0  # pragma: no mutate -- unobservable in tests: highest is None only if every peer is hard-deleted between the exists() check and the aggregate (delete_card does not take the column lock), and the 0-vs-1 slot in an emptied cell is behaviorally irrelevant (#2772)
+                if highest is None else highest + 1
+            )
         card.archived_at = None
         card.save(update_fields=["archived_at", "position"])
         # Checked after the write, with the card row already locked above, so
@@ -3149,7 +3152,7 @@ def _record_dimension_plan_changes(*, card, field, actor, previous, owner, next_
         CardActivity(
             card=card, event_type=event_type, from_value=old, to_value=new,
             actor=actor if getattr(actor, "pk", None) else None,
-            item_text=field.name[:500],
+            item_text=field.name[:500],  # pragma: no mutate -- equivalent: the name is capped at 100 characters, so 500 never clips (#2772)
         )
         for event_type, old, new in changes
         if old != new
