@@ -144,37 +144,38 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     expect(screen.getByText('15 other cards on Delivery are hidden by this view.')).toBeInTheDocument()
     expect(screen.getByText('New children go to Delivery · To do')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open on Delivery' })).toHaveAttribute('href', '/boards/7?f_parent=5')
-    const card = screen.getByRole('link', { name: /^Kickoff, To do, blocked, 2 of 2/ })
-    expect(card).toHaveAttribute('href', '/boards/7?card=11&from_parent=5')
-    expect(screen.getByRole('link', { name: /^Contract, Done, Sam/ })).toBeInTheDocument()
+    const card = screen.getByRole('button', { name: /^Kickoff, To do, blocked, 2 of 2/ })
+    // #2737: a child row opens its board's preview; it is not a link.
+    expect(card).not.toHaveAttribute('href')
+    expect(screen.getByRole('button', { name: /^Contract, Done, Sam/ })).toBeInTheDocument()
     // One roving stop: only the first card is in the Tab order.
-    expect(screen.getByRole('link', { name: /^Pen-test scoping call/ })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: /^Pen-test scoping call/ })).toHaveAttribute('tabindex', '0')
     expect(card).toHaveAttribute('tabindex', '-1')
   })
 
   it('arrows move between cards, skip empty columns, and Escape leaves to the tab list', async () => {
     const onExit = vi.fn()
     renderTab(state({ data: read(kids) }), onExit)
-    const first = screen.getByRole('link', { name: /^Pen-test/ })
+    const first = screen.getByRole('button', { name: /^Pen-test/ })
     act(() => first.focus())
     await userEvent.keyboard('{ArrowDown}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus())
     // Right walks through the card's own Move and Unlink first (#2370 roving fix), then to the next column.
     await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Contract/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toHaveFocus())
     await userEvent.keyboard('{ArrowLeft}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Pen-test/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pen-test/ })).toHaveFocus())
     await userEvent.keyboard('{End}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus())
     await userEvent.keyboard('{Home}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Pen-test/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pen-test/ })).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     expect(onExit).toHaveBeenCalledTimes(1)
   })
 
   it("keeps each card's Move and Unlink inside its one roving stop: arrows reach them, Tab does not (#2370)", async () => {
     renderTab(state({ data: read(kids) }))
-    const link = screen.getByRole('link', { name: /^Pen-test/ })
+    const link = screen.getByRole('button', { name: /^Pen-test/ })
     const move = screen.getByRole('button', { name: 'Move Pen-test scoping call' })
     const unlink = screen.getByRole('button', { name: 'Unlink child Pen-test scoping call' })
     for (const b of screen.getAllByRole('button', { name: /^(Move|Unlink child) / })) expect(b).toHaveAttribute('tabindex', '-1')
@@ -190,7 +191,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     // Down from a button acts as from the card link.
     act(() => move.focus())
     await userEvent.keyboard('{ArrowDown}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus())
     // Tab leaves the card: it never stops on the focused card's Move or Unlink.
     await userEvent.tab()
     expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Move Kickoff' }))
@@ -224,7 +225,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
     await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Move Contract' })).getByText('Doing is at its WIP limit.')).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Close move' }))
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Contract/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toHaveFocus())
   })
 
   it('a child-board member who only views the parent board can Move but not Unlink or add', () => {
@@ -260,7 +261,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     expect(screen.getByRole('button', { name: 'Unlink child Kickoff' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Link existing' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add child' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveAttribute('href', '/boards/7?card=11&from_parent=5')
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).not.toHaveAttribute('href')
   })
 
   it('offers Undo on the unlink toast to a member of the child board, but not to a viewer there', async () => {
@@ -311,11 +312,11 @@ describe('CardChildrenTab scoped board (#2209)', () => {
       expect(screen.getByRole('button', { name: 'Add child to Delivery' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Link existing card' })).toBeInTheDocument()
       const todo = screen.getByRole('button', { name: /To do/, pressed: true })
-      expect(screen.queryByRole('link', { name: /^Contract/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Contract/ })).not.toBeInTheDocument()
       act(() => todo.focus())
       await userEvent.keyboard('{ArrowRight}')
       await userEvent.keyboard('{ArrowRight}')
-      await waitFor(() => expect(screen.getByRole('link', { name: /^Contract/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toBeInTheDocument())
       expect(screen.getByRole('button', { name: /Done/, pressed: true })).toHaveFocus()
     })
 
@@ -707,7 +708,7 @@ describe('Children tab review fixes (#2209)', () => {
     } as never
     try {
       renderTab(state({ data: read(kids) }), vi.fn(), { ...parentBoard, current_user_role: 'admin' as never })
-      expect(screen.getByRole('link', { name: /^Pen-test/ })).toHaveClass('min-h-11')
+      expect(screen.getByRole('button', { name: /^Pen-test/ })).toHaveClass('min-h-11')
       for (const name of ['Move Pen-test scoping call', 'Unlink child Pen-test scoping call']) {
         expect(screen.getByRole('button', { name })).toHaveClass('min-h-11', 'min-w-11')
       }
@@ -934,7 +935,7 @@ describe('Children tab remainder (#2209 slice 3)', () => {
 
   it('focuses the child a Back link returns to', async () => {
     render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} focusChildId={12} />)
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Contract/ })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Contract/ })))
   })
 
   it('Unlink acts at once and offers Undo, which links the child again; a failed Undo says so', async () => {
@@ -1043,7 +1044,7 @@ describe('Unlink child focus (#2608)', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled())
     rerender(tab(state({ data: read(kids.slice(1)), reload })))
     // No waitFor: a deferred focus move leaves focus on <body> here.
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus()
   })
 
   it('moves focus when the row goes before the unlink request answers', async () => {
@@ -1051,7 +1052,7 @@ describe('Unlink child focus (#2608)', () => {
     const { rerender } = render(tab(state({ data: read(kids) })))
     await userEvent.click(unlinkButton())
     rerender(tab(state({ data: read(kids.slice(1)) })))
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus()
   })
 
   it('moves focus to Add child in the same update when the last child goes', async () => {
@@ -1068,7 +1069,7 @@ describe('Unlink child focus (#2608)', () => {
     await userEvent.click(unlinkButton())
     await screen.findByText("Couldn't unlink Pen-test scoping call. Try again.")
     rerender(tab(state({ data: read(kids.slice(1)) })))
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).not.toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).not.toHaveFocus()
   })
 })
 
@@ -1077,7 +1078,7 @@ describe('Move and Undo child focus (#2611)', () => {
     <CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={st} onExitToTabs={vi.fn()} />
   )
   const moved = () => read([{ ...kids[0], column_id: 102, column_name: 'Done' }, ...kids.slice(1)])
-  const link = () => screen.getByRole('link', { name: /^Pen-test scoping call/ })
+  const link = () => screen.getByRole('button', { name: /^Pen-test scoping call/ })
   const moveToDone = async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move Pen-test scoping call' }))
     await userEvent.click(screen.getByRole('radio', { name: /^Done/ }))

@@ -182,10 +182,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; backToParentId?: number | null; focusChildId?: number | null }) => {
-      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, backToParentId, focusChildId } = props
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
+      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-back-to-parent={backToParentId ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -1166,6 +1166,26 @@ describe('BoardView', () => {
       expect(screen.getByTestId('summary-view')).toBeInTheDocument()
     })
 
+    it.each(['f', 'h', 'a', 's', 'b', 'y', 'c', '.', 'e'])('"%s" does not reach the board from inside the Children tab scope (#2738)', (key) => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'children-previews')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      fireEvent.keyDown(inner, { key })
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+      // Outside the scope the same key still acts (regression: shortcuts unchanged).
+      if (key === 's') {
+        fireEvent.keyDown(document.body, { key })
+        expect(screen.getByTestId('summary-view')).toBeInTheDocument()
+      }
+    })
+
     it('S switches to the Summary view', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
@@ -2058,6 +2078,42 @@ describe('BoardView', () => {
       const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('card=1&from_parent=900&focus_child=12')) : arg)).pop() as URLSearchParams
       expect(next.has('from_parent')).toBe(false)
       expect(next.has('focus_child')).toBe(false)
+    })
+
+    it('from_scroll reaches CardDetail for the back link and leaves the URL; a malformed one is dropped (#2740)', () => {
+      mockSearchParams = new URLSearchParams('card=1&from_parent=900&from_scroll=120x340')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
+      const { unmount } = render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-back-scroll', '120x340')
+      const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('card=1&from_parent=900&from_scroll=120x340')) : arg)).pop() as URLSearchParams
+      expect(next.has('from_scroll')).toBe(false)
+      unmount()
+      mockSearchParams = new URLSearchParams('card=1&from_parent=900&from_scroll=evil')
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-back-scroll', '')
+    })
+
+    it('restore_scroll scrolls the board back and is stripped on arrival (#2740)', async () => {
+      mockSearchParams = new URLSearchParams('restore_scroll=120x340')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
+      const scrollTo = vi.fn()
+      const orig = HTMLElement.prototype.scrollTo
+      HTMLElement.prototype.scrollTo = scrollTo as never
+      try {
+        render(<BoardView {...defaultProps()} />)
+        await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ left: 120, top: 340 }))
+        const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('restore_scroll=120x340&f_search=x')) : arg)).pop() as URLSearchParams
+        expect(next.has('restore_scroll')).toBe(false)
+        expect(next.get('f_search')).toBe('x')
+      } finally { HTMLElement.prototype.scrollTo = orig }
+    })
+
+    it('a malformed restore_scroll is stripped without scrolling (#2740)', () => {
+      mockSearchParams = new URLSearchParams('restore_scroll=bogus')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
+      render(<BoardView {...defaultProps()} />)
+      const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('restore_scroll=bogus')) : arg)).pop() as URLSearchParams
+      expect(next.has('restore_scroll')).toBe(false)
     })
 
     it('an unknown tab keeps the remembered card tab', () => {

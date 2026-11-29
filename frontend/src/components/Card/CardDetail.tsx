@@ -141,6 +141,8 @@ interface Props {
    * focus on this card. Any other value, or a parent the viewer cannot open, shows the ordinary header.
    */
   backToParentId?: number | null;
+  /** The parent board's scroll (`from_scroll`, #2740), handed back through "‹ parent" as `restore_scroll`. */
+  backScroll?: string | null;
   /** On a parent: the child the Children tab focuses when it opens (the child's Back link returns here). */
   focusChildId?: number | null;
   blockFormRequest?: { mode: "block" | "unblock"; seq: number } | null;
@@ -223,7 +225,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -1856,7 +1858,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             // Opened from a parent's Children tab (#2209 Back link): "‹ <parent>" in place of "‹ Board".
             <BackLink
               inRouter={inRouter}
-              to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}`}
+              to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}${backScroll ? `&restore_scroll=${backScroll}` : ""}`}
               aria-label={`Back to ${backParent.title}`}
               data-testid="back-to-parent"
               className={`${fullscreen ? "h-11 -my-2 -ml-2" : "min-h-6 -ml-1"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}

@@ -1,5 +1,6 @@
-import { useRef } from "react";
-import { Link } from "react-router-dom";
+import { forwardRef, useRef } from "react";
+import { stashBoardSeed } from "../../hooks/boardSeed";
+import { Link, useNavigate } from "react-router-dom";
 import type { CardMovement } from "../../types";
 import { formatBlockedDuration } from "../../utils/blockedState";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -21,6 +22,10 @@ interface Props {
   userTimezone?: string;
   /** The tab's minute clock, for the relative times in each move's `title`. */
   now: number;
+  /** #2737: the "You clicked …" line pinned at the top when a child row opened this well. */
+  pinnedLine?: string | null;
+  /** Where Open board goes; defaults to the board itself. A row-opened well passes the clicked card + `from_parent`. */
+  getOpenHref?: () => string;
   onRefresh: () => void;
   /** Esc: collapse and return focus to what opened the well. */
   onClose: () => void;
@@ -33,18 +38,44 @@ function actorName(m: CardMovement): string {
 }
 
 /**
+ * Open board inside a router. The target is re-read at click time (the parent board's scroll can move while a docked
+ * sheet is open, #2740), so a plain left click navigates there itself; a modified click keeps the rendered link.
+ */
+const OpenBoardLink = forwardRef<HTMLAnchorElement, { href: string; getHref: () => string; onOpen: () => void; className: string }>(
+  function OpenBoardLink({ href, getHref, onOpen, className }, ref) {
+    const navigate = useNavigate();
+    return (
+      <Link
+        ref={ref}
+        to={href}
+        className={className}
+        onClick={(e) => {
+          onOpen();
+          if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            e.preventDefault();
+            navigate(getHref());
+          }
+        }}
+      >
+        Open board<span aria-hidden="true">↗</span>
+      </Link>
+    );
+  },
+);
+
+/**
  * The "Preview board" well (#2736, option D): a dashed, labeled, strictly read-only look at the whole child
  * board, in place in the Children tab. Move and Unlink stay on the child rows; the only navigation is Open board.
  * Esc and O are bound on the well itself, never globally, and stop there, so the card sheet's Escape stack does
  * not also close the card (a second Esc, from the toggle, does).
  */
-export default function ChildBoardPreview({ id, boardId, boardName, entry, childIds, tgt, inRouter, userTimezone = "", now, onRefresh, onClose }: Props) {
+export default function ChildBoardPreview({ id, boardId, boardName, entry, childIds, tgt, inRouter, userTimezone = "", now, pinnedLine, getOpenHref, onRefresh, onClose }: Props) {
   const openRef = useRef<HTMLAnchorElement>(null);
   const status = entry?.status ?? "loading";
   const data = entry?.data ?? null;
   const loading = status === "loading";
   const showError = status === "error" || (loading && entry?.failed === true);
-  const href = `/boards/${boardId}`;
+  const href = getOpenHref?.() || `/boards/${boardId}`;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (isImeComposing(e)) return;
@@ -63,10 +94,13 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
     }
   };
 
+  // #2749: hand the read this well already holds to the board that Open board lands on, so its first paint
+  // needs no second /full/ wait. The board revalidates in the background.
+  const stashSeed = () => { if (data) stashBoardSeed(data.board); };
   const openCls = `${tgt} inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis`;
   const openBoard = inRouter
-    ? <Link ref={openRef} to={href} className={openCls}>Open board<span aria-hidden="true">↗</span></Link>
-    : <a ref={openRef} href={href} className={openCls}>Open board<span aria-hidden="true">↗</span></a>;
+    ? <OpenBoardLink ref={openRef} href={href} getHref={() => getOpenHref?.() || `/boards/${boardId}`} onOpen={stashSeed} className={openCls} />
+    : <a ref={openRef} href={href} onClick={stashSeed} className={openCls}>Open board<span aria-hidden="true">↗</span></a>;
 
   const body = (() => {
     if (status === "unavailable") {
@@ -175,6 +209,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
       aria-label={`Preview of ${boardName}`}
       aria-busy={loading}
       onKeyDown={onKeyDown}
+      tabIndex={-1}
       data-testid="child-board-preview"
       className="flex flex-col gap-3 rounded-lg border border-dashed border-line-boundary bg-sunken p-3"
     >
@@ -190,6 +225,9 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
           </>
         )}
       </div>
+      {pinnedLine && (
+        <p className="text-sm font-medium text-fg rounded border border-primary-emphasis px-2 py-1 break-words" data-testid="preview-pinned">{pinnedLine}</p>
+      )}
       {body}
       {status !== "unavailable" && (
         <div className="flex items-center gap-3 flex-wrap justify-end">
