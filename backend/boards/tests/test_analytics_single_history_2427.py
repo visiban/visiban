@@ -88,7 +88,7 @@ class AnalyticsSingleHistoryTests(_Shape):
         cards and movements again; #2451 removed that second read. One
         ``load_board_flow``, one history read on the movements table, and
         no correlated movement subquery on the card read. The only other
-        top-level movements query is the blocked cards' done entries (#2775).
+        top-level movements query is the blocked cards' moves into and out of done (#2775).
         """
         self._archived_history_fixture()
         with mock.patch.object(flow_metrics, "load_board_flow", wraps=flow_metrics.load_board_flow) as load, \

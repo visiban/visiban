@@ -293,19 +293,20 @@ class BlockRowsCountTests(FlowFixture):
                 list(flow_metrics._block_spans(flow, last))
             self.assertEqual(ticket.movements, 3)
 
-    def test_done_entries_count_as_held_rows_but_done_to_done_moves_do_not(self):
+    def test_done_entries_and_exits_count_as_held_rows_but_done_to_done_moves_do_not(self):
         card = self._blocks()
         self.row(card, self.doing, self.done, 5.5)
         self.row(card, self.done, self.released, 3)
+        self.row(card, self.released, self.doing, 2.5)
         last = flow_metrics.rolling_range(30, now=self.now, zone=UTC)
         flow = flow_metrics.load_board_flow(self.board, now=self.now)
-        # Three block rows and one Done entry (#2775). The done-to-done move is not read.
-        with override_settings(ANALYTICS_MAX_MOVEMENTS=3), self.assertRaises(AnalyticsTooLarge):
+        # Three block rows, one Done entry and one exit (#2775). The done-to-done move is not read.
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=4), self.assertRaises(AnalyticsTooLarge):
             list(flow_metrics._block_spans(flow, last))
         with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
             with analytics_slot(self.user, board_id=self.board.pk, endpoint="test") as ticket:
                 list(flow_metrics._block_spans(flow, last))
-            self.assertEqual(ticket.movements, 4)
+            self.assertEqual(ticket.movements, 5)
 
     def test_serving_both_blocked_shapes_reads_and_charges_the_blocks_once(self):
         self._blocks()
