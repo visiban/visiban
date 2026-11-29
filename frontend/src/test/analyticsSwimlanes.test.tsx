@@ -63,7 +63,7 @@ describe('Swimlanes view', () => {
     expect(screen.queryByRole('button', { name: /^Swimlane/ })).toBeNull() // no Swimlane filter
     await user.click(screen.getByRole('button', { name: /^Date range/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(within(nav).getByRole('link', { name: 'Overview' }))
     await waitFor(() => expect(vi.mocked(getFlowCycleTime).mock.calls.at(-1)?.[1]).toMatchObject({ days: 30 }))
   })
@@ -72,7 +72,7 @@ describe('Swimlanes view', () => {
     const user = await openSwimlanes()
     await user.click(screen.getByRole('button', { name: /^Label/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Urgent' }))
-    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(screen.getByRole('link', { name: 'Overview' }))
     await waitFor(() => expect(vi.mocked(getFlowCycleTime).mock.calls.at(-1)?.[1]).toMatchObject({ labelId: 4 }))
   })
@@ -178,7 +178,7 @@ describe('Swimlanes view', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Team' }))
     expect(await screen.findByRole('heading', { name: 'Team X' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No Team' })).toBeInTheDocument()
-    expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: null }, 8)
+    expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: null }, 8, { signal: expect.any(AbortSignal) })
   })
 
   it('colors a slower lane\'s trend bars with the warning color even when its trend is steady', async () => {

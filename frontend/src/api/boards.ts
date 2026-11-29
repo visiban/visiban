@@ -242,9 +242,12 @@ export const getBoardAnalytics = (
   stalledDays?: number,
   filters: BoardAnalyticsFilters = {},
   limit?: number,
+  // Cancels a superseded request (#2776).
+  { signal }: { signal?: AbortSignal } = {},
 ) =>
   client
     .get(`/api/v1/boards/${id}/analytics/`, {
+      signal,
       params: {
         days,
         ...(stalledDays !== undefined && { stalled_days: stalledDays }),

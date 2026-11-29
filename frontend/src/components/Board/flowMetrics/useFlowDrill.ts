@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getFlowCumulativeDay } from "../../../api/flowMetrics";
+import { OVERVIEW_LIST_LIMIT } from "../../../api/analyticsLimits";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type {
@@ -111,7 +112,14 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
       const controller = new AbortController();
       drillRetry.current = controller;
       // A day's cards read every card of the board, so a large board can be too large here (#2428).
-      withAnalyticsBusyRetry(() => getFlowCumulativeDay(boardId, filters, date), cancelableWait, controller.signal)
+      // Each band is capped (#2779): a day names every finished card of any year, and the drawer
+      // lists only the first of each band, with the band's full count. The signal aborts the
+      // request itself when the drawer closes or another day is picked (#2776).
+      withAnalyticsBusyRetry(
+        () => getFlowCumulativeDay(boardId, filters, date, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
+        cancelableWait,
+        controller.signal,
+      )
         .then((day) => {
           if (request !== drillRequest.current) return;
           setDayCards(day.cards);
@@ -122,6 +130,7 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
             groups: day.columns.map((column) => ({
               label: columnNames.get(column.column_uid) ?? "Deleted columns",
               uids: column.card_uids,
+              ...(column.card_uids_total !== undefined && { total: column.card_uids_total }),
             })),
           });
         })

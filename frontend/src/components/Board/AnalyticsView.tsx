@@ -98,11 +98,13 @@ export default function AnalyticsView({
   // An id the board does not have (a deleted lane, a link from another board) is dropped, and an
   // empty list has no ids, so it drops every id: the server 400s on a label_id the board lacks.
   // BoardView mounts this only once the board (and so its lists) has loaded, so empty never means "loading".
-  const filters = useMemo<FlowFilters>(() => ({
-    ...urlFilters,
-    swimlaneId: swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null,
-    labelId: labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null,
-  }), [urlFilters, swimlanes, labels]);
+  // Keyed on the validated ids, not the lists (#2777): every full-board reload (a tab refocus, a
+  // socket reconnect) hands down new swimlane and label arrays with the same ids, and a new
+  // `filters` would refetch every chart and close an open drill-down.
+  const swimlaneId = swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null;
+  const labelId = labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null;
+  const { days } = urlFilters;
+  const filters = useMemo<FlowFilters>(() => ({ days, swimlaneId, labelId }), [days, swimlaneId, labelId]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const view = parseAnalyticsTab(urlParams);
   const setView = useCallback((next: "overview" | "swimlanes") => updateUrl((p) => writeAnalyticsTab(p, next)), [updateUrl]);

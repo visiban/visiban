@@ -167,7 +167,8 @@ export default function AnalyticsSwimlanes({
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
-    withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId }, groupId ?? undefined), cancelableWait, controller.signal)
+    // The signal aborts the request itself too, so a superseded one stops holding a connection (#2776).
+    withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
       .then((result) => {
         if (!current) return;
         setData(result);
