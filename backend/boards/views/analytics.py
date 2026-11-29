@@ -1017,6 +1017,15 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "finished": serializers.IntegerField(),
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
+                "split_work_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage or under 5 cards.",
+                ),
+                "split_wait_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                ),
+                "split_finished": serializers.IntegerField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage.",
+                ),
             },
         ),
         "status_threshold_pct": serializers.IntegerField(),
@@ -1034,6 +1043,15 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
                 "blocked_share": serializers.FloatField(allow_null=True),
+                "split_work_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage or under 5 cards.",
+                ),
+                "split_wait_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                ),
+                "split_finished": serializers.IntegerField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage.",
+                ),
                 "rolling_median": inline_serializer(
                     name="FlowSwimlaneRollingPoint",
                     many=True,

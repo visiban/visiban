@@ -2859,12 +2859,22 @@ export interface FlowSwimlaneRow {
   rolling_median: FlowSwimlaneRollingPoint[];
   status: 'slower' | 'in_line' | 'faster' | null;
   trend: FlowSwimlaneTrend | null;
+  /** Work days in sub-columns (#2751); null on a board with no gated stage or under 5 cards. Absent from older servers. */
+  split_work_days?: number | null;
+  /** Wait days (a stage's last sub-column, #2751); null like `split_work_days`. */
+  split_wait_days?: number | null;
+  /** Cards behind the split (#2751); null on a board with no gated stage. */
+  split_finished?: number | null;
 }
 
 /** `GET /boards/{id}/metrics/swimlanes/` (#2266). Status and trend come from the server. */
 export interface FlowSwimlaneComparison {
   definition: string;
-  board: { finished: number; median_days: number | null; p85_days: number | null };
+  board: {
+    finished: number; median_days: number | null; p85_days: number | null;
+    /** The board's split (#2751), as on each row. Absent from older servers. */
+    split_work_days?: number | null; split_wait_days?: number | null; split_finished?: number | null;
+  };
   status_threshold_pct: number;
   status_min_finished: number;
   swimlanes: FlowSwimlaneRow[];

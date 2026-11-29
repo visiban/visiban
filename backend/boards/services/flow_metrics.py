@@ -2772,6 +2772,48 @@ def _lane_blocked_and_elapsed(flow, flow_range):
     return blocked, elapsed
 
 
+def split_by_swimlane(flow, flow_range):
+    """``{swimlane id or None: (work days, wait days, card ids)}`` in sub-columns (#2751).
+
+    The #2360 work/wait split of the visits to gated stages that closed in the
+    range (the heatmap's In period visits, planned time left out, #2755), each
+    under the swimlane the card left the column from (#2334, ``lane_before``).
+    """
+    totals: dict = {}
+    for card, visit in _dwell_visits(flow):
+        if visit.is_open or not visit.measured or not flow_range.contains(visit.end):
+            continue
+        wait, work = _split(visit.value_days(flow.now), visit.wait_days())
+        if wait is None:
+            continue
+        entry = totals.setdefault(card.lane_before(visit.end), [0.0, 0.0, set()])
+        entry[0] += work
+        entry[1] += wait
+        entry[2].add(card.id)
+    return totals
+
+
+def split_fields(flow, entries):
+    """``split_work_days``, ``split_wait_days`` and ``split_finished`` over ``entries`` (#2751).
+
+    All null on a board with no gated stage, where there is nothing to split.
+    ``split_finished`` counts the cards behind the sums; under the sample-size
+    floor (``MIN_PERCENTILE_SAMPLE_SIZE``) the sums are withheld as null, so a
+    share is never drawn from one or two cards, the rule every percentile follows.
+    """
+    if not flow.gate_last:
+        return {"split_work_days": None, "split_wait_days": None, "split_finished": None}
+    work = sum(entry[0] for entry in entries)
+    wait = sum(entry[1] for entry in entries)
+    finished = len(set().union(*(entry[2] for entry in entries)))
+    enough = finished >= MIN_PERCENTILE_SAMPLE_SIZE
+    return {
+        "split_work_days": work if enough else None,
+        "split_wait_days": wait if enough else None,
+        "split_finished": finished,
+    }
+
+
 def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
     """Per-swimlane cycle time, trend, blocked share and status, for the Swimlanes tab (#2266).
 
@@ -2809,6 +2851,7 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             in_progress[card.swimlane_id] = in_progress.get(card.swimlane_id, 0) + 1
 
     lane_blocked, lane_elapsed = _lane_blocked_and_elapsed(flow, flow_range)
+    splits = split_by_swimlane(flow, flow_range)
 
     board_values = sorted(v for rows in by_lane.values() for _, v in rows)
     board_median = percentile(board_values, 50)
@@ -2835,6 +2878,8 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             "rolling_median": points,
             "status": swimlane_status(median, finished, board_median),
             "trend": swimlane_trend(points, finished),
+            # Additive (#2751): the lane's time in sub-columns, work vs wait.
+            **split_fields(flow, [splits[lane.id]] if lane.id in splits else []),
         })
     payload = {
         "definition": definition("cycle_time", flow),
@@ -2842,6 +2887,8 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             "finished": len(board_values),
             "median_days": board_median,
             "p85_days": percentile(board_values, 85),
+            # Additive (#2751): every swimlane's, a deleted one's included.
+            **split_fields(flow, list(splits.values())),
         },
         "status_threshold_pct": SWIMLANE_STATUS_THRESHOLD_PCT,
         "status_min_finished": SWIMLANE_STATUS_MIN_FINISHED,

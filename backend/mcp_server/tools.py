@@ -48,7 +48,7 @@ from rest_framework.fields import DateTimeField as _DRFDateTimeField
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardMembership, Card, CardMovement, Column, Label, Swimlane,
+    Board, BoardMembership, Card, CardMovement, Column, Label, SubColumn, Swimlane,
 )
 from boards.permissions import (
     GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_role, get_board_roles,
@@ -1626,9 +1626,36 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
                 },
                 "blocked": flow_metrics.blocked_time(flow, flow_range),
                 "blocked_summary": flow_metrics.blocked_summary(flow, flow_range),
+                # Additive (#2751): metrics/swimlanes' board split, from the same service.
+                **flow_metrics.split_fields(flow, list(flow_metrics.split_by_swimlane(flow, flow_range).values())),
             }
     except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
         return _error_payload(exc)
+
+
+def _aging_sub_columns(board, page):
+    """``{card id: {uid, name, is_wait}}`` for the page's cards in gated stages (#2751).
+
+    For ``aging_cards``, which names the sub-column a card is aging in instead of
+    a second dwell comparison: ``is_wait`` is the stage's last sub-column, which
+    #1102 counts as wait. Two queries for the page, however many cards.
+    """
+    ids = [card.id for _, card, _, _ in page]
+    if not ids:
+        return {}
+    stages: dict = {}
+    for column_id, uid, name in (
+        SubColumn.objects.filter(column__board=board).order_by("column_id", "position", "id")
+        .values_list("column_id", "uid", "name")
+    ):
+        stages.setdefault(column_id, []).append({"uid": uid, "name": name})
+    found = {}
+    for card_id, column_id, gates in Card.objects.filter(pk__in=ids).values_list("id", "column_id", "gates_passed"):
+        subs = stages.get(column_id)
+        if subs and len(subs) > 1:
+            index = min(max(gates, 0), len(subs) - 1)
+            found[card_id] = {**subs[index], "is_wait": index == len(subs) - 1}
+    return found
 
 
 def aging_cards(*, board_id, percentile=85):
@@ -1690,6 +1717,7 @@ def aging_cards(*, board_id, percentile=85):
                 {u.id: _serialize_user(u) for u in User.objects.filter(pk__in=assignee_ids)}
                 if assignee_ids else {}
             )
+            sub_columns = _aging_sub_columns(board, page)
             swimlane_ids = {card.swimlane_id for _, card, _, _ in page}
             swimlanes = (
                 dict(Swimlane.objects.filter(board=board, pk__in=swimlane_ids).values_list("id", "name"))
@@ -1729,6 +1757,8 @@ def aging_cards(*, board_id, percentile=85):
                         "value_days": sample["value_days"],
                         "threshold_days": threshold,
                         "blocked": sample["is_blocked"],
+                        # Additive (#2751): where in a gated stage the card is aging.
+                        "sub_column": sub_columns.get(card.id),
                     }
                     for _, card, sample, threshold in page
                 ],
