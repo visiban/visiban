@@ -34,7 +34,8 @@ interface Props {
   swimlanes: { id: number; name: string }[];
   labels: { id: number; name: string }[];
   /** The board's columns, for WIP limits (matched on `uid`). */
-  columns?: (Pick<Column, "uid" | "wip_limit"> & { name?: string })[];
+  /** `id` and `sub_columns` (optional) name a split stage's sub-columns in the drawer's moves (#2753). */
+  columns?: (Pick<Column, "uid" | "wip_limit"> & Partial<Pick<Column, "id" | "sub_columns">> & { name?: string })[];
   currentUserRole?: string | null;
   onOpenCard?: (cardId: number) => void;
   onGoToBoard?: () => void;
@@ -375,6 +376,7 @@ export default function AnalyticsOverview({
           onClose={closeDrill}
           onOpenCard={onOpenCard}
           timeZone={zone}
+          columns={columns}
         />
       )}
     </div>

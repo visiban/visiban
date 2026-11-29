@@ -1300,6 +1300,31 @@ _DWELL_COLUMN_FIELD = inline_serializer(
             child=serializers.FloatField(allow_null=True), allow_null=True,
             help_text="The same for wait time (the last sub-column), null for a stage with no sub-columns. Additive (#2360).",
         ),
+        "sub_columns": inline_serializer(
+            name="FlowDwellSubColumn",
+            many=True,
+            required=False,
+            help_text=(
+                "Gated stages only (#2752): one entry per current sub-column, in board order. Absent "
+                "for a stage with no sub-columns. `percentiles` are each sub-column's own median "
+                "(and p85, p95) of the time closed visits spent there, so they need not add up to the "
+                "stage's. Counts read every card, as WIP and cumulative flow do. Additive."
+            ),
+            fields={
+                "sub_column_uid": serializers.CharField(),
+                "name": serializers.CharField(),
+                "is_wait": serializers.BooleanField(help_text="The stage's last sub-column, counted as wait time (#1102)."),
+                "current_count": serializers.IntegerField(help_text="Cards not archived in this sub-column now."),
+                "start_count": serializers.IntegerField(
+                    allow_null=True, help_text="Cards here at the end of the range's first day, as cumulative flow's `start_count`.",
+                ),
+                "end_count": serializers.IntegerField(
+                    allow_null=True, help_text="Cards here at the end of the range's last day (never past now).",
+                ),
+                "sample_size": serializers.IntegerField(),
+                "percentiles": _PERCENTILES_FIELD,
+            },
+        ),
     },
 )
 

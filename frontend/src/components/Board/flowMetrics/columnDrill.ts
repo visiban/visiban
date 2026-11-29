@@ -1,5 +1,5 @@
 import type { Column, FlowCumulativeFlow, FlowDwell, FlowWipAge } from "../../../types";
-import { effectiveLimit, wipCount } from "./flowRowData";
+import { effectiveLimit, subColumnsOf, wipCount } from "./flowRowData";
 import type { DrillSelection } from "./FlowDrillDrawer";
 
 /**
@@ -30,13 +30,19 @@ export function buildColumnSelection(
   // A capped response (#2429) downsamples the samples and states the column's counts from the whole set.
   const column = wipAge?.columns.find((c) => c.column_uid === uid);
   const aged = column?.sample_count ?? samples.length;
+  const dwellColumn = dwell?.columns.find((c) => c.column_uid === uid);
   return {
     kind: "column",
     uid,
     name,
     limit: effectiveLimit(columns.find((c) => c.uid === uid)?.wip_limit, filtered),
     count: wipCount(wipAge, uid),
-    medianWait: dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null,
+    medianWait: dwellColumn?.percentiles.p50 ?? null,
+    // Gated stages (#2752, #2753): the work/wait split of the median and each sub-column's figures.
+    ...(dwellColumn?.work_percentiles && dwellColumn.wait_percentiles && {
+      split: { work: dwellColumn.work_percentiles.p50, wait: dwellColumn.wait_percentiles.p50 },
+    }),
+    ...(subColumnsOf(dwellColumn) && { subColumns: subColumnsOf(dwellColumn) }),
     pastP85: p85 === null ? null : (column?.past_p85_count ?? samples.filter((s) => s.value_days > p85).length),
     notSampled: Math.max(0, aged - samples.length),
     cards: samples.map((s) => ({
