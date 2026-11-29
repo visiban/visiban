@@ -148,6 +148,7 @@ from boards.models import (
 from groups.models import Group, GroupInviteLink, GroupLabel, GroupMembership
 from groups.serializers import GROUP_INVITE_LINK_MAX_EXPIRY_DAYS
 
+from ._analytics_history import add_analytics_history, add_history_gates
 from ._load_test_fixtures import (
     GENERATION_SPACING_DAYS,
     LOAD_TEST_AGED_BOARD_NAME,
@@ -897,6 +898,15 @@ class Command(BaseCommand):
             self._create_member_fixture_card(board, users[1])
             # Last, once every card and fixture row exists (#1889).
             self._complete_demo_history(board, users)
+            # Enough finished work per lane for a lane median on the Analytics
+            # Swimlanes tab (#2759). After the #1889 pass, which these cards do
+            # not need (their history is written complete), and deterministic,
+            # so the random card corpus above is unchanged.
+            n_history = add_analytics_history(
+                board, key=board.name, actor=users[0], anchor=self._demo_site_anchor(), recent=6, older=2,
+                assignees=users,
+            )
+            self.stdout.write(f"Seeded {n_history} finished history cards for Analytics.")
 
         if options["with_notifications"]:
             n_notifications = len(self._create_notifications(board, cards, users))
@@ -998,6 +1008,11 @@ class Command(BaseCommand):
         # The flagship overlay board, the links between boards and the rest of the
         # activity vocabulary (#2598, #2599, #2607). Builds on the boards above.
         connected.seed_connected(self, seeded, users, self._demo_site_anchor())
+        # The overlay's stages are split into sub-columns after its sample is
+        # imported, so its history cards get their gate passes here (#2759).
+        for spec in DEMO_SITE_BOARDS:
+            if "sample" in spec and spec["name"] in seeded:
+                add_history_gates(seeded[spec["name"]][0], actor=users["admin"])
         self._create_demo_site_saved_filters(seeded, users["visitor"])
         n = self._create_demo_site_notifications(seeded, users)
         if n:
@@ -1141,7 +1156,23 @@ class Command(BaseCommand):
                                      earlier_assigned_by=assigned[title])
             else:
                 write_activity_trail(card, actors=people)
+        self._add_demo_site_analytics_history(board, users, anchor)
         return board, cards
+
+    @staticmethod
+    def _add_demo_site_analytics_history(board, users, anchor):
+        """Finished, archived cards for the Analytics tab (#2759), on boards with 3+ lanes.
+
+        The cards a showcase board shows are too few to give a lane a verdict
+        or a trend; this adds about 180 days of finished work behind them
+        (see ``_analytics_history``). Boards with fewer lanes (the Simple
+        Kanban board) stay as written: the Swimlanes tab has nothing to
+        compare there. Written last, so the cards above keep their history.
+        """
+        if board.swimlanes.count() >= 3:
+            # The visitor is every visitor at once, so it is never the assignee.
+            people = [u for key, u in users.items() if key != "visitor"]
+            add_analytics_history(board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people)
 
     def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0):
         """Create cards from spec tuples with their history and comments; return ``{title: Card}``.
@@ -1423,7 +1454,9 @@ class Command(BaseCommand):
             BoardMembership.objects.get_or_create(board=board, user=user, defaults=self._demo_site_membership(key))
 
         self._complete_trello_history(board, admin)
-        return board, {card.title: card for card in board.cards.order_by("id")}
+        cards = {card.title: card for card in board.cards.order_by("id")}
+        self._add_demo_site_analytics_history(board, users, self._demo_site_anchor())
+        return board, cards
 
     def _complete_trello_history(self, board, admin):
         """Give each imported card the history the Trello importer does not write.

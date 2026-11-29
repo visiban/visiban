@@ -122,6 +122,7 @@ Each template's `.csv` file uses the same layout as **Export → CSV**. Use it t
 - **Card relations.** *(1.3+)* Every template has one card that blocks another, both still in progress, so the card face shows an open dependency, and a pair of related cards. They travel in the JSON file's `relations` list and are restored on import.
 - **Movement history.** Cards move through the workflow, sometimes skipping a stage or going back one. Backward moves carry a note explaining why. A card that ends in a lost outcome (Lost, Rejected, Denied) never passes through a winning one first. The heatmap and dwell-time charts are populated as soon as you import. *(1.3+)* Each card's last move is spread across about a month, so the **Dwell time** board overlay shows cells on several of its steps (1, 3, 5 and 8 days) right after an import instead of one uniform shade. The same ages drive the staleness and aging cues, so a freshly imported sample shows a mix of fresh and stale cards.
 - **Archived cards.** Some finished cards are archived, the way a team clears its Done column.
+- **Analytics history.** *(1.3+, [#2759](https://gitlab.com/visiban/visiban/-/issues/2759))* Behind the cards on the board, each sample carries about 180 days of finished, archived work: 20 cards in each of its first six swimlanes (14 of them finished in the last 90 days, spread evenly) and 8 in each swimlane after that. That is enough for the **Swimlanes** tab of Analytics, on its default 90-day view, to give the first six lanes a verdict and a trend. The lanes differ on purpose: one runs slower than the board, one faster, one improves over the period and one gets worse, and blocked time ranges from none to about a fifth of a lane's in-progress time. The cards are titled "*lane* -- finished item *nn*" and only appear in the **Archived** tab; they are not in the CSV files, and the card counts above leave them out. The JSON files are about 0.8 to 1.2 MB each.
 - **Merge request and issue links.** The engineering boards link cards to fictional GitLab and GitHub URLs.
 - **Done columns marked with `is_done`,** so analytics treat finished work correctly.
 
@@ -134,6 +135,7 @@ All people, companies, and links in the samples are fictional.
 | File | Contains |
 |------|----------|
 | `backend/boards/seed_data/generate_seed_data.py` | Templates 1-5 and Software Development, history and audit-trail generation, CSV writer, entry point |
+| `backend/boards/seed_data/analytics_history.py` | The finished-card history planner shared with the demo seed (#2759): lane profiles, finish dates, blocks and gate passes |
 | `backend/boards/seed_data/generate_seed_data_part2.py` | Templates 6-10 |
 | `backend/boards/seed_data/sample_features.py` | Custom fields, swimlane fields, column limits, and links for every template |
 | `backend/boards/seed_data/sales_overlay.py` | The hand-written Sales Overlay board |

@@ -47,6 +47,8 @@ from boards.models import (
 )
 from groups.models import Group, GroupInviteLink, GroupLabel
 
+from boards.management.commands._analytics_history import HISTORY_TITLE_MARK
+
 BOARD_NAME = "Visiban Demo Board"
 
 
@@ -88,7 +90,8 @@ class SeedCreateTests(TestCase):
     def test_creates_cards(self):
         _seed()
         board = Board.objects.get(name=BOARD_NAME)
-        count = board.cards.count()
+        # The board's face: the #2759 Analytics history cards are archived extras.
+        count = board.cards.exclude(title__contains=HISTORY_TITLE_MARK).count()
         # Expect 110–130 cards across 10 swimlanes × 11–13 each
         self.assertGreaterEqual(count, 110)
         self.assertLessEqual(count, 130)
@@ -281,7 +284,8 @@ class SeedMovementHistoryTests(TestCase):
         board = Board.objects.get(name=BOARD_NAME)
         cutoff = timezone.now() - datetime.timedelta(days=30)
         leftmost_col = board.columns.order_by("position").first()
-        non_backlog_cards = board.cards.exclude(column=leftmost_col)
+        # #2759 history cards finished up to 180 days ago on purpose.
+        non_backlog_cards = board.cards.exclude(column=leftmost_col).exclude(title__contains=HISTORY_TITLE_MARK)
         stale_count = 0
         for card in non_backlog_cards:
             latest = CardMovement.objects.filter(card=card).order_by("-moved_at").first()
@@ -489,7 +493,7 @@ class SeedDeterminismTests(TestCase):
         """--seed N produces the same count as the default (count is seed-independent)."""
         _seed()
         _seed(wipe=True, seed=99)
-        count_custom = Card.objects.count()
+        count_custom = Card.objects.exclude(title__contains=HISTORY_TITLE_MARK).count()
         # Card count range (11-13 per swimlane × 10 swimlanes) is the same regardless of seed.
         self.assertGreaterEqual(count_custom, 110)
         self.assertLessEqual(count_custom, 130)
@@ -559,7 +563,7 @@ class SeedArchivingTests(TestCase):
 
     def test_some_cards_are_archived_after_seed(self):
         _seed()
-        archived = Card.objects.filter(archived_at__isnull=False).count()
+        archived = Card.objects.filter(archived_at__isnull=False).exclude(title__contains=HISTORY_TITLE_MARK).count()
         self.assertGreaterEqual(archived, 7, "Expected at least 7 archived cards")
         self.assertLessEqual(archived, 10, "Expected at most 10 archived cards")
 
@@ -839,7 +843,12 @@ class SeedDemoSiteTests(TestCase):
 
     @classmethod
     def spec_card_count(cls, name):
-        count = len(cls.spec(name)["cards"])
+        # The face of the board: the sample's #2759 history cards are archived extras.
+        # A hand-built spec's cards are tuples; a sample's are dicts.
+        count = sum(
+            1 for c in cls.spec(name)["cards"]
+            if not (isinstance(c, dict) and HISTORY_TITLE_MARK in c["title"])
+        )
         if name == OVERLAY:
             # The imported sample plus the deals the seeder adds (#2599).
             from boards.management.commands._demo_site_connected import OVERLAY_COLUMN_COUNTS
@@ -914,8 +923,9 @@ class SeedDemoSiteTests(TestCase):
         self.assertEqual(seeded, set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES)
         for name in self.BOARD_NAMES:
             board = Board.objects.get(name=name)
-            self.assertEqual(board.cards.count(), self.spec_card_count(name), name)
-            self.assertGreaterEqual(board.cards.count(), 15, name)
+            face = board.cards.exclude(title__contains=HISTORY_TITLE_MARK)
+            self.assertEqual(face.count(), self.spec_card_count(name), name)
+            self.assertGreaterEqual(face.count(), 15, name)
             self.assertEqual(board.columns.count(), len(self.spec(name)["columns"]), name)
             self.assertTrue(board.columns.filter(is_done=True).exists(), name)
             self.assertGreater(board.labels.count(), 0, name)
@@ -1082,7 +1092,7 @@ class SeedDemoSiteTests(TestCase):
         self.assertIn("already exists", out)
         for name in self.BOARD_NAMES:
             self.assertEqual(Board.objects.filter(name=name).count(), 1)
-            self.assertEqual(Card.objects.filter(board__name=name).count(), self.spec_card_count(name))
+            self.assertEqual(Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK).count(), self.spec_card_count(name))
 
     def test_refuses_without_demo_mode(self):
         with override_settings(DEMO_MODE=False):
@@ -1107,7 +1117,7 @@ class SeedDemoSiteTests(TestCase):
         _seed(demo_site=True, wipe=True)
         for name in self.BOARD_NAMES:
             self.assertEqual(Board.objects.filter(name=name).count(), 1)
-            self.assertEqual(Card.objects.filter(board__name=name).count(), self.spec_card_count(name))
+            self.assertEqual(Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK).count(), self.spec_card_count(name))
         self.assertEqual(User.objects.filter(username="admin").count(), 1)
 
     @pytest.mark.slow
@@ -1154,7 +1164,8 @@ class SeedDemoSiteShowcaseTests(TestCase):
         cls.visitor = User.objects.get(username="visitor")
 
     def _cards(self, name):
-        return Card.objects.filter(board__name=name)
+        # The board's face, without the #2759 Analytics history cards.
+        return Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK)
 
     def test_each_board_has_checklists_partly_done(self):
         for name in self.BOARD_NAMES:
@@ -1438,7 +1449,7 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
         unit = CustomFieldDefinition.objects.get(board=board, name="Unit")
         self.assertEqual(unit.field_type, "text")
         self.assertTrue(unit.show_on_card)
-        cards = board.cards.all()
+        cards = board.cards.exclude(title__contains=HISTORY_TITLE_MARK)
         self.assertEqual(CustomFieldValue.objects.filter(field_definition=unit).count(), cards.count())
         self.assertFalse(cards.filter(labels__isnull=True).exists())
 
@@ -1685,7 +1696,7 @@ class SeedResetDatabaseTests(TransactionTestCase):
         # Back to seed state, with the PUBLISHED password re-applied.
         self.assertTrue(User.objects.get(username="visitor").check_password("test-visitor-pw-1"))
         for name in SeedDemoSiteTests.BOARD_NAMES:
-            self.assertEqual(Card.objects.filter(board__name=name).count(), SeedDemoSiteTests.spec_card_count(name), name)
+            self.assertEqual(Card.objects.filter(board__name=name).exclude(title__contains=HISTORY_TITLE_MARK).count(), SeedDemoSiteTests.spec_card_count(name), name)
         self.assertEqual(Site.objects.get(pk=1).domain, "try.visiban.test")
 
     def test_reset_database_requires_demo_site(self):
@@ -2420,8 +2431,11 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertTrue(held, name)
             plain = list(CustomFieldDefinition.objects.filter(board=board, is_dimension=False))
             filled = set(CustomFieldValue.objects.filter(card__board=board).values_list("card__title", "field_definition__name"))
+            # The finished history cards behind the board (#2759) are not the
+            # board's face and carry no field values, like the other face checks here.
             missing = {
-                (card.title, field.name) for card in board.cards.all() for field in plain
+                (card.title, field.name)
+                for card in board.cards.exclude(title__contains=HISTORY_TITLE_MARK) for field in plain
             } - filled
             self.assertEqual(missing, held, name)
         impl = Board.objects.get(name="Customer Implementation")
