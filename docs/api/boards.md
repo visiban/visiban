@@ -1040,6 +1040,19 @@ All keys are optional. The total serialized size of `state_json` must not exceed
 
 The server checks shape only and does not check the keys against the field. The client applies them to dimension fields. Matching is client-side: `resolutions` and the exact `values` are OR-ed, then `unassigned` and `stale` narrow the result. Additive, so older `{kind, values}` entries and clients are unaffected.
 
+**Due date Custom range (#2742, *Added in 1.3*):** `dueRange` is optional and additive. The client writes `dueDate: null` alongside it; the server does not enforce that pairing.
+
+```json
+{
+  "state_json": {
+    "dueDate": null,
+    "dueRange": { "from": "2026-03-01", "to": "2026-03-31" }
+  }
+}
+```
+
+`{"from": "2026-03-01"}` (no end) and `{"to": "2026-03-31"}` (no start) are valid. A malformed `dueRange` returns `400` with the message given in the `dueRange` row above. A filter saved without `dueRange` reads back unchanged.
+
 **Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, a filter with the same name already exists for this user on this board, `state_json` contains unknown keys or wrong-typed values, or `state_version` is not an integer between 1 and 32767. Since 1.3 (#2653) also `400` when a `choice` entry's `resolutions` is not a list of distinct values from `open`, `not_set`, `done`, `not_applicable`, or `unassigned` / `stale` is not a boolean. The error body is `{"detail": "..."}`.
 
 ### `DELETE /api/v1/boards/{id}/saved-filters/{filter_id}/`
