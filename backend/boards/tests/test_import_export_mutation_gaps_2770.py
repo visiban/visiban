@@ -245,6 +245,26 @@ class DeletedHistoryValidationTests(SimpleTestCase):
                 f"{self.WHERE}, gate transition at index 0: '{key}' must be a string",
             )
 
+    def test_username_key_is_checked_before_the_timestamp(self):
+        # The string-key loop runs before the timestamp check, so a bad
+        # username wins over a bad timestamp in the same entry.
+        msg = self.check(
+            blocks=[{"blocked_at": "nope", "reason": "r", "imported_from_username": 5}]
+        )
+        self.assertEqual(
+            msg,
+            f"{self.WHERE}, block at index 0: 'imported_from_username' must be a string",
+        )
+        msg = self.check(
+            gate_transitions=[
+                {"kind": "pass", "created_at": "nope", "imported_from_username": 5}
+            ]
+        )
+        self.assertEqual(
+            msg,
+            f"{self.WHERE}, gate transition at index 0: 'imported_from_username' must be a string",
+        )
+
     def test_gate_timestamp_is_checked(self):
         msg = self.check(gate_transitions=[{"kind": "pass", "created_at": "nope"}])
         self.assertEqual(

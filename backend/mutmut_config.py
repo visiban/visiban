@@ -158,6 +158,8 @@ _IMPORT_EXPORT_TESTS = (
     # requirement round trip and cell positions. Pure helpers and API round
     # trips, so it stays ahead of the slow schema/attribution files below.
     "test_import_export_mutation_gaps_2770.py",
+    # #2770: kills the ASGI export path mutant (`body = None`, 3034); fast.
+    "test_export_csv_stream_2585.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let
