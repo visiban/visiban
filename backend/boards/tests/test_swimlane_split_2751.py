@@ -9,7 +9,7 @@ aging in.
 """
 from unittest import mock
 
-from boards.models import Card, SubColumn, Swimlane
+from boards.models import Card, CardMovement, SubColumn, Swimlane
 from boards.tests.test_flow_gated_wait_2360 import DAY, GatedWaitTests
 from mcp_server import tools
 from mcp_server.context import reset_current_user, set_current_user
@@ -60,6 +60,28 @@ class SwimlaneSplitTests(GatedWaitTests):
         self.assertEqual((other["split_finished"], other["split_work_days"], other["split_wait_days"]), (4, None, None))
         board = body["board"]
         self.assertEqual((board["split_finished"], board["split_work_days"], board["split_wait_days"]), (9, 18, 18))
+
+    def test_the_split_goes_to_the_lane_the_card_left_the_column_from(self):
+        """A card dragged into Done in another lane spent its sub-column time in the lane it left (#2334)."""
+        def move(card, src, dst, at, lane, to_gates=None):
+            mv = CardMovement.objects.create(
+                card=card, board=self.board, from_column=src, to_column=dst, moved_by=self.user,
+                to_gates_passed=to_gates, to_swimlane=lane,
+            )
+            CardMovement.objects.filter(pk=mv.pk).update(moved_at=at)
+
+        for _ in range(5):
+            card = self._card("Dragged")
+            Card.objects.filter(pk=card.pk).update(swimlane=self.other)
+            move(card, None, self.backlog, self.now - 8 * DAY, self.lane)
+            move(card, self.backlog, self.build, self.now - 6 * DAY, self.lane, to_gates=0)
+            self._gate(card, 0, 2, self.now - 4 * DAY)
+            # The drag out of the gated column also changes the lane.
+            move(card, self.build, self.done, self.now - 2 * DAY, self.other)
+        _body, rows = self.swimlanes()
+        left, arrived = rows[self.lane.id], rows[self.other.id]
+        self.assertEqual((left["split_finished"], left["split_work_days"], left["split_wait_days"]), (5, 10, 10))
+        self.assertEqual((arrived["split_finished"], arrived["split_work_days"], arrived["split_wait_days"]), (0, None, None))
 
     def test_a_board_with_no_gated_stage_has_no_split(self):
         SubColumn.objects.filter(column=self.build).delete()
