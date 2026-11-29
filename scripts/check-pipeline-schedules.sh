@@ -190,7 +190,7 @@ check_schedules() {
 
   while IFS= read -r var; do
     [ -n "$var" ] || continue
-    if printf '%s\n' "$covered" | grep -qxF "$var"; then
+    if grep -qxF "$var" <<<"$covered"; then
       ok=$((ok + 1))
       continue
     fi
@@ -264,27 +264,27 @@ EOS
     echo "self-test FAILED: expected a non-zero exit (MISSING_VAR, INACTIVE_VAR, DISABLED_VAR are uncovered)." >&2
     echo "$out" >&2; exit 1
   fi
-  if echo "$out" | grep -q "MISSING.*COVERED_VAR"; then
+  if grep -q "MISSING.*COVERED_VAR" <<<"$out"; then
     echo "self-test FAILED: COVERED_VAR (active schedule, value true) was wrongly flagged MISSING." >&2
     echo "$out" >&2; exit 1
   fi
-  if ! echo "$out" | grep -q "MISSING.*MISSING_VAR"; then
+  if ! grep -q "MISSING.*MISSING_VAR" <<<"$out"; then
     echo "self-test FAILED: MISSING_VAR (no schedule at all) was not flagged." >&2
     echo "$out" >&2; exit 1
   fi
-  if ! echo "$out" | grep -q "MISSING.*INACTIVE_VAR"; then
+  if ! grep -q "MISSING.*INACTIVE_VAR" <<<"$out"; then
     echo "self-test FAILED: INACTIVE_VAR (schedule exists but active:false) was not flagged." >&2
     echo "$out" >&2; exit 1
   fi
-  if ! echo "$out" | grep -q "MISSING.*DISABLED_VAR"; then
+  if ! grep -q "MISSING.*DISABLED_VAR" <<<"$out"; then
     echo "self-test FAILED: DISABLED_VAR (schedule exists but value:false) was not flagged." >&2
     echo "$out" >&2; exit 1
   fi
-  if ! echo "$out" | grep -q "SKIP    ACCEPTED_VAR"; then
+  if ! grep -q "SKIP    ACCEPTED_VAR" <<<"$out"; then
     echo "self-test FAILED: ACCEPTED_VAR (in SCHEDULE_AUDIT_ACCEPTED_GAPS) was not reported as an accepted SKIP." >&2
     echo "$out" >&2; exit 1
   fi
-  if echo "$out" | grep -q "COMMENTED_VAR"; then
+  if grep -q "COMMENTED_VAR" <<<"$out"; then
     echo "self-test FAILED: a commented-out schedule rule must never be extracted as required." >&2
     echo "$out" >&2; exit 1
   fi

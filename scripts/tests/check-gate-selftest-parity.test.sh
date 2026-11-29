@@ -96,7 +96,7 @@ exempt-job:
 EOS
 run_gate "$TMP/ci-clean.yml" "$TMP"
 check "clean CI file (compliant + exempt only) passes (exit 0)" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
-check "clean run reports 0 violations" "$(echo "$OUT" | grep -q '0 violation' && echo 0 || echo 1)"
+check "clean run reports 0 violations" "$(grep -q '0 violation' <<<"$OUT" && echo 0 || echo 1)"
 
 # --- Case 2: bad.sh (no --self-test support) is flagged ---------------------
 cat > "$TMP/ci-bad.yml" <<'EOS'
@@ -106,7 +106,7 @@ bad-job:
 EOS
 run_gate "$TMP/ci-bad.yml" "$TMP"
 check "script with no --self-test support blocks (exit 1)" "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
-check "violation names bad.sh" "$(echo "$OUT" | grep -q 'VIOLATION: scripts/bad.sh' && echo 0 || echo 1)"
+check "violation names bad.sh" "$(grep -q 'VIOLATION: scripts/bad.sh' <<<"$OUT" && echo 0 || echo 1)"
 
 # --- Case 3: unwired.sh (has --self-test, CI never passes the flag) is
 # flagged — this is the exact bug class #1093 found in migration-numbering-check
@@ -118,7 +118,7 @@ EOS
 run_gate "$TMP/ci-unwired.yml" "$TMP"
 check "script with --self-test but no CI invocation of it blocks (exit 1)" "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "violation names unwired.sh and explains the gap" \
-  "$(echo "$OUT" | grep -q 'VIOLATION: scripts/unwired.sh' && echo "$OUT" | grep -q 'no job in' && echo 0 || echo 1)"
+  "$(grep -q 'VIOLATION: scripts/unwired.sh' <<<"$OUT" && grep -q 'no job in' <<<"$OUT" && echo 0 || echo 1)"
 
 # --- Case 4: exempt.sh is never flagged, with or without other violations --
 cat > "$TMP/ci-exempt-only.yml" <<'EOS'
@@ -129,7 +129,7 @@ EOS
 run_gate "$TMP/ci-exempt-only.yml" "$TMP"
 check "exempt-only CI file passes (exit 0)" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "exempt.sh is reported as EXEMPT, not VIOLATION" \
-  "$(echo "$OUT" | grep -q 'EXEMPT: scripts/exempt.sh' && ! echo "$OUT" | grep -q 'VIOLATION: scripts/exempt.sh' && echo 0 || echo 1)"
+  "$(grep -q 'EXEMPT: scripts/exempt.sh' <<<"$OUT" && ! grep -q 'VIOLATION: scripts/exempt.sh' <<<"$OUT" && echo 0 || echo 1)"
 
 # --- Case 5: a commented-out reference must not count as a gate at all -----
 # (matches the real .gitlab-ci.yml shape: "Also wired as a local pre-commit
@@ -142,7 +142,7 @@ noop-job:
 EOS
 run_gate "$TMP/ci-commented.yml" "$TMP"
 check "a comment-only reference to bad.sh is not flagged (exit 0)" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
-check "comment-only run finds no gate scripts at all" "$(echo "$OUT" | grep -q 'no scripts/\* gate scripts referenced' && echo 0 || echo 1)"
+check "comment-only run finds no gate scripts at all" "$(grep -q 'no scripts/\* gate scripts referenced' <<<"$OUT" && echo 0 || echo 1)"
 
 # --- Case 6: a script referenced by path but missing on disk is skipped,
 # not flagged as a violation (a different failure mode: the job itself will
@@ -169,7 +169,7 @@ job-two:
 EOS
 run_gate "$TMP/ci-dedup.yml" "$TMP"
 check "script referenced by two jobs passes once self-test is wired anywhere (exit 0)" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
-check "dedup run reports exactly 1 gate script checked" "$(echo "$OUT" | grep -q '^check-gate-selftest-parity: 1 gate script' && echo 0 || echo 1)"
+check "dedup run reports exactly 1 gate script checked" "$(grep -q '^check-gate-selftest-parity: 1 gate script' <<<"$OUT" && echo 0 || echo 1)"
 
 # --- Case 7b (#2523): folded layout — invocations live inside shell functions
 # in one `|` block (scripts/ci-fold.sh members), indented. A wired --self-test
@@ -209,7 +209,7 @@ SELFTEST_OUT="$(bash "$GATE" --self-test 2>&1)"
 SELFTEST_RC=$?
 set -e
 check "the gate's own --self-test mode passes" "$([ "$SELFTEST_RC" -eq 0 ] && echo 0 || echo 1)"
-check "the gate's own --self-test output reports PASSED" "$(echo "$SELFTEST_OUT" | grep -q 'PASSED' && echo 0 || echo 1)"
+check "the gate's own --self-test output reports PASSED" "$(grep -q 'PASSED' <<<"$SELFTEST_OUT" && echo 0 || echo 1)"
 
 echo ""
 if [[ "$fail" -eq 0 ]]; then

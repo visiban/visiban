@@ -477,7 +477,7 @@ check_spa_cache_policy() {
 
   local bad=0
   if ! grep -qE 'location[[:space:]]+/assets/[[:space:]]*\{' <<< "$conf" \
-     || ! grep -A3 -E 'location[[:space:]]+/assets/' <<< "$conf" | grep -qE 'try_files[[:space:]]+\$uri[[:space:]]+=404;'; then
+     || ! grep -A3 -E 'location[[:space:]]+/assets/' <<< "$conf" | grep >/dev/null -E 'try_files[[:space:]]+\$uri[[:space:]]+=404;'; then
     fail "nginx has no 'location /assets/' with 'try_files \$uri =404' — a missing hashed asset falls back to index.html (200 text/html) and blanks the SPA after a deploy"
     bad=1
   fi
@@ -583,7 +583,7 @@ check_frontend_security_headers() {
     fail "nginx does not send 'Referrer-Policy \$visiban_referrer_policy always' (the bundled templates do) (#1531)"
     bad=1
   fi
-  if ! tr -s '[:space:]' ' ' <<< "$conf" | grep -qE 'map \$upstream_http_referrer_policy \$visiban_referrer_policy \{ default ""; "" "same-origin"; \}'; then
+  if ! tr -s '[:space:]' ' ' <<< "$conf" | grep >/dev/null -E 'map \$upstream_http_referrer_policy \$visiban_referrer_policy \{ default ""; "" "same-origin"; \}'; then
     fail "nginx lacks the Referrer-Policy fallback map (empty when Django set one, same-origin otherwise) (#1531)"
     bad=1
   fi
@@ -933,7 +933,7 @@ check_manage_commands() {
     [ -z "$cmd" ] && continue
     count=$((count + 1))
     case " $builtin " in *" $cmd "*) continue ;; esac
-    if ! find "$REPO_ROOT/backend" -path "*/management/commands/$cmd.py" -print -quit | grep -q .; then
+    if ! find "$REPO_ROOT/backend" -path "*/management/commands/$cmd.py" -print -quit | grep >/dev/null .; then
       fail "chart runs 'manage.py $cmd' but no management command by that name exists under backend/ — the init container crash-loops on every deploy"
       bad=1
     fi
@@ -996,7 +996,7 @@ check_demo_mode() {
     pass "demo.enabled=false renders no demo object"
   fi
   if yq '.. | select(tag == "!!map") | select(has("name") and (has("value") or has("valueFrom"))) | .name' "$RENDERED" \
-       | grep -qE '^DEMO_[A-Z_]+$'; then
+       | grep >/dev/null -E '^DEMO_[A-Z_]+$'; then
     fail "DEMO_* env renders with demo off — the default render must be unchanged (#1180)"
   else
     pass "no DEMO_* env in the default render"
@@ -1062,7 +1062,7 @@ check_demo_mode() {
   else
     pass "the seed hook and the reset CronJob run the identical pod spec"
   fi
-  if ! yq '.containers[0].command | join(" ")' <<< "$seed_spec" | grep -q 'manage.py seed_demo_data .*--demo-site.*--reset-database'; then
+  if ! yq '.containers[0].command | join(" ")' <<< "$seed_spec" | grep >/dev/null 'manage.py seed_demo_data .*--demo-site.*--reset-database'; then
     fail "the demo seed does not run 'seed_demo_data ... --demo-site --reset-database' — without the database reset, sessions and visitor leftovers survive the reset"
   else
     pass "the seed/reset command is the whole-database demo reset"
@@ -1088,7 +1088,7 @@ check_demo_mode() {
       fail "the demo egress policy does not declare policyTypes [Egress]"
     elif [ "$selected" != "$allowed" ]; then
       fail "the demo egress policy selects ($(tr '\n' ' ' <<< "$selected")) but the datastore clients are ($(tr '\n' ' ' <<< "$allowed")) — a datastore client outside it keeps unrestricted egress"
-    elif yq '.. | select(tag == "!!map") | select(has("ipBlock"))' <<< "$egress" | grep -q .; then
+    elif yq '.. | select(tag == "!!map") | select(has("ipBlock"))' <<< "$egress" | grep >/dev/null .; then
       fail "the demo egress policy contains an ipBlock — it may only allow DNS and the release's own datastores"
     else
       pass "the demo egress policy covers every datastore client and opens nothing outside the cluster"
@@ -1382,7 +1382,7 @@ check_valkey_auth() {
         fail "$mode: expected exactly one chart-managed Valkey password Secret, found: '${want_secret//$'\n'/, }'"
         bad=1; continue
       fi
-    elif yq 'select(.kind == "Secret" and .metadata.labels."app.kubernetes.io/component" == "valkey") | .metadata.name' "$out" | grep -qvE '^(---)?$'; then
+    elif yq 'select(.kind == "Secret" and .metadata.labels."app.kubernetes.io/component" == "valkey") | .metadata.name' "$out" | grep >/dev/null -vE '^(---)?$'; then
       fail "$mode: the chart renders its own Valkey password Secret although valkey.auth.existingSecret is set"
       bad=1
     fi
@@ -1462,7 +1462,7 @@ check_valkey_auth() {
 
   # d) The backend reads REDIS_URL_PASSWORD (same lookup rule as section 3).
   if ! find "$REPO_ROOT/backend" -name '*.py' -exec cat {} + | tr '\n' ' ' \
-       | grep -qE "(env|env\.[a-z_]+|os\.getenv|os\.environ\.get)\([[:space:]]*[\"']REDIS_URL_PASSWORD[\"']"; then
+       | grep >/dev/null -E "(env|env\.[a-z_]+|os\.getenv|os\.environ\.get)\([[:space:]]*[\"']REDIS_URL_PASSWORD[\"']"; then
     fail "the chart injects REDIS_URL_PASSWORD but nothing under backend/ looks it up — the backend would connect without a password"
     bad=1
   fi
@@ -2169,7 +2169,7 @@ check_postgres_password_guard() {
       fail "with postgresql.auth.existingSecret, $n_with of $n_total backend containers read DATABASE_URL_PASSWORD from my-pg-secret/password -- all of them must"
       bad=1
     fi
-    if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep -qE '^postgres://visiban@[^:@]+-postgresql:5432/visiban$'; then
+    if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep >/dev/null -E '^postgres://visiban@[^:@]+-postgresql:5432/visiban$'; then
       fail "with postgresql.auth.existingSecret, the chart Secret's database-url is not the password-free postgres://visiban@<release>-postgresql:5432/visiban"
       bad=1
     fi
@@ -2196,7 +2196,7 @@ check_postgres_password_guard() {
     fi
   done
   rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" 2>/dev/null || true)"
-  if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep -qE '^postgres://visiban:structure-check-not-a-real-password@'; then
+  if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep >/dev/null -E '^postgres://visiban:structure-check-not-a-real-password@'; then
     fail "without existingSecret the chart Secret's database-url no longer carries the password (byte-for-byte compatibility)"
     bad=1
   fi
@@ -3114,7 +3114,7 @@ self_test() {
     printf 'echo hi > %s\n' "$lt_bad" >> "$lt/$lt_file"
     if lt_out="$(LINT_TMP_DIR="$lt" bash "$lt_self" --lint-tmp 2>&1)"; then
       lt_ok=0
-    elif ! printf '%s' "$lt_out" | grep -q "scripts/$lt_file"; then
+    elif ! grep -q "scripts/$lt_file" <<<"$lt_out"; then
       lt_ok=0
     fi
     mv "$lt/$lt_file.keep" "$lt/$lt_file"

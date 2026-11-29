@@ -92,10 +92,10 @@ printf '"'"'\nHTTPSTATUS:200'"'"'
 PATH="$fake_dir:$PATH" out="$(PATH="$fake_dir:$PATH" gitlab_issue_states 1 2 3)"
 rc=$?
 check "batch call succeeds" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
-check "batch output resolves iid 1 as opened" "$(echo "$out" | grep -qx $'1\topened' && echo 0 || echo 1)"
-check "batch output resolves iid 2 as closed" "$(echo "$out" | grep -qx $'2\tclosed' && echo 0 || echo 1)"
-check "batch output resolves iid 3 as opened" "$(echo "$out" | grep -qx $'3\topened' && echo 0 || echo 1)"
-check "a single call carries all three iids" "$(grep -c 'iids\[\]=1' "$CALL_LOG" | grep -qx 1 && echo 0 || echo 1)"
+check "batch output resolves iid 1 as opened" "$(grep -qx $'1\topened' <<<"$out" && echo 0 || echo 1)"
+check "batch output resolves iid 2 as closed" "$(grep -qx $'2\tclosed' <<<"$out" && echo 0 || echo 1)"
+check "batch output resolves iid 3 as opened" "$(grep -qx $'3\topened' <<<"$out" && echo 0 || echo 1)"
+check "a single call carries all three iids" "$(grep -c 'iids\[\]=1' "$CALL_LOG" | grep >/dev/null -x 1 && echo 0 || echo 1)"
 # Each logged invocation's args embed a literal newline (the curl -w format
 # string starts with one), so a plain `wc -l` over-counts by 2x — count
 # request URLs instead via the "per_page=100" marker that appears exactly
@@ -186,7 +186,7 @@ fi
 out="$(PATH="$fake_dir:$PATH" GITLAB_API_TOKEN="rejected-token" gitlab_issue_states 1 2>"$TMP/stderr-401.log")"
 rc=$?
 check "a rejected token's 401 still resolves via the anonymous fallback" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
-check "the fallback resolves the issue correctly" "$(echo "$out" | grep -qx $'1\topened' && echo 0 || echo 1)"
+check "the fallback resolves the issue correctly" "$(grep -qx $'1\topened' <<<"$out" && echo 0 || echo 1)"
 check "exactly two requests were made (authenticated, then anonymous)" "$([ "$(grep -c 'per_page=100' "$CALL_LOG")" -eq 2 ] && echo 0 || echo 1)"
 check "a 401 warning was printed" "$(grep -q '401' "$TMP/stderr-401.log" && echo 0 || echo 1)"
 
@@ -200,8 +200,8 @@ printf '"'"'\nHTTPSTATUS:200'"'"'
 out="$(PATH="$fake_dir:$PATH" gitlab_issue_states 1 999)"
 rc=$?
 check "a batch with one missing iid still succeeds" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
-check "the resolved iid is printed" "$(echo "$out" | grep -qx $'1\topened' && echo 0 || echo 1)"
-check "the missing iid is never printed as any state" "$(echo "$out" | grep -q '^999' && echo 1 || echo 0)"
+check "the resolved iid is printed" "$(grep -qx $'1\topened' <<<"$out" && echo 0 || echo 1)"
+check "the missing iid is never printed as any state" "$(grep -q '^999' <<<"$out" && echo 1 || echo 0)"
 
 # --- Case 7: a transport failure returns 1 and prints nothing -------------
 fake_dir="$(install_fake_curl transportfail '

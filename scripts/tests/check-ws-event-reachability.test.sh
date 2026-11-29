@@ -52,15 +52,15 @@ run_gate() {
 run_gate --self-test
 check "--self-test exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "--self-test reports every case passing" \
-  "$(echo "$OUT" | grep -q "all .* cases passed" && echo 0 || echo 1)"
+  "$(grep -q "all .* cases passed" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- the real repository reconciles ---------------------------------------
 run_gate --root "$REPO_ROOT"
 check "this checkout reconciles (exit 0)" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "clean run says so" \
-  "$(echo "$OUT" | grep -q "all reconcile" && echo 0 || echo 1)"
+  "$(grep -q "all reconcile" <<<"$OUT" && echo 0 || echo 1)"
 check "clean run prints a per-channel tally" \
-  "$(echo "$OUT" | grep -q "board channel:" && echo "$OUT" | grep -q "group channel:" && echo 0 || echo 1)"
+  "$(grep -q "board channel:" <<<"$OUT" && grep -q "group channel:" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- fail closed: --root pointing at a tree with no registry --------------
 # Exit 2, NOT 0. An "I could not look" must never read as "I looked and it was
@@ -69,7 +69,7 @@ mkdir -p "$TMP/empty"
 run_gate --root "$TMP/empty"
 check "missing registry fails closed (exit 2)" "$([ "$RC" -eq 2 ] && echo 0 || echo 1)"
 check "missing registry says why" \
-  "$(echo "$OUT" | grep -q "cannot run" && echo 0 || echo 1)"
+  "$(grep -q "cannot run" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- fail closed: registry present but docs page missing ------------------
 mkdir -p "$TMP/partial/backend/boards" "$TMP/partial/backend/groups"
@@ -104,9 +104,9 @@ PY
 run_gate --root "$TMP/drift"
 check "an undocumented emitted event is a finding (exit 1)" "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "the finding names the event" \
-  "$(echo "$OUT" | grep -q "card.moved" && echo 0 || echo 1)"
+  "$(grep -q "card.moved" <<<"$OUT" && echo 0 || echo 1)"
 check "the finding names the docs page" \
-  "$(echo "$OUT" | grep -q "docs/api/websockets.md" && echo 0 || echo 1)"
+  "$(grep -q "docs/api/websockets.md" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- unknown flag is a usage error, not a pass ----------------------------
 run_gate --no-such-flag

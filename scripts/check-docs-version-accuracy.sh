@@ -209,7 +209,7 @@ self_test() {
 
   expect_fail() { # <label> <root> <needle> [tag]
     rc=0; out=$(check_tree "$2" "${4:-}" 2>&1) || rc=$?
-    if [ "$rc" -eq 0 ] || ! echo "$out" | grep -qF "$3"; then
+    if [ "$rc" -eq 0 ] || ! grep -qF "$3" <<<"$out"; then
       echo "SELF-TEST FAILED: $1 — expected violation containing '$3'." >&2
       echo "$out" >&2
       exit 1

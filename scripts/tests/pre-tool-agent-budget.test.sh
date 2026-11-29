@@ -242,7 +242,7 @@ check "/wave spawns wave-harness-worker" \
   "$(ok grep -q 'subagent_type: "wave-harness-worker"' "$SKILL")"
 # Newlines flattened so a wrapped spawn is still seen; prose naming general-purpose is fine.
 check "/wave spawns no general-purpose agent, which neither bound reaches" \
-  "$(tr '\n' ' ' <"$SKILL" | grep -Eq 'subagent_type: *"general-purpose"' && echo 1 || echo 0)"
+  "$(tr '\n' ' ' <"$SKILL" | grep >/dev/null -E 'subagent_type: *"general-purpose"' && echo 1 || echo 0)"
 check "the agent definition is named wave-harness-worker" \
   "$(ok grep -qx 'name: wave-harness-worker' <<<"$FRONT")"
 check "the agent definition sets maxTurns: 121" "$(ok grep -qx 'maxTurns: 121' <<<"$FRONT")"

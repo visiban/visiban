@@ -386,7 +386,7 @@ done
 # container exits before serving anything. A crash-looping container can
 # read as "starting" for a long time in `compose ps`, so assert on the
 # traceback text as well as on liveness.
-if compose logs backend 2>&1 | grep -q "ImproperlyConfigured"; then
+if compose logs backend 2>&1 | grep >/dev/null "ImproperlyConfigured"; then
   compose logs backend 2>&1 | grep -B2 "ImproperlyConfigured" | sed 's/^/  /' >&2
   fail "backend refused to start on a settings.py import-time boot guard"
 fi
@@ -414,7 +414,7 @@ log "waiting for GET /api/health/readiness/ to report ready at ${BASE_URL}"
 deadline=$(( $(date +%s) + READY_TIMEOUT ))
 # Wait for status "ok", not just HTTP 200: a still-starting Valkey now yields
 # 200 {"status": "degraded"} (#1465) instead of 503.
-until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; do
+until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep >/dev/null '"status"[[:space:]]*:[[:space:]]*"ok"'; do
   [ "$(date +%s)" -lt "${deadline}" ] || {
     "${CURL[@]}" "${BASE_URL}/api/health/readiness/" | sed 's/^/  /' >&2 || true
     fail "/api/health/readiness/ did not go ready through nginx within ${READY_TIMEOUT}s"
@@ -454,11 +454,11 @@ compose restart backend
 deadline=$(( $(date +%s) + READY_TIMEOUT ))
 # Wait for status "ok", not just HTTP 200: a still-starting Valkey now yields
 # 200 {"status": "degraded"} (#1465) instead of 503.
-until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; do
+until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep >/dev/null '"status"[[:space:]]*:[[:space:]]*"ok"'; do
   [ "$(date +%s)" -lt "${deadline}" ] || fail "/api/health/readiness/ did not recover within ${READY_TIMEOUT}s after restarting backend"
   sleep 3
 done
-if compose logs backend 2>&1 | grep -q "ImproperlyConfigured"; then
+if compose logs backend 2>&1 | grep >/dev/null "ImproperlyConfigured"; then
   fail "backend refused to start on a boot guard AFTER restart"
 fi
 log "stack recovered after 'docker compose restart backend'"
@@ -572,7 +572,7 @@ log "the first-run user journey works through nginx: login, forced change, board
 wait_ready_through_nginx() { # wait_ready_through_nginx <label>
   local deadline
   deadline=$(( $(date +%s) + READY_TIMEOUT ))
-  until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; do
+  until "${CURL[@]}" "${BASE_URL}/api/health/readiness/" 2>/dev/null | grep >/dev/null '"status"[[:space:]]*:[[:space:]]*"ok"'; do
     [ "$(date +%s)" -lt "${deadline}" ] || fail "/api/health/readiness/ not ok within ${READY_TIMEOUT}s ($1)"
     sleep 3
   done

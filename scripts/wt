@@ -332,7 +332,7 @@ issue_from_branch() {
 }
 
 ensure_lock_label() {
-  forge_run glab label list | grep -qF "$WT_LOCK_LABEL" && return 0
+  forge_run glab label list | grep >/dev/null -F "$WT_LOCK_LABEL" && return 0
   forge_run glab label create -n "$WT_LOCK_LABEL" -c "#ec9a29" \
     -d "Checked out by an agent/worktree (scripts/wt) — do not grab in parallel" \
     >/dev/null || true
@@ -488,7 +488,7 @@ resolve_e2e_port_offset() {
   for (( i = 0; i < WT_E2E_PORT_SPAN; i++ )); do
     offset=$(( (start + i) % WT_E2E_PORT_SPAN ))
     port=$(( WT_E2E_PORT_BASE + offset ))
-    if printf '%s\n' "$claimed" | grep -qx "$port"; then continue; fi
+    if grep -qx "$port" <<<"$claimed"; then continue; fi
     if port_is_free "$port"; then printf '%s' "$offset"; return 0; fi
   done
   printf '%s' "$start"

@@ -105,7 +105,7 @@ has_description() {
   local f="$1" first_line
   first_line="$(head -n1 "$f" 2>/dev/null || true)"
   [ "$first_line" = "---" ] || return 1
-  awk 'NR==1{next} /^---$/{exit} {print}' "$f" | grep -qE '^description:'
+  awk 'NR==1{next} /^---$/{exit} {print}' "$f" | grep >/dev/null -E '^description:'
 }
 
 run_check() {
@@ -262,7 +262,7 @@ EOF
     echo "  ok: broken store failed as expected"
     pass=$((pass + 1))
     for needle in "missing-md-link.md" "missing-bare.md" "no-description.md" "oversized.md"; do
-      if printf '%s' "$out" | grep -q -- "$needle"; then
+      if grep -q -- "$needle" <<<"$out"; then
         echo "  ok: report mentions $needle"
         pass=$((pass + 1))
       else
@@ -270,7 +270,7 @@ EOF
         fail_n=$((fail_n + 1))
       fi
     done
-    if printf '%s' "$out" | grep -qi "budget"; then
+    if grep -qi "budget" <<<"$out"; then
       echo "  ok: report mentions budget overage"
       pass=$((pass + 1))
     else

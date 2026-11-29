@@ -40,7 +40,7 @@ set -eu
 
 classify() {
   local tag="$1" minor
-  if echo "$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+  if grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tag"; then
     minor="$(echo "$tag" | grep -oE '^v[0-9]+\.[0-9]+' | tr -d 'v')"
     echo "STABLE=true"
     echo "ALIASES=latest,${minor}"

@@ -165,7 +165,7 @@ echo "restore: a good set"
 export STUB_PSQL_LOG="$WORK/psql.log"
 rm -rf "$MEDIA_DIR"; mkdir -p "$MEDIA_DIR"; printf 'stale\n' > "$MEDIA_DIR/stale.txt"
 if sh "$RESTORE" --yes "$SET" 2>"$WORK/log"; then ok "exit 0"; else bad "restore exited non-zero: $(cat "$WORK/log")"; fi
-head -1 "$STUB_PSQL_LOG" | grep -q '^DROP SCHEMA IF EXISTS public CASCADE;' && ok "restore resets the public schema first" || bad "psql input does not start with the schema reset"
+head -1 "$STUB_PSQL_LOG" | grep >/dev/null '^DROP SCHEMA IF EXISTS public CASCADE;' && ok "restore resets the public schema first" || bad "psql input does not start with the schema reset"
 grep -q 'COPY public.boards' "$STUB_PSQL_LOG" && ok "psql receives the plain-SQL dump" || bad "psql did not receive the dump"
 grep -qx -- '--single-transaction' "$STUB_PSQL_LOG.args" && grep -qx -- 'ON_ERROR_STOP=1' "$STUB_PSQL_LOG.args" \
   && ok "psql runs in one transaction with ON_ERROR_STOP" || bad "psql args lack --single-transaction/ON_ERROR_STOP: $(cat "$STUB_PSQL_LOG.args")"

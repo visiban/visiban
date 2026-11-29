@@ -244,7 +244,7 @@ run_online_check() {
             echo "    suppression excuses nothing. Delete the criterion, or fix the key (and"
             echo "    its RULE_TITLES row) to the rule's current key."
             fail=1
-        elif ! jq -r '.actives[]?.qProfile' <<<"$show" | grep -qxF -f <(printf '%s\n' "$pkeys"); then
+        elif ! jq -r '.actives[]?.qProfile' <<<"$show" | grep >/dev/null -xF -f <(printf '%s\n' "$pkeys"); then
             echo "x $id: ruleKey '$rkey' is not active in any quality profile of $project"
             echo "    The rule was deactivated in the SonarCloud profile, so this"
             echo "    suppression excuses nothing. Delete the criterion, or fix the key (and"
