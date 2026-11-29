@@ -565,8 +565,23 @@ class FlowOverviewQuerySerializer(ThroughputQuerySerializer):
 
 class CumulativeFlowQuerySerializer(FlowMetricsQuerySerializer):
     date = serializers.DateField(required=False)
+    # ``limit`` (#2779) caps each band's card list on the ``date`` drill-down. It is
+    # read raw and parsed in ``validate`` only with ``date``: the diagram has no list
+    # to cap, so a stray ``limit`` there stays an unknown parameter it ignores, as
+    # before 1.3, never a 400 (the same rule as ``_ListLimitMixin``).
+    limit = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
 
     validate_date = FlowMetricsQuerySerializer._in_bounds
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        raw = attrs.pop("limit", None)
+        if raw is not None and attrs.get("date") is not None:
+            try:
+                attrs["limit"] = _ListLimitField().to_internal_value(raw)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"limit": exc.detail}) from exc
+        return attrs
 
 
 class _HeatmapCard(NamedTuple):
@@ -1209,9 +1224,16 @@ _CUMULATIVE_FLOW_DAY_RESPONSE = inline_serializer(
             fields={
                 "column_uid": serializers.CharField(allow_null=True),
                 "card_uids": serializers.ListField(child=serializers.CharField()),
+                "card_uids_total": serializers.IntegerField(
+                    required=False,
+                    help_text="Only with `limit` (#2779): the band's card count before `card_uids` was cut to it.",
+                ),
             },
         ),
         "cards": _FLOW_CARD_FIELD,
+        "sampled": serializers.BooleanField(
+            required=False, help_text="Only with `limit` (#2779): true when a band's `card_uids` was cut to it.",
+        ),
     },
 )
 
@@ -1425,6 +1447,25 @@ def _cap_samples(payload, limit):
         return
     payload["samples_total"] = len(payload["samples"])
     payload["samples"], payload["sampled"] = flow_metrics.downsample(payload["samples"], limit)
+
+
+def _cap_day_bands(payload, limit):
+    """Cut each band of a cumulative-flow day to ``limit`` uids (#2779), keeping its full size.
+
+    On a board with thousands of finished cards one day names every one of them,
+    so the drill-down drawer would download and mount them all. Without a limit
+    the payload is left exactly as before, with no new keys, so a client that
+    does not send ``limit`` gets a byte-identical response.
+    """
+    if limit is None:
+        return
+    sampled = False
+    for band in payload["columns"]:
+        band["card_uids_total"] = len(band["card_uids"])
+        if band["card_uids_total"] > limit:
+            band["card_uids"] = band["card_uids"][:limit]
+            sampled = True
+    payload["sampled"] = sampled
 
 
 def _cycle_time_payload(flow, flow_range, grouping, limit=None):
@@ -2076,6 +2117,19 @@ class BoardAnalyticsMixin:
                     "Must be a whole day in the board's `time_zone` (UTC when null) before today."
                 ),
             ),
+            OpenApiParameter(
+                name="limit", type={"oneOf": [
+                    {"type": "integer", "format": "int64", "minimum": 1, "maximum": MAX_DB_INT},
+                    {"type": "string", "enum": ["all"]},
+                ]},
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Added in 1.3 (#2779), only with `date`. Cap each band's `card_uids` at this many; "
+                    "`all`, or no `limit`, lists every card, as before. With `limit` each band adds "
+                    "`card_uids_total`, the response adds `sampled`, and `cards` describes only the listed cards. "
+                    "Without `date` it is ignored."
+                ),
+            ),
         ],
         responses={200: PolymorphicProxySerializer(
             component_name="FlowCumulativeFlowResponse",
@@ -2115,6 +2169,8 @@ class BoardAnalyticsMixin:
                 board, day, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
             )
             payload = flow_metrics.cumulative_flow_cards(flow, day, zone=zone)
+            _cap_day_bands(payload, params.get("limit"))
+            # Only the listed uids: with ``limit`` the directory shrinks with the lists (#2779).
             payload["cards"] = flow_metrics.card_directory(
                 flow, (uid for column in payload["columns"] for uid in column["card_uids"]),
             )
