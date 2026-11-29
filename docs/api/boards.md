@@ -901,7 +901,7 @@ Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-c
 - `columns` lists every current column in position order, by the column the card was in when it was blocked.
 - `reasons` lists the top ten reasons by days, then blocks, then name. Reasons that differ only in capitals or spacing are one reason, shown with its newest spelling. `reason_count` is how many distinct reasons there were before the cap.
 - `blocked_now` is the cards, not archived and not in a done column, that are blocked now, manually or by a relation.
-- Days are unrounded. A block counts for its part inside the range: an open block runs to now, or to the card's archive while it is archived, and every end stops at the end of the range.
+- Days are unrounded. A block counts for its part inside the range: an open block runs to now, or to the card's archive while it is archived, and every end stops at the end of the range. A block also stops at the card's first move into a done column after it started (#2775, as in the [`analytics/` `blocked` object](#get-apiv1boardsidanalytics)).
 
 The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](#get-apiv1boardsidanalytics) keeps its own shape, rounded and keyed by column name.
 
