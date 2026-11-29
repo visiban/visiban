@@ -868,14 +868,7 @@ class ImportRoundTripTests(_RoundTrip):
             (r.from_card.title, r.relation_type, r.to_card.title)
             for r in CardRelation.objects.filter(from_card__board=board)
         }
-        self.assertEqual(
-            rels,
-            {
-                (a, k, b) if k != "relates_to" else (min(a, b), k, max(a, b))
-                for a, k, b in rels
-            }
-            and _relation_set(board),
-        )
+        self.assertEqual(rels, _relation_set(board))
         self.assertEqual(_relation_set(board), _relation_set(self.board))
         self.assertEqual(len(rels), 2)
         self.assertEqual(
