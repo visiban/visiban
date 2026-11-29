@@ -471,7 +471,7 @@ def build_mcp_server():
         name="board_flow_metrics",
         description=(
             "Flow metrics for a board over the last window_days (1-365, default 90, the REST default), optionally cut "
-            "to one swimlane_id: cycle_time (sample_size, percentiles p50/p85/p95 in days), "
+            "to one swimlane_id: cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
             "blocked (blocked days in total, per column, and top reasons). A percentile is null "
             "below the sample-size rule (p50 needs 5 samples, p85 7, p95 20) and throughput counts "

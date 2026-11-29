@@ -2221,6 +2221,9 @@ def _strip_grouping(body):
         body["samples"] = [
             {k: v for k, v in sample.items() if k not in ("group_keys", "by_group")} for sample in body["samples"]
         ]
+    if "lead_time" in body:
+        # Cycle time's sibling (#2756) is grouped the same way, so it only gains the same keys.
+        body["lead_time"] = _strip_grouping(body["lead_time"])
     return body
 
 

@@ -966,7 +966,44 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
         "grouping": _grouping_field("FlowCycleTime", {
             "sample_size": serializers.IntegerField(),
             "percentiles": _PERCENTILES_FIELD,
+            "lead_time": inline_serializer(
+                name="FlowCycleTimeGroupLeadTime",
+                help_text="The group's lead time, under the same rules (added in 1.3, #2756).",
+                fields={"sample_size": serializers.IntegerField(), "percentiles": _PERCENTILES_FIELD},
+            ),
         }),
+        "lead_time": inline_serializer(
+            name="FlowLeadTime",
+            help_text=(
+                "Added in 1.3 (#2756): lead time of the cards whose first completion falls in the range, "
+                "from creation to done, under the same filters, sample-size rule and `limit` as cycle time. "
+                "`cards` names its cards too."
+            ),
+            fields={
+                "definition": serializers.CharField(),
+                "sample_size": serializers.IntegerField(),
+                "excluded_incomplete_history": serializers.IntegerField(),
+                "percentiles": _PERCENTILES_FIELD,
+                "samples": inline_serializer(
+                    name="FlowLeadTimeSample",
+                    many=True,
+                    fields={
+                        "card_uid": serializers.CharField(),
+                        "value_days": serializers.FloatField(),
+                        "start": serializers.DateTimeField(),
+                        "end": serializers.DateTimeField(),
+                        "reopened": serializers.BooleanField(),
+                        "group_keys": _GROUP_KEYS_FIELD,
+                    },
+                ),
+                "samples_total": serializers.IntegerField(
+                    required=False, help_text="Only with `limit`: samples before downsampling.",
+                ),
+                "sampled": serializers.BooleanField(
+                    required=False, help_text="Only with `limit`: true when `samples` was cut to it.",
+                ),
+            },
+        ),
     },
 )
 
@@ -1374,13 +1411,24 @@ def _cap_samples(payload, limit):
 
 def _cycle_time_payload(flow, flow_range, grouping, limit=None):
     payload = flow_metrics.cycle_time(flow, flow_range)
+    # Additive (#2756): lead time rides the cycle-time response as a sibling,
+    # for the chart's "Cycle time | Lead time" switch, under the same filters,
+    # range, sample-size rule, grouping and ``limit``.
+    lead = flow_metrics.lead_time(flow, flow_range)
+    payload["lead_time"] = lead
     if grouping is not None:
         flow_grouping.group_cycle_time(payload, flow, flow_range, grouping)
     # The group percentiles are recomputed from ``flow`` (group_cycle_time),
     # never from these samples, so the cap cannot change them; it runs after
     # grouping only so each kept sample carries its ``group_keys``.
     _cap_samples(payload, limit)
-    payload["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in payload["samples"]))
+    _cap_samples(lead, limit)
+    if limit is not None:
+        # "A list in this response was cut": lead time's samples are one of them.
+        payload["sampled"] = payload["sampled"] or lead["sampled"]
+    payload["cards"] = flow_metrics.card_directory(
+        flow, (s["card_uid"] for samples in (payload["samples"], lead["samples"]) for s in samples),
+    )
     return payload
 
 

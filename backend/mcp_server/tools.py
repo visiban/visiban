@@ -1543,10 +1543,10 @@ def _flow_args_errors(board, *, window_days=None, swimlane_id=None, percentile=N
 
 
 def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
-    """Cycle time, weekly throughput, WIP per column and blocked time for a board.
+    """Cycle and lead time, weekly throughput, WIP per column and blocked time for a board.
 
-    Every board role may call it. Only cycle time and throughput are the REST
-    ``metrics/cycle-time`` and ``metrics/throughput`` responses, minus their
+    Every board role may call it. Only cycle time, lead time (#2756) and throughput are the REST
+    ``metrics/cycle-time`` (and its ``lead_time``) and ``metrics/throughput`` responses, minus their
     per-card lists (``samples``, ``card_uids``), which would make the payload
     scale with the board, and minus throughput's ``completed_in_range``, which
     MCP does not return. WIP and ``blocked`` come from the same service but
@@ -1584,6 +1584,7 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
             flow = flow_metrics.load_range_flow(board, flow_range, now=now, swimlane_id=swimlane_id)
 
             cycle = flow_metrics.cycle_time(flow, flow_range)
+            lead = flow_metrics.lead_time(flow, flow_range)
             throughput = flow_metrics.throughput(flow, flow_range, "week")
             wip = flow_metrics.wip(flow)
             column_ids = {c.uid: c.id for c in flow.columns}
@@ -1596,6 +1597,13 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
                     "sample_size": cycle["sample_size"],
                     "excluded_incomplete_history": cycle["excluded_incomplete_history"],
                     "percentiles": cycle["percentiles"],
+                },
+                # Additive (#2756): REST metrics/cycle-time's ``lead_time``, minus its samples.
+                "lead_time": {
+                    "definition": lead["definition"],
+                    "sample_size": lead["sample_size"],
+                    "excluded_incomplete_history": lead["excluded_incomplete_history"],
+                    "percentiles": lead["percentiles"],
                 },
                 "throughput": {
                     "definition": throughput["definition"],

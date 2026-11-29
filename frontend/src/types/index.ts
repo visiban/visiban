@@ -2920,6 +2920,8 @@ export interface FlowGrouping<G extends FlowGroupBase> {
 export interface FlowCycleTimeGroup extends FlowGroupBase {
   sample_size: number;
   percentiles: FlowPercentiles;
+  /** The group's lead time under the same rules (#2756). Absent from older servers. */
+  lead_time?: { sample_size: number; percentiles: FlowPercentiles };
 }
 
 export interface FlowThroughputGroup extends FlowGroupBase {
@@ -2973,6 +2975,35 @@ export interface FlowCycleTime {
    * Only with `limit` (#2429): true when a per-card list here was cut to it.
    * Every count and percentile is still computed from the whole set.
    */
+  sampled?: boolean;
+  /**
+   * Lead time (#2756): creation to first done, for the same range, filters,
+   * sample-size rule, grouping and `limit`. `cards` names its cards too.
+   * Absent from older servers.
+   */
+  lead_time?: FlowLeadTime;
+}
+
+export interface FlowLeadTimeSample {
+  card_uid: string;
+  value_days: number;
+  start: string;
+  end: string;
+  reopened: boolean;
+  /** With `group_by` only. */
+  group_keys?: string[];
+}
+
+/** `lead_time` on `metrics/cycle-time` (#2756): the cycle-time shape without the work/wait split. */
+export interface FlowLeadTime {
+  definition: string;
+  sample_size: number;
+  excluded_incomplete_history: number;
+  percentiles: FlowPercentiles;
+  samples: FlowLeadTimeSample[];
+  /** Only with `limit`. */
+  samples_total?: number;
+  /** Only with `limit`. */
   sampled?: boolean;
 }
 
