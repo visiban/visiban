@@ -1018,13 +1018,13 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
                 "split_work_days": serializers.FloatField(
-                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage or under 5 cards.",
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
                 ),
                 "split_wait_days": serializers.FloatField(
                     allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
                 ),
                 "split_finished": serializers.IntegerField(
-                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage.",
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
                 ),
             },
         ),
@@ -1044,13 +1044,13 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "p85_days": serializers.FloatField(allow_null=True),
                 "blocked_share": serializers.FloatField(allow_null=True),
                 "split_work_days": serializers.FloatField(
-                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage or under 5 cards.",
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
                 ),
                 "split_wait_days": serializers.FloatField(
                     allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
                 ),
                 "split_finished": serializers.IntegerField(
-                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage.",
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
                 ),
                 "rolling_median": inline_serializer(
                     name="FlowSwimlaneRollingPoint",
@@ -1441,9 +1441,6 @@ def _cycle_time_payload(flow, flow_range, grouping, limit=None):
     # grouping only so each kept sample carries its ``group_keys``.
     _cap_samples(payload, limit)
     _cap_samples(lead, limit)
-    if limit is not None:
-        # "A list in this response was cut": lead time's samples are one of them.
-        payload["sampled"] = payload["sampled"] or lead["sampled"]
     payload["cards"] = flow_metrics.card_directory(
         flow, (s["card_uid"] for samples in (payload["samples"], lead["samples"]) for s in samples),
     )

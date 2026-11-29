@@ -275,7 +275,7 @@ export default function AnalyticsSwimlanes({
                 Board median{data.board.median_days !== null ? `, ${dayText(data.board.median_days)} days` : ""}
               </span>
               <span>Solid bar: median. Thin line: reaches the 85% mark.</span>
-              <span>Thin split bar: share of time in sub-columns spent working or waiting, out of 100%.</span>
+              {data.board.split_finished != null && <span>Thin split bar: share of time in sub-columns spent working or waiting, out of 100%.</span>}
               <span>Trend compares rolling medians inside the selected period.</span>
               <span>Swimlanes with fewer than {MEDIAN_APPEARS_AT} finished cards show no median.</span>
             </p>}

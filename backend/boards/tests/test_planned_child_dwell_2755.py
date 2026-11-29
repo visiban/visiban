@@ -7,7 +7,7 @@ child is measured from ``planned_released_at``, the instant its stall clock star
 (#2554). Each test pairs the planned card with an identical twin that is not one,
 so it fails on the leak it names and on nothing else.
 """
-from boards.models import Card, CardParentLink
+from boards.models import Card, CardBlock, CardParentLink
 from boards.services import flow_metrics as fm
 from boards.tests.test_flow_metrics import FlowFixture
 
@@ -107,6 +107,32 @@ class PlannedChildDwellTests(FlowFixture):
         Card.objects.filter(pk=planned.pk).update(blocked_at=self.ago(1))
         items = {i["card_uid"]: i for i in fm.needs_attention(self.flow(), self.last(30), stalled_days=7)["items"]}
         self.assertEqual((items[planned.uid]["reasons"], items[planned.uid]["age_days"]), (["blocked"], None))
+
+    def test_blocked_share_leaves_out_planned_time(self):
+        """Blocked share covers the same in-progress time as age: planned time is neither."""
+        def block(card, start, end):
+            CardBlock.objects.create(
+                card=card, board=self.board, column=self.backlog, column_name=self.backlog.name,
+                column_uid=self.backlog.uid, reason="Vendor", blocked_at=self.ago(start), unblocked_at=self.ago(end),
+            )
+
+        day = fm.SECONDS_PER_DAY
+        twin = self.path(self.backlog, 20, self.doing, 18)
+        block(twin, 15, 10)
+        blocked, elapsed = fm._lane_blocked_and_elapsed(self.flow(), self.last(30))
+        self.assertEqual((blocked[self.lane.id], elapsed[self.lane.id]), (5 * day, 18 * day))
+
+        planned = self.path(self.backlog, 20, self.doing, 18)
+        block(planned, 15, 10)
+        self.plan(planned)
+        blocked, elapsed = fm._lane_blocked_and_elapsed(self.flow(), self.last(30))
+        # Only the twin counts: the planned child contributes neither time nor block.
+        self.assertEqual((blocked[self.lane.id], elapsed[self.lane.id]), (5 * day, 18 * day))
+
+        # Released 12 days ago: counted from the release, so only its last 2 blocked days (12..10) count.
+        CardParentLink.objects.filter(child=planned).update(planned_released_at=self.ago(12))
+        blocked, elapsed = fm._lane_blocked_and_elapsed(self.flow(), self.last(30))
+        self.assertEqual((blocked[self.lane.id], elapsed[self.lane.id]), (7 * day, 30 * day))
 
     def test_wait_spans_are_clipped_with_the_visit(self):
         """A clipped visit keeps no wait from before the release (the #2360 split reads it)."""

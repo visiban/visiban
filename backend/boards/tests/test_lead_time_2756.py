@@ -70,7 +70,8 @@ class LeadTimeEndpointTests(GroupingFixture):
         capped = capped_body["lead_time"]
         self.assertEqual((len(capped["samples"]), capped["samples_total"], capped["sampled"]), (2, 8, True))
         self.assertEqual(capped["percentiles"], full["percentiles"])
-        self.assertTrue(capped_body["sampled"])
+        # Top-level sampled/samples_total describe the cycle `samples` only (not lead's).
+        self.assertEqual(capped_body["sampled"], len(capped_body["samples"]) < capped_body["samples_total"])
 
     def test_the_overview_carries_the_same_lead_time(self):
         self.seed()

@@ -315,8 +315,11 @@ describe('Swimlanes sub-column split (#2751)', () => {
   const split = (over: Record<string, unknown>) => row({ id: 1, name: 'Growth', ...over })
 
   it('shows the work and wait share, rounding to 100', async () => {
-    vi.mocked(getFlowSwimlanes).mockResolvedValue(data([split({ split_work_days: 12.2, split_wait_days: 7.8, split_finished: 9 })]))
+    const d = data([split({ split_work_days: 12.2, split_wait_days: 7.8, split_finished: 9 })]) as { board: Record<string, unknown> }
+    d.board.split_finished = 9
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(d as never)
     await openSwimlanes()
+    expect(screen.getByText(/Thin split bar/)).toBeInTheDocument()
     const bar = screen.getByTestId('split-bar')
     expect(within(bar).getByText('Sub-columns: 61% work, 39% wait')).toBeInTheDocument()
     expect(screen.getByTestId('split-work')).toHaveStyle({ width: '61%' })
@@ -336,6 +339,7 @@ describe('Swimlanes sub-column split (#2751)', () => {
     ]))
     await openSwimlanes()
     expect(screen.queryByTestId('split-bar')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Thin split bar/)).not.toBeInTheDocument()
   })
 })
 

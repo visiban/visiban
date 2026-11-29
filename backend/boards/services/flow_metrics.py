@@ -2703,15 +2703,20 @@ def _in_progress_windows(flow, flow_range):
     next completion (an open round ends at archive, or now), clipped to the
     range. Post-reopen time counts, so blocked share covers the same in-progress
     time that age and ``in_progress`` count (#2297; decisions.md "Blocked
-    share"). Cards with neither a measured cycle start nor a reopen have no window.
+    share"); planned time does not (#2755). Cards with neither a measured cycle start nor a reopen have no window.
     """
     end_of_range = min(flow.now, flow_range.end)
     windows = {}
     for card in flow.cards:
-        if not card.complete_history:
+        # A planned child has no in-progress time and a released one starts at
+        # its release, the ``aging_start`` rule (#2755), so blocked share agrees with age.
+        if not card.complete_history or card.planned_active:
             continue
+        released = card.planned_released_at
         clipped = []
         for begin, end in _in_progress_spans(card):
+            if released is not None and released > begin:
+                begin = released
             begin = max(begin, flow_range.start)
             end = min(end or card.archived_at or flow.now, end_of_range)
             if end > begin:
@@ -2796,7 +2801,9 @@ def split_by_swimlane(flow, flow_range):
 def split_fields(flow, entries):
     """``split_work_days``, ``split_wait_days`` and ``split_finished`` over ``entries`` (#2751).
 
-    All null on a board with no gated stage, where there is nothing to split.
+    All null on a board with no gated stage, where there is nothing to split,
+    and also when no card loaded in the range (``gate_last`` is only computed
+    from loaded cards).
     ``split_finished`` counts the cards behind the sums; under the sample-size
     floor (``MIN_PERCENTILE_SAMPLE_SIZE``) the sums are withheld as null, so a
     share is never drawn from one or two cards, the rule every percentile follows.
