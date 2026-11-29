@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnalyticsView from '../components/Board/AnalyticsView'
-import { barScale, cycleText, findingText, niceCeil, sortRows } from '../components/Board/flowMetrics/swimlanesFormat'
+import { barScale, cycleText, findingText, niceCeil, sortRows, splitView } from '../components/Board/flowMetrics/swimlanesFormat'
 
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 vi.mock('../api/flowMetrics', async () => ({
@@ -308,5 +308,46 @@ describe('swimlanesFormat', () => {
     expect(sortRows(lanes as never, 'fastest').at(-1)!.name).toBe('Design')
     expect(sortRows(lanes as never, 'blocked')[0].name).toBe('Platform')
     expect(sortRows(lanes as never, 'board')[0].name).toBe('Growth')
+  })
+})
+
+describe('Swimlanes sub-column split (#2751)', () => {
+  const split = (over: Record<string, unknown>) => row({ id: 1, name: 'Growth', ...over })
+
+  it('shows the work and wait share, rounding to 100', async () => {
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data([split({ split_work_days: 12.2, split_wait_days: 7.8, split_finished: 9 })]))
+    await openSwimlanes()
+    const bar = screen.getByTestId('split-bar')
+    expect(within(bar).getByText('Sub-columns: 61% work, 39% wait')).toBeInTheDocument()
+    expect(screen.getByTestId('split-work')).toHaveStyle({ width: '61%' })
+    expect(screen.getByTestId('split-wait')).toHaveStyle({ width: '39%' })
+  })
+
+  it('withheld under the floor', async () => {
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data([split({ split_work_days: null, split_wait_days: null, split_finished: 4 })]))
+    await openSwimlanes()
+    expect(screen.getByText('Sub-columns: not enough cards yet (4 of 5)')).toBeInTheDocument()
+    expect(screen.queryByTestId('split-work')).not.toBeInTheDocument()
+  })
+
+  it('hidden with no split column or an older server', async () => {
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data([
+      split({ split_work_days: null, split_wait_days: null, split_finished: null }), split({ id: 2, name: 'Other' }),
+    ]))
+    await openSwimlanes()
+    expect(screen.queryByTestId('split-bar')).not.toBeInTheDocument()
+  })
+})
+
+describe('splitView', () => {
+  const base = { split_work_days: 1, split_wait_days: 2, split_finished: 6 }
+  it('rounds so the pair sums to 100', () => {
+    for (const [w, d] of [[1, 2], [1, 1], [2, 1], [0.5, 99.5], [1, 6]]) {
+      const v = splitView({ ...base, split_work_days: w, split_wait_days: d })
+      expect(v?.kind === 'shown' && v.work + v.wait).toBe(100)
+    }
+  })
+  it('hides a zero total', () => {
+    expect(splitView({ ...base, split_work_days: 0, split_wait_days: 0 })).toBeNull()
   })
 })

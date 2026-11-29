@@ -4,11 +4,11 @@ import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowSwimlaneComparison, FlowSwimlaneRow } from "../../../types";
-import { CHART_COLORS, CHART_HUE } from "../../../utils/chartScale";
+import { CHART_COLORS, CHART_HUE, chartTint } from "../../../utils/chartScale";
 import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
 import AnalyticsFilterBar from "./AnalyticsFilterBar";
 import {
-  MEDIAN_APPEARS_AT, SORT_OPTIONS, barScale, blockedText, cycleText, dayText, findingText, sortRows, statusText, trendText,
+  MEDIAN_APPEARS_AT, SORT_OPTIONS, barScale, blockedText, cycleText, dayText, findingText, sortRows, splitView, statusText, trendText,
 } from "./swimlanesFormat";
 import type { SwimlaneSort } from "./swimlanesFormat";
 
@@ -51,6 +51,23 @@ function CycleBar({ row, scale, boardMedian }: { row: FlowSwimlaneRow; scale: nu
       {boardMedian !== null && (
         <div className="absolute -top-1 -bottom-1 w-0.5 bg-fg" data-testid="board-tick" style={{ left: pct(boardMedian, scale) }} />
       )}
+    </div>
+  );
+}
+
+/** The thin second bar (#2751): work is the solid hue, wait the lighter step with a gap between, and the line of text says the same in words. */
+function SplitBar({ row }: { row: FlowSwimlaneRow }) {
+  const view = splitView(row);
+  if (!view) return null;
+  return (
+    <div className="flex flex-col gap-1" data-testid="split-bar">
+      {view.kind === "shown" && (
+        <div className="flex h-1.5 gap-px rounded overflow-hidden bg-surface-hover" aria-hidden="true">
+          <div data-testid="split-work" style={{ width: `${view.work}%`, background: CHART_HUE }} />
+          <div data-testid="split-wait" style={{ width: `${view.wait}%`, background: chartTint(0.35) }} />
+        </div>
+      )}
+      <span className="text-xs text-fg-secondary">{view.text}</span>
     </div>
   );
 }
@@ -104,6 +121,7 @@ function LaneRow({ row, scale, boardMedian, onOpen }: {
       <Cell label="Cycle time">
         <CycleBar row={row} scale={scale} boardMedian={boardMedian} />
         <span className="text-xs text-fg-secondary">{cycleText(row)}</span>
+        <SplitBar row={row} />
       </Cell>
       <Cell label="Trend in period">
         <TrendBars row={row} />
