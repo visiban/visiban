@@ -1344,6 +1344,24 @@ class BlockedTimeOutsideDoneTests(FlowFixture):
         self.assertEqual(elapsed[card.swimlane_id], 13 * fm.SECONDS_PER_DAY)
 
 
+class DoneStretchPartialHistoryTests(TestCase):
+    """``_done_stretches`` where history leaves an entry or an exit out (#2775).
+
+    The inputs are plain numbers standing in for times: the function only orders them.
+    """
+
+    def test_a_second_entry_with_no_exit_between_keeps_the_first_stretch_open(self):
+        self.assertEqual(fm._done_stretches([(1, True), (3, True), (5, False)], False), [(1, 5)])
+
+    def test_an_exit_with_no_entry_runs_back_to_the_previous_exit(self):
+        self.assertEqual(
+            fm._done_stretches([(1, True), (3, False), (7, False)], False), [(1, 3), (3, 7)],
+        )
+
+    def test_a_card_in_done_now_after_a_recorded_exit_is_in_done_from_that_exit(self):
+        self.assertEqual(fm._done_stretches([(1, True), (3, False)], True), [(1, 3), (3, None)])
+
+
 class HeatmapRecomputeTests(FlowFixture):
     """ADR "Changes handed to #448" items 5-7: the Analytics view reads visits."""
 
