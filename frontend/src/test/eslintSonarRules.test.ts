@@ -32,10 +32,14 @@ const typeAwareLint = new ESLint({
 // #2679: every call goes through one queue, as defensive serialization. All
 // lints share the one virtual FILE (and the type-aware instance one
 // projectService), so overlapping calls could in principle swap each other's
-// snippet. That cross-talk was hypothesized in #2679 and never reproduced; the
-// real fix there was widening the timeouts for loaded runners. Vitest does not
-// cancel a timed-out body, so a straggler can still overlap its CI retry, and
-// the queue makes that harmless: a straggler finishes before the retry starts.
+// snippet. That cross-talk was hypothesized in #2679 and not reproduced: in 12
+// forced-timeout runs (limits 20 ms-1 s, retry: 1; in 5 of them the timed-out
+// attempt's second lint ran after the retry had started) every retry got the
+// right result, as did 200 overlapping unserialized lints of alternating
+// snippets. The real fix there was widening the timeouts for loaded runners.
+// Vitest does not cancel a timed-out body, so a straggler can still overlap its
+// CI retry; the queue guarantees only that no two lintText calls ever run at
+// the same time (a straggler's later lint waits behind the retry's).
 let lintQueue: Promise<unknown> = Promise.resolve()
 function rulesFired(eslint: Pick<ESLint, 'lintText'>, code: string): Promise<string[]> {
   const run = async () => {
