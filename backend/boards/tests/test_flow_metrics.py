@@ -1251,6 +1251,24 @@ class BlockedTimeStopsAtDoneTests(FlowFixture):
         past = dataclasses.replace(self.last(30), end=self.ago(5))
         self.assertEqual(fm.blocked_time(self.flow(), past)["total"]["seconds"], 5 * fm.SECONDS_PER_DAY)
 
+    def test_a_done_to_done_move_after_the_block_is_not_an_entry(self):
+        card = self.path(self.backlog, 30, self.done, 25, self.released, 6)
+        self.block(card, 10, 1)
+        self.assertEqual(self.days(), 9)
+        flow = self.flow()
+        self.assertEqual(
+            fm._done_entries(flow, [card.pk], fm.analytics_admission.row_counter()),
+            {card.pk: [CardMovement.objects.get(card=card, to_column=self.done).moved_at]},
+        )
+
+    def test_marking_a_column_done_drops_an_open_block_from_past_ranges(self):
+        card = self.path(self.backlog, 40, self.review, 35)
+        self.block(card, 30, column=self.review)
+        past = dataclasses.replace(self.last(30), end=self.ago(5))
+        self.assertEqual(fm.blocked_time(self.flow(), past)["total"]["seconds"], 25 * fm.SECONDS_PER_DAY)
+        Column.objects.filter(pk=self.review.pk).update(is_done=True)
+        self.assertEqual(fm.blocked_time(self.flow(), past)["total"], {"days": 0, "seconds": 0, "blocks": 0})
+
     def test_blocked_days_beside_age_stop_at_done_too(self):
         card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 4)
         self.block(card, 10)

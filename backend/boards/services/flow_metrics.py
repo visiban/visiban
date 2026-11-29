@@ -73,7 +73,8 @@ DEFINITIONS = {
     "cumulative_flow": "for each day, the number of cards in each column at the end of that day.",
     "blocked_time": (
         "the time cards spent blocked, reported as its own metric: total, per column and per reason. "
-        "It is never subtracted from lead time, cycle time, dwell time or age."
+        "It is never subtracted from lead time, cycle time, dwell time or age. "
+        "A block stops counting at the card's first entry into a done column after the block started."
     ),
     "needs_attention": (
         "the cards, not archived and not in a done column, that are blocked, have been in progress "
@@ -2186,12 +2187,16 @@ def _done_entries(flow, card_ids, counter):
     done = [c for c in flow.columns if c.is_done]
     if not done:
         return {}
+    uids, ids = [c.uid for c in done], [c.id for c in done]
     rows = (
         CardMovement.objects.filter(
-            Q(to_column_uid__in=[c.uid for c in done]) | Q(to_column_uid="", to_column_id__in=[c.id for c in done]),
+            Q(to_column_uid__in=uids) | Q(to_column_uid="", to_column_id__in=ids),
             card_id__in=card_ids,
             movement_type=_MOVE,
         )
+        # Done to done rows are not entries: leave them unread, so they cost nothing
+        # against the held-rows budget. A blank source is settled below.
+        .exclude(Q(from_column_uid__in=uids) | Q(from_column_uid="", from_column_id__in=ids))
         .order_by("moved_at", "id")
         .values_list("card_id", "moved_at", "from_column_uid", "from_column__uid", "from_column_name")
     )
