@@ -669,7 +669,7 @@ lint-selftests-alpine:
         bash scripts/render-nginx-hsts.sh --self-test
         bash scripts/render-nginx-hsts.sh --check nginx/app.conf.template
         # SPA cache policy (#1633): a missing /assets/* must 404, never fall back to index.html.
-        # The runner runs this under pipefail, so no pipeline ends in grep -q or head (#2729).
+        # The runner may run this under pipefail, so no pipeline ends in grep -q or head (#2729).
         for t in nginx/app.conf.template nginx/app-http.conf.template; do
           grep -q 'location /assets/' "$t" && grep -A2 'location /assets/' "$t" | grep >/dev/null 'try_files \$uri =404;' || { echo "$t: /assets/ must be 'try_files \$uri =404' (#1633)"; exit 1; }
           blk="$(awk '/^map \$uri \$visiban_cache_control/,/^}/' "$t")"
@@ -4292,7 +4292,7 @@ changelog-check:
       fi
     - |
       # Skip if the MR carries the no-changelog label. No grep -q: the runner
-      # enables pipefail, and grep -q exiting early can SIGPIPE tr (#2729).
+      # may enable pipefail, and grep -q exiting early can SIGPIPE tr (#2729).
       if echo "$CI_MERGE_REQUEST_LABELS" | tr ',' '\n' | grep >/dev/null -x 'no-changelog'; then
         echo "INFO — 'no-changelog' label present; skipping."
         exit 0
@@ -5658,9 +5658,9 @@ arm64-runner-preflight:
     # its daemon-free self-test runs here, ahead of them (gate-selftest-parity).
     - bash scripts/docker-push-retry.sh --self-test
     - |
-      # `set -eu` only. Note the runner itself already enables pipefail in its
-      # generated script whenever the shell supports it, and alpine's busybox
-      # ash does (#2729), so inline pipelines here run under pipefail anyway.
+      # `set -eu` only. GitLab Runner may enable pipefail for `sh` scripts
+      # when the shell supports it (busybox ash does), so treat inline pipelines
+      # here as pipefail-on (#2729).
       set -eu
       if [ -z "${RUNNER_STATUS_TOKEN:-}" ]; then
         echo "ERROR: RUNNER_STATUS_TOKEN not set — cannot verify an arm64 runner is online"

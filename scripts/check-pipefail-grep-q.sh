@@ -24,8 +24,8 @@
 # Scope: tracked *.sh files (plus scripts/wt) that contain a `set ... pipefail`
 # line or a `#!... pipefail` shebang, including helm/visiban/files, repo-root
 # and .claude/hooks scripts; and the CI YAML (.gitlab-ci.yml, .gitlab/**/*.yml),
-# whose script lines always run under pipefail: GitLab Runner's generated
-# script turns it on whenever the shell supports it, and busybox ash does. YAML
+# whose script lines are treated as pipefail-on: GitLab Runner may enable it
+# for `sh` scripts when the shell supports it (busybox ash does). YAML
 # script lines are POSIX sh there, so the fix is `grep >/dev/null` or `case`,
 # never `<<<`. A YAML item quoted as a whole (`- 'cmd | grep -q x'`) is
 # unwrapped first; a quoted `key: '...'` scalar is not scanned.
