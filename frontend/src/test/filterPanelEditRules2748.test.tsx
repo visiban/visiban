@@ -46,14 +46,56 @@ describe('Filter panel Lanes row Edit rules (#2748)', () => {
     expect(lanePopover()).toBeInTheDocument()
     expect(btn).toHaveAttribute('aria-expanded', 'true')
     expect(btn).toHaveAttribute('aria-controls', lanePopover()!.id)
-    // The popover is a non-modal dialog outside the panel, so the panel must not be modal while it is open.
-    expect(screen.getByTestId('filter-panel')).toHaveAttribute('aria-modal', 'false')
+    // The popover is portaled into the panel's own host, so the panel stays a modal dialog while it is open.
+    expect(screen.getByTestId('filter-panel')).toContainElement(lanePopover())
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('aria-modal', 'true')
     // It does not hand off to the bar's popover, and the panel stays open.
     expect(onOpenLaneFilters).not.toHaveBeenCalled()
     expect(screen.getByTestId('filter-panel')).toBeInTheDocument()
     // A click inside the portaled popover is not an outside click for the panel.
     fireEvent.mouseDown(within(lanePopover()!).getByRole('button', { name: 'Done' }))
     expect(screen.getByTestId('filter-panel')).toBeInTheDocument()
+  })
+
+  it('keeps focus inside the panel: the Filters button is never focused on open, and Tab cycles inside the popover', async () => {
+    setup()
+    await openPanel()
+    const trigger = screen.getByRole('button', { name: /^Filters/ })
+    const onTriggerFocus = vi.fn()
+    trigger.addEventListener('focus', onTriggerFocus)
+    await userEvent.click(editRules())
+    expect(onTriggerFocus).not.toHaveBeenCalled()
+    const pop = lanePopover()!
+    expect(pop).toContainElement(document.activeElement as HTMLElement)
+    // Tab from the popover's last control (Done) wraps to its first, not out of the panel or the document.
+    within(pop).getByRole('button', { name: 'Done' }).focus()
+    await userEvent.tab()
+    expect(pop).toContainElement(document.activeElement as HTMLElement)
+    expect(lanePopover()).toBeInTheDocument()
+    expect(screen.getByTestId('filter-panel')).toHaveAttribute('aria-modal', 'true')
+    // Shift+Tab from the first control wraps back to Done.
+    await userEvent.tab({ shift: true })
+    expect(within(pop).getByRole('button', { name: 'Done' })).toHaveFocus()
+    expect(onTriggerFocus).not.toHaveBeenCalled()
+  })
+
+  it('a height-only resize (soft keyboard) keeps the panel and popover open while focus is in the popover; a width change closes them', async () => {
+    setup()
+    await openPanel()
+    await userEvent.click(editRules())
+    expect(lanePopover()).toContainElement(document.activeElement as HTMLElement)
+    fireEvent(window, new Event('resize'))
+    expect(lanePopover()).toBeInTheDocument()
+    expect(screen.getByTestId('filter-panel')).toBeInTheDocument()
+    const width = window.innerWidth
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width + 100 })
+      fireEvent(window, new Event('resize'))
+      expect(lanePopover()).not.toBeInTheDocument()
+      expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+    }
   })
 
   it('Escape closes only the popover and returns focus to Edit rules; a second Escape closes the panel', async () => {
@@ -68,6 +110,7 @@ describe('Filter panel Lanes row Edit rules (#2748)', () => {
     expect(editRules()).toHaveFocus()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByTestId('filter-panel')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveFocus()
   })
 
   it('Done returns focus to Edit rules; clicking it again toggles the popover shut', async () => {

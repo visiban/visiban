@@ -234,6 +234,9 @@ export default function FilterPanel({
   // #2748 — the Lanes row's Edit rules control opens the Lane filters popover over the panel, anchored to it.
   const editRulesRef = useRef<HTMLButtonElement>(null);
   const [laneEditor, setLaneEditor] = useState<DOMRect | null>(null);
+  // An empty host inside the panel the popover is portaled into, so it is part of the modal panel (focus trap,
+  // aria-modal, outside-click test) rather than a sibling at the end of <body>.
+  const [laneEditorHost, setLaneEditorHost] = useState<HTMLDivElement | null>(null);
   const closeLaneEditor = useRef((refocus: boolean) => {
     setLaneEditor(null);
     if (refocus) editRulesRef.current?.focus();
@@ -294,9 +297,8 @@ export default function FilterPanel({
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
+      // The Lane filters popover opened from Edit rules (#2748) is portaled into the panel, so `contains` covers it.
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || scrimRef.current?.contains(t)) return;
-      // The Lane filters popover opened from Edit rules (#2748) is portaled, but it is part of the panel.
-      if (t instanceof Element && t.closest("[data-lane-filter-popover]")) return;
       close();
     };
     const onScroll = (e: Event) => {
@@ -304,7 +306,6 @@ export default function FilterPanel({
       // scroll, and the modal sheet has a scrim for dismissal (#2697).
       if (isPhone) return;
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
-      if (e.target instanceof Element && e.target.closest("[data-lane-filter-popover]")) return;
       close();
     };
     document.addEventListener("mousedown", onDown);
@@ -343,9 +344,9 @@ export default function FilterPanel({
 
   // #2691 — focus is contained while the panel is open: Tab wraps at either end (frontend/CLAUDE.md
   // § Focus containment for modal surfaces), so the panel is aria-modal and uses the shared trap.
-  // Paused while the Lane filters popover (#2748) is open over it: focus is in the popover, which closes itself when
-  // focus or a click leaves it, and Escape or Done there returns focus to Edit rules inside the panel.
-  useFocusTrap(panelRef, open && anchor !== null && laneEditor === null, () => triggerRef.current);
+  // It stays on while the Lane filters popover (#2748) is open: the popover is portaled into the panel and pushes
+  // its own trap on top, so Tab cycles inside the popover, and Escape or Done there returns focus to Edit rules.
+  useFocusTrap(panelRef, open && anchor !== null, () => triggerRef.current);
   const focusables = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
   // The board's single-key handler ignores keys inside the panel (data-shortcut-scope="popover"), so the
   // panel owns F itself: it toggles the bar from the switch, a row or an editor's checkbox, never from a
@@ -1139,8 +1140,8 @@ export default function FilterPanel({
       ref={panelRef}
       id={`${id}-panel`}
       role="dialog"
-      // The Edit rules popover is a non-modal dialog portaled outside the panel; a modal panel would make it inert (#2748).
-      aria-modal={laneEditor === null}
+      // The Edit rules popover (#2748) is portaled into the panel's own host below, so the panel stays modal.
+      aria-modal="true"
       aria-label="Filters"
       data-testid="filter-panel"
       data-shortcut-scope="popover"
@@ -1487,6 +1488,8 @@ export default function FilterPanel({
           </div>
         )}
       </div>
+      {/* #2748 — the Lane filters popover's host: empty, so React's own children of the panel are never touched. */}
+      <div ref={setLaneEditorHost} data-testid="lane-editor-host" />
     </div>
   ) : null;
 
@@ -1538,8 +1541,9 @@ export default function FilterPanel({
         document.body,
       )}
       {panel && createPortal(panel, document.body)}
-      {panel && laneEditor && (
+      {panel && laneEditor && laneEditorHost && (
         <LaneFilterPopover
+          container={laneEditorHost}
           id={`${id}-lane-rules`}
           filter={filters.laneFilter}
           fields={laneFields}
