@@ -988,14 +988,20 @@ def _import_entry_requirements(col_data, column_map, field_map, field_set_map):
             # Same checks as the PUT, so a file can't plant a row the API would
             # refuse (an operator the field type can't take, a min_count of 0).
             operator = req["operator"]
-            reason = None
+            # An empty reason is as falsy as None, so `reason = ""` is equivalent (#2768).
+            reason = None  # pragma: no mutate
             if field is not None and operator not in operators_for(
                 field.field_type, is_dimension=field.is_dimension,
             ):
                 reason = f"{operator} is not valid for a {field.field_type} field"
             else:
                 try:
-                    operand = _clean_operand(operator, req.get("operand"), 0)
+                    operand = _clean_operand(
+                        operator, req.get("operand"),
+                        # The index only keys the error dict, which is caught and
+                        # discarded here, so any value is equivalent (#2768).
+                        0,  # pragma: no mutate
+                    )
                 except EntryRequirementsInvalid:
                     reason = "its operand is not valid for that operator"
             if reason:
