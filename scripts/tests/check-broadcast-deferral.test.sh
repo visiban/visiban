@@ -55,16 +55,16 @@ copy_tree() {
 run_gate --self-test
 check "--self-test exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "--self-test reports every case passing" \
-  "$(echo "$OUT" | grep -q "all .* cases passed" && echo 0 || echo 1)"
+  "$(grep -q "all .* cases passed" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- the real repository is clean ------------------------------------------
 run_gate --root "$REPO_ROOT"
 check "this checkout broadcasts every write after commit (exit 0)" \
   "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "clean run says so" \
-  "$(echo "$OUT" | grep -q "after commit, with a plain-data closure" && echo 0 || echo 1)"
+  "$(grep -q "after commit, with a plain-data closure" <<<"$OUT" && echo 0 || echo 1)"
 check "clean run prints a tally" \
-  "$(echo "$OUT" | grep -q "emit site(s)" && echo 0 || echo 1)"
+  "$(grep -q "emit site(s)" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- fail closed: --root with no backend tree -----------------------------
 # Exit 2, NOT 0. "I could not look" must never read as "I looked and it was
@@ -73,7 +73,7 @@ mkdir -p "$TMP/empty"
 run_gate --root "$TMP/empty"
 check "missing backend tree fails closed (exit 2)" "$([ "$RC" -eq 2 ] && echo 0 || echo 1)"
 check "missing backend tree says why" \
-  "$(echo "$OUT" | grep -q "cannot run" && echo 0 || echo 1)"
+  "$(grep -q "cannot run" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- findings exit 1 ------------------------------------------------------
 # Delete the broadcast from LabelViewSet.perform_destroy. The write stays, so
@@ -93,9 +93,9 @@ run_gate --root "$TMP/drift"
 check "a write with no broadcast is a finding (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "the finding names the handler" \
-  "$(echo "$OUT" | grep -q "LabelViewSet::destroy" && echo 0 || echo 1)"
+  "$(grep -q "LabelViewSet::destroy" <<<"$OUT" && echo 0 || echo 1)"
 check "the finding says the UI goes stale" \
-  "$(echo "$OUT" | grep -q "reaches no broadcast" && echo 0 || echo 1)"
+  "$(grep -q "reaches no broadcast" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- an undeferred raw broadcast is a finding, not a defer ----------------
 copy_tree "$TMP/undeferred"
@@ -111,7 +111,7 @@ run_gate --root "$TMP/undeferred"
 check "a broadcast outside on_commit is a finding (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "the finding names on_commit" \
-  "$(echo "$OUT" | grep -q "transaction.on_commit()" && echo 0 || echo 1)"
+  "$(grep -q "transaction.on_commit()" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- defers exit 3, distinct from both 0 and 1 ---------------------------
 # on_commit handed a callable the checker cannot resolve must go to the
@@ -135,9 +135,9 @@ run_gate --root "$TMP/defer"
 check "an unclassifiable registration defers (exit 3), not passes" \
   "$([ "$RC" -eq 3 ] && echo 0 || echo 1)"
 check "the defer names the agent to run" \
-  "$(echo "$OUT" | grep -q "broadcast-check" && echo 0 || echo 1)"
+  "$(grep -q "broadcast-check" <<<"$OUT" && echo 0 || echo 1)"
 check "the defer says it is not a pass" \
-  "$(echo "$OUT" | grep -q "not a pass" && echo 0 || echo 1)"
+  "$(grep -q "not a pass" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- #2125: a mixin's write is held to "every write broadcasts" ------------
 # revoke_invite_link lives on BoardInviteLinksMixin, not on a view class. Drop its
@@ -156,7 +156,7 @@ run_gate --root "$TMP/mixin"
 check "a mixin write that stops broadcasting is a finding (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "that finding names the mixin action" \
-  "$(echo "$OUT" | grep -q "BoardInviteLinksMixin::@action revoke_invite_link" && echo 0 || echo 1)"
+  "$(grep -q "BoardInviteLinksMixin::@action revoke_invite_link" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- unknown flag is a usage error, not a pass ----------------------------
 run_gate --no-such-flag
@@ -172,7 +172,7 @@ ln -s "$TMP/outside.py" "$TMP/escape/backend/boards/views/labels.py"
 run_gate --root "$TMP/escape"
 check "symlink escaping --root fails closed (exit 2)" "$([ "$RC" -eq 2 ] && echo 0 || echo 1)"
 check "symlink escape says cannot run" \
-  "$(echo "$OUT" | grep -q "cannot run" && echo 0 || echo 1)"
+  "$(grep -q "cannot run" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- #2125: AGENT_REVIEWED import_board keeps its on_commit chain ---------
 # Deleting the deferral from an importer used to exit 0 because the handler is
@@ -195,7 +195,7 @@ PY
   check "$1: stripping the importer's on_commit is a finding (exit 1)" \
     "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
   check "$1: the finding names the broken link" \
-    "$(echo "$OUT" | grep -q "no longer calls on_commit" && echo 0 || echo 1)"
+    "$(grep -q "no longer calls on_commit" <<<"$OUT" && echo 0 || echo 1)"
 }
 strip_importer_on_commit ondeferjson2125 "    def _import_json(self"
 strip_importer_on_commit ondefercsv2125 "    def _import_csv(self"

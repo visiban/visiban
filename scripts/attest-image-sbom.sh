@@ -380,7 +380,7 @@ _self_test() {
   expect_eq() { local n="$1" want="$2" got; shift 2
     got="$( "$@" 2>&1 )" || true
     if [ "$got" = "$want" ]; then pass "$n"; else fail "$n (got '${got}', want '${want}')"; fi; }
-  matches() { printf '%s' "$2" | grep -E -q "$1"; }
+  matches() { grep -E -q "$1" <<<"$2"; }
 
   echo "attest-image-sbom.sh --self-test"
   echo " helpers:"
@@ -503,7 +503,7 @@ matching_signers() {
     [ -f "$f" ] || continue
     who="$(head -1 "$f")"
     if [ -n "$want_id" ]; then [ "$who" = "$want_id" ] || continue; fi
-    if [ -n "$want_re" ]; then printf '%s' "$who" | grep -E -q "$want_re" || continue; fi
+    if [ -n "$want_re" ]; then grep -E -q "$want_re" <<<"$who" || continue; fi
     echo "$f"
   done
 }

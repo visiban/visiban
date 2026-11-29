@@ -133,7 +133,7 @@ check "changelog verdict names it a deliverable gate, not a yield verdict" \
 # --- Text-mode output runs without crashing and mentions adoption ----------
 TEXT_OUT="$(python3 "$SCRIPT" --input "$FIXTURE")"
 check "text output reports adoption 4/5" \
-  "$(printf '%s' "$TEXT_OUT" | grep -q '4/5' && echo 0 || echo 1)"
+  "$(grep -q '4/5' <<<"$TEXT_OUT" && echo 0 || echo 1)"
 
 # get_sep <key> [<key> ...] — same as get(), against the separator-edge-case
 # fixture's output file.
@@ -328,17 +328,17 @@ check "cost: security-review ran 5.50 vs n/a 2.50" \
   "$([ "$(cj "$C" cost by_gate security-review mean_est_cost_usd_ran)" = 5.5 ] && [ "$(cj "$C" cost by_gate security-review mean_est_cost_usd_na)" = 2.5 ] && echo 0 || echo 1)"
 COST_TEXT="$(python3 "$SCRIPT" --input "$COST_FIXTURE")"
 check "cost text: a disabled class reads 'disabled', not 0" \
-  "$(printf '%s\n' "$COST_TEXT" | grep -E '^fix ' | grep -q 'disabled' && ! printf '%s\n' "$COST_TEXT" | grep -E '^fix ' | grep -q '0.00 USD' && echo 0 || echo 1)"
+  "$(grep -q 'disabled' <<<"$(grep -E '^fix ' <<<"$COST_TEXT")" && ! grep -q '0.00 USD' <<<"$(grep -E '^fix ' <<<"$COST_TEXT")" && echo 0 || echo 1)"
 check "cost text: no fenced/commented/Notes figure leaks into a mean" \
-  "$(! printf '%s' "$COST_TEXT" | grep -qE '99\.00|50\.00|999' && echo 0 || echo 1)"
+  "$(! grep -qE '99\.00|50\.00|999' <<<"$COST_TEXT" && echo 0 || echo 1)"
 O="$TMP/off_out.json"
 check "cost (all off): window state disabled, by_gate empty" \
   "$([ "$(cj "$O" cost state)" = '"disabled"' ] && [ "$(cj "$O" cost by_gate)" = '{}' ] && echo 0 || echo 1)"
 OFF_TEXT="$(python3 "$SCRIPT" --input "$OFF_FIXTURE")"
 check "cost text (all off): says disabled by choice, not 'no MR carries ... yet'" \
-  "$(printf '%s' "$OFF_TEXT" | grep -q 'cost ledger disabled on 2 MR(s): nothing recorded, by choice' && ! printf '%s' "$OFF_TEXT" | grep -q 'line yet' && echo 0 || echo 1)"
+  "$(grep -q 'cost ledger disabled on 2 MR(s): nothing recorded, by choice' <<<"$OFF_TEXT" && ! grep -q 'line yet' <<<"$OFF_TEXT" && echo 0 || echo 1)"
 check "cost text (no cost lines): says not recorded yet" \
-  "$(printf '%s' "$TEXT_OUT" | grep -q 'No MR carries a `subagent-tokens:`' && echo 0 || echo 1)"
+  "$(grep -q 'No MR carries a `subagent-tokens:`' <<<"$TEXT_OUT" && echo 0 || echo 1)"
 
 # --- Per-MR cost comes from windowed records, not the `## Gates` snapshot (#2154) ---
 # cost_records_fixture.json (token user id 7): !20-!22 a wave whose go-ahead snapshots overlap
@@ -378,14 +378,14 @@ print(0 if c["est_costed"] + sum(len(v) for v in c["excluded"].values()) + c["di
 PYEOF
 )"
 check "records text: names each exclusion with its count and MR ids" \
-  "$(printf '%s' "$REC_TEXT" | grep -q 'legacy record with no window start (orchestrator row not windowed): 1 MR(s), !23' && printf '%s' "$REC_TEXT" | grep -q 'notes unreadable: 1 MR(s), !26' && echo 0 || echo 1)"
+  "$(grep -q 'legacy record with no window start (orchestrator row not windowed): 1 MR(s), !23' <<<"$REC_TEXT" && grep -q 'notes unreadable: 1 MR(s), !26' <<<"$REC_TEXT" && echo 0 || echo 1)"
 check "records text: every MR read is accounted for (costed + excluded + off), including those with no cost lines in ## Gates" \
-  "$(printf '%s' "$REC_TEXT" | grep -q 'Accounted for: 18 MRs read = 7 costed from records + 11 excluded (reasons below) + 0 `cost-ledger: off`' && printf '%s' "$REC_TEXT" | grep -q 'not read because of the window cap: 0' && echo 0 || echo 1)"
+  "$(grep -q 'Accounted for: 18 MRs read = 7 costed from records + 11 excluded (reasons below) + 0 `cost-ledger: off`' <<<"$REC_TEXT" && grep -q 'not read because of the window cap: 0' <<<"$REC_TEXT" && echo 0 || echo 1)"
 CAP_TEXT="$(python3 "$SCRIPT" --input "$REC_FIXTURE" --window 4)"
 check "records text: an --input cut by --window prints how many MRs were not read" \
-  "$(printf '%s' "$CAP_TEXT" | grep -q 'not read because of the window cap: 14' && echo 0 || echo 1)"
+  "$(grep -q 'not read because of the window cap: 14' <<<"$CAP_TEXT" && echo 0 || echo 1)"
 check "records text: no snapshot or other-user figure leaks into a mean" \
-  "$(! printf '%s' "$REC_TEXT" | grep -E '^(feat|fix|docs|chore) ' | grep -qE '9\.33|12\.00|99\.00|50\.00' && echo 0 || echo 1)"
+  "$(! grep -qE '9\.33|12\.00|99\.00|50\.00' <<<"$(grep -E '^(feat|fix|docs|chore) ' <<<"$REC_TEXT")" && echo 0 || echo 1)"
 
 # --- Rescue lines (#2304): zero is reported, every choice is present ------
 check "rescue block lists all four choices with zero counts when no MR reports one" \

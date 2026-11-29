@@ -549,6 +549,7 @@ dockerfile-lint:
 #   cost-ledger-selftest                 MR cost ledger scripts + kaizen reader (#2128)
 #   lint:sonar-exclusions                Sonar exclusion-integrity guard (#1380)
 #   gate-selftest-parity                 meta-gate for #1093: every gate's --self-test is invoked
+#   pipefail-grep-q                      no echo/printf | grep -q under pipefail (#2729)
 #   image-attest-selftest                attest-image-sbom.sh, MR-time (#1093)
 #   check-release-attestations-selftest  nightly check's self-test, MR-time (#1610)
 #   registry-keep-regex-test             registry cleanup keep-regex pin (#1196, #1541)
@@ -587,6 +588,10 @@ lint-selftests-alpine:
         - scripts/sonar-scan.sh
         - scripts/sonar-open-issues.sh
         - scripts/check-sonar-exclusions.sh
+        - scripts/check-pipefail-grep-q.sh
+        - scripts/*.sh
+        - scripts/wt
+        - scripts/tests/*.sh
         - scripts/cost-ledger
         - scripts/cost_ledger_lines.py
         - scripts/subagent-tokens.py
@@ -706,6 +711,13 @@ lint-selftests-alpine:
         bash scripts/check-gate-selftest-parity.sh
       }
 
+      m_pipefail_grep_q() {
+        apk add --no-cache bash git grep sed findutils
+        # #2729: echo/printf | grep -q under pipefail is a SIGPIPE race.
+        bash scripts/check-pipefail-grep-q.sh --self-test
+        bash scripts/check-pipefail-grep-q.sh
+      }
+
       m_image_attest() {
         apk add --no-cache bash jq
         bash scripts/attest-image-sbom.sh --self-test
@@ -737,6 +749,7 @@ lint-selftests-alpine:
       fold_member cost-ledger-selftest m_cost_ledger
       fold_member lint:sonar-exclusions m_sonar_exclusions
       fold_member_not_on_tag gate-selftest-parity m_gate_parity
+      fold_member pipefail-grep-q m_pipefail_grep_q
       fold_member_not_on_tag image-attest-selftest m_image_attest
       fold_member_not_on_tag check-release-attestations-selftest m_release_attestations
       fold_member_not_on_tag registry-keep-regex-test m_registry_keep_regex

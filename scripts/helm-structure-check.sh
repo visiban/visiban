@@ -3114,7 +3114,7 @@ self_test() {
     printf 'echo hi > %s\n' "$lt_bad" >> "$lt/$lt_file"
     if lt_out="$(LINT_TMP_DIR="$lt" bash "$lt_self" --lint-tmp 2>&1)"; then
       lt_ok=0
-    elif ! printf '%s' "$lt_out" | grep -q "scripts/$lt_file"; then
+    elif ! grep -q "scripts/$lt_file" <<<"$lt_out"; then
       lt_ok=0
     fi
     mv "$lt/$lt_file.keep" "$lt/$lt_file"

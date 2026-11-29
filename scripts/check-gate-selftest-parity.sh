@@ -265,22 +265,22 @@ EOS
     echo "$out" >&2
     exit 1
   fi
-  if ! echo "$out" | grep -q "VIOLATION: scripts/bad.sh"; then
+  if ! grep -q "VIOLATION: scripts/bad.sh" <<<"$out"; then
     echo "SELF-TEST FAILED: bad.sh (no --self-test at all) was not flagged." >&2
     echo "$out" >&2
     exit 1
   fi
-  if ! echo "$out" | grep -q "VIOLATION: scripts/wired_but_unused.sh"; then
+  if ! grep -q "VIOLATION: scripts/wired_but_unused.sh" <<<"$out"; then
     echo "SELF-TEST FAILED: wired_but_unused.sh (self-test present but not invoked) was not flagged." >&2
     echo "$out" >&2
     exit 1
   fi
-  if echo "$out" | grep -q "VIOLATION: scripts/exempt.sh"; then
+  if grep -q "VIOLATION: scripts/exempt.sh" <<<"$out"; then
     echo "SELF-TEST FAILED: exempt.sh was flagged despite carrying the exemption marker." >&2
     echo "$out" >&2
     exit 1
   fi
-  if echo "$out" | grep -q "VIOLATION: scripts/good.sh"; then
+  if grep -q "VIOLATION: scripts/good.sh" <<<"$out"; then
     echo "SELF-TEST FAILED: good.sh was flagged despite being fully compliant." >&2
     echo "$out" >&2
     exit 1

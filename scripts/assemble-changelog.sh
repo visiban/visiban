@@ -67,7 +67,7 @@ EOF
     echo "$out" >&2
     exit 1
   fi
-  if ! echo "$out" | grep -q "Invalid fragment filename"; then
+  if ! grep -q "Invalid fragment filename" <<<"$out"; then
     echo "SELF-TEST FAILED: rejection happened but not via the filename validation message expected." >&2
     echo "$out" >&2
     exit 1
@@ -141,7 +141,7 @@ ERRORS=0
 
 for f in "${FRAGMENTS[@]}"; do
   base="$(basename "$f")"
-  if ! echo "$base" | grep -qE '^[a-zA-Z0-9_-]+\.(added|changed|fixed|security)\.md$'; then
+  if ! grep -qE '^[a-zA-Z0-9_-]+\.(added|changed|fixed|security)\.md$' <<<"$base"; then
     echo "ERROR: Invalid fragment filename: $base" >&2
     echo "  Expected: <issue-or-slug>.<type>.md" >&2
     echo "  Valid types: $VALID_TYPES" >&2

@@ -138,7 +138,7 @@ git -C "$D" merge -q --no-ff feat/1-merge -m "Merge feat/1-merge"
 land "$D" feat/1-merge
 prune_in "$D"
 check "a merged, remote-deleted worktree is removed"  "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
-check "…with the standard report line"                "$(printf '%s' "$RUN_OUT" | grep -q 'removed (merged to main, remote gone)'; echo $?)"
+check "…with the standard report line"                "$(grep -q 'removed (merged to main, remote gone)' <<<"$RUN_OUT"; echo $?)"
 
 # --- Case 2: tip rewritten after its last push -------------------------------
 echo "Case 2: local tip rewritten after push"
@@ -150,7 +150,7 @@ git -C "$P" commit -q --amend -m "reworded after the push"
 check "precondition: the rewritten tip is not an ancestor of main" "$(not_ancestor "$D" chore/2-amended; echo $?)"
 prune_in "$D"
 check "a rewritten tip whose patch is in main is removed"  "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
-check "…and says why"                                      "$(printf '%s' "$RUN_OUT" | grep -q 'every patch already in main'; echo $?)"
+check "…and says why"                                      "$(grep -q 'every patch already in main' <<<"$RUN_OUT"; echo $?)"
 
 # --- Case 3: squash merge, merged MR head == local tip -----------------------
 echo "Case 3: squash merge matched by MR head"
@@ -164,7 +164,7 @@ CHERRY="$(git -C "$D" cherry main feat/3-squash)"
 check "precondition: git cherry cannot see it"      "$(if [[ "$CHERRY" == *"+ "* ]]; then echo 0; else echo 1; fi)"
 prune_in "$D" "[{\"iid\": 1, \"sha\": \"$TIP\", \"target_branch\": \"main\"}]"
 check "a squash merge whose MR head is the tip is removed" "$(if [[ ! -d "$P" ]]; then echo 0; else echo 1; fi)"
-check "…and says why"                                       "$(printf '%s' "$RUN_OUT" | grep -q 'merged MR head matches the local tip'; echo $?)"
+check "…and says why"                                       "$(grep -q 'merged MR head matches the local tip' <<<"$RUN_OUT"; echo $?)"
 
 # --- Case 4: squash merge, but the MR head is NOT the local tip -------------
 # The local branch carries a commit the merged MR never had. Must survive.
@@ -175,7 +175,7 @@ git -C "$D" merge -q --squash feat/4-squash >/dev/null && git -C "$D" commit -qm
 land "$D" feat/4-squash
 prune_in "$D" '[{"iid": 1, "sha": "0000000000000000000000000000000000000000", "target_branch": "main"}]'
 check "a squash merge whose MR head differs is kept"  "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
-check "…with the not-in-main warning"                 "$(printf '%s' "$RUN_OUT" | grep -q 'NOT in origin/main'; echo $?)"
+check "…with the not-in-main warning"                 "$(grep -q 'NOT in origin/main' <<<"$RUN_OUT"; echo $?)"
 
 # --- Case 5: only some of the branch's patches reached main -----------------
 echo "Case 5: partially landed branch"
@@ -198,7 +198,7 @@ land "$D" feat/6-squash
 TIP="$(git -C "$D" rev-parse feat/6-squash)"
 prune_in "$D" "[{\"iid\": 1, \"sha\": \"$TIP\", \"target_branch\": \"release/1.0\"}]"
 check "a squash merge onto a different target branch is kept" "$(if [[ -d "$P" ]]; then echo 0; else echo 1; fi)"
-check "…with the not-in-main warning"                          "$(printf '%s' "$RUN_OUT" | grep -q 'NOT in origin/main'; echo $?)"
+check "…with the not-in-main warning"                          "$(grep -q 'NOT in origin/main' <<<"$RUN_OUT"; echo $?)"
 
 # --- Case 7: worktree path containing a space --------------------------------
 # prune parsed the path with awk $2, truncating at the space, so `git -C` hit a

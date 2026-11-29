@@ -321,7 +321,7 @@ pin_helm_tags() {
 # docs_patch_slug <version> — prints vX.Y for a GA patch release (X.Y.Z, Z > 0),
 # nothing otherwise (#2019).
 docs_patch_slug() {
-  if printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]*$'; then printf 'v%s' "${1%.*}"; fi
+  if grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]*$' <<<"$1"; then printf 'v%s' "${1%.*}"; fi
 }
 
 # pin_docs_snapshot <snapshot-dir> <tag> — the same install pins the docs/ seds
@@ -1157,7 +1157,7 @@ TAG="v${VERSION}"
 TODAY=$(date +%Y-%m-%d)
 
 # Validate semver: MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-label.N
-if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$'; then
+if ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$' <<<"$VERSION"; then
   echo "Error: '$VERSION' is not valid semver (e.g. 1.2.3 or 1.2.3-beta.1)" >&2
   exit 1
 fi
@@ -1311,7 +1311,7 @@ sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=${TAG}|" docs/gett
 #
 # Matches "**MAJOR.MINOR.PATCH-rc.N**" (just the version bolded, not the whole phrase)
 # and "Earlier release candidates (rc.1–rc.N) are superseded..."
-if echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$' <<<"$VERSION"; then
   RC_NUM=$(echo "$VERSION" | grep -oE 'rc\.[0-9]+')
   PREV_RC_NUM=$(( $(echo "$RC_NUM" | grep -oE '[0-9]+$') - 1 ))
   sed_inplace "s|\*\*[0-9][0-9.]*-rc\.[0-9]*\*\*|**${VERSION}**|g" docs/index.md
@@ -1334,7 +1334,7 @@ if echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$'; then
       { skip = 0; print }
     ' docs/index.md > "$TMP_INDEX" && mv "$TMP_INDEX" docs/index.md
   fi
-elif echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$'; then
+elif grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$' <<<"$VERSION"; then
   # alpha/beta: same two-path structure as rc above (bump-in-place sed, then
   # a first-of-cycle awk fallback), but deliberately its own, more cautious
   # wording -- an alpha/beta is not "the current release candidate" (#1265).
@@ -1354,7 +1354,7 @@ elif echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$';
       { skip = 0; print }
     ' docs/index.md > "$TMP_INDEX" && mv "$TMP_INDEX" docs/index.md
   fi
-elif echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+elif grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$VERSION"; then
   # GA: replace whatever pre-release admonition (header + indented body) is
   # currently there with the stable "Latest release" banner. Without this the
   # GA docs shipped carrying the previous banner and it was fixed by hand
@@ -1417,7 +1417,7 @@ bump_chart_app_version helm/visiban/Chart.yaml "$VERSION" > "$TMP" && mv "$TMP" 
 # (docs-site/scripts/write-version.mjs): a failure leaves no partial version.
 # Recovery: docs/maintainers/docs-site.md ("When a cut fails").
 DOCS_CUT=""
-if printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.0$'; then
+if grep -Eq '^[0-9]+\.[0-9]+\.0$' <<<"$VERSION"; then
   DOCS_SLUG="v${VERSION%.0}"
   echo "Cutting docs version ${DOCS_SLUG}..."
   if ! (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/cut-version.mjs "$DOCS_SLUG" "$TAG"); then
@@ -1482,7 +1482,7 @@ if ! grep -q "frontend.image.tag=${TAG}" docs/getting-started/kubernetes.md; the
 fi
 
 # docs/index.md must reference the RC number (for RC releases)
-if echo "$VERSION" | grep -qE 'rc\.[0-9]+'; then
+if grep -qE 'rc\.[0-9]+' <<<"$VERSION"; then
   RC_NUM=$(echo "$VERSION" | grep -oE 'rc\.[0-9]+')
   if ! rc_banner_is_current docs/index.md "$VERSION"; then
     echo "  WARN: docs/index.md does not reference ${RC_NUM} as current RC" >&2
@@ -1491,7 +1491,7 @@ if echo "$VERSION" | grep -qE 'rc\.[0-9]+'; then
 fi
 
 # docs/index.md must reference the pre-release version (for alpha/beta releases)
-if echo "$VERSION" | grep -qE '\-(alpha|beta)\.[0-9]+$'; then
+if grep -qE '\-(alpha|beta)\.[0-9]+$' <<<"$VERSION"; then
   if ! dev_banner_is_current docs/index.md "$VERSION"; then
     echo "  WARN: docs/index.md does not reference ${VERSION} as the current pre-release" >&2
     ERRORS=$((ERRORS + 1))
@@ -1499,7 +1499,7 @@ if echo "$VERSION" | grep -qE '\-(alpha|beta)\.[0-9]+$'; then
 fi
 
 # docs/index.md must carry the stable banner for a GA release
-if echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$VERSION"; then
   if ! grep -qF "**${VERSION}** is the current stable release." docs/index.md \
      || grep -qiE 'release candidate|pre-release development build' docs/index.md; then
     echo "  WARN: docs/index.md does not carry the GA banner for ${VERSION}" >&2
@@ -1688,7 +1688,7 @@ rm -f "$NOTES_FILE"
 # is still open by definition — closing every remaining issue in it would mark
 # the GA blockers as done the moment the first alpha ships. The milestone is
 # closed by the stable tag that ends it.
-if echo "$VERSION" | grep -qE '\-[a-z]+\.[0-9]+$'; then
+if grep -qE '\-[a-z]+\.[0-9]+$' <<<"$VERSION"; then
   echo "Pre-release ${VERSION}: leaving milestone issues open."
 else
   MILESTONE_TITLE="${VERSION%.*}.x"  # e.g. "1.0" from "1.0.3", "1.x" from "1.2.0"

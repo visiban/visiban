@@ -116,8 +116,12 @@ case "$MODE" in
 esac
 if [ -n "$DAILY_AT" ]; then
   [ "$MODE" = container ] || die "--daily-at is for container mode (the Compose scheduler); on a host, use the scheduler profile or cron"
-  printf '%s\n' "$DAILY_AT" | grep -Eq '^([01][0-9]|2[0-3]):[0-5][0-9]$' \
-    || die "--daily-at must be HH:MM in 24-hour UTC (got '$DAILY_AT')"
+  # `case`, not `printf | grep -q`: under pipefail grep's early exit can SIGPIPE the
+  # producer and false-fail the pipeline (#2729); this file is POSIX sh, so no `<<<`.
+  case "$DAILY_AT" in
+    [01][0-9]:[0-5][0-9] | 2[0-3]:[0-5][0-9]) ;;
+    *) die "--daily-at must be HH:MM in 24-hour UTC (got '$DAILY_AT')" ;;
+  esac
 fi
 
 # ---- mode-specific producers: each writes ONE stream to stdout -------------
