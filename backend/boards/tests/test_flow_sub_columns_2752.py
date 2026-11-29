@@ -15,7 +15,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardMembership, Card, CardGateTransition, CardMovement, Column, SubColumn, Swimlane,
+    Board, BoardMembership, Card, CardBlock, CardGateTransition, CardMovement, Column, SubColumn, Swimlane,
 )
 from boards.services import flow_metrics as fm
 
@@ -182,6 +182,108 @@ class SubColumnFlowTests(_GatedBoard, TestCase):
         visit = next(v for v in flow.cards[0].visits if v.key == self.build.uid)
         last = [(b, e) for b, e, uid in visit.sub_spans if uid == self.subs[-1].uid]
         self.assertEqual(last, visit.wait_spans)
+
+
+class LegacyVisitTests(_GatedBoard, TestCase):
+    """A visit that began before gates were recorded is left out, never given to the first sub-column."""
+
+    def _legacy(self, title, days):
+        # Pre-1.3: the entering movement has no to_gates_passed and the visit no gate rows.
+        card = self._card(title)
+        self._move(card, None, self.backlog, self.t0)
+        self._move(card, self.backlog, self.build, self.t0 + DAY, to_gates=None)
+        self._move(card, self.build, self.done, self.t0 + (1 + days) * DAY)
+        return card
+
+    def test_a_legacy_visit_is_no_sample_and_has_no_split(self):
+        card = self._legacy("old", 9)
+        doing, review, ready = self._subs()[self.build.uid]["sub_columns"]
+        self.assertEqual((doing["sample_size"], review["sample_size"], ready["sample_size"]), (0, 0, 0))
+        dwell = fm.completed_dwell(fm.load_board_flow(self.board, now=self.now), self._range())
+        sample = next(
+            s for s in dwell["samples"] if s["card_uid"] == card.uid and s["column_uid"] == self.build.uid
+        )
+        # The stage's own dwell keeps the visit; only the split is unknown.
+        self.assertAlmostEqual(sample["value_days"], 9.0)
+        self.assertIsNone(sample["wait_days"])
+        self.assertIsNone(sample["work_days"])
+
+    def test_legacy_visits_do_not_move_the_first_sub_columns_median(self):
+        for i in range(5):
+            self._finished(f"F{i}", 2, 1, 1, self.t0 + DAY)
+        for i in range(5):
+            self._legacy(f"L{i}", 12)
+        doing = self._subs()[self.build.uid]["sub_columns"][0]
+        self.assertEqual(doing["sample_size"], 5)
+        self.assertAlmostEqual(doing["percentiles"]["p50"], 2.0)
+
+    def test_a_gate_row_inside_the_visit_is_evidence(self):
+        card = self._card("upgraded")
+        self._move(card, None, self.backlog, self.t0)
+        self._move(card, self.backlog, self.build, self.t0 + DAY, to_gates=None)
+        self._gate(card, 0, 2, self.t0 + 3 * DAY)
+        self._move(card, self.build, self.done, self.t0 + 4 * DAY)
+        doing, review, ready = self._subs()[self.build.uid]["sub_columns"]
+        self.assertEqual((doing["sample_size"], review["sample_size"], ready["sample_size"]), (1, 0, 1))
+
+
+class SubColumnBlockedTests(_GatedBoard, TestCase):
+    """#2757: blocked time counts in the sub-column where it happened, never subtracted."""
+
+    def _block(self, card, begin, end):
+        CardBlock.objects.create(
+            card=card, board=self.board, column=self.build, reason="Vendor", blocked_at=begin, unblocked_at=end,
+        )
+
+    def test_blocked_days_follow_the_sub_column_the_card_was_in(self):
+        entered = self.t0 + DAY
+        card = self._finished("F", 2, 2, 3, entered)
+        # One day in Doing and one in Review, then half a day in Ready (wait).
+        self._block(card, entered + DAY, entered + 3 * DAY)
+        self._block(card, entered + 5 * DAY, entered + 5.5 * DAY)
+        doing, review, ready = self._subs()[self.build.uid]["sub_columns"]
+        self.assertAlmostEqual(doing["blocked_days"], 1.0)
+        self.assertAlmostEqual(review["blocked_days"], 1.0)
+        self.assertAlmostEqual(ready["blocked_days"], 0.5)
+        # Never subtracted: each sub-column's time is still its whole stay.
+        self.assertEqual((doing["sample_size"], ready["sample_size"]), (1, 1))
+
+    def test_blocked_days_are_clipped_to_the_range_and_skip_legacy_visits(self):
+        entered = self.now - 3 * DAY
+        card = self._card("open", column=self.build, gates=0)
+        self._move(card, None, self.build, entered, to_gates=0)
+        self._block(card, self.now - 40 * DAY, self.now - DAY)
+        legacy = self._card("legacy", column=self.build, gates=0)
+        self._move(legacy, None, self.build, self.now - 10 * DAY, to_gates=None)
+        self._block(legacy, self.now - 5 * DAY, self.now - DAY)
+        doing = self._subs()[self.build.uid]["sub_columns"][0]
+        # Only the open card's two days in Doing: the block began before the
+        # visit, and the legacy visit has no recorded sub-column.
+        self.assertAlmostEqual(doing["blocked_days"], 2.0)
+
+    def test_no_blocks_gives_zero(self):
+        self._finished("F", 1, 1, 1, self.t0 + DAY)
+        self.assertEqual([s["blocked_days"] for s in self._subs()[self.build.uid]["sub_columns"]], [0, 0, 0])
+
+    def test_dwell_and_blocked_summary_share_one_block_query(self):
+        entered = self.t0 + DAY
+        card = self._finished("F", 2, 2, 3, entered)
+        self._block(card, entered + DAY, entered + 3 * DAY)
+        flow = fm.load_board_flow(self.board, now=self.now)
+        flow_range = self._range()
+        with CaptureQueriesContext(connection) as ctx:
+            fm.column_dwell(flow, flow_range)
+            fm.blocked_summary(flow, flow_range)
+        block_reads = [q for q in ctx.captured_queries if "card_blocks" in q["sql"]]
+        self.assertEqual(len(block_reads), 1)
+        self.assertEqual(len(ctx.captured_queries), 1)
+
+    def test_an_ungated_board_reads_no_block_rows_for_dwell(self):
+        SubColumn.objects.filter(column=self.build).delete()
+        self._finished("F", 1, 1, 1, self.t0 + DAY)
+        flow = fm.load_board_flow(self.board, now=self.now)
+        with self.assertNumQueries(0):
+            fm.column_dwell(flow, self._range())
 
 
 class SubColumnFlowPerformanceTests(_GatedBoard, TestCase):

@@ -1308,7 +1308,9 @@ _DWELL_COLUMN_FIELD = inline_serializer(
                 "Gated stages only (#2752): one entry per current sub-column, in board order. Absent "
                 "for a stage with no sub-columns. `percentiles` are each sub-column's own median "
                 "(and p85, p95) of the time closed visits spent there, so they need not add up to the "
-                "stage's. Counts read every card, as WIP and cumulative flow do. Additive."
+                "stage's. Counts read every card, as WIP and cumulative flow do. Visits with no gate record "
+                "(begun before gates were recorded, with no gate move inside the visit) are left out of every "
+                "number but `current_count`. Additive."
             ),
             fields={
                 "sub_column_uid": serializers.CharField(),
@@ -1323,6 +1325,11 @@ _DWELL_COLUMN_FIELD = inline_serializer(
                 ),
                 "sample_size": serializers.IntegerField(),
                 "percentiles": _PERCENTILES_FIELD,
+                "blocked_days": serializers.FloatField(help_text=(
+                    "Blocked time in this sub-column inside the range, in days, unrounded (#2757). Never "
+                    "subtracted from any time: a block counts in the sub-column the card was in while "
+                    "blocked, so it is wait in the last sub-column and work before it."
+                )),
             },
         ),
     },
