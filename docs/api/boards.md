@@ -757,7 +757,12 @@ Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by defau
     { "column_uid": "col0000001", "card_uids": ["3a9f1c2d7e4b8a05"] },
     { "column_uid": null, "card_uids": [] }
   ],
-  "cards": []
+  "cards": [
+    {
+      "uid": "3a9f1c2d7e4b8a05", "id": 42, "title": "Fix login redirect", "archived": false,
+      "assignee": null, "swimlane": { "id": 3, "name": "Platform" }
+    }
+  ]
 }
 ```
 
@@ -765,7 +770,7 @@ The drill-down also takes `limit` *(added in 1.3, #2779)*: a positive integer, o
 
 | Field | Type | Meaning |
 |---|---|---|
-| `columns[].card_uids` | array of strings | At most `limit` uids. |
+| `columns[].card_uids` | array of strings | At most `limit` uids: the first ones in ascending card `id` order, so the same board and query keep the same cards. |
 | `columns[].card_uids_total` | integer | The band's card count before the cut. On every entry, the `null` band included. |
 | `sampled` | boolean | `true` when any band was cut. |
 
