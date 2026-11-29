@@ -71,6 +71,27 @@ def _frozen_now(instant):
     return mock.patch("django.utils.timezone.now", return_value=instant)
 
 
+class _PinnedDemoSiteSeed:
+    """Seed the demo site once per class and run each test at that instant.
+
+    A class that seeds in ``setUpTestData`` and reads the clock in its tests
+    fails when it straddles UTC midnight (#2812). A subclass that extends
+    ``setUpTestData`` must call ``super()`` first.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.seeded_at = timezone.now()
+        with _frozen_now(cls.seeded_at):
+            _seed(demo_site=True)
+
+    def setUp(self):
+        super().setUp()
+        clock = _frozen_now(self.seeded_at)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+
 @override_settings(DEBUG=True)
 class SeedCreateTests(TestCase):
     def test_creates_board_with_correct_structure(self):
@@ -1165,14 +1186,14 @@ _DEMO_SITE_SETTINGS = dict(
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
-class SeedDemoSiteShowcaseTests(TestCase):
+class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
     """#1363: the showcase boards show off the product and do not read as all-stale."""
 
     BOARD_NAMES = SeedDemoSiteTests.BOARD_NAMES
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        super().setUpTestData()
         cls.visitor = User.objects.get(username="visitor")
 
     def _cards(self, name):
@@ -1935,12 +1956,12 @@ class DemoSiteHistoryReconciliationTests(TestCase):
                 self.assertGreater(shown, 0, f"24h: {in_day}, 7d: {in_week}")
 
 @override_settings(**_DEMO_SITE_SETTINGS)
-class DemoSiteOverlayBoardTests(TestCase):
+class DemoSiteOverlayBoardTests(_PinnedDemoSiteSeed, TestCase):
     """The overlay board is the shipped sales_overlay sample, imported (#1889)."""
 
     @classmethod
     def setUpTestData(cls):
-        _seed(demo_site=True)
+        super().setUpTestData()
         cls.board = Board.objects.get(name=OVERLAY)
         cls.data = _sample("sales_overlay")
 
