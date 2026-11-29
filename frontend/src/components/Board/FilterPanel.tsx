@@ -12,7 +12,8 @@ import { entryFilterLabel, type EntryFilter } from "../../utils/entryFilter";
 import { boardHasEntryRequirements, cardEntryUnmetCount } from "../../utils/entryRequirements";
 import { choiceColor, explicitChoiceColor, formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
 import { choiceColorBase } from "../../constants/choiceColors";
-import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, summarizeLaneFilter } from "../../utils/laneFilter";
+import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
+import LaneFilterPopover from "./LaneFilterPopover";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
@@ -56,6 +57,9 @@ interface Props {
   onToggleFilterBar: () => void;
   /** Opens the Lanes popover; with a field id, preselects that field's rule (#2660). */
   onOpenLaneFilters: (fieldId?: LaneFieldKey) => void;
+  /** #2748 — passed to the Lane filters popover the Lanes row's Edit rules control opens (see FilterBar). */
+  laneCardFilterActive?: boolean;
+  ignoredLaneRuleCount?: number;
   /** The same save handler the filter bar's Saved dropdown uses; resolves with an error message on failure. */
   onSaveFilter?: (name: string) => Promise<{ error?: string }>;
   userDateFormat?: string;
@@ -189,7 +193,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -227,8 +231,17 @@ export default function FilterPanel({
   const scrimRef = useRef<HTMLDivElement>(null);
   const grabStart = useRef<number | null>(null);
 
+  // #2748 — the Lanes row's Edit rules control opens the Lane filters popover over the panel, anchored to it.
+  const editRulesRef = useRef<HTMLButtonElement>(null);
+  const [laneEditor, setLaneEditor] = useState<DOMRect | null>(null);
+  const closeLaneEditor = useRef((refocus: boolean) => {
+    setLaneEditor(null);
+    if (refocus) editRulesRef.current?.focus();
+  }).current;
+
   const close = () => {
     setOpen(false);
+    setLaneEditor(null);
     setSheetFull(false);
     setAnchor(null);
     setQuery("");
@@ -251,7 +264,8 @@ export default function FilterPanel({
   // #2694 — priority 26, between the name input (27) and the panel (25): Escape closes an open editor first,
   // then a typed query (below), then the panel.
   useEscapeStack(() => {
-    if (!open || expanded === null) return false;
+    // The Lane filters popover over the panel (#2748) owns Escape at its own tier 25 while it is open.
+    if (!open || expanded === null || laneEditor) return false;
     closeEditor();
   }, 26);
   // A row that just opened moves focus to its editor's first control, so the keyboard lands where it is editing.
@@ -263,7 +277,7 @@ export default function FilterPanel({
   }, [expanded]);
   // Popover tier 25, like the View menu. Escape clears a typed query first (#2437), then closes.
   useEscapeStack(() => {
-    if (!open) return false;
+    if (!open || laneEditor) return false;
     if (query !== "") {
       setQuery("");
       findRef.current?.focus();
@@ -281,10 +295,13 @@ export default function FilterPanel({
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (panelRef.current?.contains(t) || triggerRef.current?.contains(t) || scrimRef.current?.contains(t)) return;
+      // The Lane filters popover opened from Edit rules (#2748) is portaled, but it is part of the panel.
+      if (t instanceof Element && t.closest("[data-lane-filter-popover]")) return;
       close();
     };
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && panelRef.current?.contains(e.target)) return;
+      if (e.target instanceof Element && e.target.closest("[data-lane-filter-popover]")) return;
       close();
     };
     document.addEventListener("mousedown", onDown);
@@ -315,7 +332,9 @@ export default function FilterPanel({
 
   // #2691 — focus is contained while the panel is open: Tab wraps at either end (frontend/CLAUDE.md
   // § Focus containment for modal surfaces), so the panel is aria-modal and uses the shared trap.
-  useFocusTrap(panelRef, open && anchor !== null, () => triggerRef.current);
+  // Paused while the Lane filters popover (#2748) is open over it: focus is in the popover, which closes itself when
+  // focus or a click leaves it, and Escape or Done there returns focus to Edit rules inside the panel.
+  useFocusTrap(panelRef, open && anchor !== null && laneEditor === null, () => triggerRef.current);
   const focusables = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
   // The board's single-key handler ignores keys inside the panel (data-shortcut-scope="popover"), so the
   // panel owns F itself: it toggles the bar from the switch, a row or an editor's checkbox, never from a
@@ -600,6 +619,7 @@ export default function FilterPanel({
     : rows;
   const laneNameHits = needle && showNames ? result.names.filter((h) => h.scope === "lane" && !isLaneBuiltinField(h.fieldId)) : [];
   const valueHits = result.values;
+  const laneTextChoices = useMemo(() => laneTextValueChoices(board.swimlanes, laneFields), [board.swimlanes, laneFields]);
   const laneValueFmt = useMemo(
     () => makeLaneValueFormatter(board.swimlane_custom_field_definitions, userDateFormat),
     [board.swimlane_custom_field_definitions, userDateFormat],
@@ -1017,7 +1037,7 @@ export default function FilterPanel({
         aria-describedby={isSwitch ? `${id}-blocked-count` : undefined}
         aria-expanded={row.id === "lanes" || isSwitch ? undefined : isOpen}
         aria-haspopup={row.id === "lanes" ? "dialog" : undefined}
-        className={`${variant === "active" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
+        className={`${variant === "active" || row.id === "lanes" ? "flex-1 min-w-0" : "w-full"} flex items-center justify-between gap-3 px-2 py-2 max-sm:min-h-11 rounded text-sm text-left transition ${MENU_ITEM_FOCUS_RING} ${active ? "bg-primary-emphasis/10 text-info-on-tint font-semibold" : "text-fg hover:bg-surface-hover"}`}
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <ActiveMark active={active} testId="filter-row-mark" />
@@ -1028,9 +1048,27 @@ export default function FilterPanel({
         <span className={`truncate text-right ${active ? "" : "text-fg-secondary font-normal"} ${variant === "active" ? "max-w-[210px]" : ""}`}>{variant === "active" ? chipText(row) : (row.value ?? "Any")}</span>
       </button>
     );
+    // #2748 — beside the Lanes row, Edit rules opens the Lane filters popover over the panel; the row itself still
+    // hands off to the filter bar's popover (#2205). Escape or Done there returns focus here.
+    const editRules = row.id === "lanes" ? (
+      <button
+        ref={editRulesRef}
+        type="button"
+        data-fp-edit-rules
+        aria-haspopup="dialog"
+        aria-expanded={laneEditor !== null}
+        aria-controls={laneEditor ? `${id}-lane-rules` : undefined}
+        onClick={(e) => setLaneEditor(laneEditor ? null : e.currentTarget.getBoundingClientRect())}
+        className={`shrink-0 whitespace-nowrap inline-flex items-center px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded border border-line-strong text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover ${MENU_ITEM_FOCUS_RING}`}
+      >
+        Edit rules
+      </button>
+    ) : null;
     return (
       <li key={row.id}>
-        {variant === "active" ? (
+        {editRules && variant !== "active" ? (
+          <div className="flex items-center gap-1">{button}{editRules}</div>
+        ) : variant === "active" ? (
           <div className="flex items-center gap-1">
             <Tooltip content={row.value ?? ""} position="top">{button}</Tooltip>
             <button
@@ -1042,6 +1080,7 @@ export default function FilterPanel({
             >
               <span aria-hidden="true">&times;</span>
             </button>
+            {editRules}
           </div>
         ) : button}
         {isSwitch && <span id={`${id}-blocked-count`} className="sr-only">{blockedCount === 1 ? "1 blocked card" : `${blockedCount} blocked cards`}</span>}
@@ -1483,6 +1522,25 @@ export default function FilterPanel({
         document.body,
       )}
       {panel && createPortal(panel, document.body)}
+      {panel && laneEditor && (
+        <LaneFilterPopover
+          id={`${id}-lane-rules`}
+          filter={filters.laneFilter}
+          fields={laneFields}
+          onChange={(laneFilter) => {
+            const next = { ...filters, laneFilter };
+            if (!laneFilter) delete next.laneFilter;
+            onChange(next);
+          }}
+          anchorRect={laneEditor}
+          triggerRef={editRulesRef}
+          onClose={closeLaneEditor}
+          fmt={laneValueFmt}
+          textChoices={laneTextChoices}
+          cardFilterActive={laneCardFilterActive}
+          ignoredCount={ignoredLaneRuleCount}
+        />
+      )}
     </>
   );
 }

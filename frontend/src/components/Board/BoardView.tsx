@@ -3749,6 +3749,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               filterBarShown={showFilters}
               onToggleFilterBar={() => setShowFilters((v) => !v)}
               onOpenLaneFilters={openLaneFilters}
+              laneCardFilterActive={filteredCardIds !== null}
+              ignoredLaneRuleCount={ignoredLaneRuleCount}
               onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               userDateFormat={userDateFormat}
               onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
