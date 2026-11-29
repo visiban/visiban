@@ -1,8 +1,9 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import type {
   FlowAgeSample, FlowCard, FlowGroupBase, FlowCumulativeFlow, FlowCycleTime, FlowCycleTimeSample, FlowThroughput, FlowThroughputSample, FlowWipAge,
 } from "../../../types";
-import { ChartNullValue, ChartPanel, ChartTable } from "../../Common/Chart";
+import { ChartNullValue, ChartPanel, ChartSwitch, ChartTable } from "../../Common/Chart";
 import type { ChartPanelView, ChartTableColumn } from "../../Common/Chart";
 import CumulativeFlowChart from "./CumulativeFlowChart";
 import CycleTimeChart from "./CycleTimeChart";
@@ -62,23 +63,44 @@ function GroupCell({ groups, keys }: { groups: FlowGroupBase[]; keys: string[] |
 
 const withMeaning = (summary: string, noun: string | undefined, verb: string) => (noun ? `${summary} ${verb} ${noun}.` : summary);
 
+/** The switch's one line of explanation (#2756 design copy). */
+export const LEAD_TIME_COPY = "Lead time runs from when a card is created to Done. Cycle time starts when work starts.";
+
 const compact = (notes: (string | null)[]) => notes.filter((note): note is string => note !== null);
 
 export function CycleTimePanel({
-  data, cards, days, onSelect, view, onViewChange, noun, isolated, timeZone = "UTC",
+  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC",
 }: PanelViewProps & BreakdownProps & {
-  data: FlowCycleTime; cards: Map<string, FlowCard>; days: number; onSelect: (s: FlowCycleTimeSample) => void;
+  data: FlowCycleTime; cards: Map<string, FlowCard>; days: number;
+  /** ``measure`` is which of the switch's two the sample belongs to (#2756). */
+  onSelect: (s: FlowCycleTimeSample, measure: "cycle" | "lead") => void;
   /** The resolved board zone (#2051): a completion is an instant, so it is dated there, not in UTC. */
   timeZone?: string;
 }) {
-  const groups = data.grouping?.groups ?? [];
+  // "Cycle time | Lead time" (#2756): lead time is the same response's sibling,
+  // under the same range, filters and rules, so the switch only moves the clock's start.
+  const [measure, setMeasure] = useState<"cycle" | "lead">("cycle");
+  const lead = measure === "lead" ? data.lead_time : undefined;
+  const shown: FlowCycleTime = lead
+    ? {
+        ...data,
+        ...lead,
+        grouping: data.grouping && {
+          ...data.grouping,
+          groups: data.grouping.groups.map((g) => ({ ...g, ...(g.lead_time ?? { sample_size: 0, percentiles: { p50: null, p85: null, p95: null } }) })),
+        },
+      }
+    : data;
+  const noun = lead ? "Lead time" : "Cycle time";
+  const select = (s: FlowCycleTimeSample) => onSelect(s, lead ? "lead" : "cycle");
+  const groups = shown.grouping?.groups ?? [];
   const columns: ChartTableColumn<FlowCycleTimeSample>[] = [
     {
       key: "card",
       header: "Card",
-      render: (s) => <CardButton title={cards.get(s.card_uid)?.title ?? s.card_uid} onClick={() => onSelect(s)} />,
+      render: (s) => <CardButton title={cards.get(s.card_uid)?.title ?? s.card_uid} onClick={() => select(s)} />,
     },
-    { key: "days", header: "Cycle time", numeric: true, render: (s) => formatDays(s.value_days) },
+    { key: "days", header: noun, numeric: true, render: (s) => formatDays(s.value_days) },
     { key: "end", header: "Finished", render: (s) => formatDate(s.end, timeZone) },
     {
       key: "owner",
@@ -89,28 +111,37 @@ export function CycleTimePanel({
       },
     },
     { key: "reopened", header: "Reopened", render: (s) => (s.reopened ? "Yes" : <ChartNullValue />) },
-    ...(groups.length > 0 ? [{ key: "group", header: noun ? `Group (${noun})` : "Group", render: (s: FlowCycleTimeSample) => <GroupCell groups={groups} keys={s.group_keys} /> }] : []),
+    ...(groups.length > 0 ? [{ key: "group", header: groupNoun ? `Group (${groupNoun})` : "Group", render: (s: FlowCycleTimeSample) => <GroupCell groups={groups} keys={s.group_keys} /> }] : []),
   ];
-  const hasReopened = data.samples.some((s) => s.reopened);
+  const hasReopened = shown.samples.some((s) => s.reopened);
   return (
     <ChartPanel
       view={view}
       onViewChange={onViewChange}
       title="Cycle time"
       help="analytics.cycle-time"
-      summary={withMeaning(cycleTimeSummary(data), groups.length > 0 ? noun : undefined, "Dots are colored by")}
-      definition={`Cycle time: ${data.definition}`}
+      summary={withMeaning(cycleTimeSummary(shown, lead ? "lead time" : "cycle time"), groups.length > 0 ? groupNoun : undefined, "Dots are colored by")}
+      definition={`${noun}: ${shown.definition}`}
       notes={compact([
-        data.sample_size > 0 ? `${data.sample_size} ${data.sample_size === 1 ? "card" : "cards"}.` : null,
-        data.sample_size > 0 ? sparseNote(data.percentiles) : null,
-        excludedNote(data.excluded_incomplete_history),
+        shown.sample_size > 0 ? `${shown.sample_size} ${shown.sample_size === 1 ? "card" : "cards"}.` : null,
+        shown.sample_size > 0 ? sparseNote(shown.percentiles) : null,
+        excludedNote(shown.excluded_incomplete_history),
         hasReopened ? "Hollow points were reopened after finishing." : null,
-        sampledNote(data, "longest"),
+        sampledNote(shown, "longest"),
+        data.lead_time ? LEAD_TIME_COPY : null,
       ])}
       testId="flow-cycle-time"
-      table={<ChartTable label="Cycle time per card" columns={columns} rows={data.samples} rowKey={(s) => s.card_uid} />}
+      controls={data.lead_time && (
+        <ChartSwitch
+          label="Measure"
+          options={[["cycle", "Cycle time"], ["lead", "Lead time"]]}
+          value={measure}
+          onChange={setMeasure}
+        />
+      )}
+      table={<ChartTable label={`${noun} per card`} columns={columns} rows={shown.samples} rowKey={(s) => s.card_uid} />}
     >
-      {(labelledBy) => <CycleTimeChart data={data} cards={cards} days={days} labelledBy={labelledBy} onSelect={onSelect} isolated={isolated} timeZone={timeZone} />}
+      {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} />}
     </ChartPanel>
   );
 }

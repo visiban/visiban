@@ -24,7 +24,7 @@ import bisect
 import datetime
 import logging
 import zoneinfo
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from django.db.models import Case, CharField, Exists, F, OuterRef, Q, Value, When, Window
@@ -1744,12 +1744,51 @@ def _dwell_response(flow, samples, excluded):
     return response
 
 
+def _outside_planned(card, visit):
+    """``visit`` without the time ``card`` spent as a planned child (#2755), or None when none is left.
+
+    The planned-child rule for time (#2371, #2554): a planned child waits for its
+    parent on purpose, so that wait is neither dwell nor age, just as it is never
+    stalled (``stall_clock_start``). It stays in WIP, which counts cards, not time.
+    A child still planned has no dwell at all; a released one is measured from
+    ``planned_released_at``, the instant its stall clock starts, so a visit that
+    began earlier is clipped to it and one that ended earlier is dropped.
+    """
+    if card.planned_active:
+        return None
+    released = card.planned_released_at
+    if released is None or visit.start >= released:
+        return visit
+    if visit.end is not None and visit.end <= released:
+        return None
+    spans = visit.wait_spans
+    if spans is not None:
+        spans = [(max(begin, released), end) for begin, end in spans if end > released]
+    return replace(visit, start=released, wait_spans=spans)
+
+
 def _dwell_visits(flow):
-    """``(card, visit)`` for every visit to a column that is not done."""
+    """``(card, visit)`` for every visit to a column that is not done, outside planned time (#2755)."""
     for card in flow.cards:
         for visit in card.visits:
-            if visit.key not in flow.done_uids:
+            if visit.key in flow.done_uids:
+                continue
+            visit = _outside_planned(card, visit)
+            if visit is not None:
                 yield card, visit
+
+
+def aging_start(card):
+    """When ``card``'s age clock starts under the planned-child rule (#2755), or None.
+
+    ``age_start``, except that a planned child has no age and a released one is
+    aged from no earlier than its release (``_outside_planned``).
+    """
+    start = card.age_start
+    if start is None or card.planned_active:
+        return None
+    released = card.planned_released_at
+    return released if released is not None and released > start else start
 
 
 def completed_dwell(flow, flow_range):
@@ -2052,7 +2091,7 @@ def _blocked_seconds_in_progress(flow, in_progress):
     """
     if not in_progress:
         return {}
-    starts = {card.id: card.age_start for card in in_progress}
+    starts = {card.id: aging_start(card) for card in in_progress}
     oldest = min(starts.values())
     seconds: dict[int, float] = {}
     rows = (
@@ -2091,7 +2130,8 @@ def age(flow, flow_range):
         wip_counts[card.column_uid] = wip_counts.get(card.column_uid, 0) + 1
         if not card.complete_history:
             excluded += 1
-        elif card.age_start is not None:
+        elif aging_start(card) is not None:
+            # A planned child stays in ``wip_count`` but has no age (#2755).
             in_progress.append(card)
     blocked_seconds = _blocked_seconds_in_progress(flow, in_progress)
     blocked = blocked_card_ids(flow, in_progress)
@@ -2099,9 +2139,9 @@ def age(flow, flow_range):
         {
             "card_uid": card.uid,
             "column_uid": card.column_uid,
-            "value_days": _days_between(card.age_start, flow.now),
-            "start": _iso(card.age_start),
-            "dwell_by_column": _dwell_by_column(flow, card, since=card.age_start),
+            "value_days": _days_between(aging_start(card), flow.now),
+            "start": _iso(aging_start(card)),
+            "dwell_by_column": _dwell_by_column(flow, card, since=aging_start(card)),
             # Additive to the ADR's sample for the drawer's blocked time and
             # the chart's square mark.
             "is_blocked": card.id in blocked,
@@ -2175,9 +2215,9 @@ def needs_attention(flow, flow_range, *, stalled_days):
     blocked = blocked_card_ids(flow, candidates)
     entries = []
     for card in candidates:
-        age_days = (
-            _days_between(card.age_start, flow.now) if card.is_in_progress(flow.done_uids) else None
-        )
+        # A planned child has no age, so it is never past p85 (#2755); see ``aging_start``.
+        start = aging_start(card) if card.is_in_progress(flow.done_uids) else None
+        age_days = _days_between(start, flow.now) if start is not None else None
         # A card with no live movement row (imported or legacy data) has "not moved" since it was created;
         # without this fallback it could never be stalled (#2291). ``created_at`` is the import time unless
         # the importer set it, and Card has no separate import timestamp.
@@ -2663,15 +2703,20 @@ def _in_progress_windows(flow, flow_range):
     next completion (an open round ends at archive, or now), clipped to the
     range. Post-reopen time counts, so blocked share covers the same in-progress
     time that age and ``in_progress`` count (#2297; decisions.md "Blocked
-    share"). Cards with neither a measured cycle start nor a reopen have no window.
+    share"); planned time does not (#2755). Cards with neither a measured cycle start nor a reopen have no window.
     """
     end_of_range = min(flow.now, flow_range.end)
     windows = {}
     for card in flow.cards:
-        if not card.complete_history:
+        # A planned child has no in-progress time and a released one starts at
+        # its release, the ``aging_start`` rule (#2755), so blocked share agrees with age.
+        if not card.complete_history or card.planned_active:
             continue
+        released = card.planned_released_at
         clipped = []
         for begin, end in _in_progress_spans(card):
+            if released is not None and released > begin:
+                begin = released
             begin = max(begin, flow_range.start)
             end = min(end or card.archived_at or flow.now, end_of_range)
             if end > begin:
@@ -2732,6 +2777,50 @@ def _lane_blocked_and_elapsed(flow, flow_range):
     return blocked, elapsed
 
 
+def split_by_swimlane(flow, flow_range):
+    """``{swimlane id or None: (work days, wait days, card ids)}`` in sub-columns (#2751).
+
+    The #2360 work/wait split of the visits to gated stages that closed in the
+    range (the heatmap's In period visits, planned time left out, #2755), each
+    under the swimlane the card left the column from (#2334, ``lane_before``).
+    """
+    totals: dict = {}
+    for card, visit in _dwell_visits(flow):
+        if visit.is_open or not visit.measured or not flow_range.contains(visit.end):
+            continue
+        wait, work = _split(visit.value_days(flow.now), visit.wait_days())
+        if wait is None:
+            continue
+        entry = totals.setdefault(card.lane_before(visit.end), [0.0, 0.0, set()])
+        entry[0] += work
+        entry[1] += wait
+        entry[2].add(card.id)
+    return totals
+
+
+def split_fields(flow, entries):
+    """``split_work_days``, ``split_wait_days`` and ``split_finished`` over ``entries`` (#2751).
+
+    All null on a board with no gated stage, where there is nothing to split,
+    and also when no card loaded in the range (``gate_last`` is only computed
+    from loaded cards).
+    ``split_finished`` counts the cards behind the sums; under the sample-size
+    floor (``MIN_PERCENTILE_SAMPLE_SIZE``) the sums are withheld as null, so a
+    share is never drawn from one or two cards, the rule every percentile follows.
+    """
+    if not flow.gate_last:
+        return {"split_work_days": None, "split_wait_days": None, "split_finished": None}
+    work = sum(entry[0] for entry in entries)
+    wait = sum(entry[1] for entry in entries)
+    finished = len(set().union(*(entry[2] for entry in entries)))
+    enough = finished >= MIN_PERCENTILE_SAMPLE_SIZE
+    return {
+        "split_work_days": work if enough else None,
+        "split_wait_days": wait if enough else None,
+        "split_finished": finished,
+    }
+
+
 def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
     """Per-swimlane cycle time, trend, blocked share and status, for the Swimlanes tab (#2266).
 
@@ -2769,6 +2858,7 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             in_progress[card.swimlane_id] = in_progress.get(card.swimlane_id, 0) + 1
 
     lane_blocked, lane_elapsed = _lane_blocked_and_elapsed(flow, flow_range)
+    splits = split_by_swimlane(flow, flow_range)
 
     board_values = sorted(v for rows in by_lane.values() for _, v in rows)
     board_median = percentile(board_values, 50)
@@ -2795,6 +2885,8 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             "rolling_median": points,
             "status": swimlane_status(median, finished, board_median),
             "trend": swimlane_trend(points, finished),
+            # Additive (#2751): the lane's time in sub-columns, work vs wait.
+            **split_fields(flow, [splits[lane.id]] if lane.id in splits else []),
         })
     payload = {
         "definition": definition("cycle_time", flow),
@@ -2802,6 +2894,8 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             "finished": len(board_values),
             "median_days": board_median,
             "p85_days": percentile(board_values, 85),
+            # Additive (#2751): every swimlane's, a deleted one's included.
+            **split_fields(flow, list(splits.values())),
         },
         "status_threshold_pct": SWIMLANE_STATUS_THRESHOLD_PCT,
         "status_min_finished": SWIMLANE_STATUS_MIN_FINISHED,

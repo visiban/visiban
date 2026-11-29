@@ -16,10 +16,12 @@ interface Props {
   isolated?: number | null;
   /** The board zone the axis dates are read in (#2051): the ticks are instants. Defaults to UTC. */
   timeZone?: string;
+  /** What `value_days` measures, for each point's label (#2756). */
+  measure?: string;
 }
 
-/** One point per completed card, x its completion, y its cycle time. */
-export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect, isolated = null, timeZone = "UTC" }: Props) {
+/** One point per completed card, x its completion, y its cycle time (or lead time, #2756). */
+export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect, isolated = null, timeZone = "UTC", measure = "cycle time" }: Props) {
   const groups = data.grouping?.groups ?? [];
   const now = Date.now();
   const domain: [number, number] = [now - days * DAY_MS, now];
@@ -79,7 +81,7 @@ export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect
             x={x(new Date(sample.end).getTime())}
             y={y(sample.value_days)}
             color={(groups.length > 0 ? cardGroupColor(groups, sample.group_keys, isolated) : null) ?? undefined}
-            label={`${cards.get(sample.card_uid)?.title ?? sample.card_uid}, ${formatDays(sample.value_days)} cycle time`}
+            label={`${cards.get(sample.card_uid)?.title ?? sample.card_uid}, ${formatDays(sample.value_days)} ${measure}`}
             onSelect={() => onSelect(sample)}
           />
         ));

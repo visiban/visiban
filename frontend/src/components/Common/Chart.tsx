@@ -328,11 +328,44 @@ interface ChartPanelProps {
   onViewChange?: (view: ChartPanelView) => void;
   /** Registry topic (#2593): one "?" help link beside the heading. */
   help?: HelpTopicKey;
+  /** Extra header controls before Chart | Table, such as the Cycle time | Lead time switch (#2756). */
+  controls?: ReactNode;
+}
+
+/**
+ * A two-way pressed-button switch in a chart header: Chart | Table, and the
+ * Cycle time | Lead time measure (#2756), so both read and behave the same.
+ */
+export function ChartSwitch<T extends string>({ label, options, value, onChange, capitalize = false }: {
+  label: string; options: [T, string][]; value: T; onChange: (value: T) => void; capitalize?: boolean;
+}) {
+  return (
+    <div className="flex rounded overflow-hidden border border-line-strong shrink-0" role="group" aria-label={label}>
+      {options.map(([option, text], index) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onChange(option)}
+          aria-pressed={value === option}
+          className={`inline-flex items-center gap-1 px-3 py-1 text-xs ${capitalize ? "capitalize " : ""}transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
+            index < options.length - 1 ? "border-r border-line-strong" : ""
+          } ${
+            value === option
+              ? "bg-primary text-on-primary"
+              : "text-fg-tertiary hover:text-fg-secondary hover:bg-surface-hover"
+          }`}
+        >
+          <ActiveMark active={value === option} />
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** One chart with its heading, Chart | Table toggle and finding sentence. */
 export function ChartPanel({
-  title, summary, notes = [], definition, table, children, testId, view: controlledView, onViewChange, help,
+  title, summary, notes = [], definition, table, children, testId, view: controlledView, onViewChange, help, controls,
 }: ChartPanelProps) {
   const [localView, setLocalView] = useState<ChartPanelView>("chart");
   const view = controlledView ?? localView;
@@ -354,25 +387,16 @@ export function ChartPanel({
           <h2 id={headingId} className="text-sm font-semibold text-fg">{title}</h2>
           {help && <HelpLink topic={help} />}
         </div>
-        <div className="flex rounded overflow-hidden border border-line-strong shrink-0" role="group" aria-label={`${title} view`}>
-          {(["chart", "table"] as ChartPanelView[]).map((option, index) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setView(option)}
-              aria-pressed={view === option}
-              className={`inline-flex items-center gap-1 px-3 py-1 text-xs capitalize transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
-                index === 0 ? "border-r border-line-strong" : ""
-              } ${
-                view === option
-                  ? "bg-primary text-on-primary"
-                  : "text-fg-tertiary hover:text-fg-secondary hover:bg-surface-hover"
-              }`}
-            >
-              <ActiveMark active={view === option} />
-              {option}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {controls}
+          <ChartSwitch
+            label={`${title} view`}
+            // Lower-case text shown capitalized: the accessible names stay "chart" and "table".
+            options={[["chart", "chart"], ["table", "table"]] as [ChartPanelView, string][]}
+            capitalize
+            value={view}
+            onChange={setView}
+          />
         </div>
       </div>
       <p id={summaryId} className="text-sm text-fg-secondary">{summary}</p>
