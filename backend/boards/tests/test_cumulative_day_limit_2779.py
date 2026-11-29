@@ -69,7 +69,7 @@ class CumulativeDayLimitTests(EndpointFixture):
     def test_limit_without_date_is_ignored_as_before(self):
         # The diagram has no list to cap: a stray limit stays an unknown parameter, never a 400.
         plain = self.client.get(self.url("cumulative-flow")).json()
-        for value in ("0", "abc", "2"):
+        for value in ("0", "abc", "2", "\x00", ""):
             with self.subTest(limit=value):
                 resp = self.client.get(self.url("cumulative-flow"), {"limit": value})
                 self.assertEqual(resp.status_code, 200, resp.content)

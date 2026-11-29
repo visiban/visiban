@@ -566,16 +566,17 @@ class FlowOverviewQuerySerializer(ThroughputQuerySerializer):
 class CumulativeFlowQuerySerializer(FlowMetricsQuerySerializer):
     date = serializers.DateField(required=False)
     # ``limit`` (#2779) caps each band's card list on the ``date`` drill-down. It is
-    # read raw and parsed in ``validate`` only with ``date``: the diagram has no list
-    # to cap, so a stray ``limit`` there stays an unknown parameter it ignores, as
-    # before 1.3, never a 400 (the same rule as ``_ListLimitMixin``).
-    limit = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+    # not a declared field: it is read raw from the query and parsed in ``validate``
+    # only with ``date``. The diagram has no list to cap, so a stray ``limit`` there
+    # stays an unknown parameter it ignores, as before 1.3, whatever its value (even
+    # one a CharField would refuse, such as a NUL), never a 400 (the same rule as
+    # ``_ListLimitMixin``).
 
     validate_date = FlowMetricsQuerySerializer._in_bounds
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        raw = attrs.pop("limit", None)
+        raw = self.initial_data.get("limit")
         if raw is not None and attrs.get("date") is not None:
             try:
                 attrs["limit"] = _ListLimitField().to_internal_value(raw)
