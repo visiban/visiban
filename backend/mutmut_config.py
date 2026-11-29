@@ -74,6 +74,8 @@ _MOVEMENT_TESTS = (
     "test_movement_record_mutation_gaps.py",
     # #2517: the null= of the three gate-position columns (NULL rows survive exclude()).
     "test_movement_mutation_gaps_2517.py",
+    # #2771: the null= of CardMovement.entry_unmet.
+    "test_card_entry_requirements_mutation_gaps_2771.py",
 )
 # The list of the 2026-10-09 whole-module re-measure of services/cards.py (96.7%).
 _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
@@ -96,6 +98,18 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     "test_limit_enforcement_paths.py",
     "test_card_blocked_state.py",  # block / unblock (#1149)
     "test_card_error_bodies.py",
+    # #2771: the 1.3 entry-requirement and force-override suites (#1923, #2571,
+    # #2594, #2655, #2656, #2718), which exercise _evaluate_with_entry,
+    # _require_force, record_overrides and the placement constraints but were
+    # never listed, so mutmut did not run them.
+    "test_entry_requirements_1923.py",
+    "test_entry_requirements_lock_1923.py",
+    "test_entry_requirements_lt_lte_2718.py",
+    "test_entry_override_matrix_2571.py",
+    "test_entry_override_on_card_2656.py",
+    "test_entry_unmet_history_2655.py",
+    "test_assignee_override_1923.py",
+    "test_override_assigned_by_2594.py",
 )
 # The union of the head (#1502) and remainder (#1484) re-measures, plus the
 # custom-field CSV suite for the code #1449 added after them (#1546).
