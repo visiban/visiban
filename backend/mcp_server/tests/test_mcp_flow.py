@@ -29,7 +29,7 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from accounts.models import SCOPE_MCP_READ, SCOPE_READ, PersonalAccessToken, User
-from boards.models import Board, BoardMembership, Card, CardBlock, Column, Swimlane
+from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Swimlane
 from boards.services import flow_metrics
 from boards.tests.test_flow_metrics import FlowFixture
 from boards.tests.test_flow_range_narrowing_2425 import AgedBoardMixin, _full_range_load
@@ -435,6 +435,17 @@ class AgingCardsTests(McpFlowFixture):
             result = self.call("aging_cards", board_id=self.board.id)
         self.assertEqual((len(result["cards"]), result["total"], result["truncated"], result["limit"]), (2, 3, True, 2))
         self.assertEqual([c["id"] for c in result["cards"]], [self.stuck_backlog.id, self.slow.id])
+
+    def test_a_planned_child_is_never_aging(self):
+        """#2755: a planned child waits for its parent on purpose, so it is not aging; its twin is."""
+        self.seed_completed()
+        planned = self.path(self.backlog, 33)
+        twin = self.path(self.backlog, 33)
+        parent = self.card(self.review, created=1, title="Parent")
+        CardParentLink.objects.create(parent=parent, child=planned, needed_at_column=self.doing)
+        ids = [c["id"] for c in self.call("aging_cards", board_id=self.board.id)["cards"]]
+        self.assertIn(twin.id, ids)
+        self.assertNotIn(planned.id, ids)
 
     def test_empty_board(self):
         result = self.call("aging_cards", board_id=self.board.id)
