@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { dueRangeLabel } from "../../utils/dueRangeFilter";
+import { DueDateEditor } from "./DueDateEditor";
 import { createPortal } from "react-dom";
 import type { BoardFull, BoardUser, CustomFieldDefinition, SavedFilter } from "../../types";
 import { userDisplayName } from "../../types";
@@ -146,7 +148,7 @@ const GROUP_LABEL: Record<GroupId, string> = { card: "Card fields", lane: "Swiml
 const rowGroup = (rid: string): GroupId => (rid === "lanes" ? "lane" : rid.startsWith("cf:") ? "custom" : "card");
 /** The FilterState keys a row clears; an optional key is dropped, a required one reset, like Clear all. */
 const CLEAR_KEYS: Record<string, (keyof FilterState)[]> = {
-  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds"], priority: ["priorities"], dueDate: ["dueDate"], planned: ["plannedFilter"],
+  search: ["search"], assignee: ["assigneeIds"], label: ["labelIds"], priority: ["priorities"], dueDate: ["dueDate", "dueRange"], planned: ["plannedFilter"],
   blocked: ["blockedOnly"], parent: ["parentFilter"], parentLane: ["parentLaneFilter"], subColumn: ["subColumnIds"], trackState: ["trackStates"], lanes: ["laneFilter"],
 };
 /** "A, B +1": the first two values, then a count of the rest. */
@@ -442,7 +444,7 @@ export default function FilterPanel({
     value: filters.priorities.length ? PRIORITY_OPTIONS.filter((o) => filters.priorities.includes(o.value)).map((o) => o.label).join(", ") : null,
     parts: PRIORITY_OPTIONS.filter((o) => filters.priorities.includes(o.value)).map((o) => o.label),
   });
-  rows.push({ id: "dueDate", label: "Due date", value: DUE_DATE_OPTIONS.find((o) => o.value === filters.dueDate)?.label ?? null });
+  rows.push({ id: "dueDate", label: "Due date", value: DUE_DATE_OPTIONS.find((o) => o.value === filters.dueDate)?.label ?? dueRangeLabel(filters.dueRange) });
   // #2550 — the Planned row, right after Due date, when the board has planned cards (or while it is active).
   if (plannedFilterAvailable(board.cards, filters.plannedFilter)) {
     const value = plannedFilterLabel(filters.plannedFilter);
@@ -855,16 +857,7 @@ export default function FilterPanel({
       case "priority":
         return checklist("Priority", PRIORITY_OPTIONS.map((o) => ({ key: o.value, label: o.label, checked: filters.priorities.includes(o.value), onToggle: () => onChange({ ...filters, priorities: toggleIn(filters.priorities, o.value) }), dot: o.color, count: counts.priority.get(o.value) ?? 0 })));
       case "dueDate":
-        return (
-          <div role="radiogroup" aria-label="Due date">
-            {[{ value: null, label: "Any" }, ...DUE_DATE_OPTIONS].map((o) => (
-              <label key={o.value ?? "any"} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
-                <input type="radio" name={`${id}-due`} checked={filters.dueDate === o.value} onChange={() => onChange({ ...filters, dueDate: o.value })} className="accent-primary" />
-                {o.label}
-              </label>
-            ))}
-          </div>
-        );
+        return <DueDateEditor filters={filters} onChange={onChange} name={`${id}-due`} />;
       case "entry": {
         // Counts follow the blockedCount pattern: live cards on the whole board.
         const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };

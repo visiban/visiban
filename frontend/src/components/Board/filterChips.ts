@@ -1,5 +1,6 @@
 // Active-filter chip derivation shared by FilterBar's chip row and the Filter
 // panel's "Active" rows (#2315, #2692), so both dismiss exactly the same way.
+import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import type { BoardFull, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
@@ -115,6 +116,19 @@ export function buildFilterChips(
         onDismiss: () => onChange({ ...filters, dueDate: null }),
       });
     }
+  }
+
+  // #2742 — one chip for the Custom range; dismissing it drops the range.
+  const rangeLabel = dueRangeLabel(filters.dueRange);
+  if (rangeLabel !== null) {
+    chips.push({
+      key: "due:range",
+      label: `Due ${rangeLabel}`,
+      onDismiss: () => {
+        const { dueRange: _dropped, ...rest } = filters;
+        onChange(rest);
+      },
+    });
   }
 
   // #2209 — one chip for the Parent filter; dismissing it returns to Any.

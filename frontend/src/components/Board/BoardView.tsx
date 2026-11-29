@@ -1,4 +1,5 @@
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
+import { parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
@@ -1692,13 +1693,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const fParent = searchParams.get("f_parent");
     // #2370 — the Parent lane filter travels as f_parent_lane=<lane id>.
     const fParentLane = searchParams.get("f_parent_lane");
-    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null;
+    // #2742 — the Due date Custom range travels as f_due_from / f_due_to (YYYY-MM-DD, either optional).
+    const fDueFrom = searchParams.get("f_due_from");
+    const fDueTo = searchParams.get("f_due_to");
+    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
     if (!hasUrlFilters) return persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
     const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
+    const dueRange = parseDueRangeParams(fDueFrom, fDueTo);
+    const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
+      ? (fDue as typeof persistedFilters["dueDate"])
+      : null;
     return {
       ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
+      // A hand-edited link naming both: the preset wins, the same exclusivity the panel keeps.
+      ...(dueRange && duePreset === null ? { dueRange } : {}),
       ...(laneFilter ? { laneFilter } : {}),
       ...(parentFilter !== undefined ? { parentFilter } : {}),
       search: fSearch ?? "",
@@ -1707,9 +1717,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       priorities: fPriorities
         ? (fPriorities.split(",").filter((v) => ["low", "medium", "high", "urgent"].includes(v)) as typeof persistedFilters["priorities"])
         : [],
-      dueDate: (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
-        ? (fDue as typeof persistedFilters["dueDate"])
-        : null,
+      dueDate: duePreset,
       // #371 — custom field filters aren't URL-shareable in this phase; a
       // URL-driven filter link never carries one, so it always starts empty.
       // The visible-controls set still carries over from localStorage so an
@@ -1772,6 +1780,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_parent");
       if (next.parentLaneFilter !== undefined) prev.set("f_parent_lane", String(next.parentLaneFilter));
       else prev.delete("f_parent_lane");
+      if (next.dueRange?.from !== undefined) prev.set("f_due_from", next.dueRange.from);
+      else prev.delete("f_due_from");
+      if (next.dueRange?.to !== undefined) prev.set("f_due_to", next.dueRange.to);
+      else prev.delete("f_due_to");
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);

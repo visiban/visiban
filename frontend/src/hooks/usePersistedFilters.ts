@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { sanitizeDueRange } from "../utils/dueRangeFilter";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
 import type { CustomFieldFilterValue, FilterState } from "../components/Board/FilterBar";
 import { sanitizeSubColumnIds, sanitizeTrackStates } from "../utils/stageFilter";
@@ -73,7 +74,10 @@ function load(boardId: number, pinnedFieldIds: number[]): FilterState {
     // #2550 — absent in state persisted before the Planned filter existed.
     const plannedFilter = sanitizePlannedFilter(parsed.plannedFilter);
     const entryFilter = sanitizeEntryFilter(parsed.entryFilter);
+    // #2742 — absent in state persisted before the Custom range existed.
+    const dueRange = sanitizeDueRange(parsed.dueRange);
     return {
+      ...(dueRange ? { dueRange } : {}),
       ...(laneFilter ? { laneFilter } : {}),
       ...(subColumnIds ? { subColumnIds } : {}),
       ...(trackStates ? { trackStates } : {}),

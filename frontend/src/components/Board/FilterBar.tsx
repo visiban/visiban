@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
 import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
 import type { PlannedFilter } from "../../utils/plannedFilter";
@@ -118,6 +119,11 @@ export interface FilterState {
   plannedFilter?: PlannedFilter;
   /** #2656 — the Entry requirements facet; optional and absent from EMPTY_FILTER (absent = Any), like `plannedFilter`. */
   entryFilter?: EntryFilter;
+  /**
+   * #2742 — the Due date Custom range (inclusive YYYY-MM-DD bounds, either optional). Optional and absent
+   * from EMPTY_FILTER, like `plannedFilter`; the panel keeps it and a `dueDate` preset mutually exclusive.
+   */
+  dueRange?: DueRange;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion
@@ -148,6 +154,7 @@ export function countActiveFilters(f: FilterState): number {
     f.parentLaneFilter !== undefined,
     f.plannedFilter !== undefined,
     f.entryFilter !== undefined,
+    isDueRangeActive(f.dueRange),
     // #2205 — all lane rules count as one dimension; the per-rule count is on the Lanes trigger.
     isLaneFilterActive(f.laneFilter),
   ].filter(Boolean).length;
@@ -321,7 +328,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
     filters.assigneeIds.length > 0,
     filters.labelIds.length > 0,
     filters.priorities.length > 0,
-    filters.dueDate !== null,
+    filters.dueDate !== null || isDueRangeActive(filters.dueRange),
     !!filters.blockedOnly,
   ].filter(Boolean).length;
 
@@ -649,7 +656,11 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   label="Due date"
                   options={DUE_DATE_OPTIONS}
                   selected={filters.dueDate}
-                  onChange={(dueDate) => onChange({ ...filters, dueDate: dueDate as FilterState["dueDate"] })}
+                  onChange={(dueDate) => {
+                    // #2742 — a preset replaces a Custom range; the two never apply together.
+                    const { dueRange: _range, ...rest } = filters;
+                    onChange({ ...rest, dueDate: dueDate as FilterState["dueDate"] });
+                  }}
                   onOpenChange={(open) => handleFacetOpenChange("dueDate", open)}
                 />
               );

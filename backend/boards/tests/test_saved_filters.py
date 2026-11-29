@@ -351,6 +351,50 @@ class SavedFilterStateVersionTests(TestCase):
         )
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
 
+    def test_due_range_valid_entries_accepted_and_round_trip(self):
+        """#2742 — every Custom range the client may save, from the shared fixture."""
+        import json
+        from pathlib import Path
+
+        fixture = json.loads((Path(__file__).parent / "fixtures" / "filter_state_keys.json").read_text())
+        from boards.serializers import SavedFilterSerializer
+
+        self.assertEqual(set(fixture["dueRangeKeys"]), SavedFilterSerializer._DUE_RANGE_KEYS)
+        for i, rng in enumerate(fixture["dueRangeValidEntries"]):
+            with self.subTest(rng=rng):
+                state = {**SIMPLE_STATE, "dueDate": None, "dueRange": rng}
+                r = self.client.post(self.url, {"name": f"Range {i}", "state_json": state}, format="json")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                self.assertEqual(r.data["state_json"]["dueRange"], rng)
+
+    def test_due_range_malformed_rejected(self):
+        """#2742 — not an object, an unknown key, a non-string, or not a real date."""
+        cases = {
+            "list": ["2026-03-01"],
+            "string": "2026-03-01..2026-03-31",
+            "null": None,
+            "unknown key": {"from": "2026-03-01", "until": "2026-03-31"},
+            "number": {"from": 20260301},
+            "not a date": {"to": "2026-02-30"},
+            "datetime": {"from": "2026-03-01T00:00:00"},
+            "short form": {"from": "20260301"},
+            "iso week": {"from": "2026-W09-1"},
+            "empty string": {"from": ""},
+        }
+        for label, rng in cases.items():
+            with self.subTest(label):
+                state = {**SIMPLE_STATE, "dueRange": rng}
+                r = self.client.post(self.url, {"name": "Bad range", "state_json": state}, format="json")
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_filter_saved_before_due_range_still_loads(self):
+        """#2742 is additive: a pre-1.3 payload without dueRange saves and reads back unchanged."""
+        r = self.client.post(self.url, {"name": "Old", "state_json": SIMPLE_STATE}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("dueRange", r.data["state_json"])
+        listed = self.client.get(self.url).json()
+        self.assertEqual(listed[0]["state_json"], SIMPLE_STATE)
+
     def test_partial_state_json_accepted(self):
         """All v1 keys are optional — a payload with only some keys is valid."""
         r = self.client.post(

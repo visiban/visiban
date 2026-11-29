@@ -910,6 +910,25 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.queryByText('Overdue one')).not.toBeInTheDocument()
   })
 
+  it('#2742 — f_due_from / f_due_to in the URL apply the Custom range on load', () => {
+    const board = makeBoard({ cards: [
+      makeCard(1, { title: 'In range', due_date: '2026-06-15' }),
+      makeCard(2, { title: 'After range', due_date: '2026-07-15' }),
+      makeCard(3, { title: 'No date', due_date: null }),
+    ] })
+    renderBoard(board, 'f_due_from=2026-06-01&f_due_to=2026-06-30')
+    expect(screen.getByText('In range')).toBeInTheDocument()
+    expect(screen.queryByText('After range')).not.toBeInTheDocument()
+    expect(screen.queryByText('No date')).not.toBeInTheDocument()
+  })
+
+  it('#2742 — a link naming a preset and a range applies only the preset', () => {
+    const board = makeBoard({ cards: [makeCard(1, { title: 'Overdue one', due_date: '2026-06-10' }), makeCard(2, { title: 'Later', due_date: '2026-09-10' })] })
+    renderBoard(board, 'f_due=overdue&f_due_from=2026-09-01')
+    expect(screen.getByText('Overdue one')).toBeInTheDocument()
+    expect(screen.queryByText('Later')).not.toBeInTheDocument()
+  })
+
   it('swatches reuse the collapsed-lane square tokens', () => {
     renderBoard(chipBoard())
     expect(chip(/^Overdue/).querySelector('span[aria-hidden="true"]')).toHaveClass('bg-danger-emphasis')
