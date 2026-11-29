@@ -131,7 +131,11 @@ test('Open board paints from the preview read, revalidates in the background, an
   await page.keyboard.press('o')
   await expect(page).toHaveURL(/\/boards\/7\?/)
   // The background read is still held: whatever is on screen came from the preview.
-  await expect(page.getByText('Firewall review').first()).toBeVisible({ timeout: 10_000 })
+  // The parent's card sheet (and its preview well, which also shows 'Firewall review') is gone, and the
+  // skeleton never showed: what is painted is the child board itself, from the seed.
+  await expect(page.getByTestId('card-children-tab')).toHaveCount(0, { timeout: 10_000 })
+  await expect(page.getByTestId('board-skeleton')).toHaveCount(0)
+  await expect(page.locator('[data-board-scroll]').getByText('Firewall review').first()).toBeVisible({ timeout: 10_000 })
   await expect.poll(() => counts.full).toBe(2)
   counts.release?.()
   // A reload has no seed: it fetches the board itself and shows it once that read answers.
