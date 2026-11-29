@@ -2431,8 +2431,11 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertTrue(held, name)
             plain = list(CustomFieldDefinition.objects.filter(board=board, is_dimension=False))
             filled = set(CustomFieldValue.objects.filter(card__board=board).values_list("card__title", "field_definition__name"))
+            # The finished history cards behind the board (#2759) are not the
+            # board's face and carry no field values, like the other face checks here.
             missing = {
-                (card.title, field.name) for card in board.cards.all() for field in plain
+                (card.title, field.name)
+                for card in board.cards.exclude(title__contains=HISTORY_TITLE_MARK) for field in plain
             } - filled
             self.assertEqual(missing, held, name)
         impl = Board.objects.get(name="Customer Implementation")
