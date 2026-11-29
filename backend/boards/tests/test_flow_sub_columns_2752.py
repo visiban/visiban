@@ -208,6 +208,15 @@ class LegacyVisitTests(_GatedBoard, TestCase):
         self.assertIsNone(sample["wait_days"])
         self.assertIsNone(sample["work_days"])
 
+    def test_the_cycle_time_split_counts_a_legacy_visit_as_work(self):
+        # Unchanged cycle-time output: a visit with no wait spans adds no wait.
+        card = self._legacy("old", 9)
+        flow = fm.load_board_flow(self.board, now=self.now)
+        sample = next(s for s in fm.cycle_time(flow, self._range())["samples"] if s["card_uid"] == card.uid)
+        self.assertEqual(sample["wait_days"], 0.0)
+        self.assertEqual(sample["work_days"], sample["value_days"])
+        self.assertGreater(sample["value_days"], 0)
+
     def test_legacy_visits_do_not_move_the_first_sub_columns_median(self):
         for i in range(5):
             self._finished(f"F{i}", 2, 1, 1, self.t0 + DAY)

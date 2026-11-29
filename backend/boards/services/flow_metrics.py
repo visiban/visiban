@@ -1216,12 +1216,14 @@ def _attach_wait(cards, selected, gate_last, now):
 def _has_gate_evidence(visit, transitions, end, carried):
     """True when the visit's position in its stage is recorded, not guessed (#2752).
 
-    A visit that began before gate recording (no ``to_gates_passed``) with no
-    gate row inside it holds no record of which sub-column it was in: the
-    entry position falls back to 0, which would give the whole visit to the
-    first sub-column and make its median the stage's time on every upgraded
-    board. Such a visit is left out of the work/wait split and every
-    per-sub-column number ("earlier visits are left out"). A restore writes no
+    A visit that began before gate recording or before the stage had
+    sub-columns (no ``to_gates_passed``) with no gate row inside it holds no
+    record of which sub-column it was in: the entry position falls back to 0,
+    which would give the whole visit to the first sub-column and make its
+    median the stage's time on every upgraded board. Such a visit is left out
+    of the dwell work/wait split, the heatmap wait means and every
+    per-sub-column number ("earlier visits are left out"); the cycle-time
+    split counts it as work. A restore writes no
     ``to_gates_passed`` and resumes the last visit's position, so it carries
     that visit's evidence.
     """

@@ -134,9 +134,10 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     child=serializers.FloatField(allow_null=True),
                     help_text=(
                         "Gated stages only (#2360): the mean of the In period visits' time in the stage's "
-                        "last sub-column, which #1102 counts as wait time. The rest of "
-                        "throughput_avg_days_per_column is work time. A stage with no sub-columns is "
-                        "absent. Additive."
+                        "last sub-column, which #1102 counts as wait time. The mean is over visits with "
+                        "a gate record only (#2752), while throughput_avg_days_per_column counts every "
+                        "visit, so on a board with history from before the stage had sub-columns the "
+                        "two are not a subtraction pair. A stage with no sub-columns is absent. Additive."
                     ),
                 ),
                 "age_wait_avg_days_per_column": serializers.DictField(
@@ -1309,7 +1310,8 @@ _DWELL_COLUMN_FIELD = inline_serializer(
                 "for a stage with no sub-columns. `percentiles` are each sub-column's own median "
                 "(and p85, p95) of the time closed visits spent there, so they need not add up to the "
                 "stage's. Counts read every card, as WIP and cumulative flow do. Visits with no gate record "
-                "(begun before gates were recorded, with no gate move inside the visit) are left out of every "
+                "(begun before gates were recorded or before the stage had sub-columns, with no gate move "
+                "inside the visit) are left out of every "
                 "number but `current_count`. Additive."
             ),
             fields={
@@ -1899,8 +1901,9 @@ class BoardAnalyticsMixin:
                     "throughput_is_warning": {},  # populated below (#2306)
                     "age_heat_level": {},  # populated below (#2331)
                     "throughput_heat_level": {},  # populated below (#2331)
-                    # Additive (#2360): the wait part of the two dwell means above,
-                    # keyed only by gated stages so a plain stage reads unchanged.
+                    # Additive (#2360): wait means beside the two dwell means above,
+                    # over visits with a gate record only (#2752), keyed only by
+                    # gated stages so a plain stage reads unchanged.
                     "throughput_wait_avg_days_per_column": _rounded({
                         col.name: _mean(completed_wait.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
                     }),
