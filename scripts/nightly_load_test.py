@@ -1535,6 +1535,9 @@ def _self_test():
         ("422 analytics_too_large, board at the cap", _ov_exc(422, TOO_LARGE_CODE), _under_fx, False, STATUS_REFUSED, False),
         ("422 analytics_too_large, movement count unread", _ov_exc(422, TOO_LARGE_CODE), dict(stress), False, STATUS_REFUSED, False),
         ("503 analytics_busy, board over the cap", _ov_exc(503, ANALYTICS_BUSY_CODE), _over_fx, False, STATUS_ERROR, None),
+        # STATUS_REFUSED like the 422, but the request bound is not the movement cap (#2644).
+        ("503 analytics_timeout, board over the cap", _ov_exc(503, ANALYTICS_TIMEOUT_CODE), _over_fx, False,
+         STATUS_REFUSED, None),
         ("422 with another code, board over the cap", _ov_exc(422, "other"), _over_fx, False, STATUS_ERROR, None),
         ("500, board over the cap", _ov_exc(500, None), _over_fx, False, STATUS_ERROR, None),
         ("timeout, board over the cap", requests.exceptions.ReadTimeout("x"), _over_fx, False, STATUS_TIMEOUT, None),
@@ -1548,6 +1551,8 @@ def _self_test():
         if want_pass and ("ANALYTICS_MAX_MOVEMENTS" not in _recs["overview_peak_rss_mb"]["detail"]
                           or not all(r["passed"] for r in _recs.values())):
             failures.append(f"overview refusal ({label}): the detail does not name the cap, or the run did not pass: {_recs}")
+        if want_flag is None and any("refused by design" in _recs[c].get("detail", "") for c in EXIT_OVERVIEW_CHECKS):
+            failures.append(f"overview refusal ({label}): the detail claims the cap refused it: {_recs}")
         if not want_pass and all(r["passed"] for r in _recs.values()):
             failures.append(f"overview refusal ({label}): the run still said every bar was met")
     # A refused overview open does not excuse another check: the expected refusal is the overview's alone.
@@ -2509,6 +2514,16 @@ def _timeout_part(timeout, index):
     return timeout[index] if isinstance(timeout, tuple) else timeout
 
 
+def _is_cap_refusal(status, detail):
+    """Whether a ``_failure`` result is the movement cap's 422 ``analytics_too_large``.
+
+    ``STATUS_REFUSED`` alone does not say so: it also covers the request bound's 503
+    ``analytics_timeout`` (#2644), which is never the overview's expected refusal (#2622).
+    Reads the prefix ``_failure`` writes; anything else, an empty detail included, is not it.
+    """
+    return status == STATUS_REFUSED and str(detail).startswith(f"422 {TOO_LARGE_CODE} ")
+
+
 def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
     """``(status, detail)`` for a measurement that raised *exc* (#2595): a refusal, a timeout or an error.
 
@@ -2684,10 +2699,10 @@ def _evaluate_exit_run(m):
         if r["check"] in failures:
             r["status"], r["detail"] = failures[r["check"]]
             r["passed"] = False
-            if r["check"] in EXIT_OVERVIEW_CHECKS and r["status"] == STATUS_REFUSED:
+            if r["check"] in EXIT_OVERVIEW_CHECKS and _is_cap_refusal(r["status"], r["detail"]):
                 # #2622: a 422 analytics_too_large on an over-cap fixture is the designed outcome, not a
-                # defect. Only a 422 with that code reaches STATUS_REFUSED (_failure); a 503, another
-                # code, a timeout or an error stays a failure, as does a refusal on an under-cap board.
+                # defect. A 503 (analytics_timeout is also STATUS_REFUSED), another code, a timeout or an
+                # error stays a failure, as does a refusal on an under-cap board.
                 expected, why = _overview_refusal_expected(m.get("fixture"))
                 r["expected_refusal"] = expected
                 r["passed"] = expected
