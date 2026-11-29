@@ -257,7 +257,7 @@ The Helm defaults fit a small team, not a large board with long history. Opening
 - **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.
 - **Known limits on a board that old:** see [Known limits on old boards](../features/analytics.md#known-limits-on-old-boards).
 
-**By the numbers:** The figures below were measured on 2026-11-20, before #2426 and #2427 shipped. They are per Analytics overview open as it was then (`analytics/?days=90`, `analytics/?days=365`, the `metrics/*` endpoints and `summary`). The overview now sends two requests, `metrics/overview/?days=90` and `analytics/?days=90`, so treat them as upper-bound, pre-fix figures:
+**By the numbers:** The figures below were measured on 2026-11-20, before #2426 and #2427 shipped. They are per Analytics overview open as it was then (`analytics/?days=90`, `analytics/?days=365`, the `metrics/*` endpoints and `summary`). Opening the overview now sends only `metrics/overview/?days=90` (`analytics/?days=90` is sent when the Table view opens or Export CSV is clicked), so treat them as upper-bound, pre-fix figures:
 
 | Largest board | Cards / movements | Largest single request (peak Python allocation) | Overview, 8 requests serial (measured 2026-11-20, before #2426 and #2427) |
 |---|---|---|---|
@@ -521,14 +521,16 @@ each. A request waiting for a slot uses a database connection, so with
 connection pooling on keep `ANALYTICS_MAX_CONCURRENT` + 4 (the waiting
 requests) well under `DATABASE_POOL_MAX_SIZE`.
 
-One open of the Analytics page sends its two requests one after the other
-(the overview first, then the heatmap), so the second waits for the first to
-finish and the page's two requests never compete for the same slot. A request
-that waits more than 8 seconds for a slot is refused and retried once by the web
-app after `Retry-After`. A "busy" message therefore means another request,
-yours in another tab or another user's, held the slot beyond that wait. On boards
-whose Analytics takes longer than that, or when several people or tabs open
-Analytics at once, expect a "busy" message, and raise `ANALYTICS_MAX_CONCURRENT`
+Opening the Analytics page sends one request, `metrics/overview/`. The heatmap's
+`analytics/` request is sent only when the How work flows Table view opens (after
+the overview has answered) or Export CSV is clicked. An export can overlap another
+of the page's requests, such as the Table view's, and then the later one waits for
+a slot. A request that waits more than 8 seconds for a slot is refused and retried
+once by the web app after `Retry-After`. A "busy" message therefore means something
+else held the slot beyond that wait: an export, a request of yours in another tab,
+or another user's. On boards whose Analytics takes longer than that, or when several
+people or tabs open Analytics at once, expect a "busy" message, and raise
+`ANALYTICS_MAX_CONCURRENT`
 together with the pod's CPU and memory.
 
 ---

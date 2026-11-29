@@ -34,13 +34,14 @@ const heatmap: AnalyticsData = {
 
 type Lane = { id: number; name: string }
 
-function Harness({ swimlanes, query = '' }: { swimlanes: Lane[]; query?: string }) {
+function Harness({ swimlanes, query = '', timeZone }: { swimlanes: Lane[]; query?: string; timeZone?: string }) {
   const [searchParams, setSearchParams] = useState(() => new URLSearchParams(query))
   return (
     <AnalyticsView
       boardId={9}
       currentUserRole="admin"
       swimlanes={swimlanes}
+      timeZone={timeZone}
       urlSource={{ searchParams, setSearchParams: setSearchParams as never }}
     />
   )
@@ -114,6 +115,38 @@ describe('the heatmap loads on demand (#2778)', () => {
     await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(2))
     await loaded()
     expect(analyticsMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('a board zone change fetches the open Table view again (#2051)', async () => {
+    const lanes = [{ id: 3, name: 'Customer A' }]
+    const { rerender } = render(<Harness swimlanes={lanes} timeZone="UTC" />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    await screen.findByTestId('dwell-scroller')
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    rerender(<Harness swimlanes={lanes} timeZone="Asia/Tokyo" />)
+    await waitFor(() => expect(analyticsMock).toHaveBeenCalledTimes(2))
+    await loaded()
+    expect(analyticsMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('Export after a board zone change does not reuse the rows of the old zone (#2051)', async () => {
+    const lanes = [{ id: 3, name: 'Customer A' }]
+    const { rerender } = render(<Harness swimlanes={lanes} timeZone="UTC" />)
+    await screen.findByTestId('flow-throughput')
+    await loaded()
+    openTable()
+    await screen.findByTestId('dwell-scroller')
+    // Leave the Table view, so the rows loaded for the old zone are all there is.
+    fireEvent.click(within(screen.getByRole('group', { name: 'How work flows view' })).getByRole('button', { name: 'chart' }))
+    rerender(<Harness swimlanes={lanes} timeZone="Asia/Tokyo" />)
+    await waitFor(() => expect(overviewMock).toHaveBeenCalledTimes(2))
+    await loaded()
+    expect(analyticsMock).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+    await waitFor(() => expect(blobs).toHaveLength(1))
+    expect(analyticsMock).toHaveBeenCalledTimes(2)
   })
 
   it('Export, with the Table view never opened, fetches every row once and is busy meanwhile', async () => {

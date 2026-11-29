@@ -6855,8 +6855,9 @@ nightly-load-test:
     # fails the run with analytics_busy. Two is the fan-out width
     # (_OVERVIEW_PATHS in scripts/nightly_load_test.py). This is NOT the
     # shipped configuration: the job runs at ANALYTICS_MAX_CONCURRENT=2 (the
-    # default is 1) and the web app sends these two reads one after the other
-    # (#2428), so it measures neither. What it measures is each endpoint's
+    # default is 1), and opening the Overview sends only metrics/overview/;
+    # analytics/ is sent when the Table view opens or Export is clicked
+    # (#2778), so it measures neither. What it measures is each endpoint's
     # latency, and the cost of two overlapping reads, with no admission queue.
     ANALYTICS_MAX_CONCURRENT: "2"
     # Exit run (#2588), manual pipelines only; the scheduled nightly leaves all of these at their

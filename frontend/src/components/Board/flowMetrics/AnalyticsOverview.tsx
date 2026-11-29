@@ -131,7 +131,7 @@ export default function AnalyticsOverview({
   const { results, fetchedFilters, loading } = overview;
   // The heatmap loads only while the "How work flows" Table view is open (#2778), after the Overview's own request.
   const tableOpen = views.flow === "table";
-  const heatmap = useAnalyticsHeatmapData(boardId, filters, { wanted: tableOpen, paused: loading, attempt });
+  const heatmap = useAnalyticsHeatmapData(boardId, filters, { wanted: tableOpen, paused: loading, attempt, timeZone });
   // The heatmap's failure joins the page's failure line (and its Retry) only while its view is open.
   const heatmapError = tableOpen ? heatmap.result?.error : undefined;
   const failed = overview.failed || heatmapError !== undefined;
@@ -184,11 +184,11 @@ export default function AnalyticsOverview({
   const groupSignature = legendGroups?.map((g) => g.key ?? "other").join("|") ?? "";
   useEffect(() => { setIsolated(null); }, [groupSignature]);
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
-  // The rows on screen can be exported as they are when they were fetched for the filters on screen.
+  // The rows on screen can be exported as they are when they were fetched for the filters on screen, in the board's zone.
   const heatmapFilters = heatmap.fetchedFilters;
   const exportable = analytics?.swimlanes?.length && heatmapFilters !== null
     && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
-    && heatmapFilters.labelId === shownFilters.labelId ? analytics : null;
+    && heatmapFilters.labelId === shownFilters.labelId && heatmap.fetchedTimeZone === timeZone ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
   // A failure belongs to the filters it was raised for: new filters make it stale (#2548).
   const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}`;

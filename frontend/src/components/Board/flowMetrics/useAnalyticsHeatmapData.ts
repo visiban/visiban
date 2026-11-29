@@ -16,13 +16,16 @@ interface Options {
   paused: boolean;
   /** The page's Retry count: a new attempt fetches again. */
   attempt: number;
+  /** #2051 — the board's zone. The server cuts the period in it, so a change fetches again. */
+  timeZone?: string | null;
 }
 
 /**
  * The dwell heatmap's `analytics` request, on demand (#2778). Only the Table view reads it, so
  * it is not fetched on every Analytics load and breakdown change: it is fetched when the Table
- * view opens, once per period, swimlane, label and attempt, and kept for when the view opens
- * again. A breakdown or zone change does not touch it, because the request takes neither.
+ * view opens, once per period, swimlane, label, board zone and attempt, and kept for when the view
+ * opens again. A breakdown change does not touch it, because the request takes none. The zone is
+ * not a request parameter either, but the server cuts the period in the board's zone (#2051).
  *
  * A superseded request is aborted (#2776): a new key, the view closing or leaving the page.
  * `paused` only holds back the start of a request; one already running for the same key is left
@@ -31,10 +34,10 @@ interface Options {
  * The previous answer stays on screen while a new one loads. `result` is undefined before the
  * first answer, and while a failure from an earlier key or attempt waits to be fetched again.
  */
-export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, { wanted, paused, attempt }: Options) {
+export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, { wanted, paused, attempt, timeZone }: Options) {
   const { days, swimlaneId, labelId } = filters;
-  const key = `${boardId}|${days}|${swimlaneId}|${labelId}|${attempt}`;
-  const [settled, setSettled] = useState<{ key: string; result: Result<AnalyticsData | null>; filters: FlowFilters } | null>(null);
+  const key = `${boardId}|${days}|${swimlaneId}|${labelId}|${timeZone}|${attempt}`;
+  const [settled, setSettled] = useState<{ key: string; result: Result<AnalyticsData | null>; filters: FlowFilters; timeZone: Options["timeZone"] } | null>(null);
   const [loading, setLoading] = useState(false);
   // A failed answer is fetched again when the view reopens; a good one is kept.
   const have = settled?.key === key && settled.result.error === undefined;
@@ -64,10 +67,10 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
     ).then((result) => {
       if (controller.signal.aborted) return;
       running.current = null;
-      setSettled({ key, result, filters: { days, swimlaneId, labelId } });
+      setSettled({ key, result, filters: { days, swimlaneId, labelId }, timeZone });
       setLoading(false);
     });
-  }, [boardId, days, swimlaneId, labelId, key, wanted, paused, have]);
+  }, [boardId, days, swimlaneId, labelId, timeZone, key, wanted, paused, have]);
 
   // Separate from the effect above, whose re-runs (a `paused` change) must not abort.
   useEffect(() => () => {
@@ -78,5 +81,5 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
   // A failure is shown only for the key it answered, and not while that key is being fetched again.
   const staleFailure = settled?.result.error !== undefined && (settled.key !== key || (wanted && (loading || paused)));
 
-  return { result: staleFailure ? undefined : settled?.result, fetchedFilters: settled?.filters ?? null, loading };
+  return { result: staleFailure ? undefined : settled?.result, fetchedFilters: settled?.filters ?? null, fetchedTimeZone: settled?.timeZone, loading };
 }
