@@ -64,7 +64,7 @@ function SplitBar({ row }: { row: FlowSwimlaneRow }) {
       {view.kind === "shown" && (
         <div className="flex h-1.5 gap-px rounded overflow-hidden bg-surface-hover" aria-hidden="true">
           <div data-testid="split-work" style={{ width: `${view.work}%`, background: CHART_HUE }} />
-          <div data-testid="split-wait" style={{ width: `${view.wait}%`, background: chartTint(0.35) }} />
+          <div data-testid="split-wait" style={{ width: `${view.wait}%`, background: chartTint(0.45) }} />
         </div>
       )}
       <span className="text-xs text-fg-secondary">{view.text}</span>
@@ -275,6 +275,7 @@ export default function AnalyticsSwimlanes({
                 Board median{data.board.median_days !== null ? `, ${dayText(data.board.median_days)} days` : ""}
               </span>
               <span>Solid bar: median. Thin line: reaches the 85% mark.</span>
+              <span>Thin split bar: share of time in sub-columns spent working or waiting, out of 100%.</span>
               <span>Trend compares rolling medians inside the selected period.</span>
               <span>Swimlanes with fewer than {MEDIAN_APPEARS_AT} finished cards show no median.</span>
             </p>}
