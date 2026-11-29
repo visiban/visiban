@@ -2148,7 +2148,9 @@ def _block_intervals(flow, flow_range):
     over ``CardBlock`` (indexed by board). A block counts for the part of it that
     falls inside the range; an open block runs to now, or to ``archived_at`` while
     its card is archived (a restore clears ``archived_at``, so the block then runs
-    to now again). An open block whose card was hard-deleted has no end anyone can
+    to now again). A block also stops at the card's first entry into a done column
+    after it started (#2775, see ``_counted_block_end``); the ``CardBlock`` row
+    itself stays open. An open block whose card was hard-deleted has no end anyone can
     observe, so it is left out rather than accruing time forever.
 
     Every end is clipped to the end of the range, and never later than now: an
@@ -2173,6 +2175,58 @@ def _range_block_spans(flow, flow_range):
     return flow.block_spans[key]
 
 
+def _done_entries(flow, card_ids, counter):
+    """``{card_id: [moved_at, ...]}``, oldest first: each move into a done column from one that is not (#2775).
+
+    The same rule as ``completion_at`` and ``recompletions`` in ``_analyze_card``,
+    read from the movements because the blocked metrics must give the same figure
+    whatever ``flow.cards`` holds. One query for every blocked card. A done to
+    done move is not an entry: the card was already finished.
+    """
+    done = [c for c in flow.columns if c.is_done]
+    if not done:
+        return {}
+    rows = (
+        CardMovement.objects.filter(
+            Q(to_column_uid__in=[c.uid for c in done]) | Q(to_column_uid="", to_column_id__in=[c.id for c in done]),
+            card_id__in=card_ids,
+            movement_type=_MOVE,
+        )
+        .order_by("moved_at", "id")
+        .values_list("card_id", "moved_at", "from_column_uid", "from_column__uid", "from_column_name")
+    )
+    entries: dict[int, list] = {}
+    for card_id, moved_at, from_uid, from_fk, from_name in rows.iterator(chunk_size=2000):
+        counter.count_rows(1, held=True)
+        source = _column_key(from_uid, from_fk, from_name)
+        if source is not None and source not in flow.done_uids:
+            entries.setdefault(card_id, []).append(moved_at)
+    return entries
+
+
+def _counted_block_end(end, blocked_at, done_entries, *, set_or_left_in_done):
+    """Where a block stops counting: ``end``, or earlier once the card is finished (#2775).
+
+    WHY: moving a card to done does not unblock it, so without this a block left
+    on a finished card gains a day of blocked time every day while nothing reports
+    the card as blocked now. Finished work is not waiting, so the block counts only
+    to the card's first entry into a done column after it started. A later reopen
+    does not restart it: the reading is "blocked until it was finished".
+
+    ``set_or_left_in_done`` decides a block with no such entry: the card is in a
+    done column now, and either the block was set in one (``CardBlock.column``)
+    or it is still open. Such a block counts nothing: the card was already
+    finished, or (an open block on a history with the entry missing) nothing says
+    when it was, and nothing would ever end it. A closed block set outside done
+    keeps its own bounds, so missing history does not erase it. This is
+    read-side only: the ``CardBlock`` row stays open until someone unblocks.
+    """
+    index = bisect.bisect_right(done_entries, blocked_at)
+    if index < len(done_entries):
+        return min(end, done_entries[index])
+    return blocked_at if set_or_left_in_done else end
+
+
 def _block_spans(flow, flow_range):
     """``(card_id, column_id, reason, begin, end)`` of each block clipped to the range; see ``_block_intervals``."""
     range_end = min(flow.now, flow_range.end)
@@ -2186,11 +2240,26 @@ def _block_spans(flow, flow_range):
         rows = rows.filter(card__in=_base_cards(flow.board, flow.swimlane_id, flow.label_id).order_by().values("id"))
     # Counted as held rows against the request's size limit, like every card-history read (#2428).
     counter = analytics_admission.row_counter()
+    blocks = []
     for row in rows.order_by("-blocked_at", "-id").values(
-        "card_id", "column_id", "reason", "blocked_at", "unblocked_at", "card__archived_at",
+        "card_id", "column_id", "reason", "blocked_at", "unblocked_at", "card__archived_at", "card__column_id",
     ).iterator(chunk_size=2000):
         counter.count_rows(1, held=True)
-        end = min(row["unblocked_at"] or row["card__archived_at"] or flow.now, range_end)
+        blocks.append(row)
+    # No block on a live card, no movements to read (a deleted card's block has none to join).
+    done_entries = {}
+    if any(row["card_id"] is not None for row in blocks):
+        done_entries = _done_entries(flow, rows.order_by().values("card_id"), counter)
+    done_column_ids = {c.id for c in flow.columns if c.is_done}
+    for row in blocks:
+        end = _counted_block_end(
+            row["unblocked_at"] or row["card__archived_at"] or flow.now,
+            row["blocked_at"],
+            done_entries.get(row["card_id"], []),
+            set_or_left_in_done=row["card__column_id"] in done_column_ids
+            and (row["unblocked_at"] is None or row["column_id"] in done_column_ids),
+        )
+        end = min(end, range_end)
         begin = max(row["blocked_at"], start)
         if end <= begin:
             continue
@@ -2325,6 +2394,10 @@ def _blocked_seconds_in_progress(flow, in_progress):
     if not in_progress:
         return {}
     starts = {card.id: aging_start(card) for card in in_progress}
+    # The loaded history already holds each card's done entries, so no query (#2775).
+    done_entries = {
+        card.id: [t for t in (card.completion_at, *card.recompletions) if t is not None] for card in in_progress
+    }
     oldest = min(starts.values())
     seconds: dict[int, float] = {}
     rows = (
@@ -2337,7 +2410,11 @@ def _blocked_seconds_in_progress(flow, in_progress):
     for card_id, blocked_at, unblocked_at in rows.iterator(chunk_size=2000):
         counter.count_rows(1, held=True)
         begin = max(blocked_at, starts[card_id])
-        end = min(unblocked_at or flow.now, flow.now)
+        # A card in progress is not in a done column now.
+        end = _counted_block_end(
+            unblocked_at or flow.now, blocked_at, done_entries[card_id], set_or_left_in_done=False,
+        )
+        end = min(end, flow.now)
         if end > begin:
             seconds[card_id] = seconds.get(card_id, 0.0) + (end - begin).total_seconds()
     return seconds

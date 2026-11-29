@@ -286,6 +286,8 @@ Every value with an end has a start before it in movement order: a cycle start c
 
 **Decision:** lead time, cycle time, dwell time and age are elapsed time, and blocked time is inside them. Blocked time is reported as its own metric from the `CardBlock` rows of #1149: total, per column and per reason. It is never subtracted. Block events are never written to `CardMovement`, so they cannot open or close a visit (the #1149 architect review, 2026-11-01). A customer waits whether the card is blocked or not, and subtracting blocked time would make flow look better than it is. A flow-efficiency ratio (unblocked ÷ elapsed) can be added later from the same rows without changing any definition here.
 
+**Amended (2026-11-29, #2775):** a block counts only to the earliest of its unblock, the card's archive, the card's first move into a done column after the block started, and now. Finished work is not waiting, and a block nobody cleared would otherwise grow for ever on a card nothing reports as blocked. A reopen does not restart that block. A block with no such move, on a card now in a done column, counts nothing if it was set in a done column or is still open. The `CardBlock` row is not changed.
+
 ### Percentiles and sample size
 
 **Decision:** every flow output uses the same three percentiles: **p50, p85 and p95**. #1151's `aging_cards` also accepts any whole-number percentile from 1 to 99. #1100's forecast ranges are the same 50/85/95. #458 asked for P50 and P90. It uses p50 and p85 instead, so the dashboard, the forecast and agents share one vocabulary. *Rejected:* adding p90 for #458, which puts a fourth line next to p85 that people would compare without a reason.

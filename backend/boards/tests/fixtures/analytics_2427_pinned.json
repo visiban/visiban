@@ -167,43 +167,37 @@
   "blocked": {
    "blocks_per_column": {
     "Doing": 2,
-    "Done": 2,
+    "Done": 0,
     "To Do": 0
    },
    "days_per_column": {
     "Doing": 15.0,
-    "Done": 20.0,
+    "Done": 0.0,
     "To Do": 0.0
    },
    "seconds_per_column": {
     "Doing": 1296000,
-    "Done": 1728000,
+    "Done": 0,
     "To Do": 0
    },
    "top_reasons": [
-    {
-     "count": 2,
-     "reason": "Waiting on customer",
-     "total_days": 15.0,
-     "total_seconds": 1296000
-    },
-    {
-     "count": 1,
-     "reason": "Legal review",
-     "total_days": 10.0,
-     "total_seconds": 864000
-    },
     {
      "count": 1,
      "reason": "Vendor outage",
      "total_days": 10.0,
      "total_seconds": 864000
+    },
+    {
+     "count": 1,
+     "reason": "Waiting on customer",
+     "total_days": 5.0,
+     "total_seconds": 432000
     }
    ],
    "total": {
-    "blocks": 4,
-    "days": 35.0,
-    "seconds": 3024000
+    "blocks": 2,
+    "days": 15.0,
+    "seconds": 1296000
    }
   },
   "board_medians": {
@@ -450,37 +444,37 @@
   "blocked": {
    "blocks_per_column": {
     "Doing": 2,
-    "Done": 1,
+    "Done": 0,
     "To Do": 0
    },
    "days_per_column": {
     "Doing": 15.0,
-    "Done": 10.0,
+    "Done": 0.0,
     "To Do": 0.0
    },
    "seconds_per_column": {
     "Doing": 1296000,
-    "Done": 864000,
+    "Done": 0,
     "To Do": 0
    },
    "top_reasons": [
-    {
-     "count": 2,
-     "reason": "Waiting on customer",
-     "total_days": 15.0,
-     "total_seconds": 1296000
-    },
     {
      "count": 1,
      "reason": "Vendor outage",
      "total_days": 10.0,
      "total_seconds": 864000
+    },
+    {
+     "count": 1,
+     "reason": "Waiting on customer",
+     "total_days": 5.0,
+     "total_seconds": 432000
     }
    ],
    "total": {
-    "blocks": 3,
-    "days": 25.0,
-    "seconds": 2160000
+    "blocks": 2,
+    "days": 15.0,
+    "seconds": 1296000
    }
   },
   "board_medians": {
@@ -620,31 +614,31 @@
   "blocked": {
    "blocks_per_column": {
     "Doing": 1,
-    "Done": 1,
+    "Done": 0,
     "To Do": 0
    },
    "days_per_column": {
     "Doing": 5.0,
-    "Done": 10.0,
+    "Done": 0.0,
     "To Do": 0.0
    },
    "seconds_per_column": {
     "Doing": 432000,
-    "Done": 864000,
+    "Done": 0,
     "To Do": 0
    },
    "top_reasons": [
     {
-     "count": 2,
+     "count": 1,
      "reason": "Waiting on customer",
-     "total_days": 15.0,
-     "total_seconds": 1296000
+     "total_days": 5.0,
+     "total_seconds": 432000
     }
    ],
    "total": {
-    "blocks": 2,
-    "days": 15.0,
-    "seconds": 1296000
+    "blocks": 1,
+    "days": 5.0,
+    "seconds": 432000
    }
   },
   "board_medians": {

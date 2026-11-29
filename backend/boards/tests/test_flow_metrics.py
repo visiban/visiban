@@ -4,6 +4,7 @@ The edge-case and missing-history tests follow the tables in
 ``docs/architecture/decisions.md`` § Flow metric definitions row by row, so a
 change to the record has one obvious place to land.
 """
+import dataclasses
 import datetime
 import random
 from unittest import mock
@@ -1179,6 +1180,81 @@ class BlockedMetricTests(FlowFixture):
         return fm.BoardFlow(
             board=self.board, now=self.now, columns=[], cards=[], done_uids=set(), current_uids=set(),
         )
+
+
+class BlockedTimeStopsAtDoneTests(FlowFixture):
+    """A block left on a finished card stops counting at the entry into done (#2775)."""
+
+    def block(self, card, start, end=None, column=None):
+        return CardBlock.objects.create(
+            card=card, board=self.board, column=column or self.doing, reason="Vendor",
+            blocked_at=self.ago(start), unblocked_at=self.ago(end) if end is not None else None,
+        )
+
+    def days(self):
+        """Blocked days over 30, which every consumer of the block spans must agree on."""
+        flow = self.flow()
+        legacy = fm.blocked_time(flow, self.last(30))["total"]["seconds"] / fm.SECONDS_PER_DAY
+        live = fm.load_live_wip(self.board, now=self.now)
+        self.assertEqual(fm.blocked_summary(live, self.last(30))["total"]["days"], legacy)
+        return legacy
+
+    def test_an_open_block_stops_when_the_card_enters_done(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6)
+        row = self.block(card, 10)
+        self.assertEqual(self.days(), 4)
+        row.refresh_from_db()
+        self.assertIsNone(row.unblocked_at)
+
+    def test_a_block_unblocked_before_done_is_unchanged(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 2)
+        self.block(card, 10, 7)
+        self.assertEqual(self.days(), 3)
+
+    def test_a_block_unblocked_after_done_stops_at_done(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6)
+        self.block(card, 10, 1)
+        self.assertEqual(self.days(), 4)
+
+    def test_a_card_archived_before_done_is_unchanged(self):
+        card = self.path(self.backlog, 20, self.doing, 15)
+        Card.objects.filter(pk=card.pk).update(archived_at=self.ago(4))
+        self.block(card, 10)
+        self.assertEqual(self.days(), 6)
+
+    def test_a_reopened_card_uses_its_first_done_entry_after_the_block(self):
+        # Done before the block (22 days ago) is ignored; the entry 6 days ago ends it.
+        card = self.path(
+            self.backlog, 30, self.doing, 25, self.done, 22, self.doing, 20,
+            self.done, 6, self.doing, 4, self.done, 2,
+        )
+        self.block(card, 10)
+        self.assertEqual(self.days(), 4)
+
+    def test_a_block_set_on_a_card_already_in_done_counts_nothing(self):
+        card = self.path(self.backlog, 20, self.done, 15)
+        self.block(card, 10, column=self.done)
+        self.assertEqual(self.days(), 0)
+        self.assertEqual(fm.blocked_time(self.flow(), self.last(30))["total"]["blocks"], 0)
+
+    def test_without_a_recorded_entry_only_a_closed_block_set_outside_done_counts(self):
+        # In a done column with no movement into it (history missing).
+        closed = self.card(self.done)
+        self.block(closed, 10, 7)
+        self.assertEqual(self.days(), 3)
+        self.block(self.card(self.done), 10)
+        self.assertEqual(self.days(), 3)
+
+    def test_an_entry_after_a_past_range_does_not_zero_the_block(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 3)
+        self.block(card, 10)
+        past = dataclasses.replace(self.last(30), end=self.ago(5))
+        self.assertEqual(fm.blocked_time(self.flow(), past)["total"]["seconds"], 5 * fm.SECONDS_PER_DAY)
+
+    def test_blocked_days_beside_age_stop_at_done_too(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 4)
+        self.block(card, 10)
+        self.assertEqual(self.by_card(fm.age(self.flow(), self.last(30)))[card.uid]["blocked_days"], 0)
 
 
 class HeatmapRecomputeTests(FlowFixture):
