@@ -65,7 +65,8 @@ def _frozen_now(instant):
     Any test comparing time-derived values across two seeds needs this (#2812):
     demo-site rows count back from UTC midnight, the analytics history in whole
     hours (#2759), so a live clock changes ages at every hour boundary and
-    dates at midnight.
+    dates at midnight. It does not reach ``default=timezone.now`` model fields,
+    database ``Now()`` or ``datetime``/``date`` clock reads.
     """
     return mock.patch("django.utils.timezone.now", return_value=instant)
 
@@ -1580,7 +1581,10 @@ class DemoSiteResetIsDeterministicTests(TestCase):
         # The boundary is a live one: a second later the same rows give other
         # ages, which is what a run on an unfrozen clock compared.
         with _frozen_now(instant + datetime.timedelta(seconds=1)):
-            self.assertNotEqual(first[4], self._snapshot()[4])
+            self.assertNotEqual(
+                first[4], self._snapshot()[4],
+                "no seeded card's last move falls on this boundary any more; pick an hour that has one",
+            )
 
     @staticmethod
     def _yesterday_at(hour):
