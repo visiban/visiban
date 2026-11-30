@@ -373,6 +373,7 @@ Visiban exposes a Model Context Protocol server (`/mcp`) so an MCP-compatible AI
 ## Analytics *(beta)*
 
 - **Dwell-time heatmap** — how long cards spend in each column; coloring is threshold-based: green (well under threshold), yellow (within the warning band), red (at or above threshold)
+- **Per-sub-column medians** (since 1.3) — a column split into sub-columns opens in the heatmap table into each swimlane's median time per sub-column; Export CSV carries the same columns
 - `staleness_threshold_days` board setting — configurable stale threshold; used by both the heatmap and stall detection
 - `stale_warning_pct` board setting (0–100, default 50) — controls the yellow warning band width in the heatmap
 - **Stale card detection** — lists cards inactive beyond the board's stale threshold; stalled card rows are clickable and open the card detail panel

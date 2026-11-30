@@ -221,7 +221,8 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
             ),
             help_text=(
                 "Gated stages only (#2764): column name to its current sub-columns in board order, the "
-                "last tagged `is_wait`. `{}` on a board with no gated stage. Additive."
+                "last tagged `is_wait`. `{}` on a board with no gated stage, and when the filters load no "
+                "card. Additive."
             ),
         ),
         "stalled_threshold_days": serializers.IntegerField(),
@@ -698,7 +699,7 @@ class _HeatmapCard(NamedTuple):
 def _cut_swimlane_rows(rows, limit):
     """At most ``limit`` heatmap rows, the ones most worth reading, in board order (#2548).
 
-    WHY: a heatmap row is about 1.1 KB of per-column maps whatever the lane holds,
+    WHY: a heatmap row is about 1.1 KB of per-column maps whatever the lane holds (a split column's sub-column medians add to it, #2764),
     so on a 1,000-swimlane board the rows alone are about 1.1 MB, and a per-card
     cap cannot shrink them. A table of hundreds of rows is not read row by row;
     it is scanned for the red. So the cut keeps the lanes with the most stalled

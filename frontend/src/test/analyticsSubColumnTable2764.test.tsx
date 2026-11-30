@@ -28,8 +28,13 @@ describe('expanded heatmap table sub-columns (#2764)', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('columnheader', { name: /Build: Doing/ })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: /Build: Ready, QA.*Wait/ })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Doing' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Ready, QA.*Wait/ })).toBeInTheDocument()
+    // An open column heads its group over the average and its sub-columns.
+    const group = toggle.closest('th')
+    expect(group).toHaveAttribute('scope', 'colgroup')
+    expect(group).toHaveAttribute('colspan', '3')
+    expect(screen.getByRole('columnheader', { name: 'Average' })).toBeInTheDocument()
     const cells = screen.getAllByTestId('dwell-sub-cell')
     expect(cells.map(c => c.textContent)).toEqual(['3.2d7 stays', '—1 stay'])
     // The work and wait line is the collapsed form (#2750).
@@ -44,6 +49,7 @@ describe('expanded heatmap table sub-columns (#2764)', () => {
     render(<DwellTable data={data} mode="age" days={30} />)
     fireEvent.click(screen.getByRole('button', { name: 'Build' }))
     expect(screen.getAllByTestId('dwell-sub-cell').map(c => c.textContent)).toEqual(['—3 cards', '—'])
+    expect(screen.getByTestId('dwell-sub-note')).toHaveTextContent('not the cards in it now')
   })
 
   it('gives a plain board, and an older server, no toggle', () => {
