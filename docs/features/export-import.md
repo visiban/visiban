@@ -1,0 +1,131 @@
+# Export and import boards
+
+Download a board as CSV or JSON, or create a board from a file.
+
+**Why it matters:** it is how you back up a board, analyze it elsewhere, or move it to another instance.
+
+## Export & import
+
+### Export
+
+Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to download the board data. The same export is in **Board settings → Export**:
+
+- **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (History tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
+- **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
+
+!!! note "Parent/child links are not exported (1.3+)"
+    JSON export carries the board's parent and child names and the **Cards on this board can have children** setting, but not the links between cards. It also leaves out planned children (their needed-at column and planned release date), the record of removed links and the board's default child board. See [Import](#import) for what a restored board looks like. [Card relations](card-relations.md) (blocks and relates to) and pull or merge request links are exported.
+
+> **Added in 1.1** — export permission threshold and audit history (#842, #843)
+
+By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold (the `export_min_role` board setting) limits only the export action and file formats; it does not change what members can read on the board.
+
+Below the threshold, the **Export** button is hidden and direct API calls return `403 export_restricted`. The export endpoints are:
+
+- `GET /api/v1/boards/{id}/export/` — CSV
+- `GET /api/v1/boards/{id}/export/?format=json` — JSON
+
+#### Export audit history
+
+Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json`, or `movements_<format>` for movement-history exports, shown as "Movements (CSV)"), and the number of rows exported (cards for a board export, movements for a movement export). Admins can review the log under **Board Settings → Export → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged. A CSV download that is interrupted partway is still listed, because part of the board was delivered; its row count is then the board's card count.
+
+This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** in Visiban Enterprise, which records administrative activity across the whole instance.
+
+#### Board settings in a JSON export (since 1.3)
+
+A JSON export also carries the board's time zone, commitment column, swimlane rollup field, default view preset, health settings (the manual status and its note, "Review status every N days", and auto health with its threshold) and each swimlane's default team, and a JSON import (and so a duplicate made by exporting and importing) restores them. Columns and fields are matched by name. A commitment column or rollup field the file does not define is left unset, and a default-team person the importer cannot see (someone they share no board or group with) is left off the team; both are counted in the notice shown after the import. The health pin is attributed to the person importing, and health history, the setting-change log and the override log are not carried. CSV carries no board settings. Field details: [Boards API](../api/boards.md).
+
+### Import
+
+Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
+
+**JSON import** restores full card history:
+
+- Assignee (matched by username; cards whose assignee username is not found in this instance are imported unassigned)
+- Movement history — every column transition appears in the card's **History** tab
+- Activity log — assignee changes, label changes, priority changes, due-date changes, checklist events, and comments all appear in the activity feed
+- Imported history keeps its original times and is recorded under your name, the person who ran the import. The username the file gave for each movement and activity entry is kept as text, and the card's **History** tab and the board's **History** view show it next to your name, for example "by Kelly · imported, originally alice" — so imported entries can always be told apart from history recorded on this board. The name is not matched to an account on this instance. See [Imported history](card-history.md#imported-history).
+- Card creation date (since 1.2, #1906) — each card keeps the `created_at` from the file, so it is dated before its own history. If the file has none, or the date is in the future or later than the card's first movement, activity, or comment, the card is dated to the import instead. Files without the field import as before.
+- Comments — posted under your name with their original times. Since 1.2 the comment's `author` from the file is kept as text the same way and shown after the time in the card's comment list ("imported, originally alice").
+- Custom fields (since 1.2) — the board's card and swimlane custom field definitions, with their number formatting and choice colors, and every card's and swimlane's values. A value the field's type would refuse is skipped; the rest of the import goes ahead
+
+!!! note "Parent/child links are not imported (1.3+)"
+    A JSON file does not carry parent/child links, planned children, the record of removed links or the default child board, so a restored board is not a full backup of a parent/child setup:
+
+    - An imported **parent board** keeps the child-cards setting and the parent item names, but every parent has no children. Rollups are empty, planned children are gone and the default child board is unset.
+    - An imported **child board** comes back with no parent: its cards are plain cards.
+
+    The original boards are untouched, because import always creates a new board. To reconnect the cards, add the children again with **Add child** or link them from the card. [Card relations](card-relations.md) and pull or merge request links are restored. For the API side, see [Board export and import](../api/boards.md#export-import).
+
+**CSV import** creates cards with their current field values only. Movement history and activity log are not restored.
+
+**Board name:** the new board is named **Imported: &lt;name&gt;**, where the name is the board name stored in a JSON file, or the filename without its extension for a CSV file (for example, `Q3 plan.csv` becomes **Imported: Q3 plan**).
+
+- If a board with that name already exists in the same place (the group you import into, or — without a group — any board you can access that is not in a group, as listed under **All boards** with the **Personal** filter), a number is added: **Imported: Q3 plan - 1**, then **- 2**, and so on.
+- To choose the name yourself, type it in **Board name** when importing; it is used exactly as typed.
+
+!!! note "Changed in 1.2"
+    Earlier releases named a JSON import after the file's board name unchanged, and every CSV import **Imported Board**.
+
+#### Choosing what to import
+
+<span class="vb-version" title="Added in 1.2">1.2+</span>
+
+Once you pick a file, an **Include** list lets you leave parts of the export out. Board structure — the name, columns, swimlanes, and (from JSON) custom field definitions — is always imported. Swimlane custom field values come with the structure; card custom field values come with **Cards**.
+
+| Option | What it covers | Formats |
+|---|---|---|
+| **Cards** | Cards. From JSON: with their assignees and due dates. From CSV: title, description, priority, weight, due date, and assignee. | JSON, CSV |
+| **Comments** | Card comments | JSON |
+| **Checklist items** | Card checklist items | JSON |
+| **Card history** | Movements, imported activity entries, and the "weight changed" entry recorded for a card with a non-default weight | JSON |
+| **Labels** | Label definitions and the labels on cards | JSON, CSV |
+
+Comments, checklist items, and card history belong to cards: unchecking **Cards** turns them off too, and checking it again restores your earlier choices.
+
+- Leaving **Labels** out also leaves out the "label added" activity entries the import would otherwise record; the same applies to checklist items ("checklist item added"), and leaving **Card history** out also leaves out the "weight changed" entry recorded for a card with a non-default weight.
+- The import records those three entries itself only when the file has no history of its own for them: a card whose imported history already includes a label, checklist or weight change keeps the original entries, with their original times and source names, and gets no second copy.
+- A line under the list shows what will be imported, for example "Importing: structure, cards, labels". Everything is included by default ("Importing: everything"), so an import where you change nothing behaves exactly as before.
+
+**Skipped-items notice:** when an import leaves out cards or anything on them, the new board opens with a short notice counting what was skipped, for example "Board imported. Skipped: 12 cards, 30 comments, 4 card labels."
+
+- It counts cards, comments, checklist items, labels on cards, and history entries (movements, activity entries and, since 1.3, block and gate history together), and, since 1.3, card relations. Label definitions that no card uses are not counted, so leaving **Labels** out of a file whose labels are unused shows no notice.
+- New in 1.3: it also reports **unmatched assignees** in a sentence of their own, before the skipped list, for example "Board imported. 2 assignees didn't match a user and were left unassigned." A card or checklist item whose assignee is not someone you already share a board or group with (or who has no account here) is still imported, unassigned, and each one is counted, in JSON and CSV imports alike. A notice that reports them stays open until you dismiss it, so you can note what to reassign by hand.
+- The notice closes by itself after a few seconds, and stays open while you hover over it or focus it.
+- CSV imports can also report warnings: a column skipped because its field name is empty, a custom-field value that was too long, contained an unsupported character or was refused for its field type, or a swimlane whose values conflicted (one value is kept). They are listed in the same notice (at most 20, then "…and N more").
+- A notice that lists warnings stays open until you dismiss it, and the list can be scrolled and focused with the keyboard. A CSV import with no warnings shows the notice exactly as before, or none at all.
+
+#### Dates on import
+
+> **Added in 1.2** (#1949)
+
+A JSON file can carry a top-level `date_anchor`: the day its dates were made around. Every [sample board](../getting-started/sample-boards.md) file has one, whether you pick the sample under **Start from a sample** or choose a downloaded sample file. Such a file is dated around the day you import it: due dates, date custom fields, card creation, comments, and history all move forward together, keeping their spacing, so the board does not open mostly overdue. A board you exported yourself has no `date_anchor`, and its dates always import as written.
+
+When the file has an anchor, a **Dates** section appears below **Include**:
+
+- **Move dates to today** is checked by default. Uncheck it to import the dates exactly as written.
+- **Adjust dates** opens a **Date the board around** field set to today. Pick an earlier day to date the board around that day instead. A day after today is refused with "Pick today or an earlier day." The day is sent only when you change it.
+
+The line under the checkbox says which applies, for example "Dated around 06/01/2026 instead of today." API callers use the `shift_dates` and `shift_dates_to` import options; see [Date shifting](../api/boards.md#date-shifting).
+
+!!! tip "Coming from Trello?"
+    Use **Import a Trello export** instead. See [Import from Trello](trello-import.md).
+
+!!! warning "Import limits"
+    To prevent runaway server load, imports are rejected if the file exceeds any of these limits:
+
+    | Resource | Limit |
+    |----------|-------|
+    | Cards | 500 |
+    | Columns | 50 |
+    | Swimlanes | 100 |
+    | File size | 10 MB |
+
+    A JSON import also limits labels, comments, checklist items, movements, and activity entries per card, the number of distinct usernames, and the total number of rows the import writes (50,000). See the [import limits in the API reference](../api/boards.md#post-apiv1boardsimport) for every cap.
+
+    Most boards exported from Visiban fit within these limits, but a very large or long-lived board can exceed one, and its export is then refused like any other file. If your board exceeds a limit, whether it comes from Visiban or an external tool, split it into smaller boards before importing.
+
+!!! note "JSON vs CSV import fidelity"
+    JSON imports restore movement history and activity log (recorded under the importing user, with the source username kept as text) and assignees (matched by username). CSV imports create cards with their current field values only, including the **Assignee** column (matched by username, case-insensitively) — no history or activity log is restored. A blank Assignee, or a username that does not exist on this instance, imports the card unassigned. As with JSON, a username matches only an active account you can already see — you, people who share a board or group with you, or members of the group you import into (site administrators and users with all-content access match any active account); deactivated accounts never match, and any other name imports the card unassigned.
+
+- `POST /api/v1/boards/import/` — multipart file upload

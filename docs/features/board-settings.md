@@ -1,0 +1,115 @@
+# Configure and share a board
+
+Board admins change settings, members, and the public share link here.
+
+**Why it matters:** these controls decide who can see and change the board.
+
+## Board settings
+
+Open **Settings** in the board toolbar (or press `⌘,` / `Ctrl+,`). Board settings has a left sidebar of sections, grouped:
+
+| Group | Sections |
+|---|---|
+| Board | Display, Rules & limits |
+| Fields | Card fields, Field sets, Swimlane fields |
+| Access | Members, Sharing (admins) |
+| Integrations | Webhooks (admins), Issue lens (admins, when enabled) |
+| Data | Export, Danger zone (admins) |
+
+Use the Up and Down arrow keys to move through the sidebar and Enter to open a section; Tab then moves into the section's panel. On a phone the sidebar is a **Section** menu above the panel.
+
+**Find a setting.** Type in the box at the top (for example `export`, `WIP` or `stale`). Matching settings are listed under it; press Enter or click one to open its section and highlight the control. If nothing matches, the box says so. Escape clears the search.
+
+**Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
+
+## Board member management
+
+Admins manage board members from the board toolbar's **Members** button. It assigns all four roles (admin, member, collaborator, viewer) independently of group membership. Press **Escape** or click **×** to close the dialog. See [Roles & Permissions](rbac/roles.md) for what each role can do.
+
+## Board sharing
+
+> **Added in 1.0**
+
+Board admins can generate a public read-only link that lets anyone view the board without signing in.
+
+### How fresh the public view is
+
+> **Added in 1.3** (#1965)
+
+The board an anonymous visitor sees is cached for up to 15 seconds, which keeps a widely shared link from loading the database on every visit. A change to a card, column, swimlane or label shows on the next visit after it is saved. A change that does not announce itself to the board's live feed, and time-based fields such as a card turning stale, can lag by up to the cache window.
+
+The cache never keeps a link alive: turning sharing off, rotating the link, its expiry, and the enabling admin losing admin standing or being deactivated all take effect on the very next visit. Operators can change the window with the `SHARE_BOARD_CACHE_TTL_SECONDS` environment variable (a whole number of seconds; `0` or a negative value turns the cache off; on Helm set `backend.settings.shareBoardCacheTtlSeconds`; see [Configuration](../administration/configuration.md#variables-documented-on-other-pages)). For a board that is shared widely and read far more often than it changes, leave it on.
+
+### Enabling a share link
+
+1. Open **Board Settings** and go to the **Sharing** tab.
+2. Toggle **Enable public share link** to the on position.
+3. Optionally change the **expiry** — choose 7 days, 30 days, 90 days, or **Never**. *(1.2+)* The tab pre-selects **30 days**; pick **Never** for a link that does not expire. (In 1.0 and 1.1 the pre-selected choice was no expiry. The API default is unchanged: a request without an expiry still creates a link that never expires — see the [API reference](../api/boards.md#post-apiv1boardsidshare).)
+4. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button. *(1.2+)* Copy it now: the link is shown only this once. Click **Done** when you have it.
+
+Share that URL with anyone — recipients do not need a Visiban account.
+
+### Rotating a share link
+
+> **Added in 1.2** (#1935)
+
+When you open the **Sharing** tab later, it shows that a public share link is active and when it expires, but not the link itself. To get a link you can copy again, choose an expiry under **New link expires in** and click **Rotate link**. Rotating creates a new link, shows it once, and stops the previous link working straight away, so send the new one to anyone who still needs it. (In 1.0 and 1.1 the tab showed the current link every time it was opened.)
+
+> **Added in 1.1** — share link expiry options (#804)
+
+When a share link expires, visitors who follow the URL receive a `410 Gone` response and a "This link has expired" page. Toggling sharing back on after expiry generates a new token — the expired token cannot be restored.
+
+### When a share link ends automatically
+
+> **Added in 1.2** (#1865)
+
+If the admin who turned sharing on leaves the board or loses admin rights, the link stops working. Visitors see the same "This board is no longer shared" page as for a link that was turned off by hand.
+
+In detail, the link is turned off automatically, as if that admin had toggled it off, when their account is:
+
+- deactivated or deleted,
+- changed to a role below board admin, or removed from the board,
+- added to the board directly with a role below board admin while they were an admin through a group (a direct board role takes precedence over a group role),
+- demoted or removed in the group that made them an admin of the board, or joined a group nearer the board with a lower role, or that group arrangement changes (the board moves to another group or out of one, or a group is moved or deleted),
+- no longer given access to all content (site admin), when that is how they administered the board.
+
+An admin who still administers the board another way (for example as its owner, or through a direct board admin role) keeps the link.
+
+- For the changes listed above, the **Sharing** tab shows sharing as off straight away, even if it is open at the time. *(1.3+, #1967)* In 1.2 it showed the change only once the board page was reloaded.
+- The public page also checks this every time it is opened, so the link never stays usable after the admin's role ends, however that happens.
+- Another board admin can turn sharing back on, which creates a new link.
+
+A link turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) has no recorded admin, so it stops working at the upgrade to 1.2 (#1939). The **Sharing** tab shows sharing as off on such a board. A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade.md#upgrading-to-12x).
+
+### What the public view shows
+
+The public view renders the full board grid (columns, swimlane rows, and cards) in read-only mode. The following card metadata is visible:
+
+- Title
+- Labels
+- Checklist progress (e.g. 2/5)
+- Due date
+- Weight
+- Assignee name
+
+A column split into sub-columns (1.3+, #2366) shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The stage's tracks are listed by name under the header. The public view shows track names only, never a card's track state, so a visitor sees which tracks the stage has but not which are done.
+
+Drag-and-drop, card click-to-open, and all editing actions are disabled in the public view.
+
+### Revoking a share link
+
+Toggle **Enable public share link** off to revoke the current token immediately. Any visitor who follows the old URL will see a "This board is no longer shared" page with a link to sign in. Toggling sharing back on generates a new token; the previous link cannot be restored.
+
+*(1.3+, #1967)* Other board admins who have the board open see the change without a reload, including in a **Sharing** tab they already have open: it switches to off when you revoke the link, and to on, with the new expiry, when you enable or rotate it. If you revoke or rotate the link while another admin still has its one-time copy on screen, that copy is removed and the tab says why, because the link no longer works.
+
+### Rate limiting
+
+The public board endpoint is rate-limited to **120 requests per hour per IP address** to prevent token enumeration, with a separate, higher per-token limit (240/hour) layered on top for a legitimately busy shared link.
+
+### API
+
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/v1/boards/{id}/share/` | Board admin | Generate or regenerate the share token |
+| `DELETE` | `/api/v1/boards/{id}/share/` | Board admin | Revoke the share token |
+| `GET` | `/api/share/{token}/` | None (public) | Read-only board payload; rate-limited |

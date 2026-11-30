@@ -12,10 +12,10 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 
 | Tool | Use when | Belongs to | What it shows on the board |
 |---|---|---|---|
-| [Checklist](board.md#card-detail-panel) | to-dos inside one card, done or not done | the card | a `✓ 3/7` count on the card face |
-| [Child card](board.md#child-cards-setting) (on another board) | a piece of the work needs its own workflow, usually on another team's board | the card | child progress on the parent card's footer |
-| [Sub-columns](board.md#sub-columns-and-tracks-13) | every card in a column passes the same ordered steps | the column | the card's position in the gated stage (or a progress bar with **Show sub-columns** off) |
-| [Tracks](board.md#sub-columns-and-tracks-13) | every card in a column needs the same checks, in any order | the column | one chip per track on the card |
+| [Checklist](cards.md#card-detail-panel) | to-dos inside one card, done or not done | the card | a `✓ 3/7` count on the card face |
+| [Child card](child-cards.md#child-cards-setting) (on another board) | a piece of the work needs its own workflow, usually on another team's board | the card | child progress on the parent card's footer |
+| [Sub-columns](sub-columns.md#sub-columns-and-tracks-13) | every card in a column passes the same ordered steps | the column | the card's position in the gated stage (or a progress bar with **Show sub-columns** off) |
+| [Tracks](sub-columns.md#sub-columns-and-tracks-13) | every card in a column needs the same checks, in any order | the column | one chip per track on the card |
 | [Entry criteria](column-policies.md) (column policy) | remind the mover what "ready" means on entry | the column | nothing on the card; shown on the column header and when a card enters |
 | [Entry requirements](entry-requirements.md) | the server checks a card's custom fields before it may enter | the column | a notice when a move is refused, or flagged in Warn mode |
 
@@ -33,7 +33,7 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 **Child card.** The same renewal needs a security review that the security team runs on its own board, with its own columns. Make it a child card: a board admin turns on **Cards on this board can have children** in **Board settings → Rules & limits → Child cards**, then **Add child** on the card's **Children** tab creates it on the child board. The parent card's footer shows the child's progress.
 
 !!! note "Child cards and board export (1.3+)"
-    JSON export and import do not carry parent/child links, planned children, the record of removed links or a board's default child board. An imported parent board keeps the setting and the parent item names but has no children, and an imported child board's cards have no parent. See [Export & import](board.md#export-import).
+    JSON export and import do not carry parent/child links, planned children, the record of removed links or a board's default child board. An imported parent board keeps the setting and the parent item names but has no children, and an imported child board's cards have no parent. See [Export & import](export-import.md#export-import).
 
 **Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting. Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time: the Analytics page shows each split column's median time cut into work and wait, with the wait part dotted (see [Work and wait](analytics.md#work-and-wait)). The split covers the visits with a sub-column record; visits with none count in the column's time but not in its split.
 

@@ -256,7 +256,7 @@ externalRedis:
 
 **What it decides:** due dates are plain dates, so without a zone a card turns overdue at midnight UTC.
 
-- **Overdue**, everywhere it shows: the card list filter, the auto health count, and the card face's overdue badge, border, status line and Show chips. The web app reads the zone from `GET /api/v1/auth/site-config/`, so both sides turn a card overdue at the same midnight. See [Overdue](../features/board.md#overdue).
+- **Overdue**, everywhere it shows: the card list filter, the auto health count, and the card face's overdue badge, border, status line and Show chips. The web app reads the zone from `GET /api/v1/auth/site-config/`, so both sides turn a card overdue at the same midnight. See [Overdue](../features/cards.md#overdue).
 - The `notify_due_soon` job's due-soon window.
 - [Auto health status](../features/health-status.md).
 
@@ -355,7 +355,7 @@ For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](emai
 | `GIT_LENS_ENABLED` | No | Set `true` to turn on the [Issue Board Lens](../features/issue-board-lens.md) (default: `false`). See [Optional features](#optional-features-off-by-default). |
 | `MCP_SERVER_ENABLED` | No | Set `true` to serve the [MCP server](../features/mcp-server.md) at `/mcp` (default: `false`). Also configurable: `MCP_ALLOWED_HOSTS`, and the `MCP_THROTTLE_READ_RATE`, `MCP_THROTTLE_COMPUTE_RATE`, and `MCP_THROTTLE_PREAUTH_RATE` limits. See [Optional features](#optional-features-off-by-default). |
 | `IMPORT_MAX_SIZE_BYTES` | No | Maximum Trello JSON export size for the [Trello import wizard](../features/trello-import.md), in bytes (default: `26214400`, 25 MB). Your reverse proxy must accept bodies at least this large; see [Import limits](limits.md#import-limits). The 1.2 pre-release name `VISIBAN_IMPORT_MAX_SIZE` still works as a deprecated alias. |
-| `SHARE_BOARD_CACHE_TTL_SECONDS` | No | Seconds the anonymous [share-link](../features/board.md#board-sharing) board view is cached (default: `15`). Must be a whole number; `0` or a negative value turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`. |
+| `SHARE_BOARD_CACHE_TTL_SECONDS` | No | Seconds the anonymous [share-link](../features/board-settings.md#board-sharing) board view is cached (default: `15`). Must be a whole number; `0` or a negative value turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`. |
 
 ## Variables documented on other pages
 
@@ -365,7 +365,7 @@ These variables are set in the same `.env` file but are explained where they mat
 |---|---|---|
 | `USE_X_ACCEL_REDIRECT` | How `/media/` downloads are delivered after the board-membership check | [Media security](media-security.md) |
 | `BOARD_EVENT_RETENTION_DAYS` (default `30`), `NOTIFICATION_RETENTION_DAYS` (default `90`, minimum `14`) | Retention windows for the board change feed and in-app notifications | [Scheduled jobs](scheduled-jobs.md) |
-| **`SHARE_BOARD_CACHE_TTL_SECONDS` <span class="vb-version" title="Added in 1.3">1.3+</span>** (default `15`) | Seconds the anonymous [share-link](../features/board.md#board-sharing) board view is cached | [Board sharing](../features/board.md#board-sharing) |
+| **`SHARE_BOARD_CACHE_TTL_SECONDS` <span class="vb-version" title="Added in 1.3">1.3+</span>** (default `15`) | Seconds the anonymous [share-link](../features/board-settings.md#board-sharing) board view is cached | [Board sharing](../features/board-settings.md#board-sharing) |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_SERVER_URL`, `OIDC_PROVIDER_NAME` | Generic OIDC single sign-on | [OAuth and SSO](../getting-started/oauth.md), [Authentication](authentication.md) |
 | `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL` | Override the bootstrap site admin's username and email | [First boot](../getting-started/first-boot.md) |
 | `VISIBAN_ADMIN_PASSWORD_FILE` | Where the generated bootstrap admin password is written (default `/tmp/visiban_admin_password`) | [First boot](../getting-started/first-boot.md) |

@@ -57,7 +57,7 @@ for it):
 
 > "You were assigned a checklist item on "\{card title\}": "\{item text\}""
 
-New in 1.3: when a swimlane's [default team](board.md#swimlane-default-team)
+New in 1.3: when a swimlane's [default team](swimlanes.md#swimlane-default-team)
 pre-assigns you to a new card (Add card in that lane, or Add child from one of its
 cards) and someone else creates it, you get the same "You were assigned to"
 notification, once, under the same preference, and not also a "moved to" one for the

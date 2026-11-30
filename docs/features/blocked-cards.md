@@ -20,7 +20,7 @@ Open a card and click **Block…** in its header. Say what it is waiting on, the
 2. Enter a **Reason**. It is required, up to 500 characters. Pick wording your team will reuse: reasons that differ only in capitals or spacing are counted as one in Analytics.
 3. Click **Block card**. **Cancel** or Escape closes the form without blocking, and returns you to **Block…**.
 
-You can also start from the board: right-click the card (or focus it and press <kbd>Menu</kbd> / <kbd>Shift+F10</kbd>) and choose **Block card…** from its [actions menu](board.md#card-actions-menu), or press <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> and run **Block card…** from the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette). Either way the card opens with the form ready and the cursor in **Reason**. **Unblock card** works the same way for a blocked card.
+You can also start from the board: right-click the card (or focus it and press <kbd>Menu</kbd> / <kbd>Shift+F10</kbd>) and choose **Block card…** from its [actions menu](cards.md#card-actions-menu), or press <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> and run **Block card…** from the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette). Either way the card opens with the form ready and the cursor in **Reason**. **Unblock card** works the same way for a blocked card.
 
 While the card is blocked, a red banner at the top of *Details* shows:
 
@@ -28,7 +28,7 @@ While the card is blocked, a red banner at the top of *Details* shows:
 - who blocked it and when
 - **Total blocked time** across every block the card has had, for example *5d 10h across 2 blocks*
 
-To unblock, click **Unblock** in the banner. Optionally note how it was resolved under **Resolution**, then click **Unblock card**. A notice at the bottom of the screen confirms it for a few seconds, for example *Unblocked "Payment flow" after 3d 5h* (see [Notifications](board.md#notifications)). A card that was blocked before, and is not now, shows its total blocked time in a single line instead of the banner.
+To unblock, click **Unblock** in the banner. Optionally note how it was resolved under **Resolution**, then click **Unblock card**. A notice at the bottom of the screen confirms it for a few seconds, for example *Unblocked "Payment flow" after 3d 5h* (see [Notifications](cards.md#notifications)). A card that was blocked before, and is not now, shows its total blocked time in a single line instead of the banner.
 
 Both events appear in the card's *Activity* tab ("Blocked: Waiting on customer", "Unblocked: Customer signed off"), and that history cannot be edited.
 
@@ -93,4 +93,4 @@ The same rules apply over the [API](../api/cards.md#block-and-unblock-since-13) 
 - **One block at a time.** Blocking an already blocked card is refused; unblock it first. Each new block starts a new entry in the history.
 - **Relation blocks are separate.** **Unblock** clears only the manual block. A card blocked by another card stays blocked until that card is archived or the relation is removed; moving the blocking card to a done column does not clear it (see [Card Relations](card-relations.md#limits)).
 - **Archived and deleted cards.** An archived card cannot be blocked or unblocked, and its block history is kept. A block still open on an archived card stops counting time at the archive while the card stays archived; if the card is restored, the block counts again from when it started, archived period included. Deleting a card keeps its *finished* blocks in the board's Analytics, reasons included; a block still open when the card was deleted is left out of Analytics entirely.
-- **Export and import.** A board's [JSON export](board.md#export-import) carries each card's block state and history. Importing restores the current block always, and past blocks with the *history* option. CSV does not carry them.
+- **Export and import.** A board's [JSON export](export-import.md#export-import) carries each card's block state and history. Importing restores the current block always, and past blocks with the *history* option. CSV does not carry them.

@@ -45,14 +45,14 @@ describe('AddChildDialog help links (#2592)', () => {
     setup(BASE, { laterColumns: [{ id: 3, name: 'Review' }] })
     await screen.findByRole('dialog', { name: 'Add child' })
     expect(screen.getByRole('link', { name: /Which tool\? about choosing between/ })).toHaveAttribute('href', expect.stringContaining('/features/breaking-work-down/#which-tool'))
-    expect(screen.getByRole('link', { name: /About planned children about planned children, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/board/#planned-child'))
+    expect(screen.getByRole('link', { name: /About planned children about planned children, opens docs/ })).toHaveAttribute('href', expect.stringContaining('/features/child-cards/#planned-child'))
   })
 
   it('carries one child-cards link', async () => {
     setup(BASE)
     await screen.findByRole('dialog', { name: 'Add child' })
     const link = screen.getByRole('link', { name: 'Learn more about child cards, opens docs' })
-    expect(link).toHaveAttribute('href', expect.stringContaining('/features/board/#child-cards'))
+    expect(link).toHaveAttribute('href', expect.stringContaining('/features/child-cards/#child-cards'))
   })
 
   it('keeps the child-cards link when the children board is fixed', async () => {

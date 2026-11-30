@@ -1,0 +1,172 @@
+# Group work in swimlanes
+
+Swimlanes are the board's rows: sort, limit, staff, and focus them.
+
+**Why it matters:** they decide what each row of the board stands for and how full it may get.
+
+## Swimlanes
+
+Swimlanes represent entities moving through your pipeline (customers, projects, epics). Each swimlane has a full-width **header band** tinted with the swimlane's color. Left to right it holds:
+
+- a collapse chevron (it points down when expanded and turns to point right when collapsed);
+- a small square in the swimlane color, then the name in larger semibold type (admins also see the contact email, and a set [health status](health-status.md#lane-status) follows the name);
+- the Band fields as `Label value` pairs (the first two by default, also on a board set up before 1.3), up to six, [as many as the screen fits](custom-fields.md#band-fit), then a **Show N more** link-style button (shown when the lane has fields beyond its Band fields, or when the Band fields share one line and a long value may be cut off; it opens an aligned grid of the Details fields, then any Hidden on band, with labels in a fixed column and **—** for an unset value, inside the band; see [Swimlane fields in the lane band](custom-fields.md#swimlane-fields-in-the-lane-band));
+- at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](#swimlane-limits) line when the row has one, and the swimlane rollup total (`$413k open`) when the board has chosen one.
+
+The band wraps onto a second line when it runs out of room. The name is cut short only when it alone is wider than the band; the full name shows when you hover it. A lane showing more than two Band fields stays on one line instead: the name and long values are shortened to fit. The drag handle, the **Focus** button and, for admins, the **⋮** menu sit next to the swimlane name and appear when you hover over the band or move keyboard focus to them. On a touch device, which has no hover, they are always shown. **Focus** shows only that swimlane. The **⋮** menu (**Actions for swimlane**) holds **Edit swimlane…** and **Change field order…**. On a phone, the swimlane's action row has **Edit** and **Field order** buttons for admins.
+
+> **Changed in 1.3 (#2328, #2335)** — the band no longer shows the swimlane's card count. A lane over its WIP limit still shows the count in its limit line (`WIP 5 / 4 over`), and the collapsed strip shows the count per column. The edit button is now hidden until you hover the band or focus it, like the drag handle and the focus button. The old left label panel is gone, so the cards start at the left edge of the board.
+
+**Resizing:**
+
+- **Column width:** drag the separator to the right of a column header (or the same separator in any swimlane row). Width persists per column per board in localStorage. Hidden and collapsed columns keep their narrow stub and are not resized.
+- **Row height:** drag the bottom edge of any swimlane row to set a minimum height. Height persists per swimlane per board in localStorage.
+
+Each swimlane has the following fields:
+
+| Field | Description |
+|---|---|
+| Name | Required; unique per board |
+| Color | Tint and color square on the header band. Pick a preset or a [custom color](board.md#custom-colors) |
+| Contact email | Optional; set when you create the swimlane. Displayed in the header band for admins only (hidden from members and viewers) |
+| Notes | Optional free-text field on the data model; not currently exposed in the UI |
+| Health status | Optional; set by board admins on each lane. Separate from the board's own status. See [Lane status](health-status.md#lane-status) |
+| Position | Controls row order on the board |
+
+!!! note
+    The `contact_email` and `notes` fields are restricted to board admin and site admin roles. Members and viewers do not receive this data via the REST API or WebSocket events.
+
+!!! note "Contact email isn't editable after creation yet"
+    Contact email can only be set in the **Add Swimlane** dialog. The **Edit Swimlane** modal covers name, color, swimlane field values and [limits](#swimlane-limits), not contact email — to change it, delete and recreate the swimlane, or wait for that gap to close.
+
+Click the chevron on the band to collapse a swimlane and save vertical space. When collapsed:
+
+- The band stays, with its fields, counts and health status, and the cells are replaced by one strip aligned to the columns. The stored row min-height is ignored.
+- Under each column the strip shows the swimlane's card count (an en dash when there are none) and one small square per card: red for overdue, orange for stale, blue otherwise. The number is always there, so the squares never carry meaning alone; screen readers read `Qualified: 4 cards, 1 overdue, 2 stale`. A card in a done column never counts as stale.
+- While a filter is active, the strip counts only the matching cards, and a column with matches pulses (unless you prefer reduced motion).
+- A calm row-limit line is hidden, and an over-limit one stays.
+- The **⋮** menu, drag handle and focus-mode crosshair remain.
+- Click the chevron again to expand and restore full card visibility. Collapse state is saved per user per board, as before. **Collapse all** and **Expand all** for swimlanes live in the toolbar's **View** menu (**Collapse all** and **Expand all** under swimlanes), and the **Show** row has a matching [**Collapse all lanes** button](cards.md#show-chips).
+
+Admins can double-click the swimlane band, or choose **Edit swimlane…** from its **⋮** menu, to open the Edit Swimlane modal.
+
+### Sort swimlanes
+
+Swimlanes appear in one shared **board order** for everyone. To see them another way without changing the board for your team, sort your own view with the **Lanes** control in the row above the board.
+
+- The control always says what you are looking at: **Lanes: Board order**, or for example **Lanes: Sorted by Priority ↓** or **Lanes: Sorted by Name A→Z**. While a sort is on, the control is tinted and the sentence beside it reads "Not saved as board order. Only you see this sort." with **Reset to board order**. When extra rules apply (a tie-breaker, pinned lanes, or lanes with no value shown first), the summary ends with **+N**; hover it, or listen to its name with a screen reader, for the full rule.
+- **Applying, changing or clearing a sort never changes the board order.** Nothing is saved to the server or to your browser. The sort is part of the board's address, so it survives a reload and switching between Board, Summary and History, and a copied link opens the same sorted view for whoever opens it, still personal to them. Opening the board from the board list starts on the board order.
+- **Sort lanes by** offers the lane's **Name** and **Health**, the board's swimlane fields (text, number, date, single select, multi-select and checkbox), and computed values: **Card count**, **WIP usage** and **Sum of** any number card field. A field no lane has a value for yet is marked "No values yet". With more than eight choices the list becomes a search box: type to narrow it, use the arrow keys to move and **Enter** to choose.
+- **Direction** is named for the field: A → Z, Highest first, Newest first, the field's first option → last option, Option order, Checked first, Off track → On track, Most first or Fullest first, each with its reverse. Text sorts ignore case and accents and put "Team 2" before "Team 10". A multi-select sorts by the lane's first selected option.
+- **Then by** picks one tie-breaker, in its own default direction; after it, ties keep the board order.
+- **Lanes with no value** go **Last** by default in either direction, or **First**. No value means no health status, no WIP limit for WIP usage, or no card value for a Sum. A lane with no cards counts as 0 cards.
+- **Pinned to the top** keeps chosen lanes above the sort, in board order among themselves (also from the pin button on each lane band while a sort is on). Pinned lanes carry a **Pinned** tag. Pins belong to your sort, not to the lane.
+- While a card filter is on, **Card count** and **Sum** sort by the cards the board shows, so the order matches what you see; WIP usage always counts the whole lane. While lanes are sorted by Card count or a Sum, each band shows that value ("11 cards", or "4 cards shown" with a filter on).
+- **On a phone** (below 640 px) the **Lanes** control is a full-width row, and the Lane order popover is a bottom sheet with the same controls in the same order. It dims the board, keeps **Done** pinned at the bottom, and returns focus to the Lanes control when you close it with **Done**, **Escape**, a tap outside, or by swiping down on the sheet's title. The reset link is shortened to **Reset** (its accessible name stays "Reset to board order").
+- **One status line on a phone.** Up to three sentences can sit above the first lane: the lane-filter notice, a notice about your sort (a deleted field, for example) and the standing sentence ("Not saved as board order. Only you see this sort."). On a phone only the most recent shows; the rest open in place from the **2 more** button under it, which becomes **Show less**. Each is still announced once by screen readers, and opening the list announces nothing. If a line stops applying and only one is left, the list closes by itself, and focus moves to the Lanes control if the button had it. Pins are always a list with a **Pin a lane** picker.
+- **Reorder lanes** (board admins, while the board order is showing, phone only) opens a list of the lanes with **Move *Lane* up** and **Move *Lane* down** buttons, an alternative to dragging a lane. Moving a lane changes the board order for every member. The moved row keeps an outline, focus stays on the button you pressed, and the result is announced ("Partner API moved up. Now 2nd of 6 lanes."). The first lane's up button and the last lane's down button are disabled and say so. **Undo** reverts the last move; **Back to lane order** returns to the sort controls.
+- Collapsing a lane never changes where it sorts. Lanes hidden by lane filters keep their sorted place ("Sorting 4 of 6 lanes. 2 are hidden by lane filters.").
+- If the field you sort by is deleted, lanes go back to the board order and the control says so; a deleted tie-breaker just stops breaking ties. A link that sorts by a field you can't use opens in board order and says so.
+- While a sort is on, dragging a lane does not change the board order. Members and admins see the same popover; members see "Only board admins can change the board order for everyone."
+
+The filter strip's lane filter trigger is named **Lane filters**, so it is never confused with this control.
+
+### Swimlane limits
+
+> **Added in 1.3** (#1150)
+
+A swimlane can carry its own WIP limit and weight limit, the same way a column does. On a board whose rows are customers, projects or candidates, this is the limit you usually want: "no more than three in flight for this client."
+
+Set them in the **Edit Swimlane** modal (board admins), under **Limits**:
+
+- **WIP limit** and **Weight limit.** Leave a field empty, or enter `0`, for no limit. The helper under each field shows the row's current count ("Now 4"). When the new limit is already below that count, a note says so and says what happens next for the enforcement you selected: nothing already in the row moves; with **Block, admins can override** new cards are refused unless a board admin overrides, with **Block for everyone** they are refused for everyone, and when the limit is not enforced (**Follow board settings** on a board that enforces nothing) it only shows on the row.
+- **Columns that count.** Only cards in the checked columns count toward the row's limits. By default every column not marked as done counts, so a finished card stops counting the moment it reaches a done column. Deleting a column removes it from every row's selection; a row left with none goes back to the default.
+- **When the row is full.** **Follow board settings** (the default) applies the board's **Enforce WIP limits** (including **Hard mode (no admin override)**) and **Enforce weight limits** rules, exactly as for columns. **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway-since-13) and unless they assigned the card to themselves). **Block for everyone** is the hard mode: nobody, board admins included, can add a card past the row's WIP limit. A weight limit can always be overridden by a board admin, as on columns, and by the assignee on the same terms.
+
+**What the row shows.** Once a row has a limit, its band shows one state line in the right-hand stats, worst state first:
+
+| State | Line |
+|---|---|
+| Under the limit | `WIP 4 / 6` |
+| At the limit | `WIP 5 / 5 · at limit`, only when the board's **Show at-limit WIP indicator** setting is on; otherwise the line reads `WIP 5 / 5` |
+| Over the WIP limit | `WIP 5 / 4 over` in warning (orange) text, like an over-limit column header (`⛔ WIP 5 / 4 over` when the row is in hard mode) |
+| Over the weight limit | `Weight 18 / 12 over` in warning text |
+
+The words carry the state. A collapsed row hides the calm states but keeps the two over-limit ones. *Changed in 1.3 (#2275): the line matches the column header's `n / limit over` format and warning color; before, an over-limit row read `⚠ Over WIP · 5/4` in red with a red line across the top of the band.*
+
+### Swimlane default team
+
+> **Added in 1.3** (#2211)
+
+A swimlane can carry a **default team**: the board members who work that row, for example the people on one customer account. New cards created in the lane, and children created with **Add child** from its cards, are pre-assigned to the team. A card has one assignee, so only the **first** person on the team (in team order) who can be assigned is pre-assigned; the others are named in the caption ("Also on the team, not assigned: ..."). Existing cards never change when the team does.
+
+Set it in the **Edit Swimlane** modal (board admins), under **Default team**. Each person is a row with a **Remove** button; **Add a member** lists the board's active, listed members who are not viewers. On a phone, Edit Swimlane is a full-screen sheet.
+
+- **Pre-assignment is never silent.** The Add card input in a cell (and the phone composer) and the Add child dialog show the pre-assigned person as a chip under **Assignees**, with a caption saying where it came from: "From the Acme Corp default team. Remove anyone this card shouldn't have." for Add card, and "From the Acme Corp default team on Pipeline, the lane the parent is in. Delivery's own lanes are not consulted." for Add child. **Unassign NAME** removes them for that card only, and **+ Add** puts them back; assign someone else in card detail afterward. The Add child dialog's header names the parent card and its column ("Parent: Acme: platform renewal · Qualify"), and on a phone both sheets have **‹ Board** to go back.
+- **The pre-assigned person is notified.** Being pre-assigned is an assignment like any other: the person gets the usual "You were assigned to ..." notification under their **Card assigned to me** preference (in-app, and email when they turned it on), once per card, from Add card and Add child alike. Nobody is notified when you assign yourself, when you removed the chip (Unassign), or when nobody on the team can be assigned there. Only this pre-assignment notifies: a card created with an assignee any other way (the API without `notify_assignee`, MCP, import) does not.
+- **Add child uses the parent's lane.** A child gets the team of the lane its parent is in; the child board's own lanes are not consulted. A team member who can't be assigned on the child board is skipped (the next person is used) and never shown as a chip. If the person on the chip can no longer be assigned there by the time you select **Add to \<board\>**, the child is created unassigned, never given to someone the dialog did not show.
+- **Add card checks only this board.** Add card (the cell input and the phone composer) pre-assigns the first team member who can be assigned on the lane's own board. It does not skip someone who can't open a child board this lane's parents use: the card being added lives on this board, and a child board only matters later, for Add child. Add child does skip them (above), and Edit Swimlane flags them (below), so the gap is visible before it matters.
+- **Warning in Edit Swimlane.** A team member who can't be assigned on a child board this lane's parents use (the boards its parent cards already have children on, and the board's default child board) is flagged with a dashed warning border and "No access to Delivery: skipped on new children". A board you can't open yourself is counted, not named. Remove them, or give them access to that board, to clear it.
+- **Deactivated people.** A deactivated person who is still on a lane team is marked "Deactivated: remove to save the team". They are never pre-assigned, and a change to the team can't be saved until they are removed (one click on **Remove**).
+- **On the lane band.** The team is not on the band itself. It is the first row behind the band's toggle, and is not counted in **Show N more**: "Default team: Mia Reyes, Dan Kovacs".
+
+- **Leaving the board.** Removing someone from the board, in the app or in the Django admin, removes them from every lane team on it. Someone who loses access another way (a group change, or becoming a viewer) keeps their id in the lane's team in the API until someone edits that team; the Edit Swimlane modal hides them in the meantime, and neither Add card nor Add child pre-assigns or notifies them.
+
+### Swimlane rollup
+
+*Added in 1.3 (#2275).* A board can show, in every swimlane band, the total of one card [number field](custom-fields.md) over the lane's open cards, for example `$413k open` on a sales board whose cards carry a deal amount. "Open" means every card in the lane that is not in a column marked done; archived cards never count. Cards without a value add nothing. The total uses the field's prefix, suffix and decimal places, so a field with prefix `$` and suffix `k` reads `$413k open`. It sits after the WIP line in the band and updates live as cards are created, moved, edited and archived.
+
+To choose the field, a board admin opens **Board settings → Rules & limits → Limit enforcement → Swimlane rollup** and picks one of the board's number fields, or **None** (the default, which shows no total). Other members see the choice as a read-only line. Deleting the field turns the rollup off. Changing the field to another type hides the totals until it is a number field again; the settings then say why.
+
+The lane's own WIP limit is set in **Edit Swimlane** (see [Swimlane limits](#swimlane-limits) above); the rollup does not affect limits or moves.
+
+**What a move does.** A move is checked against a row only when it adds to the row's count: the card enters one of the row's counted columns from another row, from a column of this row that does not count, or by being created or restored there. Moving a card between two counted columns of the same row never trips the row's limit. While you drag a card over a cell whose column or row is full, the cell turns amber with a dashed edge and names the limit (for example `⚠ WIP limit 5/5 · Payouts`). With the keyboard, the screen reader announcement for each cell includes the same verdict. If you drop anyway, the move is refused with the same toast as a column limit, naming the row; when a column limit and a row limit both trip, the toast names both. Board admins get **Move anyway (admin override)** for a soft limit (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway-since-13) and unless they assigned the card to themselves), never for a hard one.
+
+Board import restores row limits as exported and does not check them, as with column limits.
+
+### Swimlane focus mode
+
+> **Added in 1.0**
+
+Focus mode collapses all other swimlane rows so you can work with a single swimlane without distraction, which helps on dense boards with many swimlanes.
+
+**Entering focus mode:** hover over any swimlane band to reveal the crosshair icon (⊙) beside the lane name, and click it. The icon is always visible (highlighted in blue) when that swimlane is currently focused.
+
+**What changes when focus is active:**
+
+- All other swimlane rows are collapsed and their cards are hidden.
+- A blue banner appears between the board toolbar and the scroll area: "Focused on: *[swimlane name]*".
+- The URL updates to include `?focus=<swimlane_id>`, so focus mode can be bookmarked and shared.
+- [Lane filters](filtering.md#lane-filters) keep applying while a lane is focused: the rules decide which lanes show, and focus decides which one is expanded. Other lanes that match stay as collapsed rows with their counts, and lanes that don't match stay hidden. The focused lane always shows; if it doesn't match the rules, the banner adds "· doesn't match lane filters". With no lane filters, other lanes are simply collapsed. Editing or clearing the rules takes effect immediately, and on exit the collapse state is restored while the rules keep applying.
+
+**Exiting focus mode:**
+
+- Click **Exit focus** in the blue banner.
+- Press **Escape**.
+- Reload the page without the `?focus=` param.
+
+On exit, the swimlane collapse state is restored to exactly what it was before focus was entered.
+
+**Edge cases:**
+
+- If the focused swimlane is deleted while focus mode is active (e.g. by another session), focus mode exits automatically and the collapse state is restored.
+- If the `?focus=` URL param contains an ID that no longer exists on the board, it is silently ignored.
+
+## Dimension matrix
+
+*Added in 1.3* (#1924). The matrix is a third layout of the **Board** tab, beside **Cards** and **Children**: one row per card and one column per [dimension field](custom-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
+
+- **Opening it.** Pick **Matrix** in the **Show** switch at the start of the board toolbar. It is offered when the board has at least one dimension field; a board admin also sees it on a board with none (except on a phone), where it opens on "This board has no dimensions yet" with **Set up dimensions** (Board settings › Card fields). Members on such a board see "Ask a board admin to add one". `?layout=matrix` links to it, and the choice is remembered per board in your browser.
+- **Rows.** The pinned first column shows the card title, then its column, the assignee's initials, "N children" on a parent board, and its health: "N need attention" (warning icon) when a dimension is open and its plan's target date has passed, else "Sitting N d" when no dimension has changed for the board's [staleness threshold](notifications.md#staleness-threshold), else "Moving".
+- **Cells.** Each cell shows the dimension's state name, its age ("Today", "3 d") and, while open or not set, the plan owner's initials or **Unassigned**. The four resolutions differ by shape, not only color: **Open** (ring), **Done** (check, green tint, owner hidden), **Not applicable** (dash, stripes) and **Not set** (dotted ring, dashed border, aged from when the card entered its column). A cell the card's swimlane marks not applicable reads "Not applicable" with "Lane rule" in place of the age. An open or not-set cell unchanged for the staleness threshold or more is **stale** (clock, amber). A lock shows when a later column's [entry requirements](entry-requirements.md) include the dimension and the cell does not meet them. **Hide key** hides the legend above the grid.
+- **Headers.** Each dimension header names the columns whose entry requirements use it ("Entry to Demo", or "No entry requirement"), a sort button that cycles **Oldest in state**, **State** and off, and four counts ("12 open · 20 done · 5 n/a · 3 not set"). The counts cover every card that matches the filters, not just the loaded page, and ignore the dimension's own count filter. Selecting a count filters the matrix to that resolution and adds a chip to the matrix toolbar; select it again, or the chip, to remove it. A zero count is disabled.
+- **Toolbar.** **Sort**: Board order (default), Needs attention first, Sitting longest first, or one dimension by Oldest in state or State; ties keep board order. **Group**: Column (default; each group says how many of its cards are not ready for the next column, for example "Entry to Demo: 4 of 10 not ready"), Swimlane (each group names the dimensions the lane marks not applicable) or None. **Dimensions**: show, hide and reorder columns ("Dimensions 4 of 5"); hiding one drops its count filter and sort. "Showing 12 of 40 cards" is announced politely.
+- **Filters.** Search and the Filter panel's assignee, label and priority rows apply to the matrix. Sorting, grouping and filtering all run on the server.
+- **Large boards.** The matrix loads 50 cards at a time; **Show 50 more** continues in the same order and moves focus to the first new row. If a page fails to load, the loaded rows stay and **Retry** takes its place. Many dimensions scroll sideways inside the matrix with the card column pinned.
+- **Drill-down.** Selecting a cell opens a peek panel over the matrix, without moving the grid: the card's lane and column, title, first description line and attention line, then **Dimensions** with "2 of 4 done · 1 needs attention · 1 not applicable" (not applicable is left out of the total). The dimension you opened shows In this state, Owner (or Unassigned), Next action and Target date ("Nov 20, passed"); the others are one line each. **Previous** and **Next** step through the rows, **Open card** opens the card sheet for edits, and **Back to matrix** or Escape closes the peek and returns focus to the cell.
+- **States.** "No cards match these filters" keeps the headers and offers **Clear filters** and a one-click remove of the last count filter. While loading, the headers draw from the field list and the rows are placeholders. "Couldn't load the matrix" offers **Try again** and **Back to Cards**.
+- **On a phone.** Below 640 px the matrix is a list: dimension buttons pick the one in focus, with its counts and "Showing 40 cards · grouped by column · Security review in focus" under them. Each card shows the focused dimension's state, age and owner in full and the others as marks (✓ done, ○ open, – not applicable, ◌ not set); tapping a card opens its card detail.
+- **Keyboard and screen readers.** The matrix is a read-only grid with one Tab stop: arrow keys move by cell, Home and End go to the row's ends, Ctrl+Home and Ctrl+End to the first and last cells, Page Up and Page Down move about ten rows (Page Down on the last loaded row loads the next page), and Enter or Space opens the peek. Group header rows are skipped. Each cell is announced as dimension, state, resolution, age, stale, owner, what it blocks, then the card.
+
+!!! note "Not in this release"
+    Nested child rows are not yet available. The matrix honors the Filter panel's search, assignee, label and priority rows only. It ignores the other rows: due date, card fields, blocked only, sub-columns, track states, the lane filter, parent, parent lane, and planned. The matrix says so when any of them is active (#2746).

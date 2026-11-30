@@ -26,7 +26,7 @@ Board admins set this up in **Board Settings → Card fields**:
 
 The field's row then reads **Dimension** where a plain dropdown reads **Dropdown**. While **Dimension** is on, the field's type cannot be changed.
 
-**Other ways to create one:** in [Stage settings](board.md#sub-columns-and-tracks), **Add track** creates a dimension with the choices "Done" and "Not applicable". API clients use the [custom fields API](../api/boards.md#custom-fields-since-12): set `is_dimension: true` and `choice_resolutions`, a map from choice to `open`, `satisfied` (shown as "done") or `not_applicable`.
+**Other ways to create one:** in [Stage settings](sub-columns.md#sub-columns-and-tracks), **Add track** creates a dimension with the choices "Done" and "Not applicable". API clients use the [custom fields API](../api/boards.md#custom-fields-since-12): set `is_dimension: true` and `choice_resolutions`, a map from choice to `open`, `satisfied` (shown as "done") or `not_applicable`.
 
 **Pins.** A pinned field keeps its pin when you turn **Dimension** on or off, and moves to the other pin pool. If that pool is already full (3 dimensions, or 2 other fields), the editor says so and saving unpins the field.
 
@@ -57,7 +57,7 @@ Each card value records when it last really changed, for age in state; saving th
 
 ## Dimension filters
 
-In the [Filter panel](board.md#filter-panel), a dimension field's row filters by where the dimension stands, not only by its exact value:
+In the [Filter panel](filtering.md#filter-panel), a dimension field's row filters by where the dimension stands, not only by its exact value:
 
 | Filter | Matches |
 |---|---|

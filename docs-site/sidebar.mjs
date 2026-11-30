@@ -76,7 +76,14 @@ export const sidebar = [
       {
         label: 'Boards & cards',
         items: pages('features', [
-          ['board', 'Board & Cards'],
+          ['board', 'Board Layout'],
+          ['swimlanes', 'Swimlanes'],
+          ['cards', 'Cards & Drag'],
+          ['child-cards', 'Child Cards'],
+          ['sub-columns', 'Sub-columns & Tracks'],
+          ['filtering', 'Filtering & Views'],
+          ['board-settings', 'Board Settings & Sharing'],
+          ['export-import', 'Export & Import'],
           ['breaking-work-down', 'Breaking Work Down: Which Tool?'],
           ['card-descriptions', 'Card Descriptions'],
           ['custom-fields', 'Custom Fields'],

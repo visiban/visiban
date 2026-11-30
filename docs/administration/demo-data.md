@@ -224,7 +224,7 @@ Each move is recorded in the card's History.
 
 **Archive is hidden only in the UI.** The bulk toolbar, context menu, command palette and card panel do not offer Archive or Delete, but the server still permits archive.
 
-The web app disables or hides refused controls up front with the reason ("This is a shared demo — …"). `DemoWriteBlockedToast` is the safety net for anything without that treatment: a warning in the [notification stack](../features/board.md#notifications) that stays up 8 seconds.
+The web app disables or hides refused controls up front with the reason ("This is a shared demo — …"). `DemoWriteBlockedToast` is the safety net for anything without that treatment: a warning in the [notification stack](../features/cards.md#notifications) that stays up 8 seconds.
 
 **The reset is containment, not a control.** On `DEMO_RESET_SCHEDULE` (hourly by default) the reset wipes the **whole database** and reseeds it, ending every session. Visitors are told on the login page and in the demo bar, warned five minutes before, and returned to the login page with a "demo was reset" notice.
 

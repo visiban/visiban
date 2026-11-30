@@ -12,7 +12,7 @@ Swimlane fields are a separate per-board schema from [card fields](custom-fields
 
 **By the numbers:** up to **30 swimlane fields** (*changed in 1.3*). The band shows the Band fields; the rest sit behind **Show N more**. A board whose fields have no [Show setting](../api/boards.md#band-visibility-since-13) yet treats the first two as Band and the rest as Details.
 
-**Filtering:** every swimlane field type can hide lanes from the board, whatever its Show setting; see [Lane filters](board.md#lane-filters) (1.3+). Text and URL fields offer **contains**, **does not contain**, and **matches wildcard** (`*` any text, `?` one character, matches any part of the value); see [Text operators and wildcards](board.md#text-operators-and-wildcards). Admin-only fields are offered there to board admins only.
+**Filtering:** every swimlane field type can hide lanes from the board, whatever its Show setting; see [Lane filters](filtering.md#lane-filters) (1.3+). Text and URL fields offer **contains**, **does not contain**, and **matches wildcard** (`*` any text, `?` one character, matches any part of the value); see [Text operators and wildcards](filtering.md#text-operators-and-wildcards). Admin-only fields are offered there to board admins only.
 
 **Yes, but:** `is_required` is not yet enforced; see [Limitations](custom-fields.md#limitations-in-this-release).
 
@@ -80,7 +80,7 @@ Fields that do not fit show first in the lane details, behind **Show N more**, a
 
 ### Swimlane fields in the lane band
 
-A swimlane's header is a full-width [band](board.md#swimlanes). It shows the Band fields inline (the first **two** by default) as `Label value` pairs, right after the name, in the order set on the Swimlane fields tab.
+A swimlane's header is a full-width [band](swimlanes.md#swimlanes). It shows the Band fields inline (the first **two** by default) as `Label value` pairs, right after the name, in the order set on the Swimlane fields tab.
 
 - **Show N more** sits after them. N counts the Details and Hidden fields you can see, set or not, plus any Band fields that [do not fit](#band-fit); the lane's default team is not counted.
 - **The details grid** opens on its own line inside the band: one row per Details field in Swimlane fields order, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. Then comes the **Hidden on band** group. The grid always shows field names.
