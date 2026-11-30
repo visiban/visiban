@@ -96,7 +96,7 @@ find_hits() {
     # insq = 1 starts inside a single-quoted string; OPEN_SQ reports whether the
     # text ends inside one. An unquoted `#` starting a word ends the scan.
     function unquote(s, insq,   o, i, c, n, top, st, depth, m) {
-      o = ""; top = 0; st[0] = "c"; depth[0] = 0; n = length(s)
+      CUT = 0; o = ""; top = 0; st[0] = "c"; depth[0] = 0; n = length(s)
       if (insq) st[++top] = "s"
       for (i = 1; i <= n; i++) {
         c = substr(s, i, 1); m = st[top]
@@ -110,7 +110,7 @@ find_hits() {
           continue
         }
         if (c == "\\") { o = o substr(s, i, 2); i++; continue }
-        if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:]]/)) break
+        if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:]]/)) { CUT = 1; break }
         if (c == sq) st[++top] = "s"
         else if (c == "\"") st[++top] = "d"
         else if (c == "(") depth[top]++
@@ -120,6 +120,12 @@ find_hits() {
       }
       OPEN_SQ = (st[top] == "s")
       return o
+    }
+    # 1 when the text ends in a comment under both readings, so a trailing
+    # `|` or `\` in it continues nothing.
+    function in_comment(s) {
+      unquote(s, 0); if (!CUT) return 0
+      unquote(s, open_sq); return CUT
     }
     # `- '\''cmd'\''` / `- "cmd"`: YAML quoting around a whole script item.
     function unyaml(s,   pre, rest) {
@@ -137,10 +143,10 @@ find_hits() {
     }
     { l = $0
       if (ENVIRON["MODE"] == "yaml") l = unyaml(l)
-      if (l ~ /\\$/) { sub(/\\$/, "", l); buf = buf l " "; if (!start) start = NR; next }
+      if (l ~ /\\$/ && !in_comment(buf l)) { sub(/\\$/, "", l); buf = buf l " "; if (!start) start = NR; next }
       # A trailing pipe continues the pipeline; a YAML block-scalar indicator
       # (`- |`, `script: |`) and a comment do not.
-      if (l ~ /[^|]\|[[:space:]]*$/ && l !~ /^[[:space:]]*#/ &&
+      if (l ~ /[^|]\|[[:space:]]*$/ && !in_comment(buf l) &&
           l !~ /^[[:space:]]*(-[[:space:]]+)?([^[:space:]]+:[[:space:]]+)?\|[[:space:]]*$/) {
         buf = buf l " "; if (!start) start = NR; next }
       line = buf l; s = start ? start : NR; buf = ""; start = 0
@@ -267,6 +273,9 @@ if [ "$SELF_TEST" -eq 1 ]; then
   mk hbad21 "$pre"$'yq \'select(.a)\n  | .b\' <<<"$r" \\\n  | grep -v x | head -1 || true'
   mk hbad22 "$pre"$'awk \'\n  { print }\n\' "$f" | head -1'
   mk hok8 "$pre"$'echo ok # don\'t pipe | head\necho "a | head"'
+  mk hbad23 "$pre"$'x=1 # columns: a |\ncmd | head -1'
+  mk hbad24 "$pre"$'x=1 # note \\\ncmd | head -1'
+  mk hbad25 "$pre"$'# note \\\ncmd | head -1'
   mk hok1 "$pre"$'head -1 "$f"\nx="$(head -c 300 "$f")"\ncmd || head -1 "$f"'
   mk hok2 "$pre"$'cmd | header\ncmd | head.sh\ncmd | head_x\ncmd | head-x\ncmd | ./head'
   mk hok3 "$pre"$'cmd | sed -n \'1p\'\ncmd | awk \'NR<=20\''
@@ -279,7 +288,7 @@ if [ "$SELF_TEST" -eq 1 ]; then
   mky yhbad1 .gitlab-ci.yml $'job:\n  script:\n    - kind version && kubectl version 2>/dev/null | head -1 && helm version'
   mky yhbad2 .gitlab-ci.yml $'job:\n  script:\n    - |\n      BIN="$(find /tmp -type f | head -1)"'
   mky yhok1 .gitlab-ci.yml $'job:\n  script:\n    - kubectl version | sed -n \'1p\'\n    - head -5 file'
-  for b in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22; do expect "hbad$b detected" 1 "$tmp/hbad$b"; done
+  for b in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do expect "hbad$b detected" 1 "$tmp/hbad$b"; done
   for ok in 1 2 3 4 5 6 7 8; do expect "hok$ok clean" 0 "$tmp/hok$ok"; done
   for b in bad17 bad18 yhbad1 yhbad2; do expect "$b detected" 1 "$tmp/$b"; done
   expect "yhok1 clean" 0 "$tmp/yhok1"
