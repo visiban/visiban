@@ -154,8 +154,8 @@ GUARD_JOB = "release-main-pipeline-guard"
 
 # Present in every main push pipeline (unconditional `$CI_COMMIT_BRANCH ==
 # $CI_DEFAULT_BRANCH` rule). Missing from the pipeline = refuse. A parallel
-# job (`backend-test`, `parallel: 8`) matches its `name i/n` instances, and
-# every instance must pass.
+# job (`backend-test`, `parallel: 8`; `backend-test-slow`, `parallel: 2`)
+# matches its `name i/n` instances, and every instance must pass.
 ALWAYS_REQUIRED = (
     # Test suites: the publish path's own historical `needs:`, plus the rest.
     "backend-test",
@@ -827,6 +827,8 @@ def _self_test() -> int:
         for name in ALWAYS_REQUIRED:
             if name == "backend-test":
                 jobs += [job(f"backend-test {i}/8", jid=100 + i) for i in range(1, 9)]
+            elif name == "backend-test-slow":
+                jobs += [job(f"backend-test-slow {i}/2", jid=200 + i) for i in (1, 2)]
             else:
                 jobs.append(job(name))
         jobs += [job("oidc-smoke", allow_failure=True), job("pages")]
@@ -1016,6 +1018,12 @@ def _self_test() -> int:
     jobs = [j for j in green_jobs() if not j["name"].startswith("backend-test ")]
     rc, log, _ = run(Fake(push, {900: jobs}))
     check("no parallel instances of an always-required job -> refused", rc == 1 and "backend-test: not in" in log, log)
+    # backend-test-slow is parallel: 2 (#2816).
+    rc, log, _ = run(Fake(push, {900: replace(green_jobs(), "backend-test-slow 2/2", status="failed")}))
+    check("one failed backend-test-slow instance -> refused", rc == 1 and "backend-test-slow 2/2: failed" in log, log)
+    jobs = [j for j in green_jobs() if not j["name"].startswith("backend-test-slow ")]
+    rc, log, _ = run(Fake(push, {900: jobs}))
+    check("no backend-test-slow instances -> refused", rc == 1 and "backend-test-slow: not in" in log, log)
 
     # 13b. a pipeline that never gets any jobs is not a pass
     rc, log, _ = run(Fake(push, {900: []}), timeout=120, poll=30)

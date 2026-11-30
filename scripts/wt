@@ -16,6 +16,9 @@
 #                                        you never turned into a worktree, or a stale
 #                                        lock left by a crashed session).
 #   scripts/wt list                      List active worktrees and WIP count.
+#   scripts/wt path <branch>             Print the path of the worktree (main checkout
+#                                        included) that has <branch> checked out; print
+#                                        nothing, exit 0, when no worktree holds it.
 #   scripts/wt remove <issue|name>       Remove a worktree by issue # or name. Clears the
 #                                        issue's status::wip lock if one was applied.
 #   scripts/wt prune                     Remove worktrees whose branches were merged to
@@ -1041,6 +1044,18 @@ cmd_doctor() {
   say "WIP: $(wt_count)/$WT_CAP active worktrees"
 }
 
+# Whole-line matches only, so a branch name that prefixes another never matches,
+# and the path is the full remainder after "worktree " (spaces survive). The name
+# goes through ENVIRON because awk -v would process backslash escapes in it.
+cmd_path() {
+  local branch="${1:-}"
+  [[ -n "$branch" ]] || die "usage: wt path <branch>"
+  git -C "$REPO_ROOT" worktree list --porcelain \
+    | WT_PATH_REF="branch refs/heads/$branch" awk '
+        /^worktree /{p = substr($0, 10)}
+        $0 == ENVIRON["WT_PATH_REF"] {print p}'
+}
+
 cmd_help() { sed -n '2,/^$/p' "$0" | sed -E 's/^# ?//'; }
 
 # ---------------------------------------------------------------------------
@@ -1052,6 +1067,7 @@ case "${1:-help}" in
   claim)      shift; cmd_claim "$@" ;;
   release)    shift; cmd_release "$@" ;;
   list|ls)    cmd_list ;;
+  path)       shift; cmd_path "$@" ;;
   remove|rm)  shift; cmd_remove "$@" ;;
   prune)      shift; cmd_prune "$@" ;;
   stash)      shift; cmd_stash "$@" ;;

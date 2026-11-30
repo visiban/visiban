@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
@@ -192,7 +192,8 @@ export default function AnalyticsSwimlanes({
     // timeZone is a refetch key only (#2051).
   }, [boardId, days, labelId, groupId, attempt, timeZone]);
 
-  useEffect(() => { onFetchedFilters?.(fetched); }, [fetched, onFetchedFilters]);
+  // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
+  useLayoutEffect(() => { onFetchedFilters?.(fetched); }, [fetched, onFetchedFilters]);
 
   const scale = useMemo(() => (data ? barScale(data) : 1), [data]);
   const finding = data ? findingText(data) : null;
