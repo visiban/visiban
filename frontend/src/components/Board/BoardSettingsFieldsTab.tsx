@@ -1086,7 +1086,16 @@ function FieldEditPanel({
             <SortableChoiceList
               choices={form.choices}
               onMove={moveChoice}
-              renderRow={(choice, i) => (
+              renderRow={(choice, i) => {
+                const nameInput = (
+                  <input
+                    type="text"
+                    value={choice}
+                    onChange={(e) => updateChoice(i, e.target.value)}
+                    className={`bg-surface border border-line rounded px-2 py-1 text-xs text-fg-secondary min-w-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isDimension ? "w-full sm:flex-1" : "flex-1"}`}
+                  />
+                );
+                return (
                 <>
                   <ChoiceColorPicker
                     choice={choice}
@@ -1097,30 +1106,26 @@ function FieldEditPanel({
                     }))}
                   />
                   {/* On a phone a dimension's resolution sits under the name, which would otherwise collapse (#2730). */}
-                  <div className="flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-                  <input
-                    type="text"
-                    value={choice}
-                    onChange={(e) => updateChoice(i, e.target.value)}
-                    className="bg-surface border border-line rounded px-2 py-1 text-xs text-fg-secondary w-full min-w-0 sm:flex-1 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                  />
-                  {isDimension && (
-                    <SelectDropdown<DimensionResolution>
-                      size="xs"
-                      className="w-full sm:w-36 shrink-0 [&>button]:w-full [&>button]:justify-between"
-                      ariaLabel={choice.trim() ? `Resolution for ${choice.trim()}` : `Resolution for choice ${i + 1}`}
-                      value={form.choice_states[i] ?? "open"}
-                      options={RESOLUTION_OPTIONS}
-                      onChange={(state) => setForm((f) => ({
-                        ...f,
-                        choice_states: f.choices.map((_, idx) => (idx === i ? state : f.choice_states[idx] ?? null)),
-                      }))}
-                    />
-                  )}
-                  </div>
+                  {isDimension ? (
+                    <div className="flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                      {nameInput}
+                      <SelectDropdown<DimensionResolution>
+                        size="xs"
+                        className="w-full sm:w-36 shrink-0 [&>button]:w-full [&>button]:justify-between"
+                        ariaLabel={choice.trim() ? `Resolution for ${choice.trim()}` : `Resolution for choice ${i + 1}`}
+                        value={form.choice_states[i] ?? "open"}
+                        options={RESOLUTION_OPTIONS}
+                        onChange={(state) => setForm((f) => ({
+                          ...f,
+                          choice_states: f.choices.map((_, idx) => (idx === i ? state : f.choice_states[idx] ?? null)),
+                        }))}
+                      />
+                    </div>
+                  ) : nameInput}
                   <button type="button" onClick={() => removeChoice(i)} aria-label={choice.trim() ? `Remove choice ${choice.trim()}` : `Remove choice ${i + 1}`} className="text-fg-muted hover:text-danger text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded">✕</button>
                 </>
-              )}
+                );
+              }}
             />
           </div>
           {/* Shown only once a choice actually has a color to lose. */}
