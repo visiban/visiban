@@ -297,7 +297,7 @@ Each link opens that topic's section on its own page.
 - <a id="export-import"></a>[export import](export-import.md#export-import)
 - <a id="export"></a>[export](export-import.md#export)
 - <a id="export-audit-history"></a>[export audit history](export-import.md#export-audit-history)
-- <a id="board-settings-in-a-json-export-since-13"></a>[board settings in a json export since](export-import.md#board-settings-in-a-json-export-since-13)
+- <a id="board-settings-in-a-json-export-since-13"></a>[board settings in a json export since](export-import.md#board-settings-in-a-json-export)
 - <a id="import"></a>[import](export-import.md#import)
 - <a id="choosing-what-to-import"></a>[choosing what to import](export-import.md#choosing-what-to-import)
 - <a id="dates-on-import"></a>[dates on import](export-import.md#dates-on-import)
