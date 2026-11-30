@@ -37,6 +37,9 @@ interface Props {
 
 type Dropdown = "move" | "assign" | "priority" | null;
 
+// 44px minimum target on touch devices, for every button and menu item here (#2134).
+const TOUCH_TARGET = "[@media(pointer:coarse)]:min-h-11";
+
 export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError }: Props) {
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [busy, setBusy] = useState(false);
@@ -260,7 +263,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     <>
       {/* An open menu opens upward into the space the toast region floats in,
           so the toolbar outranks the region (z-[55]) while one is open. */}
-      <div ref={rootRef} className={`fixed bottom-4 left-1/2 -translate-x-1/2 ${dropdown !== null ? "z-[56]" : "z-40"} w-max max-w-[calc(100%-2rem)] flex flex-wrap items-center justify-center gap-2 bg-surface text-fg rounded-lg shadow-2xl px-4 py-2.5 border border-line`}>
+      <div ref={rootRef} className={`fixed bottom-4 left-1/2 -translate-x-1/2 ${dropdown !== null ? "z-[56]" : "z-40"} w-max max-w-[calc(100%-2rem)] flex flex-wrap items-center justify-center gap-2 bg-surface text-fg rounded-lg shadow-2xl px-4 max-sm:pr-14 py-2.5 border border-line`}>
         <span className="text-sm font-medium tabular-nums">
           {count} selected
         </span>
@@ -276,7 +279,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
             aria-haspopup="menu"
             aria-expanded={dropdown === "move"}
             {...refusalProps("move", moveEntry)}
-            className={`text-xs px-2.5 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${moveEntry.enabled ? "hover:bg-surface-hover" : "opacity-40 cursor-not-allowed"}`}
+            className={`${TOUCH_TARGET} text-xs px-2.5 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${moveEntry.enabled ? "hover:bg-surface-hover" : "opacity-40 cursor-not-allowed"}`}
           >
             Move to...
           </button>
@@ -293,7 +296,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
                   role="menuitem"
                   onClick={() => handleMove(col.value)}
                   onKeyDown={(e) => handleMoveItemKeyDown(e, i)}
-                  className={`flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg ${MENU_ITEM_FOCUS_RING}`}
+                  className={`${TOUCH_TARGET} flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col.dot }} />
                   {col.label}
@@ -313,7 +316,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
             aria-haspopup="menu"
             aria-expanded={dropdown === "assign"}
             {...refusalProps("assign", assignEntry)}
-            className={`text-xs px-2.5 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${assignEntry.enabled ? "hover:bg-surface-hover" : "opacity-40 cursor-not-allowed"}`}
+            className={`${TOUCH_TARGET} text-xs px-2.5 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${assignEntry.enabled ? "hover:bg-surface-hover" : "opacity-40 cursor-not-allowed"}`}
           >
             Assign to...
           </button>
@@ -330,7 +333,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
                   role="menuitem"
                   onClick={() => handleAssign(m.value as number | null)}
                   onKeyDown={(e) => handleAssignItemKeyDown(e, i)}
-                  className={`w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover ${m.italic ? "text-fg-tertiary italic hover:text-fg-secondary" : "text-fg"} ${MENU_ITEM_FOCUS_RING}`}
+                  className={`${TOUCH_TARGET} w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover ${m.italic ? "text-fg-tertiary italic hover:text-fg-secondary" : "text-fg"} ${MENU_ITEM_FOCUS_RING}`}
                 >
                   {m.label}
                 </button>
@@ -349,7 +352,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
             aria-haspopup="menu"
             aria-expanded={dropdown === "priority"}
             {...refusalProps("priority", priorityEntry)}
-            className={`text-xs px-2.5 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${priorityEntry.enabled ? "hover:bg-surface-hover" : "opacity-40 cursor-not-allowed"}`}
+            className={`${TOUCH_TARGET} text-xs px-2.5 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${priorityEntry.enabled ? "hover:bg-surface-hover" : "opacity-40 cursor-not-allowed"}`}
           >
             Priority...
           </button>
@@ -366,7 +369,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
                   role="menuitem"
                   onClick={() => handlePriority(p.value as Priority)}
                   onKeyDown={(e) => handlePriorityItemKeyDown(e, i)}
-                  className={`flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg capitalize ${MENU_ITEM_FOCUS_RING}`}
+                  className={`${TOUCH_TARGET} flex items-center gap-2 w-full text-left text-xs px-3 py-1.5 hover:bg-surface-hover text-fg capitalize ${MENU_ITEM_FOCUS_RING}`}
                 >
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: p.dot }} />
                   {String(p.value)}
@@ -391,7 +394,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
           title={demoMode ? DEMO_CARD_FOOTER_NOTE : archiveEntry.reason}
           aria-label={demoMode ? `Archive. ${DEMO_CARD_FOOTER_NOTE}` : undefined}
           aria-describedby={!demoMode && !archiveEntry.enabled ? `${refusalIdPrefix}-archive` : undefined}
-          className={`text-xs px-2.5 py-1.5 rounded text-warning transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+          className={`${TOUCH_TARGET} text-xs px-2.5 py-1.5 rounded text-warning transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
             demoMode || !archiveEntry.enabled ? "opacity-40 cursor-not-allowed" : "hover:bg-warning/20 hover:text-warning-on-tint"
           }`}
         >
@@ -406,7 +409,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
           title={demoMode ? DEMO_CARD_FOOTER_NOTE : deleteEntry.reason}
           aria-label={demoMode ? `Delete. ${DEMO_CARD_FOOTER_NOTE}` : undefined}
           aria-describedby={!demoMode && !deleteEntry.enabled ? `${refusalIdPrefix}-delete` : undefined}
-          className={`text-xs px-2.5 py-1.5 rounded text-danger transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+          className={`${TOUCH_TARGET} text-xs px-2.5 py-1.5 rounded text-danger transition disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
             demoMode || !deleteEntry.enabled ? "opacity-40 cursor-not-allowed" : "hover:bg-danger/20 hover:text-danger-on-tint"
           }`}
         >
@@ -416,11 +419,14 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
 
         <span aria-hidden="true" className="hidden sm:block w-px h-5 bg-surface-active" />
 
-        {/* Deselect */}
+        {/* Deselect. Below `sm` the bar wraps, so the close button leaves the
+            flow and sits in the top-right corner, level with the first row
+            (the bar reserves it with max-sm:pr-14). DOM and Tab order do not
+            change (#2134). */}
         <button type="button"
           onClick={() => { setPartialError(null); onClearSelection(); }}
           disabled={busy}
-          className="text-fg-tertiary hover:text-fg transition p-1 disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+          className={`${TOUCH_TARGET} [@media(pointer:coarse)]:min-w-11 inline-flex items-center justify-center max-sm:absolute max-sm:top-2.5 max-sm:right-1 text-fg-tertiary hover:text-fg transition p-1 disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}
           title="Deselect all (Esc)"
           aria-label="Deselect all (Esc)"
         >
