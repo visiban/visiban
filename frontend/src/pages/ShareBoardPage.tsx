@@ -94,7 +94,7 @@ function StaticSwimlaneSidebar({ swimlane }: { swimlane: PublicSwimlane }) {
       className="bg-surface flex items-center px-3 py-2 min-w-0"
       style={{ borderLeft: `4px solid ${swimlane.color}` }}
     >
-      <span className="text-sm text-fg-secondary break-words">{swimlane.name}</span>
+      <span className="min-w-0 text-sm text-fg-secondary break-words">{swimlane.name}</span>
     </div>
   );
 }
@@ -389,7 +389,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
         return (
           <section key={lane.id} aria-label={lane.name} className="flex flex-col gap-2">
             <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2" style={{ borderLeft: `4px solid ${lane.color}` }}>
-              <h2 className="flex-1 min-w-0 truncate text-sm font-semibold text-fg">{lane.name}</h2>
+              <h2 className="flex-1 min-w-0 break-words text-sm font-semibold text-fg">{lane.name}</h2>
               <span className="text-xs text-fg-secondary">{cards.length}</span>
             </div>
             <div className="flex flex-col gap-2 rounded-lg bg-canvas p-2">

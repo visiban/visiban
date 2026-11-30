@@ -22,4 +22,17 @@ describe("HealthOffTrackInput Escape (#2826)", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("lets Escape close the modal when the focused input has nothing to revert", () => {
+    const onClose = vi.fn();
+    render(
+      <ModalWrapper open onClose={onClose} title="Settings">
+        <HealthOffTrackInput value={5} onSave={vi.fn()} />
+      </ModalWrapper>,
+    );
+    const input = screen.getByRole("spinbutton");
+    input.focus();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

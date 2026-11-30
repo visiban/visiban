@@ -38,9 +38,11 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
   // value again while the first PATCH is in flight: one save at a time.
   const savingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Reverts the typed value and keeps the modal open, only while this input has focus.
+  // Reverts a typed value and keeps the modal open, only while this input has focus.
   useEscapeStack(() => {
     if (!inputRef.current || document.activeElement !== inputRef.current) return false;
+    // Nothing to revert: let Escape close Board Settings.
+    if (draft === String(value) && !error) return false;
     setDraft(String(value));
     setError(null);
   }, ESCAPE_PRIORITY);
