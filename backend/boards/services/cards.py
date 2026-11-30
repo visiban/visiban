@@ -1134,6 +1134,13 @@ def create_card(
             moved_by=actor,
             notes="Card created",
             entry_unmet=_warn_record(outcome),
+            # #2822: a card created in a gated stage records the sub-column it
+            # starts in, as a move into the stage does, so its first visit has
+            # gate evidence and counts in the work/wait split (owner decision
+            # 2026-11-29). ``gates_passed`` is read-only on create, so this is
+            # the first sub-column. NULL in a column with no sub-columns, as a
+            # move writes it. Not backfilled: history is append-only.
+            to_gates_passed=card.gates_passed if SubColumn.objects.filter(column=column).exists() else None,
         )
         # A create that sends the "assigned" notification must not also send
         # the creation "moved to <column>" one: one notification, not two.

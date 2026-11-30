@@ -1883,7 +1883,14 @@ def _outside_planned(card, visit):
     spans = visit.wait_spans
     if spans is not None:
         spans = [(max(begin, released), end) for begin, end in spans if end > released]
-    return replace(visit, start=released, wait_spans=spans)
+    # The per-sub-column stays get the same clip (#2822), so a released child's
+    # planned wait is in no sub-column's percentiles either. Sub-column counts
+    # and blocked time read ``card.visits`` unclipped on purpose: they count
+    # cards and blocks, as WIP, cumulative flow and the column's blocked time do.
+    sub_spans = visit.sub_spans
+    if sub_spans is not None:
+        sub_spans = [(max(begin, released), end, uid) for begin, end, uid in sub_spans if end > released]
+    return replace(visit, start=released, wait_spans=spans, sub_spans=sub_spans)
 
 
 def _dwell_visits(flow):

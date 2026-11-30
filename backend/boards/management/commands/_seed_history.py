@@ -37,7 +37,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from boards import broadcast as _broadcast
-from boards.models import Card, CardActivity, CardMovement
+from boards.models import Card, CardActivity, CardMovement, SubColumn
 from boards.services.cards import delete_boards_locked
 
 #: The note ``services.cards.create_card`` writes on a card's first movement.
@@ -77,6 +77,12 @@ def record_creation(card, *, column, swimlane, actor, at):
     """
     mv = _movement(card, src=None, dst=column, src_lane=None, dst_lane=swimlane,
                    actor=actor, at=at, notes=CREATED_NOTE)
+    # As ``create_card`` writes it (#2822): a creation in a gated stage records
+    # the sub-column the card starts in. A seed that splits the stage later
+    # leaves it NULL, which is history from before the split.
+    if SubColumn.objects.filter(column=column).exists():
+        CardMovement.objects.filter(pk=mv.pk).update(to_gates_passed=card.gates_passed)
+        mv.to_gates_passed = card.gates_passed
     Card.objects.filter(pk=card.pk).update(created_at=at, created_by=actor)
     card.created_at, card.created_by = at, actor
     return mv
