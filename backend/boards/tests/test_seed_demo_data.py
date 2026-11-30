@@ -1188,6 +1188,45 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         self.assertFalse(setting.uploads_enabled)
         self.assertEqual(setting.registration_mode, SiteSetting.RegistrationMode.CLOSED)
 
+    # #2607: every activity type the product can emit is in the seeded corpus.
+
+    def test_every_event_type_appears_at_least_once(self):
+        seeded = set(CardActivity.objects.values_list("event_type", flat=True).distinct())
+        # Derived from the model's choices, so a type added without a seed fails here.
+        self.assertEqual(sorted(set(CardActivity.EventType.values) - seeded), [])
+
+    def test_dimension_plans_match_their_history(self):
+        """#2703: each seeded plan is what its three history rows say it is."""
+        from boards.models import CardDimensionPlan
+
+        ET = CardActivity.EventType
+        plans = list(CardDimensionPlan.objects.select_related("card", "field_definition", "owner"))
+        self.assertEqual(sorted(p.field_definition.name for p in plans), ["Legal review", "Security review"])
+        for plan in plans:
+            rows = CardActivity.objects.filter(card=plan.card, item_text=plan.field_definition.name)
+            self.assertEqual(
+                {r.event_type: r.to_value for r in rows if r.event_type.startswith("dimension_")},
+                {
+                    ET.DIMENSION_OWNER_CHANGED: plan.owner.username,
+                    ET.DIMENSION_NEXT_ACTION_CHANGED: plan.next_action,
+                    ET.DIMENSION_TARGET_DATE_CHANGED: plan.target_date.isoformat(),
+                },
+            )
+        # One plan is overdue, so the card face has something needing attention.
+        self.assertTrue(any(p.target_date < timezone.localdate() for p in plans))
+
+    def test_blocks_overrides_and_links_have_their_backing_rows(self):
+        from boards.models import CardOverride
+
+        ET = CardActivity.EventType
+        # An open block mirrors onto the card; a cleared one has its resolution.
+        self.assertTrue(CardBlock.objects.filter(unblocked_at__isnull=True, card__blocked_at__isnull=False).exists())
+        self.assertTrue(CardBlock.objects.filter(unblocked_at__isnull=False).exclude(resolution="").exists())
+        self.assertEqual(CardActivity.objects.filter(event_type=ET.BLOCKED).count(), CardBlock.objects.count())
+        # An override has both its audit row and its history row, per card.
+        forced = set(CardOverride.objects.values_list("card_id", flat=True))
+        self.assertEqual(forced, set(CardActivity.objects.filter(event_type=ET.OVERRIDE_USED).values_list("card_id", flat=True)))
+
 
 @override_settings(**_DEMO_SITE_SETTINGS)
 class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
@@ -2895,47 +2934,10 @@ class DemoSiteFlagshipOverlayTests(TestCase):
 
 @override_settings(**_DEMO_SITE_SETTINGS)
 class DemoSiteActivityVocabularyTests(TestCase):
-    """#2607: every activity type the product can emit is in the seeded corpus."""
+    """#2607: the seeded activity corpus survives a wipe and reseed.
 
-    def test_every_event_type_appears_at_least_once(self):
-        _seed(demo_site=True)
-        seeded = set(CardActivity.objects.values_list("event_type", flat=True).distinct())
-        # Derived from the model's choices, so a type added without a seed fails here.
-        self.assertEqual(sorted(set(CardActivity.EventType.values) - seeded), [])
-
-    def test_dimension_plans_match_their_history(self):
-        """#2703: each seeded plan is what its three history rows say it is."""
-        from boards.models import CardDimensionPlan
-
-        _seed(demo_site=True)
-        ET = CardActivity.EventType
-        plans = list(CardDimensionPlan.objects.select_related("card", "field_definition", "owner"))
-        self.assertEqual(sorted(p.field_definition.name for p in plans), ["Legal review", "Security review"])
-        for plan in plans:
-            rows = CardActivity.objects.filter(card=plan.card, item_text=plan.field_definition.name)
-            self.assertEqual(
-                {r.event_type: r.to_value for r in rows if r.event_type.startswith("dimension_")},
-                {
-                    ET.DIMENSION_OWNER_CHANGED: plan.owner.username,
-                    ET.DIMENSION_NEXT_ACTION_CHANGED: plan.next_action,
-                    ET.DIMENSION_TARGET_DATE_CHANGED: plan.target_date.isoformat(),
-                },
-            )
-        # One plan is overdue, so the card face has something needing attention.
-        self.assertTrue(any(p.target_date < timezone.localdate() for p in plans))
-
-    def test_blocks_overrides_and_links_have_their_backing_rows(self):
-        from boards.models import CardOverride
-
-        _seed(demo_site=True)
-        ET = CardActivity.EventType
-        # An open block mirrors onto the card; a cleared one has its resolution.
-        self.assertTrue(CardBlock.objects.filter(unblocked_at__isnull=True, card__blocked_at__isnull=False).exists())
-        self.assertTrue(CardBlock.objects.filter(unblocked_at__isnull=False).exclude(resolution="").exists())
-        self.assertEqual(CardActivity.objects.filter(event_type=ET.BLOCKED).count(), CardBlock.objects.count())
-        # An override has both its audit row and its history row, per card.
-        forced = set(CardOverride.objects.values_list("card_id", flat=True))
-        self.assertEqual(forced, set(CardActivity.objects.filter(event_type=ET.OVERRIDE_USED).values_list("card_id", flat=True)))
+    The checks that only read one seed are in ``SeedDemoSiteContentTests`` (#2818).
+    """
 
     @pytest.mark.slow
     def test_the_corpus_is_the_same_after_a_wipe_and_reseed(self):
