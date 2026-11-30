@@ -1,6 +1,7 @@
+import { Fragment, useState } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
-import { splitOfCell, swimlanesNote } from "./heatmap";
+import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -100,6 +101,16 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
 
   const capNote = swimlanesNote(data, canExport);
 
+  // Split columns the reader has opened into their sub-columns (#2764); closed by default.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (col: string) => setExpanded(prev => {
+    const next = new Set(prev);
+    if (!next.delete(col)) next.add(col);
+    return next;
+  });
+  const openSubs = (col: string) => (expanded.has(col) ? subColumnsOf(data, col) : []);
+  const anyOpen = activeCols.some(col => openSubs(col).length > 0);
+
   return (
       <div className="flex flex-col gap-4 min-w-0">
         {/* Description line — reserved height so toolbar doesn't jump */}
@@ -131,9 +142,31 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
               <tr className="text-left text-xs text-fg-tertiary uppercase tracking-wider">
                 <th className="pb-2 pr-4 font-medium sticky left-0 bg-surface">Swimlane</th>
                 {activeCols.map(col => (
-                  <th key={col} className="pb-2 px-3 font-medium text-center min-w-[90px]">
-                    {col}
-                  </th>
+                  <Fragment key={col}>
+                    <th scope="col" className="pb-2 px-3 font-medium text-center min-w-[90px]">
+                      {subColumnsOf(data, col).length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => toggle(col)}
+                          aria-expanded={expanded.has(col)}
+                          title={`${expanded.has(col) ? "Hide" : "Show"} sub-columns of ${col}`}
+                          className="inline-flex items-center gap-1 min-h-6 px-1 rounded uppercase tracking-wider font-medium hover:text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                        >
+                          {col}
+                          <svg className={`w-3 h-3 shrink-0 ${expanded.has(col) ? "rotate-90" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                          </svg>
+                        </button>
+                      ) : col}
+                    </th>
+                    {openSubs(col).map(sub => (
+                      <th key={sub.sub_column_uid} scope="col" className="pb-2 px-3 font-medium text-center min-w-[90px] normal-case">
+                        <span className="sr-only">{col}: </span>
+                        {sub.name}
+                        {sub.is_wait && <span className="block uppercase tracking-wide">Wait</span>}
+                      </th>
+                    ))}
+                  </Fragment>
                 ))}
                 <th className="pb-2 px-3 font-medium text-center">Velocity</th>
               </tr>
@@ -176,23 +209,36 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                     // A split column (#2750): its work and wait means under the total, over the
                     // stays with a sub-column record, so on older history they need not add up to it.
                     const split = splitOfCell(sw, col, mode);
+                    const subs = openSubs(col);
                     return (
-                      <td
-                        key={col}
-                        className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
-                        title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
-                      >
-                        {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
-                        {avg !== null ? `${avg}d` : "—"}
-                        {level && <span className="sr-only"> {level.label}</span>}
-                        {split && (
-                          <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
-                            {`work ${split.work}d · wait ${split.wait}d`}
-                          </span>
-                        )}
-                        {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
-                        {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
-                      </td>
+                      <Fragment key={col}>
+                        <td
+                          className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
+                          title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
+                        >
+                          {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
+                          {avg !== null ? `${avg}d` : "—"}
+                          {level && <span className="sr-only"> {level.label}</span>}
+                          {split && subs.length === 0 && (
+                            <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
+                              {`work ${split.work}d · wait ${split.wait}d`}
+                            </span>
+                          )}
+                          {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
+                          {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
+                        </td>
+                        {/* Sub-column medians carry no heat tier: the threshold is for the whole column. */}
+                        {subs.map(sub => {
+                          const median = subMedianOfCell(sw, col, sub.sub_column_uid, mode);
+                          const [one, many] = mode === "throughput" ? ["stay", "stays"] : ["card", "cards"];
+                          return (
+                            <td key={sub.sub_column_uid} className="py-1.5 px-3 text-center text-xs text-fg-secondary" data-testid="dwell-sub-cell">
+                              {median?.median_days != null ? `${median.median_days}d` : "—"}
+                              {median && <span className="block whitespace-nowrap text-fg-tertiary">{median.sample_size} {median.sample_size === 1 ? one : many}</span>}
+                            </td>
+                          );
+                        })}
+                      </Fragment>
                     );
                   })}
                   <td className="py-1.5 px-3 text-center text-xs text-fg-tertiary">
@@ -203,6 +249,11 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
             </tbody>
           </table>
         </div>
+        {anyOpen && (
+          <p className="text-xs text-fg-tertiary" data-testid="dwell-sub-note">
+            Sub-column cells are {mode === "throughput" ? "median time per stay" : "the median time so far of the cards in the column now"}, over visits with a sub-column record. Each has its own median, so they need not add up to the column&apos;s average. A median needs at least 5.
+          </p>
+        )}
         <HeatmapLegend />
         {doneCols.size > 0 && (
           <p className="text-xs text-fg-tertiary">
