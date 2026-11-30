@@ -447,7 +447,6 @@ Read the notes for every version between your current release and the target bef
     - **403 before 400.** `PUT`/`PATCH` on a board, and `POST`, `PUT`, and `PATCH` on a column, label, swimlane, card custom-field definition, or swimlane custom-field definition, now check the caller's role before validating the body. A caller below board admin who sent an invalid body got `400` with field errors; they now get `403`. Admins still get `400`, and a caller with no access still gets `404`.
     - **Card create answers `403` before `400`.** `POST /api/v1/boards/{id}/cards/` now checks the caller's role before validating the body (#2191). A viewer or collaborator who sent an invalid body got `400` with field errors; they now get `403`. Members still get `400`, and a caller with no access still gets `404`. See the [Cards API](../api/cards.md).
     - **Card move answers `403` before `400`.** `POST /api/v1/boards/{id}/cards/{card_id}/move/` now checks the caller's role before checking that the body is a JSON object (#2225). A viewer or collaborator who sent a non-object body (a bare array, for example) got `400`; they now get `403`. Members still get `400`, and a caller with no access still gets `404`. See [Move](../api/cards.md#move). `POST /api/v1/groups/{id}/transfer-ownership/` (see [Transfer ownership](../api/groups.md#transfer-ownership)) follows the same order: a non-owner gets `403` and a caller with no access `404` instead of `400` for a non-object body; the owner still gets `400`.
-    - **Overdue filter day.** The card list `?overdue=` filter now decides "today" in `INSTANCE_TIMEZONE` instead of the server host's local date. The new variable defaults to `UTC`, so this only affects hosts whose own time zone is not UTC (the shipped images run UTC). See [Instance time zone](configuration.md#instance-time-zone).
     - **Readiness `errors` keys.** `GET /api/health/readiness/` still returns the `errors` object on `503`, but its keys are deprecated and removal is planned for 2.0 (tracked on #1902). Decide readiness from the HTTP status code. See [Health](../api/health.md).
 
 !!! note "A card now turns overdue at midnight in `INSTANCE_TIMEZONE`"
@@ -650,6 +649,9 @@ Read the notes for every version between your current release and the target bef
 
 !!! note "Deleting a group or transferring it needs an admin membership on the group"
     Since 1.3 the owner of a group must also hold an admin membership on that group itself to delete it or transfer its ownership (#2114). A normally created group already satisfies this. If an owner's membership row is missing or is not admin, a superuser repairs it by transferring ownership in the Django admin; that offers only the group's other active members, so add one first if there is none.
+
+!!! note "Enterprise edition: a broken install now fails at startup (#1753)"
+    Since 1.3, an enterprise package whose own dependency is missing, that imports a missing `enterprise.*` submodule of its own, or that raises `ImportError: cannot import name ...` stops the process at startup with that error. 1.2 hid the error and started without the enterprise settings, routes or WebSocket routes, so an install that appears to work on 1.2 can fail to start on 1.3. Fix the reported import before you upgrade. An OSS-only install starts as before. See [A broken enterprise install fails startup](../architecture/open-core-boundary.md#a-broken-enterprise-install-fails-startup-1753).
 
 ### Upgrading to 1.2.x
 
