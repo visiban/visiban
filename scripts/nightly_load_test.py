@@ -30,7 +30,8 @@ cursor page, as a one-board user (#1805).
   - cards_archived          GET  /api/v1/boards/{id}/cards/archived/ (#2239, budget: #2237)
   - notifications_list      GET  /api/v1/notifications/
   - notifications_unread    GET  /api/v1/notifications/unread-count/
-  - linked_board_full       GET  .../{linked board}/full/            (#2424, 500 cards each with a parent)
+  - linked_board_full       GET  .../{linked board}/full/            (#2424, 500 cards each with a parent;
+                                                                      also the child board preview's read, #2739)
   - linked_card_list        GET  .../{linked board}/cards/           (#2424)
   - children_view           GET  .../{parent board}/children-view/   (#2538, 500 parents x ~100 children)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
@@ -976,6 +977,9 @@ def _self_test():
         failures.append("_gated_sample_card must refuse a fixture with no gated card")
     if set(_linked_endpoints("http://x", 8)) != set(_LINKED_SCENARIOS):
         failures.append("_linked_endpoints and _LINKED_SCENARIOS disagree")
+    # #2739: linked_board_full is the load budget for the child board preview, which sends /full/ with no query.
+    if _linked_endpoints("http://x", 8).get("linked_board_full") != "http://x/api/v1/boards/8/full/":
+        failures.append("linked_board_full must stay the bare /full/ the child board preview requests (#2739)")
     # Exactly the two reads the web app can ask for: metrics/overview/ on open, and analytics/ when
     # the Table view opens or Export is clicked (#2778); never summary/ or the single-chart
     # endpoints. Drift here means the fan-out stops measuring what the page asks for. Query strings included: days=90&limit=300 on both (no swimlane or label
