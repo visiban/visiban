@@ -29,7 +29,7 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from accounts.models import SCOPE_MCP_READ, SCOPE_READ, PersonalAccessToken, User
-from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Swimlane
+from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Label, Swimlane
 from boards.services import flow_metrics
 from boards.tests.test_flow_metrics import FlowFixture
 from boards.tests.test_flow_range_narrowing_2425 import AgedBoardMixin, _full_range_load
@@ -490,6 +490,154 @@ class AgingCardsTests(McpFlowFixture):
         self.assertEqual(count(), few)
 
 
+class LabelFilterAndAttentionTests(McpFlowFixture):
+    """``label_id`` on both flow tools, the swimlane and label cut on ``aging_cards``, and ``needs_attention`` (#2789).
+
+    Each is pinned to the REST endpoint that computes the same number, so the
+    tool reuses the REST path rather than re-implementing it.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.label = Label.objects.create(board=self.board, name="Bug")
+        self.client_ = APIClient()
+        self.client_.force_authenticate(self.user)
+
+    def rest(self, path, params):
+        response = self.client_.get(f"/api/v1/boards/{self.board.pk}/metrics/{path}/", params)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def label_cards(self, *cards):
+        for card in cards:
+            card.labels.add(self.label)
+
+    def test_label_cut_matches_the_rest_endpoints(self):
+        self.seed_completed()
+        self.label_cards(*Card.objects.filter(board=self.board).order_by("id")[:3])
+        result = self.call("board_flow_metrics", board_id=self.board.id, window_days=30, label_id=self.label.id)
+        rest_cycle = self.rest("cycle-time", {"days": 30, "label_id": self.label.id})
+        rest_throughput = self.rest("throughput", {"days": 30, "label_id": self.label.id, "period": "week"})
+        self.assertEqual(result["label_id"], self.label.id)
+        self.assertEqual(result["cycle_time"]["sample_size"], 3)
+        self.assertEqual(result["cycle_time"]["sample_size"], rest_cycle["sample_size"])
+        self.assertEqual(result["cycle_time"]["percentiles"], rest_cycle["percentiles"])
+        self.assertEqual(result["throughput"]["total"], rest_throughput["total"])
+        unfiltered = self.call("board_flow_metrics", board_id=self.board.id, window_days=30)
+        self.assertIsNone(unfiltered["label_id"])
+        self.assertEqual(unfiltered["cycle_time"]["sample_size"], 7)
+
+    def test_a_label_of_another_board_is_refused_like_a_missing_one(self):
+        other = Board.objects.create(name="Elsewhere", owner=self.user)
+        BoardMembership.objects.create(board=other, user=self.user, role="admin")
+        foreign = Label.objects.create(board=other, name="Foreign")
+        for tool in ("board_flow_metrics", "aging_cards", "needs_attention"):
+            with self.subTest(tool=tool):
+                result = self.call(tool, board_id=self.board.id, label_id=foreign.id)
+                missing = self.call(tool, board_id=self.board.id, label_id=foreign.id + 10_000)
+                self.assertEqual(result, missing)
+                self.assertEqual(result["error"]["code"], "validation_error")
+                self.assertIn("label_id", result["error"]["errors"])
+                for bad in (0, 2**40, True):
+                    bad_result = self.call(tool, board_id=self.board.id, label_id=bad)
+                    self.assertIn("label_id", bad_result["error"]["errors"])
+
+    def test_aging_cards_cut_reads_threshold_and_list_from_the_same_cards(self):
+        self.seed_completed()
+        slow = self.path(self.backlog, 12, self.doing, 10)
+        other_lane_slow = self.path(self.backlog, 12, self.doing, 10, lane=self.other_lane)
+        everything = self.call("aging_cards", board_id=self.board.id)
+        self.assertEqual({c["id"] for c in everything["cards"]}, {slow.id, other_lane_slow.id})
+        self.assertIsNone(everything["swimlane_id"])
+        self.assertIsNone(everything["label_id"])
+
+        # The label cut: only labeled cards are listed, and the thresholds read only labeled history.
+        self.label_cards(*Card.objects.filter(board=self.board).exclude(pk=other_lane_slow.pk))
+        labeled = self.call("aging_cards", board_id=self.board.id, label_id=self.label.id)
+        self.assertEqual([c["id"] for c in labeled["cards"]], [slow.id])
+        self.assertEqual(labeled["label_id"], self.label.id)
+        doing = next(c for c in labeled["columns"] if c["column_uid"] == self.doing.uid)
+        self.assertEqual(doing["sample_size"], 7)
+
+        # The swimlane cut: lane B has three finished Doing stays, under the
+        # sample-size rule, so its threshold is null and nothing is flagged.
+        lane_b = self.call("aging_cards", board_id=self.board.id, swimlane_id=self.other_lane.id)
+        self.assertEqual(lane_b["swimlane_id"], self.other_lane.id)
+        doing_b = next(c for c in lane_b["columns"] if c["column_uid"] == self.doing.uid)
+        self.assertEqual(doing_b["sample_size"], 3)
+        self.assertEqual(lane_b["cards"], [])
+
+    def test_aging_cards_refuses_a_swimlane_of_another_board(self):
+        result = self.call("aging_cards", board_id=self.board.id, swimlane_id=self.lane.id + 10_000)
+        self.assertEqual(result["error"]["code"], "validation_error")
+        self.assertIn("swimlane_id", result["error"]["errors"])
+
+    def seed_attention(self):
+        self.seed_completed()
+        self.owner = User.objects.create_user(username="attn_owner", password="pw", email="owner@example.com")
+        self.slow = self.path(self.backlog, 30, self.doing, 20)
+        Card.objects.filter(pk=self.slow.pk).update(assignee=self.owner)
+        self.blocked = self.path(self.backlog, 12, self.doing, 2, lane=self.other_lane)
+        Card.objects.filter(pk=self.blocked.pk).update(blocked_at=self.ago(1))
+        self.label_cards(self.slow)
+
+    def test_needs_attention_equals_the_rest_response(self):
+        self.seed_attention()
+        for filters in ({}, {"label_id": self.label.id}, {"swimlane_id": self.other_lane.id}):
+            with self.subTest(filters=filters):
+                result = self.call("needs_attention", board_id=self.board.id, window_days=30, **filters)
+                rest = self.rest("attention", {"days": 30, "limit": 100, **filters})
+                self.assertEqual(result["items"], rest["items"])
+                self.assertEqual(result["cycle_time_percentiles"], rest["cycle_time_percentiles"])
+                self.assertEqual(result["stalled_threshold_days"], rest["stalled_threshold_days"])
+                self.assertEqual(result["items_total"], rest["items_total"])
+                self.assertEqual(
+                    [{k: v for k, v in c.items() if k != "assignee"} for c in result["cards"]],
+                    [{k: v for k, v in c.items() if k != "assignee"} for c in rest["cards"]],
+                )
+        everything = self.call("needs_attention", board_id=self.board.id)
+        self.assertEqual({item["card_uid"] for item in everything["items"]}, {self.slow.uid, self.blocked.uid})
+        labeled = self.call("needs_attention", board_id=self.board.id, label_id=self.label.id)
+        self.assertEqual([item["card_uid"] for item in labeled["items"]], [self.slow.uid])
+
+    def test_needs_attention_assignee_is_the_mcp_user_shape(self):
+        self.seed_attention()
+        result = self.call("needs_attention", board_id=self.board.id)
+        owner = next(c for c in result["cards"] if c["id"] == self.slow.id)["assignee"]
+        self.assertEqual(owner, {"username": "attn_owner", "display_name": self.owner.display_name})
+        self.assertNotIn("owner@example.com", str(result))
+        unassigned = next(c for c in result["cards"] if c["id"] == self.blocked.id)
+        self.assertIsNone(unassigned["assignee"])
+
+    def test_needs_attention_limit_cuts_the_list_and_says_so(self):
+        self.seed_attention()
+        result = self.call("needs_attention", board_id=self.board.id, limit=1)
+        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["items_total"], 2)
+        self.assertTrue(result["sampled"])
+        self.assertEqual(len(result["cards"]), 1)
+        for bad in (0, 101, True, "5"):
+            with self.subTest(limit=bad):
+                refused = self.call("needs_attention", board_id=self.board.id, limit=bad)
+                self.assertIn("limit", refused["error"]["errors"])
+        # A direct caller's None is the cap (#1075 absent input): the cut fields stay in the payload.
+        capped = self.call("needs_attention", board_id=self.board.id, limit=None)
+        self.assertEqual(capped["items_total"], 2)
+        self.assertFalse(capped["sampled"])
+        bad_window = self.call("needs_attention", board_id=self.board.id, window_days=366)
+        self.assertIn("window_days", bad_window["error"]["errors"])
+
+    def test_needs_attention_access_matches_the_other_flow_tools(self):
+        for role in ("member", "collaborator", "viewer"):
+            with self.subTest(role=role):
+                self.assertNotIn("error", self.call("needs_attention", user=self.member(role), board_id=self.board.id))
+        outsider = User.objects.create_user(username="attn_outsider", password="pw")
+        denied = self.call("needs_attention", user=outsider, board_id=self.board.id, label_id=self.label.id, limit=0)
+        missing = self.call("needs_attention", user=outsider, board_id=self.board.id + 10_000)
+        self.assertEqual(denied["error"]["code"], "board_not_found")
+        self.assertEqual(denied, missing)
+
+
 class FlowToolsTransportTests(McpTestCase):
     """Through the real transport: registration, scope, and the compute throttle."""
 
@@ -506,7 +654,7 @@ class FlowToolsTransportTests(McpTestCase):
         return payload["result"]
 
     def test_both_tools_work_with_an_mcp_read_token(self):
-        for name, args in (("board_flow_metrics", {}), ("aging_cards", {})):
+        for name, args in (("board_flow_metrics", {}), ("aging_cards", {}), ("needs_attention", {})):
             with self.subTest(tool=name):
                 status, body = self._tools_call(name, self.raw_token, {"board_id": self.board.id, **args})
                 self.assertEqual(status, 200)
@@ -535,7 +683,7 @@ class FlowToolsTransportTests(McpTestCase):
             self.assertEqual(self._result(body)["structuredContent"]["result"]["error"]["code"], "board_not_found")
 
     def test_both_tools_spend_the_compute_bucket(self):
-        for name in ("board_flow_metrics", "aging_cards"):
+        for name in ("board_flow_metrics", "aging_cards", "needs_attention"):
             with self.subTest(tool=name), override_settings(
                 MCP_THROTTLE_READ_RATE="9999/min", MCP_THROTTLE_COMPUTE_RATE="1/min",
             ):

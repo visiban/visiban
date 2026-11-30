@@ -319,6 +319,20 @@ describe('the done-band rate counts first completions (#2307)', () => {
 })
 
 describe('the Table view is the heatmap table (#2262)', () => {
+  it('says the table is not narrowed while a Parent filter is set (#2754)', () => {
+    const table = (parentFilterTerm?: string) => (
+      <FlowSection
+        analytics={{ data: analytics }} cumulative={cumulative} dwell={dwell} wipAge={wipAge} throughput={throughput}
+        columns={columns} mode="age" onModeChange={() => {}} view="table" onViewChange={() => {}}
+        filters={{ days: 30, swimlaneId: null, labelId: null }} settled onOpenColumn={() => {}} parentFilterTerm={parentFilterTerm}
+      />
+    )
+    const { rerender } = render(table('Initiative'))
+    expect(screen.getByTestId('table-parent-note')).toHaveTextContent('This table is not narrowed by the Initiative filter.')
+    rerender(table())
+    expect(screen.queryByTestId('table-parent-note')).toBeNull()
+  })
+
   it('shows today\'s numbers, renames the modes and marks the active one', async () => {
     render(<Harness />)
     const group = screen.getByRole('group', { name: 'How work flows view' })

@@ -274,6 +274,7 @@ class ThrottleCoverageTests(ThrottleIntegrationTestCase):
         "set_dimension_plan": {"card_id": 1, "field": "Security"},
         "board_flow_metrics": {"board_id": 1},
         "aging_cards": {"board_id": 1},
+        "needs_attention": {"board_id": 1},
     }
 
     def _tool_names(self, token):

@@ -6,7 +6,7 @@ import type { SwimlaneSort } from "./swimlanesFormat";
 
 /**
  * The Analytics tab's shareable state lives in the URL beside `?view=analytics`
- * (#2318): Period, Swimlane, Label, Break down by and the Overview/Swimlanes
+ * (#2318): Period, Swimlane, Label, Parent (#2754), Break down by and the Overview/Swimlanes
  * choice; the Swimlanes view adds Group lanes by and Sort (#2546). Every parameter is optional and a default is never written, so an
  * existing `?view=analytics` link is unchanged and means exactly what it did.
  */
@@ -14,6 +14,7 @@ export const ANALYTICS_PARAM = {
   days: "a_days",
   swimlane: "a_swimlane",
   label: "a_label",
+  parent: "a_parent",
   by: "a_by",
   tab: "a_tab",
   group: "a_group",
@@ -57,10 +58,13 @@ function parseId(raw: string | null): number | null {
  */
 export function parseAnalyticsFilters(params: URLSearchParams): FlowFilters {
   const days = Number(params.get(ANALYTICS_PARAM.days));
+  // #2754: named only when set, so a selection without a parent keeps its three-key shape.
+  const parentId = parseId(params.get(ANALYTICS_PARAM.parent));
   return {
     days: (ANALYTICS_DAY_OPTIONS as readonly number[]).includes(days) ? days : ANALYTICS_DEFAULT_DAYS,
     swimlaneId: parseId(params.get(ANALYTICS_PARAM.swimlane)),
     labelId: parseId(params.get(ANALYTICS_PARAM.label)),
+    ...(parentId !== null && { parentId }),
   };
 }
 
@@ -72,6 +76,9 @@ export function writeAnalyticsFilters(next: URLSearchParams, filters: FlowFilter
   else next.set(ANALYTICS_PARAM.swimlane, String(filters.swimlaneId));
   if (filters.labelId === null) next.delete(ANALYTICS_PARAM.label);
   else next.set(ANALYTICS_PARAM.label, String(filters.labelId));
+  // #2754: absent (a caller that never names it) clears it like null.
+  if (filters.parentId == null) next.delete(ANALYTICS_PARAM.parent);
+  else next.set(ANALYTICS_PARAM.parent, String(filters.parentId));
 }
 
 export function parseAnalyticsTab(params: URLSearchParams): AnalyticsTab {

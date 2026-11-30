@@ -119,20 +119,22 @@ A board with more than 100 swimlanes shows 100 rows at a time (*new in 1.3*, #27
 One filter bar drives every panel on the page, the heatmap, stalled and blocked sections included; no panel has a period control of its own.
 
 - **Date range:** the last 30, 90, 180 or 365 days. **90 by default**, because a weekly median needs five whole weeks and percentiles need enough finished cards.
+- **Parent** (*new in 1.3*, #2754): on a board whose cards have a parent you can open, a filter named after the parent boards' term (for example **Initiative**) narrows the Overview and the Swimlanes view to one parent's children. Archived parents come last, under **Archived**, and with more than five parents the menu has a search box. While it is set, a line under the filter bar reads, for example, "Showing Billing v2 · 15 cards" (the parent's cards on this board), with **Clear**. A shared link to a parent that is not one of this board's parents you can open shows one state, "This initiative isn't on this board", whatever the reason, with **Show all initiatives** and **Clear all filters**; it never names the parent. In the API, `parent_id` on any `metrics/*` endpoint does the same; any id that is not such a parent gets the one error `parent_id: Not a parent on this board.` The older `analytics/` endpoint, which feeds the **How work flows** Table view and **Export CSV**, takes no `parent_id`, so those two are not narrowed by Parent; while a Parent filter is set, each says so on the page ("This table is not narrowed by the Initiative filter.", and the same next to **Export CSV**).
 - **Swimlane** and **Label:** use each card's current swimlane and labels. The Swimlane filter selects the cards in that swimlane now, even when a breakdown or the Swimlanes view counts some of their work under another swimlane (see [Break down by](#break-down-by)).
 
 ### Share a view by its URL
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Period, Swimlane, Label, **Break down by**, **Group lanes by**, **Sort** and the Overview/Swimlanes choice are kept in the page's URL, beside `?view=analytics`. Reload the page, or send the address to a teammate, and they see the same view. Changing a filter replaces the current history entry, so Back still leaves the Analytics tab rather than stepping through every filter you tried.
+Period, Swimlane, Label, Parent, **Break down by**, **Group lanes by**, **Sort** and the Overview/Swimlanes choice are kept in the page's URL, beside `?view=analytics`. Reload the page, or send the address to a teammate, and they see the same view. Changing a filter replaces the current history entry, so Back still leaves the Analytics tab rather than stepping through every filter you tried.
 
 | Parameter | Values | Left out when |
 |---|---|---|
 | `a_days` | `30`, `90`, `180`, `365` | 90 (the default) |
 | `a_swimlane` | a swimlane id on this board | no swimlane filter |
 | `a_label` | a label id on this board | no label filter |
-| `a_by` | `swimlane`, `label` or `field_<id>` (a dropdown or checkbox card field) | **None** |
+| `a_parent` | a parent card id (*new in 1.3*, #2754) | no parent filter |
+| `a_by` | `swimlane`, `label`, `parent` or `field_<id>` (a dropdown or checkbox card field) | **None** |
 | `a_tab` | `swimlanes` | **Overview** |
 | `a_group` | A swimlane custom field id (Swimlanes view, Group lanes by) | **None** |
 | `a_sort` | `fastest`, `blocked`, `name` or `board` (Swimlanes view, Sort) | **Slowest first** |
@@ -160,6 +162,7 @@ A filter change refreshes every panel once. The panels keep showing the previous
 - When no card in the view has a value to break down by, a status line replaces the legend ("No cards in this view have a swimlane to break down by.", or the same for label or the field) and the charts stay uncolored.
 - **Swimlanes count at the time of the work** (*changed in 1.3*, #2334): counts follow the swimlane the card was in at the moment they are dated by, blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane. A finished card counts under the swimlane it entered the done column in, a card in progress under the swimlane it is in now, and a stay in a column, counted whole, under the swimlane the card was in when it left the column (a swimlane change made by the exit move itself does not count, and a change during the stay moves the whole stay to the later swimlane). A card that moved to another swimlane after it finished stays with the first. A card dragged straight into done in another swimlane counts as finished in the new swimlane, while its blocked time and its last stay count in the one it left. Work recorded in a swimlane that has since been deleted is left out of the swimlane groups and still counts in the board's numbers.
 - Labels and custom fields use each card's current values: their history is not recorded.
+- **Parent** (*new in 1.3*, #2754): on a board where a card has a parent you can open, **Break down by** offers the parent boards' name for a parent (for example **Initiative**, or **Parent** when they differ) and groups each card by its current parent card, named by the parent's title (`group_by=parent` in the API). An archived parent keeps its own group, labeled "(archived)". Cards with no parent are left out of the breakdown (the breakdown's `excluded`), and so are cards whose parent is on a board you cannot open: there is no "No initiative" group, and that parent is never named, counted or listed. `metrics/parents/` lists the parents you can open, which is what the menu offers.
 - The [Summary view](#summary-view) velocity and average cycle time, and the [dwell time heatmap](#dwell-time-heatmap) rows, still use each card's current swimlane, so for a card that changed swimlane they can differ from the breakdown and the Swimlanes view.
 
 ### Bottleneck

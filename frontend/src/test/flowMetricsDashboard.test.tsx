@@ -1205,6 +1205,19 @@ describe('board-wide WIP-limit wording during a refetch (#2264)', () => {
     release()
     await waitFor(() => expect(screen.queryByText(/columns over their limit/)).not.toBeInTheDocument())
   })
+
+  it('drops the board-wide clause under a Parent filter too (#2754)', async () => {
+    mockAll()
+    await renderLoaded({
+      columns: [{ uid: 'col-doing', wip_limit: 0 }],
+      parents: { status: 'ready', data: { term: 'Initiative', term_plural: 'Initiatives', parents: [{ id: 1, title: 'Billing v2', archived: false, card_count: 3 }] } },
+    })
+    expect(screen.getByText(/columns over their limit/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Initiative/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Billing v2' }))
+    await waitFor(() => expect(ageMock).toHaveBeenLastCalledWith(9, { days: 90, swimlaneId: null, labelId: null, parentId: 1 }))
+    await waitFor(() => expect(screen.queryByText(/columns over their limit/)).not.toBeInTheDocument())
+  })
 })
 
 describe('one filter selection for the whole Overview (#2261)', () => {

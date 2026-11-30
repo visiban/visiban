@@ -2902,7 +2902,20 @@ export interface FlowCard {
  * Present only when the request sent `group_by`. Keys are strings: a swimlane or
  * label id, the dropdown choice, or "true"/"false" for a checkbox.
  */
-export type FlowGroupBy = "swimlane" | "label" | "custom_field";
+export type FlowGroupBy = "swimlane" | "label" | "custom_field" | "parent";
+
+/**
+ * `GET metrics/parents/` (#2754): the parents of this board's cards that the viewer
+ * can open, unarchived first. `term` is the parent boards' shared name for a parent
+ * ("Initiative"), or null when they differ or set none: say "Parent".
+ */
+export interface FlowParents {
+  term: string | null;
+  /** The plural ("Initiatives"), or null when the boards differ or set none: say "Parents". */
+  term_plural: string | null;
+  /** `card_count`: the parent's live children on this board. */
+  parents: { id: number; title: string; archived: boolean; card_count: number }[];
+}
 
 /**
  * One group. At most five named groups, ranked by cards active in the range;
@@ -2915,6 +2928,8 @@ export interface FlowGroupBase {
   name: string | null;
   /** The card keys in the group: `[key]`, or every collapsed key for Other. */
   member_keys: string[];
+  /** `group_by=parent` only (#2754): the parent card is archived. Absent on every other breakdown. */
+  archived?: boolean;
 }
 
 export interface FlowGrouping<G extends FlowGroupBase> {
