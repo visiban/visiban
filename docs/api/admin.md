@@ -231,7 +231,7 @@ opaque string rather than failing on it.
 > **Added in 1.2**
 
 DB-backed outbound SMTP configuration. See
-[Configuration → Email](../administration/configuration.md#email-smtp) for the operator
+[Email](../administration/email.md) for the operator
 guide.
 
 ### `GET /api/v1/admin/email-settings/`

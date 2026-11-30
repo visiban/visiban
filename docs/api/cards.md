@@ -933,7 +933,7 @@ Add a comment. **Minimum role: Collaborator.** Returns `404 Not Found` if the ca
 
 **Request** `{ "body": "Looking into this now." }` — returns the new comment, with `imported_from_username: null`. The field is read-only and ignored if sent.
 
-**Error response (card comment cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `COMMENT_MAX_PER_CARD` comments (default 1000, operator-configurable; see [Comment and checklist limits](../administration/configuration.md#comment-and-checklist-limits)). The comment that would go past it is refused and nothing is stored; comments already on the card are kept.
+**Error response (card comment cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `COMMENT_MAX_PER_CARD` comments (default 1000, operator-configurable; see [Comment and checklist limits](../administration/limits.md#comment-and-checklist-limits)). The comment that would go past it is refused and nothing is stored; comments already on the card are kept.
 
 ```json
 { "code": "comment_quota_exceeded", "detail": "This card already has the maximum of 1000 comments." }
@@ -957,7 +957,7 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 ```
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
-Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/configuration.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
 
 **Allowed file types**
 
@@ -1001,7 +1001,7 @@ The server validates both the declared `Content-Type` and the file's magic bytes
 { "detail": "File too large. Maximum size is 10 MB." }
 ```
 
-**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](../administration/configuration.md#attachment-limits)). The upload that would break either is refused and nothing is stored; attachments already on the card are kept. Deleting one makes room.
+**Error response (card quota reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `ATTACHMENT_MAX_PER_CARD` files (default 100) and `ATTACHMENT_MAX_BYTES_PER_CARD` bytes (default 1 GiB), both operator-configurable (see [Attachment limits](../administration/limits.md#attachment-limits)). The upload that would break either is refused and nothing is stored; attachments already on the card are kept. Deleting one makes room.
 
 ```json
 { "code": "attachment_quota_exceeded", "detail": "This card already has the maximum of 100 attachments. Delete one to upload another." }
@@ -1659,7 +1659,7 @@ Add a checklist item. **Minimum role: Collaborator.** Returns `404 Not Found` if
 
 **Request** `{ "text": "Write tests" }`
 
-**Error response (card checklist cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `CHECKLIST_MAX_ITEMS_PER_CARD` checklist items (default 500, operator-configurable; see [Comment and checklist limits](../administration/configuration.md#comment-and-checklist-limits)). The item that would go past it is refused and nothing is stored; deleting an item makes room.
+**Error response (card checklist cap reached)** — `400 Bad Request` *(since 1.3)*. A card holds at most `CHECKLIST_MAX_ITEMS_PER_CARD` checklist items (default 500, operator-configurable; see [Comment and checklist limits](../administration/limits.md#comment-and-checklist-limits)). The item that would go past it is refused and nothing is stored; deleting an item makes room.
 
 ```json
 { "code": "checklist_quota_exceeded", "detail": "This card already has the maximum of 500 checklist items. Delete one to add another." }

@@ -124,6 +124,9 @@ export const sidebar = [
     items: pages('administration', [
       ['', 'Overview'],
       ['configuration', 'Configuration'],
+      ['email', 'Email'],
+      ['limits', 'Limits'],
+      ['sizing', 'Sizing'],
       ['site-admins', 'Site Admins'],
       ['admin-panel', 'Admin Panel'],
       ['maintenance-mode', 'Maintenance Mode'],
@@ -189,6 +192,7 @@ export const sidebar = [
     label: 'Contributing',
     collapsed: true,
     items: pages('development', [
+      ['local-configuration', 'Local Configuration'],
       ['testing', 'Testing'],
       ['a11y-axe', 'Accessibility Scans (axe-core)'],
       ['database-migrations', 'Database Migrations'],

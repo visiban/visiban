@@ -2102,7 +2102,7 @@ _EXIT_CURRENT_USER_URL = "/api/v1/auth/user/"
 # The read timeout of every measured exit-run request (#2595). 90 s is the longest proxy read timeout
 # Visiban ships: the Compose stack's bundled nginx sets proxy_read_timeout 90s for /api/
 # (nginx/app.conf.template), while the Helm chart's frontend nginx sets none for /api/, so nginx's own
-# 60 s default applies there (docs/administration/configuration.md). Measuring up to the longest of
+# 60 s default applies there (docs/administration/limits.md). Measuring up to the longest of
 # them means a request a 60 s proxy would cut off is still measured, and shows up over its bar, rather
 # than being lost. The first run's 30 s cut analytics/?days=365 off while the server was still running
 # it. A request slower than this is recorded as a timeout, never as a latency. It applies to the

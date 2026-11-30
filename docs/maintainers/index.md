@@ -11,6 +11,7 @@ documentation; see [Administration](../administration/index.md) for that audienc
 
 | Guide | Description |
 |---|---|
+| [CI Variables](ci-variables.md) | The GitLab CI/CD variables the pipeline needs, and the CI-only schema-fuzz overrides |
 | [CI Runners](ci-runners.md) | Self-hosted runner inventory, which jobs need them and why, the untagged-fallthrough trap |
 | [Tokens and Rotation](tokens-and-rotation.md) | Every PAT and CI credential: scope, owner, storage, expiry, and how to rotate it |
 | [Renovate](renovate.md) | Automated dependency-bump MRs: what it covers, the policy, and the one-time bot account, `RENOVATE_TOKEN` and schedule setup |

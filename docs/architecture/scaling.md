@@ -105,7 +105,7 @@ PostgreSQL holds all persistent state: boards, cards, movements, memberships, co
 
 > **Added in 1.3** (#1958).
 
-To avoid the per-request connect and authentication cost, set `DATABASE_POOL=true` to use a [psycopg connection pool](../administration/configuration.md#database-connection-pool) in each backend process. Each process keeps up to `DATABASE_POOL_MAX_SIZE` (default 10) connections, so size it so that `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas stays under `max_connections`. A busy process can exhaust its pool: more than `DATABASE_POOL_MAX_SIZE` concurrent requests queue, then raise `PoolTimeout` after the 30-second default timeout of psycopg_pool's `ConnectionPool`. Init containers, CronJobs and the scheduler inherit the pool settings and each open up to `DATABASE_POOL_MIN_SIZE` connections. Visiban does not use `CONN_MAX_AGE > 0`, which Django documents as a poor fit for ASGI.
+To avoid the per-request connect and authentication cost, set `DATABASE_POOL=true` to use a [psycopg connection pool](../administration/sizing.md#database-connection-pool) in each backend process. Each process keeps up to `DATABASE_POOL_MAX_SIZE` (default 10) connections, so size it so that `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas stays under `max_connections`. A busy process can exhaust its pool: more than `DATABASE_POOL_MAX_SIZE` concurrent requests queue, then raise `PoolTimeout` after the 30-second default timeout of psycopg_pool's `ConnectionPool`. Init containers, CronJobs and the scheduler inherit the pool settings and each open up to `DATABASE_POOL_MIN_SIZE` connections. Visiban does not use `CONN_MAX_AGE > 0`, which Django documents as a poor fit for ASGI.
 
 **How to tune before scaling out:**
 

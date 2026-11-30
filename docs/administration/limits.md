@@ -1,0 +1,251 @@
+# Set upload, analytics and rate limits
+
+Every limit on this page has a default that works out of the box; change one only when users hit it or your server needs tighter bounds.
+
+**Why it matters:** These limits stop one user or one heavy request from filling the media volume, exhausting memory or flooding another server.
+
+**The big picture:** [import](#import-limits), [attachments](#attachment-limits), [analytics](#analytics-limits), [comments and checklists](#comment-and-checklist-limits), [card links](#card-link-write-limit), [webhooks](#webhooks). For pod and database capacity, see [Sizing](sizing.md).
+
+## Import limits
+
+| Variable | Description | Default |
+|---|---|---|
+| **`IMPORT_MAX_SIZE_BYTES` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Largest Trello JSON export, **in bytes** | `26214400` (25 MB) |
+
+**Yes, but:**
+
+- It applies to the [Trello import wizard](../features/trello-import.md). Oversized uploads get `413`.
+- It is separate from `MAX_UPLOAD_SIZE_BYTES`, which caps attachments and native board imports.
+- Helm: `backend.settings.importMaxSizeBytes`.
+- Deprecated alias: `VISIBAN_IMPORT_MAX_SIZE` (see [Deprecated names](configuration.md#deprecated-environment-variable-names)).
+
+!!! warning "Every proxy in front must accept the upload"
+    The import runs synchronously inside the request, so every hop in front of Django must accept a body this large and wait long enough for the board to be created.
+
+- **Docker Compose nginx** (`nginx/*.conf.template`): `client_max_body_size` is `35M` (25 MB + 10 MB multipart headroom). Raise it if you raise `IMPORT_MAX_SIZE_BYTES`. `proxy_read_timeout` on `/api/` is `90s`, well above the few seconds a capped import takes.
+- **Helm**: nginx `client_max_body_size` and the ingress `proxy-body-size` annotation are derived automatically from the larger of `maxUploadSizeBytes` and `importMaxSizeBytes`.
+- **Your own reverse proxy / load balancer**: nginx defaults to a 1 MB body limit and returns its own `413` before Visiban sees the request. Allow at least `IMPORT_MAX_SIZE_BYTES` + 10 MB.
+- The application server (daphne) and the web client set no request timeout of their own.
+
+## Attachment limits
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Card attachments are capped per file, per card and per user.
+
+| Variable | Description | Default |
+|---|---|---|
+| `MAX_UPLOAD_SIZE_BYTES` | Largest single attachment, **in bytes** | `10485760` (10 MB) |
+| `ATTACHMENT_MAX_PER_CARD` | Most attachments one card may hold | `100` |
+| `ATTACHMENT_MAX_BYTES_PER_CARD` | Most attachment bytes one card may hold | `1073741824` (1 GiB) |
+| `ATTACHMENT_THROTTLE_UPLOAD_RATE` | Attachment uploads per user | `120/hour` |
+
+**Yes, but:**
+
+- **`MAX_UPLOAD_SIZE_BYTES`:** also caps native board imports. Helm: `backend.settings.maxUploadSizeBytes`.
+- **`ATTACHMENT_MAX_PER_CARD`:** `0` = no limit. Helm: `backend.settings.attachmentMaxPerCard`.
+- **`ATTACHMENT_MAX_BYTES_PER_CARD`:** counts the file being uploaded. `0` = no limit. Helm: `backend.settings.attachmentMaxBytesPerCard`.
+- **`ATTACHMENT_THROTTLE_UPLOAD_RATE`:** written `<n>/<second|minute|hour|day>`; anything else refuses to start. It counts on top of the general per-user API limit, and listing attachments is not counted. Empty = the default. It applies in development (`DEBUG`) too, where the default is otherwise `9999/hour`. Helm: `backend.settings.attachmentUploadRate`.
+
+**How it works:**
+
+- An upload that would break a per-card quota gets `400` with `"code": "attachment_quota_exceeded"` and nothing is stored. An upload over the rate limit gets `429` with a `Retry-After` header.
+- The defaults are chosen so an existing install keeps working: few cards hold anywhere near 100 files. At the default 10 MB file size the count quota is reached before the byte quota, which starts to matter when you raise `MAX_UPLOAD_SIZE_BYTES`.
+- Plain-text and CSV uploads are scanned in full for HTML markup before they are stored, so raising `MAX_UPLOAD_SIZE_BYTES` far beyond the default also lengthens each such upload request.
+- Lowering a quota never deletes anything. A card already over it keeps its attachments and accepts new ones only once it is back under the quota.
+- Comments and checklist items have their own per-card caps; see [Comment and checklist limits](#comment-and-checklist-limits).
+- The quota is checked while the card row is locked, so two uploads racing for a card's last slot cannot both succeed.
+
+**Yes, but:** these quotas bound one card. A user can still spread uploads over many cards, which is what the rate limit bounds: at the defaults one account can add at most about 1.2 GB an hour. Size the media volume, or lower the rate, with that in mind. Turning uploads off entirely is in **Site admin → General**.
+
+## Analytics limits
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Every Analytics request (the Summary tab, the dwell time heatmap, each `metrics/*` chart and the MCP flow tools) replays the board's card history in the server process. Three settings bound that work.
+
+| Variable | Description | Default |
+|---|---|---|
+| `ANALYTICS_MAX_CONCURRENT` | Analytics requests one server process computes at once | `1` |
+| `ANALYTICS_MAX_MOVEMENTS` | Card movement rows one Analytics request may hold in memory | `150000` |
+| `ANALYTICS_MAX_SECONDS` | Wall-clock seconds one admitted Analytics request may run | `45` |
+
+**Yes, but:**
+
+- **All three are per server process,** so with several pods or worker processes the instance-wide figure is that many times larger. These codes and settings follow the 1.0+ compatibility rules.
+- **Values:** each must be a whole number of at least 1; blank keeps the default. Unlike the attachment and comment quotas, `0` does **not** mean "no limit": there is no off switch, and `0`, a negative number or a non-integer stops the server at startup with a configuration error.
+- **`ANALYTICS_MAX_CONCURRENT`:** a request that finds every slot taken waits up to 8 seconds for one (REST) or is refused at once (MCP) with `503` `analytics_busy` and `Retry-After: 10`. Helm: `backend.settings.analyticsMaxConcurrent`.
+- **`ANALYTICS_MAX_MOVEMENTS`:** a pass that reads rows one card at a time and drops them (the cumulative flow diagram's cards that rest outside the range, and its day drill-down) has a fixed ceiling of four times this instead. A request that needs more is refused with `422` `analytics_too_large`; it is never answered from part of the history. Helm: `backend.settings.analyticsMaxMovements`.
+- **`ANALYTICS_MAX_SECONDS`:** see [The time limit](#the-time-limit). Helm: `backend.settings.analyticsMaxSeconds`.
+- **Per user:** no account is exempt, site admins included. Each user may also have at most two Analytics requests running or waiting at once (the Analytics page sends one, and a second, after it, only for the heatmap's Table view or Export), and at most four requests wait for a slot per process. In [demo mode](demo-data.md) every visitor shares one login, so the per-user limit there is effectively the process-wide one.
+
+### The time limit
+
+`ANALYTICS_MAX_SECONDS` counts from when a request gets its slot. A request that runs past it is stopped and refused with `503` `analytics_timeout` (no `Retry-After`), and its slot is freed for the next request.
+
+- **How it is enforced:** each query the request starts checks the time left first and, on PostgreSQL, runs under a `statement_timeout` of that time (never looser than one you set yourself). The row loops check it as they read.
+- **Proxy timeouts:** keep the slot wait (8 seconds) plus this limit under your proxy's read timeout, so a slow request gets this refusal rather than a proxy `504`. The default gives 53 seconds, under both bundled proxies. The Compose stack's nginx allows 90 seconds for `/api/`. The Helm chart's frontend nginx sets no read timeout for `/api/`, so nginx's own 60-second default applies, and a value above 51 there lets a slow request reach the proxy limit first.
+- **Disconnects:** a client that disconnects does not stop its request at once (the server notices a disconnect only when it writes the response), so this bound is also how long an abandoned request can keep its slot.
+- **Connection poolers:** the `statement_timeout` is a per-session setting, so behind a pooler use session pooling (PgBouncer `pool_mode = session`), not transaction pooling. The deadline checks between queries and row reads apply either way.
+
+### Sizing analytics for your pod
+
+One Analytics request's memory grows with the movement rows it holds, so the size limit is what bounds it. Size a pod so that:
+
+```
+baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_MAX_MOVEMENTS) < the pod's memory limit
+```
+
+- **Streamed rows:** rows a pass reads one card at a time and drops are not held, and are meant to cost CPU time rather than memory. They are bounded by the fixed ceiling of four times `ANALYTICS_MAX_MOVEMENTS`, so even a runaway pass ends. Do not read that as a guarantee that such a pass uses little memory: on a board with years of history, the cumulative-flow `?date=` drill-down, a streamed pass, peaked far above the estimate below.
+- **Counting:** rows are counted as they are read. A request over a limit is refused once it has read up to that limit, and holds its slot until then.
+- **Rough estimate:** the defaults are a starting point for the chart's default `1Gi` memory and `500m` CPU limits, to be tuned for each deployment. As an illustration, not a measured figure for your data, a request holding close to the default 150000 rows needs on the order of 150-190 MB above the server's idle baseline of about 115 MB, more for a longer range and less for a single chart. At that size `ANALYTICS_MAX_CONCURRENT=1` leaves headroom for the rest of the process's work under the memory limit.
+- **Measure first:** measure your own peak (the `analytics.replay` log line reports each request's `movements` held and `streamed`) before raising either setting.
+
+**Yes, but:** that estimate does not hold for a board with years of history. On a board with 11,990 active and 143,880 archived cards (about 3 years), one cumulative-flow `?date=` drill-down (218,843 streamed rows) peaked at 676-720 MB of process memory, with `ANALYTICS_MAX_CONCURRENT=1` and the default `ANALYTICS_MAX_MOVEMENTS`. A `512Mi` limit is too small for a board of that age. See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing).
+
+!!! warning "Leave headroom above the high-water mark"
+    The baseline in the formula is not only idle memory: `daphne` keeps its high-water mark after a burst of Analytics requests, so a process that has already served one heavy request starts the next one higher. Leave headroom above that, not just above idle. See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing) for the measured peaks, the suggested memory tiers and the restart options.
+
+**When to raise each:**
+
+- **`ANALYTICS_MAX_MOVEMENTS`:** when a board's Analytics page says the board has more history than the server is set up to analyze. Raise the pod's memory limit with it, using the tiers in [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing).
+- **`ANALYTICS_MAX_CONCURRENT`:** only with more CPU and memory per pod. Analytics is CPU-bound, so two requests at once in one process take about twice as long each. A request waiting for a slot uses a database connection, so with connection pooling on keep `ANALYTICS_MAX_CONCURRENT` + 4 (the waiting requests) well under `DATABASE_POOL_MAX_SIZE`.
+
+**Watch out:** the slot count bounds how much analytics work and memory a process takes on at once. It does not guarantee how fast the rest of the server answers while a request is running: analytics shares the process's CPU with everything else, so other requests can still slow down during a long replay.
+
+**What the page sends:**
+
+- Opening the Analytics page sends one request, `metrics/overview/`. The heatmap's `analytics/` request is sent only when the How work flows Table view opens (after the overview has answered) or Export CSV is clicked.
+- An export can overlap another of the page's requests, such as the Table view's, and then the later one waits for a slot. A request that waits more than 8 seconds for a slot is refused and retried once by the web app after `Retry-After`.
+- A "busy" message therefore means something else held the slot beyond that wait: an export, a request of yours in another tab, or another user's.
+- On boards whose Analytics takes longer than that, or when several people or tabs open Analytics at once, expect a "busy" message, and raise `ANALYTICS_MAX_CONCURRENT` together with the pod's CPU and memory.
+
+### The analytics log line
+
+Each Analytics computation (REST or MCP), served or refused by these limits, writes one line to the server's console from the `boards.services.analytics_admission` logger:
+
+```
+analytics.replay user_id=7 board_id=3 endpoint=metrics_overview movements=1200 streamed=0 duration_ms=840 outcome=ok
+```
+
+A served request logs at `INFO`; every other outcome logs at `WARNING`. `duration_ms` includes any wait for a slot.
+
+| `outcome` | What happened | What to tune |
+|---|---|---|
+| `ok` | The request was computed | Nothing |
+| `busy` | Refused with `503` `analytics_busy` | `ANALYTICS_MAX_CONCURRENT`, with the CPU and memory to match |
+| `too_large` | Refused with `422` `analytics_too_large` | `ANALYTICS_MAX_MOVEMENTS`, with the pod's memory limit |
+| `timeout` | Stopped with `503` `analytics_timeout` | `ANALYTICS_MAX_SECONDS` |
+| `error` | Any other exception ended the request | Not a limit |
+
+**Yes, but:**
+
+- **`ok`:** use `movements` and `streamed` to [size your pod](#sizing-analytics-for-your-pod).
+- **`busy`:** no slot became free, 4 requests were already waiting, or this user already had 2 running or waiting (both fixed).
+- **`too_large`:** the request passed the row limit.
+- **`timeout`:** the request ran too long.
+- **`error`:** look for the matching error in the server log.
+
+## Comment and checklist limits
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+One card's comments and checklist items are capped, so a single member (or a leaked API token) cannot grow one card without bound, and with it the card detail response and every change-feed event that copies the card.
+
+| Variable | Description | Default |
+|---|---|---|
+| `COMMENT_MAX_PER_CARD` | Most comments one card may hold | `1000` |
+| `CHECKLIST_MAX_ITEMS_PER_CARD` | Most checklist items one card may hold | `500` |
+
+**Yes, but:**
+
+- **Both:** `0` = no limit. A negative value refuses to start.
+- **Helm:** `backend.settings.commentMaxPerCard` and `backend.settings.checklistMaxItemsPerCard`.
+
+**How it works:**
+
+- A comment or checklist item past its cap gets `400` with `"code": "comment_quota_exceeded"` or `"code": "checklist_quota_exceeded"` and a readable `detail`, which the card detail panel shows; nothing is stored.
+- The defaults are far above normal use, so an existing install keeps working.
+- Lowering a cap never deletes anything. A card already over it keeps its rows and accepts new ones only once it is back under the cap.
+- The count is checked while the card row is locked, so two creates racing for a card's last slot cannot both succeed.
+- Board import (Visiban JSON and Trello) is not capped: it fills a board it is creating, bounded by the import size limit.
+- Django admin adds of comments and checklist items are not capped (site admins only).
+- There is no per-board or instance-wide byte budget for comments, checklist items or descriptions.
+
+## Card link write limit
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Linking a card to a parent on another board, adding a child card to a parent (**Add child**), and removing a link from either end share a per-user rate limit.
+
+**Why it matters:** Each link write records history on two cards and notifies two boards, which the general per-user API limit alone does not bound tightly enough.
+
+| Variable | Description | Default |
+|---|---|---|
+| `CARD_LINK_THROTTLE_WRITE_RATE` | Card link writes per user | `300/hour` |
+
+**Yes, but:**
+
+- It counts link, Add child, child-side unlink and parent-side unlink together, written `<n>/<second|minute|hour|day>`; anything else refuses to start.
+- It counts on top of the general per-user API limit; reading a card's children is not counted.
+- Empty = the default. It applies in development (`DEBUG`) too, where the default is otherwise `9999/hour`.
+- Helm: `backend.settings.cardLinkWriteRate`.
+
+A write over the limit gets `429` with a `Retry-After` header and changes nothing. 300 an hour fills a parent to its 100-child cap three times over, so the default only refuses scripted churn.
+
+## Webhooks
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+[Outbound webhooks](../features/webhooks.md) are off until `WEBHOOKS_ENABLED=true`, and nothing is delivered until the dispatcher runs: the Compose `webhooks` profile, the Helm `webhooks.dispatcher.enabled` Deployment, or `manage.py dispatch_webhooks` from host cron.
+
+!!! warning "Not available in demo mode"
+    `WEBHOOKS_ENABLED` together with `DEMO_MODE` is a startup error (`webhooks.E001`).
+
+| Variable | Default | Description |
+|---|---|---|
+| `WEBHOOKS_ENABLED` | `false` | Turns the feature on |
+| `WEBHOOK_ALLOWED_PRIVATE_TARGETS` | empty | Private destinations webhooks may reach |
+| `WEBHOOK_CONNECT_TIMEOUT_SECONDS` | `3` | Connect timeout per delivery |
+| `WEBHOOK_TIMEOUT_SECONDS` | `10` | Overall timeout per delivery, connect included |
+| `WEBHOOK_MAX_PER_BOARD` | `10` | Webhooks per board |
+| `WEBHOOK_MAX_PER_USER` | `25` | Webhooks owned by one account, across boards |
+| `WEBHOOK_MAX_TOTAL` | `1000` | Webhooks on the server |
+| `WEBHOOK_MAX_EVENTS_PER_RUN` | `100` | Events read for one webhook in one dispatcher run |
+| `WEBHOOK_RUN_BUDGET_SECONDS` | `50` | Wall-clock budget of one dispatcher run |
+| `WEBHOOK_BACKOFF_BASE_SECONDS` | `30` | First retry delay after a failure |
+| `WEBHOOK_BACKOFF_MAX_SECONDS` | `3600` | Longest retry delay |
+| `WEBHOOK_DISABLE_AFTER_FAILURES` | `20` | Consecutive failures that turn a webhook off |
+| `WEBHOOK_DISABLE_AFTER_HOURS` | `24` | Hours of continuous failure that turn a webhook off |
+| `WEBHOOK_REFUSAL_FLOOR_SECONDS` | `WEBHOOK_CONNECT_TIMEOUT_SECONDS` | Minimum time a refused address takes at save |
+| `WEBHOOK_SETTLE_SECONDS` | `10` | Events younger than this wait for the next run |
+| `WEBHOOK_DISPATCHER_STALE_SECONDS` | `300` | Silence after which the board's Webhooks tab warns its admins |
+| `WEBHOOK_HOST_MAX_PER_MINUTE` | `120` | Deliveries to one destination host per minute |
+| `WEBHOOK_HOST_MAX_CONCURRENCY` | `2` | Deliveries to one destination host in flight at once |
+| `WEBHOOK_LOG_LEVEL` | `INFO` | Level of the `webhooks` logger |
+
+**Yes, but:**
+
+- **`WEBHOOKS_ENABLED`:** Helm `backend.settings.webhooksEnabled`.
+- **`WEBHOOK_ALLOWED_PRIVATE_TARGETS`:** see [Private destinations](#private-destinations).
+- **`WEBHOOK_RUN_BUDGET_SECONDS`:** keep it below the run interval for cron.
+- **`WEBHOOK_BACKOFF_BASE_SECONDS`:** the delay doubles per consecutive failure.
+- **`WEBHOOK_REFUSAL_FLOOR_SECONDS`:** every "can't send to this address" refusal at save time takes at least this long, so its timing does not reveal which address rule matched. Lowering it trades that for a faster answer.
+- **`WEBHOOK_SETTLE_SECONDS`:** the dispatcher never skips an event whose transaction commits late, whatever this value is; the window only delays delivery.
+- **`WEBHOOK_HOST_MAX_PER_MINUTE`:** counted across every board's webhooks and every dispatcher (in the shared cache; per process without one). The budget is per destination host and shared by every board on the instance, so a hosted receiver that many boards use (Slack, a SaaS automation service) gets 120 a minute in total, not 120 per board; raise this value for such a receiver. A webhook whose host is at the limit waits for a later run, taking turns with the other webhooks waiting on that host; it is not a failure. `0` turns the limit off. Helm: `backend.settings.webhookHostMaxPerMinute`.
+- **`WEBHOOK_HOST_MAX_CONCURRENCY`:** counted across dispatchers. One dispatcher sends one at a time, so this binds only with several (Helm replicas, a loop beside a cron). `0` turns the limit off. Helm: `backend.settings.webhookHostMaxConcurrency`.
+- **`WEBHOOK_LOG_LEVEL`:** the logger covers dispatcher runs and delivery failures. It logs ids and fixed codes only, never an address or secret.
+
+**API throttles:** two scopes bound the endpoints that resolve or contact a destination, per user: `webhook_config` (create, URL change, rotate) at 30/hour and `webhook_test` at 10/hour.
+
+### Private destinations
+
+`WEBHOOK_ALLOWED_PRIVATE_TARGETS` takes comma-separated exact hostnames, IPs or CIDRs of private destinations webhooks may reach. Helm: `backend.settings.webhookAllowedPrivateTargets`. See [Private and LAN destinations](../features/webhooks.md#private-and-lan-destinations).
+
+- Hostname and CIDR entries admit RFC 1918, CGNAT and IPv6 unique-local addresses.
+- Loopback, link-local and cloud-metadata addresses need an exact single-address entry (`127.0.0.1`, `::1/128`).
+- `http://` and ports below 1024 other than 443 are allowed only for these destinations.
+- A `/0`, a public range or a reserved address is a startup error (`webhooks.E002`).
+
+!!! warning "The Helm egress policy needs the destination too"
+    With the Helm dispatcher egress policy on, add each private destination to `webhooks.dispatcher.networkPolicy.allowedCIDRs` as well, or the network policy still blocks it. See [Dispatcher egress policy](../features/webhooks.md#dispatcher-egress-policy-kubernetes).

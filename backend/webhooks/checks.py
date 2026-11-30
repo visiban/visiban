@@ -47,7 +47,7 @@ def check_allowed_private_targets(app_configs, **kwargs):
                 hint=(
                     "List exact hostnames, private IP addresses or private CIDRs. "
                     "A /0 or a public range is refused. See "
-                    "docs/administration/configuration.md#webhooks."
+                    "docs/administration/limits.md#webhooks."
                 ),
                 id="webhooks.E002",
             )

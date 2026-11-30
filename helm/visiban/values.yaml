@@ -154,7 +154,7 @@ backend:
     # have a fixed ceiling of 4x this). Both must be at least 1; there is no off
     # switch. Size memory as: baseline + analyticsMaxConcurrent x one request's
     # peak at analyticsMaxMovements < resources.limits.memory
-    # (docs/administration/configuration.md#sizing-analytics-for-your-pod).
+    # (docs/administration/limits.md#sizing-analytics-for-your-pod).
     # That formula can understate a board with years of history: the streamed
     # cumulative-flow ?date= drill-down peaked at 676-720 MB there (#2559).
     analyticsMaxConcurrent: 1
@@ -292,7 +292,7 @@ backend:
       memory: 256Mi
     # limits.memory was 512Mi before 1.3: a 3-year, 12k-card board peaked at
     # 676-720 MB on one Analytics drill-down (#2431, #2559). See
-    # docs/administration/configuration.md#backend-memory-and-cpu-sizing.
+    # docs/administration/sizing.md#backend-memory-and-cpu-sizing.
     limits:
       cpu: 500m
       memory: 1Gi
@@ -536,7 +536,7 @@ valkey:
     # client buffers need headroom). Empty maxmemory disables the ceiling.
     # volatile-lru evicts only keys that carry a TTL (every key Visiban writes
     # does) and refuses to evict anything without one. See "Valkey memory limit
-    # and eviction" in docs/administration/configuration.md.
+    # and eviction" in docs/administration/sizing.md.
     maxmemory: 128mb
     maxmemoryPolicy: volatile-lru
     resources:

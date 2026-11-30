@@ -8,7 +8,10 @@ Find the guide for the admin task in front of you: configure, upgrade, secure, s
 
 | Guide | Description |
 |---|---|
-| [Configuration](configuration.md) | Required credentials reference for local development, CI pipeline, and production |
+| [Configuration](configuration.md) | Required credentials and production settings |
+| [Email](email.md) | SMTP, invite email and the admin-UI mail settings |
+| [Limits](limits.md) | Import, attachment, analytics, comment, card link and webhook limits |
+| [Sizing](sizing.md) | Backend memory and CPU, the database pool, PostgreSQL locks and Valkey |
 | [Admin Panel](admin-panel.md) | Managing users, registration mode, and instance settings via the `/admin` UI |
 | [Maintenance Mode](maintenance-mode.md) | Putting the instance into read-only mode for an upgrade or migration |
 | [Issue Board Lens Usage](issue-board-lens-usage.md) | Monitoring the lens's outbound GitHub/GitLab API calls: admin usage report, structured log line, and the limits that bound them |

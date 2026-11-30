@@ -389,14 +389,14 @@ Read the notes for every version between your current release and the target bef
 
     - **Installs on the default.** The backend pod may now use up to 1 GiB. `requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged; the pod may now use up to 1 GiB before it is OOM-killed. If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it or pin `backend.resources.limits.memory: 512Mi`.
     - **Keep the old limit.** Set `backend.resources.limits.memory: 512Mi` in your values file. Installs that set `backend.resources.limits.memory` are not affected. An install that sets only part of `backend.resources` (for example only `requests`) still gets `1Gi` for any memory limit it leaves out.
-    - **Sizing.** See [Backend memory and CPU sizing](configuration.md#backend-memory-and-cpu-sizing).
+    - **Sizing.** See [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing).
 
 !!! note "A mail host stored in the admin UI on the local machine is now refused"
     Since 1.3 a mail host entered in the admin UI that is, or resolves to, a loopback, link-local or cloud-metadata address is refused when it is saved and again when mail is sent (#1878). A host stored by an earlier release is checked at send time, so mail from it stops until you act.
 
     - **Relay on the same machine.** Set `SMTP_ALLOW_PRIVATE_HOSTS=true` (Helm: `backend.settings.smtpAllowPrivateHosts: true`).
     - **Alternative.** Set the host through environment configuration (`EMAIL_HOST` and the related variables), which is never checked.
-    - Private LAN ranges stay allowed. See [`SMTP_ALLOW_PRIVATE_HOSTS`](configuration.md).
+    - Private LAN ranges stay allowed. See [`SMTP_ALLOW_PRIVATE_HOSTS`](email.md#environment-variables).
 
 !!! note "The board CSV export is now streamed: check a custom reverse proxy"
     Since 1.3 the board CSV export is sent a chunk of cards at a time (#2585). The file is unchanged, and the JSON export is not streamed.
@@ -413,7 +413,7 @@ Read the notes for every version between your current release and the target bef
     - A card whose assigner was never recorded (assigned before 1.3, or imported) never qualifies until it is reassigned.
 
 !!! note "A Valkey outage no longer fails the readiness probe: monitors on its `503` stop firing"
-    Since 1.3, `/api/health/readiness/` depends on the database only. When Valkey is unreachable it answers `200` with `{"status": "degraded"}` instead of `503` with a `redis` key, so pods stay in the Service and ordinary REST requests keep working (#1465). See [If Valkey goes down](configuration.md#if-valkey-goes-down) for what still fails.
+    Since 1.3, `/api/health/readiness/` depends on the database only. When Valkey is unreachable it answers `200` with `{"status": "degraded"}` instead of `503` with a `redis` key, so pods stay in the Service and ordinary REST requests keep working (#1465). See [If Valkey goes down](sizing.md#if-valkey-goes-down) for what still fails.
 
     - **Monitors and load balancers** that alert on, or route by, a readiness `503` for Valkey will no longer fire for a Valkey outage. Alert on the `status` field (`degraded`), on Valkey's own metrics, or on the `Readiness degraded: cache` log line instead.
     - **`helm test`** still fails on a Valkey problem: its readiness step requires `{"status": "ok"}`. `helm upgrade --wait` alone no longer does, because it waits on the readiness probe, so run `helm test` after an upgrade that changes Valkey settings (URL, password, `externalRedis`).
@@ -424,19 +424,19 @@ Read the notes for every version between your current release and the target bef
 
     - **Helm.** Installs are now capped at `valkey.primary.maxmemory` (default `128mb`). If you raised `valkey.primary.resources.limits.memory`, raise `valkey.primary.maxmemory` with it. Set `maxmemory` to an empty string to remove the ceiling.
     - **Valkey restarts once.** The config checksum changes, so the upgrade restarts the Valkey pod one time and WebSocket clients reconnect.
-    - **Production Compose.** `docker-compose.prod.yml` defaults to `VALKEY_MAXMEMORY=256mb`. See [Valkey memory limit and eviction](configuration.md#valkey-memory-limit-and-eviction).
+    - **Production Compose.** `docker-compose.prod.yml` defaults to `VALKEY_MAXMEMORY=256mb`. See [Valkey memory limit and eviction](sizing.md#valkey-memory-limit-and-eviction).
 
 !!! note "Attachment uploads have per-card quotas, their own rate limit, and a stricter content check"
-    Since 1.3 a card holds at most 100 attachments and 1 GiB of them, and each user may upload at most 120 attachments an hour (#2007). An upload over a quota gets `400` `attachment_quota_exceeded`; one over the rate gets `429`. Nothing already stored is deleted, and a card already over a quota keeps its files. A binary upload must also carry the signature of the type it declares (a PDF sent as `image/png` is now refused), and plain-text and CSV uploads are checked for HTML markup over the whole file rather than the first 4 KB. To keep the 1.2 behavior for the quotas, set `ATTACHMENT_MAX_PER_CARD=0` and `ATTACHMENT_MAX_BYTES_PER_CARD=0`; to raise the rate, set `ATTACHMENT_THROTTLE_UPLOAD_RATE` (Helm: `backend.settings.attachmentMaxPerCard`, `attachmentMaxBytesPerCard`, `attachmentUploadRate`). See [Attachment limits](configuration.md#attachment-limits).
+    Since 1.3 a card holds at most 100 attachments and 1 GiB of them, and each user may upload at most 120 attachments an hour (#2007). An upload over a quota gets `400` `attachment_quota_exceeded`; one over the rate gets `429`. Nothing already stored is deleted, and a card already over a quota keeps its files. A binary upload must also carry the signature of the type it declares (a PDF sent as `image/png` is now refused), and plain-text and CSV uploads are checked for HTML markup over the whole file rather than the first 4 KB. To keep the 1.2 behavior for the quotas, set `ATTACHMENT_MAX_PER_CARD=0` and `ATTACHMENT_MAX_BYTES_PER_CARD=0`; to raise the rate, set `ATTACHMENT_THROTTLE_UPLOAD_RATE` (Helm: `backend.settings.attachmentMaxPerCard`, `attachmentMaxBytesPerCard`, `attachmentUploadRate`). See [Attachment limits](limits.md#attachment-limits).
 
 !!! note "Analytics requests have a concurrency and size limit"
-    Since 1.3 each server process computes at most `ANALYTICS_MAX_CONCURRENT` (default 1) Analytics requests at once, and one request may hold at most `ANALYTICS_MAX_MOVEMENTS` (default 150000) card movement rows in memory (#2428). A request that finds no free slot gets `503` `analytics_busy` with `Retry-After: 10`, and the web app retries once. A request that needs more of a board's history than the size limit gets `422` `analytics_too_large`, and its Analytics page explains it. The rows are counted as they are read, so the refusal comes once the request has read up to the limit, not before it starts, and the request holds its slot until then; raise `ANALYTICS_MAX_MOVEMENTS` (Helm: `backend.settings.analyticsMaxMovements`) to analyze it. An admitted request that runs longer than `ANALYTICS_MAX_SECONDS` (default 45) is stopped with `503` `analytics_timeout` (no `Retry-After`) and frees its slot; this also applies to code that calls the analytics loads directly, outside a request. All three settings must be at least 1. See [Analytics limits](configuration.md#analytics-limits).
+    Since 1.3 each server process computes at most `ANALYTICS_MAX_CONCURRENT` (default 1) Analytics requests at once, and one request may hold at most `ANALYTICS_MAX_MOVEMENTS` (default 150000) card movement rows in memory (#2428). A request that finds no free slot gets `503` `analytics_busy` with `Retry-After: 10`, and the web app retries once. A request that needs more of a board's history than the size limit gets `422` `analytics_too_large`, and its Analytics page explains it. The rows are counted as they are read, so the refusal comes once the request has read up to the limit, not before it starts, and the request holds its slot until then; raise `ANALYTICS_MAX_MOVEMENTS` (Helm: `backend.settings.analyticsMaxMovements`) to analyze it. An admitted request that runs longer than `ANALYTICS_MAX_SECONDS` (default 45) is stopped with `503` `analytics_timeout` (no `Retry-After`) and frees its slot; this also applies to code that calls the analytics loads directly, outside a request. All three settings must be at least 1. See [Analytics limits](limits.md#analytics-limits).
 
 !!! note "Cards cap their comments and checklist items"
-    Since 1.3 a card holds at most 1000 comments and 500 checklist items (#2376). A create past a cap gets `400` `comment_quota_exceeded` or `checklist_quota_exceeded`; nothing already stored is deleted. To keep the 1.2 behavior, set `COMMENT_MAX_PER_CARD=0` and `CHECKLIST_MAX_ITEMS_PER_CARD=0` (Helm: `backend.settings.commentMaxPerCard`, `checklistMaxItemsPerCard`). See [Comment and checklist limits](configuration.md#comment-and-checklist-limits).
+    Since 1.3 a card holds at most 1000 comments and 500 checklist items (#2376). A create past a cap gets `400` `comment_quota_exceeded` or `checklist_quota_exceeded`; nothing already stored is deleted. To keep the 1.2 behavior, set `COMMENT_MAX_PER_CARD=0` and `CHECKLIST_MAX_ITEMS_PER_CARD=0` (Helm: `backend.settings.commentMaxPerCard`, `checklistMaxItemsPerCard`). See [Comment and checklist limits](limits.md#comment-and-checklist-limits).
 
 !!! note "Card link writes have their own rate limit"
-    Since 1.3 each user may make at most 300 card parent/child link writes an hour (linking, Add child, and unlinking from either end, together; #2383). One over the rate gets `429` with a `Retry-After` header. Reading a card's children is not counted. Raise it with `CARD_LINK_THROTTLE_WRITE_RATE` (Helm: `backend.settings.cardLinkWriteRate`). See [Card link write limit](configuration.md#card-link-write-limit).
+    Since 1.3 each user may make at most 300 card parent/child link writes an hour (linking, Add child, and unlinking from either end, together; #2383). One over the rate gets `429` with a `Retry-After` header. Reading a card's children is not counted. Raise it with `CARD_LINK_THROTTLE_WRITE_RATE` (Helm: `backend.settings.cardLinkWriteRate`). See [Card link write limit](limits.md#card-link-write-limit).
 
 !!! note "Board owners are protected, and non-admin updates answer `403` before `400`"
     Several behavior changes in 1.3 can affect scripts and clients (#1828, #1942, #2009, #1902, #2191, #2225):
@@ -1123,7 +1123,7 @@ only, no table rewrite). What this means for you:
     - **Helm:** nginx `client_max_body_size` and the ingress `proxy-body-size` annotation go from `20M` to `35M` at the chart defaults.
     - **Docker Compose:** `nginx/app.conf.template` and `nginx/app-http.conf.template` now set `client_max_body_size 35M`.
 
-    Attachment uploads are still capped at `MAX_UPLOAD_SIZE_BYTES` (10 MB) by the application, so this does not let larger attachments through. If you run your own reverse proxy in front of Visiban, raise its body limit to at least 35 MB for Trello imports to work; see [Import limits](configuration.md#import-limits).
+    Attachment uploads are still capped at `MAX_UPLOAD_SIZE_BYTES` (10 MB) by the application, so this does not let larger attachments through. If you run your own reverse proxy in front of Visiban, raise its body limit to at least 35 MB for Trello imports to work; see [Import limits](limits.md#import-limits).
 
 !!! note "Service renamed: Redis → Valkey (container and Helm chart)"
     Visiban 1.2 replaces the Redis container with **Valkey** (the BSD-3-licensed, Linux Foundation fork of Redis). Valkey is wire-compatible with Redis 7+ — the RESP protocol is identical — so **no env var changes are required**.
