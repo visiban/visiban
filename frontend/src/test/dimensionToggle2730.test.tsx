@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
 import type { BoardFull, CustomFieldDefinition } from "../types";
@@ -15,6 +15,18 @@ vi.mock("../api/boards", () => ({
   listCustomFieldDefinitions: vi.fn(),
   getCustomFieldDefinition: vi.fn(),
 }));
+
+// jsdom has no layout for a real drag, so the reorder test calls the list's `onMove` directly.
+const choiceList = vi.hoisted(() => ({ move: (_from: number, _to: number): void => {} }));
+vi.mock("../components/Board/SortableChoiceList", async (importOriginal) => {
+  const { default: Actual } = await importOriginal<typeof import("../components/Board/SortableChoiceList")>();
+  return {
+    default: (props: Parameters<typeof Actual>[0]) => {
+      choiceList.move = props.onMove;
+      return <Actual {...props} />;
+    },
+  };
+});
 
 function def(overrides: Partial<CustomFieldDefinition> = {}): CustomFieldDefinition {
   return {
@@ -110,6 +122,24 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(update()).not.toHaveBeenCalled();
     // A new "on" is not a saved dimension: nothing to confirm.
     expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+  });
+
+  it("a removed choice takes its resolution with it, and the rows below keep theirs", async () => {
+    const user = await edit(board([dimension()]));
+    await user.click(screen.getByRole("button", { name: "Remove choice Approved" }));
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body().choices).toEqual(["Pending", "Waived"]);
+    expect(body().choice_resolutions).toEqual({ Waived: "not_applicable" });
+  });
+
+  it("a reordered choice keeps its resolution", async () => {
+    const user = await edit(board([dimension()]));
+    act(() => choiceList.move(1, 0));
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body().choices).toEqual(["Approved", "Pending", "Waived"]);
+    expect(body().choice_resolutions).toEqual({ Approved: "satisfied", Waived: "not_applicable" });
   });
 
   it("an unsaved dimension turns off again without a confirmation", async () => {

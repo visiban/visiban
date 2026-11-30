@@ -361,6 +361,10 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
                       {(ops.length > 0 ? ops : (["filled"] as EntryRequirementOperator[])).map((op) => (
                         <option key={op} value={op}>{OPERATOR_LABEL[op]}</option>
                       ))}
+                      {/* The field stopped being a dimension (#2730): show what the draft still holds, so it can be changed. */}
+                      {r.operator === "satisfied" && field && !field.is_dimension && (
+                        <option value="satisfied">{OPERATOR_LABEL.satisfied} (no longer a dimension)</option>
+                      )}
                     </select>
                   )}
                   {NEEDS_OPERAND.has(r.operator) && (() => {
