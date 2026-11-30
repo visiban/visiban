@@ -117,7 +117,11 @@ export function useBoardActivityHistory(boardId: number, enabled: boolean, now: 
     let canceled = false;
     // A reopen after a failure fetches again; show it as loading, not as the old error.
     setFailed(null);
-    const params = { moved_after: isoDateDaysAgo(ACTIVITY_HISTORY_DAYS, now()), exclude_type: "archived,unarchived" };
+    // One day more than the window (#2788): the server reads `moved_after` as a day in the
+    // board's time zone, and this is a UTC date, so on a board west of UTC the local day
+    // starts hours later and the window would open short of 7 days. The extra day keeps it
+    // "at least 7 days" in every zone, as it was when the server read UTC days.
+    const params = { moved_after: isoDateDaysAgo(ACTIVITY_HISTORY_DAYS + 1, now()), exclude_type: "archived,unarchived" };
     (async () => {
       const rows: CardMovement[] = [];
       let count = 0;

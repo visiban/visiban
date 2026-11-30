@@ -142,6 +142,8 @@ The target column's WIP and weight limits are enforced exactly as on a [move](#w
 
 Since 1.3 (#2191), the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid, where they previously got `400` with field errors for an invalid body. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
 
+*Changed in 1.3* (#2822): a create in a [gated stage](#gated-stages-and-gate-transitions-13-1102) (a column with sub-columns) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
+
 Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight (#1602).
 
 **Request**
@@ -709,7 +711,7 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 ```
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/movements/`
-Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
+Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
 Activity log (field changes, comments, attachments, checklist events, and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
@@ -779,7 +781,7 @@ An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1
 <a id="timeline-gate-entries"></a>
 **Gate entries** (*added in 1.3*, #2365). A card moving between the sub-columns of a gated stage (see [Gated stages and gate transitions](#gated-stages-and-gate-transitions-13-1102)) writes a `CardGateTransition` row per gate crossed, and no movement. Those rows are `kind: "gate"` entries, with `event_type` `gate_passed` or `gate_reopened`, and `data` in the same shape as the move response's `gate_transitions` items (`id`, `card_uid`, `card_title`, `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid`, `kind`, `from_index`, `to_index`, `reason`, `cause`, `movement`, `actor` as a username, `created_at`, `imported_from_username`). `sub_column_name` is the sub-column the card reached. `cause` is `move` for a move between sub-columns, `stage_edited` when a stage-settings change moved the card (its sub-column was removed), or `import`.
 
-A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column is a gated stage). So one move never shows as several entries.
+A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column is a gated stage). A card's creation entry in a gated stage carries `to_gates_passed: 0` (*changed in 1.3*, #2822; creations recorded before the change keep `null`). So one move never shows as several entries.
 
 Gate entries are included when `event_types` is omitted, because omitting it means every event type. A client that names its groups (any list without `gate`) gets the same entries and `count` as before 1.3. A client that omits `event_types` and does not know `kind: "gate"` should skip those entries; the entry envelope is unchanged.
 
@@ -1749,7 +1751,7 @@ On an in-stage move the body has no `movement` key. Leaving a stage with gates o
 - Card: `gates_passed` (integer, read-only).
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
-- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`.
+- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
 - Movement (#2655): `entry_unmet`, the [Warn record](#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/stage/`

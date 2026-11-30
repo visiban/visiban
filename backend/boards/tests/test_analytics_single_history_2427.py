@@ -78,6 +78,11 @@ class AnalyticsSingleHistoryTests(_Shape):
         # Guard the pin itself: the moved blocked_time call must be exercised.
         self.assertGreater(got["365"]["blocked"]["total"]["seconds"], 0, "fixture has no blocked time")
         self.assertTrue(got["365"]["blocked"]["top_reasons"])
+        # ``blocked.reason_count`` is additive (#2788) and postdates the pin: the
+        # pinned body is everything else, unchanged. The fixture has fewer than
+        # TOP_BLOCK_REASONS reasons, so the count equals the list length.
+        for key, body in got.items():
+            self.assertEqual(body["blocked"].pop("reason_count"), len(body["blocked"]["top_reasons"]), key)
         with open(os.path.join(os.path.dirname(__file__), "fixtures", "analytics_2427_pinned.json")) as fh:
             self.assertEqual(got, json.load(fh))
 

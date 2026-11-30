@@ -1820,7 +1820,10 @@ class CardMutationQueryCountTests(TestCase):
     # +2 on create and update (#1632): the board row FOR SHARE that every card
     # create/update now takes first, and the re-read of the labels the write
     # names, so a concurrent label delete answers 400, not 500.
-    BUDGET_CREATE = 42              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
+    # +1 on create (#2822): the SubColumn exists() that decides whether the
+    # creation movement records to_gates_passed. Read after the column lock on
+    # purpose; folding it into the locking SELECT could read a pre-wait snapshot.
+    BUDGET_CREATE = 43              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
     # +1 on update (#1587): update_card locks the card row before the write so
     # a concurrent hard delete cannot be undone by save()'s INSERT fallback.
     BUDGET_UPDATE = 35              # measured 32 (34 pre-#1883, 32 pre-#1632, 31 pre-#1587, 28 pre-#449, 26 pre-#371)

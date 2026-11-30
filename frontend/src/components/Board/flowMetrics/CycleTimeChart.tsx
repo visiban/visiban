@@ -10,6 +10,8 @@ interface Props {
   data: FlowCycleTime;
   cards: Map<string, FlowCard>;
   days: number;
+  /** When the data arrived: the right end of the date axis (#2786). Render time only when a caller has none. */
+  fetchedAt?: number;
   labelledBy: string;
   onSelect: (sample: FlowCycleTimeSample) => void;
   /** The isolated group's index under a breakdown (#2268); the rest drop to 20%. */
@@ -21,10 +23,12 @@ interface Props {
 }
 
 /** One point per completed card, x its completion, y its cycle time (or lead time, #2756). */
-export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect, isolated = null, timeZone = "UTC", measure = "cycle time" }: Props) {
+export default function CycleTimeChart({ data, cards, days, fetchedAt, labelledBy, onSelect, isolated = null, timeZone = "UTC", measure = "cycle time" }: Props) {
   const groups = data.grouping?.groups ?? [];
-  const now = Date.now();
-  const domain: [number, number] = [now - days * DAY_MS, now];
+  // The window the server computed ends when it answered. `Date.now()` here would slide the
+  // axis on every re-render of a long-open tab and push old dots left of the plot (#2786).
+  const end = fetchedAt ?? Date.now();
+  const domain: [number, number] = [end - days * DAY_MS, end];
   const top = niceCeil(
     Math.max(1, ...data.samples.map((s) => s.value_days), data.percentiles.p95 ?? 0),
   );

@@ -42,18 +42,20 @@ function Squares({ column, alpha }: { column: FlowRowColumn; alpha: number }) {
   const { filled, drawn, hidden } = squareCounts(column);
   const breaks = subColumnBreaks(column);
   return (
-    <div className="flex flex-wrap items-center gap-1" aria-hidden="true">
+    // Each square is hidden, not the row: "+N more" is text on screen, so it belongs in the box's name (#2787).
+    <div className="flex flex-wrap items-center gap-1">
       {Array.from({ length: drawn }, (_, i) => [
-        breaks.has(i) ? <span key={`gap-${i}`} data-testid="flow-sub-column-gap" className="w-1.5" /> : null,
+        breaks.has(i) ? <span key={`gap-${i}`} data-testid="flow-sub-column-gap" className="w-1.5" aria-hidden="true" /> : null,
         i < filled ? (
           <span
             key={i}
+            aria-hidden="true"
             data-testid="flow-square"
             className="w-3 h-3 rounded-sm bg-surface"
             style={column.bottleneck ? { backgroundImage: HATCH } : { background: chartTint(alpha) }}
           />
         ) : (
-          <span key={i} data-testid="flow-square-over" className="w-3 h-3 rounded-sm border-2 border-danger" />
+          <span key={i} aria-hidden="true" data-testid="flow-square-over" className="w-3 h-3 rounded-sm border-2 border-danger" />
         ),
       ])}
       {hidden > 0 && <span data-testid="flow-squares-more" className="text-xs text-fg-tertiary">+{hidden} more</span>}
@@ -95,16 +97,13 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
               <button
                 type="button"
                 onClick={() => onOpenColumn(column.uid)}
-                aria-describedby={`${column.uid}-flow-stats`}
-                aria-label={`${column.name}${column.bottleneck ? ", bottleneck" : ""}. Show its cards`}
                 data-testid="flow-column-box"
                 className={`flex-1 min-w-[150px] text-left bg-sunken border rounded-lg p-3 flex flex-col gap-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${column.bottleneck ? "border-warning hover:ring-1 hover:ring-inset hover:ring-warning" : "border-line-strong hover:border-line-emphasis"}`}
               >
                 <span className="text-sm font-semibold text-fg truncate">{column.name}</span>
                 {column.bottleneck && <span className="text-xs font-semibold text-warning uppercase tracking-wide">Bottleneck</span>}
                 <Squares column={column} alpha={columnAlpha(index, columns.length)} />
-                {/* The aria-label replaces the box's content, so the description carries every stat. */}
-                <span id={`${column.uid}-flow-stats`} className="flex flex-col gap-2">
+                <span className="flex flex-col gap-2">
                   {subColumnLine(column) && (
                     <span className="text-xs text-fg-tertiary truncate" data-testid="flow-sub-columns" title={subColumnLine(column) ?? undefined}>
                       {subColumnLine(column)}
@@ -126,6 +125,9 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
                     </span>
                   )}
                 </span>
+                {/* No aria-label: the box is named by its own text, so what a speech user reads on screen
+                    is in the name (WCAG 2.5.3, #2787). This says what pressing it does. */}
+                <span className="sr-only">Show its cards</span>
               </button>
             </div>
           );

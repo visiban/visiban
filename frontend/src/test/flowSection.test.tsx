@@ -193,13 +193,14 @@ describe('the flow row and time bar (#2262)', () => {
     expect(region.className).toContain('focus:ring-2')
   })
 
-  it('describes each box with its count, median wait and queue change', () => {
+  it('names each box with its count, median wait and queue change', () => {
     render(<Harness />)
     const review = screen.getAllByTestId('flow-column-box')[1]
-    const description = document.getElementById(review.getAttribute('aria-describedby')!)!
-    expect(description).toHaveTextContent('9 of 5, 4 over limit')
-    expect(description).toHaveTextContent('6.2d median wait')
-    expect(description).toHaveTextContent('Queue +7 since Aug 16')
+    // The box is named by its own text, so every figure on screen is in the name (WCAG 2.5.3, #2787).
+    expect(review).not.toHaveAttribute('aria-label')
+    for (const text of ['9 of 5, 4 over limit', '6.2d median wait', 'Queue +7 since Aug 16', 'Show its cards']) {
+      expect(review).toHaveTextContent(text)
+    }
   })
 
   it('shows only the count, with no limit wording, while a filter is on', () => {

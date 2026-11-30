@@ -79,10 +79,12 @@ interface ChartFrameProps {
    * nested in it (#2028).
    */
   hits?: (geometry: ChartGeometry) => ReactNode;
+  /** The interactive layer's name; say there how to move through it when it is one tab stop. */
+  hitsLabel?: string;
 }
 
 /** Scales, axes and the two stacked layers. Marks come from the caller. */
-export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yTicks, marks, hits }: ChartFrameProps) {
+export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yTicks, marks, hits, hitsLabel = "Chart marks" }: ChartFrameProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useChartWidth(ref);
   const m: ChartMargin = { top: 16, right: 16, bottom: 28, left: 40, ...margin };
@@ -101,8 +103,9 @@ export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yT
         height={height}
         className="block"
       >
-        {yTicks(geometry).map((tick) => (
-          <g key={tick.label}>
+        {yTicks(geometry).map((tick, index) => (
+          // Keyed by position: two ticks may share a label (two truncated column names, #2787).
+          <g key={index}>
             <line
               x1={geometry.x0} x2={geometry.x1} y1={tick.at} y2={tick.at}
               className="stroke-line-subtle" strokeWidth={1}
@@ -112,8 +115,8 @@ export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yT
             </text>
           </g>
         ))}
-        {xTicks(geometry).map((tick) => (
-          <text key={tick.label} x={tick.at} y={geometry.y1 + 18} textAnchor="middle" className="fill-fg-tertiary text-xs">
+        {xTicks(geometry).map((tick, index) => (
+          <text key={index} x={tick.at} y={geometry.y1 + 18} textAnchor="middle" className="fill-fg-tertiary text-xs">
             {tick.label}
           </text>
         ))}
@@ -126,7 +129,7 @@ export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yT
       {hits && (
         <svg
           role="group"
-          aria-label="Chart marks"
+          aria-label={hitsLabel}
           viewBox={viewBox}
           width={width}
           height={height}
@@ -197,14 +200,22 @@ interface ChartHitProps {
 }
 
 /** A point's interactive target: 24px whatever the mark's size, ringed on hover and focus. */
-export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color = "hue" }: ChartHitProps & { x: number; y: number }) {
+export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color = "hue", markId, onKeyDown, onFocus }: ChartHitProps & {
+  x: number; y: number;
+  /** For a roving tab stop (#2787): the mark's id, and the caller's arrow keys and focus tracking. */
+  markId?: string;
+  onKeyDown?: (event: KeyboardEvent<SVGGElement>) => void;
+  onFocus?: () => void;
+}) {
   return (
     <g
+      data-mark={markId}
+      onFocus={onFocus}
       role="button"
       aria-label={label}
       tabIndex={tabbable ? 0 : -1}
       onClick={onSelect}
-      onKeyDown={(event) => activateOnKey(event, onSelect)}
+      onKeyDown={(event) => { activateOnKey(event, onSelect); onKeyDown?.(event); }}
       className="group cursor-pointer outline-none"
     >
       <title>{label}</title>
@@ -213,6 +224,13 @@ export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color =
         cx={x} cy={y} r={8} fill="none" stroke={CHART_COLORS[color as ChartColor] ?? color} strokeWidth={2}
         className="opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity motion-reduce:transition-none"
       />
+      {markId !== undefined && (
+        // A roving stop's focus must show on a mark that already wears a ring this size (past P85, #2787).
+        <circle
+          data-focus-ring cx={x} cy={y} r={11} fill="none" stroke="rgb(var(--fg))" strokeWidth={2}
+          className="opacity-0 group-focus:opacity-100"
+        />
+      )}
     </g>
   );
 }

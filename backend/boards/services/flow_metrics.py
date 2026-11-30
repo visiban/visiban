@@ -842,6 +842,11 @@ class BoardFlow:
     # per-sub-column ``blocked_days`` (#2752, #2757). ``dataclasses.replace``
     # keeps the same dict, so a grouped sub-flow reads no rows of its own.
     block_spans: dict = field(default_factory=dict)
+    # Results derived from ``cards`` that several sections of one request ask
+    # for (#2784): cycle time, the blocked set, the uid index and the groups.
+    # ``init=False``, unlike ``block_spans``, so ``dataclasses.replace`` gives a
+    # grouped sub-flow, which holds other cards, an empty one of its own.
+    memo: dict = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def column_ref(self, key):
         """``key`` as a response ``column_uid``: a current column's uid, or None if deleted."""
@@ -1715,14 +1720,17 @@ def card_directory(flow, uids):
     from accounts.models import User
     from accounts.serializers import BoardUserSerializer
 
-    wanted = set(uids)
-    cards = [card for card in flow.cards if card.uid in wanted]
+    index = flow.memo.get("card_index")
+    if index is None:
+        index = flow.memo["card_index"] = {card.uid: position for position, card in enumerate(flow.cards)}
+    # Positions, sorted: the response keeps ``flow.cards`` order.
+    cards = [flow.cards[position] for position in sorted({index[uid] for uid in uids if uid in index})]
     assignee_ids = {card.assignee_id for card in cards if card.assignee_id is not None}
-    assignees = (
-        {user.id: BoardUserSerializer(user).data for user in User.objects.filter(pk__in=assignee_ids)}
-        if assignee_ids
-        else {}
-    )
+    # Read once per flow: the overview's four directories name mostly the same people.
+    assignees = flow.memo.setdefault("assignees", {})
+    missing = assignee_ids - assignees.keys()
+    if missing:
+        assignees.update((user.id, BoardUserSerializer(user).data) for user in User.objects.filter(pk__in=missing))
     return [
         {
             "uid": card.uid,
@@ -1779,7 +1787,25 @@ def lead_time(flow, flow_range):
 
 
 def cycle_time(flow, flow_range):
-    """Cycle time of the cards whose first completion falls in the range."""
+    """Cycle time of the cards whose first completion falls in the range.
+
+    Computed once per flow and range (#2784): the overview's cycle-time, WIP age
+    and attention sections all need it. Each caller gets its own response dict,
+    percentiles and sample dicts, since the payload builders add keys and cut
+    the sample list.
+    """
+    key = ("cycle_time", flow_range.start, flow_range.end)
+    if key not in flow.memo:
+        flow.memo[key] = _cycle_time(flow, flow_range)
+    result = flow.memo[key]
+    return {
+        **result,
+        "percentiles": dict(result["percentiles"]),
+        "samples": [dict(sample) for sample in result["samples"]],
+    }
+
+
+def _cycle_time(flow, flow_range):
     samples, excluded = [], 0
     for card in flow.cards:
         if card.completion_is_future:
@@ -1857,7 +1883,14 @@ def _outside_planned(card, visit):
     spans = visit.wait_spans
     if spans is not None:
         spans = [(max(begin, released), end) for begin, end in spans if end > released]
-    return replace(visit, start=released, wait_spans=spans)
+    # The per-sub-column stays get the same clip (#2822), so a released child's
+    # planned wait is in no sub-column's percentiles either. Sub-column counts
+    # and blocked time read ``card.visits`` unclipped on purpose: they count
+    # cards and blocks, as WIP, cumulative flow and the column's blocked time do.
+    sub_spans = visit.sub_spans
+    if sub_spans is not None:
+        sub_spans = [(max(begin, released), end, uid) for begin, end, uid in sub_spans if end > released]
+    return replace(visit, start=released, wait_spans=spans, sub_spans=sub_spans)
 
 
 def _dwell_visits(flow):
@@ -2069,6 +2102,7 @@ def current_dwell(flow):
             open_visits.append((card, visit))
         else:
             excluded += 1
+    excluded += sum(1 for card in flow.cards if _restored_without_record(card, flow))
     blocked = blocked_card_ids(flow, [card for card, _ in open_visits])
     samples = [
         {
@@ -2085,6 +2119,27 @@ def current_dwell(flow):
         for card, visit in open_visits
     ]
     return _dwell_response(flow, samples, excluded)
+
+
+def _restored_without_record(card, flow):
+    """True for a live card outside done whose history ends closed (#2788).
+
+    A card whose ``archived_at`` was cleared without an ``unarchived``
+    movement (the Django admin, a queryset update) has an archive as the last
+    word of its history, so it has no open visit: it is in a column now with
+    no record of when it got there. Its history is incomplete, so Current
+    dwell counts it in ``excluded_incomplete_history`` instead of dropping it
+    silently. A planned child is left out, as it has no dwell anyway (#2755),
+    and a card with no visits at all (imported without history) is not this
+    case and is unchanged.
+    """
+    return (
+        card.archived_at is None
+        and card.column_uid not in flow.done_uids
+        and not card.planned_active
+        and bool(card.visits)
+        and card.open_visit is None
+    )
 
 
 def column_entered_at(flow):
@@ -2126,20 +2181,29 @@ def _dwell_by_column(flow, card, since=None):
 def blocked_card_ids(flow, cards):
     """Which of ``cards`` are blocked now: manually or by an active relation (#1149, #449).
 
-    The same union as ``CardSerializer.is_blocked``. One query, for the relations.
+    The same union as ``CardSerializer.is_blocked``. One query, for the
+    relations, per flow (#2784): the first call reads every live not-done card
+    with the ones asked for, and the overview's later sections ask for subsets.
     """
     if not cards:
         return set()
-    by_relation = set(
-        CardRelation.objects.filter(
-            to_card_id__in=[card.id for card in cards],
-            relation_type=CardRelation.Type.BLOCKS,
-            from_card__archived_at__isnull=True,
-            # Only same-board relation rows count (#2229).
-            from_card__board_id=F("to_card__board_id"),
-        ).values_list("to_card_id", flat=True)
-    )
-    return by_relation | {card.id for card in cards if card.blocked_at is not None}
+    wanted = {card.id for card in cards}
+    asked, blocked = flow.memo.get("blocked", (set(), set()))
+    if not wanted <= asked:
+        unread = {card.id: card for card in (*_live_wip(flow), *cards) if card.id not in asked}
+        by_relation = set(
+            CardRelation.objects.filter(
+                to_card_id__in=list(unread),
+                relation_type=CardRelation.Type.BLOCKS,
+                from_card__archived_at__isnull=True,
+                # Only same-board relation rows count (#2229).
+                from_card__board_id=F("to_card__board_id"),
+            ).values_list("to_card_id", flat=True)
+        )
+        asked = asked | unread.keys()
+        blocked = blocked | by_relation | {card_id for card_id, card in unread.items() if card.blocked_at is not None}
+        flow.memo["blocked"] = (asked, blocked)
+    return wanted & blocked
 
 
 def _block_intervals(flow, flow_range):
@@ -2385,6 +2449,9 @@ def blocked_time(flow, flow_range, intervals=None):
             }
             for r in top[:TOP_BLOCK_REASONS]
         ],
+        # Additive (#2788): how many distinct reasons there were before the
+        # cut, as ``blocked_summary``'s ``reason_count``.
+        "reason_count": len(reasons),
     }
 
 

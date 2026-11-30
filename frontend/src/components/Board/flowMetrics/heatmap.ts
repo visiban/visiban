@@ -63,6 +63,8 @@ export interface BlockedSummary {
   /** Every block in the window, deleted columns included; absent from a server older than this field. */
   total?: { days: number; seconds: number; blocks: number };
   top_reasons: { reason: string; count: number; total_days: number; total_seconds?: number }[];
+  /** Distinct reasons before `top_reasons` was cut to 10 (#2788); absent from a server older than this field. */
+  reason_count?: number;
 }
 
 export interface AnalyticsData {
