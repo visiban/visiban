@@ -2449,6 +2449,9 @@ def blocked_time(flow, flow_range, intervals=None):
             }
             for r in top[:TOP_BLOCK_REASONS]
         ],
+        # Additive (#2788): how many distinct reasons there were before the
+        # cut, as ``blocked_summary``'s ``reason_count``.
+        "reason_count": len(reasons),
     }
 
 

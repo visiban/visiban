@@ -454,7 +454,7 @@ Time-in-stage heatmap derived from `CardMovement` records.
 
 | Parameter | Type | Default | Constraint |
 |---|---|---|---|
-| `days` | integer | `30` | Must be a positive integer (`≥ 1`, `≤ 365`). Returns `400` if non-integer, `≤ 0`, or `> 365`. |
+| `days` | integer | `30` | Must be a positive integer (`≥ 1`, `≤ 365`). Returns `400` if non-integer, `≤ 0`, or `> 365`. An empty `days=` counts as absent (`30`), as on the [flow metrics](#flow-metrics) endpoints (*changed in 1.3*, #2788: it returned `400`). The default stays `30` here while `metrics/*` default to `90`, so existing callers' numbers do not move; send `days` explicitly to compare the two. |
 | `stalled_days` | integer | board's `staleness_threshold_days` | When provided, overrides the board setting for stalled-card detection in this request only. Must be a positive integer (`≥ 1`, `≤ 90`). Returns `400` if non-integer, `≤ 0`, or `> 90`. Omit to use the board's configured threshold. |
 | `swimlane_id` | integer | none | Only cards currently in this swimlane, as on the [flow metrics](#flow-metrics) endpoints. Narrows the dwell, velocity, stalled-card and `blocked` sections together; `swimlanes` lists only that swimlane. |
 | `label_id` | integer | none | Only cards currently carrying this label. Combines with `swimlane_id` (both must match). |
@@ -541,6 +541,7 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
 | `blocked.seconds_per_column` | object | The same blocked time in whole seconds, for durations under a day. |
 | `blocked.blocks_per_column` | object | Number of blocks overlapping the window per column. |
 | `blocked.top_reasons` | array | Up to 10 `{reason, count, total_days, total_seconds}`, most frequent first (ties: more blocked time first). Reasons that differ only in case or spacing are one entry, shown with the newest spelling. Includes blocks in a column that no longer exists. |
+| `blocked.reason_count` | integer | *Added in 1.3* (#2788). How many distinct reasons there were before `top_reasons` was cut to 10, as `metrics/blocked`'s `reason_count`. More than `top_reasons` holds means reasons were left out. |
 | `swimlanes[].stalled_cards` | array | Cards that have not moved for longer than `stalled_threshold_days`. Each entry is `{ "id", "uid", "title", "days_since_move", "days_since_move_exact" }`. `days_since_move` is whole days, floored (a card unmoved 7.9 days reads `7`); `days_since_move_exact` (*new in 1.3*, #2297) is the same span rounded to 0.1, matching the Needs attention list. A [planned child](../features/board.md) is never listed, and a released one counts from its release if that is later than its last move (*new in 1.3*, #2554). |
 | `swimlanes_total` | integer | *New in 1.3* (#2548). Only with `limit`: the swimlane rows before `limit` cut `swimlanes`. More than `swimlanes` holds means rows were left out. |
 | `sampled` | boolean | *New in 1.3* (#2429, #2548). Only with `limit`: `true` when either cut dropped something, a swimlane row from `swimlanes` or a card from a swimlane's `stalled_cards`; `false` when everything fit. |
@@ -975,6 +976,7 @@ Board-level movement history for all cards, sorted newest first.
 | `parent_id` | integer | *Added in 1.3 (#2209).* Only movements of cards whose parent is this card. A parent you cannot open (or that does not exist) returns an empty page, the same answer as a parent with no children on this board. A non-integer returns `400` with `code: "invalid_query_param"` |
 | `exclude_type` | comma-separated string | Exclude movement types (e.g. `archived,unarchived` hides system events). A value containing a NUL (0x00) character returns `400` with `{"detail": "exclude_type must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3, #1887*; it was a `500` on PostgreSQL) |
 | `offset` | integer | Pagination offset (default: `0`). A negative value is treated as `0`; a value above `2^62` returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. |
+| `export` | string | An export format (for example `csv`), served only when an enterprise movement export backend is registered (the board's `capabilities.movement_export` is `true`); without one it is ignored and the JSON page is returned. In the OpenAPI schema since 1.3 (#2788); the parameter is older. |
 
 `export_min_role` also applies to movement exports requested with `?export=<format>`: a caller below the threshold receives the same `403` with `code: "export_restricted"` as the board export, and each successful export is recorded in the [export history](#get-apiv1boardsidexport-history). Movement exports share the board export rate limit (20 exports/hour per authenticated user, scope `board_export`; `429 Too Many Requests` when exceeded). Ordinary movement reads are not rate limited by it.
 
@@ -982,7 +984,7 @@ Board-level movement history for all cards, sorted newest first.
 
 With neither `moved_after` nor `moved_before`, the full history is returned (no default date cutoff). Results are always paginated to `page_size: 50`, so a missing date window can't cause a runaway query.
 
-*(1.2+)* A `moved_after` or `moved_before` that is not a valid date (`YYYY-MM-DD`), or a `swimlane_id`, `to_column_id` or `moved_by_id` that is not an integer (or is outside the signed 64-bit range), returns `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}`. Earlier releases answered `500` for non-integer ids and unparseable dates; an id outside the signed 64-bit range matched nothing or errored, depending on the database. Values that were accepted before, such as an id of `0` (which matches nothing), are still accepted.
+*(1.2+)* A `moved_after` or `moved_before` that is not a valid date (`YYYY-MM-DD`), or a `swimlane_id`, `to_column_id` or `moved_by_id` that is not an integer (or is outside the signed 64-bit range), returns `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}`; for an id the detail reads `<param> must be an integer.` (*changed in 1.3*, #2788: it said "a positive integer", which `0` and negative ids never had to be). Earlier releases answered `500` for non-integer ids and unparseable dates; an id outside the signed 64-bit range matched nothing or errored, depending on the database. Values that were accepted before, such as an id of `0` (which matches nothing), are still accepted.
 
 **Response**
 ```json

@@ -229,6 +229,12 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                         "total_seconds": serializers.IntegerField(),
                     },
                 ),
+                "reason_count": serializers.IntegerField(
+                    help_text=(
+                        "Distinct reasons before `top_reasons` was cut to 10, as `metrics/blocked`'s "
+                        "`reason_count`. Additive (#2788)."
+                    ),
+                ),
             },
         ),
     },
@@ -1796,7 +1802,10 @@ class BoardAnalyticsMixin:
         # aggregate endpoint never reads (#928).
         board, _ = get_board_for_user(pk, request.user, slim=True)
         try:
-            days = int(request.query_params.get("days", 30))
+            # An empty ``days=`` reads as absent, as on ``metrics/*`` (#2788);
+            # it was a 400 here. The default stays 30 (``metrics/*`` default
+            # to 90): changing it would move every existing caller's numbers.
+            days = int(request.query_params.get("days") or 30)
         except (ValueError, TypeError):
             return _invalid_query_param("Query param 'days' must be a positive integer.")
         if days <= 0:
@@ -2401,6 +2410,16 @@ class BoardAnalyticsMixin:
                 ),
             ),
             OFFSET_QUERY_PARAMETER,
+            # Documented since 1.3 (#2788); the parameter is older.
+            OpenApiParameter(
+                name="export", type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Export format (for example `csv`), served only when an enterprise movement export "
+                    "backend is registered; without one it is ignored and the JSON page is returned. "
+                    "Subject to the board's `export_min_role` and the board export rate limit."
+                ),
+            ),
         ],
         responses={
             200: inline_serializer(
@@ -2413,6 +2432,18 @@ class BoardAnalyticsMixin:
                 },
             ),
             400: _MOVEMENTS_400,
+            403: OpenApiResponse(
+                description=(
+                    "With `export`, when an export backend is registered: the caller is below the board's "
+                    "`export_min_role` (`code: export_restricted`, with `min_role`)."
+                ),
+            ),
+            429: OpenApiResponse(
+                description=(
+                    "With `export`, when an export backend is registered: the board export rate limit "
+                    "(20 exports per hour per user, scope `board_export`) is spent."
+                ),
+            ),
         },
     )
     @action(detail=True, methods=["get"], url_path="movements")
@@ -2515,7 +2546,9 @@ class BoardAnalyticsMixin:
             if raw:
                 parsed = _parse_id(raw)
                 if parsed is None:
-                    return _invalid_query_param(f"{param} must be a positive integer.")
+                    # "an integer", not "a positive integer" (#2788): 0 and
+                    # negatives were always accepted (matching nothing) and stay so.
+                    return _invalid_query_param(f"{param} must be an integer.")
                 qs = qs.filter(**{lookup: parsed})
 
         # Parent filter (#2209, #2499): the children of one parent card. Only a
@@ -2528,7 +2561,7 @@ class BoardAnalyticsMixin:
         if raw_parent:
             parent_pk = _parse_id(raw_parent)
             if parent_pk is None:
-                return _invalid_query_param("parent_id must be a positive integer.")
+                return _invalid_query_param("parent_id must be an integer.")
             parent_board_id = Card.objects.filter(pk=parent_pk).values_list("board_id", flat=True).first()
             parent_board = (
                 Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).filter(pk=parent_board_id).first()
