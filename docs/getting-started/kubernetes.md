@@ -577,8 +577,8 @@ The backend image ships the sample board JSON files. Import one with **Import** 
 helm upgrade visiban helm/visiban \
   --namespace visiban \
   -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.2.0 \
-  --set frontend.image.tag=v1.2.0
+  --set backend.image.tag=v1.3.0-alpha.1 \
+  --set frontend.image.tag=v1.3.0-alpha.1
 ```
 
 **How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated. The [Upgrade guide](../administration/upgrade.md) has version-specific notes and rollback procedures.

@@ -1,1 +1,0 @@
-The type-aware lint job (`frontend-lint-typeaware`) now runs as four sequential ESLint processes (non-test `src/`, two halves of `src/test`, and the one file that needs the TypeScript default project), so each has a much smaller heap and the job should no longer run out of memory intermittently (#2532). `npm run lint:typeaware` runs all four and fails if any does.
