@@ -1,6 +1,6 @@
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
-import { swimlanesNote } from "./heatmap";
+import { splitOfCell, swimlanesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -173,15 +173,23 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                     const level = tier !== null ? HEAT_LEVELS[tier] : null;
                     // Only "In period" is an average over a counted set of ended stays.
                     const stays = mode === "throughput" && avg !== null ? sw.throughput_card_count_per_column?.[col] || null : null;
+                    // A split column (#2750): its work and wait means under the total, over the
+                    // stays with a sub-column record, so on older history they need not add up to it.
+                    const split = splitOfCell(sw, col, mode);
                     return (
                       <td
                         key={col}
                         className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
-                        title={tooltip}
+                        title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                       >
                         {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                         {avg !== null ? `${avg}d` : "—"}
                         {level && <span className="sr-only"> {level.label}</span>}
+                        {split && (
+                          <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
+                            {`work ${split.work}d · wait ${split.wait}d`}
+                          </span>
+                        )}
                         {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
                         {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
                       </td>

@@ -114,8 +114,13 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
                     {over > 0 && <span className="text-danger font-semibold">{`, ${over} over limit`}</span>}
                   </span>
                   <span className="text-xs text-fg-secondary">
-                    {column.medianWait !== null ? `${formatDays(column.medianWait)} median wait` : "Median wait not available"}
+                    {column.medianTime !== null ? `${formatDays(column.medianTime)} median time` : "Median time not available"}
                   </span>
+                  {column.split && (
+                    <span className="text-xs text-fg-tertiary" data-testid="flow-split">
+                      {`of which work ${formatDays(column.split.work)} · wait ${formatDays(column.split.wait)}`}
+                    </span>
+                  )}
                   {column.queueDelta !== null && (
                     <span className={`text-xs ${column.queueDelta > 0 ? (column.bottleneck ? "text-warning font-semibold" : "text-fg-secondary font-semibold") : "text-fg-tertiary"}`}>
                       {column.queueDelta > 0 && since

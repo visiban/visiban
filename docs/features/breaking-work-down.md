@@ -35,7 +35,7 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 !!! note "Child cards and board export (1.3+)"
     JSON export and import do not carry parent/child links, planned children, the record of removed links or a board's default child board. An imported parent board keeps the setting and the parent item names but has no children, and an imported child board's cards have no parent. See [Export & import](board.md#export-import).
 
-**Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting. Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time.
+**Sub-columns.** Every card in **Build** goes through "Doing", then "Review", then "Ready". The order matters, and time in "Ready" is waiting. Split **Build** into those three sub-columns in its **Stage** tab. Cards move through them left to right, and analytics counts the last one as wait time: the Analytics page shows each split column's median time cut into work and wait, with the wait part dotted (see [Work and wait](analytics.md#work-and-wait)). The split covers the visits with a sub-column record; visits with none count in the column's time but not in its split.
 
 **Tracks.** Every card in **Review** needs a Legal sign-off and a Security sign-off, in either order. Add two tracks, "Legal" and "Security", in the **Stage** tab instead of typing them into each card's checklist. Each card shows a chip per track, and its value is set in the card's **Custom fields**. A swimlane where Legal does not apply can mark that track not applicable for all its cards.
 

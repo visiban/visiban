@@ -1229,8 +1229,9 @@ def _has_gate_evidence(visit, transitions, end, carried):
     which would give the whole visit to the first sub-column and make its
     median the stage's time on every upgraded board. Such a visit is left out
     of the dwell work/wait split, the heatmap wait means and every
-    per-sub-column number ("earlier visits are left out"); the cycle-time
-    split counts it as work. A restore writes no
+    per-sub-column number ("earlier visits are left out"). A cycle-time sample
+    counts its time as work, and the cycle-time ``wait_share`` leaves that
+    sample out. A restore writes no
     ``to_gates_passed`` and resumes the last visit's position, so it carries
     that visit's evidence.
     """
@@ -1807,6 +1808,7 @@ def cycle_time(flow, flow_range):
 
 def _cycle_time(flow, flow_range):
     samples, excluded = [], 0
+    unrecorded = set()  # card uids left out of the share only (#2750)
     for card in flow.cards:
         if card.completion_is_future:
             excluded += 1
@@ -1825,12 +1827,54 @@ def _cycle_time(flow, flow_range):
                     if visit.key not in flow.done_uids
                 )
                 sample["wait_days"], sample["work_days"] = _split(value, wait)
+                if _has_unrecorded_gated_time(flow, card):
+                    unrecorded.add(card.uid)
                 samples.append((card.completion_at, sample))
         elif not (card.created_in_done or card.straight_to_done):
             # Left out only for its history. A card that would have no cycle
             # time anyway is not an exclusion.
             excluded += 1
-    return _duration_response("cycle_time", _ordered_by_end(samples), excluded, flow)
+    response = _duration_response("cycle_time", _ordered_by_end(samples), excluded, flow)
+    # Additive (#2750): "Of a typical card's time, 3.1d is waiting." Null on a
+    # board with no sub-columns, so an ungated board reads as it did.
+    # The sample's own wait_days reads 0 for an unrecorded visit, which is unknown rather than no
+    # wait, so the share (and its sample floor) is over the other cycles only.
+    recorded = [s for s in response["samples"] if s["card_uid"] not in unrecorded]
+    share = _wait_share(recorded, response["percentiles"]["p50"]) if flow.gate_last else None
+    response["wait_share"], response["wait_part_days"] = share or (None, None)
+    return response
+
+
+def _has_unrecorded_gated_time(flow, card):
+    """True when ``card``'s cycle spent time in a gated stage with no sub-column record (#2750)."""
+    return any(
+        visit.key in flow.gate_last
+        and visit.key not in flow.done_uids
+        and visit.wait_spans is None
+        and max(visit.start, card.cycle_start)
+        < (card.completion_at if visit.end is None else min(visit.end, card.completion_at))
+        for visit in card.visits
+    )
+
+
+def _wait_share(samples, p50):
+    """``(share, wait_part)`` of a median, or None when it cannot be told (#2750).
+
+    WHY a share and not the wait median: independent work and wait medians do
+    not add up to the median of the whole (each is the middle of a different
+    ordering), so a "6.2d, of which work 3.6d, wait 2.6d" line built from them
+    would not add up. Σwait / Σvalue over the samples with a split is a ratio
+    of the same visits, and applying it to p50 does add up. Withheld with p50,
+    with fewer than MIN_PERCENTILE_SAMPLE_SIZE split samples, or with no time.
+    """
+    split = [s for s in samples if s.get("wait_days") is not None]
+    total = sum(s["value_days"] for s in split)
+    # The share has its own floor: on a board split recently, p50 can rest on many visits while
+    # only one or two have a sub-column record, and a share of one visit is not a typical card.
+    if p50 is None or len(split) < MIN_PERCENTILE_SAMPLE_SIZE or total <= 0:
+        return None
+    share = min(1.0, sum(s["wait_days"] for s in split) / total)
+    return round(share, 3), round(p50 * share, 2)
 
 
 def _column_entries(flow):
@@ -1841,26 +1885,49 @@ def _dwell_response(flow, samples, excluded):
     per_column = {c.uid: [] for c in _column_entries(flow)}
     waits = {c.uid: [] for c in _column_entries(flow)}
     works = {c.uid: [] for c in _column_entries(flow)}
+    split_samples = {c.uid: [] for c in _column_entries(flow)}
     for sample in samples:
         if sample["column_uid"] in per_column:
             per_column[sample["column_uid"]].append(sample["value_days"])
             if sample.get("wait_days") is not None:
                 waits[sample["column_uid"]].append(sample["wait_days"])
                 works[sample["column_uid"]].append(sample["work_days"])
+                split_samples[sample["column_uid"]].append(sample)
     response = _duration_response("dwell_time", samples, excluded)
+    column_percentiles = {uid: percentiles(values) for uid, values in per_column.items()}
     response["columns"] = [
         {
             "column_uid": c.uid,
             "column_name": c.name,
             "sample_size": len(per_column[c.uid]),
-            "percentiles": percentiles(per_column[c.uid]),
+            "percentiles": column_percentiles[c.uid],
             # Additive (#2360): null for a stage with no sub-columns.
             "work_percentiles": percentiles(works[c.uid]) if c.uid in flow.gate_last else None,
             "wait_percentiles": percentiles(waits[c.uid]) if c.uid in flow.gate_last else None,
+            # Additive (#2750, #2765): the median's work and wait parts by share,
+            # and how many visits the share is over (the ones with a sub-column record).
+            **_column_share(c.uid in flow.gate_last, split_samples[c.uid], column_percentiles[c.uid]["p50"]),
         }
         for c in _column_entries(flow)
     ]
     return response
+
+
+def _column_share(gated, split_samples, p50):
+    """A dwell column's ``wait_share``, ``work_part_days``, ``wait_part_days`` and ``split_sample_size`` (#2750).
+
+    All null for a stage with no sub-columns. ``split_sample_size`` is a count
+    once the stage is split; the other three are null while p50 is withheld.
+    """
+    if not gated:
+        return {"wait_share": None, "work_part_days": None, "wait_part_days": None, "split_sample_size": None}
+    share = _wait_share(split_samples, p50)
+    return {
+        "wait_share": share[0] if share else None,
+        "work_part_days": round(p50 - share[1], 2) if share else None,
+        "wait_part_days": share[1] if share else None,
+        "split_sample_size": len(split_samples),
+    }
 
 
 def _outside_planned(card, visit):
@@ -2970,33 +3037,46 @@ def _dwell_by_swimlane(flow, visits):
     return grouped
 
 
-def _wait_by_swimlane(flow, visits):
-    """``{swimlane_id: {column_uid: [wait days]}}`` for measured visits to gated stages (#2360)."""
-    grouped: dict[int, dict[str, list]] = {}
+def _split_by_swimlane(flow, visits):
+    """``({swimlane_id: {column_uid: [wait days]}}, {...: [work days]})`` for measured visits to gated stages.
+
+    One pass for both (#2750): work is the visit's value less its wait, over the
+    same visits with a gate record as the wait (#2360), so the two means pair up.
+    A board with no sub-columns returns at once: only gated stages carry a wait.
+    """
+    waits: dict[int, dict[str, list]] = {}
+    works: dict[int, dict[str, list]] = {}
+    if not flow.gate_last:
+        return waits, works
     for card, visit in visits:
+        if visit.key not in flow.gate_last or not visit.measured:
+            continue
         value = visit.value_days(flow.now)
         wait = visit.wait_days()
-        if value is None or wait is None or not visit.measured or flow.column_ref(visit.key) is None:
+        if value is None or wait is None or flow.column_ref(visit.key) is None:
             continue
-        grouped.setdefault(card.swimlane_id, {}).setdefault(visit.key, []).append(min(wait, value))
-    return grouped
+        wait = min(wait, value)
+        waits.setdefault(card.swimlane_id, {}).setdefault(visit.key, []).append(wait)
+        works.setdefault(card.swimlane_id, {}).setdefault(visit.key, []).append(value - wait)
+    return waits, works
 
 
-def completed_wait_by_swimlane(flow, flow_range):
-    """Mean wait time of the heatmap's In period cells, over visits with a gate record (#2360, #2752)."""
-    return _wait_by_swimlane(
-        flow,
-        (
-            (card, visit)
-            for card, visit in _dwell_visits(flow)
-            if not visit.is_open and flow_range.contains(visit.end)
-        ),
+def _completed_visits(flow, flow_range):
+    return (
+        (card, visit)
+        for card, visit in _dwell_visits(flow)
+        if not visit.is_open and flow_range.contains(visit.end)
     )
 
 
-def current_wait_by_swimlane(flow):
-    """Mean wait time of the heatmap's Age cells, over visits with a gate record (#2360, #2752)."""
-    return _wait_by_swimlane(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
+def completed_split_by_swimlane(flow, flow_range):
+    """Wait and work time of the heatmap's In period cells, over visits with a gate record (#2360, #2752, #2750)."""
+    return _split_by_swimlane(flow, _completed_visits(flow, flow_range))
+
+
+def current_split_by_swimlane(flow):
+    """Wait and work time of the heatmap's Age cells, over visits with a gate record (#2360, #2752, #2750)."""
+    return _split_by_swimlane(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
 
 
 def completed_dwell_by_swimlane(flow, flow_range):

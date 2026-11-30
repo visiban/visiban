@@ -51,7 +51,7 @@ export type DrillSelection =
       name: string;
       limit: number | null;
       count: number;
-      medianWait: number | null;
+      medianTime: number | null;
       /** Cards in the column older than the 85th percentile of cycle time; null when the server withholds it. */
       pastP85: number | null;
       /** Cards with an age left out of `cards` because the Overview downsamples a large column (#2429). */
@@ -254,7 +254,7 @@ function ColumnBody({
   const longest = oldest ? Math.max(0, ...oldest.dwell.map((d) => d.days)) : 0;
   const figures: [string, string][] = [
     ["In column", selection.limit !== null ? `${selection.count} of ${selection.limit}` : String(selection.count)],
-    ["Median wait", selection.medianWait !== null ? formatDays(selection.medianWait) : "—"],
+    ["Median time", selection.medianTime !== null ? formatDays(selection.medianTime) : "—"],
     ["Past 85th percentile", selection.pastP85 !== null ? String(selection.pastP85) : "—"],
   ];
   return (
@@ -267,7 +267,7 @@ function ColumnBody({
           </div>
         ))}
       </dl>
-      {selection.split && selection.medianWait !== null && (
+      {selection.split && selection.medianTime !== null && (
         <p className="text-sm text-fg-secondary" data-testid="column-split">
           Median work {selection.split.work !== null ? formatDays(selection.split.work) : "—"}, median wait {selection.split.wait !== null ? formatDays(selection.split.wait) : "—"}, over visits with a sub-column record.
         </p>

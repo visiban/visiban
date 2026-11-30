@@ -973,7 +973,7 @@ describe('the bottleneck panel (#2261)', () => {
     const panel = within(screen.getByTestId('analytics-bottleneck'))
     expect(panel.getByRole('heading', { name: 'Doing' })).toBeInTheDocument()
     expect(panel.getByText(
-      'Cards wait 2.1 days here, about half of the whole cycle. The queue grew from 2 to 5 cards against a limit of 3, '
+      'Cards spend 2.1 days here, about half of the whole cycle. The queue grew from 2 to 5 cards against a limit of 3, '
       + 'because 3.5 cards arrive each week and 2 cards leave.',
     )).toBeInTheDocument()
     expect(screen.getByTestId('analytics-bottleneck').className).toContain('border-warning')
@@ -1022,10 +1022,10 @@ describe('the bottleneck panel (#2261)', () => {
       columns: cumulative.columns.map((c) => ({ ...c, start_count: 1, end_count: 4, entered_per_week: null, left_per_week: null })),
     }
     expect(bottleneckSentence('col-doing', { cumulative: bare, dwell: undefined, cycle, columns: [] }))
-      .toBe('The median wait here is not available yet. The queue grew from 1 to 4 cards.')
+      .toBe('The median time here is not available yet. The queue grew from 1 to 4 cards.')
     const noCycleMedian = { ...cycle, percentiles: { p50: null, p85: null, p95: null } }
     expect(bottleneckSentence('col-doing', { cumulative: bare, dwell, cycle: noCycleMedian, columns: [] }))
-      .toBe('Cards wait 2.1 days here. The queue grew from 1 to 4 cards.')
+      .toBe('Cards spend 2.1 days here. The queue grew from 1 to 4 cards.')
   })
 })
 
@@ -1553,7 +1553,7 @@ describe('rounding and wording edge cases (#2297)', () => {
       columns: cumulative.columns.map((c) => ({ ...c, start_count: 1, end_count: 4, entered_per_week: 1, left_per_week: 2 })),
     }
     expect(bottleneckSentence('col-doing', { cumulative: one, dwell: undefined, cycle, columns: [] }))
-      .toBe('The median wait here is not available yet. The queue grew from 1 to 4 cards, because 1 card arrives each week and 2 cards leave.')
+      .toBe('The median time here is not available yet. The queue grew from 1 to 4 cards, because 1 card arrives each week and 2 cards leave.')
   })
 
   it('says "1 card leaves" for a departure rate of one', () => {
@@ -1562,7 +1562,7 @@ describe('rounding and wording edge cases (#2297)', () => {
       columns: cumulative.columns.map((c) => ({ ...c, start_count: 1, end_count: 4, entered_per_week: 2, left_per_week: 1 })),
     }
     expect(bottleneckSentence('col-doing', { cumulative: one, dwell: undefined, cycle, columns: [] }))
-      .toBe('The median wait here is not available yet. The queue grew from 1 to 4 cards, because 2 cards arrive each week and 1 card leaves.')
+      .toBe('The median time here is not available yet. The queue grew from 1 to 4 cards, because 2 cards arrive each week and 1 card leaves.')
   })
 
   it('shows blocked time under a day in hours on the tile, as the section does', async () => {

@@ -2976,6 +2976,12 @@ export interface FlowCycleTime {
   sample_size: number;
   excluded_incomplete_history: number;
   percentiles: FlowPercentiles;
+  /**
+   * #2750: Σwait / Σtime over the samples with a sub-column record, and p50 times it ("3.1d is waiting"). Null on a board
+   * with no sub-columns, while p50 is withheld or under 5 samples; absent from a server older than 1.3.
+   */
+  wait_share?: number | null;
+  wait_part_days?: number | null;
   samples: FlowCycleTimeSample[];
   cards: FlowCard[];
   grouping?: FlowGrouping<FlowCycleTimeGroup>;
@@ -3142,6 +3148,17 @@ export interface FlowDwellColumn {
   /** Gated stages only (#2360): work and wait percentiles; null for a stage with no sub-columns. */
   work_percentiles?: FlowPercentiles | null;
   wait_percentiles?: FlowPercentiles | null;
+  /**
+   * Gated stages only (#2750): Σwait / Σtime over the visits with a sub-column record, and the
+   * median (`percentiles.p50`) split by it, so work + wait = p50. Null for a stage with no
+   * sub-columns, while p50 is withheld or fewer than 5 visits have a sub-column record; absent from
+   * a server older than 1.3.
+   */
+  wait_share?: number | null;
+  work_part_days?: number | null;
+  wait_part_days?: number | null;
+  /** Gated stages only (#2750): visits with a sub-column record, the split's sample. Null otherwise. */
+  split_sample_size?: number | null;
   /**
    * Gated stages only (#2752): one entry per current sub-column, in board order; absent for a
    * stage with no sub-columns and from a server older than 1.3.

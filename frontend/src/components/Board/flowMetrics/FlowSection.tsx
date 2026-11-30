@@ -107,7 +107,7 @@ function FlowSection({
   return (
     <ChartPanel
       title="How work flows"
-      summary={cumulative ? cumulativeFlowSummary(cumulative) : "Where cards queue and how long they wait."}
+      summary={cumulative ? cumulativeFlowSummary(cumulative) : "Where cards queue and how long they stay."}
       notes={view === "chart" && cumulative ? [flowNote(row)] : []}
       testId="analytics-flow"
       help="analytics.how-work-flows"

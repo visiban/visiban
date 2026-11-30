@@ -47,6 +47,9 @@ export interface SwimlaneStat {
    */
   throughput_wait_avg_days_per_column?: Record<string, number | null>;
   age_wait_avg_days_per_column?: Record<string, number | null>;
+  /** Gated stages only (#2750): the mean work time of the same visits as the wait means, so work + wait pair up. */
+  throughput_work_avg_days_per_column?: Record<string, number | null>;
+  age_work_avg_days_per_column?: Record<string, number | null>;
   deal_velocity_days: number | null;
   stalled_cards: StalledCard[];
   /** Only with `limit` (#2429): stalled cards before the cut, which keeps the longest-unmoved. */
@@ -137,7 +140,13 @@ export function buildCsv(data: AnalyticsData, mode: ViewMode): string {
   const doneCols = new Set(data.done_columns ?? []);
   const cols = data.columns.filter(c => !doneCols.has(c));
   const modeLabel = mode === "age" ? "Current" : `In period (last ${data.days}d)`;
-  const header = ["Swimlane", ...cols.map(c => `${modeLabel} (${c}, days)`), "Velocity (days)", "Stalled cards"];
+  // Split columns (#2750): work and wait come after every existing column, so a script that reads
+  // the file by position keeps working. A column is split when any swimlane carries its wait mean.
+  const split = splitColumns(data, mode).filter(c => cols.includes(c));
+  const header = [
+    "Swimlane", ...cols.map(c => `${modeLabel} (${c}, days)`), "Velocity (days)", "Stalled cards",
+    ...split.flatMap(c => [`${modeLabel} (${c}, work days)`, `${modeLabel} (${c}, wait days)`]),
+  ];
   const rows = data.swimlanes.map(sw => {
     const avgMap = mode === "age"
       ? (sw.age_avg_days_per_column ?? sw.avg_days_per_column)
@@ -147,9 +156,34 @@ export function buildCsv(data: AnalyticsData, mode: ViewMode): string {
       ...cols.map(c => avgMap[c] ?? ""),
       sw.deal_velocity_days ?? "",
       sw.stalled_cards_total ?? sw.stalled_cards.length,
+      ...split.flatMap(c => {
+        const { work, wait } = splitMaps(sw, mode);
+        return [work?.[c] ?? "", wait?.[c] ?? ""];
+      }),
     ];
   });
   return [header, ...rows].map(r => r.map((element) => csvField(element)).join(",")).join("\n");
+}
+
+/** The work and wait mean maps of one mode (#2750); absent from a server older than 1.3. */
+function splitMaps(sw: SwimlaneStat, mode: ViewMode) {
+  return mode === "age"
+    ? { work: sw.age_work_avg_days_per_column, wait: sw.age_wait_avg_days_per_column }
+    : { work: sw.throughput_work_avg_days_per_column, wait: sw.throughput_wait_avg_days_per_column };
+}
+
+/** Names of the split columns: the keys of any swimlane's wait map, in the board's column order (#2750). */
+export function splitColumns(data: AnalyticsData, mode: ViewMode): string[] {
+  const keyed = new Set(data.swimlanes.flatMap(sw => Object.keys(splitMaps(sw, mode).wait ?? {})));
+  return data.columns.filter(c => keyed.has(c));
+}
+
+/** One heatmap cell's work and wait means (#2750), or null for a plain column or when either is missing. */
+export function splitOfCell(sw: SwimlaneStat, col: string, mode: ViewMode): { work: number; wait: number } | null {
+  const { work, wait } = splitMaps(sw, mode);
+  const w = work?.[col];
+  const q = wait?.[col];
+  return w != null && q != null ? { work: w, wait: q } : null;
 }
 
 export function exportCsv(data: AnalyticsData, mode: ViewMode) {

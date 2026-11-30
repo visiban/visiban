@@ -103,7 +103,7 @@ describe('capped analytics responses (#2429)', () => {
   it('the drawers say how many cards they could not list', () => {
     const cards = new Map()
     const column: DrillSelection = {
-      kind: 'column', uid: 'c-doing', name: 'Doing', limit: null, count: 10, medianWait: null, pastP85: 1, notSampled: 4, cards: [],
+      kind: 'column', uid: 'c-doing', name: 'Doing', limit: null, count: 10, medianTime: null, pastP85: 1, notSampled: 4, cards: [],
     }
     const { unmount } = render(<FlowDrillDrawer boardId={1} selection={column} cards={cards} onChange={vi.fn()} onClose={vi.fn()} />)
     expect(screen.getByText(/4 more cards not listed: a large column shows a sample/)).toBeTruthy()

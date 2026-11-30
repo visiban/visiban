@@ -3,7 +3,7 @@ import type { ChartColor } from "../../../utils/chartScale";
 import { effectiveLimit, wipCount } from "./flowRowData";
 import type { ReferenceLine } from "../../Common/Chart";
 import type {
-  FlowAgeSample, FlowBlocked, FlowCumulativeColumn, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowPercentiles, FlowThroughput, FlowWipAge,
+  FlowAgeSample, FlowBlocked, FlowCumulativeColumn, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowDwellColumn, FlowPercentiles, FlowThroughput, FlowWipAge,
 } from "../../../types";
 
 /**
@@ -223,7 +223,7 @@ export function cardsPastP85({ samples, cycle_time_percentiles: zones, past_p85_
 
 const daysText = (days: number) => `${formatNumber(days)} ${dayUnit(days)}`;
 
-/** "Cards wait 6.2 days here, about half of the whole cycle. The queue grew …" from returned numbers only. */
+/** "Cards spend 6.2 days here, about half of the whole cycle. The queue grew …" from returned numbers only. */
 export function bottleneckSentence(
   uid: string,
   { cumulative, dwell, cycle, columns, filtered = false }: {
@@ -234,12 +234,12 @@ export function bottleneckSentence(
   },
 ): string {
   const parts: string[] = [];
-  const wait = dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null;
-  if (wait === null) {
-    parts.push("The median wait here is not available yet.");
+  const time = dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null;
+  if (time === null) {
+    parts.push("The median time here is not available yet.");
   } else {
-    const share = shareOfCycle(wait, cycle?.percentiles.p50 ?? null);
-    parts.push(`Cards wait ${daysText(wait)} here${share === null ? "" : `, ${shareOfCyclePhrase(share)}`}.`);
+    const share = shareOfCycle(time, cycle?.percentiles.p50 ?? null);
+    parts.push(`Cards spend ${daysText(time)} here${share === null ? "" : `, ${shareOfCyclePhrase(share)}`}.`);
   }
   const band = cumulative?.columns.find((c) => c.column_uid === uid);
   if (band && band.start_count !== null && band.end_count !== null) {
@@ -253,7 +253,26 @@ export function bottleneckSentence(
     }
     parts.push(`${queue}.`);
   }
+  const handoff = handoffSentence(dwell?.columns.find((c) => c.column_uid === uid), band?.left_per_week ?? null);
+  if (handoff) parts.push(handoff);
   return parts.join(" ");
+}
+
+/**
+ * "5 of the 11 are waiting in Ready for QA, which takes 7.8 cards a week, so the queue is at the
+ * handoff." for a split bottleneck (#2750), or null for a plain column or an empty wait
+ * sub-column. "Takes" is the column's leaving rate: a card leaves a split column from its last
+ * sub-column. "The queue is at the handoff" only when the wait sub-column holds the most cards.
+ */
+export function handoffSentence(column: Pick<FlowDwellColumn, "sub_columns"> | undefined, leftPerWeek: number | null): string | null {
+  const subs = column?.sub_columns;
+  const wait = subs?.find((s) => s.is_wait);
+  if (!subs || !wait || wait.current_count === 0) return null;
+  const total = subs.reduce((sum, s) => sum + s.current_count, 0);
+  const taken = leftPerWeek !== null ? formatNumber(leftPerWeek) : null;
+  const rate = taken !== null ? `, which takes ${taken} ${taken === "1" ? "card" : "cards"} a week` : "";
+  const atHandoff = subs.every((s) => s.current_count <= wait.current_count) ? ", so the queue is at the handoff" : "";
+  return `${wait.current_count} of the ${total} ${wait.current_count === 1 ? "is" : "are"} waiting in ${wait.name}${rate}${atHandoff}.`;
 }
 
 /**

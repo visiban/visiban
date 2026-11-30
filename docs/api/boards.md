@@ -492,6 +492,10 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
       "throughput_is_warning": { "Backlog": false, "In Progress": false },
       "age_heat_level": { "Backlog": "ok", "In Progress": "high" },
       "throughput_heat_level": { "Backlog": "ok", "In Progress": "high" },
+      "throughput_wait_avg_days_per_column": { "In Progress": 3.1 },
+      "age_wait_avg_days_per_column": { "In Progress": 3.8 },
+      "throughput_work_avg_days_per_column": { "In Progress": 4.4 },
+      "age_work_avg_days_per_column": { "In Progress": 5.5 },
       "deal_velocity_days": 12.3,
       "stalled_cards": [
         { "id": 42, "uid": "3a9f1c2d7e4b8a05", "title": "Fix login bug", "days_since_move": 14, "days_since_move_exact": 14.6 }
@@ -535,6 +539,8 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
 | `swimlanes[].throughput_heat_level` | object | *Added in 1.3* (#2331). The same tier for the unrounded `throughput_avg_days_per_column` mean. |
 | `swimlanes[].throughput_wait_avg_days_per_column` | object | *Added in 1.3* (#2360). The mean time the period's visits spent in the stage's last sub-column (wait time), keyed only by stages that have sub-columns. `{}` on a board with no gated stage. The mean is over visits with a gate record only (#2752), while `throughput_avg_days_per_column` counts every visit, so on a board with history from before the stage had sub-columns the two cover different visits and are not a subtraction pair: the wait mean can exceed the dwell mean. |
 | `swimlanes[].age_wait_avg_days_per_column` | object | *Added in 1.3* (#2360). The same wait mean beside `age_avg_days_per_column`, with the same rule: visits with a gate record only. `{}` on a board with no gated stage. |
+| `swimlanes[].throughput_work_avg_days_per_column` | object | *Added in 1.3* (#2750). The mean work time (every sub-column before the last) of the same visits as `throughput_wait_avg_days_per_column`, keyed by column name, only for stages that have sub-columns. `{}` on a board with no gated stage. The two add up (before rounding) to the mean time of the visits with a gate record, which need not equal `throughput_avg_days_per_column`. `null` when the swimlane has no such visit in that stage. |
+| `swimlanes[].age_work_avg_days_per_column` | object | *Added in 1.3* (#2750). The same work-time mean for current dwell, over the same visits as `age_wait_avg_days_per_column`, with the same keys and `null` rule. |
 | `swimlanes[].deal_velocity_days` | number or null | Average days from a card's first movement ever to its most recent movement, over this swimlane's cards whose most recent movement falls in the period. Cards count whether or not they reached a done column; a card whose only movement is its creation has not moved and is left out (*changed in 1.3*, #2297: it counted as 0.0 days). `null` when there is no velocity data. |
 | `blocked` | object | *Added in 1.3* (#1149). Manual blocked time inside the `days` window, by the column each block started in. A block counts for the part of it inside the window; an open block runs to now, or to the card's archive time while the card is archived (after a restore it runs to now again, archived period included). Every end is clipped to now, so an imported block with future timestamps adds nothing beyond now. *Changed in 1.3* (#2775): a block never counts while the card is in a done column, whether or not the card was unblocked. A card reopened while still blocked counts again from the reopen, a block set in a done column counts from when the card leaves it, and a move between two done columns does not end the time in done. A block split this way is still one block in `blocks` and in each reason's `count`. This is how every Analytics blocked-time figure is computed (`metrics/blocked`, `blocked_days`, the MCP tools); the card's block record stays open. An open block whose card was hard-deleted is left out; a closed block of a hard-deleted card still counts up to its unblock, although that card's movements are not in the heatmap. Relation blocks are not timed. |
 | `blocked.total` | object | `{days, seconds, blocks}` for every block in the window, including blocks in columns that no longer exist, which no per-column entry holds. |
@@ -622,10 +628,14 @@ Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"
   "sample_size": 34,
   "excluded_incomplete_history": 2,
   "percentiles": { "p50": 4.21, "p85": 8.14, "p95": 12.6 },
+  "wait_share": 0.31,
+  "wait_part_days": 1.31,
   "samples": [
     {
       "card_uid": "3a9f1c2d7e4b8a05",
       "value_days": 8.14,
+      "wait_days": 2.5,
+      "work_days": 5.64,
       "start": "2026-06-01T09:00:00Z",
       "end": "2026-06-09T12:21:36Z",
       "reopened": false
@@ -641,6 +651,15 @@ Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"
 ```
 
 `excluded_incomplete_history` counts the cards left out only because their history is missing, broken or misdated. `reopened` is `true` when the card was reopened after this completion; its number does not change.
+
+*Added in 1.3* (#2750, additive): the response, and the `cycle_time` block of `metrics/overview/`, says how much of a typical cycle is waiting. Each sample's `wait_days` (*added in 1.3*, #2360) is its time in the last sub-column of stages that have sub-columns, and `work_days` is `value_days` minus `wait_days`. `lead_time` and the `grouping` groups do not carry `wait_share` or `wait_part_days`.
+
+| Field | Type | Description |
+|---|---|---|
+| `wait_share` | number or null | Sum of `wait_days` divided by the sum of `value_days` over the samples (before any `limit` cut) with no gated-stage visit lacking a sub-column record, `0` to `1`, rounded to 3 decimals |
+| `wait_part_days` | number or null | `percentiles.p50` times the share, rounded to 2 decimals. It is not the median of `wait_days` |
+
+Both are `null` on a board with no sub-columns, when the request selected no cards, while `percentiles.p50` is withheld, with fewer than 5 samples in the share (the percentile floor), and when their total time is zero. A cycle that spent time in a gated stage with no sub-column record is left out of the share; its `wait_days` still counts that time as 0.
 
 *Added in 1.3* (#2756). The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
 
@@ -839,13 +858,30 @@ For example, `?date=2026-06-01&limit=1`:
   "columns": [
     {
       "column_uid": "col0000001", "column_name": "Doing", "sample_size": 18,
-      "percentiles": { "p50": 2.3, "p85": 6.1, "p95": null }
+      "percentiles": { "p50": 2.3, "p85": 6.1, "p95": null },
+      "work_percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
+      "wait_percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
+      "wait_share": 0.4,
+      "work_part_days": 1.38,
+      "wait_part_days": 0.92,
+      "split_sample_size": 15
     }
   ]
 }
 ```
 
 `columns` lists the columns that are not done, in position order, each with its own sample size and percentiles under the same sample-size rule. The individual visits are not returned. *Added in 1.3* (#2360): each column also carries `work_percentiles` and `wait_percentiles`, the same percentiles for the time before and in the stage's last sub-column. Both are `null` for a stage with no sub-columns, and also for every stage when the request selected no cards (for example a swimlane filter that matches nothing), because the stage's gates are not read in that case.
+
+*Added in 1.3* (#2750, additive): each column also splits its median into a work part and a wait part. Unlike the medians in `work_percentiles` and `wait_percentiles`, the two parts add up to `percentiles.p50` (within rounding).
+
+| Field | Type | Description |
+|---|---|---|
+| `wait_share` | number or null | Sum of wait time divided by the sum of time over the visits with a sub-column record, `0` to `1`, rounded to 3 decimals |
+| `work_part_days` | number or null | `percentiles.p50` minus `wait_part_days`, rounded to 2 decimals |
+| `wait_part_days` | number or null | `percentiles.p50` times the share, rounded to 2 decimals |
+| `split_sample_size` | integer or null | How many of the column's visits have a sub-column record, which is the sample of the split. It can be smaller than `sample_size`, and `0` |
+
+All four are `null` for a stage with no sub-columns, and for every stage when the request selected no cards. The first three are also `null` while `percentiles.p50` is withheld, when fewer than 5 visits have a sub-column record (`split_sample_size` < 5, the same floor as the percentiles), and when the recorded visits have no time to split.
 
 *Added in 1.3* (#2752, additive): each column of a gated stage also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a stage with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
 
@@ -878,7 +914,7 @@ For example, `?date=2026-06-01&limit=1`:
 | `percentiles` | object | `{p50, p85, p95}` of the time those visits spent in this sub-column, in days, under the same sample-size rule; each is `null` when the sample is too small |
 | `blocked_days` | number | *Added in 1.3* (#2757): blocked time in this sub-column inside the range, in days, unrounded. Never subtracted from any time: a block counts in the sub-column the card was in while blocked, so in the last sub-column it is wait and before it work |
 
-Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles. A visit with no gate record (its entering move predates gate recording, 1.3, or came before the stage had sub-columns, and no gate changed during it) has no recorded sub-column, so it is left out of every field but `current_count`, of the stage's `work_percentiles` and `wait_percentiles`, and of the heatmap's `throughput_wait_avg_days_per_column` and `age_wait_avg_days_per_column` means. It still counts in the stage's `percentiles`, and the cycle-time split counts its time as work. A card created directly in a gated stage has a gate record (its creation movement's `to_gates_passed` is `0`), so that visit is not left out (*changed in 1.3*, #2822; creations recorded before the change are not rewritten). For a released [planned child](../features/board.md), `percentiles` and `sample_size` of a sub-column leave out its planned time, as the column's do (#2822): a sub-column it left before its release has no sample from that visit. `current_count` and `blocked_days` are not clipped. `blocked_days` reads the range's block rows (as `metrics/blocked/`): `metrics/overview/` reads them once for both sections, and `metrics/dwell/` on a board with a gated stage makes one more query for them.
+Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles. A visit with no gate record (its entering move predates gate recording, 1.3, or came before the stage had sub-columns, and no gate changed during it) has no recorded sub-column, so it is left out of every field but `current_count`, of the stage's `work_percentiles` and `wait_percentiles`, and of the heatmap's `throughput_wait_avg_days_per_column` and `age_wait_avg_days_per_column` means. It still counts in the stage's `percentiles`; it is also left out of `wait_share` and `split_sample_size` (#2750) and of the heatmap's work means. A cycle-time sample counts its time as work, and the cycle-time `wait_share` leaves that cycle out. A card created directly in a gated stage has a gate record (its creation movement's `to_gates_passed` is `0`), so that visit is not left out (*changed in 1.3*, #2822; creations recorded before the change are not rewritten). For a released [planned child](../features/board.md), `percentiles` and `sample_size` of a sub-column leave out its planned time, as the column's do (#2822): a sub-column it left before its release has no sample from that visit. `current_count` and `blocked_days` are not clipped. `blocked_days` reads the range's block rows (as `metrics/blocked/`): `metrics/overview/` reads them once for both sections, and `metrics/dwell/` on a board with a gated stage makes one more query for them.
 
 #### `GET /api/v1/boards/{id}/metrics/blocked/`
 

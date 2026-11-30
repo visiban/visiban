@@ -306,7 +306,7 @@ class _BoardScopedFixture(FlowFixture):
         r = self.flow_range
         return (
             fm.current_dwell_by_swimlane(flow), fm.completed_dwell_by_swimlane(flow, r),
-            fm.current_wait_by_swimlane(flow), fm.completed_wait_by_swimlane(flow, r),
+            fm.current_split_by_swimlane(flow), fm.completed_split_by_swimlane(flow, r),
             fm.blocked_time(flow, r), flow.gate_last,
         )
 

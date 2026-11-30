@@ -8,7 +8,7 @@ export interface FlowRowColumn {
   count: number;
   limit: number | null;
   /** Median completed wait; null when withheld. */
-  medianWait: number | null;
+  medianTime: number | null;
   /** Cards per week entering the column; null under two whole days. */
   enteredPerWeek: number | null;
   /** Change in queue over the period; null when either end is missing. */
@@ -18,6 +18,18 @@ export interface FlowRowColumn {
   bottleneck: boolean;
   /** A gated stage's sub-columns (#2752), in board order; absent for a plain column. */
   subColumns?: FlowRowSubColumn[];
+  /**
+   * A split column's median time cut by its wait share (#2750): `work + wait = medianTime`.
+   * Absent for a plain column, while the median is withheld, and from a server older than 1.3.
+   */
+  split?: { work: number; wait: number };
+}
+
+/** The share split of a dwell column's median, or undefined when the server sent none (#2750). */
+export function shareSplitOf(column: Pick<FlowDwellColumn, "work_part_days" | "wait_part_days"> | undefined): { split?: { work: number; wait: number } } {
+  const work = column?.work_part_days;
+  const wait = column?.wait_part_days;
+  return work != null && wait != null ? { split: { work, wait } } : {};
 }
 
 /** One sub-column of a gated stage, as the flow row and the column drawer show it (#2752). */
@@ -113,12 +125,13 @@ export function buildFlowRow(
       name: c.column_name ?? "Column",
       count: wipCount(wipAge, c.column_uid),
       limit: effectiveLimit(columns.find((col) => col.uid === c.column_uid)?.wip_limit, filtered),
-      medianWait: dwell?.columns.find((d) => d.column_uid === c.column_uid)?.percentiles.p50 ?? null,
+      medianTime: dwell?.columns.find((d) => d.column_uid === c.column_uid)?.percentiles.p50 ?? null,
       enteredPerWeek: c.entered_per_week,
       queueDelta: c.start_count !== null && c.end_count !== null ? c.end_count - c.start_count : null,
       note: connectorNote(index, c),
       bottleneck: c.column_uid === cumulative.bottleneck_column_uid,
       subColumns: subColumnsOf(dwell?.columns.find((d) => d.column_uid === c.column_uid)),
+      ...shareSplitOf(dwell?.columns.find((d) => d.column_uid === c.column_uid)),
     }));
 }
 
@@ -137,6 +150,9 @@ export function doneRate(cumulative: FlowCumulativeFlow): number | null {
 
 /** In-progress columns run from a light to a dark step of the chart hue, in board order (shared by the row and the bar). */
 export const columnAlpha = (index: number, total: number) => (total <= 1 ? 0.7 : 0.55 + (0.45 * index) / (total - 1));
+
+/** The wait dots (#2750), from `hatch.ts` like the hatch. */
+export { DOTS_SIZE, dotsCss } from "./hatch";
 
 /** The bottleneck's hatch: the shared definition in `hatch.ts` (#2285), kept under this name for the HTML renderers. */
 export { HATCH_CSS as HATCH } from "./hatch";
