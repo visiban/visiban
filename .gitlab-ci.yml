@@ -6801,7 +6801,8 @@ backend-benchmark:
 # ─── Nightly load test ─────────────────────────────────────────────────────────
 #
 # Measures p50/p95/p99 latency for the endpoints most sensitive to data volume
-# and fails the pipeline if any exceeds its committed budget (#1082).
+# and fails the pipeline if any exceeds its committed budget (#1082). A p95
+# breach is re-measured once and fails only if it breaches again (#2726).
 #
 # Why this exists alongside perf-check/perf-bench: those two are both a
 # query-COUNT check (static N+1 review and on-demand query counting) — neither

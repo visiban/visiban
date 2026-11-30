@@ -1,7 +1,7 @@
 # A nightly job fails the pipeline when an endpoint gets slower
 <a id="nightly-load-test"></a>
 
-`nightly-load-test` is a nightly, schedule-only CI job (`.gitlab-ci.yml`). It measures real wall-clock p50/p95/p99 latency against a large seeded fixture and fails the pipeline if any covered endpoint exceeds its committed budget.
+`nightly-load-test` is a nightly, schedule-only CI job (`.gitlab-ci.yml`). It measures real wall-clock p50/p95/p99 latency against a large seeded fixture and fails the pipeline if any covered endpoint exceeds its committed budget (a p95 breach is re-measured once first, see [Re-measure on breach](#re-measure-on-breach-2726)).
 
 **Why it matters:** A query-count guard isn't a latency guard. `perf-check` (static N+1 review) and `perf-bench` (query counts on demand) both measure query *count*. A missing index, a data-volume change, or a query-plan flip can leave the query count and query text identical while making the same queries slower. Neither of those gates can see that class of regression; this job can.
 
@@ -69,11 +69,25 @@ The other flags shown are the script's defaults. The CI job provisions four toke
 
 - Per endpoint: 5 warmup requests (discarded), then 40 timed requests.
 - Percentiles use nearest-rank (no interpolation), so every reported number was an actually-observed latency.
-- The job fails (`sys.exit(1)`) if any endpoint's measured p95 exceeds its budget.
+- The job fails (`sys.exit(1)`) if an endpoint's measured p95 exceeds its budget on both the first pass and one re-measure, or if any peak-RSS budget is exceeded (see [Re-measure on breach](#re-measure-on-breach-2726) below).
+- Every scenario records the host's load during its measurement (`host_load`, below) and prints it on its output line.
 - It always writes the full per-endpoint results as a CI artifact (`nightly-load-test-results.json`, kept 90 days), pass or fail.
 - The Django `runserver` output isn't written to the job log (a noisy run could hit GitLab's 16 MB log cap). It goes to the `nightly-load-test-server.log` artifact, which shares the results file's 90-day expiry and is restricted to developers. On failure the job log prints the last 200 lines of it.
 
 **Self-test.** Like every bespoke gate script here, it ships `python scripts/nightly_load_test.py --self-test`. It proves the percentile calculation and budget-comparison logic still fire on a known-bad and known-good input, and CI runs it immediately before the real invocation (see [CI gate self-tests](ci-gates.md)). It fails if any scenario the script measures has no `budget_p95_ms` in the committed baseline, so a new scenario can't silently stay measure-only, unless the entry carries an explicit pending budget (below). The `nightly-load-test-selftest` member of `lint-selftests-python` runs it on merge requests that touch the script or the baseline.
+
+### Re-measure on breach — #2726
+
+The job's NUC runners run other jobs at the same time: all three carry the `nuc` tag, accept untagged jobs and run jobs concurrently, and the load-test schedule runs every ordinary `main` job in the same pipeline ([Scheduled pipelines](ci-gates.md#scheduled-pipelines)). A busy stretch on the host can push a run of consecutive scenarios over budget with no code change, so a single breach is not enough to fail the job.
+
+- **Host load per scenario.** Each result carries `host_load`: `loadavg_1m_before` and `loadavg_1m_after` (the 1-minute load average from `/proc/loadavg` either side of the scenario's warmup and timed requests) and `cpu_busy_fraction` (the share of all CPUs busy over the window, 0 to 1, from the aggregate `cpu` line of `/proc/stat`; idle and iowait count as not busy). `/proc/loadavg` and `/proc/stat` are not namespaced, so inside the CI docker container these are **host-wide** figures that include every other job on the runner, which is what they are for. The fraction includes the load test's own server and client. Where there is no `/proc` (a macOS dev run) every field is `null` and nothing fails.
+- **One re-measure, p95 only.** After the whole first pass, each scenario whose p95 exceeded its budget is measured once more with the same requests, iteration count and warmup. It fails the job only if it exceeds its budget on both passes; the failure line names both p95s. The re-measure adds at most one more measurement per breached scenario, well inside the job's 3-hour timeout.
+- **A recovered breach stays visible.** A scenario that breached and then passed prints, at the end of the run, a `WARNING — breached on first pass, within budget on re-measure (host contention suspected):` block with both p95s and both host-load readings. In the artifact its top-level figures (`p95_ms`, `within_budget: false`, `host_load`) stay the first pass; the second pass is under `remeasure` (its own figures and `host_load`), with `remeasured: true` and `remeasure_outcome` (`recovered`, `breached`, or `error` when the re-measure itself failed, which counts as a second breach). The artifact's top-level `remeasure` object lists `remeasured`, `recovered` and `breached_both`, with `complete: true`; when anything breached, the artifact is first written after the first pass with `complete: false`, so a second pass that dies still leaves the first-pass figures. A recovered scenario with high first-pass host load is contention; one that recovers on a quiet host, or recovers night after night, is worth a look anyway.
+- **Peak RSS is never re-measured.** Memory is what the code allocates, not how fast a contended CPU runs it, so a second pass could only hide a real regression. A peak-RSS violation fails the job as before.
+- **Pending budgets are unchanged**: never gated, so never re-measured.
+- **Budgets never change to fit.** The re-measure absorbs contention on one pass; it does not loosen any budget, and a scenario that breaches on both passes is a failure to triage, not a budget to raise. A budget changes only by the [derivation rule](#budget-derivation-the-rule), from a run on a healthy NUC.
+
+The self-test covers the rule against injected re-measure results: a breach then a pass is recovered, a breach on both passes fails, nothing breached re-measures nothing, a memory violation is never re-measured and still fails, and the host-load reader against a fake `/proc` and with none. A mutation that fails on the first-pass breach alone, and one that re-measures peak RSS, each turn the self-test red. The `--exit-run` mode does not re-measure.
 
 ### Peak memory
 
@@ -323,7 +337,7 @@ The job can be run manually at any time, via "Run pipeline" or the job's manual 
 
 ## Failure notifications
 
-The scheduled run is blocking (not `allow_failure`), so a budget violation fails the pipeline. GitLab emails every project maintainer who has "Failed pipeline" notifications enabled (**Profile → Notifications → Global notification level → "Watch"**, or per-project under **Project → Notification settings**). The nightly CVE scan (`backend-dep-scan` / `frontend-dep-scan`, on the separate Nightly schedule) relies on the same mechanism.
+The scheduled run is blocking (not `allow_failure`), so a budget violation (a p95 breach on both passes, or a peak-RSS breach) fails the pipeline. GitLab emails every project maintainer who has "Failed pipeline" notifications enabled (**Profile → Notifications → Global notification level → "Watch"**, or per-project under **Project → Notification settings**). The nightly CVE scan (`backend-dep-scan` / `frontend-dep-scan`, on the separate Nightly schedule) relies on the same mechanism.
 
 The load test keeps its own schedule rather than joining that one because its latency budgets are noisy on a busy runner. See [Scheduled pipelines](ci-gates.md#scheduled-pipelines).
 
@@ -356,7 +370,7 @@ budget_p95_ms = ceil(measured_p95_ms * 1.4 / 5) * 5
 
 1. Trigger the `nightly-load-test` job (wait for the schedule, or run it manually).
 2. Download its `nightly-load-test-results.json` artifact.
-3. For each endpoint, recompute `budget_p95_ms` from that run's `p95_ms` using the formula above.
+3. For each endpoint, recompute `budget_p95_ms` from that run's `p95_ms` using the formula above. Use a run whose `remeasure.recovered` list is empty: a scenario's top-level `p95_ms` is its first pass, so a recovered breach (#2726) would put a contended figure into the budget. If it is not empty, run again rather than take the figures from it. Triage any scenario in `remeasure.breached_both` first: only a slowdown that is an intended cost belongs in a new budget. Check the per-scenario `host_load` figures before you trust a run: a `--measure-only` run loads no budgets, so both lists are empty whatever the host was doing.
 4. Update `backend/nightly-load-test-baseline.json`'s `measured_p95_ms`, `measured_p99_ms`, and `budget_p95_ms` fields (and, for an entry with a `pending_budget` key, delete that key once its budget is set), its top-level `measured_at`, and its `fixture` block if the fixture size changed. Recompute the whole file in one pass. Never hand-adjust a single `budget_p95_ms` without also updating the `measured_p95_ms` it supposedly came from.
 5. For every scenario with a `pending_memory_budget` key, set `budget_peak_rss_mb = ceil(peak_rss_mb * 1.4 / 5) * 5` from the same artifact and delete that key. The first NUC run with the aged and linked boards ([#2430](https://gitlab.com/visiban/visiban/-/issues/2430), [#2424](https://gitlab.com/visiban/visiban/-/issues/2424)) is also what assigns the new scenarios' first p95 budgets; a budget that would fail today because of an open fix ([#2444](https://gitlab.com/visiban/visiban/-/issues/2444), [#2426](https://gitlab.com/visiban/visiban/-/issues/2426), [#2427](https://gitlab.com/visiban/visiban/-/issues/2427)) stays pending against that issue rather than being loosened. Only then close #2430. The `suppressions-check` job now scans `pending_memory_budget` too, so a leftover key blocks the day #2430 closes; this step is still the one that clears it.
 6. Flip `status` from `"provisional"` to `"ci-derived"` the first time this is done from a real scheduled pipeline run (see the note below).
