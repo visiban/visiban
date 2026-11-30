@@ -32,6 +32,7 @@ import { colorChipStyle } from "../../utils/colorContrast";
 import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
 import { agingReference } from "../../utils/agingTint";
+import { markCardSheetKey } from "../../utils/keyboard";
 
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
 
@@ -482,7 +483,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   const notch = anchored ? placement.notch : null;
 
   return (
-    <div className="contents">
+    <div className="contents" onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {placement.mode === "docked" && (
         <div className="fixed inset-0 z-50 bg-backdrop/20 pointer-events-none" aria-hidden="true" data-testid="card-peek-backdrop" />
       )}

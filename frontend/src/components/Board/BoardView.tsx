@@ -67,6 +67,7 @@ import { useIsLargeViewport } from "../../hooks/useIsLargeViewport";
 import OverflowMenu from "../Layout/OverflowMenu";
 import type { OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
+import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import ActiveMark from "../Common/ActiveMark";
 import { ExportIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
@@ -2331,11 +2332,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // An open Filter panel or View menu is a dialog over the board: focus on a
       // row or button inside it must not fire the board's single-key shortcuts
       // (h, a, e, y, f, /, .) behind it (#2301). Scoped to those popovers, not
-      // every role="dialog", so the card detail's behavior is unchanged.
-      // The card sheet's Children tab (#2738) owns its keys too (E expands the previews, O opens
-      // a board): none of the board's single-key shortcuts may act on the board behind the sheet.
-      // The Children tab's scope skips the single-key shortcuts only: the three modifier chords below stay global.
-      const inChildrenScope = !!(e.target as HTMLElement).closest?.('[data-shortcut-scope="children-previews"]');
+      // every role="dialog".
+      // The card sheet and the peek are aria-modal (#2767), and their Children tab owns E and O (#2738),
+      // so no single-key shortcut may act on the board behind them. They skip the single keys only:
+      // the modifier chords below stay global.
+      const inCardSheet = isCardSheetKey(e) || !!(e.target as HTMLElement).closest?.('[data-shortcut-scope="children-previews"]');
       if ((e.target as HTMLElement).closest?.('[data-shortcut-scope="popover"]')) return;
       // ⌘⇧E / Ctrl+Shift+E — open export modal (only when export is permitted)
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "e" || e.key === "E")) {
@@ -2360,7 +2361,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setCardLayout(cardLayoutRef.current === "compact" ? "expanded" : "compact");
         return;
       }
-      if (inChildrenScope) return;
+      // A modified letter belongs to the browser or OS (Ctrl/Cmd+C, F, S, A, L...), never to a
+      // single-key shortcut: without this, copy and find were swallowed on the board (#2710).
+      if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey) return;
+      // As in shouldIgnoreGlobalShortcut: with a modal dialog open (shortcuts help, board settings,
+      // export, Analytics drill-down), a single key must not act on the board behind it. The card
+      // sheet and peek are excepted: the board stays usable beside them, so only keys from inside
+      // them are held back (above), and a view key from the board still closes the peek (#2273).
+      // The onboarding tour is excepted for the two keys its copy says to press.
+      const tourKey = e.key === "f" || e.key === "c";
+      const otherModal = Array.from(document.querySelectorAll('[aria-modal="true"]'))
+        .some((el) => !el.closest('[data-shortcut-scope="card-sheet"]') && !(tourKey && el.hasAttribute("data-tour-keys")));
+      if (otherModal) return;
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.
         // Reuses setView's replace-history behavior so tab switching doesn't

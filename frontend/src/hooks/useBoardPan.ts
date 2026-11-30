@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isCardSheetKey } from "../utils/keyboard";
 
 /**
  * Space+drag board panning — Figma/Miro convention.
@@ -16,6 +17,8 @@ import { useEffect, useRef } from "react";
  * Guards:
  *   - Space keydown is ignored when focus is inside an input, textarea, or
  *     contenteditable so users can type spaces normally in form fields.
+ *   - It is also ignored when it comes from a card sheet/peek, any modal dialog
+ *     or a `data-shortcut-scope` surface, so it presses the focused control.
  *   - mousedown suppresses dnd-kit via preventDefault + stopPropagation only
  *     while pan mode is active, so normal card drag-and-drop is unaffected.
  *   - Hit-area guard: elements with [data-no-pan] (column headers, swimlane
@@ -51,6 +54,10 @@ export function useBoardPan(el: HTMLElement | null) {
     function onKeyDown(e: KeyboardEvent) {
       // Space on a focused card face opens the card (#2273, #2358); it must not also arm pan.
       if (e.defaultPrevented || (e.target instanceof Element && e.target.closest("[data-card-id]"))) return;
+      // Space inside a dialog, card sheet/peek or popover presses the focused control. isCardSheetKey
+      // also covers layers the sheet portals to <body>. The onboarding tour's pan step says to hold
+      // Space, so it still arms pan there.
+      if (isCardSheetKey(e) || (e.target instanceof Element && e.target.closest('[aria-modal="true"]:not([data-tour-pan]), [data-shortcut-scope]'))) return;
       if (e.code === "Space" && !e.repeat && !isEditableFocused()) {
         e.preventDefault(); // prevent browser default Space-to-scroll
         if (!panArmed.current) armPan();

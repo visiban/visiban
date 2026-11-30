@@ -66,6 +66,7 @@ import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DE
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { isImeComposing } from "../../utils/imeComposition";
+import { markCardSheetKey } from "../../utils/keyboard";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import CardSheetDockToggle from "./CardSheetDockToggle";
 import HelpLink from "../Common/HelpLink";
@@ -1798,7 +1799,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   return (
     // `contents`: no box of its own, so each layer below positions itself;
     // the wrapper only marks pointer events from this React tree as inside.
-    <div className="contents" onPointerDownCapture={markPointerInside}>
+    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {/* Docked only: a light dimming layer that is visual, not a click
           target, so the cards behind stay clickable to swap (#1914). Anchored
           and full-screen sheets have none. */}

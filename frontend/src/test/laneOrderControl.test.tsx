@@ -58,6 +58,8 @@ describe('LaneOrderControl (#2698)', () => {
     renderAt('/b/1?view=board')
     await user.click(screen.getByRole('button', { name: /^Lanes: Board order/ }))
     const dialog = screen.getByRole('dialog', { name: 'Lane order' })
+    // The board's single-key shortcuts skip this popover (#2710).
+    expect(dialog).toHaveAttribute('data-shortcut-scope', 'popover')
     expect(within(dialog).getByText('This is the board order. Everyone sees it. Pick a field to sort your own view.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('radio', { name: 'Priority' }))
     expect(order()).toEqual(['Bravo', 'Alpha', 'Charlie'])

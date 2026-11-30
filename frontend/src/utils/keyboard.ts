@@ -28,3 +28,19 @@ export function shouldIgnoreGlobalShortcut(target: EventTarget | null): boolean 
   if (target instanceof HTMLElement && target.closest?.('[data-shortcut-scope="popover"]')) return true;
   return document.querySelector('[aria-modal="true"]') !== null;
 }
+
+// Keys pressed anywhere in the card sheet's or peek's React tree (#2767). The DOM
+// attribute alone misses layers they portal to <body> (the field set Maximize
+// layer, dropdown menus), so the sheet root also marks the native event in its
+// capture phase, which runs before the board's document listener.
+const cardSheetKeys = new WeakSet<Event>();
+
+export function markCardSheetKey(e: { nativeEvent: Event }): void {
+  cardSheetKeys.add(e.nativeEvent);
+}
+
+/** True when a keydown came from inside a card sheet: the board's single-key shortcuts must not run. */
+export function isCardSheetKey(e: KeyboardEvent): boolean {
+  if (cardSheetKeys.has(e)) return true;
+  return e.target instanceof HTMLElement && !!e.target.closest('[data-shortcut-scope="card-sheet"]');
+}

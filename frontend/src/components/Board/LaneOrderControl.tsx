@@ -258,6 +258,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           id={popoverId}
           role="dialog"
           aria-modal={isPhone || undefined}
+          data-shortcut-scope="popover"
           data-variant={isPhone ? "sheet" : "popover"}
           tabIndex={-1}
           aria-labelledby={`${popoverId}-title`}
