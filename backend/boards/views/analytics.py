@@ -1865,8 +1865,8 @@ class BoardAnalyticsMixin:
           - No ``parent_id`` (#2754): #2754 scoped the Parent filter to ``metrics/*`` and left
             this endpoint unchanged. Adding it would not need a second check: this endpoint
             reuses ``FlowMetricsQuerySerializer``'s validators, so it would reuse
-            ``validate_parent_id`` too. Until then the heatmap Table view and Export CSV are
-            not narrowed by Parent, and each says so on the page while one is set (and
+            ``validate_parent_id`` too. Until then (#2754) the heatmap Table view and Export CSV
+            are not narrowed by Parent, and each says so on the page while one is set (and
             analytics.md).
 
         ``age_avg_days_per_column`` (current dwell) and
