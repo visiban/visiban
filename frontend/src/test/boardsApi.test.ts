@@ -485,8 +485,16 @@ describe('Board API wrappers', () => {
   it('getBoardSummary calls GET /api/boards/:id/summary/', async () => {
     mockClient.get.mockResolvedValue({ data: { total_cards: 5 } })
     const result = await getBoardSummary(1)
-    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/1/summary/')
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/1/summary/', { signal: undefined })
     expect(result).toEqual({ total_cards: 5 })
+  })
+
+  it('getBoardSummary and getBoardAnalytics hand the exact signal to the client (#2776)', async () => {
+    const { signal } = new AbortController()
+    await getBoardSummary(1, { signal })
+    expect(vi.mocked(client.get).mock.lastCall![1]!.signal).toBe(signal)
+    await getBoardAnalytics(1, 30, undefined, {}, undefined, { signal })
+    expect(vi.mocked(client.get).mock.lastCall![1]!.signal).toBe(signal)
   })
 
   it('getBoardAnalytics uses default days=30 when not specified', async () => {

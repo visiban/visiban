@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
+import { FILTER_DEBOUNCE_MS } from "./useAnalyticsOverviewData";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowSwimlaneComparison, FlowSwimlaneRow } from "../../../types";
-import { CHART_COLORS, CHART_HUE } from "../../../utils/chartScale";
+import { CHART_COLORS, CHART_HUE, chartTint } from "../../../utils/chartScale";
 import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
 import AnalyticsFilterBar from "./AnalyticsFilterBar";
 import {
-  MEDIAN_APPEARS_AT, SORT_OPTIONS, barScale, blockedText, cycleText, dayText, findingText, sortRows, statusText, trendText,
+  MEDIAN_APPEARS_AT, SORT_OPTIONS, barScale, blockedText, cycleText, dayText, findingText, sortRows, splitView, statusText, trendText,
 } from "./swimlanesFormat";
 import type { SwimlaneSort } from "./swimlanesFormat";
 
@@ -51,6 +52,23 @@ function CycleBar({ row, scale, boardMedian }: { row: FlowSwimlaneRow; scale: nu
       {boardMedian !== null && (
         <div className="absolute -top-1 -bottom-1 w-0.5 bg-fg" data-testid="board-tick" style={{ left: pct(boardMedian, scale) }} />
       )}
+    </div>
+  );
+}
+
+/** The thin second bar (#2751): work is the solid hue, wait the lighter step with a gap between, and the line of text says the same in words. */
+function SplitBar({ row }: { row: FlowSwimlaneRow }) {
+  const view = splitView(row);
+  if (!view) return null;
+  return (
+    <div className="flex flex-col gap-1" data-testid="split-bar">
+      {view.kind === "shown" && (
+        <div className="flex h-1.5 gap-px rounded overflow-hidden bg-surface-hover" aria-hidden="true">
+          <div data-testid="split-work" style={{ width: `${view.work}%`, background: CHART_HUE }} />
+          <div data-testid="split-wait" style={{ width: `${view.wait}%`, background: chartTint(0.45) }} />
+        </div>
+      )}
+      <span className="text-xs text-fg-secondary">{view.text}</span>
     </div>
   );
 }
@@ -104,6 +122,7 @@ function LaneRow({ row, scale, boardMedian, onOpen }: {
       <Cell label="Cycle time">
         <CycleBar row={row} scale={scale} boardMedian={boardMedian} />
         <span className="text-xs text-fg-secondary">{cycleText(row)}</span>
+        <SplitBar row={row} />
       </Cell>
       <Cell label="Trend in period">
         <TrendBars row={row} />
@@ -138,6 +157,9 @@ export default function AnalyticsSwimlanes({
   const [failedKind, setFailedKind] = useState<ReturnType<typeof analyticsErrorKind>>("other");
   const [attempt, setAttempt] = useState(0);
   const { days, labelId } = filters;
+  // The attempt the last request was sent for: a first load and a Retry go at once, any other
+  // change waits out FILTER_DEBOUNCE_MS, as on the Overview (#2776).
+  const sentAttempt = useRef<number | null>(null);
   // Both Retry buttons unmount when the reload starts. The root stays mounted through
   // loading, refusal and loaded, so Retry focuses it and focus never drops to <body> (#2428).
   const rootRef = useRef<HTMLDivElement>(null);
@@ -149,17 +171,24 @@ export default function AnalyticsSwimlanes({
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
-    withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId }, groupId ?? undefined), cancelableWait, controller.signal)
-      .then((result) => {
-        if (!current) return;
-        setData(result);
-        setFetched({ days, labelId, swimlaneId: null });
-        setLoading(false);
-      })
-      .catch((error: unknown) => {
-        if (current) { setFailedKind(analyticsErrorKind(error)); setFailed(true); setLoading(false); }
-      });
-    return () => { current = false; controller.abort(); };
+    const send = () => {
+      sentAttempt.current = attempt;
+      // The signal aborts the request itself too, so a superseded one stops holding a connection (#2776).
+      withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
+        .then((result) => {
+          if (!current) return;
+          setData(result);
+          setFetched({ days, labelId, swimlaneId: null });
+          setLoading(false);
+        })
+        .catch((error: unknown) => {
+          if (current) { setFailedKind(analyticsErrorKind(error)); setFailed(true); setLoading(false); }
+        });
+    };
+    const immediate = sentAttempt.current === null || sentAttempt.current !== attempt;
+    const timer = immediate ? undefined : setTimeout(send, FILTER_DEBOUNCE_MS);
+    if (immediate) send();
+    return () => { current = false; clearTimeout(timer); controller.abort(); };
     // timeZone is a refetch key only (#2051).
   }, [boardId, days, labelId, groupId, attempt, timeZone]);
 
@@ -257,6 +286,7 @@ export default function AnalyticsSwimlanes({
                 Board median{data.board.median_days !== null ? `, ${dayText(data.board.median_days)} days` : ""}
               </span>
               <span>Solid bar: median. Thin line: reaches the 85% mark.</span>
+              {data.board.split_finished != null && <span>Thin split bar: share of time in sub-columns spent working or waiting, out of 100%.</span>}
               <span>Trend compares rolling medians inside the selected period.</span>
               <span>Swimlanes with fewer than {MEDIAN_APPEARS_AT} finished cards show no median.</span>
             </p>}

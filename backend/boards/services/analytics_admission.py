@@ -63,8 +63,8 @@ from rest_framework.exceptions import APIException
 logger = logging.getLogger(__name__)
 
 # Requests one user may have running or waiting at once. Two fits the web
-# app's Analytics page, which sends the overview and then the heatmap one after the other, so a
-# new open can briefly overlap the tail of the previous one.
+# app's Analytics page: opening it sends one request (the overview), the
+# heatmap is fetched only on demand, and an export can overlap it.
 PER_USER_MAX_IN_FLIGHT = 2
 # Requests that may wait for a slot at once, process-wide. Kept small so the
 # running plus waiting requests stay well under the default connection pool
@@ -428,7 +428,11 @@ class _DeadlineWrapper:
 
 
 def _log(user_id, board_id, endpoint, movements, streamed, started, outcome):
-    logger.info(
+    # A refusal or a failure is a WARNING so it can be alerted on (#2780). "error"
+    # is WARNING, not ERROR: whatever raised is logged (with its traceback) by its
+    # own handler, and a second ERROR for one request would double the alert.
+    logger.log(
+        logging.INFO if outcome == "ok" else logging.WARNING,
         "analytics.replay user_id=%d board_id=%d endpoint=%s movements=%d streamed=%d duration_ms=%d outcome=%s",
         user_id, board_id, endpoint, movements, streamed, int((time.monotonic() - started) * 1000), outcome,
     )

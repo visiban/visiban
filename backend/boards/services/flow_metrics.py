@@ -24,7 +24,7 @@ import bisect
 import datetime
 import logging
 import zoneinfo
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from django.db.models import Case, CharField, Exists, F, OuterRef, Q, Value, When, Window
@@ -73,7 +73,9 @@ DEFINITIONS = {
     "cumulative_flow": "for each day, the number of cards in each column at the end of that day.",
     "blocked_time": (
         "the time cards spent blocked, reported as its own metric: total, per column and per reason. "
-        "It is never subtracted from lead time, cycle time, dwell time or age."
+        "It is never subtracted from lead time, cycle time, dwell time or age. "
+        "A block does not count while the card is in a done column: it counts again from a reopen, "
+        "and a block set on a card in done counts from when the card leaves."
     ),
     "needs_attention": (
         "the cards, not archived and not in a done column, that are blocked, have been in progress "
@@ -434,6 +436,10 @@ class Visit:
     # The movement that started the visit, and whether it was a restore (#2360).
     entry_movement_id: int | None = None
     restored: bool = False
+    # Gated stages (#2752): ``(begin, end, sub-column uid)`` for each stay in
+    # one of the stage's current sub-columns, from the same walk as
+    # ``wait_spans``; None outside a gated stage.
+    sub_spans: list | None = None
 
     @property
     def is_open(self):
@@ -500,6 +506,9 @@ class CardFlow:
     # and when the planned link was released.
     planned_active: bool = False
     planned_released_at: datetime.datetime | None = None
+    # ``Card.gates_passed`` (#1102): which sub-column of a gated stage the card
+    # is in now, for the per-sub-column current count (#2752).
+    gates_passed: int = 0
     reopens: list = field(default_factory=list)
     # Done entries from a not-done column after the first completion: each
     # closes the round of work its reopen started (#2297).
@@ -828,6 +837,11 @@ class BoardFlow:
     # sits in one cumulative-flow band for the whole window. Only
     # ``load_cumulative_flow`` fills it; ``cumulative_flow`` adds it in.
     settled_placements: dict = field(default_factory=dict)
+    # ``{(range start, range end): [block span]}``: the range's ``CardBlock``
+    # rows, read once per request and shared by ``blocked_summary`` and the
+    # per-sub-column ``blocked_days`` (#2752, #2757). ``dataclasses.replace``
+    # keeps the same dict, so a grouped sub-flow reads no rows of its own.
+    block_spans: dict = field(default_factory=dict)
 
     def column_ref(self, key):
         """``key`` as a response ``column_uid``: a current column's uid, or None if deleted."""
@@ -926,11 +940,12 @@ def _card_flows(selected):
             column_uid=row["column__uid"], blocked_reason=row["blocked_reason"],
             swimlane_name=row["swimlane__name"], column_id=row["column_id"], position=row["position"],
             planned_active=bool(row["_planned_active"]), planned_released_at=row["_planned_released_at"],
+            gates_passed=row["gates_passed"] or 0,
         )
         for row in _annotate_planned_clock(selected).order_by("id").values(
             "id", "uid", "title", "swimlane_id", "assignee_id", "created_at",
             "archived_at", "blocked_at", "column__uid", "blocked_reason", "swimlane__name",
-            "column_id", "position", "_planned_active", "_planned_released_at",
+            "column_id", "position", "_planned_active", "_planned_released_at", "gates_passed",
         )
     ]
 
@@ -1093,6 +1108,22 @@ class _GateStage(NamedTuple):
     last: int
     last_uid: str
     uids: frozenset
+    # The stage's sub-column uids and names in board order (#2752).
+    order: tuple = ()
+    names: tuple = ()
+
+    def sub_at(self, index, sub_uid):
+        """The current sub-column a recorded position falls in (#2752), by the rule ``waits`` uses.
+
+        Its own uid when that still belongs to the stage, else the sub-column
+        at ``index`` today, clamped to the last, so the last sub-column's spans
+        are exactly the visit's wait spans.
+        """
+        if sub_uid and sub_uid in self.uids:
+            return sub_uid
+        if not self.order:
+            return ""
+        return self.order[min(max(index, 0), len(self.order) - 1)]
 
     def waits(self, index, sub_uid):
         """True when a card at this position sits in the stage's last sub-column.
@@ -1127,16 +1158,19 @@ def _gate_last_index(board):
     rows = (
         SubColumn.objects.filter(column__board=board)
         .order_by("column_id", "position", "id")
-        .values_list("column__uid", "uid")
+        .values_list("column__uid", "uid", "name")
     )
     by_column: dict = {}
-    for column_uid, uid in rows:
-        by_column.setdefault(column_uid, []).append(uid)
-    return {
-        column_uid: _GateStage(len(uids) - 1, uids[-1], frozenset(uids))
-        for column_uid, uids in by_column.items()
-        if len(uids) > 1
-    }
+    for column_uid, uid, name in rows:
+        by_column.setdefault(column_uid, []).append((uid, name))
+    stages = {}
+    for column_uid, subs in by_column.items():
+        if len(subs) > 1:
+            uids = tuple(uid for uid, _ in subs)
+            stages[column_uid] = _GateStage(
+                len(uids) - 1, uids[-1], frozenset(uids), uids, tuple(name for _, name in subs),
+            )
+    return stages
 
 
 def _attach_wait(cards, selected, gate_last, now):
@@ -1163,15 +1197,45 @@ def _attach_wait(cards, selected, gate_last, now):
         by_card.setdefault(card_id, []).append(_Gate(at, _column_key(uid, fk, name), to_index, sub_uid, movement_id))
     for card in cards:
         transitions = by_card.get(card.id, ())
-        # Per stage: the position the card held when its last visit there ended.
-        left = {}
+        # Per stage: the position the card held when its last visit there ended,
+        # and whether that visit had gate evidence.
+        left, evidenced = {}, {}
         for visit in card.visits:
             stage = gate_last.get(visit.key)
             if stage is None:
                 continue
             entry = _entry_position(visit, transitions, left.get(visit.key))
-            visit.wait_spans, position = _wait_spans(visit, transitions, stage, entry, now)
-            left[visit.key] = (position, visit.end if visit.end is not None else now)
+            wait_spans, position = _wait_spans(visit, transitions, stage, entry, now)
+            end = visit.end if visit.end is not None else now
+            evidence = _has_gate_evidence(visit, transitions, end, evidenced.get(visit.key, False))
+            left[visit.key] = (position, end)
+            evidenced[visit.key] = evidence
+            if evidence:
+                visit.wait_spans = wait_spans
+                visit.sub_spans = _sub_column_spans(visit, transitions, stage, entry, now)
+
+
+def _has_gate_evidence(visit, transitions, end, carried):
+    """True when the visit's position in its stage is recorded, not guessed (#2752).
+
+    A visit that began before gate recording or before the stage had
+    sub-columns (no ``to_gates_passed``) with no gate row inside it holds no
+    record of which sub-column it was in: the entry position falls back to 0,
+    which would give the whole visit to the first sub-column and make its
+    median the stage's time on every upgraded board. Such a visit is left out
+    of the dwell work/wait split, the heatmap wait means and every
+    per-sub-column number ("earlier visits are left out"); the cycle-time
+    split counts it as work. A restore writes no
+    ``to_gates_passed`` and resumes the last visit's position, so it carries
+    that visit's evidence.
+    """
+    if visit.entry_gates is not None or (visit.restored and carried):
+        return True
+    return any(
+        (g.movement_id is not None and g.movement_id == visit.entry_movement_id)
+        or (g.key == visit.key and visit.start <= g.at < end)
+        for g in transitions
+    )
 
 
 def _entry_position(visit, transitions, left):
@@ -1201,11 +1265,11 @@ def _wait_spans(visit, transitions, stage, entry, now):
     #1102: sub-columns before the last count as work time and the last counts
     as wait time. The card starts at ``entry``, then each later row inside the
     visit sets its position. Blocked time is not subtracted from work, so
-    work + wait is the sample's value: #1102 asks for "minus blocked time",
-    which waits on an owner decision (docs/features/analytics.md). The ADR's
-    "Blocked time" rule (never subtracted) is scoped to lead, cycle, dwell and
-    age, which are elapsed time, and leaves a later flow-efficiency ratio
-    open; it does not decide this split.
+    work + wait is the sample's value: #1102 asked for "minus blocked time",
+    and the owner decided against it (2026-11-28, #2757, dated note under ADR
+    #1532): blocked time counts in the sub-column where it happened, so it is
+    wait in the last sub-column and work before it, as every other measure
+    keeps it.
     """
     end = visit.end if visit.end is not None else now
     index, sub_uid = entry
@@ -1226,6 +1290,35 @@ def _wait_spans(visit, transitions, stage, entry, now):
     if stage.waits(index, sub_uid) and end > since:
         spans.append((since, end))
     return spans, (index, sub_uid)
+
+
+def _sub_column_spans(visit, transitions, stage, entry, now):
+    """The visit's ``(begin, end, sub-column uid)`` stays, oldest first (#2752).
+
+    The walk ``_wait_spans`` makes, keeping every sub-column rather than only
+    the last, so the spans whose sub-column is the stage's last are the visit's
+    wait spans. A separate helper so ``_wait_spans`` keeps its shape. A
+    sub-column passed at once (several gates in one move) gets no span: no
+    time was spent there.
+    """
+    end = visit.end if visit.end is not None else now
+    if end <= visit.start:
+        return []
+    index, sub_uid = entry
+    spans, since = [], visit.start
+    for g in transitions:
+        if g.key != visit.key or g.at < visit.start:
+            continue
+        if g.movement_id is not None and g.movement_id == visit.entry_movement_id:
+            continue
+        if g.at >= end:
+            break
+        if g.at > since:
+            spans.append((since, g.at, stage.sub_at(index, sub_uid)))
+        index, sub_uid, since = g.to_index, g.sub_uid, g.at
+    if end > since:
+        spans.append((since, end, stage.sub_at(index, sub_uid)))
+    return spans
 
 
 def _split(value, wait):
@@ -1744,12 +1837,51 @@ def _dwell_response(flow, samples, excluded):
     return response
 
 
+def _outside_planned(card, visit):
+    """``visit`` without the time ``card`` spent as a planned child (#2755), or None when none is left.
+
+    The planned-child rule for time (#2371, #2554): a planned child waits for its
+    parent on purpose, so that wait is neither dwell nor age, just as it is never
+    stalled (``stall_clock_start``). It stays in WIP, which counts cards, not time.
+    A child still planned has no dwell at all; a released one is measured from
+    ``planned_released_at``, the instant its stall clock starts, so a visit that
+    began earlier is clipped to it and one that ended earlier is dropped.
+    """
+    if card.planned_active:
+        return None
+    released = card.planned_released_at
+    if released is None or visit.start >= released:
+        return visit
+    if visit.end is not None and visit.end <= released:
+        return None
+    spans = visit.wait_spans
+    if spans is not None:
+        spans = [(max(begin, released), end) for begin, end in spans if end > released]
+    return replace(visit, start=released, wait_spans=spans)
+
+
 def _dwell_visits(flow):
-    """``(card, visit)`` for every visit to a column that is not done."""
+    """``(card, visit)`` for every visit to a column that is not done, outside planned time (#2755)."""
     for card in flow.cards:
         for visit in card.visits:
-            if visit.key not in flow.done_uids:
+            if visit.key in flow.done_uids:
+                continue
+            visit = _outside_planned(card, visit)
+            if visit is not None:
                 yield card, visit
+
+
+def aging_start(card):
+    """When ``card``'s age clock starts under the planned-child rule (#2755), or None.
+
+    ``age_start``, except that a planned child has no age and a released one is
+    aged from no earlier than its release (``_outside_planned``).
+    """
+    start = card.age_start
+    if start is None or card.planned_active:
+        return None
+    released = card.planned_released_at
+    return released if released is not None and released > start else start
 
 
 def completed_dwell(flow, flow_range):
@@ -1784,12 +1916,147 @@ def column_dwell(flow, flow_range):
     percentiles; the visits themselves stay on ``completed_dwell`` (and MCP).
     """
     dwell = completed_dwell(flow, flow_range)
+    # Additive (#2752): only a gated stage's entry gains ``sub_columns``, so an
+    # ungated board's response is unchanged.
+    by_stage = sub_column_flow(flow, flow_range)
+    for column in dwell["columns"]:
+        if column["column_uid"] in by_stage:
+            column["sub_columns"] = by_stage[column["column_uid"]]
     return {
         "definition": dwell["definition"],
         "sample_size": dwell["sample_size"],
         "excluded_incomplete_history": dwell["excluded_incomplete_history"],
         "columns": dwell["columns"],
     }
+
+
+def _count_moments(flow_range, now):
+    """The instants cumulative flow's ``start_count`` and ``end_count`` are read at, or None.
+
+    Cumulative flow counts a band at the end of each whole day in the range's
+    zone (never past now), so a sub-column's counts are read at the same two
+    instants and its queue change sits on the flow row's scale. None, as in
+    cumulative flow, when the range has no whole day yet.
+    """
+    if flow_range.first_day > flow_range.last_day:
+        return None
+    one = datetime.timedelta(days=1)
+    return (
+        min(flow_range.midnight(flow_range.first_day + one), now),
+        min(flow_range.midnight(flow_range.last_day + one), now),
+    )
+
+
+def _sub_column_at(visit, moment):
+    """The sub-column uid the visit held at ``moment``, or None when it was not in the stage then."""
+    spans = visit.sub_spans or ()
+    for i, (begin, end, sub_uid) in enumerate(spans):
+        # An open visit's last stay runs on past now, where the end-of-day
+        # instant of today is clipped to.
+        last_open = visit.is_open and i == len(spans) - 1
+        if begin <= moment and (moment < end or last_open):
+            return sub_uid
+    return None
+
+
+def sub_column_flow(flow, flow_range):
+    """``{column uid: [entry per sub-column]}`` for the gated stages that are not done (#2752).
+
+    Each entry is one of the stage's current sub-columns, in board order:
+    cards in it now (``Card.gates_passed``, as the board's own sub-column
+    counts read it), cards in it at cumulative flow's two count instants, and
+    completed dwell per sub-column: for each visit to the stage that closed in
+    the range, its total time in that sub-column, a sample only when it spent
+    some. Those are separate medians, so they need not add up to the stage's.
+
+    ``blocked_days`` is each sub-column's blocked time in the range (#2757,
+    ``_sub_column_blocked_seconds``).
+
+    Spans and counts come from the gate history ``_attach_wait`` already read
+    (``Visit.sub_spans``); the one query is the range's block rows, which the
+    overview shares with ``blocked_summary``. Counts read every card,
+    as WIP and cumulative flow do; the samples read ``_dwell_visits``, so they
+    follow the dwell rule wherever it changes.
+    """
+    stages = {c.uid: flow.gate_last[c.uid] for c in _column_entries(flow) if c.uid in flow.gate_last}
+    if not stages:
+        return {}
+    samples = {uid: {sub: [] for sub in stage.order} for uid, stage in stages.items()}
+    current = {uid: dict.fromkeys(stage.order, 0) for uid, stage in stages.items()}
+    moments = _count_moments(flow_range, flow.now)
+    at_start = {uid: dict.fromkeys(stage.order, 0) for uid, stage in stages.items()}
+    at_end = {uid: dict.fromkeys(stage.order, 0) for uid, stage in stages.items()}
+    for card in flow.cards:
+        stage = stages.get(card.column_uid)
+        if stage is not None and card.archived_at is None:
+            current[card.column_uid][stage.sub_at(card.gates_passed, "")] += 1
+        if moments is None:
+            continue
+        for visit in card.visits:
+            if visit.key not in stages or not visit.sub_spans:
+                continue
+            for moment, counts in zip(moments, (at_start, at_end)):
+                sub_uid = _sub_column_at(visit, moment)
+                if sub_uid in counts[visit.key]:
+                    counts[visit.key][sub_uid] += 1
+    blocked = _sub_column_blocked_seconds(flow, flow_range, stages)
+    for _card, visit in _dwell_visits(flow):
+        if visit.key not in stages or not visit.sub_spans or visit.is_open:
+            continue
+        if not flow_range.contains(visit.end) or not visit.measured or visit.value_days(flow.now) is None:
+            continue
+        seconds: dict = {}
+        for begin, end, sub_uid in visit.sub_spans:
+            seconds[sub_uid] = seconds.get(sub_uid, 0.0) + (end - begin).total_seconds()
+        for sub_uid, total in seconds.items():
+            if sub_uid in samples[visit.key] and total > 0:
+                samples[visit.key][sub_uid].append(total / SECONDS_PER_DAY)
+    return {
+        uid: [
+            {
+                "sub_column_uid": sub_uid,
+                "name": name,
+                "is_wait": sub_uid == stage.last_uid,
+                "current_count": current[uid][sub_uid],
+                "start_count": at_start[uid][sub_uid] if moments is not None else None,
+                "end_count": at_end[uid][sub_uid] if moments is not None else None,
+                "sample_size": len(samples[uid][sub_uid]),
+                "percentiles": percentiles(samples[uid][sub_uid]),
+                "blocked_days": blocked[uid][sub_uid] / SECONDS_PER_DAY,
+            }
+            for sub_uid, name in zip(stage.order, stage.names)
+        ]
+        for uid, stage in stages.items()
+    }
+
+
+def _sub_column_blocked_seconds(flow, flow_range, stages):
+    """``{column uid: {sub-column uid: blocked seconds in the range}}`` (#2757).
+
+    Owner decision 2026-11-28 (#2757, ADR #1532 note): blocked time is never
+    subtracted from work; it counts in the sub-column where it happened, so a
+    block while the card sat in the stage's last sub-column is wait and one
+    earlier is work. Each block's part inside the range is intersected with
+    the card's stays (``Visit.sub_spans``); a visit with no gate evidence has
+    none, so it adds nothing. Overlapping blocks each count, as in
+    ``blocked_summary``. The block rows are the ones ``blocked_summary`` reads
+    (``_range_block_spans``), so the overview runs no query for them.
+    """
+    blocked = {uid: dict.fromkeys(stage.order, 0.0) for uid, stage in stages.items()}
+    cards = {card.id: card for card in flow.cards}
+    for card_id, _column_id, _reason, pieces in _range_block_spans(flow, flow_range):
+        card = cards.get(card_id)
+        if card is None:
+            continue
+        for visit in card.visits:
+            if visit.key not in stages or not visit.sub_spans:
+                continue
+            for span_begin, span_end, sub_uid in visit.sub_spans:
+                for begin, end in pieces:
+                    overlap = (min(end, span_end) - max(begin, span_begin)).total_seconds()
+                    if overlap > 0 and sub_uid in blocked[visit.key]:
+                        blocked[visit.key][sub_uid] += overlap
+    return blocked
 
 
 def current_dwell(flow):
@@ -1884,7 +2151,10 @@ def _block_intervals(flow, flow_range):
     over ``CardBlock`` (indexed by board). A block counts for the part of it that
     falls inside the range; an open block runs to now, or to ``archived_at`` while
     its card is archived (a restore clears ``archived_at``, so the block then runs
-    to now again). An open block whose card was hard-deleted has no end anyone can
+    to now again). A block never counts while its card is in a done column
+    (#2775, see ``_done_stretches``): a card reopened while still blocked counts
+    again from the reopen, and a block set in done counts from when the card
+    leaves. The ``CardBlock`` row itself stays open. An open block whose card was hard-deleted has no end anyone can
     observe, so it is left out rather than accruing time forever.
 
     Every end is clipped to the end of the range, and never later than now: an
@@ -1897,12 +2167,122 @@ def _block_intervals(flow, flow_range):
     a hard-deleted card has no current swimlane or labels to match. ``flow.cards``
     is never read, so a narrowed load gives the same intervals as a full one.
     """
-    for card_id, column_id, reason, begin, end in _block_spans(flow, flow_range):
-        yield card_id, column_id, reason, (end - begin).total_seconds()
+    for card_id, column_id, reason, pieces in _range_block_spans(flow, flow_range):
+        yield card_id, column_id, reason, sum((end - begin).total_seconds() for begin, end in pieces)
+
+
+def _range_block_spans(flow, flow_range):
+    """``_block_spans`` read once per flow and range (``BoardFlow.block_spans``), so the overview's sections share one query."""
+    key = (flow_range.start, flow_range.end)
+    if key not in flow.block_spans:
+        flow.block_spans[key] = list(_block_spans(flow, flow_range))
+    return flow.block_spans[key]
+
+
+def _done_transitions(flow, card_ids, counter, after):
+    """``{card_id: [(moved_at, to_done), ...]}``, oldest first: each move into or out of a done column (#2775).
+
+    Only transitions count, as in ``_analyze_card``: a move whose source or
+    destination is not recorded says nothing about when the card entered or left
+    done, and a done to done move neither enters nor leaves. Read from the
+    movements, not ``flow.cards``, because the blocked metrics must give the same
+    figure whatever ``flow.cards`` holds. One query for every blocked card. Only
+    moves after ``after`` (the oldest block's start) are read: an earlier one
+    cannot fall inside a block, and the first exit read says the card was in done
+    before it. The range's end is no bound, since a move past it still tells
+    where the card was inside the range, but now is: a move dated after the
+    request is misdated, and ``_analyze_card`` ignores it too (``_live_rows``).
+    """
+    done = [c for c in flow.columns if c.is_done]
+    if not done:
+        return {}
+    uids, ids = [c.uid for c in done], [c.id for c in done]
+    into = Q(to_column_uid__in=uids) | Q(to_column_uid="", to_column_id__in=ids)
+    out_of = Q(from_column_uid__in=uids) | Q(from_column_uid="", from_column_id__in=ids)
+    rows = (
+        CardMovement.objects.filter(
+            card_id__in=card_ids, movement_type=_MOVE, moved_at__gt=after, moved_at__lte=flow.now,
+        )
+        # Done to done and not-done to not-done rows change nothing: leave them unread, so
+        # they cost nothing against the held-rows budget. A blank side is settled below.
+        .filter((into & ~out_of) | (out_of & ~into))
+        .order_by("moved_at", "id")
+        .values_list(
+            "card_id", "moved_at", "from_column_uid", "from_column__uid", "from_column_name",
+            "to_column_uid", "to_column__uid", "to_column_name",
+        )
+    )
+    transitions: dict[int, list] = {}
+    for card_id, moved_at, from_uid, from_fk, from_name, to_uid, to_fk, to_name in rows.iterator(chunk_size=2000):
+        counter.count_rows(1, held=True)
+        source, destination = _column_key(from_uid, from_fk, from_name), _column_key(to_uid, to_fk, to_name)
+        if source is None or destination is None:
+            continue
+        to_done = destination in flow.done_uids
+        if (source in flow.done_uids) != to_done:
+            transitions.setdefault(card_id, []).append((moved_at, to_done))
+    return transitions
+
+
+def _done_stretches(transitions, in_done_now):
+    """``[(begin, end), ...]``: when the card was in a done column; None is an open bound (#2775).
+
+    The one reading of "done intervals of a card" the blocked metrics share.
+    ``transitions`` is ``_done_transitions``' list for the card. Done to done
+    moves are not in it, so they never end a stretch. Where history leaves the
+    entry unrecorded, the time that cannot be placed outside done goes in the
+    stretch, so it counts no blocked time:
+
+    - an exit with no entry before it runs back to the previous exit, or to the
+      start of what was read;
+    - a second entry with no exit between keeps the first stretch open;
+    - a card that ``in_done_now`` while the last transition left it outside done
+      gets a stretch from that exit (or the start) with no end. The caller passes
+      False where it has its own evidence the card was outside done.
+    """
+    stretches = []
+    entered = None
+    in_done = False
+    last_exit = None
+    for moved_at, to_done in transitions:
+        if to_done:
+            if not in_done:
+                entered, in_done = moved_at, True
+            continue
+        stretches.append((entered if in_done else last_exit, moved_at))
+        in_done, last_exit = False, moved_at
+    if in_done:
+        stretches.append((entered, None))
+    elif in_done_now:
+        stretches.append((last_exit, None))
+    return stretches
+
+
+def _outside_done(begin, end, stretches):
+    """The parts of ``[begin, end)`` that fall in none of ``stretches``, in order (#2775)."""
+    pieces = [(begin, end)]
+    for low, high in stretches:
+        remaining = []
+        for b, e in pieces:
+            if (low is not None and low >= e) or (high is not None and high <= b):
+                remaining.append((b, e))
+                continue
+            if low is not None and low > b:
+                remaining.append((b, low))
+            if high is not None and high < e:
+                remaining.append((high, e))
+        pieces = remaining
+    return pieces
 
 
 def _block_spans(flow, flow_range):
-    """``(card_id, column_id, reason, begin, end)`` of each block clipped to the range; see ``_block_intervals``."""
+    """``(card_id, column_id, reason, pieces)`` of each block clipped to the range; see ``_block_intervals``.
+
+    ``pieces`` is the block's counted ``(begin, end)`` spans in order: more than
+    one when the card spent part of the block in a done column (#2775). One
+    block is still one row, so it is one block in every count. A block with no
+    counted time is left out, as a zero-length block always was.
+    """
     range_end = min(flow.now, flow_range.end)
     start = flow_range.start
     rows = (
@@ -1914,15 +2294,34 @@ def _block_spans(flow, flow_range):
         rows = rows.filter(card__in=_base_cards(flow.board, flow.swimlane_id, flow.label_id).order_by().values("id"))
     # Counted as held rows against the request's size limit, like every card-history read (#2428).
     counter = analytics_admission.row_counter()
+    blocks = []
     for row in rows.order_by("-blocked_at", "-id").values(
-        "card_id", "column_id", "reason", "blocked_at", "unblocked_at", "card__archived_at",
+        "card_id", "column_id", "reason", "blocked_at", "unblocked_at", "card__archived_at", "card__column_id",
     ).iterator(chunk_size=2000):
         counter.count_rows(1, held=True)
+        blocks.append(row)
+    # No block on a live card, no movements to read (a deleted card's block has none to join).
+    transitions = {}
+    if any(row["card_id"] is not None for row in blocks):
+        # ``blocks`` is newest first, so the last one started earliest.
+        transitions = _done_transitions(flow, rows.order_by().values("card_id"), counter, blocks[-1]["blocked_at"])
+    done_column_ids = {c.id for c in flow.columns if c.is_done}
+    for row in blocks:
         end = min(row["unblocked_at"] or row["card__archived_at"] or flow.now, range_end)
         begin = max(row["blocked_at"], start)
         if end <= begin:
             continue
-        yield row["card_id"], row["column_id"], row["reason"], begin, end
+        # A card in done now with no recorded entry: the unplaced time counts nothing,
+        # except on a closed block set outside done, whose own column says where the
+        # card was, so missing history does not erase it (#2775).
+        stretches = _done_stretches(
+            transitions.get(row["card_id"], ()),
+            row["card__column_id"] in done_column_ids
+            and (row["unblocked_at"] is None or row["column_id"] in done_column_ids),
+        )
+        pieces = _outside_done(begin, end, stretches)
+        if pieces:
+            yield row["card_id"], row["column_id"], row["reason"], pieces
 
 
 def _reason_key(reason):
@@ -1930,7 +2329,7 @@ def _reason_key(reason):
     return " ".join(reason.split()).casefold()
 
 
-def blocked_time(flow, flow_range):
+def blocked_time(flow, flow_range, intervals=None):
     """Blocked time per column name and the most common reasons, for ``/analytics/`` and MCP (#1149).
 
     Time is attributed to the column the card was in when it was blocked
@@ -1955,7 +2354,9 @@ def blocked_time(flow, flow_range):
     reasons: dict[str, dict] = {}
     total_seconds = 0.0
     total_blocks = 0
-    for _card_id, column_id, reason, seconds in _block_intervals(flow, flow_range):
+    if intervals is None:
+        intervals = _block_intervals(flow, flow_range)
+    for _card_id, column_id, reason, seconds in intervals:
         total_seconds += seconds
         total_blocks += 1
         name = col_id_to_name.get(column_id)
@@ -2003,7 +2404,7 @@ def _live_wip(flow):
     return [card for card in flow.cards if card.archived_at is None and card.column_uid not in flow.done_uids]
 
 
-def blocked_summary(flow, flow_range):
+def blocked_summary(flow, flow_range, intervals=None):
     """Blocked time for the Analytics redesign: by column uid and by reason, unrounded (#2260).
 
     The same intervals as ``blocked_time``, keyed by ``column_uid`` rather than
@@ -2014,7 +2415,9 @@ def blocked_summary(flow, flow_range):
     reasons: dict[str, dict] = {}
     total_seconds = 0.0
     total_blocks = 0
-    for _card_id, column_id, reason, seconds in _block_intervals(flow, flow_range):
+    if intervals is None:
+        intervals = _block_intervals(flow, flow_range)
+    for _card_id, column_id, reason, seconds in intervals:
         total_seconds += seconds
         total_blocks += 1
         if column_id in per_column:
@@ -2045,14 +2448,29 @@ def blocked_summary(flow, flow_range):
     }
 
 
+def blocked_time_and_summary(flow, flow_range):
+    """``(blocked_time, blocked_summary)`` from one read of the blocks, for a caller serving both (MCP).
+
+    ``_range_block_spans`` keeps the read on the flow, so the rows are charged
+    once against the request's size limit; this also builds one list for both.
+    """
+    intervals = list(_block_intervals(flow, flow_range))
+    return blocked_time(flow, flow_range, intervals), blocked_summary(flow, flow_range, intervals)
+
+
 def _blocked_seconds_in_progress(flow, in_progress):
     """Blocked seconds per card, from its age start to now (#1149, ADR "Blocked time").
 
     Reported beside age, never subtracted from it. One query, indexed by board.
+
+    No time in a done column can fall in this window (#2775): a card in progress
+    has complete history and is not in done now, so its last done stretch ended
+    at its latest reopen, and age starts at or after that reopen. A block left
+    on from before the reopen therefore counts from the reopen.
     """
     if not in_progress:
         return {}
-    starts = {card.id: card.age_start for card in in_progress}
+    starts = {card.id: aging_start(card) for card in in_progress}
     oldest = min(starts.values())
     seconds: dict[int, float] = {}
     rows = (
@@ -2091,7 +2509,8 @@ def age(flow, flow_range):
         wip_counts[card.column_uid] = wip_counts.get(card.column_uid, 0) + 1
         if not card.complete_history:
             excluded += 1
-        elif card.age_start is not None:
+        elif aging_start(card) is not None:
+            # A planned child stays in ``wip_count`` but has no age (#2755).
             in_progress.append(card)
     blocked_seconds = _blocked_seconds_in_progress(flow, in_progress)
     blocked = blocked_card_ids(flow, in_progress)
@@ -2099,9 +2518,9 @@ def age(flow, flow_range):
         {
             "card_uid": card.uid,
             "column_uid": card.column_uid,
-            "value_days": _days_between(card.age_start, flow.now),
-            "start": _iso(card.age_start),
-            "dwell_by_column": _dwell_by_column(flow, card, since=card.age_start),
+            "value_days": _days_between(aging_start(card), flow.now),
+            "start": _iso(aging_start(card)),
+            "dwell_by_column": _dwell_by_column(flow, card, since=aging_start(card)),
             # Additive to the ADR's sample for the drawer's blocked time and
             # the chart's square mark.
             "is_blocked": card.id in blocked,
@@ -2175,9 +2594,9 @@ def needs_attention(flow, flow_range, *, stalled_days):
     blocked = blocked_card_ids(flow, candidates)
     entries = []
     for card in candidates:
-        age_days = (
-            _days_between(card.age_start, flow.now) if card.is_in_progress(flow.done_uids) else None
-        )
+        # A planned child has no age, so it is never past p85 (#2755); see ``aging_start``.
+        start = aging_start(card) if card.is_in_progress(flow.done_uids) else None
+        age_days = _days_between(start, flow.now) if start is not None else None
         # A card with no live movement row (imported or legacy data) has "not moved" since it was created;
         # without this fallback it could never be stalled (#2291). ``created_at`` is the import time unless
         # the importer set it, and Card has no separate import timestamp.
@@ -2497,7 +2916,7 @@ def _wait_by_swimlane(flow, visits):
 
 
 def completed_wait_by_swimlane(flow, flow_range):
-    """Wait share of the heatmap's In period cells (#2360)."""
+    """Mean wait time of the heatmap's In period cells, over visits with a gate record (#2360, #2752)."""
     return _wait_by_swimlane(
         flow,
         (
@@ -2509,7 +2928,7 @@ def completed_wait_by_swimlane(flow, flow_range):
 
 
 def current_wait_by_swimlane(flow):
-    """Wait share of the heatmap's Age cells (#2360)."""
+    """Mean wait time of the heatmap's Age cells, over visits with a gate record (#2360, #2752)."""
     return _wait_by_swimlane(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
 
 
@@ -2663,15 +3082,20 @@ def _in_progress_windows(flow, flow_range):
     next completion (an open round ends at archive, or now), clipped to the
     range. Post-reopen time counts, so blocked share covers the same in-progress
     time that age and ``in_progress`` count (#2297; decisions.md "Blocked
-    share"). Cards with neither a measured cycle start nor a reopen have no window.
+    share"); planned time does not (#2755). Cards with neither a measured cycle start nor a reopen have no window.
     """
     end_of_range = min(flow.now, flow_range.end)
     windows = {}
     for card in flow.cards:
-        if not card.complete_history:
+        # A planned child has no in-progress time and a released one starts at
+        # its release, the ``aging_start`` rule (#2755), so blocked share agrees with age.
+        if not card.complete_history or card.planned_active:
             continue
+        released = card.planned_released_at
         clipped = []
         for begin, end in _in_progress_spans(card):
+            if released is not None and released > begin:
+                begin = released
             begin = max(begin, flow_range.start)
             end = min(end or card.archived_at or flow.now, end_of_range)
             if end > begin:
@@ -2714,11 +3138,12 @@ def _lane_blocked_and_elapsed(flow, flow_range):
     """
     windows = _in_progress_windows(flow, flow_range)
     spans: dict[int, list] = {}
-    for card_id, _column_id, _reason, begin, end in _block_spans(flow, flow_range):
-        for low, high in windows.get(card_id, ()):
-            b, e = max(begin, low), min(end, high)
-            if e > b:
-                spans.setdefault(card_id, []).append((b, e))
+    for card_id, _column_id, _reason, pieces in _block_spans(flow, flow_range):
+        for begin, end in pieces:
+            for low, high in windows.get(card_id, ()):
+                b, e = max(begin, low), min(end, high)
+                if e > b:
+                    spans.setdefault(card_id, []).append((b, e))
     blocked: dict[int, float] = {}
     elapsed: dict[int, float] = {}
     for card in flow.cards:
@@ -2730,6 +3155,50 @@ def _lane_blocked_and_elapsed(flow, flow_range):
             elapsed[lane] = elapsed.get(lane, 0.0) + _union_seconds(_clip(window, begin, end))
             blocked[lane] = blocked.get(lane, 0.0) + _union_seconds(_clip(card_spans, begin, end))
     return blocked, elapsed
+
+
+def split_by_swimlane(flow, flow_range):
+    """``{swimlane id or None: (work days, wait days, card ids)}`` in sub-columns (#2751).
+
+    The #2360 work/wait split of the visits to gated stages that closed in the
+    range (the heatmap's In period visits, planned time left out, #2755), each
+    under the swimlane the card left the column from (#2334, ``lane_before``).
+    """
+    totals: dict = {}
+    for card, visit in _dwell_visits(flow):
+        if visit.is_open or not visit.measured or not flow_range.contains(visit.end):
+            continue
+        wait, work = _split(visit.value_days(flow.now), visit.wait_days())
+        if wait is None:
+            continue
+        entry = totals.setdefault(card.lane_before(visit.end), [0.0, 0.0, set()])
+        entry[0] += work
+        entry[1] += wait
+        entry[2].add(card.id)
+    return totals
+
+
+def split_fields(flow, entries):
+    """``split_work_days``, ``split_wait_days`` and ``split_finished`` over ``entries`` (#2751).
+
+    All null on a board with no gated stage, where there is nothing to split,
+    and also when no card loaded in the range (``gate_last`` is only computed
+    from loaded cards).
+    ``split_finished`` counts the cards behind the sums; under the sample-size
+    floor (``MIN_PERCENTILE_SAMPLE_SIZE``) the sums are withheld as null, so a
+    share is never drawn from one or two cards, the rule every percentile follows.
+    """
+    if not flow.gate_last:
+        return {"split_work_days": None, "split_wait_days": None, "split_finished": None}
+    work = sum(entry[0] for entry in entries)
+    wait = sum(entry[1] for entry in entries)
+    finished = len(set().union(*(entry[2] for entry in entries)))
+    enough = finished >= MIN_PERCENTILE_SAMPLE_SIZE
+    return {
+        "split_work_days": work if enough else None,
+        "split_wait_days": wait if enough else None,
+        "split_finished": finished,
+    }
 
 
 def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
@@ -2769,6 +3238,7 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             in_progress[card.swimlane_id] = in_progress.get(card.swimlane_id, 0) + 1
 
     lane_blocked, lane_elapsed = _lane_blocked_and_elapsed(flow, flow_range)
+    splits = split_by_swimlane(flow, flow_range)
 
     board_values = sorted(v for rows in by_lane.values() for _, v in rows)
     board_median = percentile(board_values, 50)
@@ -2795,6 +3265,8 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             "rolling_median": points,
             "status": swimlane_status(median, finished, board_median),
             "trend": swimlane_trend(points, finished),
+            # Additive (#2751): the lane's time in sub-columns, work vs wait.
+            **split_fields(flow, [splits[lane.id]] if lane.id in splits else []),
         })
     payload = {
         "definition": definition("cycle_time", flow),
@@ -2802,6 +3274,8 @@ def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
             "finished": len(board_values),
             "median_days": board_median,
             "p85_days": percentile(board_values, 85),
+            # Additive (#2751): every swimlane's, a deleted one's included.
+            **split_fields(flow, list(splits.values())),
         },
         "status_threshold_pct": SWIMLANE_STATUS_THRESHOLD_PCT,
         "status_min_finished": SWIMLANE_STATUS_MIN_FINISHED,

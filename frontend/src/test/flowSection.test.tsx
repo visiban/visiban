@@ -13,7 +13,7 @@ import type { AnalyticsData } from '../components/Board/flowMetrics/heatmap'
 import type { ChartPanelView } from '../components/Common/Chart'
 import type { FlowCard, FlowCumulativeFlow, FlowDwell, FlowThroughput, FlowWipAge } from '../types'
 
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn(() => Promise.resolve([])) }))
+vi.mock('../api/cards', () => ({ getCardTimeline: vi.fn(() => Promise.resolve({ count: 0, next: null, previous: null, results: [] })) }))
 
 const cards: FlowCard[] = Array.from({ length: 8 }, (_, i) => ({
   uid: `card-${i}`.padEnd(16, 'x'), id: i + 1, title: `Card ${i}`, archived: false, assignee: null,

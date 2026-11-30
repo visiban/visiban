@@ -285,15 +285,19 @@ class GroupedFlow:
 def group_cycle_time(payload, flow, flow_range, grouping):
     grouped = GroupedFlow(flow, flow_range, grouping, COMPLETION)
     results, rest = grouped.per_slot(lambda sub: fm.cycle_time(sub, flow_range))
-    for sample in payload["samples"]:
+    lead = payload.get("lead_time")
+    # Lead time (#2756) is dated by the same first completion, so it shares the slots.
+    leads = grouped.per_slot(lambda sub: fm.lead_time(sub, flow_range))[0] if lead is not None else None
+    for sample in (*payload["samples"], *(lead["samples"] if lead is not None else ())):
         sample["group_keys"] = list(grouped.keys_by_uid.get(sample["card_uid"], []))
-    payload["grouping"] = grouped.envelope(
-        [
-            {**slot.base(), "sample_size": result["sample_size"], "percentiles": result["percentiles"]}
-            for slot, result in zip(grouped.slots, results)
-        ],
-        rest["sample_size"],
-    )
+    groups = [
+        {**slot.base(), "sample_size": result["sample_size"], "percentiles": result["percentiles"]}
+        for slot, result in zip(grouped.slots, results)
+    ]
+    if leads is not None:
+        for group, result in zip(groups, leads):
+            group["lead_time"] = {"sample_size": result["sample_size"], "percentiles": result["percentiles"]}
+    payload["grouping"] = grouped.envelope(groups, rest["sample_size"])
     return payload
 
 

@@ -31,14 +31,14 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).w
   getFlowBlocked: vi.fn(),
   getFlowAttention: vi.fn(),
 }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn() }))
+vi.mock('../api/cards', () => ({ getCardTimeline: vi.fn() }))
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 
 import {
   getFlowAttention, getFlowBlocked, getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell,
   getFlowThroughput, getFlowWipAge,
 } from '../api/flowMetrics'
-import { getCardMovements } from '../api/cards'
+import { getCardTimeline } from '../api/cards'
 import { getBoardAnalytics } from '../api/boards'
 
 /** The Overview under the page's filter state, as AnalyticsView hosts it (#2261). */
@@ -58,7 +58,19 @@ const throughputMock = vi.mocked(getFlowThroughput)
 const cumulativeMock = vi.mocked(getFlowCumulativeFlow)
 const dayMock = vi.mocked(getFlowCumulativeDay)
 const ageMock = vi.mocked(getFlowWipAge)
-const movementsMock = vi.mocked(getCardMovements)
+const timelineMock = vi.mocked(getCardTimeline)
+// The drawer reads the card timeline's moves (#2753); these tests state them as movement rows, newest first.
+const movesPage = (rows: { id: number; moved_at: string; moved_by?: unknown; movement_type?: string }[]) => ({
+  count: rows.length, next: null, previous: null,
+  results: rows.map((m) => ({
+    id: m.id, kind: 'move' as const, ts: m.moved_at, actor: (m.moved_by ?? null) as never,
+    event_type: m.movement_type ?? 'move', data: m as unknown as Record<string, unknown>, imported_from_username: null,
+  })),
+})
+const movementsMock = {
+  mockResolvedValue: (rows: unknown) => timelineMock.mockResolvedValue(movesPage(rows as Parameters<typeof movesPage>[0])),
+  mockRejectedValueOnce: (error: unknown) => timelineMock.mockRejectedValueOnce(error),
+}
 const dwellMock = vi.mocked(getFlowDwell)
 const blockedMock = vi.mocked(getFlowBlocked)
 const attentionMock = vi.mocked(getFlowAttention)
@@ -682,7 +694,7 @@ describe('the drill-down drawer', () => {
     expect(rows[0]).toHaveTextContent('Created in Doing')
     expect(rows[1]).toHaveTextContent('Doing → Review')
     expect(rows[1]).toHaveTextContent('Pat Lee')
-    expect(movementsMock).toHaveBeenCalledWith(9, cardA.id)
+    expect(timelineMock).toHaveBeenCalledWith(9, cardA.id, { event_types: 'move,gate', limit: 100 })
     await userEvent.click(body.getByRole('button', { name: 'Open card' }))
     expect(onOpenCard).toHaveBeenCalledWith(cardA.id)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -736,9 +748,38 @@ describe('the drill-down drawer', () => {
     await userEvent.click(panel.getAllByRole('button', { name: /5 cards$/ })[0])
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
     await dialog.findByRole('region', { name: 'Doing' })
-    expect(dayMock).toHaveBeenCalledWith(9, { days: 90, swimlaneId: null, labelId: null }, '2026-06-02')
+    // Capped per band (#2779) and abortable (#2776).
+    expect(dayMock).toHaveBeenCalledWith(9, { days: 90, swimlaneId: null, labelId: null }, '2026-06-02', OVERVIEW_LIST_LIMIT, { signal: expect.any(AbortSignal) })
     expect(dialog.getByRole('region', { name: 'Deleted columns' })).toHaveTextContent('Old archived job')
     expect(dialog.queryByRole('region', { name: 'Done' })).not.toBeInTheDocument()
+  })
+
+  it('lists the first cards of a capped day band, with Show N more and the unlisted count (#2779)', async () => {
+    const many: FlowCard[] = Array.from({ length: 25 }, (_, i) => ({ ...cardA, uid: `c${String(i).padStart(15, '0')}`, id: 100 + i, title: `Card ${i}` }))
+    dayMock.mockResolvedValue({
+      definition: 'd',
+      date: '2026-06-02',
+      columns: [
+        { column_uid: 'col-doing', card_uids: many.map((c) => c.uid), card_uids_total: 400 },
+        { column_uid: 'col-done', card_uids: [], card_uids_total: 0 },
+        { column_uid: null, card_uids: [], card_uids_total: 0 },
+      ],
+      cards: many,
+      sampled: true,
+    })
+    await renderLoaded()
+    await userEvent.click(within(screen.getByTestId('flow-cumulative')).getAllByRole('button', { name: /5 cards$/ })[0])
+    const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
+    const doing = within(await dialog.findByRole('region', { name: 'Doing' }))
+    // The heading counts the whole band; 20 rows show, then Show 5 more, and the rest are counted.
+    expect(doing.getByRole('heading')).toHaveTextContent('Doing (400)')
+    expect(doing.getAllByRole('listitem')).toHaveLength(20)
+    expect(doing.getByText('375 other cards not listed.')).toBeInTheDocument()
+    await userEvent.click(doing.getByRole('button', { name: 'Show 5 more in Doing' }))
+    expect(doing.getAllByRole('listitem')).toHaveLength(25)
+    expect(doing.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
+    // Focus moves to the first revealed row, inside the drawer.
+    expect(doing.getByRole('button', { name: /Card 20/ })).toHaveFocus()
   })
 
   it('does not reopen the drawer when a closed day list answers late', async () => {
@@ -1179,7 +1220,8 @@ describe('one filter selection for the whole Overview (#2261)', () => {
     for (const mock of [cycleMock, throughputMock, cumulativeMock, ageMock, dwellMock, blockedMock]) {
       expect(mock).toHaveBeenLastCalledWith(9, filters)
     }
-    expect(analyticsMock).toHaveBeenLastCalledWith(9, 90, undefined, { swimlaneId: null, labelId: 4 }, OVERVIEW_LIST_LIMIT)
+    // The heatmap loads only with its Table view open (#2778).
+    expect(analyticsMock).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

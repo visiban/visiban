@@ -41,7 +41,10 @@ export interface SwimlaneStat {
    */
   age_heat_level?: Record<string, HeatLevel | null>;
   throughput_heat_level?: Record<string, HeatLevel | null>;
-  /** Gated stages only (#2360): the wait part of the two dwell means, keyed by column name. */
+  /**
+   * Gated stages only (#2360): the mean wait time, keyed by column name, over visits with a gate
+   * record only (#2752), so not a part of the dwell means on a board with pre-split history.
+   */
   throughput_wait_avg_days_per_column?: Record<string, number | null>;
   age_wait_avg_days_per_column?: Record<string, number | null>;
   deal_velocity_days: number | null;

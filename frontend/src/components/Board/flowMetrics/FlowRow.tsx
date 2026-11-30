@@ -2,7 +2,7 @@ import { chartTint } from "../../../utils/chartScale";
 import type { FlowCumulativeFlow, FlowThroughput } from "../../../types";
 import { formatDate, formatDays, formatNumber } from "./flowFormat";
 import type { FlowRowColumn } from "./flowRowData";
-import { columnAlpha, doneRate, HATCH } from "./flowRowData";
+import { columnAlpha, doneRate, HATCH, subColumnBreaks, subColumnLine, waitQueueNote } from "./flowRowData";
 
 // A connector's rate is a mean over the range ("avg / wk"), not the Throughput tile's weekly median (#2307).
 function Connector({ rate, note, maxRate, warn }: { rate: number | null; note: string; maxRate: number; warn: boolean }) {
@@ -40,9 +40,11 @@ export function squareCounts(column: Pick<FlowRowColumn, "count" | "limit">) {
 
 function Squares({ column, alpha }: { column: FlowRowColumn; alpha: number }) {
   const { filled, drawn, hidden } = squareCounts(column);
+  const breaks = subColumnBreaks(column);
   return (
     <div className="flex flex-wrap items-center gap-1" aria-hidden="true">
-      {Array.from({ length: drawn }, (_, i) => (
+      {Array.from({ length: drawn }, (_, i) => [
+        breaks.has(i) ? <span key={`gap-${i}`} data-testid="flow-sub-column-gap" className="w-1.5" /> : null,
         i < filled ? (
           <span
             key={i}
@@ -52,8 +54,8 @@ function Squares({ column, alpha }: { column: FlowRowColumn; alpha: number }) {
           />
         ) : (
           <span key={i} data-testid="flow-square-over" className="w-3 h-3 rounded-sm border-2 border-danger" />
-        )
-      ))}
+        ),
+      ])}
       {hidden > 0 && <span data-testid="flow-squares-more" className="text-xs text-fg-tertiary">+{hidden} more</span>}
     </div>
   );
@@ -103,6 +105,11 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
                 <Squares column={column} alpha={columnAlpha(index, columns.length)} />
                 {/* The aria-label replaces the box's content, so the description carries every stat. */}
                 <span id={`${column.uid}-flow-stats`} className="flex flex-col gap-2">
+                  {subColumnLine(column) && (
+                    <span className="text-xs text-fg-tertiary truncate" data-testid="flow-sub-columns" title={subColumnLine(column) ?? undefined}>
+                      {subColumnLine(column)}
+                    </span>
+                  )}
                   <span className="text-xs text-fg-secondary">
                     {column.limit !== null ? `${column.count} of ${column.limit}` : `${column.count} now`}
                     {over > 0 && <span className="text-danger font-semibold">{`, ${over} over limit`}</span>}
@@ -115,6 +122,7 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
                       {column.queueDelta > 0 && since
                         ? <><span aria-hidden="true">▲ </span>{`Queue +${column.queueDelta} since ${formatDate(since)}`}</>
                         : column.queueDelta < 0 && since ? `Queue ${column.queueDelta} since ${formatDate(since)}` : "Queue steady"}
+                      {waitQueueNote(column) && `, ${waitQueueNote(column)}`}
                     </span>
                   )}
                 </span>

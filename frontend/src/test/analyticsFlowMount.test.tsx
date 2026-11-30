@@ -1,6 +1,5 @@
 import { docsUrl } from '../help/docsUrl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { OVERVIEW_LIST_LIMIT } from '../api/analyticsLimits'
 import { useEffect } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -46,7 +45,6 @@ const analytics = {
 const percentiles = { p50: null, p85: null, p95: null }
 const fetchers = [
   getFlowCycleTime, getFlowThroughput, getFlowCumulativeFlow, getFlowWipAge, getFlowDwell, getFlowBlocked, getFlowAttention,
-  getBoardAnalytics,
 ].map((f) => vi.mocked(f))
 const calls = () => fetchers.map((f) => f.mock.calls.length)
 
@@ -152,9 +150,8 @@ describe('AnalyticsView: one filter bar drives the page without remounting the c
       await waitFor(() => expect(vi.mocked(getFlowAttention)).toHaveBeenLastCalledWith(9, filters))
       await waitFor(() => expect(screen.getByRole('status').textContent).toBe(''))
       expect(calls()).toEqual(before.map((n) => n + 1))
-      expect(vi.mocked(getBoardAnalytics)).toHaveBeenLastCalledWith(9, filters.days, undefined, {
-        swimlaneId: filters.swimlaneId, labelId: filters.labelId,
-      }, OVERVIEW_LIST_LIMIT)
+      // The heatmap loads only with its Table view open (#2778).
+      expect(vi.mocked(getBoardAnalytics)).not.toHaveBeenCalled()
       expect(mounts).toEqual({ cycle: 1, throughput: 1, cumulative: 1, age: 1 })
       before = calls()
     }

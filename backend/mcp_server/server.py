@@ -471,12 +471,14 @@ def build_mcp_server():
         name="board_flow_metrics",
         description=(
             "Flow metrics for a board over the last window_days (1-365, default 90, the REST default), optionally cut "
-            "to one swimlane_id: cycle_time (sample_size, percentiles p50/p85/p95 in days), "
+            "to one swimlane_id: cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
             "blocked (blocked days in total, per column, and top reasons). A percentile is null "
             "below the sample-size rule (p50 needs 5 samples, p85 7, p95 20) and throughput counts "
             "whole Mon-Sun weeks only, so a short window can have a null median or no weeks: null "
-            "means too little data, not zero. Cycle time and throughput equal the REST metrics endpoints for the same days and swimlane; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
+            "means too little data, not zero. For a board with a gated stage it also returns split_work_days, "
+            "split_wait_days (the stage's last sub-column) and split_finished, null with no gated stage or under 5 cards. "
+            "A planned child's planned time is not counted in cycle or lead time, and it stays in wip. Cycle time and throughput equal the REST metrics endpoints for the same days and swimlane; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
             "Any board role; requires mcp:read."
         ),
     )
@@ -494,7 +496,8 @@ def build_mcp_server():
             "Cards whose time in their current column exceeds the given percentile (1-99, default "
             "85) of that column's dwell time over the last 90 days, worst first, at most 100 "
             "(total/truncated say if more). Each card has value_days (time in its column), threshold_days, column, "
-            "swimlane, assignee (username) and blocked. A column with too few finished stays has "
+            "swimlane, assignee (username), blocked and sub_column (uid, name, is_wait; null outside a gated stage). "
+            "A planned child is never listed, and a released one is measured from its release. A column with too few finished stays has "
             "threshold_days null and flags nothing, so an empty list does not prove nothing is "
             "aging: check columns. Any board role; requires mcp:read."
         ),

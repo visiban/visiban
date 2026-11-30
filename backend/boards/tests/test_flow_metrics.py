@@ -4,6 +4,7 @@ The edge-case and missing-history tests follow the tables in
 ``docs/architecture/decisions.md`` § Flow metric definitions row by row, so a
 change to the record has one obvious place to land.
 """
+import dataclasses
 import datetime
 import random
 from unittest import mock
@@ -1181,6 +1182,186 @@ class BlockedMetricTests(FlowFixture):
         )
 
 
+class BlockedTimeOutsideDoneTests(FlowFixture):
+    """A block never counts while its card is in a done column (#2775)."""
+
+    def block(self, card, start, end=None, column=None):
+        return CardBlock.objects.create(
+            card=card, board=self.board, column=column or self.doing, reason="Vendor",
+            blocked_at=self.ago(start), unblocked_at=self.ago(end) if end is not None else None,
+        )
+
+    def days(self, flow_range=None):
+        """Blocked days, which every consumer of the block spans must agree on."""
+        flow_range = flow_range or self.last(30)
+        flow = self.flow()
+        legacy = fm.blocked_time(flow, flow_range)["total"]["seconds"] / fm.SECONDS_PER_DAY
+        live = fm.load_live_wip(self.board, now=self.now)
+        self.assertEqual(fm.blocked_summary(live, flow_range)["total"]["days"], legacy)
+        return legacy
+
+    def test_an_open_block_stops_when_the_card_enters_done(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6)
+        row = self.block(card, 10)
+        self.assertEqual(self.days(), 4)
+        row.refresh_from_db()
+        self.assertIsNone(row.unblocked_at)
+
+    def test_a_block_unblocked_before_done_is_unchanged(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 2)
+        self.block(card, 10, 7)
+        self.assertEqual(self.days(), 3)
+
+    def test_a_block_unblocked_after_done_stops_at_done(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6)
+        self.block(card, 10, 1)
+        self.assertEqual(self.days(), 4)
+
+    def test_a_card_archived_before_done_is_unchanged(self):
+        card = self.path(self.backlog, 20, self.doing, 15)
+        Card.objects.filter(pk=card.pk).update(archived_at=self.ago(4))
+        self.block(card, 10)
+        self.assertEqual(self.days(), 6)
+
+    def test_a_card_reopened_while_still_blocked_counts_again_from_the_reopen(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 4)
+        self.block(card, 10)
+        # 10 to 6 before Done, then 4 to now after the reopen.
+        self.assertEqual(self.days(), 8)
+
+    def test_every_done_stretch_inside_the_block_is_left_out(self):
+        # Done 22 to 20 is before the block; Done 6 to 4 and 2 to now are inside it.
+        card = self.path(
+            self.backlog, 30, self.doing, 25, self.done, 22, self.doing, 20,
+            self.done, 6, self.doing, 4, self.done, 2,
+        )
+        self.block(card, 10)
+        self.assertEqual(self.days(), 6)
+
+    def test_a_block_set_in_done_counts_from_when_the_card_leaves(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 12, self.doing, 4)
+        self.block(card, 10, column=self.done)
+        self.assertEqual(self.days(), 4)
+        self.assertEqual(self.by_card(fm.age(self.flow(), self.last(30)))[card.uid]["blocked_days"], 4)
+
+    def test_a_block_set_in_done_skips_both_done_stretches(self):
+        # In Done when blocked (entered 12 days ago) until 8, and again from 6 to 3:
+        # it counts 8 to 6 and 3 to now.
+        card = self.path(
+            self.backlog, 30, self.doing, 25, self.done, 12, self.doing, 8,
+            self.done, 6, self.doing, 3,
+        )
+        self.block(card, 10, column=self.done)
+        self.assertEqual(self.days(), 5)
+
+    def test_a_block_unblocked_while_the_card_is_in_done(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 2)
+        self.block(card, 10, 4)
+        self.assertEqual(self.days(), 4)
+
+    def test_a_done_to_done_move_does_not_end_the_done_stretch(self):
+        # Done 12 days ago, Released (also done) at 6, back to Doing at 4: one stretch, 12 to 4.
+        card = self.path(self.backlog, 30, self.doing, 25, self.done, 12, self.released, 6, self.doing, 4)
+        self.block(card, 15)
+        self.assertEqual(self.days(), 3 + 4)
+        flow = self.flow()
+        counter = fm.analytics_admission.row_counter()
+        self.assertEqual(
+            fm._done_transitions(flow, [card.pk], counter, self.ago(15)),
+            {card.pk: [(self.ago(12), True), (self.ago(4), False)]},
+        )
+        # A move no later than the oldest block cannot fall inside one, so it is not read.
+        self.assertEqual(fm._done_transitions(flow, [card.pk], counter, self.ago(4)), {})
+
+    def test_a_range_boundary_inside_a_done_stretch(self):
+        card = self.path(self.backlog, 30, self.doing, 25, self.done, 12, self.doing, 4)
+        self.block(card, 20)
+        # The block from 15 to 8 meets Done at 12: 3 days.
+        early = dataclasses.replace(self.last(30), start=self.ago(15), end=self.ago(8))
+        self.assertEqual(fm.blocked_time(self.flow(), early)["total"]["seconds"], 3 * fm.SECONDS_PER_DAY)
+        # The block from 10 to 2 starts inside Done, which ends at 4: 2 days.
+        late = dataclasses.replace(self.last(30), start=self.ago(10), end=self.ago(2))
+        self.assertEqual(fm.blocked_time(self.flow(), late)["total"]["seconds"], 2 * fm.SECONDS_PER_DAY)
+
+    def test_a_block_split_by_done_is_still_one_block(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 4)
+        self.block(card, 10)
+        flow = self.flow()
+        legacy = fm.blocked_time(flow, self.last(30))
+        summary = fm.blocked_summary(flow, self.last(30))
+        self.assertEqual(legacy["total"], {"days": 8.0, "seconds": 8 * fm.SECONDS_PER_DAY, "blocks": 1})
+        self.assertEqual((legacy["blocks_per_column"]["Doing"], legacy["top_reasons"][0]["count"]), (1, 1))
+        self.assertEqual((summary["total"]["blocks"], summary["reasons"][0]["blocks"]), (1, 1))
+        [pieces] = [p for _c, _col, _r, p in fm._block_spans(flow, self.last(30))]
+        self.assertEqual(pieces, [(self.ago(10), self.ago(6)), (self.ago(4), self.now)])
+
+    def test_a_block_set_on_a_card_already_in_done_counts_nothing(self):
+        card = self.path(self.backlog, 20, self.done, 15)
+        self.block(card, 10, column=self.done)
+        self.assertEqual(self.days(), 0)
+        self.assertEqual(fm.blocked_time(self.flow(), self.last(30))["total"]["blocks"], 0)
+
+    def test_without_a_recorded_entry_only_a_closed_block_set_outside_done_counts(self):
+        # In a done column with no movement into it (history missing).
+        closed = self.card(self.done)
+        self.block(closed, 10, 7)
+        self.assertEqual(self.days(), 3)
+        self.block(self.card(self.done), 10)
+        self.assertEqual(self.days(), 3)
+
+    def test_a_move_dated_after_now_is_ignored(self):
+        # As in _analyze_card: a misdated exit would otherwise put every earlier day in done.
+        card = self.card(self.done)
+        self.block(card, 10, 7)
+        self.row(card, self.done, self.doing, -2)
+        self.assertEqual(self.days(), 3)
+
+    def test_an_entry_after_a_past_range_does_not_zero_the_block(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 3)
+        self.block(card, 10)
+        past = dataclasses.replace(self.last(30), end=self.ago(5))
+        self.assertEqual(fm.blocked_time(self.flow(), past)["total"]["seconds"], 5 * fm.SECONDS_PER_DAY)
+
+    def test_marking_a_column_done_drops_an_open_block_from_past_ranges(self):
+        card = self.path(self.backlog, 40, self.review, 35)
+        self.block(card, 30, column=self.review)
+        past = dataclasses.replace(self.last(30), end=self.ago(5))
+        self.assertEqual(fm.blocked_time(self.flow(), past)["total"]["seconds"], 25 * fm.SECONDS_PER_DAY)
+        Column.objects.filter(pk=self.review.pk).update(is_done=True)
+        self.assertEqual(fm.blocked_time(self.flow(), past)["total"], {"days": 0, "seconds": 0, "blocks": 0})
+
+    def test_blocked_days_beside_age_count_from_the_reopen(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 4)
+        self.block(card, 10)
+        self.assertEqual(self.by_card(fm.age(self.flow(), self.last(30)))[card.uid]["blocked_days"], 4)
+
+    def test_blocked_share_counts_the_block_again_after_a_reopen(self):
+        card = self.path(self.backlog, 20, self.doing, 15, self.done, 6, self.doing, 4)
+        self.block(card, 10)
+        blocked, elapsed = fm._lane_blocked_and_elapsed(self.flow(), self.last(30))
+        # In progress 15 to 6 and 4 to now (13 days); blocked 10 to 6 and 4 to now (8 days).
+        self.assertEqual(blocked[card.swimlane_id], 8 * fm.SECONDS_PER_DAY)
+        self.assertEqual(elapsed[card.swimlane_id], 13 * fm.SECONDS_PER_DAY)
+
+
+class DoneStretchPartialHistoryTests(TestCase):
+    """``_done_stretches`` where history leaves an entry or an exit out (#2775).
+
+    The inputs are plain numbers standing in for times: the function only orders them.
+    """
+
+    def test_a_second_entry_with_no_exit_between_keeps_the_first_stretch_open(self):
+        self.assertEqual(fm._done_stretches([(1, True), (3, True), (5, False)], False), [(1, 5)])
+
+    def test_an_exit_with_no_entry_runs_back_to_the_previous_exit(self):
+        self.assertEqual(
+            fm._done_stretches([(1, True), (3, False), (7, False)], False), [(1, 3), (3, 7)],
+        )
+
+    def test_a_card_in_done_now_after_a_recorded_exit_is_in_done_from_that_exit(self):
+        self.assertEqual(fm._done_stretches([(1, True), (3, False)], True), [(1, 3), (3, None)])
+
+
 class HeatmapRecomputeTests(FlowFixture):
     """ADR "Changes handed to #448" items 5-7: the Analytics view reads visits."""
 
@@ -1255,6 +1436,8 @@ class EndpointFixture(FlowFixture):
 GROUPING_ONLY_KEYS = {"grouping", "group_keys", "by_group"}
 # The #2429 cap's keys are documented but present only with `limit`.
 LIMIT_ONLY_KEYS = {"sampled", "samples_total", "items_total", "past_p85_count", "sample_count"}
+# #2752: documented, present only on a gated stage's dwell column.
+GATED_ONLY_KEYS = {"sub_columns"}
 # Malformed period parameters every flow endpoint refuses the same way, the swimlane comparison included.
 BAD_RANGE_PARAMS = (
     {"from_date": "nope"},
@@ -2123,8 +2306,9 @@ class FlowRedesignEndpointTests(EndpointFixture):
 
     def assert_documented(self, component, obj):
         documented = set(self.schema["components"]["schemas"][component]["properties"])
-        # The #2265 breakdown keys are documented but present only with group_by, the #2429 ones only with limit.
-        self.assertEqual(set(obj), documented - ((GROUPING_ONLY_KEYS | LIMIT_ONLY_KEYS) - set(obj)), component)
+        # The #2265 breakdown keys are documented but present only with group_by, the #2429 ones only with
+        # limit, and #2752's sub_columns only on a gated stage.
+        self.assertEqual(set(obj), documented - ((GROUPING_ONLY_KEYS | LIMIT_ONLY_KEYS | GATED_ONLY_KEYS) - set(obj)), component)
 
     def test_a_user_who_must_change_their_password_is_refused(self):
         self.user.must_change_password = True
@@ -2221,6 +2405,9 @@ def _strip_grouping(body):
         body["samples"] = [
             {k: v for k, v in sample.items() if k not in ("group_keys", "by_group")} for sample in body["samples"]
         ]
+    if "lead_time" in body:
+        # Cycle time's sibling (#2756) is grouped the same way, so it only gains the same keys.
+        body["lead_time"] = _strip_grouping(body["lead_time"])
     return body
 
 
@@ -2690,7 +2877,11 @@ class SwimlaneComparisonTests(EndpointFixture):
         row = self.lane_row(body, self.lane)
         # Nearest rank: p50 = ceil(.5 * 7) = 4th value, p85 = ceil(.85 * 7) = 6th.
         self.assertEqual((row["finished"], row["median_days"], row["p85_days"]), (7, 4.0, 6.0))
-        self.assertEqual(body["board"], {"finished": 7, "median_days": 4.0, "p85_days": 6.0})
+        self.assertEqual(body["board"], {
+            "finished": 7, "median_days": 4.0, "p85_days": 6.0,
+            # Additive (#2751): null on a board with no gated stage.
+            "split_work_days": None, "split_wait_days": None, "split_finished": None,
+        })
         empty = self.lane_row(body, self.other_lane)
         self.assertEqual((empty["finished"], empty["median_days"], empty["status"], empty["trend"]), (0, None, None, None))
 

@@ -134,14 +134,18 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     child=serializers.FloatField(allow_null=True),
                     help_text=(
                         "Gated stages only (#2360): the mean of the In period visits' time in the stage's "
-                        "last sub-column, which #1102 counts as wait time. The rest of "
-                        "throughput_avg_days_per_column is work time. A stage with no sub-columns is "
-                        "absent. Additive."
+                        "last sub-column, which #1102 counts as wait time. The mean is over visits with "
+                        "a gate record only (#2752), while throughput_avg_days_per_column counts every "
+                        "visit, so on a board with history from before the stage had sub-columns the "
+                        "two are not a subtraction pair. A stage with no sub-columns is absent. Additive."
                     ),
                 ),
                 "age_wait_avg_days_per_column": serializers.DictField(
                     child=serializers.FloatField(allow_null=True),
-                    help_text="The same wait-time mean for current dwell (Age mode). Additive (#2360).",
+                    help_text=(
+                        "The same wait-time mean for current dwell (Age mode), visits with a gate record "
+                        "only. Additive (#2360)."
+                    ),
                 ),
                 "deal_velocity_days": serializers.FloatField(allow_null=True),
                 "stalled_cards": inline_serializer(
@@ -565,8 +569,24 @@ class FlowOverviewQuerySerializer(ThroughputQuerySerializer):
 
 class CumulativeFlowQuerySerializer(FlowMetricsQuerySerializer):
     date = serializers.DateField(required=False)
+    # ``limit`` (#2779) caps each band's card list on the ``date`` drill-down. It is
+    # not a declared field: it is read raw from the query and parsed in ``validate``
+    # only with ``date``. The diagram has no list to cap, so a stray ``limit`` there
+    # stays an unknown parameter it ignores, as before 1.3, whatever its value (even
+    # one a CharField would refuse, such as a NUL), never a 400 (the same rule as
+    # ``_ListLimitMixin``).
 
     validate_date = FlowMetricsQuerySerializer._in_bounds
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        raw = self.initial_data.get("limit")
+        if raw is not None and attrs.get("date") is not None:
+            try:
+                attrs["limit"] = _ListLimitField().to_internal_value(raw)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"limit": exc.detail}) from exc
+        return attrs
 
 
 class _HeatmapCard(NamedTuple):
@@ -966,7 +986,44 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
         "grouping": _grouping_field("FlowCycleTime", {
             "sample_size": serializers.IntegerField(),
             "percentiles": _PERCENTILES_FIELD,
+            "lead_time": inline_serializer(
+                name="FlowCycleTimeGroupLeadTime",
+                help_text="The group's lead time, under the same rules (added in 1.3, #2756).",
+                fields={"sample_size": serializers.IntegerField(), "percentiles": _PERCENTILES_FIELD},
+            ),
         }),
+        "lead_time": inline_serializer(
+            name="FlowLeadTime",
+            help_text=(
+                "Added in 1.3 (#2756): lead time of the cards whose first completion falls in the range, "
+                "from creation to done, under the same filters, sample-size rule and `limit` as cycle time. "
+                "`cards` names its cards too."
+            ),
+            fields={
+                "definition": serializers.CharField(),
+                "sample_size": serializers.IntegerField(),
+                "excluded_incomplete_history": serializers.IntegerField(),
+                "percentiles": _PERCENTILES_FIELD,
+                "samples": inline_serializer(
+                    name="FlowLeadTimeSample",
+                    many=True,
+                    fields={
+                        "card_uid": serializers.CharField(),
+                        "value_days": serializers.FloatField(),
+                        "start": serializers.DateTimeField(),
+                        "end": serializers.DateTimeField(),
+                        "reopened": serializers.BooleanField(),
+                        "group_keys": _GROUP_KEYS_FIELD,
+                    },
+                ),
+                "samples_total": serializers.IntegerField(
+                    required=False, help_text="Only with `limit`: samples before downsampling.",
+                ),
+                "sampled": serializers.BooleanField(
+                    required=False, help_text="Only with `limit`: true when `samples` was cut to it.",
+                ),
+            },
+        ),
     },
 )
 
@@ -980,6 +1037,15 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "finished": serializers.IntegerField(),
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
+                "split_work_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
+                ),
+                "split_wait_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                ),
+                "split_finished": serializers.IntegerField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
+                ),
             },
         ),
         "status_threshold_pct": serializers.IntegerField(),
@@ -997,6 +1063,15 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
                 "blocked_share": serializers.FloatField(allow_null=True),
+                "split_work_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
+                ),
+                "split_wait_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                ),
+                "split_finished": serializers.IntegerField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
+                ),
                 "rolling_median": inline_serializer(
                     name="FlowSwimlaneRollingPoint",
                     many=True,
@@ -1154,9 +1229,16 @@ _CUMULATIVE_FLOW_DAY_RESPONSE = inline_serializer(
             fields={
                 "column_uid": serializers.CharField(allow_null=True),
                 "card_uids": serializers.ListField(child=serializers.CharField()),
+                "card_uids_total": serializers.IntegerField(
+                    required=False,
+                    help_text="Only with `limit` (#2779): the band's card count before `card_uids` was cut to it.",
+                ),
             },
         ),
         "cards": _FLOW_CARD_FIELD,
+        "sampled": serializers.BooleanField(
+            required=False, help_text="Only with `limit` (#2779): true when a band's `card_uids` was cut to it.",
+        ),
     },
 )
 
@@ -1244,6 +1326,39 @@ _DWELL_COLUMN_FIELD = inline_serializer(
         "wait_percentiles": serializers.DictField(
             child=serializers.FloatField(allow_null=True), allow_null=True,
             help_text="The same for wait time (the last sub-column), null for a stage with no sub-columns. Additive (#2360).",
+        ),
+        "sub_columns": inline_serializer(
+            name="FlowDwellSubColumn",
+            many=True,
+            required=False,
+            help_text=(
+                "Gated stages only (#2752): one entry per current sub-column, in board order. Absent "
+                "for a stage with no sub-columns. `percentiles` are each sub-column's own median "
+                "(and p85, p95) of the time closed visits spent there, so they need not add up to the "
+                "stage's. Counts read every card, as WIP and cumulative flow do. Visits with no gate record "
+                "(begun before gates were recorded or before the stage had sub-columns, with no gate move "
+                "inside the visit) are left out of every "
+                "number but `current_count`. Additive."
+            ),
+            fields={
+                "sub_column_uid": serializers.CharField(),
+                "name": serializers.CharField(),
+                "is_wait": serializers.BooleanField(help_text="The stage's last sub-column, counted as wait time (#1102)."),
+                "current_count": serializers.IntegerField(help_text="Cards not archived in this sub-column now."),
+                "start_count": serializers.IntegerField(
+                    allow_null=True, help_text="Cards here at the end of the range's first day, as cumulative flow's `start_count`.",
+                ),
+                "end_count": serializers.IntegerField(
+                    allow_null=True, help_text="Cards here at the end of the range's last day (never past now).",
+                ),
+                "sample_size": serializers.IntegerField(),
+                "percentiles": _PERCENTILES_FIELD,
+                "blocked_days": serializers.FloatField(help_text=(
+                    "Blocked time in this sub-column inside the range, in days, unrounded (#2757). Never "
+                    "subtracted from any time: a block counts in the sub-column the card was in while "
+                    "blocked, so it is wait in the last sub-column and work before it."
+                )),
+            },
         ),
     },
 )
@@ -1372,15 +1487,42 @@ def _cap_samples(payload, limit):
     payload["samples"], payload["sampled"] = flow_metrics.downsample(payload["samples"], limit)
 
 
+def _cap_day_bands(payload, limit):
+    """Cut each band of a cumulative-flow day to ``limit`` uids (#2779), keeping its full size.
+
+    On a board with thousands of finished cards one day names every one of them,
+    so the drill-down drawer would download and mount them all. Without a limit
+    the payload is left exactly as before, with no new keys, so a client that
+    does not send ``limit`` gets a byte-identical response.
+    """
+    if limit is None:
+        return
+    sampled = False
+    for band in payload["columns"]:
+        band["card_uids_total"] = len(band["card_uids"])
+        if band["card_uids_total"] > limit:
+            band["card_uids"] = band["card_uids"][:limit]
+            sampled = True
+    payload["sampled"] = sampled
+
+
 def _cycle_time_payload(flow, flow_range, grouping, limit=None):
     payload = flow_metrics.cycle_time(flow, flow_range)
+    # Additive (#2756): lead time rides the cycle-time response as a sibling,
+    # for the chart's "Cycle time | Lead time" switch, under the same filters,
+    # range, sample-size rule, grouping and ``limit``.
+    lead = flow_metrics.lead_time(flow, flow_range)
+    payload["lead_time"] = lead
     if grouping is not None:
         flow_grouping.group_cycle_time(payload, flow, flow_range, grouping)
     # The group percentiles are recomputed from ``flow`` (group_cycle_time),
     # never from these samples, so the cap cannot change them; it runs after
     # grouping only so each kept sample carries its ``group_keys``.
     _cap_samples(payload, limit)
-    payload["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in payload["samples"]))
+    _cap_samples(lead, limit)
+    payload["cards"] = flow_metrics.card_directory(
+        flow, (s["card_uid"] for samples in (payload["samples"], lead["samples"]) for s in samples),
+    )
     return payload
 
 
@@ -1804,8 +1946,9 @@ class BoardAnalyticsMixin:
                     "throughput_is_warning": {},  # populated below (#2306)
                     "age_heat_level": {},  # populated below (#2331)
                     "throughput_heat_level": {},  # populated below (#2331)
-                    # Additive (#2360): the wait part of the two dwell means above,
-                    # keyed only by gated stages so a plain stage reads unchanged.
+                    # Additive (#2360): wait means beside the two dwell means above,
+                    # over visits with a gate record only (#2752), keyed only by
+                    # gated stages so a plain stage reads unchanged.
                     "throughput_wait_avg_days_per_column": _rounded({
                         col.name: _mean(completed_wait.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
                     }),
@@ -2013,6 +2156,19 @@ class BoardAnalyticsMixin:
                     "Must be a whole day in the board's `time_zone` (UTC when null) before today."
                 ),
             ),
+            OpenApiParameter(
+                name="limit", type={"oneOf": [
+                    {"type": "integer", "format": "int64", "minimum": 1, "maximum": MAX_DB_INT},
+                    {"type": "string", "enum": ["all"]},
+                ]},
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Added in 1.3 (#2779), only with `date`. Cap each band's `card_uids` at this many; "
+                    "`all`, or no `limit`, lists every card, as before. With `limit` each band adds "
+                    "`card_uids_total`, the response adds `sampled`, and `cards` describes only the listed cards. "
+                    "Without `date` it is ignored."
+                ),
+            ),
         ],
         responses={200: PolymorphicProxySerializer(
             component_name="FlowCumulativeFlowResponse",
@@ -2052,6 +2208,8 @@ class BoardAnalyticsMixin:
                 board, day, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
             )
             payload = flow_metrics.cumulative_flow_cards(flow, day, zone=zone)
+            _cap_day_bands(payload, params.get("limit"))
+            # Only the listed uids: with ``limit`` the directory shrinks with the lists (#2779).
             payload["cards"] = flow_metrics.card_directory(
                 flow, (uid for column in payload["columns"] for uid in column["card_uids"]),
             )
