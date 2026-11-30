@@ -1,28 +1,43 @@
 # Run and maintain your Visiban instance
 
-Find the guide for the admin task in front of you: configure, upgrade, secure, schedule, or demo.
+Find the guide for the admin task in front of you: configure, operate, or secure.
 
-**Why it matters:** start from the table below, then follow the **Go deeper** links on each page.
+**Why it matters:** each table below covers one kind of task, so you can skip the other two.
 
 **Go deeper:** upgrading? Start with [Upgrading](upgrade.md). First install or secrets? Start with [Configuration](configuration.md).
+
+## Configure
 
 | Guide | Description |
 |---|---|
 | [Configuration](configuration.md) | Required credentials and production settings |
 | [Email](email.md) | SMTP, invite email and the admin-UI mail settings |
 | [Limits](limits.md) | Import, attachment, analytics, comment, card link and webhook limits |
-| [Sizing](sizing.md) | Backend memory and CPU, the database pool, PostgreSQL locks and Valkey |
-| [Admin Panel](admin-panel.md) | Managing users, registration mode, and instance settings via the `/admin` UI |
-| [Maintenance Mode](maintenance-mode.md) | Putting the instance into read-only mode for an upgrade or migration |
-| [Issue Board Lens Usage](issue-board-lens-usage.md) | Monitoring the lens's outbound GitHub/GitLab API calls: admin usage report, structured log line, and the limits that bound them |
-| [Back Up and Restore](backup-and-restore.md) | Scheduled backups (`scripts/backup.sh`, Compose `backup` profile, Helm `backup.enabled`), off-host copies, restore onto a fresh install, RPO/RTO |
-| [Scheduled Jobs](scheduled-jobs.md) | Running the notification scans and retention prunes: Compose `scheduler` profile, Helm CronJobs, or host cron |
-| [Site Admins](site-admins.md) | What site admins can do, how to grant and revoke site admin access |
-| [Card History Retention](card-history-retention.md) | What a deleted card's movement history keeps and who sees it; erasing it on request with `purge_card_history` |
-| [Django Admin](django-admin.md) | Using the built-in Django `/admin/` panel for direct data management — not to be confused with the site-admin panel at `/admin` (no trailing slash) |
-| [Secret Rotation](secret-rotation.md) | How to rotate `DJANGO_SECRET_KEY`, `DB_PASSWORD`, and `CORS_ALLOWED_ORIGINS`; admin IP restriction |
-| [Media Storage Security](media-security.md) | Attachment upload validation, allowed file types, and S3/GCS bucket hardening |
-| [Verifying Release Images](image-verification.md) | Cosign-verifying the release images and Helm chart, and reading each image's per-architecture CycloneDX SBOM |
-| [Container Image Retention](container-image-retention.md) | GitLab/GHCR registry cleanup policies, the scheduled release-image survival check, and digest pinning |
-| [Demo Data](demo-data.md) | How to seed demo boards for development and demos; production risks; cleanup instructions |
 | [Rate Limits](../architecture/deployment.md#rate-limiting) | Per-client API throttle limits enforced in production |
+| [Authentication](authentication.md) | Password, Google, GitHub, GitLab and OIDC sign-in |
+| [Site Admins](site-admins.md) | Granting and revoking site admin and all-content access |
+| [Admin Panel](admin-panel.md) | Users, registration, invites and instance settings in the `/admin` UI |
+| [Feature Toggles](../features/feature-toggles.md) | Turning instance features on and off |
+
+## Operate
+
+| Guide | Description |
+|---|---|
+| [Upgrading](upgrade.md) | Standard upgrade steps, version compatibility and release notes |
+| [Zero-Downtime Upgrade](zero-downtime-upgrade.md) | Rolling upgrade of a multi-replica Helm deployment |
+| [Back Up and Restore](backup-and-restore.md) | `scripts/backup.sh`, Helm `backup.enabled`, off-host copies and restore |
+| [Maintenance Mode](maintenance-mode.md) | Read-only mode for an upgrade or migration |
+| [Scheduled Jobs](scheduled-jobs.md) | Notification scans and retention prunes, including the Compose `scheduler` profile |
+| [Sizing](sizing.md) | Memory, CPU, database pool, PostgreSQL locks and Valkey |
+| [Card History Retention](card-history-retention.md) | What deleted cards keep, and erasing it with `purge_card_history` |
+| [Issue Board Lens Usage](issue-board-lens-usage.md) | Outbound GitHub and GitLab API traffic from the lens |
+| [Demo Data](demo-data.md) | Seeding and removing demo boards |
+| [Django Admin](django-admin.md) | Direct record editing at `/admin/` (trailing slash) |
+
+## Secure
+
+| Guide | Description |
+|---|---|
+| [Media Storage Security](media-security.md) | Attachment validation, allowed file types and bucket hardening |
+| [Secret Rotation](secret-rotation.md) | Rotating `DJANGO_SECRET_KEY`, `DB_PASSWORD` and `CORS_ALLOWED_ORIGINS`; admin IP restriction |
+| [Verifying Release Images](image-verification.md) | Checking image and chart signatures and SBOMs |
