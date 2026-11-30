@@ -1,5 +1,6 @@
 ---
 title: "Sample Boards"
+lastUpdated: false
 ---
 
 Visiban ships with 11 pre-built board templates in the `sample-boards/` directory

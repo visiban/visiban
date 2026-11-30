@@ -10,15 +10,21 @@ filter and grouping, and the old history is really left out.
 import datetime
 from unittest import mock
 
-from boards.models import CardBlock, CardMovement, Card, Column, Label, SubColumn
+from boards.models import (
+    Board, BoardMembership, CardBlock, CardMovement, Card, CardParentLink, Column, Label, SubColumn, Swimlane,
+)
 from boards.services import flow_metrics as fm
 from boards.tests import test_flow_metrics
 from boards.tests.test_flow_metrics import ARCHIVED, UNARCHIVED, EndpointFixture, FlowFixture
 
+UTC = datetime.timezone.utc
 
-def _full_range_load(board, flow_range, *, now, swimlane_id=None, label_id=None, columns=None):
+
+def _full_range_load(board, flow_range, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
     """The pre-#2425 load: every card the filter selects, with its whole history."""
-    return fm.load_board_flow(board, swimlane_id=swimlane_id, label_id=label_id, now=now, columns=columns)
+    return fm.load_board_flow(
+        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now, columns=columns,
+    )
 
 
 class AgedBoardMixin:
@@ -43,10 +49,21 @@ class AgedBoardMixin:
         self.path(self.backlog, 95, self.doing, 92, self.done, 90.25, archived=90.2)
         cards["wip"].labels.add(self.label)
         cards["recent"].labels.add(self.label)
+        # One parent (#2754) on a board the viewer can open, over the labeled cards and the
+        # imported one, so a parent_id filter narrows to a slice no other filter selects.
+        initiatives = Board.objects.create(name="Initiatives", owner=self.user)
+        BoardMembership.objects.create(board=initiatives, user=self.user, role="viewer")
+        self.initiative = Card.objects.create(
+            board=initiatives, title="Billing v2", created_by=self.user, position=0,
+            column=Column.objects.create(board=initiatives, name="Todo", position=0),
+            swimlane=Swimlane.objects.create(board=initiatives, name="Main", position=0),
+        )
         # Imported long ago with no creation row, archived without an event.
         imported = self.card(self.done, created=500, archived=400)
         self.row(imported, self.doing, self.done, 450)
         cards["imported_old"] = imported
+        for child in [*self.board.cards.filter(labels=self.label), imported]:
+            CardParentLink.objects.create(parent=self.initiative, child=child)
         # Created recently by an import but archived "before" it (bad data).
         odd = self.card(self.backlog, created=3, archived=300)
         cards["created_recent_archived_old"] = odd
@@ -179,7 +196,10 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
                 "to_date": (today - datetime.timedelta(days=200)).isoformat(),
             },
         ]
-        filters = [{}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)}]
+        filters = [
+            {}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)},
+            {"parent_id": str(self.initiative.pk)},
+        ]
         for metric, variants in self.METRIC_PARAMS.items():
             for variant in variants:
                 for window in ranges:
@@ -194,14 +214,19 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
         """Every day across the deleted column, the ties and the first history day, under each filter (#2444)."""
         self.aged_board_with_ties()
 
-        def full_day(board, day, *, now, swimlane_id=None, label_id=None, columns=None):
-            return fm.load_board_flow(board, swimlane_id=swimlane_id, label_id=label_id, now=now, columns=columns)
+        def full_day(board, day, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
+            return fm.load_board_flow(
+                board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now, columns=columns,
+            )
 
         # Legacy (deleted) is visited 130 -> 125 days ago; the ties sit 160-190
         # days ago; the oldest history row is 1,150 days ago.
         spans = [range(122, 134), range(158, 193), range(1148, 1153), (1, 2, 90, 91, 230, 240, 241, 350)]
         days = sorted({self.now.date() - datetime.timedelta(days=d) for span in spans for d in span})
-        filters = [{}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)}]
+        filters = [
+            {}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)},
+            {"parent_id": str(self.initiative.pk)},
+        ]
         nonempty = 0
         for day in days:
             for flt in filters:
@@ -225,7 +250,10 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
              "to_date": (today - datetime.timedelta(days=1000)).isoformat()},
         ]
         for window in windows:
-            for flt in ({}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)}):
+            for flt in (
+                {}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)},
+                {"parent_id": str(self.initiative.pk)},
+            ):
                 with self.subTest(params={**window, **flt}):
                     self.assert_same("cumulative-flow", {**window, **flt})
 
@@ -251,7 +279,7 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
 
     def test_old_archived_history_is_not_loaded(self):
         cards = self.aged_board()
-        flow_range = fm.rolling_range(90, now=self.now)
+        flow_range = fm.rolling_range(90, now=self.now, zone=UTC)
         narrowed = fm.load_range_flow(self.board, flow_range, now=self.now)
         full = fm.load_board_flow(self.board, now=self.now)
         loaded = {card.uid for card in narrowed.cards}
@@ -264,7 +292,7 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
 
     def test_cumulative_flow_counts_skipped_finished_work_in_its_band(self):
         self.aged_board()
-        flow_range = fm.rolling_range(90, now=self.now)
+        flow_range = fm.rolling_range(90, now=self.now, zone=UTC)
         flow = fm.load_cumulative_flow(self.board, flow_range, now=self.now)
         # 48 archived done cards from the generations, the imported one, the
         # restored one and the one with no movement rows; the generations
@@ -283,7 +311,7 @@ class RangeNarrowingServiceTests(AgedBoardMixin, FlowFixture):
         full = fm.load_board_flow(self.board, now=self.now)
         lanes = list(self.board.swimlanes.order_by("position", "id"))
         for days in (1, 7, 30, 90, 120, 365):
-            flow_range = fm.rolling_range(days, now=self.now)
+            flow_range = fm.rolling_range(days, now=self.now, zone=UTC)
             narrowed = fm.load_range_flow(self.board, flow_range, now=self.now)
             with self.subTest(days=days):
                 self.assertEqual(fm.lead_time(narrowed, flow_range), fm.lead_time(full, flow_range))
@@ -312,7 +340,7 @@ class RangeNarrowingServiceTests(AgedBoardMixin, FlowFixture):
         for i, name in enumerate(("Work", "Wait")):
             SubColumn.objects.create(column=build, position=i, name=name)
         self.path(self.backlog, 300, build, 200, self.done, 150, archived=140)
-        flow_range = fm.rolling_range(30, now=self.now)
+        flow_range = fm.rolling_range(30, now=self.now, zone=UTC)
         narrowed = fm.load_range_flow(self.board, flow_range, now=self.now)
         full = fm.load_board_flow(self.board, now=self.now)
         self.assertEqual(narrowed.cards, [])
@@ -320,7 +348,7 @@ class RangeNarrowingServiceTests(AgedBoardMixin, FlowFixture):
         self.assertEqual(fm.completed_dwell(narrowed, flow_range), fm.completed_dwell(full, flow_range))
 
     def test_an_empty_board_stays_empty(self):
-        flow_range = fm.rolling_range(30, now=self.now)
+        flow_range = fm.rolling_range(30, now=self.now, zone=UTC)
         narrowed = fm.load_cumulative_flow(self.board, flow_range, now=self.now)
         self.assertEqual(narrowed.gate_last, {})
         self.assertEqual(
@@ -342,7 +370,7 @@ class RangeNarrowingServiceTests(AgedBoardMixin, FlowFixture):
             )
             Card.objects.filter(pk=card.pk).update(created_at=self.ago(days), archived_at=self.ago(days - 1))
             self.row(card, None, other_done, days)
-        flow_range = fm.rolling_range(30, now=self.now)
+        flow_range = fm.rolling_range(30, now=self.now, zone=UTC)
         flow = fm.load_cumulative_flow(self.board, flow_range, now=self.now)
         self.assertEqual(flow.cards, [])
         self.assertEqual(flow.settled_placements, {self.done.uid: 1})
@@ -359,7 +387,7 @@ class CumulativeFlowRaceTests(AgedBoardMixin, FlowFixture):
             rows = list(real(qs, **kwargs))
             return rows + [(stray.pk, rows[0][1])] if rows else rows
 
-        flow_range = fm.rolling_range(30, now=self.now)
+        flow_range = fm.rolling_range(30, now=self.now, zone=UTC)
         with mock.patch.object(fm, "_deciding_rows", with_stray):
             flow = fm.load_cumulative_flow(self.board, flow_range, now=self.now)
         self.assertEqual(flow.settled_placements, {self.done.uid: 1})

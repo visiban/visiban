@@ -1,5 +1,6 @@
 ---
 title: "Onboarding Tour"
+lastUpdated: false
 ---
 
 > **Added in 1.1**
@@ -35,7 +36,7 @@ PATCH /api/v1/auth/me/
 { "has_completed_tour": false }
 ```
 
-**Admin reset (site admins only):** click **Restart onboarding tour** next to the user in the Admin panel's Users tab (see [Admin Panel](https://docs.visiban.com/v1.2/administration/admin-panel/#restart-onboarding-tour)). The button only appears for a user who has already completed the tour. Under the hood it calls the same Admin API used for other admin user actions:
+**Admin reset (site admins only):** click **Restart onboarding tour** next to the user in the Admin panel's Users tab (see [Admin Panel](/v1.2/administration/admin-panel/#restart-onboarding-tour)). The button only appears for a user who has already completed the tour. Under the hood it calls the same Admin API used for other admin user actions:
 
 ```
 PATCH /api/v1/admin/users/{id}/

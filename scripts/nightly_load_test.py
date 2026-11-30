@@ -34,10 +34,18 @@ cursor page, as a one-board user (#1805).
   - linked_card_list        GET  .../{linked board}/cards/           (#2424)
   - children_view           GET  .../{parent board}/children-view/   (#2538, 500 parents x ~100 children)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
-  - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); the web app sends them one after the other
+  - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
+
+Re-measure on breach (#2726): after the whole first pass, each scenario whose p95
+breached its budget is measured ONCE more; it fails the job only if it breaches on
+both passes. A breach that passes on re-measure prints a loud WARNING and stays in
+the artifact (first-pass figures kept, the second under "remeasure"). Peak-RSS
+violations are never re-measured. Every scenario records the host's load
+("host_load": 1-minute load average before/after, CPU busy fraction) from
+/proc, which inside the CI container is the whole host's; None where there is no /proc.
 
 Usage (CI — nightly-load-test job in .gitlab-ci.yml):
     python scripts/nightly_load_test.py \\
@@ -243,6 +251,244 @@ def _pending_memory_budget(name, budgets):
     return ref if isinstance(ref, str) and _PENDING_REF.match(ref) else None
 
 
+# --- Host load (#2726) ---------------------------------------------------------------
+# The job's NUC runner runs other jobs at the same time (all three NUC runners carry
+# `nuc`, accept untagged jobs and run jobs concurrently), so a p95 can breach because
+# the host was busy, not because the code got slower. Each scenario therefore records
+# the host's load over its measurement window. /proc/loadavg and /proc/stat are not
+# namespaced: inside the CI docker executor they read the WHOLE HOST, every
+# concurrent job included, which is the point. Where there is no /proc (macOS dev
+# runs) every figure is None and nothing fails.
+
+def _parse_loadavg_1m(text):
+    """The 1-minute load average from the text of /proc/loadavg, or None if unreadable."""
+    try:
+        return float(text.split()[0])
+    except (IndexError, ValueError, AttributeError):
+        return None
+
+
+def _parse_host_cpu_ticks(text):
+    """(busy, total) jiffies from the aggregate ``cpu`` line of /proc/stat, or None.
+
+    The first eight fields (user nice system idle iowait irq softirq steal) are the
+    total; guest and guest_nice are already counted inside user and nice. Busy is
+    total - idle - iowait: a CPU waiting on disk is not doing anyone's work.
+    """
+    try:
+        for line in text.splitlines():
+            fields = line.split()
+            if fields and fields[0] == "cpu":
+                ticks = [int(f) for f in fields[1:9]]
+                if len(ticks) < 5:
+                    return None
+                total = sum(ticks)
+                return total - ticks[3] - ticks[4], total
+    except (ValueError, AttributeError):
+        return None
+    return None
+
+
+def _read_proc_file(proc_root, name):
+    try:
+        with open(os.path.join(proc_root, name), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _host_load_snapshot(proc_root="/proc"):
+    """One reading of the host's 1-minute load average and CPU tick counters (None-safe)."""
+    loadavg = _read_proc_file(proc_root, "loadavg")
+    stat = _read_proc_file(proc_root, "stat")
+    return {
+        "loadavg_1m": _parse_loadavg_1m(loadavg) if loadavg is not None else None,
+        "cpu_ticks": _parse_host_cpu_ticks(stat) if stat is not None else None,
+    }
+
+
+def _host_load_between(before, after):
+    """The ``host_load`` record for one measurement window, from two snapshots.
+
+    cpu_busy_fraction is the host-wide busy share of all CPUs over the window, 0..1;
+    None when either reading is missing or no ticks elapsed.
+    """
+    busy_fraction = None
+    if before.get("cpu_ticks") and after.get("cpu_ticks"):
+        busy = after["cpu_ticks"][0] - before["cpu_ticks"][0]
+        total = after["cpu_ticks"][1] - before["cpu_ticks"][1]
+        if total > 0:
+            busy_fraction = round(min(1.0, max(0.0, busy / total)), 3)
+    return {
+        "loadavg_1m_before": before.get("loadavg_1m"),
+        "loadavg_1m_after": after.get("loadavg_1m"),
+        "cpu_busy_fraction": busy_fraction,
+    }
+
+
+def _format_host_load(host_load):
+    """A short human form of a ``host_load`` record for the job log."""
+    def _num(v):
+        return "n/a" if v is None else f"{v:.2f}"
+    cpu = host_load.get("cpu_busy_fraction")
+    return (f"host load1 {_num(host_load.get('loadavg_1m_before'))}->{_num(host_load.get('loadavg_1m_after'))}"
+            f" cpu {'n/a' if cpu is None else f'{cpu:.0%}'}")
+
+
+def _decide_breaches(p95_first, memory_violations, remeasure):
+    """Final violations after one re-measure of each p95 breach (#2726).
+
+    *p95_first* maps scenario name -> its first-pass p95 violation message, in
+    measurement order. *memory_violations* are the first-pass peak-RSS violations.
+    *remeasure(name)* measures that scenario again and returns its p95 violation
+    message, or None when it is within budget.
+
+    A p95 breach fails the job only if it breaches on BOTH passes: a busy host
+    (another job on the same NUC) inflates a whole stretch of the run, and a second
+    measurement minutes later is usually on a quieter host. Peak RSS is not
+    re-measured and always fails: memory is what the code allocates, not how fast a
+    contended CPU runs it, so a second pass could only hide a real regression.
+
+    Returns (violations, recovered) — recovered names breached once and then passed.
+    """
+    violations = list(memory_violations)
+    recovered = []
+    for name, first in p95_first.items():
+        second = remeasure(name)
+        if second:
+            violations.append(f"{first} (first pass); re-measure: {second}")
+        else:
+            recovered.append(name)
+    return violations, recovered
+
+
+def _timed(sample):
+    """Run ``sample()`` (a list of ms) and return (stats entry with its host_load, raw p95)."""
+    host_before = _host_load_snapshot()
+    samples_ms = sample()
+    host_load = _host_load_between(host_before, _host_load_snapshot())
+    p95 = _percentile(samples_ms, 95)
+    return {
+        "n": len(samples_ms),
+        "p50_ms": round(_percentile(samples_ms, 50), 1),
+        "p95_ms": round(p95, 1),
+        "p99_ms": round(_percentile(samples_ms, 99), 1),
+        "mean_ms": round(statistics.mean(samples_ms), 1),
+        "max_ms": round(max(samples_ms), 1),
+        "host_load": host_load,
+    }, p95
+
+
+def _gate_scenario(name, sampler, entry, p95, budgets, p95_violations, memory_violations, samplers, pending):
+    """Gate one first-pass measurement and record what the second pass needs (#2726).
+
+    Records *sampler* (``(sample, iterations, warmup)``) for the re-measure, adds the
+    budget fields to *entry* and appends to *p95_violations*, *memory_violations* and
+    *pending*. Peak RSS is gated only when *entry* carries ``peak_rss_mb``. Module-level,
+    not inside ``run()``, so the self-test can drive it without a server.
+    Returns (budget_ms, pending_ref) for the job log.
+    """
+    samplers[name] = sampler
+    budget_ms, within_budget, violation = _evaluate_budget(name, p95, budgets)
+    pending_ref = _pending_budget(name, budgets)
+    if pending_ref:
+        entry["budget_pending"] = pending_ref
+        pending.append((name, pending_ref, entry["p95_ms"]))
+    if budget_ms is not None:
+        entry["budget_p95_ms"] = budget_ms
+        entry["within_budget"] = within_budget
+        if violation:
+            p95_violations[name] = violation
+    if "peak_rss_mb" in entry:
+        mem_budget, mem_within, mem_violation = _evaluate_memory_budget(name, entry["peak_rss_mb"], budgets)
+        mem_pending = _pending_memory_budget(name, budgets)
+        if mem_budget is not None:
+            entry["budget_peak_rss_mb"] = mem_budget
+            entry["within_memory_budget"] = mem_within
+            if mem_violation:
+                memory_violations.append(mem_violation)
+        if mem_pending:
+            entry["memory_budget_pending"] = mem_pending
+            pending.append((f"{name} (peak RSS)", mem_pending, entry["peak_rss_mb"]))
+    return budget_ms, pending_ref
+
+
+def _remeasure_one(name, samplers, results, budgets, timed):
+    """Measure a first-pass p95 breach once more, with the same sample(); p95 only (#2726).
+
+    The scenario's top-level figures stay the first pass; the second goes under
+    ``remeasure`` so a recovered breach is never silently overwritten. Returns the
+    violation message, or None when the second pass is within budget.
+    """
+    sample, iterations, warmup = samplers[name]
+    print(f"Re-measuring {name} ({iterations} timed, {warmup} warmup) — p95 breached on the first pass...")
+    try:
+        second, p95 = timed(sample)
+    except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
+        # Fail closed, per scenario: a re-measure that cannot finish (a timeout on the
+        # overloaded host this exists for, a refusal, a dead server) counts as a second
+        # breach, and the remaining re-measures, the artifact and the summary still run.
+        results[name]["remeasured"] = True
+        results[name]["remeasure"] = {"error": str(exc)}
+        results[name]["remeasure_outcome"] = "error"
+        print(f"  re-measure failed: {exc}")
+        return f"{name}: re-measure failed: {exc}"
+    _budget, within, violation = _evaluate_budget(name, p95, budgets)
+    second["within_budget"] = within
+    results[name]["remeasured"] = True
+    results[name]["remeasure"] = second
+    results[name]["remeasure_outcome"] = "breached" if violation else "recovered"
+    print(f"  p50={second['p50_ms']}ms p95={second['p95_ms']}ms p99={second['p99_ms']}ms "
+          f"(budget {_budget}ms) [{_format_host_load(second['host_load'])}]")
+    return violation
+
+
+def _second_pass(p95_first, memory_violations, samplers, results, budgets, write_output):
+    """Re-measure the p95 breaches, apply _decide_breaches and write the artifact (#2726).
+
+    The first-pass artifact is written before the second pass ("complete": false), so a
+    second pass that dies some other way still leaves every first-pass figure behind.
+    Returns (violations, recovered).
+    """
+    if p95_first:
+        write_output({**_remeasure_summary(p95_first, []), "breached_both": [], "complete": False})
+    violations, recovered = _decide_breaches(
+        p95_first, memory_violations,
+        lambda name: _remeasure_one(name, samplers, results, budgets, _timed),
+    )
+    write_output({**_remeasure_summary(p95_first, recovered), "complete": True})
+    return violations, recovered
+
+
+def _remeasure_summary(p95_first, recovered):
+    """The artifact's top-level ``remeasure`` record: what was re-measured and how it ended."""
+    return {
+        "remeasured": list(p95_first),
+        "recovered": list(recovered),
+        "breached_both": [n for n in p95_first if n not in recovered],
+    }
+
+
+def _recovered_warning_lines(results, recovered):
+    """The loud WARNING block for breaches that passed on re-measure; [] when there are none.
+
+    A recovered breach does not fail the job, but it is never silent: both p95s and
+    both host-load readings are printed so contention can be told from a regression.
+    """
+    if not recovered:
+        return []
+    lines = ["\nWARNING — breached on first pass, within budget on re-measure (host contention suspected):"]
+    for name in recovered:
+        first = results[name]
+        second = first.get("remeasure", {})
+        lines.append(
+            f"  - {name}: budget {first.get('budget_p95_ms')}ms; "
+            f"first p95={first.get('p95_ms')}ms [{_format_host_load(first.get('host_load', {}))}]; "
+            f"re-measure p95={second.get('p95_ms')}ms [{_format_host_load(second.get('host_load', {}))}]"
+        )
+    return lines
+
+
 # Scenarios whose peak memory is gated (or pending): every scenario that replays
 # movement history, on the active-only board and on the aged one.
 _FLOW_SCENARIOS = (
@@ -263,11 +509,12 @@ _MEMORY_GATED = (
     + _CHILDREN_VIEW_SCENARIOS
 )
 
-# The overview's two reads, which this script fires together into one server process (the web
-# app itself sends them one after the other since #2428, so this is a stricter shape): since #2426 the
-# seven flow charts come from one metrics/overview request (getFlowOverview in
-# frontend/src/api/flowMetrics.ts:101) and the heatmap from analytics/ (getBoardAnalytics in
-# frontend/src/api/boards.ts:188), both fired by useAnalyticsOverviewData.ts.
+# The overview's two reads, which this script fires together into one server process. This is a
+# stricter shape than the web app's: since #2426 the seven flow charts come from one
+# metrics/overview request (getFlowOverview in frontend/src/api/flowMetrics.ts), which is all that
+# opening the Overview sends (useAnalyticsOverviewData.ts). The heatmap comes from analytics/
+# (getBoardAnalytics in frontend/src/api/boards.ts), sent only when the Table view opens
+# (useAnalyticsHeatmapData.ts) or Export is clicked (#2778).
 _OVERVIEW_PATHS = ("metrics/overview/", "analytics/")
 
 
@@ -399,6 +646,9 @@ def _overview_urls(base_url, board_id):
 
 # The documented busy refusal of the analytics concurrency limit: 503 with this code.
 ANALYTICS_BUSY_CODE = "analytics_busy"
+# The documented refusal of the analytics request bound (#2644): 503 with this code, no Retry-After.
+# An admitted request ran past ANALYTICS_MAX_SECONDS and the server stopped it and freed its slot.
+ANALYTICS_TIMEOUT_CODE = "analytics_timeout"
 
 
 class AnalyticsBusyRefusal(RuntimeError):
@@ -639,7 +889,9 @@ def _self_test():
             failures.append("_ServerMemory misreads the status, or a None pid is not disabled")
     # from_pid_file (#2430): non-Linux and an unwritable clear_refs disable measurement with
     # a NOTE; a wrong PID on Linux still fails now, not after the seeding.
+    import ast
     import contextlib
+    import inspect
     import io
     with tempfile.TemporaryDirectory() as work:
         pid_file = os.path.join(work, "server.pid")
@@ -724,9 +976,9 @@ def _self_test():
         failures.append("_gated_sample_card must refuse a fixture with no gated card")
     if set(_linked_endpoints("http://x", 8)) != set(_LINKED_SCENARIOS):
         failures.append("_linked_endpoints and _LINKED_SCENARIOS disagree")
-    # Exactly what useAnalyticsOverviewData.ts fires since #2426 (two requests; it never calls
-    # summary/ or the single-chart endpoints); drift here means the fan-out stops measuring what
-    # the overview does. Query strings included: days=90&limit=300 on both (no swimlane or label
+    # Exactly the two reads the web app can ask for: metrics/overview/ on open, and analytics/ when
+    # the Table view opens or Export is clicked (#2778); never summary/ or the single-chart
+    # endpoints. Drift here means the fan-out stops measuring what the page asks for. Query strings included: days=90&limit=300 on both (no swimlane or label
     # filter, no grouping, no period, by default).
     _want_overview = {
         "http://x/api/v1/boards/1/metrics/overview/?days=90&limit=300",
@@ -734,7 +986,7 @@ def _self_test():
     }
     _got_overview = _overview_urls("http://x", 1)
     if len(_got_overview) != 2 or set(_got_overview) != _want_overview:
-        failures.append("the overview fan-out must be exactly the two reads useAnalyticsOverviewData fires")
+        failures.append("the overview fan-out must be exactly metrics/overview/ and analytics/ as the web app requests them")
     if _aged_endpoints("http://x", 7)["aged_flow_overview"] != "http://x/api/v1/boards/7/metrics/overview/?days=90&limit=300":
         failures.append("aged_flow_overview must send exactly the overview's ?days=90&limit=300")
     # The cap must be the frontend's (#2429): a drift would time a response the page never asks for.
@@ -855,6 +1107,8 @@ def _self_test():
     for args_, want in (((200, None, None), "ok"), ((503, ANALYTICS_BUSY_CODE, "10"), "busy"),
                         ((503, ANALYTICS_BUSY_CODE, None), "unexpected"), ((503, None, "10"), "unexpected"),
                         ((422, TOO_LARGE_CODE, None), "too_large"), ((422, "other", None), "unexpected"),
+                        ((503, ANALYTICS_TIMEOUT_CODE, None), "timeout"), ((503, "other_503", "10"), "unexpected"),
+                        ((422, ANALYTICS_TIMEOUT_CODE, None), "unexpected"),
                         ((500, None, None), "unexpected")):
         if _classify_analytics_response(*args_) != want:
             failures.append(f"exit run: _classify_analytics_response{args_} != {want}")
@@ -882,6 +1136,11 @@ def _self_test():
          True),
         # too_large is not a refusal: with no busy at all, nothing was refused by the cap (a round within
         # the bound, so only the refusal rule can fail it).
+        # #2644: a request the server's bound stopped (503 analytics_timeout) took the slot, so it is admitted.
+        ("bound-stopped opens admitted, the rest busy",
+         _evaluate_over_cap(mixed(*["timeout"] * room, *["busy"] * (n_opens - room)), n_opens, cap1, True, n_opens)[0], True),
+        ("timeout is not a refusal", _evaluate_over_cap(mixed("ok", "timeout", "timeout"), n_opens, cap1, True, n_opens)[0], False),
+        ("an unrelated 503 stays unexpected", _evaluate_over_cap(burst() + [(_classify_analytics_response(503, "other_503", "10"), 0.1, 0)], n_opens, cap1, True, n_opens)[0], False),
         ("too_large is not a refusal", _evaluate_over_cap(mixed("ok", "too_large", "too_large"), n_opens, cap1, True, n_opens)[0],
          False),
         ("too_large is not a refusal (wide round)",
@@ -1103,6 +1362,10 @@ def _self_test():
     for label, exc, want in (
         ("422 analytics_too_large", _http_exc(422, TOO_LARGE_CODE), STATUS_REFUSED),
         ("503 analytics_busy on a single request", _http_exc(503, ANALYTICS_BUSY_CODE), STATUS_ERROR),
+        ("503 analytics_timeout (the request bound, #2644)", _http_exc(503, ANALYTICS_TIMEOUT_CODE), STATUS_REFUSED),
+        ("503 with no code", _http_exc(503, None), STATUS_ERROR),
+        ("503 with another code", _http_exc(503, "other"), STATUS_ERROR),
+        ("422 analytics_timeout (wrong status)", _http_exc(422, ANALYTICS_TIMEOUT_CODE), STATUS_ERROR),
         ("422 with another code", _http_exc(422, "other"), STATUS_ERROR),
         ("500", _http_exc(500, None), STATUS_ERROR),
         ("ReadTimeout", requests.exceptions.ReadTimeout("x"), STATUS_TIMEOUT),
@@ -1114,6 +1377,8 @@ def _self_test():
             failures.append(f"exit run: _failure({label}) is {_failure(exc)[0]!r}, expected {want!r}")
     if "movement cap" not in _failure(_http_exc(422, TOO_LARGE_CODE))[1]:
         failures.append("exit run: a 422 analytics_too_large does not say it is the movement cap")
+    if "ANALYTICS_MAX_SECONDS" not in _failure(_http_exc(503, ANALYTICS_TIMEOUT_CODE))[1]:
+        failures.append("exit run: a 503 analytics_timeout does not say it is the request bound")
     # The timeout detail names the limit that applied (#2595): read vs connect, and a per-call value.
     _rt = _failure(requests.exceptions.ReadTimeout("x"))[1]
     _ct = _failure(requests.exceptions.ConnectTimeout("x"))[1]
@@ -1369,6 +1634,167 @@ def _self_test():
     if _exit_output(_small_m, _evaluate_exit_run(_small_m), n_opens, 2, cap1, n_opens)["probes"][0]["status"] \
             != STATUS_NOT_APPLICABLE:
         failures.append("summary probe: the artifact does not say not-applicable on a small fixture")
+
+    # --- Re-measure on breach (#2726): a p95 breach fails only if it breaches twice;
+    # peak RSS is never re-measured. Checked against the real rule AND two plausible
+    # mutants, which must each turn these checks red.
+    def _decider_failures(decide):
+        out = []
+        first = "flow_dwell: p95=900.0ms exceeds budget 600ms"
+        second = "flow_dwell: p95=800.0ms exceeds budget 600ms"
+        mem = "flow_dwell: peak RSS 600MB exceeds budget 500MB"
+
+        def _stub(answers):
+            calls = []
+
+            def _rm(name):
+                calls.append(name)
+                return answers.get(name)
+            return _rm, calls
+
+        _rm, _calls = _stub({})  # (a) breach, then within budget on re-measure
+        _v, _rec = decide({"flow_dwell": first}, [], _rm)
+        if _v or _rec != ["flow_dwell"] or _calls != ["flow_dwell"]:
+            out.append(f"breach then pass must re-measure once, not fail, and be recovered: {_v}, {_rec}, {_calls}")
+        _rm, _calls = _stub({"flow_dwell": second})  # (b) breach on both passes
+        _v, _rec = decide({"flow_dwell": first}, [], _rm)
+        if len(_v) != 1 or "900.0" not in _v[0] or "800.0" not in _v[0] or _rec:
+            out.append(f"breach on both passes must fail, naming both p95s: {_v}, {_rec}")
+        _rm, _calls = _stub({})  # (c) nothing breached
+        if decide({}, [], _rm) != ([], []) or _calls:
+            out.append(f"nothing breached must re-measure nothing: calls={_calls}")
+        _rm, _calls = _stub({})  # (d) a memory violation alone
+        _v, _rec = decide({}, [mem], _rm)
+        if _v != [mem] or _calls or _rec:
+            out.append(f"a memory violation must never be re-measured and must still fail: {_v}, {_calls}")
+        _rm, _calls = _stub({"b": "b: p95=9ms exceeds budget 5ms"})  # mixed: order and counts
+        _v, _rec = decide({"a": "a: p95=9ms exceeds budget 5ms", "b": "b: p95=8ms exceeds budget 5ms"}, [mem], _rm)
+        if _calls != ["a", "b"] or _rec != ["a"] or len(_v) != 2 or _v[0] != mem:
+            out.append(f"mixed breaches: re-measure each p95 breach once, keep memory: {_v}, {_rec}, {_calls}")
+        return out
+
+    for _f in _decider_failures(_decide_breaches):
+        failures.append(f"_decide_breaches: {_f}")
+
+    def _mut_first_pass_fails(p95_first, memory_violations, remeasure):
+        return list(memory_violations) + list(p95_first.values()), []
+
+    def _mut_remeasures_memory(p95_first, memory_violations, remeasure):
+        v, rec = _decide_breaches(p95_first, [], remeasure)
+        return [m for m in memory_violations if remeasure(m.split(":")[0])] + v, rec
+
+    for _label, _mut in (("failing on a first-pass breach alone", _mut_first_pass_fails),
+                         ("re-measuring peak RSS", _mut_remeasures_memory)):
+        if not _decider_failures(_mut):
+            failures.append(f"re-measure self-test is blind to the mutant {_label!r} (#2726)")
+
+    # The real second pass with stub samplers: recovered, breached and error (#2726).
+    _budgets = {n: {"budget_p95_ms": 600} for n in ("ok", "over", "err")}
+
+    def _raises():
+        raise requests.RequestException("read timed out")
+
+    _samplers = {n: (fn, 5, 1) for n, fn in
+                 (("ok", lambda: [500.0] * 5), ("over", lambda: [800.0] * 5), ("err", _raises))}
+    _results = {n: {"p95_ms": 900.0, "within_budget": False} for n in _budgets}
+    _writes = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        _v, _rec = _second_pass({n: f"{n}: p95=900.0ms exceeds budget 600ms" for n in _budgets},
+                                [], _samplers, _results, _budgets, _writes.append)
+    for _n, _outcome in (("ok", "recovered"), ("over", "breached"), ("err", "error")):
+        _r = _results[_n]
+        if (_r.get("p95_ms"), _r.get("within_budget")) != (900.0, False):
+            failures.append(f"re-measure overwrote the first-pass figures of {_n!r}: {_r}")
+        if _r.get("remeasure_outcome") != _outcome or _r.get("remeasured") is not True:
+            failures.append(f"re-measure of {_n!r} must be {_outcome!r}: {_r}")
+    if _rec != ["ok"] or len(_v) != 2 or not any("re-measure failed: read timed out" in x for x in _v):
+        failures.append(f"a breached and a failed re-measure must both fail the job: {_v}, {_rec}")
+    if [w.get("complete") for w in _writes] != [False, True] or _writes[-1].get("breached_both") != ["over", "err"]:
+        failures.append(f"second pass must write a partial then a complete artifact: {_writes}")
+    # The first-pass gate feeding the real second pass: a stub that breaches both
+    # budgets every time must still fail the run, on latency and on memory.
+    _gb = {"slow": {"budget_p95_ms": 600, "budget_peak_rss_mb": 500}}
+    _p95v, _memv, _smp, _pend = {}, [], {}, []
+    _sampler = (lambda: [900.0] * 5, 5, 1)
+    _entry, _p95 = _timed(_sampler[0])
+    _entry["peak_rss_mb"] = 600.0
+    _gate_scenario("slow", _sampler, _entry, _p95, _gb, _p95v, _memv, _smp, _pend)
+    if _smp != {"slow": _sampler} or list(_p95v) != ["slow"] or len(_memv) != 1 or _pend:
+        failures.append(f"_gate_scenario must record sampler and both breaches: {_smp}, {_p95v}, {_memv}, {_pend}")
+    else:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _v, _rec = _second_pass(_p95v, _memv, _smp, {"slow": _entry}, _gb, lambda record: None)
+        if len(_v) != 2 or "peak RSS" not in _v[0] or "re-measure" not in _v[1] or _rec:
+            failures.append(f"a breach on both passes plus a memory breach must fail the run: {_v}, {_rec}")
+
+    # run() itself needs a live server, so its wiring is checked on its syntax tree.
+    _nodes = list(ast.walk(ast.parse(inspect.getsource(run))))
+    _state = ["p95_violations", "memory_violations", "samplers"]
+
+    def _args_of(call):
+        return [a.id for a in call.args if isinstance(a, ast.Name)]
+
+    def _calls_to(func):
+        return [n for n in _nodes if isinstance(n, ast.Call) and getattr(n.func, "id", None) == func]
+
+    if not any(set(_state) <= set(_args_of(c)) for c in _calls_to("_gate_scenario")):
+        failures.append(f"run() must gate each scenario into {_state} via _gate_scenario")
+    _decisions = [n for n in _nodes if isinstance(n, ast.Assign) and n.value in _calls_to("_second_pass")]
+    if (len(_decisions) != 1 or _args_of(_decisions[0].value)[:3] != _state
+            or ast.unparse(_decisions[0].targets[0]).strip("()") != "violations, recovered"):
+        failures.append(f"run() must assign violations, recovered = _second_pass({', '.join(_state)}, ...)")
+    _stores = [n.id for n in _nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    if any(_stores.count(name) != 1 for name in _state + ["violations"]):
+        failures.append(f"run() must bind each of {_state} and violations exactly once")
+    if not any(isinstance(n, ast.If) and ast.unparse(n.test) == "violations"
+               and any(ast.unparse(b) == "return 1" for b in n.body) for n in _nodes):
+        failures.append("run() must return 1 when the second pass leaves violations")
+
+    _summary = _remeasure_summary({"a": "x", "b": "y"}, ["a"])
+    if _summary != {"remeasured": ["a", "b"], "recovered": ["a"], "breached_both": ["b"]}:
+        failures.append(f"_remeasure_summary gave {_summary}")
+    if _remeasure_summary({}, []) != {"remeasured": [], "recovered": [], "breached_both": []}:
+        failures.append("_remeasure_summary must be empty, not absent, when nothing breached")
+    _hl1 = {"loadavg_1m_before": 6.5, "loadavg_1m_after": 7.25, "cpu_busy_fraction": 0.93}
+    _hl2 = {"loadavg_1m_before": 1.0, "loadavg_1m_after": 1.5, "cpu_busy_fraction": 0.2}
+    _warn = _recovered_warning_lines(
+        {"flow_dwell": {"budget_p95_ms": 600, "p95_ms": 900.0, "host_load": _hl1,
+                        "remeasure": {"p95_ms": 500.0, "host_load": _hl2}}}, ["flow_dwell"])
+    _warn_text = "\n".join(_warn)
+    if (len(_warn) != 2 or "WARNING" not in _warn[0] or "host contention suspected" not in _warn[0]
+            or not all(s in _warn_text for s in ("900.0", "500.0", "6.50->7.25", "93%", "1.00->1.50", "20%"))):
+        failures.append(f"recovered WARNING must show both p95s and both host loads: {_warn}")
+    if _recovered_warning_lines({}, []):
+        failures.append("no recovered scenario must print no WARNING block")
+
+    # (e) host load: None-safe without /proc, exact against a fake one, iowait not busy.
+    with tempfile.TemporaryDirectory() as _hp:
+        _absent = _host_load_snapshot(os.path.join(_hp, "no-proc"))
+        _none = _host_load_between(_absent, _absent)
+        if _absent != {"loadavg_1m": None, "cpu_ticks": None} or set(_none.values()) != {None} \
+                or "n/a" not in _format_host_load(_none):
+            failures.append(f"host load with no /proc must be all None and print n/a: {_absent}, {_none}")
+
+        def _write_proc(loadavg, cpu_line):
+            for _n, _t in (("loadavg", loadavg), ("stat", f"{cpu_line}\ncpu0 1 2 3 4 5 6 7 8 0 0\nintr 1\n")):
+                with open(os.path.join(_hp, _n), "w", encoding="utf-8") as fh:
+                    fh.write(_t)
+            return _host_load_snapshot(_hp)
+        # before: busy 150 of 1000; after: busy 950 of 2000, with iowait 50 -> 150.
+        _b = _write_proc("1.50 1.20 1.00 2/300 1234\n", "cpu  100 0 50 800 50 0 0 0 0 0")
+        _a = _write_proc("3.25 1.60 1.10 9/310 1240\n", "cpu  700 0 250 900 150 0 0 0 0 0")
+        _hl = _host_load_between(_b, _a)
+        if _hl != {"loadavg_1m_before": 1.5, "loadavg_1m_after": 3.25, "cpu_busy_fraction": 0.8}:
+            failures.append(f"host load from a fake /proc: {_hl}, expected load 1.5->3.25 and cpu 0.8 "
+                            "(iowait is not busy)")
+        if _host_load_between(_b, _b)["cpu_busy_fraction"] is not None:
+            failures.append("host load with no elapsed CPU ticks must be None, not a division by zero")
+    for _bad in ("", "x y z", None):
+        if _parse_loadavg_1m(_bad) is not None:
+            failures.append(f"_parse_loadavg_1m({_bad!r}) must be None")
+    for _bad in ("", "intr 1 2 3", "cpu a b c d e", "cpu 1 2 3", None):
+        if _parse_host_cpu_ticks(_bad) is not None:
+            failures.append(f"_parse_host_cpu_ticks({_bad!r}) must be None")
 
     if failures:
         print("SELF-TEST FAILED:", file=sys.stderr)
@@ -1650,14 +2076,15 @@ _EXIT_IDLE_PROBE_PATH = "metrics/wip-age/"
 # What each exit-run record's ``status`` says (#2595), so a refusal is never read as an error or a
 # timeout, nor any of them as a measurement. Only ``measured`` can pass a bar.
 #   measured: the figure was measured (it may still be over its bar).
-#   refused:  a documented refusal, 422 analytics_too_large: the board is over the movement cap
-#             (ANALYTICS_MAX_MOVEMENTS). Recorded with value null and still FAILS the bar: the bar is
+#   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap,
+#             ANALYTICS_MAX_MOVEMENTS), or 503 analytics_timeout (the request ran past the server's
+#             ANALYTICS_MAX_SECONDS bound, #2644). Recorded with value null and still FAILS the bar: the bar is
 #             about this board, and the server did not answer for it.
 #   timeout:  no response within EXIT_READ_TIMEOUT_SECONDS.
 #   error:    anything else, including a 503 analytics_busy on a single-request check (it runs alone,
 #             after the idle wait, so a busy there is a defect, not the cap working), a measurement
 #             not run because the server never went idle, and too few samples.
-# In the over-cap burst, 503 analytics_busy and 422 analytics_too_large are the MEASUREMENT (see
+# In the over-cap burst, 503 analytics_busy, 422 analytics_too_large and 503 analytics_timeout are the MEASUREMENT (see
 # _evaluate_over_cap), not failures.
 STATUS_MEASURED, STATUS_REFUSED, STATUS_TIMEOUT, STATUS_ERROR = "measured", "refused", "timeout", "error"
 # The scale-100 summary probe (#2430, deferred from #2432) adds one more status, used by that probe
@@ -1680,10 +2107,12 @@ def _bar(name, value, limit, unit, lower_is_better=True):
 
 
 def _classify_analytics_response(status, code, retry_after):
-    """Name an analytics response: ok, busy, too_large or unexpected.
+    """Name an analytics response: ok, busy, too_large, timeout or unexpected.
 
     ``busy`` is the documented 503 ``analytics_busy`` with its ``Retry-After`` (#2428);
-    ``too_large`` is the documented 422 ``analytics_too_large``. A 503 without the code or the
+    ``too_large`` is the documented 422 ``analytics_too_large``; ``timeout`` is the documented 503
+    ``analytics_timeout`` (the server's request bound stopped an admitted open, #2644), which took a slot
+    like ``too_large`` and counts as ADMITTED. A 503 without the code or the
     header, or any other status, is ``unexpected``.
     """
     if status == 200:
@@ -1692,6 +2121,8 @@ def _classify_analytics_response(status, code, retry_after):
         return "busy"
     if status == 422 and code == TOO_LARGE_CODE:
         return "too_large"
+    if status == 503 and code == ANALYTICS_TIMEOUT_CODE:
+        return "timeout"
     return "unexpected"
 
 
@@ -1712,7 +2143,7 @@ def _evaluate_over_cap(outcomes, concurrency, cap, server_alive, users):
     refusal by admission. On a board over the movement cap every admitted open is a 422, and that
     still tests the cap.
 
-    It then passes only when every request was ok, busy or too_large (no stall, no unexpected
+    It then passes only when every request was ok, busy, too_large or timeout (no stall, no unexpected
     status), AT LEAST ONE open was admitted AND at least one was refused (an all-refused burst
     proves nothing: the first exit run's 24 busy, 0 admitted came from a slot still held by an
     earlier timed-out request, and no open ever reached the cap), no round admitted more opens
@@ -1732,9 +2163,10 @@ def _evaluate_over_cap(outcomes, concurrency, cap, server_alive, users):
         return False, "a request stalled"
     if "unexpected" in kinds:
         return False, f"{kinds.count('unexpected')} request(s) had an unexpected status"
-    admitted_total = kinds.count("ok") + kinds.count("too_large")
+    admitted_total = kinds.count("ok") + kinds.count("too_large") + kinds.count("timeout")
     refused_total = kinds.count("busy")
     counts = (f"{kinds.count('ok')} ok, {kinds.count('too_large')} too_large (admitted), "
+              f"{kinds.count('timeout')} timeout (admitted), "
               f"{refused_total} busy (refused) over {users} distinct users")
     if not admitted_total:
         return False, (f"{counts}: no open was admitted, so nothing tested the cap (was the analytics slot "
@@ -1743,7 +2175,7 @@ def _evaluate_over_cap(outcomes, concurrency, cap, server_alive, users):
         return False, f"{counts}: no open was refused, so the cap was never exercised"
     admitted = {}
     for kind, _, rnd in outcomes:
-        admitted[rnd] = admitted.get(rnd, 0) + (kind in ("ok", "too_large"))
+        admitted[rnd] = admitted.get(rnd, 0) + (kind in ("ok", "too_large", "timeout"))
     most = max(admitted.values(), default=0)
     if most > room:
         return False, (f"{counts}; one round admitted {most} opens, more than ANALYTICS_MAX_CONCURRENT={cap} plus "
@@ -1810,6 +2242,10 @@ def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
             return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. The board is "
                                     "over the movement cap (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
                                     "fails because the server did not answer for this board")
+        if resp.status_code == 503 and code == ANALYTICS_TIMEOUT_CODE:
+            return STATUS_REFUSED, (f"503 {ANALYTICS_TIMEOUT_CODE} from {resp.url}: refused, not measured. The server "
+                                    "stopped the request at its bound (ANALYTICS_MAX_SECONDS), a documented limit "
+                                    "that frees the slot; the bar fails because the server did not answer for this board")
         if resp.status_code == 503 and code == ANALYTICS_BUSY_CODE:
             return STATUS_ERROR, (f"503 {ANALYTICS_BUSY_CODE} from {resp.url} although the analytics slot was "
                                   "free just before: the measurement did not run alone; not measured")
@@ -1919,7 +2355,7 @@ def _evaluate_exit_run(m):
         _bar("concurrent_peak_rss_mb", m.get("concurrent_peak_rss_mb"), CONTAINER_MEMORY_LIMIT_MB, "MB"),
     ]
     over = {"check": "over_cap_refused_cleanly", "value": None,
-            "bar": ("at least one open admitted (200, or 422 analytics_too_large after taking the slot) and at least "
+            "bar": ("at least one open admitted (200, 422 analytics_too_large, or 503 analytics_timeout, each after taking the slot) and at least "
                     "one refused 503 analytics_busy; no stall, no OOM"),
             "unit": "", "passed": bool(over_ok), "detail": over_detail}
     records.append(over)
@@ -2047,7 +2483,7 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
         elif unread:
             m["unread_count_p95_ms"] = _percentile(unread, 95)
         m["over_cap"] = _evaluate_over_cap(outcomes, concurrency, cap, ops.alive(), users)
-        m["responses"] = {k: [o[0] for o in outcomes].count(k) for k in ("ok", "busy", "too_large", "unexpected", "stall")}
+        m["responses"] = {k: [o[0] for o in outcomes].count(k) for k in ("ok", "busy", "too_large", "timeout", "unexpected", "stall")}
     saved()
     # Last (#2606): the slowest, least predictable request, with its own long timeout, so a slow or
     # stuck answer cannot make the burst, unread-count and over-cap checks "not run". Nothing follows
@@ -2498,7 +2934,9 @@ def run(args):
             budgets = json.load(fh).get("endpoints", {})
 
     results = {}
-    violations = []
+    p95_violations = {}     # name -> first-pass p95 violation; re-measured once (#2726)
+    memory_violations = []  # peak-RSS violations; never re-measured (see _decide_breaches)
+    samplers = {}           # name -> the exact sample() the first pass ran, for the re-measure
     pending = []
     server_mem = _ServerMemory.from_pid_file(args.server_pid_file)
     if not server_mem.enabled:
@@ -2513,50 +2951,21 @@ def run(args):
         if server_mem.enabled:
             server_mem.reset_peak()
             rss_before = server_mem.read()["rss_mb"]
-        samples_ms = sample()
-        p50 = _percentile(samples_ms, 50)
-        p95 = _percentile(samples_ms, 95)
-        p99 = _percentile(samples_ms, 99)
-        entry = {
-            "n": len(samples_ms),
-            "p50_ms": round(p50, 1),
-            "p95_ms": round(p95, 1),
-            "p99_ms": round(p99, 1),
-            "mean_ms": round(statistics.mean(samples_ms), 1),
-            "max_ms": round(max(samples_ms), 1),
-        }
+        entry, p95 = _timed(sample)
         entry.update(extra or {})
-        budget_ms, within_budget, violation = _evaluate_budget(name, p95, budgets)
-        pending_ref = _pending_budget(name, budgets)
-        if pending_ref:
-            entry["budget_pending"] = pending_ref
-            pending.append((name, pending_ref, entry["p95_ms"]))
-        if budget_ms is not None:
-            entry["budget_p95_ms"] = budget_ms
-            entry["within_budget"] = within_budget
-            if violation:
-                violations.append(violation)
         mem_line = ""
         if server_mem.enabled:
             after = server_mem.read()
             entry["peak_rss_mb"] = round(after["hwm_mb"], 1)
             entry["rss_growth_mb"] = round(after["hwm_mb"] - rss_before, 1)
-            mem_budget, mem_within, mem_violation = _evaluate_memory_budget(
-                name, entry["peak_rss_mb"], budgets
-            )
-            mem_pending = _pending_memory_budget(name, budgets)
-            if mem_budget is not None:
-                entry["budget_peak_rss_mb"] = mem_budget
-                entry["within_memory_budget"] = mem_within
-                if mem_violation:
-                    violations.append(mem_violation)
-            if mem_pending:
-                entry["memory_budget_pending"] = mem_pending
-                pending.append((f"{name} (peak RSS)", mem_pending, entry["peak_rss_mb"]))
             mem_line = f" peak_rss={entry['peak_rss_mb']}MB (+{entry['rss_growth_mb']}MB)"
+        budget_ms, pending_ref = _gate_scenario(
+            name, (sample, iterations, warmup), entry, p95, budgets,
+            p95_violations, memory_violations, samplers, pending)
         results[name] = entry
         print(f"  p50={entry['p50_ms']}ms p95={entry['p95_ms']}ms p99={entry['p99_ms']}ms{mem_line}"
-              + (f" (budget {budget_ms}ms)" if budget_ms is not None else " (no budget — measure-only)"))
+              + (f" (budget {budget_ms}ms)" if budget_ms is not None else " (no budget — measure-only)")
+              + f" [{_format_host_load(entry['host_load'])}]")
         if pending_ref:
             print(f"  PENDING BUDGET: {name} is measured but NOT gated until {pending_ref} "
                   "assigns its budget.")
@@ -2569,7 +2978,7 @@ def run(args):
         measure(name, lambda sess=sess, url=url: _time_requests(sess, url, args.iterations, args.warmup),
                 args.iterations, args.warmup)
 
-    # The overview, as a plain member: its two reads fired together on the active-only board (the web app sends them in sequence).
+    # The overview, as a plain member: its two reads fired together on the active-only board (opening the web Overview sends only the first).
     measure(
         "analytics_overview",
         lambda: _fan_out_samples(dict(session.headers), _overview_urls(base_url, board_id),
@@ -2642,18 +3051,25 @@ def run(args):
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
 
-    output = {
-        "measured_at": datetime.now(timezone.utc).isoformat(),
-        "fixture": fixture,
-        "iterations": args.iterations,
-        "warmup": args.warmup,
-        "results": results,
-    }
-    if args.output:
-        out_path = resolve_within(cli_roots(), args.output)
-        with open(out_path, "w", encoding="utf-8") as fh:
-            json.dump(output, fh, indent=2)
-        print(f"Wrote results to {out_path}")
+    def write_output(remeasure_record):
+        output = {
+            "measured_at": datetime.now(timezone.utc).isoformat(),
+            "fixture": fixture,
+            "iterations": args.iterations,
+            "warmup": args.warmup,
+            "results": results,
+            "remeasure": remeasure_record,
+        }
+        if args.output:
+            out_path = resolve_within(cli_roots(), args.output)
+            with open(out_path, "w", encoding="utf-8") as fh:
+                json.dump(output, fh, indent=2)
+            print(f"Wrote results to {out_path}")
+
+    # Second pass (#2726): only after the whole first pass, so the re-measure is minutes
+    # away from whatever contended the first; once per p95 breach, never for memory.
+    violations, recovered = _second_pass(
+        p95_violations, memory_violations, samplers, results, budgets, write_output)
 
     if args.measure_only:
         print("\n--measure-only: not evaluating budgets. Use these p95 numbers "
@@ -2664,6 +3080,9 @@ def run(args):
         what = f"{value}MB" if name.endswith("(peak RSS)") else f"p95={value}ms"
         print(f"\nWARNING: PENDING BUDGET — {name} {what} is not gated; "
               f"{ref} assigns the budget.", file=sys.stderr)
+
+    for line in _recovered_warning_lines(results, recovered):
+        print(line, file=sys.stderr)
 
     if violations:
         print("\nFAIL — budget exceeded:", file=sys.stderr)

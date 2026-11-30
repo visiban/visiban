@@ -48,8 +48,10 @@ interface ChartGetters {
  */
 export function withOverview<T extends ChartGetters>(mod: T) {
   const call = (getter: Getter, ...args: unknown[]) => (getter as (...a: unknown[]) => Promise<unknown>)(...args)
-  const getFlowOverview = vi.fn((boardId: number, filters: unknown, ...grouping: unknown[]) =>
-    Promise.all([
+  // The hook always passes grouping, limit and a signal (#2776); the charts get grouping only when set.
+  const getFlowOverview = vi.fn((boardId: number, filters: unknown, breakdown?: unknown) => {
+    const grouping = breakdown === undefined ? [] : [breakdown]
+    return Promise.all([
       call(mod.getFlowCycleTime, boardId, filters, ...grouping),
       call(mod.getFlowThroughput, boardId, filters, ...grouping),
       call(mod.getFlowCumulativeFlow, boardId, filters),
@@ -59,6 +61,9 @@ export function withOverview<T extends ChartGetters>(mod: T) {
       call(mod.getFlowAttention, boardId, filters),
     ]).then(([cycle_time, throughput, cumulative_flow, wip_age, dwell, blocked, attention]) => ({
       cycle_time, throughput, cumulative_flow, wip_age, dwell, blocked, attention,
-    })))
-  return { ...mod, getFlowOverview }
+    }))
+  })
+  // The Overview reads the parent list once (#2754); none by default, so Break down by has no Parent entry.
+  const getFlowParents = vi.fn(() => Promise.resolve({ term: null, term_plural: null, parents: [] }))
+  return { getFlowParents, ...mod, getFlowOverview }
 }

@@ -113,9 +113,9 @@ run_case() {
 # --- A marker citing a closed issue blocks, naming file/line/issue ---------
 run_case "4242" "$TMP/closed-hit"
 check "closed-issue marker blocks (exit 1)" "$([ "$CASE_RC" -eq 1 ] && echo 0 || echo 1)"
-check "failure names the file" "$(echo "$CASE_OUT" | grep -q "Component.tsx" && echo 0 || echo 1)"
-check "failure names the issue number" "$(echo "$CASE_OUT" | grep -q "#4242" && echo 0 || echo 1)"
-check "failure says CLOSED" "$(echo "$CASE_OUT" | grep -q "CLOSED" && echo 0 || echo 1)"
+check "failure names the file" "$(grep -q "Component.tsx" <<<"$CASE_OUT" && echo 0 || echo 1)"
+check "failure names the issue number" "$(grep -q "#4242" <<<"$CASE_OUT" && echo 0 || echo 1)"
+check "failure says CLOSED" "$(grep -q "CLOSED" <<<"$CASE_OUT" && echo 0 || echo 1)"
 
 # --- A marker citing an open issue passes -----------------------------------
 run_case "4242" "$TMP/open-hit"
@@ -129,7 +129,7 @@ check "plain-reason suppression (no marker) is never flagged, even with matching
 # --- Mixed tree: one closed hit among files blocks and reports both --------
 run_case "4242" "$TMP/mixed"
 check "mixed tree blocks when any marker cites a closed issue" "$([ "$CASE_RC" -eq 1 ] && echo 0 || echo 1)"
-check "mixed tree reports the closed citation (a.tsx)" "$(echo "$CASE_OUT" | grep -q "a.tsx" && echo 0 || echo 1)"
+check "mixed tree reports the closed citation (a.tsx)" "$(grep -q "a.tsx" <<<"$CASE_OUT" && echo 0 || echo 1)"
 
 # --- Backend pytest-style marker (not just eslint-disable) is also caught --
 run_case "4242" "$TMP/backend-style"
@@ -152,7 +152,7 @@ run_case "4242" "$TMP/this-path-does-not-exist"
 check "a missing scan path blocks (exit 1), not a false-green clean scan" \
   "$([ "$CASE_RC" -eq 1 ] && echo 0 || echo 1)"
 check "a missing scan path names itself in the failure" \
-  "$(echo "$CASE_OUT" | grep -q "does not exist" && echo 0 || echo 1)"
+  "$(grep -q "does not exist" <<<"$CASE_OUT" && echo 0 || echo 1)"
 
 # --- frontend/e2e is scanned: the axe BASELINE markers live there (#1423) ---
 check "SCAN_PATHS includes frontend/e2e (a11y.spec.ts BASELINE markers)" \
@@ -166,7 +166,7 @@ SELFTEST_OUT="$(bash "$GATE" --self-test 2>&1)"
 SELFTEST_RC=$?
 set -e
 check "the gate's own --self-test exits 0" "$([ "$SELFTEST_RC" -eq 0 ] && echo 0 || echo 1)"
-check "the gate's own --self-test reports OK" "$(echo "$SELFTEST_OUT" | grep -q "self-test: OK" && echo 0 || echo 1)"
+check "the gate's own --self-test reports OK" "$(grep -q "self-test: OK" <<<"$SELFTEST_OUT" && echo 0 || echo 1)"
 
 # === REAL FETCH PATH (#1694) ================================================
 #
@@ -224,11 +224,11 @@ set -e
 check "real fetch path: closed issue blocks through the real curl call (exit 1)" \
   "$([ "$REAL_RC" -eq 1 ] && echo 0 || echo 1)"
 check "real fetch path: failure names the closed file" \
-  "$(echo "$REAL_OUT" | grep -q "b.tsx" && echo 0 || echo 1)"
+  "$(grep -q "b.tsx" <<<"$REAL_OUT" && echo 0 || echo 1)"
 check "real fetch path: failure names the closed issue and says CLOSED" \
-  "$(echo "$REAL_OUT" | grep -q "#6161" && echo "$REAL_OUT" | grep -q "CLOSED" && echo 0 || echo 1)"
+  "$(grep -q "#6161" <<<"$REAL_OUT" && grep -q "CLOSED" <<<"$REAL_OUT" && echo 0 || echo 1)"
 check "real fetch path: the open issue's file is never reported as a finding" \
-  "$(echo "$REAL_OUT" | grep -q "a.tsx" && echo 1 || echo 0)"
+  "$(grep -q "a.tsx" <<<"$REAL_OUT" && echo 1 || echo 0)"
 check "real fetch path: both cited iids reached curl in one batched call" \
   "$(grep -q 'iids\[\]=6060' "$REAL_CALL_LOG" && grep -q 'iids\[\]=6161' "$REAL_CALL_LOG" && echo 0 || echo 1)"
 check "real fetch path: exactly one HTTP call made (batched, not per-marker)" \
@@ -259,10 +259,10 @@ run_pb() { # run_pb <mock-closed-csv> <fixture-name>
 
 run_pb "7001" pending
 check "pending_budget citing a closed issue blocks" "$([ "$CASE_RC" -eq 1 ] && echo 0 || echo 1)"
-check "pending_budget failure names the entry" "$(echo "$CASE_OUT" | grep -q "card_search_multi_board" && echo 0 || echo 1)"
+check "pending_budget failure names the entry" "$(grep -q "card_search_multi_board" <<<"$CASE_OUT" && echo 0 || echo 1)"
 check "pending_budget failure names the issue and says CLOSED" \
-  "$(echo "$CASE_OUT" | grep -q "#7001" && echo "$CASE_OUT" | grep -q "CLOSED" && echo 0 || echo 1)"
-check "pending_budget failure does not name the gated entry" "$(echo "$CASE_OUT" | grep -q "card_timeline" && echo 1 || echo 0)"
+  "$(grep -q "#7001" <<<"$CASE_OUT" && grep -q "CLOSED" <<<"$CASE_OUT" && echo 0 || echo 1)"
+check "pending_budget failure does not name the gated entry" "$(grep -q "card_timeline" <<<"$CASE_OUT" && echo 1 || echo 0)"
 
 run_pb "9" pending
 check "pending_budget citing an open issue passes" "$([ "$CASE_RC" -eq 0 ] && echo 0 || echo 1)"
@@ -271,8 +271,8 @@ check "pending_budget citing an open issue passes" "$([ "$CASE_RC" -eq 0 ] && ec
 run_pb "7002" memonly
 check "pending_memory_budget citing a closed issue blocks" "$([ "$CASE_RC" -eq 1 ] && echo 0 || echo 1)"
 check "pending_memory_budget failure names the entry and issue" \
-  "$(echo "$CASE_OUT" | grep -q "flow_dwell" && echo "$CASE_OUT" | grep -q "#7002" && echo 0 || echo 1)"
-check "pending_memory_budget failure does not name the unrelated entry" "$(echo "$CASE_OUT" | grep -q "card_timeline" && echo 1 || echo 0)"
+  "$(grep -q "flow_dwell" <<<"$CASE_OUT" && grep -q "#7002" <<<"$CASE_OUT" && echo 0 || echo 1)"
+check "pending_memory_budget failure does not name the unrelated entry" "$(grep -q "card_timeline" <<<"$CASE_OUT" && echo 1 || echo 0)"
 run_pb "9" memonly
 check "pending_memory_budget citing an open issue passes" "$([ "$CASE_RC" -eq 0 ] && echo 0 || echo 1)"
 run_pb "7002" memgated
@@ -326,7 +326,7 @@ check "real fetch: pending_budget issue the tracker did not return blocks" "$([ 
 pb_curl "$TMP/pb-curl-500" '' 500
 pb_real "$TMP/pb-curl-500"
 check "real fetch: inconclusive lookup fails open (exit 0)" "$([ "$CASE_RC" -eq 0 ] && echo 0 || echo 1)"
-check "real fetch: inconclusive lookup warns" "$(echo "$CASE_OUT" | grep -q "WARNING" && echo 0 || echo 1)"
+check "real fetch: inconclusive lookup warns" "$(grep -q "WARNING" <<<"$CASE_OUT" && echo 0 || echo 1)"
 
 # The real baseline in this repo parses. It carries no pending entry once every
 # budget is derived (#1808), so assert the scan runs clean rather than that a
@@ -346,7 +346,7 @@ E2E_RC=$?
 set -e
 check "end to end: a closed pending_budget issue makes the script exit 1" "$([ "$E2E_RC" -eq 1 ] && echo 0 || echo 1)"
 check "end to end: failure names card_search_multi_board and says CLOSED" \
-  "$(echo "$E2E_OUT" | grep -q "card_search_multi_board" && echo "$E2E_OUT" | grep -q "CLOSED" && echo 0 || echo 1)"
+  "$(grep -q "card_search_multi_board" <<<"$E2E_OUT" && grep -q "CLOSED" <<<"$E2E_OUT" && echo 0 || echo 1)"
 set +e
 E2E_OUT="$(CHECK_SUPPRESSION_BASELINE="$TMP/pb/pending.json" CHECK_SUPPRESSION_MOCK_CLOSED=1 bash "$GATE" 2>&1)"
 E2E_RC=$?

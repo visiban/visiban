@@ -208,3 +208,43 @@ describe('useBoardPan', () => {
     expect(el.style.cursor).toBe('grab')
   })
 })
+
+describe('useBoardPan inside dialogs and popovers (#2710)', () => {
+  it.each([
+    ['aria-modal', 'true'],
+    ['data-shortcut-scope', 'card-sheet'],
+    ['data-shortcut-scope', 'popover'],
+  ])('leaves Space on a button inside [%s="%s"] to the button', (attr, value) => {
+    const el = makeScrollEl()
+    renderPan(el)
+    const scope = document.createElement('div')
+    scope.setAttribute(attr, value)
+    const button = document.createElement('button')
+    scope.appendChild(button)
+    document.body.appendChild(scope)
+    button.focus()
+    let notCanceled = false
+    act(() => { notCanceled = fireEvent.keyDown(button, { code: 'Space' }) })
+    expect(notCanceled).toBe(true)
+    expect(el.style.cursor).toBe('')
+    scope.remove()
+  })
+
+  it('arms pan from the onboarding tour pan step, whose copy says to hold Space', () => {
+    const el = makeScrollEl()
+    renderPan(el)
+    const scope = document.createElement('div')
+    scope.setAttribute('aria-modal', 'true')
+    scope.setAttribute('data-tour-pan', '')
+    const button = document.createElement('button')
+    scope.appendChild(button)
+    document.body.appendChild(scope)
+    button.focus()
+    let notCanceled = true
+    act(() => { notCanceled = fireEvent.keyDown(button, { code: 'Space' }) })
+    expect(notCanceled).toBe(false)
+    expect(el.style.cursor).toBe('grab')
+    act(() => { fireEvent.keyUp(button, { code: 'Space' }) })
+    scope.remove()
+  })
+})

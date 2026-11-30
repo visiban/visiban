@@ -377,7 +377,7 @@ Every Personal Access Token created from 1.2 onward carries an explicit scope li
 | `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API |
 | `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
 | `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](mcp.md)) |
-| `mcp:write` | Required, **in addition to** `mcp:read`, to call an MCP write tool (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`) |
+| `mcp:write` | Required, **in addition to** `mcp:read`, to call an MCP write tool (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) |
 
 ### Non-hierarchical by design
 
@@ -999,7 +999,7 @@ Returns site-level configuration. This endpoint is public — no authentication 
 | `git_lens_enabled` | boolean | `true` / `false` | Whether the [Issue Board Lens](../features/issue-board-lens.md) is enabled (`GIT_LENS_ENABLED`). Same value as on `/auth/user/`. Added in 1.2 (#1872). |
 | `maintenance_mode` | boolean | `true` / `false` | Whether the instance is in read-only [maintenance mode](admin.md#maintenance-mode). Added in 1.2 (#1872). |
 | `maintenance_message` | string | text / `""` | The maintenance notice. Always non-empty while `maintenance_mode` is `true` (a blank operator message is replaced by the built-in default), and `""` otherwise. Plain text: render it as text, never as HTML. Added in 1.2 (#1872). |
-| `instance_timezone` | string | IANA zone, e.g. `"UTC"` | The [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone) setting: the zone whose date decides when a card turns overdue. The web app reads it so the card face applies the same overdue rule as the server. Added in 1.3 (#2313). *Proposed, pending owner confirmation:* serving it on this anonymous endpoint (a time zone name is not sensitive, but it is a new anonymous read). |
+| `instance_timezone` | string | IANA zone, e.g. `"UTC"` | The [`INSTANCE_TIMEZONE`](../administration/configuration.md#instance-time-zone) setting: the zone whose date decides when a card turns overdue. The web app reads it so the card face applies the same overdue rule as the server. Added in 1.3 (#2313). Served without authentication. |
 | `docs_base_url` | string or null | `http(s)` URL / `null` | Where the in-app help links point: the **Docs address** a site admin set in [Site admin → General → Help links](../administration/admin-panel.md#help-links), or `null` when unset (the web app then uses its build-time `VITE_DOCS_BASE_URL`, else `docs.visiban.com`). Always `http://` or `https://`, with no user name, password, query or fragment; a client should still check the scheme before using it in a link. Added in 1.3 (#2604). |
 
 Every field describes the instance, not the caller, so anonymous and signed-in requests get the same body. Read `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, and `demo_next_reset_at` here rather than from `/auth/user/` (see [Frozen instance flags](#frozen-instance-flags-on-authuser)).

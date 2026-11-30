@@ -31,6 +31,16 @@ paths = [
   # docs/api/admin.md, docs/api/boards.md, docs/api/cards.md,
   # docs/api/websockets.md). Documentation, not credentials.
   '''(^|/)docs/api/.*\.md$''',
+  # The same pages as ported into docs-site/ (#2019): the live tree under
+  # docs-site/src/content/docs/ (api/*.md|mdx, including the archived v1.1/v1.2
+  # snapshots). Same example curl headers and example token fields; the
+  # build-time docs-site/.stage/ copies are untracked and never scanned in CI.
+  '''(^|/)docs-site/src/content/docs/(v[0-9.]+/)?api/.*\.mdx?$''',
+  '''(^|/)docs-site/src/content/docs/(v[0-9.]+/)?features/personal-access-tokens\.md$''',
+  # docs-site link-check fixture (#2019): a captured list of published heading
+  # anchors; slug-shaped, high-entropy strings that match generic-api-key on
+  # shape alone. Anchors of public docs pages, never credentials.
+  '''(^|/)docs-site/scripts/fixtures/published-anchors-v[0-9.]+\.json$''',
   # Personal-access-token feature doc — walks through minting and using a
   # token, so it necessarily shows an example token value in curl headers.
   '''(^|/)docs/features/personal-access-tokens\.md$''',

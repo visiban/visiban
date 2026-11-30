@@ -92,7 +92,7 @@ Commands are invoked explicitly with `/command-name`. These are workflow orchest
 Reviews a feature or implementation for technical debt before any code is written. Audits for premature abstraction, model placement, migration risk, API surface changes, coupling, naming accuracy, test coverage gaps, and reversibility. Flags open questions as blocking / important / deferred and outputs a named debt register for any shortcuts taken.
 
 ### `api-docs`
-Ensures `docs/api/` is in sync with code changes. Checks that every new or modified endpoint has complete documentation — HTTP method, permissions, request fields, response example, and error cases. Flags missing enterprise callouts and `mkdocs.yml` nav entries.
+Ensures `docs/api/` is in sync with code changes. Checks that every new or modified endpoint has complete documentation — HTTP method, permissions, request fields, response example, and error cases. Flags missing enterprise callouts and `docs-site/sidebar.mjs` nav entries.
 
 ### `broadcast-check`
 Verifies that `broadcast_board_event()` is correctly wired for every write operation. Checks that broadcasts are deferred with `transaction.on_commit()` rather than firing inside a transaction, that payloads are complete, and that the frontend socket handler exists for the event type.
@@ -104,7 +104,7 @@ Writes the correct `CHANGELOG.md [Unreleased]` entry for the current branch. Det
 Reviews a new pip or npm package before it is added. Checks the license (blocks GPL, AGPL, SSPL, BUSL), looks up known CVEs, evaluates whether the dependency is justified vs. using existing tools, and assesses transitive dependency and bundle size impact.
 
 ### `docs`
-Guides writing and updating user-facing documentation in `docs/`. Identifies the correct location for new content, applies version callouts (`> **Added in 1.1**`) to net-new features, applies enterprise callouts where required, updates `mkdocs.yml` nav, enforces US English and MkDocs admonition syntax, and verifies the build with `mkdocs build --strict`.
+Guides writing and updating user-facing documentation in `docs/`. Identifies the correct location for new content, applies version callouts (`> **Added in 1.1**`) to net-new features, applies enterprise callouts where required, updates the `docs-site/sidebar.mjs` sidebar, enforces US English and the admonition syntax the docs-site converter understands, and verifies the build with `cd docs-site && npm run build && npm run check` (#2019).
 
 ### `duplicate-check`
 Scans open (and recently closed) GitLab issues for duplicates before a new issue is created. Fetches the full issue list, extracts key terms from the proposed issue, classifies each candidate as exact duplicate / partial overlap / superseded / conflict / no match, flags any pair of open issues with contradictory requirements, and recommends whether to open, reference, or close as duplicate.
@@ -134,7 +134,7 @@ Audits new or modified code against the OWASP Top 10 and Visiban-specific patter
 Generates a well-structured test suite for new or modified code. Produces Django `TestCase` scaffolds (with `APIClient`, permission boundary tests, and atomic behaviour tests) for backend, and Vitest + React Testing Library scaffolds (with loading, error, and interaction tests) for frontend. Covers behaviour, not implementation.
 
 ### `ux-review`
-Reviews a UI or UX change against the design system in `frontend/CLAUDE.md`. Audits color token usage, component reuse, typography, interactive states, dark theme correctness, affordance, visual hierarchy, and information density. Runs a polish checklist and surfaces new design rules to add to `frontend/CLAUDE.md`.
+Reviews a UI or UX change against the design system in `frontend/CLAUDE.md` and the `frontend/ui-conventions/` topic files it indexes. Audits color token usage, component reuse, typography, interactive states, dark theme correctness, affordance, visual hierarchy, and information density. Runs a polish checklist and surfaces new design rules, which go into the matching section of a `frontend/ui-conventions/` topic file (or a new section there plus one Topic-index line in `frontend/CLAUDE.md`).
 
 ---
 

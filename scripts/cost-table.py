@@ -53,6 +53,9 @@ Usage:
   python3 scripts/cost-table.py --self-test
   `--split F` is a file holding the stderr of subagent-tokens.py, orchestrator-tokens.py and
   est-cost.py; only their `model` lines are read, and without it the per-model cells read `n/a`.
+  The one other line read is orchestrator-tokens.py's fixed `orchestrator-tokens: none in the
+  window` (#2810): with no `orchestrator-tokens:` ledger line and no orchestrator usage in the
+  split, the Orchestrator row then reads `none in the window` and the Total is the subagents'.
   `--other-sessions S:A:T` (record 1 and record K; scripts/post-mr-cost.py passes it,
   macrodream/blueprint#389) says the Subagents row includes A subagents from S other sessions,
   whose orchestrators had T tokens no record has claimed yet; it adds one fixed-text line (none
@@ -107,6 +110,7 @@ def ledger_enabled():
 
 NONE_RECORDED = "none recorded; measured only under /wave, where `## Notes` says why"
 COST_KEYS = ("subagent-tokens", "orchestrator-tokens", "est-cost-usd")
+NO_LINE = "no `%s:` line in `## Gates`; see `## Notes`"
 
 
 def _one(lines, key, rx, none=False):
@@ -120,7 +124,7 @@ def _one(lines, key, rx, none=False):
     if not keyed and none:
         return None, NONE_RECORDED
     if not keyed:
-        return None, "no `%s:` line in `## Gates`; see `## Notes`" % key
+        return None, NO_LINE % key
     if len(keyed) > 1:
         return None, "more than one `%s:` line in `## Gates`" % key
     m = rx.match(keyed[0])
@@ -162,7 +166,8 @@ def figures(body):
     if est:
         p = PRICES_RE.search(est.group(0))
         out["usd"] = ((est.group(1), p.group(1) if p else None), None)
-        out["excludes"] = bool(est.group(2))
+        out["excludes"] = bool(est.group(2))  # the `+`: a lower bound
+        out["excludes_tail"] = bool(re.search(r",\s*excludes\s", est.group(0), re.I))  # unpriced models
     else:
         out["usd"] = (None, er)
     return out
@@ -216,6 +221,17 @@ VALID_FAMS = [(["Haiku"] if h else []) + ["Sonnet", "Opus"] + (["Fable"] if fa e
               for h in (0, 1) for fa in (0, 1) for o in (0, 1)]
 # est-cost.py's line for a model with no price row: it is left out of the estimate, not the whole estimate.
 NOROW_RE = re.compile(r"^est-cost: model " + SPLIT_MODEL + r" has no row in the price table; excluded from the estimate$")
+# orchestrator-tokens.py's fixed stderr line for a window it READ and found empty (#2810); its exit-2 paths
+# (unreadable or missing transcript, a usage error) never print it. Must equal its NONE_IN_WINDOW.
+ORCH_NONE_LINE = "orchestrator-tokens: none in the window"
+ORCH_NONE_CELL = "none in the window"
+ORCH_UNREAD_NOTE = ("- The Total est. cost is a lower bound (`+`): the orchestrator window was not measured, so only the "
+                    "subagents are priced.")
+# The same, when the line also has an `excludes` tail: the `+` then has two causes.
+ORCH_UNREAD_EXCLUDES_NOTE = ("- The Total est. cost is a lower bound (`+`): the orchestrator window was not measured, so no "
+                             "orchestrator spend is in it, and the models the `est-cost-usd:` line excludes are left out too.")
+ORCH_NONE_NOTE = ("- Orchestrator: none in the window. Its transcript was read and holds no usage between this window's "
+                  "start and end, so the record's total is the subagents' alone.")
 TOTAL_ROW_RE = re.compile(r"^\| \*\*Total\*\* \| (.{1,4000}) \|$")
 CELL_RE = re.compile(r"^\*\*(.{1,400})\*\*$")
 TOK_CELL_RE = re.compile(r"^[0-9]{1,3}(?:,[0-9]{3}){0,5}$")
@@ -252,6 +268,9 @@ def parse_split(text):
         if m and m.group(3).isascii():
             d = out["usd"].setdefault(m.group(1), {})
             d[family(m.group(2))] = d.get(family(m.group(2)), decimal.Decimal(0)) + decimal.Decimal(m.group(3))
+            continue
+        if line == ORCH_NONE_LINE:
+            out["orch_none"] = True
             continue
         m = NOROW_RE.match(line)
         if m:
@@ -318,6 +337,19 @@ def _render(body, issue, until, split_text, record=1, since=None, prior=None, se
     # left as it is, so a wrong 0 beside real subagent figures still trips the mismatch note.
     if f["subagent"][0] == 0 and "subagent" not in sp["tokens"] and "subagent" not in sp["usd"]:
         sp["tokens"]["subagent"], sp["usd"]["subagent"] = {}, {}
+    # #2810: the orchestrator side's counterpart. orchestrator-tokens.py prints no `orchestrator-tokens:` line
+    # for an empty window (it never writes a measured 0), but it states `none in the window` on stderr when it
+    # READ the window and found nothing. Only that statement, with no orchestrator ledger line and no
+    # orchestrator usage anywhere in the split, makes the side present and empty: its row reads `none in the
+    # window` and the total is the subagents'. Without the statement (an unmeasured orchestrator, a hand-written
+    # ledger) the row stays n/a and the total needs both lines, as before: an unmeasured side is never a 0.
+    orch_none = (sp.get("orch_none") and f["orchestrator"] == (None, NO_LINE % "orchestrator-tokens")
+                 and not any(sp["tokens"].get("orchestrator", {}).values()) and not sp["usd"].get("orchestrator"))
+    if orch_none:
+        f["orchestrator"] = (0, None)
+        sp["tokens"]["orchestrator"], sp["usd"]["orchestrator"] = {}, {}
+        if f["subagent"][0] is not None:
+            f["total"] = (f["subagent"][0], None)
     # No per-model split at all (neither side has a family): a compact Tokens / Est. cost table,
     # not a per-family table whose every cell reads `n/a` (macrodream/blueprint#387).
     compact = not any(sp["tokens"].get(sd) for sd in SIDES)
@@ -360,7 +392,9 @@ def _render(body, issue, until, split_text, record=1, since=None, prior=None, se
         cells = []
         for fm in fams:
             cells += [tok(side, fm), usd(side, fm)]
-        if compact:
+        if orch_none and side == "orchestrator":
+            cells += [ORCH_NONE_CELL, ORCH_NONE_CELL]
+        elif compact:
             # A side's cost needs the split; only a measured 0 (--no-agents) has a known cost.
             cells += [_cell(f[key], n), "0.00 USD" if f[key][0] == 0 else "-"]
         else:
@@ -421,6 +455,12 @@ def _render(body, issue, until, split_text, record=1, since=None, prior=None, se
         if abs(got - decimal.Decimal(f["usd"][0][0])) > CENT * parts:
             out.append("- The model split sums to %s USD, not the ledger line's %s USD; the `est-cost-usd:` line is the record."
                        % (got.quantize(CENT), f["usd"][0][0]))
+    if orch_none:
+        out.append(ORCH_NONE_NOTE)
+    elif f["usd"][0] and f.get("excludes") and f["orchestrator"] == (None, NO_LINE % "orchestrator-tokens"):
+        # #2810: a `+` with no orchestrator ledger line: say the orchestrator was not measured, whether or not
+        # unpriced models also made it a lower bound.
+        out.append(ORCH_UNREAD_EXCLUDES_NOTE if f.get("excludes_tail") else ORCH_UNREAD_NOTE)
     for mdl in sp.get("norow") or []:
         out.append("- Model `%s` has no row in `.claude/model-prices.json`, so it is left out of every dollar figure; "
                    "the figures for the other models are lower bounds marked `+`. Add its price row to that file." % mdl)
@@ -1567,6 +1607,72 @@ def self_test():
     rc, sent, bx0, _ = follow([note(10, w1)])
     check("a record K without other sessions keeps `counts only the work in this window`",
           rc == 0 and "This record counts only the work in this window;" in bx0 and "other sessions' subagents' work" not in bx0, bx0)
+
+    # #2810: a record 1 whose orchestrator window was read and is empty (!2196: one session, two MRs 3 s apart).
+    sub_split = ("subagent-tokens: model claude-sonnet-5-5 4892462\nest-cost: subagent model claude-sonnet-5-5 1.68 USD\n")
+    led = desc("subagent-tokens: 4892462", "est-cost-usd: 1.68 (prices 2026-11-03)")
+    r1 = "\n".join(comment_lines(led, 2810, "2026-11-29T13:29:43Z", sub_split + ORCH_NONE_LINE + "\n", since="2026-11-29T13:29:40Z"))
+    rows = {row.split(" | ")[0]: row for row in r1.split("\n") if row.startswith("| ")}
+    check("#2810: a measured, empty orchestrator window prices the Subagents row",
+          rows.get("| Subagents", "").endswith("| 4,892,462 | 1.68 USD |") and "n/a" not in rows.get("| Subagents", ""), r1)
+    check("#2810: the Orchestrator row reads `none in the window`, never a 0 or n/a",
+          rows.get("| Orchestrator", "").endswith("| none in the window | none in the window |")
+          and "n/a" not in rows.get("| Orchestrator", "") and "| 0 |" not in rows.get("| Orchestrator", ""), r1)
+    check("#2810: the record has a real total and says why the orchestrator is empty",
+          rows.get("| **Total**", "").endswith("| **4,892,462** | **1.68 USD** |") and "n/a" not in rows.get("| **Total**", "")
+          and ORCH_NONE_NOTE in r1, r1)
+    p1 = parse_record(r1) or {}
+    check("#2810: that record 1 parses back with numeric totals",
+          p1.get("total", {}).get(("tok", "all")) == 4892462 and p1.get("total", {}).get(("usd", "all")) == decimal.Decimal("1.68")
+          and p1.get("total", {}).get(("tok", "Sonnet")) == 4892462, repr(p1))
+    r2 = "\n".join(comment_lines(desc("subagent-tokens: 10", "orchestrator-tokens: 5", "est-cost-usd: 0.02 (prices 2026-11-03)"), 2810,
+                                 "2026-11-29T14:00:00Z", "subagent-tokens: model claude-sonnet-5-5 10\norchestrator-tokens: model claude-opus-5-5 5\n"
+                                 "est-cost: subagent model claude-sonnet-5-5 0.01 USD\nest-cost: orchestrator model claude-opus-5-5 0.01 USD",
+                                 record=2, since="2026-11-29T13:29:43Z", prior={"records": [p1], "gaps": []}))
+    run2 = next((row for row in r2.split("\n") if row.startswith("| **Running total")), "")
+    check("#2810: a record 2 after it has a numeric running total",
+          run2.endswith("| **4,892,477** | **1.70 USD** |") and "n/a" not in run2 and "Running total: the last row, records 1-2" in r2, r2)
+    # Absent input: no `none in the window` statement (an unmeasured orchestrator) keeps the row n/a and the total n/a.
+    r0 = "\n".join(comment_lines(led, 2810, "2026-11-29T13:29:43Z", sub_split, since="2026-11-29T13:29:40Z"))
+    rows0 = {row.split(" | ")[0]: row for row in r0.split("\n") if row.startswith("| ")}
+    check("#2810 absent input: without the statement the Orchestrator row is n/a, never 0 or `none in the window`",
+          "n/a (no `orchestrator-tokens:` line" in rows0.get("| Orchestrator", "") and ORCH_NONE_CELL not in r0
+          and "| 0 |" not in rows0.get("| Orchestrator", "") and ORCH_NONE_NOTE not in r0, r0)
+    check("#2810 absent input: ... and the tokens total needs both lines", "**n/a (needs both" in rows0.get("| **Total**", ""), r0)
+    # The statement never overrides a measured orchestrator: a ledger line, or orchestrator usage in the split, wins.
+    rl = "\n".join(comment_lines(desc("subagent-tokens: 4892462", "orchestrator-tokens: 7", "est-cost-usd: 1.68 (prices 2026-11-03)"),
+                                 2810, None, sub_split + ORCH_NONE_LINE + "\n"))
+    check("#2810: with an `orchestrator-tokens:` line the statement is ignored", ORCH_NONE_CELL not in rl and "**4,892,469**" in rl, rl)
+    ru = "\n".join(comment_lines(led, 2810, None, sub_split + "orchestrator-tokens: model claude-opus-5-5 9\n" + ORCH_NONE_LINE + "\n"))
+    check("#2810: with orchestrator usage in the split the statement is ignored (row stays n/a)",
+          ORCH_NONE_CELL not in ru and "**n/a (needs both" in ru, ru)
+    rn = "\n".join(comment_lines(desc("orchestrator-tokens: 7"), 2810, None, ORCH_NONE_LINE))
+    check("#2810: the statement is not a line of the ledger and adds no total on its own",
+          ORCH_NONE_CELL not in rn and "**n/a (needs both" in rn, rn)
+    # An unreadable orchestrator transcript: est-cost.py prints a lower bound; the Total marks it partial (`+`).
+    rp = "\n".join(comment_lines(desc("subagent-tokens: 4892462", "est-cost-usd: 1.68+ (prices 2026-11-03)"), 2810, None, sub_split))
+    tp = next((row for row in rp.split("\n") if row.startswith("| **Total**")), "")
+    check("#2810: an unmeasured orchestrator with a lower-bound estimate: Total est. cost is `1.68+ USD`, tokens n/a",
+          tp.endswith("| **1.68+ USD** |") and "**n/a (needs both" in tp and ORCH_NONE_CELL not in rp, rp)
+    check("#2810: ... and a note says what the `+` means there", ORCH_UNREAD_NOTE in rp, rp)
+    ex_led = "est-cost-usd: 2.00+ (prices 2026-11-03, excludes claude-fable-9)"
+    norow = "est-cost: model claude-fable-9 has no row in the price table; excluded from the estimate"
+    for label, split_ in (("with the excluded-model split line", sub_split + norow), ("with no split", "")):
+        rx = "\n".join(comment_lines(desc("subagent-tokens: 12", ex_led), 2810, None, split_))
+        check("#2810: `excludes` and an unmeasured orchestrator (%s) get the two-cause note" % label,
+              ORCH_UNREAD_EXCLUDES_NOTE in rx and ORCH_UNREAD_NOTE not in rx, rx)
+    rm = "\n".join(comment_lines(desc("subagent-tokens: 12", "orchestrator-tokens: 5", ex_led), 2810, None, ""))
+    check("#2810: an excludes-only `+` with a measured orchestrator (no split) gets neither note",
+          ORCH_UNREAD_NOTE not in rm and ORCH_UNREAD_EXCLUDES_NOTE not in rm, rm)
+    check("#2810: the unread note is not added for an unpriced model's `+`, nor for a whole total",
+          ORCH_UNREAD_NOTE not in "\n".join(comment_lines(desc("subagent-tokens: 12\norchestrator-tokens: 0\nest-cost-usd: 2.00+ (prices 2026-11-03, excludes claude-fable-9)"),
+                                                           1, None, "est-cost: model claude-fable-9 has no row in the price table; excluded from the estimate"))
+          and ORCH_UNREAD_NOTE not in r0 and ORCH_UNREAD_NOTE not in r1)
+    import importlib.util as _ilu
+    _sp = _ilu.spec_from_file_location("orch_tokens_2810", os.path.join(HERE, "orchestrator-tokens.py"))
+    _ot = _ilu.module_from_spec(_sp)
+    _sp.loader.exec_module(_ot)
+    check("#2810: ORCH_NONE_LINE is exactly orchestrator-tokens.py's NONE_IN_WINDOW", _ot.NONE_IN_WINDOW == ORCH_NONE_LINE)
 
     # The real setting reader answers with one of its three codes.
     check("ledger_enabled: answers 0, 1 or 2", ledger_enabled() in (0, 1, 2))

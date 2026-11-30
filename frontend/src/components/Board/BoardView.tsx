@@ -1,4 +1,8 @@
+import { parseScrollParam } from "../../utils/parentReturnScroll";
+import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
+import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
+import { useFocusWhenPresent } from "../../hooks/useFocusWhenPresent";
 import { shareLinkIssuedAtFromEvent, shareLinkPatchFromEvent, stripPerUserBoardFields } from "../../utils/boardEventPayload";
 import { boardColorsInUse } from "../../utils/boardColors";
 import { getCardChildrenRollup, getCardParentState, getCardStatus } from "../../api/cards";
@@ -34,6 +38,7 @@ import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, 
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
+import { canOverride, overrideEligibility } from "../../utils/forceOverride";
 import { resolveRollupField } from "../../utils/laneRollup";
 import { entryCriteriaFor, entryCriteriaSentence, needsEntryConfirm } from "../../utils/columnPolicy";
 import PolicyConfirmModal from "./PolicyConfirmModal";
@@ -62,13 +67,19 @@ import { useIsLargeViewport } from "../../hooks/useIsLargeViewport";
 import OverflowMenu from "../Layout/OverflowMenu";
 import type { OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
+import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
-import { OverlayIcon, PresetIcon } from "./toolbarIcons";
+import ActiveMark from "../Common/ActiveMark";
+import { ExportIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
-import FilterBar, { countActiveFilters, EMPTY_FILTER } from "./FilterBar";
+import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
+import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
+import { useLaneSort } from "../../hooks/useLaneSort";
+import { laneSortBandValue } from "../../utils/laneSort";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
-import FilterPanel from "./FilterPanel";
+import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
+import { useFilterUndo } from "../../hooks/useFilterUndo";
 import KeyboardShortcutsOverlay from "./KeyboardShortcutsOverlay";
 import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
@@ -84,7 +95,7 @@ import {
 } from "../../utils/cardActions";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
-import { cardMovedActivity, cardSubColumnIndex, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors } from "../../utils/stages";
+import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors } from "../../utils/stages";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
 import LensView from "./Lens/LensView";
@@ -127,9 +138,15 @@ import ModalWrapper from "../shared/ModalWrapper";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { isImeComposing } from "../../utils/imeComposition";
 import { firstNotDoneColumn, wouldBecomeIntakeColumn } from "../../utils/intakeColumn";
-import { parseParentFilterParam } from "../../utils/parentFilter";
-import { countUnusableLaneRules, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
+import { parseParentFilterParam, parseParentLaneFilterParam } from "../../utils/parentFilter";
+import { type LaneFieldKey, countUnusableLaneRules, laneFilterFields, laneIdsHiddenByFilter, parseLaneFilterParam, pruneLaneFilter, serializeLaneFilterParam, withHideUnmatched, withLaneItems } from "../../utils/laneFilter";
 import { useLaneFilterNotice } from "../../hooks/useLaneFilterNotice";
+import ChildrenModeView from "./ChildrenModeView";
+import DimensionMatrixView from "./DimensionMatrixView";
+import { ToggleField } from "../Common/Toggle";
+import EditSwimlaneModal from "./EditSwimlaneModal";
+import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
+import { loadChildrenOptions, loadShowMode, resolveLaneParam, saveChildrenOptions, saveShowMode, type BoardShowMode, type ChildrenModeOptions, type PlannedOption } from "../../utils/childrenMode";
 
 interface Props {
   onBoardDeleted?: () => void;
@@ -337,12 +354,6 @@ const SettingsIcon = (
     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
   </svg>
 );
-const ExportIcon = (
-  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-    <path d="M12 3v12M8 11l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
 const ShortcutsIcon = (
   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
     <rect x="2" y="6" width="20" height="12" rx="2" />
@@ -372,6 +383,35 @@ const MEMBER_ECHO_MS = 2000;
 const FIRST_OPEN_RESYNC_MS = 1000;
 
 
+/**
+ * Board events that can change a Children mode lane or row count (#2370 item 9). The child board's own column
+ * changes reach this board as `card.children_changed` / `card.children_bulk_changed`; parent cards, lanes and
+ * columns changing here are the rest. Not `card.updated`: it fires on every comment and changes no count; a
+ * parent's title or assignee edit is caught on its own (`parentRowChanged`).
+ */
+const CHILDREN_VIEW_EVENTS = new Set([
+  // Not `card.created`: a new card has no children yet, so it changes no count (#2370 fix A12). `card.moved`
+  // counts only for a card with children (it can change lanes); see `movesChildrenCount`.
+  "card.children_changed", "card.children_bulk_changed", "card.parent_changed", "card.moved",
+  "card.archived", "card.unarchived", "card.deleted", "swimlane.created", "swimlane.updated", "swimlane.deleted", "swimlane.reordered",
+  // A parent column's reorder can release planned children (`release_on_reorder`), a delete drops its rows and
+  // releases its planned children, and a rename changes each row's column name (#2370 broadcast audit).
+  "column.reordered", "column.deleted", "column.updated",
+]);
+
+/**
+ * True when a `card.updated` frame changes what a Children mode row shows for a parent (its title or assignee),
+ * judged against the card as shown BEFORE the frame applies. A card with no known children has no row, and an
+ * unchanged title and assignee (every comment, checklist or attachment frame) re-read nothing (#2370 audit).
+ */
+function parentRowChanged(shown: Card | undefined, next: Card): boolean {
+  if (!shown || (shown.children_rollup?.total ?? 0) <= 0) return false;
+  return shown.title !== next.title || (shown.assignee?.id ?? null) !== (next.assignee?.id ?? null);
+}
+/** At most one children-view re-read per this many ms, trailing: a burst of pings is one read (#2370 item 9). */
+export const CHILDREN_VIEW_REFETCH_MS = 2000;
+/** The matrix re-reads this long after the last card event of a burst (#1924). */
+const MATRIX_REFETCH_MS = 1000;
 /** Above this many ids, a `card.parent_changed` re-reads the board, not each card (#1104). */
 const PARENT_REFETCH_MAX_CARDS = 20;
 
@@ -379,6 +419,9 @@ const PARENT_REFETCH_MAX_CARDS = 20;
 const ARCHIVE_TOAST_KEY = "archive";
 const CARD_NOT_FOUND_TOAST_KEY = "card-not-found";
 const CARD_ACTION_TOAST_KEY = "card-action";
+
+/** The per-card and per-column entry counts on a board with no requirements (#2656). */
+const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 
 export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
@@ -750,6 +793,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const { message: bulkAnnouncement, announce: announceBulk } = useLiveAnnouncer();
   const allExpandedRef = useRef(allExpanded);
   allExpandedRef.current = allExpanded;
+  // Children mode (#2370 fix A9): the grid's collapse and filter-bar shortcuts act on a hidden grid, so they are off.
+  const childrenModeRef = useRef(false);
 
 
   const {
@@ -919,8 +964,56 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     window.addEventListener(CARD_PARENT_REFETCH_EVENT, onRefetch);
     return () => window.removeEventListener(CARD_PARENT_REFETCH_EVENT, onRefetch);
   }, [refetchCardParents]);
+  // Children mode live updates (#2370 item 9): the children view and the Cards-mode lane counts re-read on a
+  // board event that can change a count, throttled (trailing) so a burst never becomes a refetch storm.
+  const [childrenViewTick, setChildrenViewTick] = useState(0);
+  const childrenTickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const childrenTickLast = useRef(0);
+  // A hidden tab reads nothing; it reads once when shown again (perf-check: no storm from background tabs).
+  const childrenTickMissed = useRef(false);
+  const bumpChildrenView = useCallback(() => {
+    if (boardRef.current?.cards_can_have_children !== true || childrenTickTimer.current) return;
+    if (typeof document !== "undefined" && document.hidden) { childrenTickMissed.current = true; return; }
+    // Up to 500ms of jitter, so viewers of one busy board don't re-read in lockstep (not security-sensitive).
+    const wait = Math.max(0, childrenTickLast.current + CHILDREN_VIEW_REFETCH_MS - Date.now()) + Math.floor(Math.random() * 500);
+    childrenTickTimer.current = setTimeout(() => {
+      childrenTickTimer.current = null;
+      // Hidden since it was scheduled: read once when shown again instead.
+      if (typeof document !== "undefined" && document.hidden) { childrenTickMissed.current = true; return; }
+      childrenTickLast.current = Date.now();
+      setChildrenViewTick((n) => n + 1);
+    }, wait);
+  }, []);
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden && childrenTickMissed.current) { childrenTickMissed.current = false; bumpChildrenView(); }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      if (childrenTickTimer.current) clearTimeout(childrenTickTimer.current);
+      childrenTickTimer.current = null;
+    };
+  }, [bumpChildrenView]);
+  // Matrix live updates (#1924): a burst of card events is one trailing re-read, not one per event.
+  const [matrixTick, setMatrixTick] = useState(0);
+  const matrixModeRef = useRef(false);
+  const matrixTickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bumpMatrix = useCallback(() => {
+    if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current);
+    matrixTickTimer.current = setTimeout(() => { matrixTickTimer.current = null; setMatrixTick((n) => n + 1); }, MATRIX_REFETCH_MS);
+  }, []);
+  useEffect(() => () => { if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current); }, []);
   const handleSocketEvent = useCallback((event: BoardEvent) => {
     const d = event.data;
+    if (event.event.startsWith("card.") && matrixModeRef.current) bumpMatrix();
+    if (CHILDREN_VIEW_EVENTS.has(event.event)) {
+      // A card without children moving changes no Children count: no re-read for it (#2370 fix A12). A card
+      // whose rollup is unknown (absent) is read as a parent, never skipped.
+      const movedId = event.event === "card.moved" ? (d as unknown as CardMovedEventPayload).card?.id : undefined;
+      const rollup = movedId != null ? (boardRef.current?.cards.find((c) => c.id === movedId)?.children_rollup ?? (d as unknown as CardMovedEventPayload).card?.children_rollup) : undefined;
+      if (movedId == null || rollup == null || rollup.total > 0) bumpChildrenView();
+    }
     // Order matters: notify the archived panel BEFORE the branches below evict
     // or archive the card from board.cards. Its card.deleted guard checks
     // board.cards to tell an active card (not its concern) from an archived
@@ -945,6 +1038,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (shownBefore && plannedStateMovesWithCard(shownBefore)) refetchCardParents([shownBefore.id]);
     } else if (event.event === "card.updated") {
       const updatedCard = d as unknown as Card;
+      // Read before the frame applies: afterwards the shown card already has the new title.
+      if (parentRowChanged(boardRef.current?.cards.find((c) => c.id === updatedCard.id), updatedCard)) bumpChildrenView();
       onCardUpdated(updatedCard);
       // card.updated also fires for comment/checklist/attachment mutations
       // (they don't touch the card row itself, so there's no narrower signal
@@ -1063,6 +1158,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "swimlane_custom_field.deleted") {
       const { swimlane_custom_field_uid } = d as { swimlane_custom_field_uid: string };
       onSwimlaneFieldDefinitionsApplied((prev) => prev.filter((f) => f.uid !== swimlane_custom_field_uid));
+    } else if (event.event === "swimlane_custom_field.bulk_updated") {
+      // #2712: every row one write changed (today, materializing the board's tiers), in one
+      // update. Applied row by row, the board would pass through mixed states where a
+      // still-unset Band field takes a Details slot and can push the last field to Hidden
+      // for one frame. A replace by id, so the per-row frames that follow, and a replay
+      // over a `/full/` snapshot (#2130), restate what is already there.
+      const rows = new Map(
+        (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields.map((f) => [f.id, f]),
+      );
+      onSwimlaneFieldDefinitionsApplied((prev) => prev.map((f) => rows.get(f.id) ?? f));
     } else if (event.event === "swimlane_custom_field.reordered") {
       onSwimlaneFieldDefinitionsApplied(
         (d as { swimlane_custom_fields: SwimlaneCustomFieldDefinition[] }).swimlane_custom_fields
@@ -1156,7 +1261,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [bumpMatrix, bumpChildrenView, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.
@@ -1271,7 +1376,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onReconnected = useCallback(() => {
     reconnectResync();
     setSocketReconnectSeq((n) => n + 1);
-  }, [reconnectResync]);
+    // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
+    bumpChildrenView();
+  }, [reconnectResync, bumpChildrenView]);
   const { status: socketStatus, lastEventAt: socketLastEventAt, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, combinedSocketHandler, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
@@ -1468,7 +1575,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // card, so its header offers "‹ <parent>"; `focus_child` is the child that link returns focus to.
       const fromParent = Number(searchParams.get("from_parent")) || null;
       const focusChild = Number(searchParams.get("focus_child")) || null;
-      setChildrenNav(fromParent || focusChild ? { cardId, fromParent, focusChild } : null);
+      // `from_scroll` (#2740) is the parent board's scroll position, handed back through "‹ parent" as `restore_scroll`.
+      const rawScroll = searchParams.get("from_scroll");
+      const fromScroll = parseScrollParam(rawScroll) ? rawScroll : null;
+      setChildrenNav(fromParent || focusChild ? { cardId, fromParent, focusChild, fromScroll } : null);
       setSelectedCard(card);
       setHighlightedCardId(cardId);
       if (highlightedCardTimerRef.current !== null) {
@@ -1478,9 +1588,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setHighlightedCardId(null);
         highlightedCardTimerRef.current = null;
       }, 1500);
-      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
+      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
     } else {
-      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
+      setSearchParams((prev) => { prev.delete("card"); prev.delete("tab"); prev.delete("from_parent"); prev.delete("focus_child"); prev.delete("from_scroll"); if (!prev.has("view")) prev.set("view", "board"); return prev; }, { replace: true });
       // Check whether the card is archived so we can show a contextual message.
       getCardStatus(board.id, cardId)
         .then((status) => {
@@ -1503,16 +1613,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // When non-null, new swimlane is inserted at this index (0 = first)
   const [insertSwimlanePosition, setInsertSwimlanePosition] = useState<number | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  // Set only by the lane band shortcuts that open Board settings on the Swimlane fields tab: the legacy "N fields" grid's
-  // "Change field order" link (#1458), the lane menu's "Change field order…", and the tiered details' manage link
-  // (#2439); every other opener
+  // Set only by the lane band shortcuts that open Board settings on the Swimlane fields tab: the lane menu's
+  // "Change field order…" (#1458) and the lane details' manage link (#2439; the "N fields" grid's link went in #2658); every other opener
   // leaves it undefined so Board settings opens on Members as before.
   const [settingsInitialTab, setSettingsInitialTab] = useState<"swimlane-fields" | "webhooks" | "fields" | "field-sets" | "rules" | undefined>(undefined);
+  // #1923: the column ⋮ "Entry requirements…" item opens Rules & limits with that column selected.
+  const [settingsEntryColumnId, setSettingsEntryColumnId] = useState<number | undefined>(undefined);
+  const openEntryRequirements = useCallback((columnId: number) => {
+    setSettingsInitialTab("rules");
+    setSettingsEntryColumnId(columnId);
+    setShowSettings(true);
+  }, []);
   // #863: set only by the ?settings=webhooks deep link from a webhook_disabled notification.
   const [webhookDeepLink, setWebhookDeepLink] = useState(false);
   const closeSettings = useCallback(() => {
     setShowSettings(false);
     setSettingsInitialTab(undefined);
+    setSettingsEntryColumnId(undefined);
     setWebhookDeepLink(false);
   }, []);
   // #2388 — the View menu's "On the card: ... Change" opens Board settings on Card fields.
@@ -1579,11 +1696,24 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const fHideUnmatched = searchParams.get("f_hide_unmatched");
     // #2209 — the Parent filter travels as f_parent=<card id>|any|none: the Children tab's "Open on <board>".
     const fParent = searchParams.get("f_parent");
-    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null;
+    // #2370 — the Parent lane filter travels as f_parent_lane=<lane id>.
+    const fParentLane = searchParams.get("f_parent_lane");
+    // #2742 — the Due date Custom range travels as f_due_from / f_due_to (YYYY-MM-DD, either optional).
+    const fDueFrom = searchParams.get("f_due_from");
+    const fDueTo = searchParams.get("f_due_to");
+    const hasUrlFilters = fAssignees !== null || fLabels !== null || fPriorities !== null || fDue !== null || fSearch !== null || fBlocked !== null || fLanes !== null || fHideUnmatched !== null || fParent !== null || fParentLane !== null || fDueFrom !== null || fDueTo !== null;
     if (!hasUrlFilters) return persistedFilters;
     const laneFilter = withHideUnmatched(parseLaneFilterParam(fLanes), fHideUnmatched === "1");
     const parentFilter = parseParentFilterParam(fParent);
+    const parentLaneFilter = parseParentLaneFilterParam(fParentLane);
+    const dueRange = parseDueRangeParams(fDueFrom, fDueTo);
+    const duePreset = (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
+      ? (fDue as typeof persistedFilters["dueDate"])
+      : null;
     return {
+      ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
+      // A hand-edited link naming both: the preset wins, the same exclusivity the panel keeps.
+      ...(dueRange && duePreset === null ? { dueRange } : {}),
       ...(laneFilter ? { laneFilter } : {}),
       ...(parentFilter !== undefined ? { parentFilter } : {}),
       search: fSearch ?? "",
@@ -1592,9 +1722,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       priorities: fPriorities
         ? (fPriorities.split(",").filter((v) => ["low", "medium", "high", "urgent"].includes(v)) as typeof persistedFilters["priorities"])
         : [],
-      dueDate: (["overdue", "today", "this_week", "none"] as const).includes(fDue as never)
-        ? (fDue as typeof persistedFilters["dueDate"])
-        : null,
+      dueDate: duePreset,
       // #371 — custom field filters aren't URL-shareable in this phase; a
       // URL-driven filter link never carries one, so it always starts empty.
       // The visible-controls set still carries over from localStorage so an
@@ -1655,6 +1783,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_hide_unmatched");
       if (next.parentFilter !== undefined) prev.set("f_parent", String(next.parentFilter));
       else prev.delete("f_parent");
+      if (next.parentLaneFilter !== undefined) prev.set("f_parent_lane", String(next.parentLaneFilter));
+      else prev.delete("f_parent_lane");
+      if (next.dueRange?.from !== undefined) prev.set("f_due_from", next.dueRange.from);
+      else prev.delete("f_due_from");
+      if (next.dueRange?.to !== undefined) prev.set("f_due_to", next.dueRange.to);
+      else prev.delete("f_due_to");
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);
@@ -1777,6 +1911,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   useBoardPan(scrollEl);
 
+  // Back on the parent board from "‹ parent" (#2740): put the scroll back where Open board left it, then strip
+  // the param so a reload or a shared link never re-applies it (the same rule as `from_parent`).
+  useEffect(() => {
+    const raw = searchParams.get("restore_scroll");
+    if (!raw || !isRouteBoard) return;
+    const pos = parseScrollParam(raw);
+    if (pos && !scrollEl) return;
+    if (pos && scrollEl) {
+      const target = scrollEl;
+      requestAnimationFrame(() => target.scrollTo?.({ left: pos.left, top: pos.top }));
+    }
+    setSearchParams((prev) => { prev.delete("restore_scroll"); return prev; }, { replace: true });
+  }, [isRouteBoard, scrollEl, searchParams, setSearchParams]);
+
   // "Card archived" is a `success` toast in the shared region (#2060,
   // frontend/CLAUDE.md § Toasts), keyed so a second archive replaces it. It
   // keeps its shipped 5 s rather than the 4 s success default, since it
@@ -1851,7 +1999,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const [cardMenu, setCardMenu] = useState<{ cardIds: number[]; originId: number; anchor: CardMenuAnchor } | null>(null);
   // Bumped by a ?card=&tab= deep link so an already-open card switches tab (#967).
   const [tabRequest, setTabRequest] = useState<{ tab: CardDetailTab; n: number } | undefined>(undefined);
-  const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null } | null>(null);
+  const [childrenNav, setChildrenNav] = useState<{ cardId: number; fromParent: number | null; focusChild: number | null; fromScroll: string | null } | null>(null);
   const [blockFormRequest, setBlockFormRequest] = useState<{ mode: "block" | "unblock"; seq: number } | null>(null);
   const [deleteTargetIds, setDeleteTargetIds] = useState<number[] | null>(null);
   // Outcome of a menu/palette action (#2059, #2107). A failure is a `danger`
@@ -2184,7 +2332,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // An open Filter panel or View menu is a dialog over the board: focus on a
       // row or button inside it must not fire the board's single-key shortcuts
       // (h, a, e, y, f, /, .) behind it (#2301). Scoped to those popovers, not
-      // every role="dialog", so the card detail's behavior is unchanged.
+      // every role="dialog".
+      // The card sheet and the peek are aria-modal (#2767), and their Children tab owns E and O (#2738),
+      // so no single-key shortcut may act on the board behind them. They skip the single keys only:
+      // the modifier chords below stay global.
+      const inCardSheet = isCardSheetKey(e) || !!(e.target as HTMLElement).closest?.('[data-shortcut-scope="children-previews"]');
       if ((e.target as HTMLElement).closest?.('[data-shortcut-scope="popover"]')) return;
       // ⌘⇧E / Ctrl+Shift+E — open export modal (only when export is permitted)
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "e" || e.key === "E")) {
@@ -2209,6 +2361,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         setCardLayout(cardLayoutRef.current === "compact" ? "expanded" : "compact");
         return;
       }
+      // A modified letter belongs to the browser or OS (Ctrl/Cmd+C, F, S, A, L...), never to a
+      // single-key shortcut: without this, copy and find were swallowed on the board (#2710).
+      if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey) return;
+      // As in shouldIgnoreGlobalShortcut: with a modal dialog open (shortcuts help, board settings,
+      // export, Analytics drill-down), a single key must not act on the board behind it. The card
+      // sheet and peek are excepted: the board stays usable beside them, so only keys from inside
+      // them are held back (above), and a view key from the board still closes the peek (#2273).
+      // The onboarding tour is excepted for the two keys its copy says to press.
+      const tourKey = e.key === "f" || e.key === "c";
+      const otherModal = Array.from(document.querySelectorAll('[aria-modal="true"]'))
+        .some((el) => !el.closest('[data-shortcut-scope="card-sheet"]') && !(tourKey && el.hasAttribute("data-tour-keys")));
+      if (otherModal) return;
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.
         // Reuses setView's replace-history behavior so tab switching doesn't
@@ -2234,6 +2398,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         if (!showLensTabRef.current) return;
         e.preventDefault();
         setView("lens");
+        return;
+      } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/")) {
+        // Children mode never honors the grid's collapse state or the filter bar (#2370 fix A8, A9).
         return;
       } else if (e.key === "e") {
         // `e` collapses/expands everything — mirrors the SplitButton primary
@@ -2501,9 +2668,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     markLaneLocalEdit(s.id);
     onSwimlaneUpdated(s);
   }, [markLaneLocalEdit, onSwimlaneUpdated]);
-  const openLaneFilters = useCallback(() => {
+  // #2660 — a swimlane field row in the Filter panel opens the Lanes popover on that field's rule.
+  const [lanePreselect, setLanePreselect] = useState<LaneFieldKey | null>(null);
+  const openLaneFilters = useCallback((fieldId?: LaneFieldKey) => {
+    setLanePreselect(typeof fieldId === "number" || typeof fieldId === "string" ? fieldId : null);
     setShowFilters(true);
-    setTimeout(() => lanesTriggerRef.current?.click(), 0);
+    setTimeout(() => {
+      // The request is cleared by the popover's onPreselectConsumed once it has opened. It must not be
+      // cleared here: that update would batch with the click's open and the popover would mount without
+      // it. Only a missing trigger (nothing will consume it) clears it now.
+      if (lanesTriggerRef.current) lanesTriggerRef.current.click();
+      else setLanePreselect(null);
+    }, 0);
   }, []);
 
   effectiveFiltersRef.current = effectiveFilters;
@@ -2511,14 +2687,107 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Show chips (#2272): a quick view in the URL (`?show=`), deliberately not in
   // the persisted or saved filter state. It narrows the Filter panel's result
   // further, so both apply; column and lane counts keep reading the whole board.
+  // `?show=children` is Children mode (#2370), not a chip: parseShowChip reads it as
+  // "all", and the chip setter never clears it, so the two share the param.
   const showChip = parseShowChip(searchParams.get("show"));
   const setShowChip = useCallback((next: ShowChipKey) => {
     setSearchParams((prev) => {
-      if (next === "all") prev.delete("show");
+      if (next === "all") { if (prev.get("show") !== "children") prev.delete("show"); }
       else prev.set("show", next);
       return prev;
     }, { replace: true });
   }, [setSearchParams]);
+
+  // Children mode (#2370): `?show=children&lane=<lane id>`, remembered per board. Only where cards can have
+  // children; BoardView never renders on a public share link, so a shared board has no Show control.
+  const childrenModeAvailable = board.cards_can_have_children === true;
+  const showParam = searchParams.get("show");
+  // The remembered mode is restored by the effect below; until it lands, this render is already Children mode, so
+  // the Cards-mode lane counts never read once for nothing (#2370 fix A12).
+  // Picking Cards clears the stored mode, so this is true only until the restore below lands.
+  const restoringChildren = useMemo(
+    () => childrenModeAvailable && showParam === null && loadShowMode(board.id) === "children",
+    [childrenModeAvailable, showParam, board.id],
+  );
+  const childrenMode = childrenModeAvailable && (showParam === "children" || restoringChildren);
+  childrenModeRef.current = childrenMode;
+  // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
+  // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
+  // phone: there the switch takes its own toolbar row, and a board with no dimensions has nothing to show in it.
+  const matrixAvailable = (isAdmin && !isPhone) || board.custom_field_definitions.some((d) => isDimensionField(d));
+  const matrixMode = matrixAvailable && !childrenMode && searchParams.get("layout") === "matrix";
+  matrixModeRef.current = matrixMode;
+  const boardLayouts: BoardShowMode[] = ["cards", ...(childrenModeAvailable ? ["children" as const] : []), ...(matrixAvailable ? ["matrix" as const] : [])];
+  const currentLayout: BoardShowMode = childrenMode ? "children" : matrixMode ? "matrix" : "cards";
+  // The Filter panel rows the matrix endpoint can apply server-side (#1924 "Shared with Cards"): search,
+  // assignee, label and priority. The rest of the panel is not yet a matrix query param.
+  const matrixFilters = useMemo(
+    () => ({ search: filters.search, assigneeIds: filters.assigneeIds, labelIds: filters.labelIds, priorities: filters.priorities as string[] }),
+    [filters.search, filters.assigneeIds, filters.labelIds, filters.priorities],
+  );
+  // Active Filter-panel filters the matrix does not apply, named in the matrix's one-line note (#1924).
+  const matrixIgnoredFilters = useMemo(() => {
+    const out: string[] = [];
+    if (filters.dueDate || isDueRangeActive(filters.dueRange)) out.push("due date");
+    if (Object.values(filters.customFields).some((v) => isCustomFieldFilterActive(v))) out.push("card fields");
+    if (filters.blockedOnly) out.push("blocked only");
+    if (filters.subColumnIds?.length) out.push("sub-columns");
+    if (filters.trackStates?.length) out.push("track states");
+    if (filters.laneFilter?.items?.length) out.push("lane filter");
+    if (filters.parentFilter && filters.parentFilter !== "any") out.push("parent");
+    if (filters.parentLaneFilter != null) out.push("parent lane");
+    if (filters.plannedFilter) out.push("planned");
+    return out;
+  }, [filters]);
+  // Focus (the band's Focus, the View menu's Lanes) is the board's `?focus=` lane filter, honored by Children mode
+  // too; it never touches the grid's collapse state. `?lane=` only picks the lane that opens expanded (#2370 fix A1).
+  // Clearing it here ("All lanes", un-pressing Focus) needs no restore of its own: the `focusedSwimlaneId` effect
+  // runs `exitFocus` on every focused-to-none change, which puts back the collapse state Cards-mode Focus saved.
+  const setChildrenFocus = useCallback((laneId: number | null) => {
+    setSearchParams((prev) => {
+      if (laneId === null) prev.delete("focus");
+      else { prev.set("focus", String(laneId)); prev.delete("lane"); }
+      return prev;
+    }, { replace: true });
+  }, [setSearchParams]);
+  // The Children lane action's lane: scrolled to, with focus on its collapse button (#2370 fix A2).
+  const [childrenLaneFocus, setChildrenLaneFocus] = useState<number | null>(null);
+  const clearChildrenLaneFocus = useCallback(() => setChildrenLaneFocus(null), []);
+  // A `?lane=` that names no lane the viewer was served (deleted, another board's) is simply absent (#2370 item 1).
+  const childrenLane = resolveLaneParam(searchParams.get("lane"), board.swimlanes.map((l) => l.id));
+  // The Children lane action's counts (#2370 way in 1), read only in Cards mode on the Board tab.
+  const childrenLaneCounts = useChildrenLaneCounts(board.id, childrenModeAvailable && !childrenMode && view === "board", null, childrenViewTick);
+  const [childrenEditLaneId, setChildrenEditLaneId] = useState<number | null>(null);
+  const [childrenTotal, setChildrenTotal] = useState<number | null>(null);
+  const childrenEditLane = childrenMode && isAdmin ? board.swimlanes.find((l) => l.id === childrenEditLaneId) ?? null : null;
+  const [childrenOptions, setChildrenOptionsState] = useState<ChildrenModeOptions>(() => loadChildrenOptions(board.id));
+  const setChildrenOptions = useCallback((next: ChildrenModeOptions) => {
+    setChildrenOptionsState(next);
+    saveChildrenOptions(board.id, next);
+  }, [board.id]);
+  useEffect(() => {
+    if (searchParams.get("show") !== null || searchParams.get("layout") !== null) return;
+    const remembered = loadShowMode(board.id);
+    if (remembered === "children" && childrenModeAvailable) setSearchParams((prev) => { prev.set("show", "children"); return prev; }, { replace: true });
+    else if (remembered === "matrix" && matrixAvailable) setSearchParams((prev) => { prev.set("layout", "matrix"); return prev; }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restore the remembered mode once per board, not per URL change
+  }, [board.id, childrenModeAvailable, matrixAvailable]);
+  const setShowMode = useCallback((mode: BoardShowMode) => {
+    saveShowMode(board.id, mode);
+    setSearchParams((prev) => {
+      if (mode === "children") { prev.set("show", "children"); prev.delete("layout"); }
+      else if (mode === "matrix") { prev.set("layout", "matrix"); prev.delete("show"); prev.delete("lane"); }
+      else { prev.delete("show"); prev.delete("lane"); prev.delete("layout"); }
+      return prev;
+    }, { replace: true });
+  }, [board.id, setSearchParams]);
+  // The Children lane action: Children mode at that lane (`?show=children&lane=<id>`), remembered like the switch.
+  const openChildrenLane = useCallback((laneId: number) => {
+    saveShowMode(board.id, "children");
+    setChildrenLaneFocus(laneId);
+    // The link opens that lane expanded with the others collapsed, every lane still drawn: Focus is cleared.
+    setSearchParams((prev) => { prev.set("show", "children"); prev.set("lane", String(laneId)); prev.delete("focus"); return prev; }, { replace: true });
+  }, [board.id, setSearchParams]);
   const showChipCountsValue = useMemo(
     () => showChipCounts(board.cards, board.columns),
     // todayStr: the clock read that moves the overdue boundary at local midnight.
@@ -2529,6 +2798,34 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The Filter panel and search result alone, before the Show chip narrows it.
   // `hiddenCount` and its "Clear" control belong to this set: a chip is cleared
   // from the Show row, not from the filter bar.
+  // Unmet entry requirements per card (#2656), for its own column and lane:
+  // the card face line, from the board payload with no request. Empty (and
+  // nothing computed) on a board with no column mode set.
+  const entryUnmetByCard = useMemo(() => {
+    // perf-check: one shared empty map, so a board with no requirements hands
+    // the cells and filters the same reference on every card change.
+    if (!boardHasEntryRequirements(board.columns)) return NO_ENTRY_UNMET;
+    const m = new Map<number, number>();
+    const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
+    for (const c of board.cards) {
+      if (c.archived_at) continue;
+      const n = cardEntryUnmetCount(c, board.columns, board.swimlanes, ctx);
+      if (n > 0) m.set(c.id, n);
+    }
+    return m;
+  }, [board.cards, board.columns, board.swimlanes, board.custom_field_definitions, board.custom_field_sets]);
+  // The header's "N unmet" per column, counted once from the per-card map
+  // (perf-check): the header's own fallback re-evaluates every card of its
+  // column whenever its `cards` array changes, which is every board render.
+  const entryUnmetByColumn = useMemo(() => {
+    if (entryUnmetByCard.size === 0) return NO_ENTRY_UNMET;
+    const m = new Map<number, number>();
+    for (const c of board.cards) {
+      if (entryUnmetByCard.has(c.id)) m.set(c.column, (m.get(c.column) ?? 0) + 1);
+    }
+    return m;
+  }, [entryUnmetByCard, board.cards]);
+
   const panelFilteredCardIds: Set<number> | null = useMemo(() => {
     const filters = effectiveFilters;
     const clientFiltersActive = hasActiveClientFilters(filters);
@@ -2536,8 +2833,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // Only server search is active — use its result directly as a Set.
     if (!clientFiltersActive && searchMatchIds !== null) return searchMatchIds;
     // filterCards handles the server search intersection via its searchResults param.
-    return new Set(filterCards(board.cards, filters, searchMatchIds ? [...searchMatchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }));
-  }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions]);
+    return new Set(filterCards(board.cards, filters, searchMatchIds ? [...searchMatchIds] : null, todayStr, board.custom_field_definitions, new Set(board.columns.filter((c) => c.is_done).map((c) => c.id)), { columns: board.columns, swimlanes: board.swimlanes, definitions: board.custom_field_definitions }, { stalenessThresholdDays: board.staleness_threshold_days ?? 14, now: Date.now() }, entryUnmetByCard));
+  }, [effectiveFilters, searchMatchIds, board.cards, board.columns, board.swimlanes, todayStr, board.custom_field_definitions, board.staleness_threshold_days, entryUnmetByCard]);
 
   const filteredCardIds: Set<number> | null = useMemo(() => {
     if (showChip === "all") return panelFilteredCardIds;
@@ -2565,6 +2862,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (laneFilterHiddenIds.size === 0 && !unmatchedLaneIds?.size) return hiddenSwimlaneIds;
     return new Set([...hiddenSwimlaneIds, ...laneFilterHiddenIds, ...(unmatchedLaneIds ?? [])]);
   }, [hiddenSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds]);
+  // #2698 — the per-viewer lane sort (URL state only; never a write).
+  const laneSort = useLaneSort({
+    swimlanes: board.swimlanes,
+    laneFieldDefs: board.swimlane_custom_field_definitions,
+    cardFieldDefs: board.custom_field_definitions,
+    isAdmin,
+    cards: board.cards,
+    columns: board.columns,
+    shownCardIds: filteredCardIds,
+    searchParams,
+    setSearchParams,
+  });
+  const laneSortOption = laneSort.sort ? laneSort.options.find((o) => o.key === laneSort.sort?.key) : undefined;
   // Every lane is hidden by the rules, by "hide unmatched", or one each. Requires the rules to hide at
   // least one lane: with none hidden by rules, an all-unmatched board is the no-match panel's job.
   // "Hide unmatched" completes the set only while some card matches: when no card matches, the no-match
@@ -2582,14 +2892,48 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [collapsedSwimlaneIds, laneFilterHiddenIds, unmatchedLaneIds],
   );
   const noCardMatch = !allLanesFilteredOut && board.cards.length > 0 && filteredCardIds !== null && filteredCardIds.size === 0;
+  const activeFilterCount = countActiveFilters(effectiveFilters);
+  // #2696 — one undo toast for every clear or removal (bar chips and Clear all, the panel, Show all cards).
+  const { changeWithUndo, endRun: endFilterUndoRun } = useFilterUndo({
+    filters, setFilters, activeFilterId, setActiveFilterId, notify: notifyToast, dismiss: dismissToast,
+  });
+  // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
+  const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
+  const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
+    setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
+  }, []);
+  // "Show filter bar" in the no-match state lands on the bar's first chip, so one filter can go instead of all.
+  const focusFirstChipRef = useRef(false);
+  const showFilterBarFromNoMatch = useCallback(() => {
+    focusFirstChipRef.current = true;
+    setShowFilters(true);
+  }, []);
+  useEffect(() => {
+    if (!showFilters || !focusFirstChipRef.current) return;
+    focusFirstChipRef.current = false;
+    document.querySelector<HTMLElement>('[role="group"][aria-label="Active filters"] [role="button"]')?.focus();
+  }, [showFilters]);
+  // Polite status when the bar hides while filters keep applying (#2696); skipped on the first render.
+  const [barAnnouncement, setBarAnnouncement] = useState("");
+  const barShownBefore = useRef(showFilters);
+  useEffect(() => {
+    if (barShownBefore.current === showFilters) return;
+    barShownBefore.current = showFilters;
+    setBarAnnouncement(showFilters ? "Filter bar shown." : activeFilterCount > 0 ? `Filter bar hidden. ${activeFilterCount} filter${activeFilterCount === 1 ? "" : "s"} still on.` : "Filter bar hidden.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the count is read at the moment of the toggle
+  }, [showFilters]);
   const showAllCards = useCallback(() => {
-    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them.
-    setFilters(filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER);
-    setActiveFilterId(null);
+    // Lane rules and "hide unmatched" are lane settings, not card filters: Show all cards keeps them,
+    // so the toast counts without them.
+    const clearedCount = countActiveFilters({ ...effectiveFilters, laneFilter: undefined });
+    changeWithUndo(
+      filters.laneFilter ? { ...EMPTY_FILTER, laneFilter: filters.laneFilter } : EMPTY_FILTER,
+      `${clearedCount} filter${clearedCount === 1 ? "" : "s"} cleared`,
+    );
     setShowChip("all");
     // The button unmounts; land on the All cards chip rather than <body>.
     setTimeout(() => document.querySelector<HTMLElement>('[data-show-chip="all"]')?.focus(), 0);
-  }, [setFilters, setShowChip, filters.laneFilter]);
+  }, [changeWithUndo, effectiveFilters, setShowChip, filters.laneFilter]);
 
   /**
    * #1147 — the active overlay's per-cell values for the whole grid, built once per
@@ -2736,7 +3080,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
 
   const noMatchPanel = noCardMatch ? (
-    <BoardNoMatchState line={noMatchLine(showChip, panelFilteredCardIds?.size ?? null)} onShowAll={showAllCards} />
+    <BoardNoMatchState
+      line={noMatchLine(showChip, panelFilteredCardIds?.size ?? null)}
+      onShowAll={showAllCards}
+      hiddenBarFilterCount={showFilters ? 0 : activeFilterCount}
+      onShowFilterBar={showFilterBarFromNoMatch}
+    />
   ) : null;
 
   // #2324 — Import cards links to the group's import flow (owner ruling 2026-11-16),
@@ -2794,7 +3143,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Each column track's floor, read by a separator drag (measureTrackLeftOf) to
   // keep the resized edge under the pointer when the min width holds the grid open.
   const gridTrackFloors = useMemo(() => gridTracks.map((gridTrack) => trackFloor(gridTrack)).join(" "), [gridTracks]);
-  useBoardViewWidthVar(scrollEl);
+  const bandSlots = useBoardViewWidthVar(scrollEl);
 
   // Custom collision detection: restrict candidates by the type of item being dragged
   // so that cell droppables don't steal hits from col: or swim: sortable targets.
@@ -2828,7 +3177,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     (cardId: number, column: Column, swimlane: Swimlane) => {
       const card = board.cards.find((c) => c.id === cardId);
       if (!card) return [];
-      return placementVerdict({ flags: board, columns: board.columns, cards: board.cards, card, column, lane: swimlane });
+      return placementVerdict({
+        flags: board, columns: board.columns, cards: board.cards, card, column, lane: swimlane,
+        // #2656: a predicted Block or Hard entry refusal is a verdict too.
+        entry: { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets },
+      });
+    },
+    [board],
+  );
+
+  // The Warn-mode drag sentence (#2656): a forward move into a Warn column the
+  // card does not meet goes through and is flagged; say so, with no verdict.
+  const entryWarnSentenceFor = useCallback(
+    (cardId: number, column: Column, swimlane: Swimlane) => {
+      const card = board.cards.find((c) => c.id === cardId);
+      if (!card || entryMode(column) !== "warn" || !isForwardMove(board.columns, card.column, column)) return "";
+      const unmet = unmetRequirements(card, column, swimlane, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets });
+      return entryWarnSentence(column.name, unmet.length);
     },
     [board],
   );
@@ -2917,13 +3282,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // (#1101). After the modal's own focus restore, which only acts when focus
   // would otherwise be lost.
   // A confirmed move re-renders the card in its new cell, so the element may
-  // not exist on the first frame: retry for a few frames before giving up.
-  const focusCardSoon = (cardId: number, framesLeft = 10) => {
-    requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`);
-      if (el) el.focus();
-      else if (framesLeft > 0) focusCardSoon(cardId, framesLeft - 1);
-    });
+  // not exist yet: useFocusWhenPresent focuses it in a layout effect and watches
+  // for a late mount instead of polling per frame (focus rule 3, #2632).
+  const requestFocus = useFocusWhenPresent();
+  const focusCardSoon = (cardId: number) => {
+    requestFocus(() => document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`));
   };
 
   const handleDragStart = (e: DragStartEvent) => {
@@ -2960,15 +3323,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // Entry criteria (#1101) are read only when no limit blocks the drop: a
     // blocked move is refused before anyone would check them.
     const criteria = verdict.length > 0 || Number.isNaN(cardId) ? [] : getEntryCriteria(cardId, col);
+    // #2656: a Warn column gives no verdict, but the live region still says
+    // the move will be flagged.
+    const warn = verdict.length > 0 || Number.isNaN(cardId) ? "" : entryWarnSentenceFor(cardId, col, swim);
+    // #2656: "You can override." only for a viewer the server would let force this move.
+    const dragged = board.cards.find((c) => c.id === cardId);
+    const viewerCanOverrideEntry = canOverride(overrideEligibility({
+      role: currentUser?.is_site_admin ? "site_admin" : board.current_user_role,
+      userId: currentUser?.id,
+      allowAssigneeOverride: board.allow_assignee_override,
+      card: dragged ?? null,
+    }));
     const suffix = verdict.length > 0
-      ? `. ${verdict.map((element) => trippedLimitSentence(element, board.allow_assignee_override)).join(" ")}`
-      : criteria.length > 0 ? `. ${entryCriteriaSentence(col.name, criteria)}` : "";
+      ? `. ${verdict.map((element) => trippedLimitSentence(element, board.allow_assignee_override, viewerCanOverrideEntry)).join(" ")}`
+      : (() => {
+          const parts = [warn, criteria.length > 0 ? entryCriteriaSentence(col.name, criteria) : ""].filter(Boolean);
+          return parts.length > 0 ? `. ${parts.join(" ")}` : "";
+        })();
     // The throttle keeps a fast pointer drag from flooding the live region,
     // but it must never swallow a blocked cell's verdict, which is the only
     // non-visual carrier of the drop ring: a cell with a verdict always
     // announces (ux-review on #1150). Entry criteria are the only non-visual
     // carrier of the drop message the same way (#1101).
-    if (dndHoverThrottleRef.current && verdict.length === 0 && criteria.length === 0) return;
+    if (dndHoverThrottleRef.current && verdict.length === 0 && criteria.length === 0 && !warn) return;
     if (dndHoverThrottleRef.current) clearTimeout(dndHoverThrottleRef.current);
     dndHoverThrottleRef.current = setTimeout(() => {
       dndHoverThrottleRef.current = null;
@@ -3023,6 +3400,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
       if (!mappedOverId.startsWith("swim:")) return;
       if (activeId === mappedOverId) return;
+      // #2698 — while a lane sort is on the screen order is not the board
+      // order, so a lane drag never writes positions (prompt: #2701).
+      if (laneSort.sort) return;
       const oldIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === activeId);
       const newIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === overId);
       if (oldIndex === -1 || newIndex === -1) return;
@@ -3099,10 +3479,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setPendingPolicyMove(null);
     setDndAnnouncement("Move canceled, the column or its policy changed");
     focusCardSoon(pendingPolicyMove.cardId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- focusCardSoon is a plain helper with no state; re-run only when the inputs to the check change
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- focusCardSoon only calls the stable requestFocus from useFocusWhenPresent; re-run only when the inputs to the check change
   }, [pendingPolicyMove, board.cards, board.columns]);
 
   const activeCount = countActiveFilters(effectiveFilters);
+  // #2696 — "N of M cards" while a filter is active. Beside the Filters button on a desktop; on a phone it is its
+  // own line under the toolbar (#2697), with the filter bar open or hidden.
+  const filterResultCount = activeCount > 0 && panelFilteredCardIds !== null
+    ? { shown: panelFilteredCardIds.size, total: board.cards.filter((c) => !c.archived_at).length }
+    : null;
 
   const hiddenCount = panelFilteredCardIds !== null
     ? board.cards.filter((c) => !c.archived_at).length - panelFilteredCardIds.size
@@ -3114,8 +3499,25 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
 
-    // Keyboard shortcuts only (#2435): Export and Settings are toolbar buttons
-    // beside it, so the overflow menu no longer carries them.
+    // Export and Board settings repeat the toolbar buttons (#2450): the reference menu lists them
+    // beside Keyboard shortcuts, and the toolbar buttons stay for one-click reach (#2435). Each
+    // carries the same gate as its button (canExport, isAdmin).
+    if (canExport) {
+      items.push({
+        id: "export",
+        label: "Export board",
+        icon: ExportIcon,
+        onSelect: () => setShowExport(true),
+      });
+    }
+    if (isAdmin) {
+      items.push({
+        id: "board-settings",
+        label: "Board settings",
+        icon: SettingsIcon,
+        onSelect: () => setShowSettings(true),
+      });
+    }
     items.push({
       id: "shortcuts",
       label: "Keyboard shortcuts",
@@ -3127,11 +3529,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     });
 
     return items;
-  }, []);
+  }, [canExport, isAdmin]);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
   // EVERY view branch below. Always mounted so the text swap is announced.
+  // The Lanes control (#2698) also owns the lane-filter notice's visible copy, so a phone shows one status line (#2702).
+  const laneOrderShown = view === "board" && !childrenMode && board.columns.length > 0 && board.swimlanes.length > 1;
   const cardActionNotice = (
     <div className="sr-only">
       <p role="status" aria-live="polite" aria-atomic="true" data-testid="card-action-status">{cardActionAnnouncement}</p>
@@ -3247,6 +3651,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             columns={board.columns}
             customFields={board.custom_field_definitions}
             boardName={board.name}
+            timeZone={board.time_zone}
             // The server 400s on an admin-only grouping field for a non-admin, so offer
             // exactly the fields the lane filter offers (same helper, same rule).
             // The lane filter's built-ins (#2336) are text, never a grouping field.
@@ -3285,6 +3690,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
+            backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
         )}
@@ -3319,34 +3725,123 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           last item and stays pinned to the trailing edge (on phones it is
           drawn only when not healthy, see below). */}
       {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
-      <nav aria-label="Board toolbar" className="min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:flex-nowrap max-sm:gap-x-1">
+      {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
+          beside five action buttons it would squeeze the view tabs to nothing. */}
+      <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${boardLayouts.length > 1 && view === "board" ? "" : "max-sm:flex-nowrap"}`}>
         <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
+          {boardLayouts.length > 1 && view === "board" && (
+            <div role="group" aria-label="Show" data-testid="show-mode" className="flex items-center gap-1.5 max-sm:order-first max-sm:basis-full max-sm:pt-1">
+              <span className="text-xs text-fg-secondary">Show</span>
+              <div className="flex border border-line-strong rounded overflow-hidden">
+                {boardLayouts.map((m, i) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={m === currentLayout}
+                    onClick={() => setShowMode(m)}
+                    className={`text-sm px-3 h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
+                  >
+                    <span className="inline-flex items-center gap-1"><ActiveMark active={m === currentLayout} />{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {childrenMode && view === "board" && !isPhone && childrenTotal != null && (
+            <span data-testid="children-board-total" className="text-xs text-fg-secondary">{childrenTotal} in progress</span>
+          )}
           <div className="flex-1 max-sm:hidden" />
           <div className="flex items-center gap-2 flex-wrap max-sm:order-2 max-sm:flex-nowrap max-sm:gap-1 max-sm:shrink-0">
+            {childrenMode ? (
+              // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
+              // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
+              // options, as the design ruling says, and opens them directly.
+              isPhone && (
+                <button
+                  type="button"
+                  data-filters-trigger
+                  aria-haspopup="dialog"
+                  aria-label="View options"
+                  onClick={(e) => openViewFromFilter(e.currentTarget)}
+                  className="inline-flex items-center justify-center h-11 min-w-11 rounded border border-line-strong text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                >
+                  {FilterIcon}
+                </button>
+              )
+            ) : (
             <FilterPanel
+              phoneOrder={isPhone}
+              currentUserId={currentUser?.id ?? null}
               board={board}
               filters={effectiveFilters}
-              onChange={(next) => { setActiveFilterId(null); setFilters(next); }}
+              onChange={(next) => { endFilterUndoRun(); setActiveFilterId(null); setFilters(next); }}
+              onChangeUndoable={changeWithUndo}
+              request={panelRequest}
+              resultCount={filterResultCount}
               activeCount={activeCount}
               icon={FilterIcon}
               savedFilters={savedFilters}
               savedFiltersLoading={savedFiltersLoading}
               activeFilterId={activeFilterId}
-              onLoadSaved={(sf) => { setFilters(hydrateFilter(sf)); setActiveFilterId(sf.id); }}
+              onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setActiveFilterId(sf.id); }}
               filterBarShown={showFilters}
               onToggleFilterBar={() => setShowFilters((v) => !v)}
               onOpenLaneFilters={openLaneFilters}
-              onSaveFilter={(name) => saveFilter(name, effectiveFilters)}
+              laneCardFilterActive={filteredCardIds !== null}
+              ignoredLaneRuleCount={ignoredLaneRuleCount}
+              onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               userDateFormat={userDateFormat}
               onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
             />
+            )}
             <span ref={presetPickerRef} className="contents">
               <BoardViewMenu
                 icon={ViewMenuIcon}
                 phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
+                childrenOptions={childrenMode ? (
+                  <div role="group" aria-label="Children" className="space-y-2">
+                    <div>
+                    <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Lanes</span>
+                    <SingleSelectDropdown<number>
+                      label="Lanes"
+                      ariaLabel="Lanes"
+                      portalMenu
+                      className="w-full"
+                      escapePriority={26}
+                      options={[{ value: 0, label: "All lanes" }, ...board.swimlanes.map((l) => ({ value: l.id, label: l.name }))]}
+                      selected={focusedSwimlaneId ?? 0}
+                      onChange={(v) => setChildrenFocus(v ? v : null)}
+                    />
+                    </div>
+                    {/* Phone: switches in the Filter and view sheet (canvas 2f g); desktop: the View menu's checkbox rows. */}
+                    {([["showDone", "Show done cards"], ["blockedOnly", "Blocked only"]] as const).map(([key, label]) => isPhone ? (
+                      <div key={key} className="flex min-h-11 flex-col justify-center">
+                        <ToggleField label={label} checked={childrenOptions[key]} onChange={(v) => setChildrenOptions({ ...childrenOptions, [key]: v })} />
+                      </div>
+                    ) : (
+                      <label key={key} className="flex items-center gap-2 text-sm text-fg min-h-11 sm:[@media(pointer:fine)]:min-h-8">
+                        <input type="checkbox" className="accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis" checked={childrenOptions[key]} onChange={(e) => setChildrenOptions({ ...childrenOptions, [key]: e.target.checked })} />
+                        {label}
+                      </label>
+                    ))}
+                    <div>
+                    <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Planned</span>
+                    <SingleSelectDropdown<PlannedOption>
+                      label="Planned"
+                      ariaLabel="Planned"
+                      portalMenu
+                      className="w-full"
+                      escapePriority={26}
+                      options={[{ value: "any", label: "Any" }, { value: "hide", label: "Hide planned" }, { value: "only", label: "Only planned" }]}
+                      selected={childrenOptions.planned}
+                      onChange={(v) => setChildrenOptions({ ...childrenOptions, planned: v ?? "any" })}
+                    />
+                    </div>
+                  </div>
+                ) : undefined}
                 presetPicker={
                   <SingleSelectDropdown<BoardPresetId>
                     label="Preset"
@@ -3480,8 +3975,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </div>
       </nav>
 
-      {/* Filter row — own row so it doesn't compress the toolbar */}
-      {showFilters && (
+      {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
+      {isPhone && !childrenMode && filterResultCount && (
+        <p data-testid="filters-result-count" className="px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
+          {filterResultCount.shown} of {filterResultCount.total} cards
+        </p>
+      )}
+
+      {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
+      {showFilters && !childrenMode && (
         <>
           {/* Preset tab pills — one-click load of saved filters, above the chip row */}
           {savedFilters.length > 0 && (
@@ -3506,18 +4008,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               />
             </div>
           )}
-          {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lanes popover is not portaled, so its checkbox label row carries its own max-sm:min-h-11. */}
-          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+          {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lane filters popover is portaled (#2697) and lifts its own controls. */}
+          {/* #2697 — on a phone the bar is one line: the saved-filters menu, controls and chips scroll sideways together
+              and the hide chevron stays fixed at the right edge, outside the scroller. */}
+          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+            <div data-filter-bar-scroll className="contents max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:flex-1 max-sm:min-w-0 max-sm:overflow-x-auto">
             <SavedFiltersDropdown
               boardId={board.id}
               filters={effectiveFilters}
               savedFilters={savedFilters}
               loading={savedFiltersLoading}
               onLoad={(sf) => {
+                endFilterUndoRun();
                 setFilters(hydrateFilter(sf));
                 setActiveFilterId(sf.id);
               }}
-              onSave={(name) => saveFilter(name, effectiveFilters)}
+              onSave={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               onDelete={removeFilter}
               firstElementRef={(el) => { filterBarFirstRef.current = el; }}
               externalTriggerRef={(el) => { (savedFiltersDropdownTriggerRef as React.MutableRefObject<HTMLButtonElement | null>).current = el; }}
@@ -3527,9 +4033,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               filters={effectiveFilters}
               onChange={(next) => {
                 // Any manual edit means the active preset no longer matches live state.
+                endFilterUndoRun();
                 setActiveFilterId(null);
                 setFilters(next);
               }}
+              onChangeUndoable={changeWithUndo}
+              onEditChip={(rowId, from) => requestPanel("editor", rowId, from)}
+              onShowMoreChips={(rowId, from) => requestPanel("active", rowId, from)}
               searchRef={searchRef}
               isSearching={isSearching}
               currentUser={currentUser}
@@ -3538,10 +4048,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               cardFilterActive={filteredCardIds !== null}
               ignoredLaneRuleCount={ignoredLaneRuleCount}
               lanesTriggerRef={lanesTriggerRef}
+              lanePreselectField={lanePreselect}
+              onLanePreselectConsumed={() => setLanePreselect(null)}
               scope={scope}
               onScopeChange={setScope}
               userDateFormat={userDateFormat}
             />
+            </div>
             <HideFilterBarButton onHide={() => { setShowFilters(false); focusFiltersTrigger(); }} />
           </div>
         </>
@@ -3549,6 +4062,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Always-mounted live region (text swapped inside) so the notice is announced reliably;
           margins live on the inner div so the empty wrapper takes no layout space. */}
       <div role="status" aria-live="polite" aria-atomic="true">
+        <span className="sr-only" data-testid="filter-bar-announcement">{barAnnouncement}</span>
         {searchTruncation && (
           <div className="mx-4 mt-2 px-4 py-2 bg-surface border border-line rounded-lg text-fg-tertiary text-sm">
             Showing the first {searchTruncation.shown.toLocaleString()} of {searchTruncation.total.toLocaleString()} matches; the rest are hidden. Narrow your search to see them.
@@ -3558,16 +4072,21 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </div>
       {/* #2205 — a lane that stopped matching the lane filters (useLaneFilterNotice).
           The text is announced through the live region above; this row is the visible copy. */}
-      {laneNotice && (
+      {laneNotice && !laneOrderShown && (
         <div className="flex items-center gap-2 px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
           <span aria-hidden="true" className="min-w-0">{laneNotice}</span>
-          <button type="button" onClick={openLaneFilters} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <button type="button" onClick={() => openLaneFilters()} className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-0.5 min-h-6 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             Edit lane filters
           </button>
           <button type="button" aria-label="Dismiss notice" onClick={dismissLaneNotice} className="w-6 h-6 max-sm:w-11 max-sm:h-11 rounded hover:bg-surface-hover text-fg-tertiary hover:text-fg flex items-center justify-center shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             <span aria-hidden="true">×</span>
           </button>
         </div>
+      )}
+      {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
+          Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
+      {laneOrderShown && (
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} />
       )}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
       {allLanesFilteredOut && (
@@ -3593,7 +4112,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {cardActionNotice}
 
       {/* Collapsed swimlanes strip — shows count and "Expand all swimlanes" button */}
-      {view === "board" && visibleCollapsedLaneCount > 0 && (
+      {/* Grid-only controls are absent in Children mode, which never honors them (#2370 regression-check). */}
+      {view === "board" && !childrenMode && visibleCollapsedLaneCount > 0 && (
         <div className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-1.5 flex items-center gap-3 text-sm text-info-on-tint shrink-0">
           <svg className="w-3.5 h-3.5 text-info-on-tint shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
             <line x1="2" y1="5" x2="14" y2="5" />
@@ -3616,7 +4136,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {/* Focus mode banner — sits outside the scroll container so it does not scroll away */}
-      {focusedSwimlaneId !== null && (
+      {focusedSwimlaneId !== null && !childrenMode && (
         <div className="bg-primary/15 border-b border-primary-emphasis/40 px-4 py-2 flex items-center gap-3 text-sm text-info-on-tint transition-opacity duration-150">
           <svg className="w-3.5 h-3.5 text-info-on-tint shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <circle cx="8" cy="8" r="3" />
@@ -3645,7 +4165,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{dndAnnouncement}</div>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{overlayAnnouncement}</div>
 
-      {board.columns.length > 0 && (
+      {board.columns.length > 0 && !childrenMode && !matrixMode && (
         <ShowChips
           active={showChip}
           counts={showChipCountsValue}
@@ -3659,6 +4179,64 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         />
       )}
 
+      {childrenMode ? (
+        <SectionErrorBoundary section="Children mode">
+          <ChildrenModeView
+            boardId={board.id}
+            laneId={childrenLane}
+            focusLaneId={focusedSwimlaneId}
+            laneFocusRequest={childrenLaneFocus}
+            onLaneFocusDone={clearChildrenLaneFocus}
+            options={childrenOptions}
+            onOptionsChange={setChildrenOptions}
+            onOpenParent={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
+            phone={isPhone}
+            laneColors={isPhone ? Object.fromEntries(board.swimlanes.map((s) => [s.id, s.color])) : undefined}
+            boardName={board.name}
+            stalenessDays={board.staleness_threshold_days ?? 14}
+            onBoardTotal={setChildrenTotal}
+            onFocusLane={setChildrenFocus}
+            onEditLane={isAdmin ? setChildrenEditLaneId : undefined}
+            onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
+            refreshKey={childrenViewTick}
+            currentUserId={currentUser?.id ?? null}
+            userTimezone={userTimezone}
+          />
+          {childrenEditLane && (
+            <EditSwimlaneModal
+              boardId={board.id}
+              swimlane={childrenEditLane}
+              cardCount={board.cards.filter((c) => c.swimlane === childrenEditLane.id).length}
+              columns={board.columns}
+              laneCards={board.cards.filter((c) => c.swimlane === childrenEditLane.id)}
+              boardColors={boardColors}
+              limitFlags={board}
+              members={board.members}
+              onUpdated={(sl) => { handleLocalSwimlaneUpdated(sl); setChildrenEditLaneId(null); }}
+              onDeleted={(id) => { void onSwimlaneDeleted(id); setChildrenEditLaneId(null); }}
+              onClose={() => setChildrenEditLaneId(null)}
+              swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
+              userDateFormat={userDateFormat}
+            />
+          )}
+        </SectionErrorBoundary>
+      ) : matrixMode ? (
+        <SectionErrorBoundary section="Dimension matrix">
+          <DimensionMatrixView
+            board={board}
+            isAdmin={isAdmin}
+            filters={matrixFilters}
+            ignoredFilters={matrixIgnoredFilters}
+            refreshKey={matrixTick}
+            onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
+            onBackToCards={() => setShowMode("cards")}
+            onSetUpDimensions={isAdmin ? openCardFields : undefined}
+            onClearFilters={() => { setFilters(EMPTY_FILTER); setActiveFilterId(null); }}
+            userDateFormat={userDateFormat}
+            phone={isPhone}
+          />
+        </SectionErrorBoundary>
+      ) : (
       <SectionErrorBoundary section="Board grid">
       <DndContext sensors={selectedCard || peekCardId !== null || isPhone || movesPaused ? noSensors : sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} collisionDetection={collisionDetection}>
         {/* flex-row wrapper lets the activity drawer sit alongside the scroll container */}
@@ -3688,6 +4266,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           {isPhone && noMatchPanel}
           {isPhone && board.columns.length > 0 ? (
             <PhoneBoard
+              entryUnmetByCard={entryUnmetByCard}
               columns={board.columns.filter((c) => !hiddenColumnIds.has(c.id))}
               swimlanes={board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id))}
               cards={board.cards}
@@ -3731,6 +4310,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onAddSwimlane={() => { setInsertSwimlanePosition(null); setShowAddSwimlane(true); }}
               focusedSwimlaneId={focusedSwimlaneId}
               onFocusLane={enterFocus}
+              childrenAction={childrenModeAvailable ? { counts: childrenLaneCounts, onOpen: openChildrenLane } : undefined}
               onExitFocus={exitFocus}
               addRequest={phoneAddRequest}
               onAddRequestHandled={clearPhoneAddRequest}
@@ -3761,6 +4341,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               {board.columns.map((col, idx) => (
                 <React.Fragment key={col.id}>
                   <ColumnHeader
+                    entryUnmet={entryUnmetByColumn.get(col.id) ?? 0}
                     showSubColumns={showSubColumns}
                     column={col}
                     cards={board.cards.filter((c) => c.column === col.id)}
@@ -3769,8 +4350,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     isIntakeColumn={col.id === intakeColumnId}
                     swimlanes={board.swimlanes}
                     customFieldDefinitions={board.custom_field_definitions}
+                    customFieldSets={board.custom_field_sets}
                     isAdmin={isAdmin}
                     onColumnUpdated={handleColumnUpdated}
+                    onOpenEntryRequirements={isAdmin && !demoMode ? openEntryRequirements : undefined}
                     onRequestDelete={(col) => setConfirmDeleteColumn(col)}
                     collapsed={collapsedColumnIds.has(col.id)}
                     hidden={hiddenColumnIds.has(col.id)}
@@ -3827,12 +4410,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // so that DnD reordering remains functional even in focus mode.
             <SortableContext items={board.swimlanes.map((s) => `swim:${s.id}`)} strategy={verticalListSortingStrategy}>
               {(() => {
-                const visible = board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                const visible = laneSort.ordered.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 return visible.map((swimlane, idx) => (
                   <React.Fragment key={swimlane.id}>
                     <RowSeparator
                       isAdmin={isAdmin}
-                      onInsert={() => { setInsertSwimlanePosition(idx); setShowAddSwimlane(true); }}
+                      // #2698 — idx indexes the viewer's (sorted, filtered) list; the insert
+                      // writes board order, so map it to the board index of the lane below.
+                      onInsert={() => { setInsertSwimlanePosition(board.swimlanes.findIndex((s) => s.id === swimlane.id)); setShowAddSwimlane(true); }}
                       currentHeight={idx > 0 ? (viewPrefs.swimlaneHeights[visible[idx - 1].id] ?? undefined) : undefined}
                       setHeight={idx > 0 ? (h) => setSwimlaneHeight(visible[idx - 1].id, h) : undefined}
                       gridTemplate={gridTemplate}
@@ -3842,6 +4427,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     <SwimlaneRow
                       healthAutoEnabled={board.health_auto_enabled}
                       swimlane={swimlane}
+                      sortBand={laneSort.sort ? (
+                        <LaneSortBandSlot
+                          lane={swimlane}
+                          value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx)}
+                          pinned={laneSort.sort.pins.includes(swimlane.id)}
+                          onTogglePin={() => laneSort.togglePin(swimlane)}
+                        />
+                      ) : undefined}
                       gridTemplate={gridTemplate}
                       colWidths={colWidths}
                       setColumnWidth={setColumnWidth}
@@ -3882,6 +4475,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onToggleCollapse={() => toggleCollapsedSwimlane(swimlane.id)}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}
+                      childrenAction={childrenModeAvailable ? { inProgress: childrenLaneCounts.get(swimlane.id) ?? null, onOpen: () => openChildrenLane(swimlane.id) } : undefined}
                       isFocused={focusedSwimlaneId === swimlane.id}
                       density={effectiveCardDensity}
                       userTimezone={userTimezone} currentUserId={currentUser?.id}
@@ -3892,6 +4486,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       customFieldDefinitions={board.custom_field_definitions}
                       swimlaneFieldDefinitions={board.swimlane_custom_field_definitions}
               laneDetailsCap={board.lane_details_cap}
+                      bandSlots={bandSlots}
                       hideRowChipFieldNames={board.show_row_chip_field_names === false}
                       onEditFieldOrder={canEditSwimlaneFieldOrder(isAdmin, board.swimlane_custom_field_definitions.length) ? openSwimlaneFieldOrder : undefined}
                       onManageSwimlaneFields={isAdmin ? openSwimlaneFieldOrder : undefined}
@@ -3905,13 +4500,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       rollupField={resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions)}
                       getDropVerdict={getDropVerdict}
                       getEntryCriteria={getEntryCriteria}
+                      entryUnmetByCard={entryUnmetByCard}
                     />
                   </React.Fragment>
                 ));
               })()}
               {/* Bottom separator — resizes the last swimlane */}
               {(() => {
-                const visible = board.swimlanes.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                const visible = laneSort.ordered.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 const last = visible[visible.length - 1];
                 return (
                   <RowSeparator
@@ -3965,7 +4561,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onRetryHistory={savedActivity.retry}
             truncated={savedActivity.truncated || drawerFeed.truncated}
             onClose={() => setDrawerOpen(false)}
-            onOpenHistory={() => setSearchParams({ view: "history" }, { replace: true })}
+            // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
+            onOpenHistory={() => setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true })}
             tab={drawerView ?? "recent"}
             onTabChange={setDrawerView}
             archivedContent={
@@ -4010,6 +4607,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </DragOverlay>
       </DndContext>
       </SectionErrorBoundary>
+      )}
 
       {cardMenu && (() => {
         const menuCards = cardMenu.cardIds.map((id) => board.cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
@@ -4145,6 +4743,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             blockFormRequest={blockFormRequest}
             tabRequest={tabRequest}
             backToParentId={childrenNav?.cardId === selectedCard.id ? childrenNav.fromParent : null}
+            backScroll={childrenNav?.cardId === selectedCard.id ? childrenNav.fromScroll : null}
             focusChildId={childrenNav?.cardId === selectedCard.id ? childrenNav.focusChild : null}
           />
         </SectionErrorBoundary>
@@ -4174,9 +4773,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <BoardSettingsModal
           board={board}
           isAdmin={isAdmin}
+          bandSlots={bandSlots}
           onFieldSetsUpdated={onFieldSetsApplied}
           onClose={closeSettings}
           initialTab={settingsInitialTab}
+          initialEntryColumnId={settingsEntryColumnId}
           focusFirstStoppedWebhook={webhookDeepLink}
           webhookChange={webhookChange}
           webhookReconnectSignal={socketReconnectSeq}
@@ -4328,6 +4929,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <p className="text-danger text-sm mb-1">
               If the column contains any archived cards, they will also be permanently deleted.
             </p>
+            {/* #2788: done columns are read as they are now, so a deleted one's completions leave past analytics. Warned, never refused. */}
+            {confirmDeleteColumn.is_done && (
+              <p className="text-fg-tertiary text-sm mb-1" data-testid="delete-done-column-analytics-warning">
+                Analytics will stop counting the cards finished here, so past throughput, cycle time, velocity and cumulative flow will change.
+              </p>
+            )}
             <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
             {requireType && (
               <div className="mb-5">

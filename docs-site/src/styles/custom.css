@@ -1,0 +1,20 @@
+/* Visiban docs: stock Starlight, with the Visiban brand accent (#2019).
+ *
+ * The accent is the app's brand blue: --primary in frontend/src/index.css
+ * (37 99 235, Tailwind blue-600, "Brand blue is identical in both themes").
+ * Starlight derives links, the active sidebar item, focus rings and buttons
+ * from these three tokens; -low is the tinted background and -high the
+ * readable text on it, so each theme gets its own pair around the same hue.
+ * Starlight's dark theme is :root; its light theme is [data-theme='light'].
+ */
+:root {
+  --sl-color-accent-low: #172554; /* blue-950 */
+  --sl-color-accent: #2563eb; /* blue-600, --primary */
+  --sl-color-accent-high: #bfdbfe; /* blue-200 */
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dbeafe; /* blue-100 */
+  --sl-color-accent: #2563eb; /* blue-600, --primary */
+  --sl-color-accent-high: #1e3a8a; /* blue-900 */
+}

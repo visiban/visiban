@@ -67,6 +67,17 @@ When asked to create a release, invoke `/release`. The skill handles version str
 
 ---
 
+## Pre-MR gate batch: `api-docs` addition
+
+This repo **adds one gate** to the pre-MR gate batch defined in the user-level `~/.claude/CLAUDE.md` (`regression-check`, `security-review`, `rbac-check`, `perf-check`, `broadcast-check`, `migration-check`). The global list is unchanged; this is an addition, not a contradiction.
+
+- **Trigger:** run `api-docs` in the same parallel batch whenever the diff changes a view, viewset, serializer, or permission file (the same trigger as `rbac-check` + `security-review`).
+- **It is the one writer in the batch.** It edits `docs/api/` in the implementer's worktree. The implementer reviews those edits and commits them with the branch; the gate does not commit.
+- Record it in the MR's `## Gates` section as `gate: api-docs — <N> findings`, like any other gate. `n/a` when no view, serializer, or permission file changed.
+- Reverse if fewer than 30% of the next 40 `api-docs` runs from this trigger have a finding (#2684).
+
+---
+
 ## Cost discipline — always on
 
 Claude Code sessions on this repo run at roughly 110 M tokens per active day; the prompt cache makes that affordable only while it stays warm. Apply these by default:
@@ -105,7 +116,7 @@ Claude Code sessions on this repo run at roughly 110 M tokens per active day; th
 ## Documentation conventions
 
 - Docs live in the OSS repo alongside the code — never split into a separate repo
-- When writing or updating documentation, invoke `/docs` — it covers structure, version callouts, enterprise callouts, nav updates, and build verification
+- When writing or updating documentation, use the `docs-writer` agent (`.claude/agents/docs-writer.md`) — it covers structure, version callouts, enterprise callouts, sidebar updates, and build verification. The site is built by `docs-site/`; see `docs/maintainers/docs-site.md`
 
 ---
 
@@ -224,7 +235,7 @@ Enterprise features are things like: SAML, SCIM (directory sync / JIT provisioni
 
 ## Frontend UI conventions
 
-See [`frontend/CLAUDE.md`](frontend/CLAUDE.md) for all frontend UI and branding rules — color tokens, buttons, inputs, dropdowns, modals, badges, swimlanes, typography, version display, and more.
+See [`frontend/CLAUDE.md`](frontend/CLAUDE.md) for all frontend UI and branding rules. It is an always-loaded index: the rules that apply to almost every edit (color tokens, buttons, inputs, dropdown menus, typography, focus, motion) are there in full, and its Topic index points to the `frontend/ui-conventions/<topic>.md` file for everything else (modals, badges, cards, swimlanes, settings, charts and more). A new rule goes into its topic file, plus one index line for a new section; `frontend-claude-md-size` in CI caps the index at 64 KiB (#2681).
 
 ---
 

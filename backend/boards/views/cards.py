@@ -39,16 +39,17 @@ from ..services import cards as card_services
 from ..services.notifications import (
     card_watcher_ids, create_notifications, notify_checklist_item_assigned, quoted_card_verb,
 )
+from ..services.entry_requirements import warn_record_items
 from ..services.errors import CardNotFound, CardServiceError
 from ..utils import extract_mentions, _get_effective_member_ids, _get_assignable_member_ids
 from ..models import (
     BoardMembership, Card, CardActivity, CardAttachment,
     CardChecklist, CardComment, CardGateTransition, CardMovement, CardParentLink, CardRelation, Label,
-    CustomFieldDefinition, Notification,
+    CustomFieldDefinition, CustomFieldValue, Notification,
 )
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_roles
 from ..serializers import (
-    _PARKED_DIMENSION_PLANS,
+    _PARKED_CUSTOM_FIELD_VALUES, _PARKED_DIMENSION_PLANS,
     BlockCardSerializer, CardBlockSerializer, DimensionPlanWriteSerializer, UnblockCardSerializer,
     CardSerializer, CardMovementSerializer, CardGateTransitionSerializer, CardCommentSerializer,
     CardActivitySerializer, CardAttachmentSerializer, CardChecklistSerializer,
@@ -75,6 +76,10 @@ _PERM_DENIED = "You do not have permission to perform this action."
 # Page size of GET .../children/ (#1104). Half the per-parent cap, so a full
 # parent is two pages.
 CHILDREN_PAGE_SIZE = 50
+
+#: Add child's optional ``due_date`` (#2549): the card serializer's own field
+#: shape, so the boundary accepts exactly what a card edit accepts.
+_ADD_CHILD_DUE_DATE = serializers.DateField(required=False, allow_null=True)
 
 
 def _picker_params(request):
@@ -1043,11 +1048,15 @@ class CardViewSet(viewsets.ModelViewSet):
         board, role = self._board_and_role()
         card_services.require_mutation_role(actor=request.user, board=board, role=role)
         self._create_override = None
+        self._create_entry_unmet = None
         response = super().create(request, *args, **kwargs)
         if self._create_override:
             # Additive (#1923), as the move and restore bodies carry it:
             # present only when a limit was overridden.
             response.data["override"] = self._create_override
+        if self._create_entry_unmet:
+            # Additive (#1923 MR B): only when a Warn requirement was unmet.
+            response.data["entry_unmet"] = self._create_entry_unmet
         return response
 
     def perform_create(self, serializer):
@@ -1079,10 +1088,23 @@ class CardViewSet(viewsets.ModelViewSet):
         # broadcast payload already computed the open visit (#459), so hand it
         # over rather than spending a query on the same answer.
         serializer.instance._column_entered_at = result.payload["column_entered_at"]
+        # Likewise the entry override (#2656) the service parked on its card.
+        serializer.instance._entry_override_at = getattr(result.card, "_entry_override_at", None)
+        serializer.instance._entry_override_reason = getattr(result.card, "_entry_override_reason", "")
         # A card created in this request has no dimension plans (#1922), so
         # park the empty list rather than let the 201 body query the manager.
         setattr(serializer.instance, _PARKED_DIMENSION_PLANS, [])
+        # The 201 body reads the values twice: custom_field_values, and
+        # dimension_states (#2651), which needs each row's definition. Park one
+        # definition-joined read for both, as _card_queryset does, so the
+        # second field costs no query of its own.
+        setattr(serializer.instance, _PARKED_CUSTOM_FIELD_VALUES, list(
+            CustomFieldValue.objects.filter(card=serializer.instance).select_related(
+                "field_definition",
+            ).order_by("field_definition__position", "field_definition_id")
+        ))
         self._create_override = result.payload.get("override")
+        self._create_entry_unmet = result.payload.get("entry_unmet")
 
     def perform_destroy(self, instance):
         board, role = self._board_and_role()
@@ -1477,7 +1499,14 @@ class CardViewSet(viewsets.ModelViewSet):
             name="CardMove",
             fields={
                 "column_id": serializers.IntegerField(),
-                "swimlane_id": serializers.IntegerField(),
+                "swimlane_id": serializers.IntegerField(
+                    required=False, allow_null=True,
+                    help_text=(
+                        "Since 1.3 (#2370): omitted or null keeps the card's current swimlane, "
+                        "read under the move's lock, so a column-only move never sends back a "
+                        "stale lane."
+                    ),
+                ),
                 "position": serializers.IntegerField(
                     required=False, default=0,
                     help_text=(
@@ -1731,6 +1760,9 @@ class CardViewSet(viewsets.ModelViewSet):
             "blocked", "unblocked",
             # Every custom field value change (#1921), dimension or not.
             "custom_field_changed",
+            # Since 1.3 (#2703): dimension plan edits.
+            "dimension_owner_changed", "dimension_next_action_changed",
+            "dimension_target_date_changed",
         ],
         "checklist": [
             "checklist_item_added", "checklist_item_checked",
@@ -1981,6 +2013,9 @@ class CardViewSet(viewsets.ModelViewSet):
                     "from_gates_passed": m.from_gates_passed,
                     "from_gates_open": m.from_gates_open,
                     "to_gates_passed": m.to_gates_passed,
+                    # Additive (#2655): the Warn record, null unless the card
+                    # entered a ``warn`` column with unmet requirements.
+                    "entry_unmet": warn_record_items(m.entry_unmet),
                 },
             })
 
@@ -2842,12 +2877,17 @@ class CardViewSet(viewsets.ModelViewSet):
         # `unique_together` does not backstop that: (A, B, blocks) and
         # (B, A, blocks) are two different tuples.
         #
-        # Locking is ordered by pk so two requests naming the same pair in
-        # opposite directions queue instead of deadlocking, and it is
-        # board-scoped so it can only ever lock rows the caller already has
-        # access to. On a backend without SELECT FOR UPDATE (SQLite, used by
-        # the test harness) it is skipped — SQLite serializes writers at the
-        # database level, so the race it guards against cannot occur there.
+        # Locking is ordered by pk. Without it the query falls back to
+        # `Card.Meta.ordering` (position), which is not unique and changes on a
+        # move. Two link requests usually still lock in the same order (so a
+        # two-request test cannot reliably show the bug), but not if a move
+        # commits between their reads. pk never changes, so it holds against
+        # other requests to this view and other pk-ordered lockers such as
+        # `move_card`. The lock is board-scoped, so it can only ever lock rows
+        # the caller already has access to. On a
+        # backend without SELECT FOR UPDATE (SQLite, used by the test harness)
+        # it is skipped — SQLite serializes writers at the database level, so
+        # the race it guards against cannot occur there.
         # A ValidationError raised in here rolls back an empty transaction and
         # still reaches DRF as a 400.
         with transaction.atomic():
@@ -3086,6 +3126,21 @@ class CardViewSet(viewsets.ModelViewSet):
                         "(#2211, since 1.3). Default true; false leaves the child unassigned."
                     ),
                 ),
+                "needed_at_column": serializers.IntegerField(
+                    required=False, allow_null=True,
+                    help_text=(
+                        "Needed (#2371, since 1.3): a later column on this card's board, so the child "
+                        "is planned until this card reaches it. Omitted or null: Needed: Now."
+                    ),
+                ),
+                "due_date": serializers.DateField(
+                    required=False, allow_null=True,
+                    help_text=(
+                        "The child's due date, YYYY-MM-DD (#2549, since 1.3). Omitted or null: none. "
+                        "On a planned child it is stored but inactive (not Overdue, Due soon or "
+                        "Stale) until the child is released."
+                    ),
+                ),
                 "expected_assignee_id": serializers.IntegerField(
                     required=False, allow_null=True,
                     help_text=(
@@ -3155,6 +3210,15 @@ class CardViewSet(viewsets.ModelViewSet):
         expected = body.get("expected_assignee_id")
         if has_expected and expected is not None and (isinstance(expected, bool) or not isinstance(expected, int)):
             raise serializers.ValidationError({"expected_assignee_id": ["Must be an integer or null."]})
+        # #2549: optional stored due date, validated here at the boundary by the
+        # same DRF DateField the card serializer uses (YYYY-MM-DD or null).
+        # Omitted or null stores none, as before. On a planned child it is
+        # inactive until release (``card_signals.not_planned_q``), so it never
+        # sits in Due soon while the work waits.
+        try:
+            due_date = _ADD_CHILD_DUE_DATE.run_validation(body.get("due_date"))
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({"due_date": exc.detail}) from exc
 
         def make_card(*, board, role, column, swimlane):
             # Read under create_child's board locks, so a member removed from
@@ -3179,6 +3243,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 save=lambda position: Card.objects.create(
                     board=board, column=column, swimlane=swimlane, title=title,
                     created_by=request.user, position=position, assignee_id=assignee_id,
+                    due_date=due_date,
                 ),
                 render=render,
                 # The lane team's pre-assigned member is told, like any assignment.
@@ -3195,7 +3260,8 @@ class CardViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         responses={200: OpenApiResponse(response=ChildBoardOptionsSerializer, description=(
-            "`{fixed_board, default, boards, can_set_default, boards_total, disabled_reason, default_team}`, "
+            "`{fixed_board, default, boards, can_set_default, boards_total, disabled_reason, default_team, "
+            "unavailable, unavailable_total}`, "
             "computed for the caller. "
             "`fixed_board` is the board this card's children are already on "
             "(`{hidden: true}` when the caller cannot open it; otherwise with `can_add`, "
@@ -3205,13 +3271,18 @@ class CardViewSet(viewsets.ModelViewSet):
             "them all, #2449), each with `can_set_default`. `disabled_reason` is `parent_archived` "
             "when this card is archived (#2447), else null. `default_team` is the parent card's "
             "lane team as `{swimlane, member_ids}`, or null; when it is not null, each `boards` "
-            "entry and a visible `fixed_board` also carry `default_assignee_id`."
+            "entry and a visible `fixed_board` also carry `default_assignee_id`. `unavailable` "
+            "(since 1.3, #2719) lists the boards where the caller is member or higher that cannot "
+            "take a child yet, as `{id, name, reason}` (`no_column`, `no_swimlane` or "
+            "`first_column_closed`), at most 100, by name, so the chooser can show them disabled; "
+            "`unavailable_total` (since 1.3, #2720) counts them all."
         ))},
         description=(
             "The Add child chooser's options for this card (#2208, since 1.3). Minimum "
             "role: any role on this card's board; `boards` lists only boards where the "
-            "caller is member or higher, whose cards cannot have children and whose "
-            "first column allows card creation."
+            "caller is member or higher, whose cards cannot have children, that have a "
+            "swimlane, and whose first column allows card creation; `unavailable` names "
+            "the caller's other member-or-higher boards that fail that rule (#2719)."
         ),
     )
     @action(detail=True, methods=["get"], url_path="child-board-options")

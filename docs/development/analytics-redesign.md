@@ -11,7 +11,7 @@ This page is the build spec for the redesigned Analytics tab. It records the des
 
 ## What wins when sources disagree
 
-1. `frontend/CLAUDE.md`, including § Charts. The design follows it, with the three color exceptions that § Charts now lists for this tab; if another conflict remains, the rule wins and the conflict is a bug in this page.
+1. `frontend/CLAUDE.md` and its topic files, including `frontend/ui-conventions/analytics-and-history.md` § Charts. The design follows it, with the three color exceptions that § Charts now lists for this tab; if another conflict remains, the rule wins and the conflict is a bug in this page.
 2. This page.
 3. The screenshots in `docs/development/analytics-redesign/`.
 4. The artboard sources in `docs/development/analytics-redesign/artboards/`, for exact copy, order and spacing.
@@ -69,7 +69,7 @@ Chart rows are two equal columns from `lg` and one column below, and a chart fra
 ## Bottleneck panel
 
 - Eyebrow "Bottleneck", then the column name as the panel heading.
-- One sentence built from returned numbers: median wait in the column, its share of the cycle, queue size at the start and end of the period, the WIP limit when one is set, and cards arriving and leaving per week.
+- One sentence built from returned numbers: median time in the column (called "median wait" before #2750), its share of the cycle, queue size at the start and end of the period, the WIP limit when one is set, and cards arriving and leaving per week.
 - Two buttons: a primary button that opens the column drawer ("See the N cards"), and "Open on board".
 - The panel uses the warning border, because a named bottleneck is a system signal.
 - **No bottleneck returned:** heading "Too early to say" or "No bottleneck", with the reason. See [States](#states).
@@ -110,7 +110,7 @@ One row, left to right, inside a box that scrolls sideways when the panel is nar
     - column name
     - one square per card in the column now; squares beyond the WIP limit are hollow
     - "N of limit", plus "M over limit" when over
-    - median wait
+    - median time (was "median wait", #2750)
     - queue change over the period ("Queue +7 since Aug 16" or "Queue steady")
 - The bottleneck column box has the warning border.
 - A final connector and a **Done** box with the number finished in the period.
@@ -165,7 +165,7 @@ One list that replaces the stalled-cards table.
 Opens from a column box or from the bottleneck panel's primary button. Reuse `FlowDrillDrawer`.
 
 - Heading: column name, and "N cards in this column now, limit L".
-- Three figures: in column against the limit, median wait, cards past the 85th percentile.
+- Three figures: in column against the limit, median time (was "median wait", #2750), cards past the 85th percentile.
 - The oldest card expanded: title, age, swimlane and blocked state, a bar of its time by column, one sentence naming the time in this column, and an "Open card" button that opens the card detail (`onOpenCard`).
 - The screenshot also shows a "Movement history" button. Do not build it; "Open card" already leads there.
 - The remaining cards, oldest first. Five show at first; a "Show N more" button reveals the rest. The screenshot shows this as plain text.
@@ -253,7 +253,7 @@ Smallest text is 12px everywhere.
 
 ### Chart colors
 
-`frontend/CLAUDE.md` § Charts keeps one hue as the default and lists three exceptions for this tab. This table is the full mapping.
+`frontend/ui-conventions/analytics-and-history.md` § Charts keeps one hue as the default and lists three exceptions for this tab. This table is the full mapping.
 
 | Mark | Color |
 |---|---|
@@ -329,7 +329,7 @@ No shipped analytics feature is removed, which keeps the page inside the open-co
 
 - `docs/features/analytics.md`: it describes the heatmap, the Age/Throughput toggle, the 7/30/90 pills, the stalled table and the blocked table, and uses "Throughput" for dwell time. After the change "Throughput" means cards finished per week everywhere.
 - `docs/api/`: every added field and parameter.
-- `frontend/CLAUDE.md` § Charts: any new rule `ux-review` surfaces. It already lists this tab's three color exceptions and points here.
+- `frontend/ui-conventions/analytics-and-history.md` § Charts: any new rule `ux-review` surfaces. It already lists this tab's three color exceptions and points here.
 
 ## Decisions
 
@@ -355,7 +355,7 @@ For `ux-review` and `completeness-check` on the implementing MRs:
 - [ ] All four states render as in `states.png`
 - [ ] No sideways page scroll at 390px
 - [ ] Light and dark themes both pass the contrast rules in `frontend/CLAUDE.md`
-- [ ] `docs/features/analytics.md`, `docs/api/` and `frontend/CLAUDE.md` § Charts are updated in the same MR
+- [ ] `docs/features/analytics.md`, `docs/api/` and `frontend/ui-conventions/analytics-and-history.md` § Charts are updated in the same MR
 
 ## Artboard sources
 

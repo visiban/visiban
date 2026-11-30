@@ -62,6 +62,8 @@ docker compose -f docker-compose.prod.yml exec -T db \
 
 **Tip:** store the backup outside the container. A local file on the host is sufficient for most deployments; offsite storage is recommended for production.
 
+**Yes, but:** `scripts/backup.sh` *(1.3+)* takes the same dump plus the media archive, and fails loudly on an empty or truncated dump. See [Back up and restore](backup-and-restore.md). On Kubernetes, trigger the backup CronJob by hand before upgrading: `kubectl create job --from=cronjob/<release>-backup pre-upgrade-backup`.
+
 ### 2. Point `APP_VERSION` at the new release and pull it
 
 The production stack runs the released images named by `APP_VERSION` in `.env` and builds nothing locally. Changing that line selects the new version. Without it, `pull` fetches the version you already run.
@@ -150,7 +152,7 @@ A `NOT NULL` column without a default added to an existing table blocks any `INS
 If a column genuinely must be `NOT NULL` with no default, the migration must be split across releases:
 
 1. Release N: add the column as nullable.
-2. Backfill data (can be done in the same migration or a data migration).
+2. Backfill data in a separate, batched data migration (see [Backfilling a column with RunPython](../development/database-migrations.md#backfilling-a-column-with-runpython)).
 3. Release N+1: add the `NOT NULL` constraint as a separate migration.
 
 ### Rule 2 — Never drop a column in the same migration that removes the ORM reference
@@ -317,7 +319,7 @@ After rolling back, restart the backend container with the previous image versio
 
 ### Restoring from backup
 
-A database that a newer release has migrated cannot be run by the older release, so a restore always goes together with rolling the image tag back to the version the backup was taken on. The backup from [step 1](#1-back-up-the-database) is a plain SQL file, so it is restored with `psql`, not `pg_restore`. It contains no `DROP` statements, so restore into a freshly created, empty database. This is a minimal procedure; the full backup and restore playbook is tracked in [#861](https://gitlab.com/visiban/visiban/-/issues/861).
+A database that a newer release has migrated cannot be run by the older release, so a restore always goes together with rolling the image tag back to the version the backup was taken on. The backup from [step 1](#1-back-up-the-database) is a plain SQL file, so it is restored with `psql`, not `pg_restore`. It contains no `DROP` statements, so restore into a freshly created, empty database. This is a minimal procedure; for a set written by `scripts/backup.sh` (database and media), use `scripts/restore.sh` as described in [Back up and restore](backup-and-restore.md#restore).
 
 !!! danger "This replaces the live database"
     Everything written since the backup is lost, including cards moved and comments added after the upgrade. Keep a copy of the backup file, and take a fresh `pg_dump` of the current state first if there is any chance you will want it.
@@ -376,6 +378,33 @@ Read the notes for every version between your current release and the target bef
 
 ### Upgrading to 1.3.x
 
+!!! note "Helm: `helm uninstall` now keeps the media PVC"
+    Since 1.3 the chart annotates the `<release>-media` PVC with `helm.sh/resource-policy: keep` (`backend.mediaPersistence.keepOnUninstall`, default `true`, #1464). Before, `helm uninstall` deleted the PVC and every uploaded attachment on it. The `helm upgrade` to 1.3 adds the annotation to your existing PVC; nothing else about it changes.
+
+    - **After an uninstall the PVC stays, and keeps using storage.** A reinstall under the same release name and namespace adopts it again. To delete it for good: `kubectl -n <namespace> delete pvc <release>-media`.
+    - **To keep the old behavior** (uninstall deletes the media), set `backend.mediaPersistence.keepOnUninstall: false` and run `helm upgrade`, which removes the annotation. Do this only if you have another copy of the attachments. See [What `helm uninstall` keeps](backup-and-restore.md#what-helm-uninstall-keeps).
+
+!!! note "Helm: the backend memory limit default rose from 512Mi to 1Gi"
+    Since 1.3 the chart's default `backend.resources.limits.memory` is `1Gi` (#2431). A 3-year, 12k-card board peaked at 676-720 MB of process memory on one Analytics drill-down, which a 512 MB limit cannot hold.
+
+    - **Installs on the default.** The backend pod may now use up to 1 GiB. `requests` is unchanged (`100m` CPU, `256Mi` memory), so scheduling is unchanged; the pod may now use up to 1 GiB before it is OOM-killed. If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it or pin `backend.resources.limits.memory: 512Mi`.
+    - **Keep the old limit.** Set `backend.resources.limits.memory: 512Mi` in your values file. Installs that set `backend.resources.limits.memory` are not affected. An install that sets only part of `backend.resources` (for example only `requests`) still gets `1Gi` for any memory limit it leaves out.
+    - **Sizing.** See [Backend memory and CPU sizing](configuration.md#backend-memory-and-cpu-sizing).
+
+!!! note "A mail host stored in the admin UI on the local machine is now refused"
+    Since 1.3 a mail host entered in the admin UI that is, or resolves to, a loopback, link-local or cloud-metadata address is refused when it is saved and again when mail is sent (#1878). A host stored by an earlier release is checked at send time, so mail from it stops until you act.
+
+    - **Relay on the same machine.** Set `SMTP_ALLOW_PRIVATE_HOSTS=true` (Helm: `backend.settings.smtpAllowPrivateHosts: true`).
+    - **Alternative.** Set the host through environment configuration (`EMAIL_HOST` and the related variables), which is never checked.
+    - Private LAN ranges stay allowed. See [`SMTP_ALLOW_PRIVATE_HOSTS`](configuration.md).
+
+!!! note "The board CSV export is now streamed: check a custom reverse proxy"
+    Since 1.3 the board CSV export is sent a chunk of cards at a time (#2585). The file is unchanged, and the JSON export is not streamed.
+
+    - **Custom reverse proxy.** It must speak HTTP/1.1 to the backend, or a download cut off by a server restart can look complete. nginx older than 1.29.7 needs `proxy_http_version 1.1`; the bundled nginx needs no change.
+    - **No `Content-Length`.** Scripts and monitors that read the header from this response no longer find it.
+    - **A failure partway is not a `500`.** The `200` is already sent, so the download stays unfinished until it times out and fails. Treat an unfinished download as incomplete, and look for `CSV export of board <id> failed after the response started` in the server log. See [Export and import](../api/boards.md#export-import).
+
 !!! note "Turn on the assignee override only after the rollout completes"
     Since 1.3 a board admin can [let a card's assignee move it past a Block limit](../features/board.md#letting-a-cards-assignee-move-it-anyway-since-13) (off by default). It is refused when the assignee assigned the card to themselves, which the server knows from who set the assignee. Only 1.3 records that.
 
@@ -401,7 +430,7 @@ Read the notes for every version between your current release and the target bef
     Since 1.3 a card holds at most 100 attachments and 1 GiB of them, and each user may upload at most 120 attachments an hour (#2007). An upload over a quota gets `400` `attachment_quota_exceeded`; one over the rate gets `429`. Nothing already stored is deleted, and a card already over a quota keeps its files. A binary upload must also carry the signature of the type it declares (a PDF sent as `image/png` is now refused), and plain-text and CSV uploads are checked for HTML markup over the whole file rather than the first 4 KB. To keep the 1.2 behavior for the quotas, set `ATTACHMENT_MAX_PER_CARD=0` and `ATTACHMENT_MAX_BYTES_PER_CARD=0`; to raise the rate, set `ATTACHMENT_THROTTLE_UPLOAD_RATE` (Helm: `backend.settings.attachmentMaxPerCard`, `attachmentMaxBytesPerCard`, `attachmentUploadRate`). See [Attachment limits](configuration.md#attachment-limits).
 
 !!! note "Analytics requests have a concurrency and size limit"
-    Since 1.3 each server process computes at most `ANALYTICS_MAX_CONCURRENT` (default 1) Analytics requests at once, and one request may hold at most `ANALYTICS_MAX_MOVEMENTS` (default 150000) card movement rows in memory (#2428). A request that finds no free slot gets `503` `analytics_busy` with `Retry-After: 10`, and the web app retries once. A request that needs more of a board's history than the size limit gets `422` `analytics_too_large`, and its Analytics page explains it. The rows are counted as they are read, so the refusal comes once the request has read up to the limit, not before it starts, and the request holds its slot until then; raise `ANALYTICS_MAX_MOVEMENTS` (Helm: `backend.settings.analyticsMaxMovements`) to analyze it. Both settings must be at least 1. See [Analytics limits](configuration.md#analytics-limits).
+    Since 1.3 each server process computes at most `ANALYTICS_MAX_CONCURRENT` (default 1) Analytics requests at once, and one request may hold at most `ANALYTICS_MAX_MOVEMENTS` (default 150000) card movement rows in memory (#2428). A request that finds no free slot gets `503` `analytics_busy` with `Retry-After: 10`, and the web app retries once. A request that needs more of a board's history than the size limit gets `422` `analytics_too_large`, and its Analytics page explains it. The rows are counted as they are read, so the refusal comes once the request has read up to the limit, not before it starts, and the request holds its slot until then; raise `ANALYTICS_MAX_MOVEMENTS` (Helm: `backend.settings.analyticsMaxMovements`) to analyze it. An admitted request that runs longer than `ANALYTICS_MAX_SECONDS` (default 45) is stopped with `503` `analytics_timeout` (no `Retry-After`) and frees its slot; this also applies to code that calls the analytics loads directly, outside a request. All three settings must be at least 1. See [Analytics limits](configuration.md#analytics-limits).
 
 !!! note "Cards cap their comments and checklist items"
     Since 1.3 a card holds at most 1000 comments and 500 checklist items (#2376). A create past a cap gets `400` `comment_quota_exceeded` or `checklist_quota_exceeded`; nothing already stored is deleted. To keep the 1.2 behavior, set `COMMENT_MAX_PER_CARD=0` and `CHECKLIST_MAX_ITEMS_PER_CARD=0` (Helm: `backend.settings.commentMaxPerCard`, `checklistMaxItemsPerCard`). See [Comment and checklist limits](configuration.md#comment-and-checklist-limits).
@@ -410,18 +439,39 @@ Read the notes for every version between your current release and the target bef
     Since 1.3 each user may make at most 300 card parent/child link writes an hour (linking, Add child, and unlinking from either end, together; #2383). One over the rate gets `429` with a `Retry-After` header. Reading a card's children is not counted. Raise it with `CARD_LINK_THROTTLE_WRITE_RATE` (Helm: `backend.settings.cardLinkWriteRate`). See [Card link write limit](configuration.md#card-link-write-limit).
 
 !!! note "Board owners are protected, and non-admin updates answer `403` before `400`"
-    Several behavior changes in 1.3 can affect scripts and clients (#1828, #2009, #1902, #2191, #2225):
+    Several behavior changes in 1.3 can affect scripts and clients (#1828, #1942, #2009, #1902, #2191, #2225):
 
     - **Board owner membership.** Removing the board owner's membership (`DELETE .../members/{user_id}/`) was `204` and now answers `400`; changing it to a role below admin was `200` and now answers `400`. Both carry `code: "board_owner_protected"`. The web app no longer offers either action for the owner. The owner leaves a board by deleting it. See the [Boards API](../api/boards.md#members).
+    - **Group admin board role.** Adding a board member with a role below admin, or lowering a member's role below admin, for a user who is already an admin of the board through its group (or a parent group) was `201` or `200` and now answers `400` with `code: "group_admin_role_floor"`, with nothing written (#1942). A stored role that is left as it is, or raised to admin, is still accepted, and removing the direct membership returns the user to their group role. The Django admin membership form refuses the same change. See the [Boards API](../api/boards.md#members).
     - **Group ownership transfer.** `transfer_ownership` to a deactivated admin now answers `400` (`New owner must be an active user.`); it used to succeed and leave the group owned by an account that cannot sign in. See the [Groups API](../api/groups.md).
     - **403 before 400.** `PUT`/`PATCH` on a board, and `POST`, `PUT`, and `PATCH` on a column, label, swimlane, card custom-field definition, or swimlane custom-field definition, now check the caller's role before validating the body. A caller below board admin who sent an invalid body got `400` with field errors; they now get `403`. Admins still get `400`, and a caller with no access still gets `404`.
     - **Card create answers `403` before `400`.** `POST /api/v1/boards/{id}/cards/` now checks the caller's role before validating the body (#2191). A viewer or collaborator who sent an invalid body got `400` with field errors; they now get `403`. Members still get `400`, and a caller with no access still gets `404`. See the [Cards API](../api/cards.md).
     - **Card move answers `403` before `400`.** `POST /api/v1/boards/{id}/cards/{card_id}/move/` now checks the caller's role before checking that the body is a JSON object (#2225). A viewer or collaborator who sent a non-object body (a bare array, for example) got `400`; they now get `403`. Members still get `400`, and a caller with no access still gets `404`. See [Move](../api/cards.md#move). `POST /api/v1/groups/{id}/transfer-ownership/` (see [Transfer ownership](../api/groups.md#transfer-ownership)) follows the same order: a non-owner gets `403` and a caller with no access `404` instead of `400` for a non-object body; the owner still gets `400`.
-    - **Overdue filter day.** The card list `?overdue=` filter now decides "today" in `INSTANCE_TIMEZONE` instead of the server host's local date. The new variable defaults to `UTC`, so this only affects hosts whose own time zone is not UTC (the shipped images run UTC). See [Instance time zone](configuration.md#instance-time-zone).
     - **Readiness `errors` keys.** `GET /api/health/readiness/` still returns the `errors` object on `503`, but its keys are deprecated and removal is planned for 2.0 (tracked on #1902). Decide readiness from the HTTP status code. See [Health](../api/health.md).
+
+!!! note "A card now turns overdue at midnight in `INSTANCE_TIMEZONE`"
+    Since 1.3, card faces, lane counts and Show chips treat a card as overdue from midnight in `INSTANCE_TIMEZONE` (`UTC` by default) after its due date, not from midnight UTC at the start of the due day, so a card due today is not overdue yet (#2313). Cards in a done column lose the overdue cue, and due-soon notifications skip done columns. If you operate outside UTC, set the variable: see [Instance time zone](configuration.md#instance-time-zone).
 
 !!! note "Custom field date and number values are canonicalized"
     Since 1.3, date custom-field values (card and swimlane) are stored as `YYYY-MM-DD` and digit-group underscores and non-ASCII digits in number values are rewritten (`1_000` becomes `1000`), on every write and, through the data migration `boards.0102_canonicalize_custom_field_values`, for values already stored (#2218). The value is the same day or number and still a string, but a script that compares a value it reads back with the spelling it once wrote (`20260105`, `2026-W02-1`) sees the canonical form instead. The migration changes data only and is safe during a rolling deploy. A value written through the API by a pod still on the previous release while the rollout is in progress is canonicalized the next time it is edited; until then the web app shows it without a threshold mark.
+
+!!! note "Data backfills in 1.3 (`boards.0120` and `boards.0152`)"
+    1.3 has three data migrations: `boards.0102` (see the note above), `boards.0120` and `boards.0152`. The two below can touch many rows, so time them on a copy of your database if your tables are large.
+
+    **`boards.0120`: activity snapshots.** It rewrites every `card_activities` row that has a card but no board snapshot yet, filling in the board, the card's uid and the card's title (#1799). On an upgrade from 1.2 that is every existing activity row. It works in batches of 5000 rows and commits each batch on its own, and it only selects rows that still have no board, so if `migrate` is interrupted, run it again and it resumes where it stopped. Time grows with the size of your `card_activities` table; no timing was measured for it.
+
+    **`boards.0152`: custom field "changed at" times (#2651).** Each custom field value on a card now records when it last changed. Migration `boards.0151` adds the column, and `boards.0152` fills it from the card's history, which only exists for changes made on a 1.3 pre-release build.
+
+    - **Upgrading from 1.2.x, every existing value starts with `changed_at: null`.** A 1.2 release recorded no history that `0152` can read, so it finds nothing to fill. The API reports `null` (not a guessed time), and a value gets a time the next time it changes under 1.3. `0152` only fills values on installs that ran a pre-release 1.3 build, which wrote that history.
+    - **Designed for a rolling upgrade.** `0152` works in batches of 5000 rows and commits each batch on its own. By design, a write from a pod still on the previous release waits for at most one batch. In a synthetic test, a concurrent writer ran during the backfill and no transaction failed; maximum latency was not captured, so this is not a measured non-blocking guarantee.
+    - **How long it takes.** About 45 seconds for 2,000,000 values is an upper bound: it was measured on one local PostgreSQL 17 container with synthetic data (not production hardware) where every row matched history, a data shape no released install has. Time grows with the size of your `custom_field_values` table and the speed of your disk.
+    - **If `migrate` is interrupted,** run it again. The backfill only touches values that are still empty, so it resumes where it stopped.
+
+    During a rolling upgrade, a custom field value written by a pod still on the previous release stays `changed_at: null` until it is next edited under 1.3.
+
+    **On Helm,** the `migrate` init container runs under `migrate_with_lock`. Other new pods wait for its lock for up to `backend.migrate.lockTimeout` seconds (900 by default), and their init containers fail if they wait longer. A long backfill on a big table can exceed that, so raise `lockTimeout` if you expect it to.
+
+    For how the migrations are written, see [Backfilling a column with RunPython](../development/database-migrations.md#backfilling-a-column-with-runpython).
 
 !!! note "Custom WebSocket clients: a failed access re-check now closes with `4503`"
     When the server cannot complete its access re-check on an open board or group WebSocket (a database or cache outage, for example), it now closes with the retryable code `4503` (4000 plus HTTP 503, like `4001` and `4003`). In 1.2 this case surfaced as `1011`, and the 1.2.0 notes told API clients to reconnect on `1011`. A custom client that lists the retryable codes must treat `4503` like `1011` (`1011` still arrives after an unexpected server error). The web app and the documented example already reconnect on `4503` and `1011`. See the [WebSocket API](../api/websockets.md).
@@ -538,8 +588,10 @@ Read the notes for every version between your current release and the target bef
               && helm upgrade "$RELEASE" helm/visiban --namespace "$NS" -f my-values.yaml
             ```
 
-!!! note "`purge_card_history` also redacts the change feed"
+!!! note "`purge_card_history` also erases activity history and redacts the change feed"
     Since 1.3, a `purge_card_history` run also redacts the purged cards' content in the board change feed: in `card.created`, `card.updated`, `card.unarchived` and `card.moved` events the content values become `null`, every key stays, and the event's new `redacted_at` field is set (#1816). Migration `boards/0093` adds that column to `board_events`. It is nullable with no default or index, so on PostgreSQL it changes the catalog only and does not rewrite or scan the table. To redact the feed for cards you purged with 1.2, run the same `purge_card_history` command again: their events are matched even though their movement records are gone. See [Card History Retention](card-history-retention.md#what-the-purge-redacts-in-the-change-feed).
+
+    **Check scripts that pass `--include-live-cards`.** Since 1.3 the command also erases the card's activity trail (field changes, checklist and block events, and the record that a comment was posted), and with this flag a live card's [timeline](../api/cards.md#timeline) loses those entries. In 1.2 it never touched activity records (#1799). Comments themselves are not purged. See [Purging retained history](card-history-retention.md#purging-retained-history).
 
 !!! note "Board and group health status (#1133)"
     Migrations `boards/0096` and `groups/0024` each add one column, `health_status`, to `boards` and `groups`. Both are nullable with no default and no index, so on PostgreSQL they change the catalog only and do not rewrite or scan either table. Existing boards and groups start with no status (`null`), which shows nothing. The API adds `health_status`, `effective_health_status` and `health_status_source` to every board and group payload; nothing was removed or retyped. See [Health Status](../features/health-status.md).
@@ -555,6 +607,51 @@ Read the notes for every version between your current release and the target bef
 
 !!! note "A Django admin card edit now increments the card's version"
     Saving a card in the Django admin (`/admin/boards/card/`) now increments its `version` by one, as an edit or move through the API does, including a save that only archives or restores the card; adding a card there still starts it at `1` (#2040). Before 1.3 an admin save left `version` unchanged, so clients could not tell an admin edit from a concurrent API save of the same card. For an integration written against 1.2, the only request that can newly fail is a [move](../api/cards.md#move) that sends `version`: it now gets `409 version_conflict` with the new `current_version` when an admin saved the card in between. (The MCP `move_card` and `update_card` tools take `version` only since 1.3, #1974, and count admin saves from the start.) Handle it as any other conflict: re-read the card and retry. Requests that send no `version` are unaffected.
+
+!!! note "Optional, once: repair cards that share a position (`repair_card_positions`)"
+    Before 1.3, creating a card after a reorder in the same cell, or restoring an archived card, could put it on the same position as another card in that column and swimlane (#2562, #2563). 1.3 stops new collisions but does not change existing ones, and the upgrade migrations do not rewrite card rows. A board that hit the defect keeps two cards on one position until a later move separates them. Their order on the board is then undefined between the two.
+
+    **You do not have to run anything for the upgrade to work.** To repair existing collisions, run this once after every instance runs 1.3, wherever you run `manage.py`:
+
+    ```bash
+    python manage.py repair_card_positions --dry-run   # lists the cells it would repair, writes nothing
+    python manage.py repair_card_positions             # repairs them; --board <id> limits it to one board
+    ```
+
+    - **What changes.** Only cells (a column and swimlane pair) where two live cards share a position. In those, cards keep their order (by position, then by creation order for the cards that shared one), and each card moves only as far as it must: `0, 1, 1, 2, 5` becomes `0, 1, 2, 3, 5`. Archived cards and every other cell are untouched. The output ends with the number of cells repaired and cards renumbered.
+    - **Safe on a live instance.** Each cell is repaired in its own short transaction under the same locks a card move takes, so it waits for, and is never overwritten by, a concurrent move. A cell that stays busy is reported as skipped; run the command again to retry it. Running it again after a clean run repairs nothing.
+    - **No live update.** It sends no board events, because what users see does not change. An open board picks up the new positions on its next load.
+
+!!! note "Helm: `postgresql.auth.existingSecret` now supplies the backend's database password"
+    Since 1.3 the chart reads the backend's database password from that Secret's `password` key (as `DATABASE_URL_PASSWORD`) and renders `database-url` without a password (#1910). Before, the backend connected with `postgresql.auth.password`. Installs that do not set `postgresql.auth.existingSecret` render as before.
+
+    - **Before upgrading**, make sure the Secret's `password` matches the live database password. PostgreSQL applies its password only when it first initializes its data directory, so a Secret that has drifted will stop the backend from connecting. Align them with `ALTER ROLE`, or update the Secret.
+    - `postgresql.auth.password` is now unused and is not checked against the placeholder.
+    - If you also set `secret.existingSecret`, its `database-url` is used as is and must carry the password. See [Using a pre-existing Secret](../getting-started/kubernetes.md#using-a-pre-existing-secret).
+
+!!! note "API clients: summary velocity, cycle time and Analytics dwell numbers are counted differently"
+    Since 1.3 these fields keep their names but count differently (#448), so expect a step in any chart or alert built on them.
+
+    - **[Summary](../api/boards.md#get-apiv1boardsidsummary) `velocity_7d`, `velocity_30d`, `done_30d`** count cards by first completion, archived since or not, instead of counting moves into done columns. A card that bounces between done columns counts once.
+    - **Summary `avg_cycle_days`** is the mean cycle time of cards first completed in the last 30 days, starting at a card's first move out of its creation column. Before, it started at creation (lead time).
+    - **[Analytics](../api/boards.md#get-apiv1boardsidanalytics) `throughput_avg_days_per_column` and `age_avg_days_per_column`** are computed per visit to a column. A swimlane-only move no longer splits a visit or resets a card's age.
+    - **Analytics `swimlanes[].deal_velocity_days`** leaves out cards whose only movement is their creation (#2297). Before, each counted as 0.0 days.
+    - **Analytics `swimlanes[].is_outlier`, `age_is_outlier` and `throughput_is_outlier`** compare the unrounded mean with the threshold (#2297), so a cell served as `7.0` (6.96 days) is no longer an outlier against a 7-day threshold.
+
+!!! note "The site admin invite-link list returns only the 50 most recent past links"
+    Since 1.3, [`GET /api/v1/admin/invite-links/`](../api/admin.md#get-apiv1admininvite-links) returns every pending link plus the 50 most recent revoked, used or expired ones (#1966). Before, it returned every link. Older links stay in the database, so a script or audit that needs the full history can no longer read it here. The board invite list already had this limit. Both now send `X-Total-Count` and `X-Truncated` (#1885).
+
+!!! note "Cache-only sessions: a cache outage now answers `503 session_unavailable`, not `401`"
+    This applies only with `SESSION_ENGINE=django.contrib.sessions.backends.cache`. Since 1.3, a request that uses the session cookie during a cache outage gets `503` with `code: "session_unavailable"` and `Retry-After: 10`, and the cookie is kept (#2143). Clients and monitors that treat `401` as the sign of an outage, or sign in again on it, should retry on this `503` instead. See [Session unavailable](../api/index.md#session-unavailable-503).
+
+!!! note "Groups nested deeper than 6 levels: some are no longer listed"
+    Trees this deep can exist only if they predate the creation depth cap. Since 1.3 a group 6 levels below a user's membership is no longer listed for that user, and fetching it answers `404`, which matches the access that membership grants (#2080). To restore it, give the user a membership on a group closer to it. Separately, moving or importing a board into a visible grandparent group you do not administer now answers `403` instead of `404`.
+
+!!! note "Deleting a group or transferring it needs an admin membership on the group"
+    Since 1.3 the owner of a group must also hold an admin membership on that group itself to delete it or transfer its ownership (#2114). A normally created group already satisfies this. If an owner's membership row is missing or is not admin, a superuser repairs it by transferring ownership in the Django admin; that offers only the group's other active members, so add one first if there is none.
+
+!!! note "Enterprise edition: a broken install now fails at startup (#1753)"
+    Since 1.3, an enterprise package whose own dependency is missing, that imports a missing `enterprise.*` submodule of its own, or that raises `ImportError: cannot import name ...` stops the process at startup with that error. 1.2 hid the error and started without the enterprise settings, routes or WebSocket routes, so an install that appears to work on 1.2 can fail to start on 1.3. Fix the reported import before you upgrade. An OSS-only install starts as before. See [A broken enterprise install fails startup](../architecture/open-core-boundary.md#a-broken-enterprise-install-fails-startup-1753).
 
 ### Upgrading to 1.2.x
 
@@ -610,7 +707,7 @@ Read the notes for every version between your current release and the target bef
     Since 1.3 the command also clears checklist item assignees on the same terms, records each cleared assignee in the card's History (with no acting user), and sends `card.updated` for every card it changed, so open boards update without a reload (#2200, #1744). Cards that are archived, and their checklist items, are left alone.
 
 !!! warning "Helm: the placeholder PostgreSQL password fails the render"
-    As a deliberate default change before 1.2 GA, `helm install`, `helm upgrade` and `helm template` now **fail** while the bundled PostgreSQL (`postgresql.enabled=true`, the default) has an empty or placeholder (`visiban`) `postgresql.auth.password`. The check is skipped when `postgresql.auth.existingSecret` is set, because the password then comes from that Secret. Earlier chart versions refused the placeholder only with `postgresql.subchartEnabled=true` (#1864). That subchart mode never rendered with the chart's values and was removed in chart 0.8.0; see "Helm: the Bitnami PostgreSQL subchart is removed" under [Upgrading to 1.3.x](#upgrading-to-13x) (#1911).
+    As a deliberate default change before 1.2 GA, `helm install`, `helm upgrade` and `helm template` now **fail** while the bundled PostgreSQL (`postgresql.enabled=true`, the default) has an empty or placeholder (`visiban`) `postgresql.auth.password`. In 1.2 the check is skipped only when both `postgresql.auth.existingSecret` and `secret.existingSecret` are set (1.3 changes this; see [Upgrading to 1.3.x](#upgrading-to-13x)). Earlier chart versions refused the placeholder only with `postgresql.subchartEnabled=true` (#1864). That subchart mode never rendered with the chart's values and was removed in chart 0.8.0; see "Helm: the Bitnami PostgreSQL subchart is removed" under [Upgrading to 1.3.x](#upgrading-to-13x) (#1911).
 
     **Who is affected.** Installs that never set `postgresql.auth.password`. An external database (`postgresql.enabled=false`) and installs that already set their own password are not affected. If you are affected, `helm upgrade` stops before anything is applied and the running release keeps serving.
 
@@ -648,7 +745,7 @@ Read the notes for every version between your current release and the target bef
 
     **Rollback.** If the upgrade fails, restore the previous password with `ALTER ROLE <username> PASSWORD '<previous>'`; the existing pods keep working. The same applies if you use `helm upgrade --atomic` (which rolls the release back on failure) or run `helm rollback` later: both put the chart-managed `database-url` back to the old password, so change the role back to match first.
 
-    **`postgresql.auth.existingSecret`** now supplies the backend's database password as well as PostgreSQL's: the chart sets `DATABASE_URL_PASSWORD` from that Secret's `password` key and renders `database-url` without a password, so `postgresql.auth.password` is unused and is not checked against the placeholder. If you also set `secret.existingSecret`, its `database-url` is used as is and must carry the password (see [Kubernetes](../getting-started/kubernetes.md#using-a-pre-existing-secret)). The new variable is optional; installs that do not set `postgresql.auth.existingSecret` render exactly as before (#1910). PostgreSQL applies its password only when it first initializes its data directory, so an existing install that sets `postgresql.auth.existingSecret` and whose Secret has drifted from the live database password used to connect with `postgresql.auth.password` and will now connect with the Secret's value: align the Secret with the live database password (`ALTER ROLE`, or update the Secret) BEFORE upgrading.
+    **`postgresql.auth.existingSecret`** does not feed the backend's database URL in 1.2: the chart builds it from `postgresql.auth.password`. It clears the check only together with `secret.existingSecret` supplying a matching `database-url` (see [Kubernetes](../getting-started/kubernetes.md#using-a-pre-existing-secret)). 1.3 changes this (#1910).
 
 !!! note "Deactivate-user `transfers` errors are now keyed by item index"
     On `POST /api/v1/admin/users/{id}/deactivate/`, a `400` for a malformed `transfers` item now returns `transfers` as an object keyed by zero-based item index, listing only the invalid items, for example `{"transfers": {"1": {"board_id": ["A valid integer is required."]}}}`. Through 1.2.0-beta.1 it was an array with one entry per item, with `{}` for valid items. Valid requests and every other endpoint are unchanged.
@@ -888,6 +985,9 @@ Read the notes for every version between your current release and the target bef
 
 !!! note "The sidebar is replaced by a navigation drawer in 1.3"
     1.3 removes the persistent left sidebar and its collapsed icon rail (#2473). Every signed-in page has one header whose menu button (or the `[` key) opens a navigation drawer. The browser keys `user:prefs:sidebar-collapsed` and `user:prefs:sidebar-groups-expanded` are no longer read or written; values already saved stay in the browser and are ignored. Custom browser tests that look for the sidebar, the "Open navigation menu" button or the `mobile-nav-bar` test id must change: the menu button is now labeled "Open navigation" and the drawer is the dialog "Main navigation".
+
+!!! note "Children tab: clicking a child row now opens its preview"
+    In 1.3, clicking a child row in a card's Children tab (or pressing Enter on it) opens that child board's preview in place instead of navigating to the child card (#2737). **Open board** (or `O`) in the preview is now the only way to go to the child board. Because a row is a button rather than a link, middle-click, Ctrl/Cmd-click and "open in new tab" on a row no longer work; custom browser tests that click a row and expect the URL to change must click Open board. A one-time note under the tab header explains this; it is remembered per browser.
 
 !!! note "1.2 pre-release changes: change feed `next_cursor` and custom-field reorder"
     These affect only installs or clients that ran a 1.2 alpha, beta or release candidate; neither surface existed in 1.1.

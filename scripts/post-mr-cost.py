@@ -73,7 +73,8 @@ Any failure is fail-soft: the hook exits 0 and prints the command to re-run,
 can never block an MR. The hook posts only for the repo it runs in: the project in the printed MR URL
 must equal this repo's `origin` project (the hook's cwd is the session's directory, which can be a
 different repo from the one the MR was opened on), and every API call names its project explicitly. Opt out for yourself with `scripts/cost-ledger off --local`;
-see docs/development/cost-ledger.md.
+see docs/development/cost-ledger.md. A `glab mr create` moved to the background before it printed the
+MR URL posts nothing (no hook fires when it finishes) and prints the `--retry` command instead (#2638).
 
 Usage: reads the hook JSON on stdin.            python3 scripts/post-mr-cost.py --self-test
        python3 scripts/post-mr-cost.py --round --mr <iid> [--session <sid>] [--agent <id> ...]
@@ -108,6 +109,8 @@ MR_CREATE_RE = re.compile(r"(?:^|[\s;&|(])glab\s+mr\s+create(?:\s|$)")
 MR_URL_RE = re.compile(r"/-/merge_requests/(\d{1,9})(?![\d])")
 # `https://<host>/<namespace/project>/-/merge_requests/<n>`: the project is everything between the host and `/-/`.
 MR_PROJECT_RE = re.compile(r"https?://[^/\s\"']+/([0-9A-Za-z_.-]+(?:/[0-9A-Za-z_.-]+)+)/-/merge_requests/(\d{1,9})(?![\d])")
+# The sentences of a Bash call that returned before its command finished (a fallback: see backgrounded_call).
+BACKGROUNDED_RE = re.compile(r"moved to the background|running in background")
 SESSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z_-]{0,127}\Z")
 TS_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\Z")
 TS_FMT = "%Y-%m-%dT%H:%M:%SZ"
@@ -192,6 +195,20 @@ def mr_iid(command, response):
     if not MR_CREATE_RE.search(command or ""):
         return None
     return mr_ref(response)[1]
+
+
+def backgrounded_call(tool_input, response):
+    """Whether the Bash call returned before its command finished. The hook's `tool_response` is
+    normally a dict that says so only by a non-empty `backgroundTaskId` (the sentence the model reads
+    is not in it); `run_in_background` and, for a string response only, the sentence itself are fallbacks.
+    A dict's stdout and stderr are the command's own output, so they are never matched against it."""
+    if isinstance(response, dict):
+        task = response.get("backgroundTaskId")
+        if isinstance(task, str) and task:
+            return True
+    if tool_input.get("run_in_background") is True:
+        return True
+    return isinstance(response, str) and BACKGROUNDED_RE.search(response) is not None
 
 
 def run(cmd, cwd, env=None, timeout=300):
@@ -1233,6 +1250,10 @@ def post_record(runner, cwd, iid, gitdir, sid, sdir, opts, since, exclusive, unt
     # the next record. Record 1 (round_k False) is the anchor every later record needs and is unchanged (#2286).
     # The rule is "record K never posts without an `orchestrator-tokens:` line", so any measuring failure of
     # that script (not only the no-usage exit) takes the same no-post path.
+    # Record 1 posts either way (#2810). A window orchestrator-tokens.py READ and found empty (NO_ORCH_USAGE, e.g.
+    # a second MR opened seconds after the first) is stated on its stderr (`none in the window`), est-cost.py
+    # still prices the subagents, and cost-table renders the orchestrator as none in the window with a real
+    # total. An unmeasured one (NO_ORCH_UNMEASURED) states nothing, so its row stays n/a, never 0.
     if round_k and orch_gap:
         return orch_gap, False
     # `subagent-tokens: 0` is what --no-agents prints (a measured zero, not usage), so on its own it
@@ -1446,15 +1467,34 @@ def process(payload, opts=None, runner=run, project=None):
     if payload.get("tool_name") not in (None, "Bash"):
         return quiet("not a Bash call")
     ti = payload.get("tool_input") or {}
-    iid = mr_iid(ti.get("command", ""), payload.get("tool_response"))
+    response = payload.get("tool_response")
+    iid = mr_iid(ti.get("command", ""), response)
+    backgrounded = False
     if iid is None:
-        return quiet("glab mr create ran but no MR URL was printed" if MR_CREATE_RE.search(ti.get("command", "") or "") else "not an MR create")
+        if not MR_CREATE_RE.search(ti.get("command", "") or ""):
+            return quiet("not an MR create")
+        backgrounded = backgrounded_call(ti, response)
+        if not backgrounded:
+            # Usually a failed create. A `> file` redirect or a shell `&` can open the MR and still print
+            # no URL, but the hook cannot tell those apart from a failure, so all stay quiet on purpose.
+            return quiet("glab mr create ran but no MR URL was printed")
     cwd = payload.get("cwd") or os.getcwd()
     sid = payload.get("session_id") or ""
-    manual = retry_hint(iid, sid)
     rc, _, _ = runner([sys.executable, os.path.join(HERE, "cost-ledger"), "enabled"], cwd)
     if rc != 0:
         return quiet("cost-ledger off or unreadable (enabled exit %d)" % rc)  # the opt-out
+    if backgrounded:
+        # No hook fires when the background task finishes, so say so now. No polling or API lookup, and
+        # the session state is neither read nor advanced: --retry does all of that later.
+        OUTCOME["why"] = "backgrounded before the MR URL"
+        # Not retry_hint: the repo-project check below has not run, so "this repo" could be the wrong one.
+        # The command match is textual, hence the conditional wording.
+        return ("Record 1 (## Cost of this MR) is not posted: this command mentions glab mr create and was moved "
+                "to the background before an MR URL was printed. If it opens an MR, then when that background task "
+                "finishes, run this in a checkout of that MR's own project (its worktree): "
+                "python3 scripts/post-mr-cost.py --retry --mr <iid> --session %s (docs/development/cost-ledger.md)."
+                % (sid if SESSION_RE.match(sid) else "<session-id>"))
+    manual = retry_hint(iid, sid)
     if project is None:
         url_project, here = mr_project(payload.get("tool_response")), repo_project(runner, cwd)
         if here is None or url_project != here:
@@ -2062,6 +2102,73 @@ def golden_cases(check):
               no_orchestrator_usage(1, "FAIL: no orchestrator usage in the window; check the transcript and --since/--until\n")
               and not no_orchestrator_usage(2, "ERROR: session x: 0 transcripts under /p (need exactly 1)\n")
               and not no_orchestrator_usage(1, "") and not no_orchestrator_usage(0, ""))
+        # #2810: the same empty orchestrator window (11:30 to 11:59, subagent usage at 11:40-11:50) as the RECORD 1
+        # of a new MR on the same branch: one session opening a second MR seconds after the first (!2196, !2199).
+        # It used to post every USD cell n/a, the Subagents row included. Now the Subagents row is priced, the
+        # Orchestrator row reads `none in the window` and the Total is real, so the next record's running total works.
+        # An orchestrator transcript that cannot be read still prices nothing for it: n/a, never 0, total partial.
+        raw_2810, graw_2810 = open(spath, "rb").read(), open(gstate, "rb").read()
+        gs = json.load(open(gstate, encoding="utf-8"))
+        gs["mrs"]["16"] = {"iid": 16, "description": "", "source_branch": "feat/101-a"}
+        with open(gstate, "w", encoding="utf-8") as f:
+            json.dump(gs, f)
+        graw16 = open(gstate, "rb").read()
+
+        def notes16():
+            return [n["body"] for n in json.load(open(gstate, encoding="utf-8"))["notes"].get("16", [])]
+
+        def rows_of(body):
+            return {r.split(" | ")[0]: r for r in body.split("\n") if r.startswith("| ")}
+        import transcript_usage as tu_2810
+        main_2810 = tu_2810.session_paths(sid, projects)[0]
+        try:
+            globals()["now_utc"] = lambda: "2026-11-07T11:59:00Z"
+            m16 = process(hook_payload(16), opts, crun) or ""
+            b16 = (notes16() or [""])[-1]
+            r16, p16 = rows_of(b16), ct.parse_record(b16) or {}
+            check("golden #2810 record 1, empty orchestrator window: posted, with a priced Subagents row",
+                  m16.startswith("Posted") and re.search(r"\| [0-9]+\.[0-9]{2} USD \|$", r16.get("| Subagents", ""))
+                  and "n/a" not in r16.get("| Subagents", ""), m16 + "\n" + b16)
+            check("golden #2810 record 1: the Orchestrator row is `none in the window`, never a 0 or n/a",
+                  r16.get("| Orchestrator", "").endswith("| none in the window | none in the window |")
+                  and "n/a" not in r16.get("| Orchestrator", ""), b16)
+            check("golden #2810 record 1: a real total (tokens and USD) that parses back",
+                  "n/a" not in r16.get("| **Total**", "x n/a") and isinstance(p16.get("total", {}).get(("tok", "all")), int)
+                  and p16.get("total", {}).get(("usd", "all")) is not None, b16)
+            globals()["now_utc"] = lambda: "2026-11-07T13:05:00Z"
+            k16 = process_round(16, sid, repo, opts, crun)
+            b16k = (notes16() or [""])[-1]
+            run16 = rows_of(b16k).get("| **Running total, records 1-2**", "")
+            check("golden #2810: a record 2 after that record 1 has a numeric running total",
+                  k16.startswith("Posted") and (ct.parse_record(b16k) or {}).get("k") == 2 and run16 and "n/a" not in run16
+                  and "Running total: the last row, records 1-2" in b16k, k16 + "\n" + b16k)
+            # Unmeasurable orchestrator: a directory where the session transcript should be (unreadable even as root).
+            with open(spath, "wb") as f:
+                f.write(raw_2810)
+            with open(gstate, "wb") as f:
+                f.write(graw16)
+            globals()["now_utc"] = lambda: "2026-11-07T11:59:00Z"
+            os.rename(main_2810, main_2810 + ".2810")
+            os.makedirs(main_2810)
+            try:
+                mu = process(hook_payload(16), opts, crun) or ""
+            finally:
+                os.rmdir(main_2810)
+                os.rename(main_2810 + ".2810", main_2810)
+            bu = (notes16() or [""])[-1]
+            ru = rows_of(bu)
+            check("golden #2810 record 1, unmeasurable orchestrator: still posts, the Orchestrator row is n/a, never 0 or "
+                  "`none in the window`",
+                  mu.startswith("Posted") and "n/a" in ru.get("| Orchestrator", "") and "none in the window" not in bu
+                  and not re.search(r"\| 0 \|", ru.get("| Orchestrator", "")), mu + "\n" + bu)
+            check("golden #2810 record 1, unmeasurable orchestrator: the Subagents row is priced and the total is partial (`+`)",
+                  re.search(r"\| [0-9]+\.[0-9]{2} USD \|$", ru.get("| Subagents", ""))
+                  and re.search(r"\| \*\*[0-9]+\.[0-9]{2}\+ USD\*\* \|$", ru.get("| **Total**", "")), bu)
+        finally:
+            with open(spath, "wb") as f:
+                f.write(raw_2810)
+            with open(gstate, "wb") as f:
+                f.write(graw_2810)
         globals()["now_utc"] = lambda: "2026-11-07T13:05:00Z"
         low = process_round(11, sid, repo, opts, crun)
         last11 = note_bodies_11()[-1]
@@ -3038,6 +3145,55 @@ def _self_test():
     for rc, label in ((1, "off"), (2, "unreadable")):
         calls.clear()
         check("ledger %s -> silent no-op" % label, process(payload, runner=runner_for(rc)) is None and len(calls) == 1)
+    # A create that went to the background before printing its URL (#2638).
+    timed_out = ("Command did not complete within its 120s timeout and was moved to the background (ID: b1). "
+                 "Output is being written to: /tmp/b1.output. You will be notified when it completes.")
+    unfinished = {"stdout": "", "stderr": "", "interrupted": False}
+    # The primary timeout case is the real dict a hook receives (!2120): no sentence anywhere in it.
+    moved = dict(unfinished, isImage=False, noOutputExpected=False, backgroundTaskId="bd79heav1",
+                 timedOutAfterMs=120000, backgroundCwdHint="Session cwd remains /x.")
+    check("an empty or non-string backgroundTaskId is not a backgrounded call",
+          not any(backgrounded_call({}, dict(unfinished, backgroundTaskId=v)) for v in ("", None, 1, True)))
+    shapes = (("timed-out dict", {}, moved),
+              ("timeout text", {}, timed_out),
+              ("run_in_background text", {"run_in_background": True}, "Command running in background with ID: b1."),
+              ("run_in_background input alone", {"run_in_background": True}, unfinished))
+    sentinel = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "mr-cost-state", "abc-123.json")
+    os.makedirs(os.path.dirname(sentinel), exist_ok=True)
+    with open(sentinel, "w", encoding="utf-8") as f:
+        f.write("not json: reading this would be refused, writing it would change it")
+    with open(sentinel, "rb") as f:
+        before = f.read()
+    for label, extra, response in shapes:
+        bg = dict(payload, tool_input=dict({"command": "glab mr create --yes"}, **extra), tool_response=response)
+        calls.clear()
+        msg = process(bg, runner=runner_for(0)) or ""
+        check("backgrounded (%s) -> the retry hint with the session and a literal <iid>" % label,
+              "Record 1 (## Cost of this MR) is not posted" in msg and "--retry --mr <iid> --session abc-123" in msg
+              and "that MR's own project" in msg and "this repo's checkout" not in msg
+              and OUTCOME["why"] == "backgrounded before the MR URL", repr(msg))
+        check("backgrounded (%s) -> only the setting is read: nothing posted" % label,
+              len(calls) == 1 and calls[0][-1:] == ["enabled"], repr(calls))
+        calls.clear()
+        check("backgrounded (%s), ledger off -> quiet" % label,
+              process(bg, runner=runner_for(1)) is None and len(calls) == 1 and "off or unreadable" in OUTCOME["why"])
+    msg = process(dict(payload, session_id="../x", tool_response=moved), runner=runner_for(0)) or ""
+    check("backgrounded with no usable session says <session-id>", "--session <session-id> " in msg, repr(msg))
+    with open(sentinel, "rb") as f:
+        check("backgrounded: the session state is left untouched", f.read() == before)
+    os.remove(sentinel)
+    calls.clear()
+    check("a create that failed with no URL (not backgrounded) stays quiet",
+          process(dict(payload, tool_response={"stdout": "", "stderr": "boom"}), runner=runner_for(0)) is None
+          and not calls and OUTCOME["why"] == "glab mr create ran but no MR URL was printed")
+    calls.clear()
+    check("a failed create whose own output says 'running in background' stays quiet",
+          process(dict(payload, tool_response={"stdout": "", "stderr": "remote: pipeline running in background\nERROR: 409"}),
+                  runner=runner_for(0)) is None and not calls)
+    calls.clear()
+    check("a backgrounded command that is not an MR create stays quiet",
+          process(dict(payload, tool_input={"command": "pytest", "run_in_background": True}, tool_response=timed_out),
+                  runner=runner_for(0)) is None and not calls)
     calls.clear()
     check("non-MR command never touches anything",
           process(dict(payload, tool_input={"command": "ls"}), runner=runner_for(0)) is None and not calls)

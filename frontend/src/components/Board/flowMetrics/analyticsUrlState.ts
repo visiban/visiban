@@ -1,19 +1,24 @@
 import { useCallback, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
+import { SORT_OPTIONS } from "./swimlanesFormat";
+import type { SwimlaneSort } from "./swimlanesFormat";
 
 /**
  * The Analytics tab's shareable state lives in the URL beside `?view=analytics`
- * (#2318): Period, Swimlane, Label, Break down by and the Overview/Swimlanes
- * choice. Every parameter is optional and a default is never written, so an
+ * (#2318): Period, Swimlane, Label, Parent (#2754), Break down by and the Overview/Swimlanes
+ * choice; the Swimlanes view adds Group lanes by and Sort (#2546). Every parameter is optional and a default is never written, so an
  * existing `?view=analytics` link is unchanged and means exactly what it did.
  */
 export const ANALYTICS_PARAM = {
   days: "a_days",
   swimlane: "a_swimlane",
   label: "a_label",
+  parent: "a_parent",
   by: "a_by",
   tab: "a_tab",
+  group: "a_group",
+  sort: "a_sort",
 } as const;
 
 export const ANALYTICS_PARAM_NAMES: readonly string[] = Object.values(ANALYTICS_PARAM);
@@ -53,10 +58,13 @@ function parseId(raw: string | null): number | null {
  */
 export function parseAnalyticsFilters(params: URLSearchParams): FlowFilters {
   const days = Number(params.get(ANALYTICS_PARAM.days));
+  // #2754: named only when set, so a selection without a parent keeps its three-key shape.
+  const parentId = parseId(params.get(ANALYTICS_PARAM.parent));
   return {
     days: (ANALYTICS_DAY_OPTIONS as readonly number[]).includes(days) ? days : ANALYTICS_DEFAULT_DAYS,
     swimlaneId: parseId(params.get(ANALYTICS_PARAM.swimlane)),
     labelId: parseId(params.get(ANALYTICS_PARAM.label)),
+    ...(parentId !== null && { parentId }),
   };
 }
 
@@ -68,6 +76,9 @@ export function writeAnalyticsFilters(next: URLSearchParams, filters: FlowFilter
   else next.set(ANALYTICS_PARAM.swimlane, String(filters.swimlaneId));
   if (filters.labelId === null) next.delete(ANALYTICS_PARAM.label);
   else next.set(ANALYTICS_PARAM.label, String(filters.labelId));
+  // #2754: absent (a caller that never names it) clears it like null.
+  if (filters.parentId == null) next.delete(ANALYTICS_PARAM.parent);
+  else next.set(ANALYTICS_PARAM.parent, String(filters.parentId));
 }
 
 export function parseAnalyticsTab(params: URLSearchParams): AnalyticsTab {
@@ -77,6 +88,30 @@ export function parseAnalyticsTab(params: URLSearchParams): AnalyticsTab {
 export function writeAnalyticsTab(next: URLSearchParams, tab: AnalyticsTab): void {
   if (tab === "overview") next.delete(ANALYTICS_PARAM.tab);
   else next.set(ANALYTICS_PARAM.tab, tab);
+}
+
+export const SWIMLANE_SORT_DEFAULT: SwimlaneSort = "slowest";
+
+/** The sort in `a_sort`; an unknown value is the default, never an error. */
+export function parseSwimlaneSort(params: URLSearchParams): SwimlaneSort {
+  const raw = params.get(ANALYTICS_PARAM.sort);
+  return SORT_OPTIONS.find((o) => o.value === raw)?.value ?? SWIMLANE_SORT_DEFAULT;
+}
+
+export function writeSwimlaneSort(next: URLSearchParams, sort: SwimlaneSort): void {
+  if (sort === SWIMLANE_SORT_DEFAULT) next.delete(ANALYTICS_PARAM.sort);
+  else next.set(ANALYTICS_PARAM.sort, sort);
+}
+
+/** The swimlane custom field id in `a_group`, or null (none, malformed, or a field the board lacks). */
+export function parseSwimlaneGroup(params: URLSearchParams, fields: readonly { id: number }[]): number | null {
+  const id = parseId(params.get(ANALYTICS_PARAM.group));
+  return id !== null && fields.some((f) => f.id === id) ? id : null;
+}
+
+export function writeSwimlaneGroup(next: URLSearchParams, groupId: number | null): void {
+  if (groupId === null) next.delete(ANALYTICS_PARAM.group);
+  else next.set(ANALYTICS_PARAM.group, String(groupId));
 }
 
 /** Drops every Analytics parameter, for when the user leaves the tab. */

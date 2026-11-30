@@ -17,6 +17,7 @@
  * - strictest first: hard before block, then column before swimlane, then WIP
  *   before weight.
  */
+import { entryMode, isForwardMove, unmetRequirements, type EntryContext } from "./entryRequirements";
 import type { Card, Column, Swimlane } from "../types";
 
 export interface LimitFlags {
@@ -103,11 +104,13 @@ export function laneLimitState(lane: Swimlane, usage: LaneUsage): LaneLimitReadi
 
 export interface TrippedLimit {
   scope: "column" | "swimlane";
-  kind: "wip" | "weight";
+  /** `entry` (#2656): the target column's entry requirements the card does not meet. */
+  kind: "wip" | "weight" | "entry";
   mode: LimitMode;
   name: string;
-  /** Cards (wip) or weight (weight) already counted, the moved card excluded. */
+  /** Cards (wip) or weight (weight) already counted, the moved card excluded; for `entry`, the unmet count. */
   current: number;
+  /** For `entry`, the column's requirement count. */
   limit: number;
   cardWeight: number;
 }
@@ -117,18 +120,32 @@ interface VerdictInput {
   columns: Column[];
   cards: Card[];
   /** The card being placed, as it is now (its current cell and weight). */
-  card: Pick<Card, "id" | "column" | "swimlane" | "weight" | "archived_at">;
+  card: Pick<Card, "id" | "column" | "swimlane" | "weight" | "archived_at"> & Partial<Pick<Card, "custom_field_values">>;
   column: Column;
   lane: Swimlane;
+  /** Field definitions and sets for the entry-requirements check (#2656); omitted, it is skipped. */
+  entry?: EntryContext;
 }
 
 /**
  * Every limit a move of `card` into (`column`, `lane`) would trip, strictest
  * first. Empty when the move is allowed (or not checked at all).
  */
-export function placementVerdict({ flags, columns, cards, card, column, lane }: VerdictInput): TrippedLimit[] {
+export function placementVerdict({ flags, columns, cards, card, column, lane, entry }: VerdictInput): TrippedLimit[] {
   const tripped: TrippedLimit[] = [];
   const others = cards.filter((c) => c.id !== card.id && !c.archived_at);
+
+  // Entry requirements (#2656), first so that within one mode entry comes
+  // before WIP, as the server orders them. Checked only for a forward move
+  // into another column, for the target lane. Warn gives no verdict: the move
+  // goes through and is flagged, so nothing here should hold it back.
+  const mode = entryMode(column);
+  if (entry && (mode === "block" || mode === "hard") && isForwardMove(columns, card.column, column)) {
+    const unmet = unmetRequirements({ custom_field_values: card.custom_field_values ?? [] }, column, lane, entry);
+    if (unmet.length > 0) {
+      tripped.push({ scope: "column", kind: "entry", mode, name: column.name, current: unmet.length, limit: (column.entry_requirements ?? []).length, cardWeight: card.weight });
+    }
+  }
 
   if (card.column !== column.id) {
     const modes = columnLimitModes(flags);
@@ -163,11 +180,21 @@ export function placementVerdict({ flags, columns, cards, card, column, lane }: 
 }
 
 /** One sentence per tripped limit, for live regions and the toast's second line. */
-export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: boolean): string {
+export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: boolean, viewerCanOverride?: boolean): string {
   const subject = t.scope === "swimlane" ? `Swimlane "${t.name}"` : `Column "${t.name}"`;
   // #1923: with the board's switch on, the card's assignee can override a block too.
   const who = allowAssigneeOverride ? "admins and the card's assignee can override" : "admins can override";
   const override = t.mode === "hard" ? "no one can override it" : who;
+  if (t.kind === "entry") {
+    // #2656: "Column "Proposal" has 2 entry requirements this card doesn't meet." plus one of
+    // "You can override." (the viewer is an admin or the eligible assignee),
+    // "Admins can override." or, for Hard, "No one can override."
+    const n = `${t.current} entry requirement${t.current === 1 ? "" : "s"}`;
+    const can = t.mode === "hard"
+      ? "No one can override."
+      : viewerCanOverride ? "You can override." : "Admins can override.";
+    return `Column "${t.name}" has ${n} this card doesn't meet. ${can}`;
+  }
   if (t.kind === "wip") {
     return `${subject} is at its WIP limit (${t.current}/${t.limit}), ${override}.`;
   }
@@ -179,6 +206,7 @@ export function trippedLimitSentence(t: TrippedLimit, allowAssigneeOverride?: bo
  * column or swimlane name is what truncates (ux-review on #1150).
  */
 export function trippedLimitLabel(t: TrippedLimit): string {
+  if (t.kind === "entry") return `${t.current} entry requirement${t.current === 1 ? "" : "s"} unmet · ${t.name}`;
   const what = t.kind === "wip" ? "WIP" : "Weight";
   const value = t.kind === "wip" ? `${t.current}/${t.limit}` : `${t.current + t.cardWeight}/${t.limit}`;
   return `${what} limit ${value} · ${t.name}`;

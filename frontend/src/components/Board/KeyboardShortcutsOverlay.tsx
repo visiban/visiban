@@ -1,6 +1,8 @@
-import { Fragment } from "react";
+import HelpLink from "../Common/HelpLink";
+import { Fragment, useEffect, useRef } from "react";
+import { useOverflowFade } from "../../hooks/useOverflowFade";
 import ModalWrapper from "../shared/ModalWrapper";
-import { formatShortcut } from "../../utils/platform";
+import { formatShortcut, isMacPlatform } from "../../utils/platform";
 
 interface Props {
   onClose: () => void;
@@ -39,25 +41,20 @@ const globalShortcutSection = (): ShortcutSection => ({
     { key: "[", description: "Open or close the navigation drawer" },
     { key: "G U", sequence: ["G", "U"], description: "Open the account menu" },
     { key: "?", description: "Show this help" },
+    { key: "Esc", description: "Close the topmost menu, panel or dialog; go back when nothing is open" },
   ],
 });
 
-// Grouped into four sections per the #868 audit: Navigation (cross-route
-// chords), Board view (view-tab bindings), Board actions (on-board tools),
-// and Help (everything else). Imperative-tone descriptions start with a verb
-// ("Search…", "Toggle…") so each row reads as a command, not a status line.
+// Grouped by surface (#2710), so a key that means different things in two places
+// is read next to the place it applies to. Imperative-tone descriptions start with
+// a verb so each row reads as a command. docs/features/keyboard-shortcuts.md carries
+// the same groups; change both together.
 function buildSections(showLens: boolean): ShortcutSection[] {
+  const shiftEnter = formatShortcut({ shift: true, key: "Enter" });
+  const modEnter = formatShortcut({ mod: true, key: "Enter" });
   return [
     {
-      heading: "Navigation",
-      rows: [
-        { key: "→ / ←", description: "In the command palette, show a card result's actions / go back" },
-        { key: "/", description: "Focus the search box" },
-        { key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" },
-      ],
-    },
-    {
-      heading: "Board view",
+      heading: "Board views",
       rows: [
         { key: "B", description: "Switch to Board view" },
         { key: "S", description: "Switch to Summary view" },
@@ -67,47 +64,134 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       ],
     },
     {
-      heading: "Board actions",
+      heading: "Board",
       rows: [
+        { key: "/", description: "Focus the search box" },
         { key: "F", description: "Toggle the filter bar" },
         { key: "E", description: "Collapse or expand everything" },
         { key: "C", description: "Collapse the hovered swimlane" },
         { key: "Y", description: "Toggle the Archived tab of the Activity drawer" },
+        { key: ".", description: "Open the overflow menu" },
+        { key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" },
         { key: formatShortcut({ mod: true, shift: true, key: "L" }), description: "Switch card layout (compact / expanded)" },
         { key: formatShortcut({ mod: true, key: "\\" }), description: "Toggle the activity drawer" },
         { key: formatShortcut({ mod: true, shift: true, key: "E" }), description: "Export the board" },
-        { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
-        { key: ".", description: "Open the overflow menu" },
-        { key: "Enter / Space", description: "Open the focused card's detail panel" },
-        { key: "Shift+click / Shift+Enter", description: "Show the focused or clicked card's read-only summary (peek)" },
         { key: "Space + drag", description: "Pan the board" },
-        { key: "Tab", description: "Move between filter chips; Delete or Backspace to remove" },
       ],
     },
     {
-      heading: "Help",
+      heading: "Cards",
       rows: [
-        { key: "Esc", description: "Close card or dialog; go back when nothing is open" },
+        { key: "Enter / Space", description: "Open the focused card's detail panel" },
+        { key: `Shift+click / ${shiftEnter}`, description: "Show the focused or clicked card's read-only summary (peek)" },
+        { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
+        { key: "Esc", description: "In an open card, cancel the open edit or prompt, then close the card" },
+        { key: modEnter, description: "In the override reason box, submit the reason" },
+        { key: modEnter, description: "In the bulk-add checklist box, add the items" },
+      ],
+    },
+    {
+      heading: "Filters",
+      rows: [
+        { key: "↑ / ↓", description: "In the Filter panel, move between rows" },
+        { key: "Enter / →", description: "Open the focused field's editor" },
+        { key: "←", description: "Close the editor and return to its row" },
+        { key: "Enter", description: "In the panel's search box, add the first match and keep the panel open" },
+        { key: shiftEnter, description: "In the panel's search box, add the first match and close the panel" },
+        { key: "F", description: "On a panel row or switch, toggle the filter bar" },
+        { key: "Esc", description: "Close the editor, then clear the search, then close the panel" },
+        { key: "Delete / Backspace", description: "On an Active row in the panel, remove that filter" },
+        { key: "Tab", description: "Move between filter-bar chips; Delete or Backspace removes one" },
+      ],
+    },
+    {
+      heading: "Lane order and board switcher",
+      rows: [
+        { key: "↑ / ↓", description: "Move through the fields or boards listed" },
+        { key: "Enter", description: "Choose the highlighted field or board" },
+        { key: "Esc", description: "Close and return to the button that opened it" },
+      ],
+    },
+    {
+      heading: "Card Children tab",
+      rows: [
+        { key: "↑ ↓ ← →", description: "Move between child cards" },
+        { key: "Home / End", description: "First or last card in the column" },
+        { key: "Enter", description: "On a child card, open its board preview in place" },
+        { key: "E", description: "Expand or collapse all previews" },
+        { key: "O", description: "Inside a preview, open that board" },
+        { key: "Esc", description: "Close the preview and return to the row that opened it" },
+      ],
+    },
+    {
+      heading: "Children mode",
+      rows: [
+        { key: "↑ ↓ ← →", description: "Move between parents and children" },
+        { key: "Home / End", description: "First or last cell in the row; add Ctrl for the whole grid" },
+        { key: shiftEnter, description: "On a parent row, open the parent card" },
+        { key: "Esc", description: "Leave the grid" },
+      ],
+    },
+    {
+      heading: "Matrix",
+      rows: [
+        { key: "↑ ↓ ← →", description: "Move between cells" },
+        { key: "Home / End", description: `First or last cell in the row; add ${isMacPlatform() ? "⌘ or Ctrl" : "Ctrl"} for the whole grid` },
+        { key: "Page Up / Page Down", description: "Move ten rows" },
+        { key: "Enter / Space", description: "Open the cell's detail" },
+      ],
+    },
+    {
+      heading: "History view",
+      rows: [
+        { key: "↑ / ↓", description: "Move between history rows" },
+        { key: "Enter", description: "Open the focused row's detail" },
+      ],
+    },
+    {
+      heading: "Command palette",
+      rows: [
+        { key: "→ / ←", description: "Show a card result's actions / go back" },
+        { key: modEnter, description: "Open a board result in a new tab" },
       ],
     },
   ];
 }
 
+const headingId = (heading: string) => `shortcuts-${heading.toLowerCase().replace(/ /g, "-")}`;
+
 export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showLens = false, onBoard = true }: Props) {
   const sections = [globalShortcutSection(), ...(onBoard ? buildSections(showLens) : [])];
+  const listRef = useRef<HTMLDivElement>(null);
+  const { moreBelow, onScroll } = useOverflowFade(listRef, [onBoard, showLens]);
+  // An overflowing list takes focus so arrows and Page Down scroll it (#1455). This effect
+  // runs after ModalWrapper's (a child's), which focused the panel.
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && el.scrollHeight > el.clientHeight) el.focus();
+  }, []);
   return (
-    <ModalWrapper open={true} onClose={onClose} title="Keyboard shortcuts" maxWidth="max-w-md">
+    <ModalWrapper open={true} onClose={onClose} title="Keyboard shortcuts" maxWidth="max-w-md" noPadding panelClassName="max-h-[calc(100dvh-2rem)] min-h-0">
+      {/* Only the list scrolls, so the title and Close stay on screen. */}
+      <div
+        ref={listRef}
+        onScroll={onScroll}
+        tabIndex={0}
+        role="region"
+        aria-label="Shortcut list"
+        className="min-h-0 flex-1 overflow-y-auto scroll-pb-8 px-6 pb-6 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+      >
       <div className="flex flex-col gap-4">
         {sections.map(({ heading, rows }) => (
           <section key={heading}>
-            <h3 className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
+            <h3 id={headingId(heading)} className="text-xs font-medium text-fg-tertiary uppercase tracking-wide mb-1.5">
               {heading}
             </h3>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" aria-labelledby={headingId(heading)}>
               <tbody className="divide-y divide-line">
                 {rows.map(({ key, sequence, description }) => (
-                  <tr key={`${heading}-${key}`}>
-                    <td className={`py-2 pr-4 ${sequence ? "w-28" : "w-24"}`}>
+                  <tr key={`${heading}-${description}`}>
+                    <th scope="row" className={`py-2 pr-4 text-left font-normal ${sequence ? "w-28" : "w-24"}`}>
                       {sequence ? (
                         <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
                           {sequence.map((k, i) => (
@@ -124,7 +208,7 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
                           {key}
                         </kbd>
                       )}
-                    </td>
+                    </th>
                     <td className="py-2 text-fg-secondary">{description}</td>
                   </tr>
                 ))}
@@ -132,6 +216,9 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
             </table>
           </section>
         ))}
+        <p className="text-xs">
+          <HelpLink topic="shortcuts" variant="text" />
+        </p>
         {!onBoard && (
           <div className="rounded-md border border-line bg-sunken px-3 py-2.5 text-sm text-fg-secondary">
             <p className="font-medium text-fg">Board shortcuts.</p>
@@ -157,6 +244,10 @@ export default function KeyboardShortcutsOverlay({ onClose, onRestartTour, showL
           </button>
         </>
       )}
+        {moreBelow && (
+          <div aria-hidden="true" className="sticky -bottom-6 -mt-8 h-8 bg-gradient-to-t from-surface to-transparent pointer-events-none" />
+        )}
+      </div>
     </ModalWrapper>
   );
 }

@@ -1,13 +1,16 @@
 // Active-filter chip derivation shared by FilterBar's chip row and the Filter
-// panel's "Filtered by" row (#2315), so both dismiss exactly the same way.
+// panel's "Active" rows (#2315, #2692), so both dismiss exactly the same way.
+import { dueRangeLabel } from "../../utils/dueRangeFilter";
 import type { BoardFull, BoardUser } from "../../types";
 import { userDisplayName } from "../../types";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
 import type { LaneValueFormatter } from "../../utils/laneFilter";
 import { numberFilterDisplay } from "../../utils/numberFilter";
 import { stageSubColumns } from "../../utils/stages";
-import { parentFilterLabel } from "../../utils/parentFilter";
+import { parentFilterLabel, parentLaneFilterLabel } from "../../utils/parentFilter";
 import { plannedFilterChipLabel } from "../../utils/plannedFilter";
+import { entryFilterChipLabel } from "../../utils/entryFilter";
+import { dimensionFilterParts, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import type { FilterState } from "./FilterBar";
 
@@ -115,6 +118,19 @@ export function buildFilterChips(
     }
   }
 
+  // #2742 — one chip for the Custom range; dismissing it drops the range.
+  const rangeLabel = dueRangeLabel(filters.dueRange);
+  if (rangeLabel !== null) {
+    chips.push({
+      key: "due:range",
+      label: `Due ${rangeLabel}`,
+      onDismiss: () => {
+        const { dueRange: _dropped, ...rest } = filters;
+        onChange(rest);
+      },
+    });
+  }
+
   // #2209 — one chip for the Parent filter; dismissing it returns to Any.
   const parentLabel = parentFilterLabel(filters.parentFilter, board.cards);
   if (parentLabel !== null) {
@@ -123,6 +139,31 @@ export function buildFilterChips(
       label: `Parent: ${parentLabel}`,
       onDismiss: () => {
         const { parentFilter: _dropped, ...rest } = filters;
+        onChange(rest);
+      },
+    });
+  }
+
+  // #2370 — "Parent lane: Acme Corp"; dismissing it returns to Any.
+  const parentLaneLabel = parentLaneFilterLabel(filters.parentLaneFilter, board.cards);
+  if (parentLaneLabel !== null) {
+    chips.push({
+      key: "parent-lane",
+      label: `Parent lane: ${parentLaneLabel}`,
+      onDismiss: () => {
+        const { parentLaneFilter: _dropped, ...rest } = filters;
+        onChange(rest);
+      },
+    });
+  }
+
+  // #2656 — "Entry: unmet" / "Entry: overridden"; removing it is Any again.
+  if (filters.entryFilter !== undefined) {
+    chips.push({
+      key: "entry",
+      label: entryFilterChipLabel(filters.entryFilter),
+      onDismiss: () => {
+        const { entryFilter: _dropped, ...rest } = filters;
         onChange(rest);
       },
     });
@@ -183,6 +224,22 @@ export function buildFilterChips(
   for (const def of board.custom_field_definitions) {
     const v = filters.customFields[def.id];
     if (!v || !isCustomFieldFilterActive(v)) continue;
+    // #2653 — a dimension entry: one chip for its states (Resolution words, then
+    // exact choices), one for Unassigned, one for Stale, each dismissed alone.
+    if (v.kind === "choice" && isDimensionFilterActive(v)) {
+      const parts = dimensionFilterParts(v);
+      const set = (next: typeof v) => onChange({ ...filters, customFields: { ...filters.customFields, [def.id]: next } });
+      if (parts.states.length > 0) {
+        chips.push({ key: `cf:${def.id}`, label: `${def.name}: ${parts.states.join(", ")}`, onDismiss: () => set({ ...v, values: [], resolutions: undefined }) });
+      }
+      if (parts.unassigned) {
+        chips.push({ key: `cf:${def.id}:unassigned`, label: `${def.name}: unassigned`, onDismiss: () => set({ ...v, unassigned: undefined }) });
+      }
+      if (parts.stale) {
+        chips.push({ key: `cf:${def.id}:stale`, label: `${def.name}: stale`, onDismiss: () => set({ ...v, stale: undefined }) });
+      }
+      continue;
+    }
     const displayValue = v.kind === "choice" || v.kind === "multi_choice" ? v.values.join(", ") : v.kind === "text" ? v.query : v.kind === "number" ? numberFilterDisplay(v, (raw) => formatCustomFieldValue(def, raw, userDateFormat)) : formatCustomFieldValue(def, v.equals, userDateFormat);
     chips.push({
       key: `cf:${def.id}`,
@@ -192,4 +249,40 @@ export function buildFilterChips(
   }
 
   return chips;
+}
+
+/**
+ * #2696 — the Filter panel row a chip belongs to, so a click on the chip (or "+N more") can open that row's
+ * editor. Several chips can share a row (two labels are both the Label row); a lane chip is the Lanes row.
+ */
+export function chipRowId(key: string): string {
+  if (key.startsWith("lane:")) return "lanes";
+  if (key.startsWith("cf:")) return `cf:${key.split(":")[1]}`;
+  if (key.startsWith("assignee:")) return "assignee";
+  if (key.startsWith("label:")) return "label";
+  if (key.startsWith("priority:")) return "priority";
+  if (key.startsWith("due:")) return "dueDate";
+  if (key.startsWith("sub:")) return "subColumn";
+  if (key.startsWith("track:")) return "trackState";
+  if (key === "parent-lane") return "parentLane";
+  if (key === "parent") return "parent";
+  if (key === "planned") return "planned";
+  if (key === "blocked-only") return "blocked";
+  return key;
+}
+
+/** #2696 — the field name a chip is announced under ("Assignee: Jane"); a custom-field chip's label already starts with it. */
+export function chipFieldName(key: string): string {
+  if (key.startsWith("assignee:")) return "Assignee";
+  if (key.startsWith("label:")) return "Label";
+  if (key.startsWith("priority:")) return "Priority";
+  if (key.startsWith("due:")) return "Due date";
+  if (key.startsWith("sub:")) return "Stage";
+  if (key.startsWith("track:")) return "Track state";
+  if (key === "parent-lane") return "Parent lane";
+  if (key === "parent") return "Parent";
+  if (key === "planned") return "Planned";
+  if (key === "blocked-only") return "Blocked";
+  if (key.startsWith("lane:")) return "Lanes";
+  return "";
 }

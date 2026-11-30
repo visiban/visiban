@@ -1,8 +1,9 @@
+import { memo, useState } from "react";
 import type { ReactNode } from "react";
 import type {
   FlowAgeSample, FlowCard, FlowGroupBase, FlowCumulativeFlow, FlowCycleTime, FlowCycleTimeSample, FlowThroughput, FlowThroughputSample, FlowWipAge,
 } from "../../../types";
-import { ChartNullValue, ChartPanel, ChartTable } from "../../Common/Chart";
+import { ChartNullValue, ChartPanel, ChartSwitch, ChartTable } from "../../Common/Chart";
 import type { ChartPanelView, ChartTableColumn } from "../../Common/Chart";
 import CumulativeFlowChart from "./CumulativeFlowChart";
 import CycleTimeChart from "./CycleTimeChart";
@@ -15,7 +16,9 @@ import ThroughputChart from "./ThroughputChart";
 import WipAgeChart from "./WipAgeChart";
 
 /**
- * The four flow charts of the Analytics tab (#448), each a `ChartPanel`. They
+ * The four flow charts of the Analytics tab (#448), each a `ChartPanel`. Each is
+ * memoized (#2786): every board update re-renders the page around them, so keep
+ * their props stable (data, strings and callbacks that survive a render). They
  * moved here unchanged from the dashboard (#2261) so the page can place each
  * in its own row.
  */
@@ -62,20 +65,47 @@ function GroupCell({ groups, keys }: { groups: FlowGroupBase[]; keys: string[] |
 
 const withMeaning = (summary: string, noun: string | undefined, verb: string) => (noun ? `${summary} ${verb} ${noun}.` : summary);
 
+/** The switch's one line of explanation (#2756 design copy). */
+export const LEAD_TIME_COPY = "Lead time runs from when a card is created to Done. Cycle time starts when work starts.";
+
 const compact = (notes: (string | null)[]) => notes.filter((note): note is string => note !== null);
 
-export function CycleTimePanel({
-  data, cards, days, onSelect, view, onViewChange, noun, isolated,
-}: PanelViewProps & BreakdownProps & { data: FlowCycleTime; cards: Map<string, FlowCard>; days: number; onSelect: (s: FlowCycleTimeSample) => void }) {
-  const groups = data.grouping?.groups ?? [];
+export const CycleTimePanel = memo(function CycleTimePanel({
+  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt,
+}: PanelViewProps & BreakdownProps & {
+  data: FlowCycleTime; cards: Map<string, FlowCard>; days: number;
+  /** ``measure`` is which of the switch's two the sample belongs to (#2756). */
+  onSelect: (s: FlowCycleTimeSample, measure: "cycle" | "lead") => void;
+  /** The resolved board zone (#2051): a completion is an instant, so it is dated there, not in UTC. */
+  timeZone?: string;
+  /** When the data arrived: the date axis ends here (#2786). */
+  fetchedAt?: number;
+}) {
+  // "Cycle time | Lead time" (#2756): lead time is the same response's sibling,
+  // under the same range, filters and rules, so the switch only moves the clock's start.
+  const [measure, setMeasure] = useState<"cycle" | "lead">("cycle");
+  const lead = measure === "lead" ? data.lead_time : undefined;
+  const shown: FlowCycleTime = lead
+    ? {
+        ...data,
+        ...lead,
+        grouping: data.grouping && {
+          ...data.grouping,
+          groups: data.grouping.groups.map((g) => ({ ...g, ...(g.lead_time ?? { sample_size: 0, percentiles: { p50: null, p85: null, p95: null } }) })),
+        },
+      }
+    : data;
+  const noun = lead ? "Lead time" : "Cycle time";
+  const select = (s: FlowCycleTimeSample) => onSelect(s, lead ? "lead" : "cycle");
+  const groups = shown.grouping?.groups ?? [];
   const columns: ChartTableColumn<FlowCycleTimeSample>[] = [
     {
       key: "card",
       header: "Card",
-      render: (s) => <CardButton title={cards.get(s.card_uid)?.title ?? s.card_uid} onClick={() => onSelect(s)} />,
+      render: (s) => <CardButton title={cards.get(s.card_uid)?.title ?? s.card_uid} onClick={() => select(s)} />,
     },
-    { key: "days", header: "Cycle time", numeric: true, render: (s) => formatDays(s.value_days) },
-    { key: "end", header: "Finished", render: (s) => formatDate(s.end) },
+    { key: "days", header: noun, numeric: true, render: (s) => formatDays(s.value_days) },
+    { key: "end", header: "Finished", render: (s) => formatDate(s.end, timeZone) },
     {
       key: "owner",
       header: "Owner",
@@ -85,32 +115,42 @@ export function CycleTimePanel({
       },
     },
     { key: "reopened", header: "Reopened", render: (s) => (s.reopened ? "Yes" : <ChartNullValue />) },
-    ...(groups.length > 0 ? [{ key: "group", header: noun ? `Group (${noun})` : "Group", render: (s: FlowCycleTimeSample) => <GroupCell groups={groups} keys={s.group_keys} /> }] : []),
+    ...(groups.length > 0 ? [{ key: "group", header: groupNoun ? `Group (${groupNoun})` : "Group", render: (s: FlowCycleTimeSample) => <GroupCell groups={groups} keys={s.group_keys} /> }] : []),
   ];
-  const hasReopened = data.samples.some((s) => s.reopened);
+  const hasReopened = shown.samples.some((s) => s.reopened);
   return (
     <ChartPanel
       view={view}
       onViewChange={onViewChange}
       title="Cycle time"
-      summary={withMeaning(cycleTimeSummary(data), groups.length > 0 ? noun : undefined, "Dots are colored by")}
-      definition={`Cycle time: ${data.definition}`}
+      help="analytics.cycle-time"
+      summary={withMeaning(cycleTimeSummary(shown, lead ? "lead time" : "cycle time"), groups.length > 0 ? groupNoun : undefined, "Dots are colored by")}
+      definition={`${noun}: ${shown.definition}`}
       notes={compact([
-        data.sample_size > 0 ? `${data.sample_size} ${data.sample_size === 1 ? "card" : "cards"}.` : null,
-        data.sample_size > 0 ? sparseNote(data.percentiles) : null,
-        excludedNote(data.excluded_incomplete_history),
+        shown.sample_size > 0 ? `${shown.sample_size} ${shown.sample_size === 1 ? "card" : "cards"}.` : null,
+        shown.sample_size > 0 ? sparseNote(shown.percentiles) : null,
+        excludedNote(shown.excluded_incomplete_history),
         hasReopened ? "Hollow points were reopened after finishing." : null,
-        sampledNote(data, "longest"),
+        sampledNote(shown, "longest"),
+        data.lead_time ? LEAD_TIME_COPY : null,
       ])}
       testId="flow-cycle-time"
-      table={<ChartTable label="Cycle time per card" columns={columns} rows={data.samples} rowKey={(s) => s.card_uid} />}
+      controls={data.lead_time && (
+        <ChartSwitch
+          label="Measure"
+          options={[["cycle", "Cycle time"], ["lead", "Lead time"]]}
+          value={measure}
+          onChange={setMeasure}
+        />
+      )}
+      table={<ChartTable label={`${noun} per card`} columns={columns} rows={shown.samples} rowKey={(s) => s.card_uid} />}
     >
-      {(labelledBy) => <CycleTimeChart data={data} cards={cards} days={days} labelledBy={labelledBy} onSelect={onSelect} isolated={isolated} />}
+      {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} fetchedAt={fetchedAt} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} />}
     </ChartPanel>
   );
-}
+});
 
-export function ThroughputPanel({
+export const ThroughputPanel = memo(function ThroughputPanel({
   data, onSelect, view, onViewChange, noun, isolated,
 }: PanelViewProps & BreakdownProps & { data: FlowThroughput; onSelect: (s: FlowThroughputSample) => void }) {
   const groups = data.grouping?.groups ?? [];
@@ -145,6 +185,7 @@ export function ThroughputPanel({
       view={view}
       onViewChange={onViewChange}
       title="Throughput"
+      help="analytics.throughput"
       summary={withMeaning(throughputSummary(data), groups.length > 0 ? noun : undefined, "Bars are stacked by")}
       definition={`Throughput: ${data.definition}`}
       notes={compact([
@@ -157,9 +198,9 @@ export function ThroughputPanel({
       {(labelledBy) => <ThroughputChart data={data} labelledBy={labelledBy} onSelect={onSelect} isolated={isolated} />}
     </ChartPanel>
   );
-}
+});
 
-export function CumulativeFlowPanel({
+export const CumulativeFlowPanel = memo(function CumulativeFlowPanel({
   data, onSelectDay, view, onViewChange,
 }: PanelViewProps & { data: FlowCumulativeFlow; onSelectDay: (date: string) => void }) {
   type Day = FlowCumulativeFlow["days"][number];
@@ -184,6 +225,7 @@ export function CumulativeFlowPanel({
       view={view}
       onViewChange={onViewChange}
       title="Cumulative flow"
+      help="analytics.cumulative-flow"
       summary={cumulativeFlowSummary(data)}
       definition={`Cumulative flow: ${data.definition}`}
       notes={compact([data.bottleneck_column_uid ? "The hatched band is the bottleneck." : null])}
@@ -193,9 +235,9 @@ export function CumulativeFlowPanel({
       {(labelledBy) => <CumulativeFlowChart data={data} labelledBy={labelledBy} onSelectDay={onSelectDay} />}
     </ChartPanel>
   );
-}
+});
 
-export function WipAgePanel({
+export const WipAgePanel = memo(function WipAgePanel({
   data, cards, onSelect, view, onViewChange, noun, isolated,
 }: PanelViewProps & BreakdownProps & { data: FlowWipAge; cards: Map<string, FlowCard>; onSelect: (s: FlowAgeSample) => void }) {
   const groups = data.grouping?.groups ?? [];
@@ -233,6 +275,7 @@ export function WipAgePanel({
       view={view}
       onViewChange={onViewChange}
       title="WIP age"
+      help="analytics.wip-age"
       summary={withMeaning(wipAgeSummary(data), groups.length > 0 ? noun : undefined, "Marks are colored by")}
       definition={`Age: ${data.definition}`}
       notes={compact([
@@ -249,7 +292,7 @@ export function WipAgePanel({
       {(labelledBy) => <WipAgeChart data={data} cards={cards} labelledBy={labelledBy} onSelect={onSelect} isolated={isolated} />}
     </ChartPanel>
   );
-}
+});
 
 
 /** The color note names only the colors on screen: orange (past P50), red (past P85), or both. */

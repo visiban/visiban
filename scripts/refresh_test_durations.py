@@ -2,7 +2,8 @@
 """Rebuild backend/.test_durations from CI-measured test times (#2422).
 
 Why this exists: `backend-test` splits the suite 8 ways with pytest-split's
-`least_duration` algorithm, which balances shards using the committed
+`duration_based_chunks` algorithm (#2818; `backend-test-slow` and the PostgreSQL
+matrix use `least_duration`), which balances shards using the committed
 `backend/.test_durations` file. Shards must not `--store-durations` (each would
 write only its own slice), and regenerating the file locally means a full
 single-process suite run on SQLite, whose timings do not match CI's Postgres
@@ -60,6 +61,8 @@ SUITE = "backend-test"
 # backend-test-slow (#2524) runs the `slow`-marked tests the shards deselect, so
 # a refresh that read only the shards would drop those tests from the file. It
 # is optional: a pipeline that did not create the job has no such suite.
+# Both jobs are `parallel:`; GitLab's test report merges the instances into one
+# suite under the base job name, so no `i/n` suffix appears here (#2816).
 OPTIONAL_SUITES = ("backend-test-slow",)
 
 

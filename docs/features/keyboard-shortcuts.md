@@ -12,11 +12,19 @@ Press `?` on any signed-in page (or use the account menu → **Keyboard shortcut
 
 **Watch out:** single-letter shortcuts never fire while you type; see the rule below.
 
+The sections below follow the overlay's groups, by surface.
+
 <a id="safety-rule-shortcuts-never-fire-while-typing"></a>
 
 ## Shortcuts never fire while typing
 
-Single-letter shortcuts are suppressed when focus is in an input, textarea, select, or rich-text editor. Type `b` in the search box without switching to the Board view, or `y` in a card description without toggling the Archived tab. Modifier chords (⌘K, ⌘\\) fire everywhere, because the modifier makes the intent unambiguous.
+Single-letter shortcuts are suppressed when focus is in an input, textarea, select, or rich-text editor. Type `b` in the search box without switching to the Board view, or `y` in a card description without toggling the Archived tab. ⌘K / Ctrl+K and ⌘\\ / Ctrl+\\ also work from a text field, because the modifier makes the intent unambiguous.
+
+Two more rules:
+
+- **An open card or card peek keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it. The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.
+- **An open dialog or menu keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. No single-key board shortcut fires while a dialog is open (the shortcuts overlay, Board settings, export, an Analytics drill-down, the Filter panel), or while focus is in the board switcher or the Lane order popover. The card and card peek follow the rule above. <kbd>Space</kbd> inside a dialog, card or popover presses the focused control instead of arming board panning. The onboarding tour is the exception: <kbd>F</kbd> and <kbd>C</kbd> work while it shows, and <kbd>Space</kbd> arms panning on its **Pan the board** step.
+- **A single-letter shortcut never fires with Ctrl, ⌘ or Alt held** <span class="vb-version" title="Added in 1.3">1.3+</span>. Visiban's own chords, such as <kbd>⌘K</kbd>, <kbd>⌘⇧L</kbd> and <kbd>⌘⇧E</kbd> (<kbd>Ctrl</kbd> on Linux and Windows), still work; copy, find, select all and your browser's other chords behave as usual on the board.
 
 <a id="navigation-works-on-every-authenticated-page"></a>
 
@@ -30,13 +38,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 | <kbd>[</kbd> | Open or close the [navigation drawer](navigation.md) |
 | <kbd>G</kbd> then <kbd>U</kbd> | Open the account menu |
 | <kbd>?</kbd> | Show the shortcuts overlay |
-
-On a board, two more navigation keys apply:
-
-| Shortcut | Action |
-|---|---|
-| <kbd>/</kbd> | Focus the search box (opens the filter bar if closed) |
-| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Open board settings (admins only) |
+| <kbd>Esc</kbd> | Close the topmost menu, panel or dialog; go back when nothing is open ([order](#escape-order)) |
 
 - **Command palette:** the single cross-route entry point. Off a board it searches boards and actions only ("Jump to a board or action"); on a board it also searches the board's cards ("Search cards, boards, actions…").
 - **`[`** opens the drawer from anywhere except a text field, an open menu or filter panel, or another dialog, which keep the key. With the drawer open, `[` (or Escape) closes it and returns focus to the menu button.
@@ -57,6 +59,102 @@ On a board, two more navigation keys apply:
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
+## Board actions
+
+| Shortcut | Action |
+|---|---|
+| <kbd>/</kbd> | Focus the search box (opens the filter bar if closed) |
+| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Open board settings (admins only) |
+| <kbd>F</kbd> | Toggle the filter bar |
+| <kbd>E</kbd> | Collapse or expand every swimlane and column |
+| <kbd>C</kbd> | Collapse the hovered swimlane |
+| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
+| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
+| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer |
+| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](permissions.md#permission-matrix)) |
+| <kbd>.</kbd> | Open the overflow menu |
+| <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control, except on the onboarding tour's Pan the board step; otherwise Space pans) |
+
+- **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
+- **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
+
+## Cards
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](board.md#card-actions-menu) |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
+| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
+| <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
+
+## Filter panel
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Move between the panel's rows (Active, Recent, group headers, fields) |
+| <kbd>Enter</kbd> / <kbd>→</kbd> | On a field row (not the search box), open its editor inside the row and move focus to it |
+| <kbd>←</kbd> | On an open row, or on a checkbox inside its editor, close the editor and return to the row |
+| <kbd>Esc</kbd> | Close the open editor, then clear the search box, then close the panel, one level per press |
+| <kbd>Delete</kbd> / <kbd>Backspace</kbd> | On an Active row, remove that filter |
+| <kbd>Enter</kbd> | In the search box, add the first matching value, clear the box and keep the panel open |
+| <kbd>Shift+Enter</kbd> | In the search box, add the first matching value and close the panel |
+| <kbd>F</kbd> | On the switch or a row, toggle the filter bar (in a text box it types the letter) |
+| <kbd>Tab</kbd> | Move between filter chips on the filter bar; <kbd>Delete</kbd> or <kbd>Backspace</kbd> to remove |
+
+The **Blocked** row is a switch: <kbd>Enter</kbd> or <kbd>Space</kbd> toggles it, and <kbd>→</kbd> does nothing.
+
+## Lane order and board switcher
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+These keys apply to the **Lanes** field picker ([lane sort](board.md)) and the [board switcher](navigation.md).
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Move through the listed fields or boards, section by section |
+| <kbd>Enter</kbd> | Choose the highlighted field or board |
+| <kbd>Esc</kbd> | Close and return focus to the button that opened it |
+
+The switcher shows a <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> hint for the command palette; it adds no key of its own.
+
+## Card Children tab
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> | Move between the child cards on the tab's board |
+| <kbd>Enter</kbd> | On a child card, open its board preview in place (it does not leave the card) |
+| <kbd>E</kbd> | Expand or collapse all previews (this tab only; the board's columns and swimlanes do not move) |
+| <kbd>O</kbd> | Inside a preview, open that board |
+| <kbd>Esc</kbd> | Inside a preview, close it and return focus to the row that opened it |
+
+## Children mode
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Move between parents and children |
+| <kbd>Home</kbd> / <kbd>End</kbd> | First or last cell in the row; with <kbd>Ctrl</kbd>, in the whole grid |
+| <kbd>Shift+Enter</kbd> | On a parent row, open the parent card |
+| <kbd>Esc</kbd> | Leave the grid, back to the lane's collapse button |
+
+<kbd>E</kbd>, <kbd>C</kbd>, <kbd>F</kbd> and <kbd>/</kbd> do nothing in Children mode, which has no collapse state or filter bar.
+
+## Matrix
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+| Shortcut | Action |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Move between cells |
+| <kbd>Home</kbd> / <kbd>End</kbd> | First or last cell in the row; with <kbd>Ctrl</kbd> or <kbd>⌘</kbd>, in the whole grid |
+| <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Move ten rows; <kbd>Page Down</kbd> on the last row loads more |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the cell's [detail panel](board.md#dimension-matrix) |
+
 ## History view
 
 | Shortcut | Action |
@@ -66,27 +164,6 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>Esc</kbd> | Close an open filter menu or the Filter panel, then the detail panel, then return to the board, one level per press |
 
 The rows are a single <kbd>Tab</kbd> stop. Closing the detail panel returns focus to the row that opened it, so <kbd>Enter</kbd> reopens it.
-
-## Board actions
-
-| Shortcut | Action |
-|---|---|
-| <kbd>F</kbd> | Toggle the filter bar |
-| <kbd>E</kbd> | Collapse or expand every swimlane and column |
-| <kbd>C</kbd> | Collapse the hovered swimlane |
-| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
-| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
-| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer |
-| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](permissions.md#permission-matrix)) |
-| <kbd>.</kbd> | Open the overflow menu |
-| <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](board.md#card-actions-menu) |
-| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
-| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
-| <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card instead; Space anywhere else pans) |
-| <kbd>Tab</kbd> | Move between filter chips; <kbd>Delete</kbd> or <kbd>Backspace</kbd> to remove |
-
-- **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
-- **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
 
 ## Card actions in the command palette
 
@@ -107,6 +184,7 @@ Hovering a card never makes it the target. With none of these, typing a card com
 | Key | In the palette |
 |---|---|
 | <kbd>→</kbd> | On a card result: show that card's commands |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | On a board result: open the board in a new tab |
 | <kbd>←</kbd> or <kbd>Backspace</kbd> (empty search) | Go back one level |
 | <kbd>Esc</kbd> | Go back one level; close the palette from the top level |
 
@@ -114,12 +192,45 @@ Commands ending in **…** open a second list (columns, people, priorities). **B
 
 No new single-letter shortcut was added for card actions: block a card with <kbd>Menu</kbd> → **Block card…**, or <kbd>⌘K</kbd>, type "bl", <kbd>Enter</kbd>.
 
-## Help
+<a id="help"></a>
 
-| Shortcut | Action |
-|---|---|
-| <kbd>?</kbd> | Show this help overlay |
-| <kbd>Esc</kbd> | Close the active dialog; go back when nothing is open |
+## Escape order
+
+<kbd>Esc</kbd> closes one level per press. When more than one thing is open, the first row of this list that applies wins.
+
+1. While focus is inside it, a text field or panel that handles <kbd>Esc</kbd> itself: a child board preview, the Matrix cell panel, a card's unsaved **Next action** (tracked in [#2826](https://gitlab.com/visiban/visiban/-/issues/2826)).
+2. A focused notification.
+3. The command palette.
+4. A card's actions menu and the custom color popover.
+5. A confirmation or search inside Board settings.
+6. A dialog, including its open menus.
+7. Inside an open card: the title or comment mention list being typed, then the block form, field editors, pickers, menus and confirmations.
+8. A maximized field set, then the Children tab's board (focus returns to the tabs).
+9. The card, card peek or Analytics drill-down.
+10. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
+11. A menu or popover on the board or page (View, Lanes, board switcher, health status, account menu).
+12. Text being edited on the board (add card, rename, search).
+13. The navigation drawer, connection status, and the bulk-delete confirmation.
+14. The activity drawer, then the History detail panel.
+15. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
+16. Nothing open: go back.
+
+## Chords and your browser
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Visiban claims a chord only while its page has focus. These are known default bindings. They have not been tested in each browser and operating system (tracked in [#2825](https://gitlab.com/visiban/visiban/-/issues/2825)), and an extension or OS shortcut can take a chord before Visiban sees it.
+
+| Chord | Also used by | If it does not reach Visiban |
+|---|---|---|
+| <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> | Browser search bar | Click the page first |
+| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Browser settings (<kbd>⌘,</kbd> on macOS) | Use the **Settings** button |
+| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Password manager autofill (for example 1Password) | Use the **Activity** button |
+| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
+| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
+
+<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. No 1.3 shortcut uses <kbd>Alt</kbd> (<kbd>Option</kbd>).
 
 ## Accessibility
 

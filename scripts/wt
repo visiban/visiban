@@ -16,6 +16,9 @@
 #                                        you never turned into a worktree, or a stale
 #                                        lock left by a crashed session).
 #   scripts/wt list                      List active worktrees and WIP count.
+#   scripts/wt path <branch>             Print the path of the worktree (main checkout
+#                                        included) that has <branch> checked out; print
+#                                        nothing, exit 0, when no worktree holds it.
 #   scripts/wt remove <issue|name>       Remove a worktree by issue # or name. Clears the
 #                                        issue's status::wip lock if one was applied.
 #   scripts/wt prune                     Remove worktrees whose branches were merged to
@@ -232,7 +235,7 @@ find_worktree() {
     | awk '/^worktree /{print substr($0, 10)}' \
     | grep -vxF "${REPO_ROOT}" \
     | grep -E "/${needle}(-|$)" \
-    | head -n1
+    | sed -n '1p'
 }
 
 # ERE matching the files wt itself creates in a worktree (.envrc + the symlinks)
@@ -332,7 +335,7 @@ issue_from_branch() {
 }
 
 ensure_lock_label() {
-  forge_run glab label list | grep -qF "$WT_LOCK_LABEL" && return 0
+  forge_run glab label list | grep >/dev/null -F "$WT_LOCK_LABEL" && return 0
   forge_run glab label create -n "$WT_LOCK_LABEL" -c "#ec9a29" \
     -d "Checked out by an agent/worktree (scripts/wt) — do not grab in parallel" \
     >/dev/null || true
@@ -488,7 +491,7 @@ resolve_e2e_port_offset() {
   for (( i = 0; i < WT_E2E_PORT_SPAN; i++ )); do
     offset=$(( (start + i) % WT_E2E_PORT_SPAN ))
     port=$(( WT_E2E_PORT_BASE + offset ))
-    if printf '%s\n' "$claimed" | grep -qx "$port"; then continue; fi
+    if grep -qx "$port" <<<"$claimed"; then continue; fi
     if port_is_free "$port"; then printf '%s' "$offset"; return 0; fi
   done
   printf '%s' "$start"
@@ -553,6 +556,20 @@ report_pinned_drift() {
 # ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
+
+# #2686: run `<script> --check` quietly. Returns 2 (script not usable: missing,
+# not executable, or predates --check, which would INSTALL hooks as a side
+# effect if run), so the caller can try a fallback copy. Otherwise returns 0
+# and prints the check output plus a warning only when --check fails.
+warn_if_hooks_missing() {
+  local script="$1" out
+  [[ -x "$script" ]] && grep -q -- '--check' "$script" || return 2
+  if ! out="$("$script" --check 2>&1)"; then
+    printf '%s\n' "$out" >&2
+    warn "git hooks are not fully installed (see above); worktree created anyway"
+  fi
+  return 0
+}
 
 cmd_new() {
   local input="" force=""
@@ -664,6 +681,12 @@ cmd_new() {
   } > "$target_path/.envrc"
 
   ok "created worktree at $target_path on branch $branch"
+  # #2686: warn (never fail) when the managed git hooks are missing from the
+  # shared git common dir — a worktree commit/push otherwise skips gitleaks and
+  # the issue-collision check with no sign anything is wrong.
+  # Prefer the new worktree's copy (from origin/main); fall back to this checkout's.
+  warn_if_hooks_missing "$target_path/scripts/setup-hooks.sh" \
+    || warn_if_hooks_missing "$REPO_ROOT/scripts/setup-hooks.sh" || true
   say ""
   dim "  cd $target_path"
   if command -v direnv >/dev/null 2>&1; then
@@ -899,7 +922,7 @@ cmd_stash() {
       # files are left alone, as `git stash create` does not capture them.
       git -C "$CURRENT_TOPLEVEL" reset --hard -q HEAD
       ok "stashed to ${ref} — restore with: scripts/wt stash pop"
-      if [[ -n "$(git -C "$CURRENT_TOPLEVEL" ls-files --others --exclude-standard 2>/dev/null | head -n1)" ]]; then
+      if [[ -n "$(git -C "$CURRENT_TOPLEVEL" ls-files --others --exclude-standard 2>/dev/null | sed -n '1p')" ]]; then
         warn "untracked files were NOT stashed (git stash create does not capture them)"
       fi
       ;;
@@ -1007,7 +1030,7 @@ cmd_doctor() {
 
   if command -v docker >/dev/null 2>&1; then
     local up
-    up="$(docker ps --filter "name=^${COMPOSE_PROJECT_NAME_DEFAULT}-" --format '{{.Names}}' 2>/dev/null | head -3 | tr '\n' ' ' || true)"
+    up="$(docker ps --filter "name=^${COMPOSE_PROJECT_NAME_DEFAULT}-" --format '{{.Names}}' 2>/dev/null | sed -n '1,3p' | tr '\n' ' ' || true)"
     if [[ -n "$up" ]]; then
       ok "  docker stack '${COMPOSE_PROJECT_NAME_DEFAULT}' up: ${up}"
     else
@@ -1021,6 +1044,18 @@ cmd_doctor() {
   say "WIP: $(wt_count)/$WT_CAP active worktrees"
 }
 
+# Whole-line matches only, so a branch name that prefixes another never matches,
+# and the path is the full remainder after "worktree " (spaces survive). The name
+# goes through ENVIRON because awk -v would process backslash escapes in it.
+cmd_path() {
+  local branch="${1:-}"
+  [[ -n "$branch" ]] || die "usage: wt path <branch>"
+  git -C "$REPO_ROOT" worktree list --porcelain \
+    | WT_PATH_REF="branch refs/heads/$branch" awk '
+        /^worktree /{p = substr($0, 10)}
+        $0 == ENVIRON["WT_PATH_REF"] {print p}'
+}
+
 cmd_help() { sed -n '2,/^$/p' "$0" | sed -E 's/^# ?//'; }
 
 # ---------------------------------------------------------------------------
@@ -1032,6 +1067,7 @@ case "${1:-help}" in
   claim)      shift; cmd_claim "$@" ;;
   release)    shift; cmd_release "$@" ;;
   list|ls)    cmd_list ;;
+  path)       shift; cmd_path "$@" ;;
   remove|rm)  shift; cmd_remove "$@" ;;
   prune)      shift; cmd_prune "$@" ;;
   stash)      shift; cmd_stash "$@" ;;

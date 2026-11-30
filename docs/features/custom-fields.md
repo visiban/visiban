@@ -15,7 +15,7 @@ Board admins define typed fields in **Board Settings → Card fields** (or **Swi
 
 **By the numbers:** up to **30 card fields**, with up to **2 of them pinned** to the card face (a [track](#dimension-fields-13) shows as a chip instead and cannot be newly pinned). Swimlane fields have smaller caps; see [Swimlane (row) custom fields](#swimlane-row-custom-fields).
 
-**Yes, but:** `is_required` isn't enforced ([#1433](https://gitlab.com/visiban/visiban/-/issues/1433)) and only number filters have operators such as a range; date and choice filters match exact values ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)). See [Limitations in this release](#limitations-in-this-release).
+**Yes, but:** `is_required` isn't enforced ([#1433](https://gitlab.com/visiban/visiban/-/issues/1433)) and only number filters have operators such as a range, and dimension fields filter by resolution, owner and staleness (1.3); date and other choice filters match exact values ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)). See [Limitations in this release](#limitations-in-this-release).
 
 ## Field types
 
@@ -237,6 +237,7 @@ The filter bar shows one control per **pinned** custom field by default, matchin
 | Checkbox | Multi-select of Yes / No; a card that was never checked counts as **No** |
 | URL | Substring match on the full address |
 | Multi-select | Multi-select list of choices; matches a card holding **any** of the checked choices |
+| Dimension (a dropdown marked as a dimension) | **Resolution**, **Unassigned** and **Stale** (1.3+, in the Filter panel), with the exact choices under **Pick exact states**: see [Dimension filters](#dimension-filters) |
 
 ### Number filter operators
 
@@ -255,11 +256,26 @@ In the [Filter panel](board.md#filter-panel), a number field's row has an **is**
 - Saved filters keep the operator. A Visiban release before 1.3 ignores a range, **is empty** or **has a value** filter (it shows no filter on that field), and it keeps the operator when it re-saves the preset, unless you edit that field's filter there, which replaces the operator filter with a plain **equals** one.
 
 !!! note
-    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)).
+    Date, text and choice filters have no operator menu yet: date and choice match an exact value, text a substring. Dimension fields are the exception for choice: they also filter by [resolution, owner and staleness](#dimension-filters) ([#1847](https://gitlab.com/visiban/visiban/-/issues/1847)).
 
 - A multi-select filter matches whole values only: checking `web` matches a card holding `web`, never one holding only `webhooks`.
 - Within one field the checked choices are **or**-ed; different fields, and every other filter, are **and**-ed.
 - The extra controls you added via **+ Custom fields**, and their values, persist per board in your browser with the rest of the filter bar state.
+
+### Dimension filters
+
+*Added in 1.3* (#2653). In the [Filter panel](board.md#filter-panel), a [dimension field](#dimension-fields-13)'s row filters by where the dimension stands, not only by its exact value:
+
+- **Resolution**: **Open**, **Not set**, **Done** and **Not applicable**. A value's resolution comes from the field's choice mapping; a value whose choice has no resolution counts as **Open**, and an empty value is **Not set**. A swimlane that marks the dimension not applicable makes every card in it **Not applicable**, whatever the card holds. Adding a choice is safe. A card still holding a removed choice, or the old name of a renamed one, counts as **Open**: renaming a choice does not rewrite stored card values.
+- **Unassigned**: the dimension is open or not set, and its [plan](#dimension-plans-owner-next-action-target-date) has no owner.
+- **Stale**: the dimension is open or not set, and it has not changed for the board's [staleness threshold](notifications.md#staleness-threshold) or more. A dimension with a value ages from [when its value last changed](#dimension-fields-13); a cleared one, or a value whose change time is unknown, ages from when the card entered its column. A card with neither time never counts as stale.
+- **Pick exact states**: the field's choices, collapsed by default, and open when the filter already has one picked.
+
+How they combine within one field: the checked resolutions and exact states are **or**-ed ("Open" or "Approved"); **Unassigned** and **Stale** then narrow that set, so **Open** with **Unassigned** shows open dimensions with no owner. Different fields, and every other filter, are **and**-ed as usual.
+
+Each part has its own chip, for example `Security review: open, not set`, `Budget: unassigned` and `Legal: stale`, and removing one keeps the others. While one of these filters is set, the filter bar's own control for the field shows it read-only; change it in the Filter panel.
+
+Saved filters keep the dimension filters. A Visiban release before 1.3 ignores them: it shows only the exact states on that field, or no filter if none are picked.
 
 ---
 
@@ -267,7 +283,7 @@ In the [Filter panel](board.md#filter-panel), a number field's row has an **is**
 
 Board admins can also define typed fields on **swimlanes** (rows) instead of cards, in a separate per-board schema. Use one for something that belongs to the row as a whole: an owner, a region, a renewal date. Swimlane fields use the same seven types as card fields — Text, Number, Date, Dropdown, Checkbox, URL, and Multi-select. A multi-select swimlane field shows up to three of its picks on the band, wrapping onto further lines.
 
-**By the numbers:** up to **30 swimlane fields** (15 before 1.3). On a legacy board (every field's `band_visibility` is null; see [Band visibility](../api/boards.md#band-visibility-since-13)) the swimlane band shows the first two values by field order and puts every field in an **N fields** grid behind a button; see [Swimlane fields in the lane band](#swimlane-fields-in-the-lane-band).
+**By the numbers:** up to **30 swimlane fields** (15 before 1.3). Every board shows its Band fields on the swimlane band and the rest behind **Show N more**; a board whose fields have no Show setting yet (see [Band visibility](../api/boards.md#band-visibility-since-13)) treats the first two as Band and the rest as Details. See [Swimlane fields in the lane band](#swimlane-fields-in-the-lane-band).
 
 Every swimlane field type (dropdown, number, date, text, URL, checkbox, and multi-select) can also hide lanes from the board, whichever Show setting it has: see [Lane filters](board.md#lane-filters) (1.3+). Text and URL fields offer **contains**, **does not contain**, and **matches wildcard** (`*` any text, `?` one character, matches any part of the value): see [Text operators and wildcards](board.md#text-operators-and-wildcards). Admin-only fields are offered there to board admins only.
 
@@ -294,23 +310,40 @@ The editor matches the card field editor (name, type, help text, choices for dro
 
 Each row of the Swimlane fields tab has a **Show** control with three options:
 
-- **Band:** always visible on the lane band. The band holds **2** fields. When it is full, **Band** is disabled on every other row ("The band holds 2 fields. Move one to Details first.").
+- **Band:** on the lane band, beside the lane name. You can mark up to **6** fields (2 on a board you have not changed). When 6 are marked, **Band** is disabled on every other row ("The band holds 6 fields. Move one to Details first."). Each screen shows as many as fit on one line; see [How many Band fields fit](#band-fit).
 - **Details:** behind the band's **Show N more** toggle. The **In lane details** summary sets the limit with the **up to** select (4, 6, 9, 12 or 16; default 6). When the details are full, **Details** is disabled the same way. A limit below the number of fields already in Details can't be chosen.
 - **Hidden:** off the band and out of the details count. Hidden fields are listed last in the lane details, under **Hidden on band**, so everyone who can see the field can still read it. Every field can be searched and used in filters, and stays in exports, whatever its Show setting.
 
-The two counters in the summary bar (for example `2 / 2` and `4 / 6`) show how full each tier is, **Find a field** narrows the list, and the **Preview** at the bottom shows a band built from the current settings. Dragging still sets the order within each tier; once a board has explicit tiers, it never moves a field between tiers (on a board set up before 1.3, tiers come from position, so dragging can move a field between Band and Details).
+The two counters in the summary bar (for example `2 / 6` and `4 / 6`) show how full each tier is, **Find a field** narrows the list, and the **Preview** at the bottom shows a band built from the current settings. Dragging still sets the order within each tier; once a board has explicit tiers, it never moves a field between tiers (on a board set up before 1.3, tiers come from position, so dragging can move a field between Band and Details).
 
-On a board set up before 1.3, the tab shows the first two fields as Band and the rest as Details, and the board looks exactly as before until an admin changes a Show setting or the details limit. That first change records a setting for every field: the first two stay on the band, the next ones fill the details up to the limit, and any beyond it become Hidden.
+*Changed in 1.3 (#2658):* a board set up before 1.3 shows these tiers too, from the first two fields as Band and the rest as Details, with **Show N more**, **Hidden on band**, the counts and the **Manage swimlane fields** link. Nothing is hidden on the way: when the fields in Details would not fit the details limit, the limit grows to the smallest choice that holds them (4, 6, 9, 12 or 16), and only fields past 2 + 16 go to Hidden. A limit an admin set higher is kept. The first change to a Show setting, the details limit or the field list records that setting for every field, and the grown limit, so the board looks the same before and after.
 
 Admin-only fields stay visible to admins only: for members and viewers they are left out of the band, the details, the Hidden on band group and every count.
 
+<a id="band-fit"></a>
+
+**How many Band fields fit.** The width of the board decides, and every lane shows the same number:
+
+| Board width | Band fields shown |
+|---|---|
+| Phone, and anything under 1480px | 2 |
+| 1480px to 1639px | 3 |
+| 1640px to 1799px | 4 |
+| 1800px to 1959px | 5 |
+| 1960px and wider | 6 |
+
+Fields that do not fit show first in the lane details, behind **Show N more**, and are counted in N. Nothing is changed or saved when this happens. A lane showing more than two Band fields keeps to one line, shortening long values and names to fit; with two or fewer, the band wraps onto a second line instead. When you have marked more than your screen shows, the summary bar says how many fit.
+
+!!! note "Upgrades and mixed versions"
+    An older Visiban server rejects a JSON import with 3 or more Band fields. During a rolling upgrade, a server still on the old version answers `400` to a Show change on a board that already has 3 or more. A browser tab opened before the upgrade shows only two Band fields until it is reloaded.
+
 ### Swimlane fields in the lane band
 
-A swimlane's header is a full-width band (see [Swimlanes](board.md#swimlanes)). The band shows the swimlane's first **two** field values inline, as `Label value` pairs in the order set on the Swimlane fields tab, right after the name. An **N fields** button (N counts every field you can see, set or not) sits before them and opens an aligned grid on its own line inside the band: one row per field in Swimlane fields order, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. The grid always shows field names, even when row chip field names are hidden, and the button stays put when it opens. Screen readers hear the button's expanded or collapsed state and "Not set" for an empty value. The band shows the same fields at every card density, under the Classic preset too, and keeps them when the lane is collapsed.
+A swimlane's header is a full-width band (see [Swimlanes](board.md#swimlanes)). The band shows the swimlane's Band field values inline (the first **two** by default), as `Label value` pairs in the order set on the Swimlane fields tab, right after the name. A **Show N more** button (N counts the Band fields that do not fit, plus every Details and Hidden field you can see, set or not; the lane's default team is not counted) sits after them and opens an aligned grid on its own line inside the band: one row per Details field in Swimlane fields order, then the Hidden on band group, labels in a fixed column, values beside them, and **—** for a field with no value, so a field sits in the same place on every lane. The grid always shows field names, even when row chip field names are hidden. Screen readers hear the button's expanded or collapsed state and "Not set" for an empty value. The band shows the same fields at every card density, under the Classic preset too, and keeps them when the lane is collapsed.
 
-*Changed in 1.3 (#2439):* once a board's fields have a [Show setting](#choosing-where-each-field-shows-band-details-hidden), the band shows its **Band** fields, and the toggle reads **Show N more** (N counts the Details and Hidden fields you can see). Open, it reads **Hide details** and shows the details grid, a **Hidden on band** group, and a footer such as `4 in details · 2 hidden on band`. The phone layout shows the same tiers in one column.
+*Changed in 1.3 (#2439):* once a board's fields have a [Show setting](#choosing-where-each-field-shows-band-details-hidden), the band shows its **Band** fields, and the toggle reads **Show N more** (N counts the Details and Hidden fields you can see, plus any Band fields that [do not fit](#band-fit)). Open, it reads **Hide details** and shows the details grid, a **Hidden on band** group, and a footer such as `4 in details · 2 hidden on band`. A count of zero is left out of the footer (`4 in details` alone, or `2 hidden on band` alone), and with both at zero it shows no count text. The phone layout shows the same tiers in one column.
 
-*Changed in 1.3 (#2303):* swimlane fields are no longer pinned. The band has room for the first two by order and the rest are one click away, so the Swimlane fields tab no longer shows a **Pin** button, a pinned count or a **Pin to swimlane row** switch, and the card density descriptions no longer state a number of swimlane values. A field pinned before 1.3 keeps its `show_on_row` value in the API; it just has no effect on the board. On a board set up before 1.3, reorder the fields to choose which two values show; once a board has explicit tiers, use each field's **Show** control instead. Admins also get a **Change field order** link after the open grid; it opens Board Settings on the Swimlane fields tab.
+*Changed in 1.3 (#2303):* swimlane fields are no longer pinned. The band has room for a few by order (two, or on a board with explicit tiers up to six Band fields [as the screen fits](#band-fit)) and the rest are one click away, so the Swimlane fields tab no longer shows a **Pin** button, a pinned count or a **Pin to swimlane row** switch, and the card density descriptions no longer state a number of swimlane values. A field pinned before 1.3 keeps its `show_on_row` value in the API; it just has no effect on the board. Use each field's **Show** control to choose what is on the band. Admins also get a **Manage swimlane fields** link under the open details; it opens Board Settings on the Swimlane fields tab (it replaced the **Change field order** link in 1.3, #2658).
 
 #### Hiding field names on row chips
 
@@ -351,9 +384,11 @@ count toward the 30-field limit, and do not block a card from moving.
 
 Board admins create, rename, reorder and delete sets; other roles see the list read-only. Each
 set has a **name**, an optional **description** (up to 120 characters, shown under the name on
-the card), a **default size** (Collapsed, Summary or All fields), **Shows on** (every card, or
-only cards in chosen swimlanes), and its **fields**. A field is in at most one set; adding a
-field that is in another set moves it. Pick fields in the **+ Add field** menu (listed as **Not in
+the card; the editor says so under the box, and a longer one is refused), a **default size** (Collapsed, Summary or All fields), **Shows on** (every card, or
+only cards in chosen swimlanes), and its **fields**. With chosen swimlanes, the editor notes that
+a card in another lane that already has a value in one of the set's fields still shows the set,
+collapsed. A field is in at most one set; adding a field that is in another set moves it, and the
+editor says so under the field list ("Fields from another set move out of it."). Pick fields in the **+ Add field** menu (listed as **Not in
 a set** or **In another set**) and click **Done**; choose swimlanes in the **Swimlanes** menu. Drag
 the handle to reorder sets, or the fields inside a set (on a phone, use the arrow buttons). Set order
 saves at once; field order saves with **Save field set**, and is the board's field order, so the
@@ -379,7 +414,8 @@ and dimension fields are not counted, so "missing" never means "No") and a size 
 - **Collapsed** shows the header only.
 - **Summary** shows one line of chips, missing fields first, then "+N" for the rest.
 - **All fields** shows every field.
-- **Maximize** fills the card sheet with one set. Previous / Next step through the sets;
+- **Maximize** fills the card sheet with one set. Its header shows the progress and the set's
+  place, for example "4 of 6 filled · 1 of 4 sets". Previous / Next step through the sets;
   **Restore** or Escape returns you to where you were.
 
 Your sizes are saved per card in this browser and are yours alone. **Collapse all** and
@@ -400,7 +436,7 @@ This page covers the UI. For the wire format:
 - Field sets — [`/api/v1/boards/{id}/field-sets/`](../api/boards.md#field-sets-since-13) and the `field_set.*` events — [WebSockets](../api/websockets.md#field-set-events-since-13)
 - Swimlane field definition CRUD and reordering — [`/api/v1/boards/{id}/swimlane-custom-fields/`](../api/boards.md#swimlane-custom-fields-since-12)
 - Swimlane values — the `custom_field_values` field on the swimlane payload — [Boards API](../api/boards.md#swimlanes)
-- Swimlane real-time updates — schema changes arrive as `swimlane_custom_field.created`, `swimlane_custom_field.updated`, `swimlane_custom_field.deleted`, and `swimlane_custom_field.reordered`; value changes arrive on the existing `swimlane.updated` event — [WebSockets](../api/websockets.md#swimlane-field-events-since-12)
+- Swimlane real-time updates — schema changes arrive as `swimlane_custom_field.created`, `swimlane_custom_field.updated`, `swimlane_custom_field.deleted`, `swimlane_custom_field.reordered`, and *(1.3+)* `swimlane_custom_field.bulk_updated` (several definitions changed by one write, applied in one step, #2712); value changes arrive on the existing `swimlane.updated` event — [WebSockets](../api/websockets.md#swimlane-field-events-since-12)
 - Board export (CSV and JSON) includes swimlane field values alongside card field values, with admin-only fields omitted entirely for a non-admin exporter — [Export & Import](../api/boards.md#export-import). In the CSV, a multi-select value is written as its picks joined with `; ` (for example `web; ios`); the JSON export keeps the stored JSON array string — see [Multi-select fields](../api/boards.md#multi-select-fields)
 - Number formatting options — `number_prefix`, `number_suffix`, `number_decimals` on both definition endpoints; values stay raw on the wire and in exports — see [Number formatting](../api/boards.md#number-formatting)
 - Choice colors — `choice_colors` (`{choice: palette_key or #RRGGBB}`) on both definition endpoints; `choices` stays a plain list — see [Choice colors](../api/boards.md#choice-colors)
@@ -424,21 +460,56 @@ The backend also exposes a `CUSTOM_FIELD_VALIDATORS` extension point that lets a
 
 ## Dimension fields (1.3)
 
-A **dimension** is a dropdown field whose choices each carry a resolution: `open`, `satisfied` (shown as "done") or `not_applicable`. Set `is_dimension: true` and `choice_resolutions` (a map from choice to resolution) on a dropdown field; a choice without an entry, and a card with no value, count as open. Only dropdown fields can be dimensions. A value can move between any two choices in any order.
+A **dimension** is a dropdown field whose choices each count as open, done or not applicable. A choice with no setting, and a card with no value, count as open. Only dropdown fields can be dimensions. A value can move between any two choices in any order.
 
-Dimensions are what a stage's **tracks** are: a board admin binds dimension fields to a column as its tracks, and can mark a dimension not applicable for a whole swimlane. A lane's not-applicable mark overrides each card's own value for display, and the card's value is kept. Tracks count toward the 30-fields-per-board limit. Turning **dimension** off on a field (allowed only when it is not a track) deletes every [dimension plan](#dimension-plans-owner-next-action-target-date) stored for that field, the same as deleting the field; the card values are kept.
+### Make a field a dimension
+
+*Added in 1.3* (#2730). Board admins set this up in **Board Settings → Card fields**:
+
+1. Open a dropdown field with ✎, or choose **+ Add field** and pick **Dropdown**.
+2. Turn on **Dimension**.
+3. For each choice, pick **Open**, **Done** or **Not applicable**.
+4. Choose **Save field**.
+
+The field's row then reads **Dimension** where a plain dropdown reads **Dropdown**. Renaming a choice in the editor keeps its setting. While **Dimension** is on, the field's type cannot be changed.
+
+You can also create a dimension from [Stage settings](board.md#sub-columns-and-tracks): **Add track** creates one with the choices "Done" and "Not applicable". API clients set `is_dimension: true` and `choice_resolutions`, a map from choice to `open`, `satisfied` (shown as "done") or `not_applicable`; see [Boards API](../api/boards.md).
+
+**Pins.** A pinned field keeps its pin when you turn **Dimension** on or off, and moves to the other pin pool. If that pool is already full (3 dimensions, or 2 other fields), the editor says so and saving unpins the field.
+
+### Turn a dimension off
+
+Turning **Dimension** off asks you to confirm, because saving then deletes every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field and writes no history entry. Card values are kept. If a stage's [entry requirement](entry-requirements.md) needs the dimension to be done, the confirmation names the stage: change that requirement, or no card will meet it.
+
+You cannot turn it off while the field is a stage track; the switch stays on and says why. Remove the track in the stage settings first. A swimlane's "not applicable" mark can outlive its track and also holds the switch: add the field as a track and save, then remove the track and save again.
+
+Dimensions are what a stage's **tracks** are: a board admin binds dimension fields to a column as its tracks, and can mark a dimension not applicable for a whole swimlane. A lane's not-applicable mark overrides each card's own value for display, and the card's value is kept. Tracks count toward the 30-fields-per-board limit. [Turning a dimension off](#turn-a-dimension-off) deletes its plans, the same as deleting the field.
 
 **Renaming or removing a choice.** Renaming a choice keeps its done/open setting for the choice itself, but stored card values are not rewritten, so cards that already hold the old name read as open until their value is updated. Removing a choice drops its setting.
 
 Every change to any custom field value, dimension or not, appears in the card's history with the old value, the new value and who made it.
 
+**When a value last changed.** *Added in 1.3* (#2651). Each card value also records when it last really changed; saving the value a card already has does not count. The card payload's `dimension_states` lists that time for every dimension with a value (see [Cards API](../api/cards.md)), for age in state. Values set before 1.3 take the time from the card's history where it has the change, and read as unknown otherwise. Values written by CSV import or the seed and demo commands also read as unknown, since they record no time. A cleared dimension has no time of its own: it is "not set", aged from when the card entered its column. JSON export and import carry the time.
+
 ### Dimension chips on the card face
 
 *Added in 1.3* (#1922). A board admin can pin up to **3 dimensions** with **Pin** on the field's row in Board Settings → Card fields. This pool is separate from the 2 pinned fields. A pinned dimension shows as a chip under the card title at Comfortable and Standard density: the dimension's name with an icon for its state (a check for done, a hollow circle for open, a dash for not applicable). The state is spelled out for screen readers and in the chip's tooltip ("Security: open"), so it never depends on color. A dimension that is already a track of the card's column shows once, as a track chip.
 
-A dimension **needs attention** when it is still open and its plan's target date has passed. When any dimension on the card needs attention, the row ends with **N need attention** in amber words (no icon: the red flag stays for an overdue card); its tooltip names the dimensions. Dimensions with no target date never count, so a card nobody has planned shows nothing. In this release plans are written only through the API (the card panel's plan editor is #2617), so the count can appear only on a board where target dates have been set that way; until then every card shows chips without it. At Dense density, and in the compact layout, the chips and the count are not drawn; screen readers still read them from text on the card.
+A dimension **needs attention** when it is still open and its plan's target date has passed. When any dimension on the card needs attention, the row ends with **N need attention** in amber words with the warning icon (the red flag stays for an overdue card); its tooltip names the dimensions. Dimensions with no target date never count, so a card nobody has planned shows nothing. Target dates are set in the card's Dimensions section (see [Dimensions in the card sheet](#dimensions-in-the-card-sheet)). At Dense density, and in the compact layout, the chips and the count are not drawn; screen readers still read them from text on the card.
 
 ### Dimension plans: owner, next action, target date
 
-*Added in 1.3* (#1922). Each dimension on a card can carry an owner (an assignable board member), a next action (up to 200 characters) and an optional target date. The plan is kept apart from the dimension's value: a dimension can be planned before it has a value, and clearing its value keeps the plan. For now, plans are set through the API only (`PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`, see [Cards API](../api/cards.md#dimension-plans-since-13)); the card detail panel has no plan editor yet (tracked in #2617). Every open board updates live when a plan changes. Plan changes do not appear in the card's history, and board export does not carry plans yet.
+*Added in 1.3* (#1922). Each dimension on a card can carry an owner (an assignable board member), a next action (up to 200 characters) and an optional target date. The plan is kept apart from the dimension's value: a dimension can be planned before it has a value, and clearing its value keeps the plan. Plans are set through the API or the MCP `set_dimension_plan` tool (`PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`, see [Cards API](../api/cards.md#dimension-plans-since-13)); you can also edit a plan in the card's [Dimensions section](#dimensions-in-the-card-sheet). Every open board updates live when a plan changes. Since 1.3 (#2703) every plan change appears in the card's history, one entry per changed part with the old and new value and who made it: "Security owner: priya → marcus", "Security next action: … → …", "Security target date: Nov 20, 2026 → Dec 4, 2026" (an empty owner reads Unassigned). The next action is recorded in full. One exception: turning `is_dimension` off for a field, or deleting the field, deletes every card's plan for it, and that removal writes no history entry (the field change itself is a board settings change, not a card edit).
+
+### Dimensions in the card sheet
+
+*Added in 1.3* (#2617). A board with at least one dimension field shows a **Dimensions** section in the card sheet, after Custom fields. Its summary reads "2 of 4 done · 1 needs attention · 1 not applicable", and the Readiness key fact in the sheet's key-facts row ("Readiness: 2 of 4 done · 1 needs attention") jumps to it. Not applicable dimensions are left out of the count. A dimension that needs attention shows in the warning (amber) tone with an icon and words; red stays for overdue cards and errors.
+
+Each dimension is a block with its state (Open, Done, Not applicable), its current value and a **Change value** link (**Set value** when there is no value) that jumps to the field's control in Custom fields. The block expands to the plan: **Owner** (an assignable board member, or Unassigned), **Target date** (optional) and **Next action** (up to 200 characters; a counter shows from 160). The plan saves when you leave a field. If a save fails, your text stays in the field and a message offers Retry; a failed owner change reverts and says so. Blocks that need attention and open blocks start expanded, done and not applicable ones collapsed, in this order: needs attention, open with a target date (soonest first), open without one, then done and not applicable. At 12 or more dimensions the done and not applicable blocks fold behind one button.
+
+Each block also shows "Plan updated by {person}, {date}", "Last value change" and a **Value history (n)** list of the 5 most recent value changes (plan edits are listed in the card's History, not here). A viewer sees the same information as plain text. If a swimlane marks a track not applicable, the chip reads "Not applicable in {lane}", the track never needs attention, the card's own value is kept, and the plan stays editable but collapsed.
+
+The card's hover peek and its phone sheet carry a **Dimensions** row: the same count, up to two lines naming what needs attention (for example "Legal review: open, target Nov 20 passed, Marcus Hale"), then "and N more open".
+
+**Plans in export, import and MCP.** *Added in 1.3* (#2704). The JSON board export carries each card's plans under `dimension_plans`, keyed by dimension name, and JSON import restores them. An owner is matched the same way a card's assignee is: only against people the importer can already see; an owner who can't be matched imports as Unassigned, never as a guessed user. A malformed entry, or one naming no imported dimension, is dropped. CSV export and import and board templates do not carry plans. The MCP server's `set_dimension_plan` tool sets a plan (see [MCP server](mcp-server.md)), so plans can be set at scale.
 

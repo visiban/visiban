@@ -40,11 +40,12 @@ from visiban.request_shape import query_text
 
 from ..models import Card
 from ..serializers import (
-    CardDimensionPlanSerializer, CustomFieldValueSerializer, ExternalRefSerializer, LabelSerializer,
-    ParkedCustomFieldValueListSerializer, ParkedDimensionPlanListSerializer, ParkedLabelListSerializer, _blocker_count,
+    CardDimensionPlanSerializer, CustomFieldValueSerializer, DimensionStateSerializer, ExternalRefSerializer,
+    LabelSerializer, ParkedCustomFieldValueListSerializer, ParkedDimensionPlanListSerializer,
+    ParkedDimensionStateListSerializer, ParkedLabelListSerializer, _blocker_count,
     _card_attachments, _is_blocked, _card_checklist_items, _card_queryset, _row_is_stale,
     _checklist_open_assignee_ids, _checklist_open_due_dates, _column_entered_at,
-    _last_moved_at, _last_move_is_creation,
+    _last_moved_at, _last_move_is_creation, _entry_override,
 )
 from ._helpers import BoundedDateTimeFilter, BoundedIdFilter, get_accessible_boards_queryset
 
@@ -115,6 +116,10 @@ class CardQuerySerializer(serializers.ModelSerializer):
     dimension_plans = ParkedDimensionPlanListSerializer(
         child=CardDimensionPlanSerializer(read_only=True), read_only=True,
     )
+    # #2651, same shape as CardSerializer's; reads the parked value prefetch.
+    dimension_states = ParkedDimensionStateListSerializer(
+        child=DimensionStateSerializer(), read_only=True,
+    )
     last_moved_at = serializers.SerializerMethodField()
     last_move_is_creation = serializers.SerializerMethodField()
     column_entered_at = serializers.SerializerMethodField()
@@ -127,6 +132,10 @@ class CardQuerySerializer(serializers.ModelSerializer):
     is_stale = serializers.SerializerMethodField()
     blocker_count = serializers.SerializerMethodField()
     is_blocked = serializers.SerializerMethodField()
+    # Entry-requirements override of the current visit (#2656), as on
+    # CardSerializer; _card_queryset() annotates it, so no extra query.
+    entry_override_at = serializers.SerializerMethodField()
+    entry_override_reason = serializers.SerializerMethodField()
     # MR/PR link (#352). Read-only here for the same reason as
     # custom_field_values above; _card_queryset() select_related()s it.
     external_ref = ExternalRefSerializer(read_only=True, allow_null=True)
@@ -140,13 +149,21 @@ class CardQuerySerializer(serializers.ModelSerializer):
             "last_move_is_creation", "column_entered_at", "attachment_count", "checklist_total", "checklist_done",
             "checklist_open_due_dates", "checklist_open_assignee_ids",
             "is_stale", "archived_at", "version", "custom_field_values",
-            "dimension_plans", "blocker_count", "external_ref",
+            "dimension_plans", "dimension_states", "blocker_count", "external_ref",
             # Manual blocked state (#1149), as on CardSerializer.
             "is_blocked", "blocked_at", "blocked_reason",
             # Sub-column index in a gated stage (#1102), as on CardSerializer.
             "gates_passed",
+            # Entry-requirements override (#2656), as on CardSerializer.
+            "entry_override_at", "entry_override_reason",
         ]
         read_only_fields = fields
+
+    def get_entry_override_at(self, obj) -> datetime.datetime | None:
+        return _entry_override(obj)[0]
+
+    def get_entry_override_reason(self, obj) -> str:
+        return _entry_override(obj)[1]
 
     def get_last_moved_at(self, obj) -> datetime.datetime | None:
         # Use .all() not .first() — .first() bypasses the prefetch cache and

@@ -71,8 +71,13 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "rules", label: "Card aging", keywords: "stale heatmap age", target: "Card aging settings" },
   { section: "rules", label: "Heatmap warning percentage", keywords: "heatmap aging warning", target: "Heatmap warning percentage" },
   { section: "rules", label: "Flow metrics: cycle time starts at", keywords: "cycle time commitment point column lead time", target: "Cycle time starts at" },
-  { section: "rules", label: "Flow metrics", keywords: "cycle time lead time commitment point", target: "Flow metrics" },
+  { section: "rules", label: "Flow metrics: time zone for days and weeks", keywords: "time zone timezone utc throughput days weeks calendar", target: "Time zone for days and weeks" },
+  { section: "rules", label: "Flow metrics", keywords: "cycle time lead time commitment point time zone", target: "Flow metrics" },
   { section: "rules", label: "Column policies", keywords: "policy policies entry criteria definition of done column guidance", target: "Column policies" },
+  { section: "rules", label: "Entry requirements", keywords: "entry requirements required fields gate block warn hard column conditions", target: "Entry requirements" },
+  { section: "rules", label: "Entry requirements: column to edit", keywords: "entry requirements column stage", target: "Column to edit" },
+  { section: "rules", label: "Entry requirements on", keywords: "entry requirements enable disable off", target: "Requirements on" },
+  { section: "rules", label: "Entry requirements: when a card doesn't meet them", keywords: "entry requirements mode warn block hard override", target: "When a card doesn’t meet them" },
   { section: "rules", label: "Child cards", keywords: "parent children subtasks", target: "Child cards" },
   { section: "rules", label: "Cards on this board can have children", keywords: "parent children subtasks hierarchy child cards switch", target: "Cards on this board can have children" },
   { section: "rules", label: "Parent card name", keywords: "parent name initiative opportunity release terminology what do you call", target: "What do you call a parent card on this board?" },
@@ -105,10 +110,12 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { section: "webhooks", label: "Add webhook", keywords: "integration endpoint new create", target: "Add webhook" },
   { section: "lens", label: "Issue board lens", keywords: "github gitlab repository issues read-only", target: "Issue board lens" },
   { section: "lens", label: "Connect a repository", keywords: "github gitlab repository issues lens", target: "Connect a repository" },
-  { section: "export", label: "Export board", keywords: "download json csv backup", target: "Export" },
+  { section: "export", label: "Export board", keywords: "download json csv backup", target: "Export board" },
+  { section: "export", label: "Export format", keywords: "json csv download type", target: "Export format" },
+  { section: "export", label: "Who can export", keywords: "permission role threshold", target: "Who can export" },
   { section: "export", label: "Export permission", keywords: "who can export role", target: "Export permission" },
   { section: "export", label: "Export history", keywords: "past exports audit who downloaded", target: "Export history" },
-  { section: "danger", label: "Delete board", keywords: "remove permanently danger", target: "Danger Zone" },
+  { section: "danger", label: "Delete board", keywords: "remove permanently danger", target: "Danger zone" },
 ];
 
 /** The React key and identity of a result: one per section and label. */
@@ -138,7 +145,11 @@ export function findSettings(query: string, available: ReadonlySet<SettingsSecti
 /** Finds the control a search result points at. */
 export function locateSettingTarget(root: HTMLElement, target: string | undefined): HTMLElement | null {
   if (!target) return null;
-  const byLabel = Array.from(root.querySelectorAll<HTMLElement>("[aria-label]")).find((el) => el.getAttribute("aria-label") === target);
+  const byLabel = Array.from(root.querySelectorAll<HTMLElement>("[aria-label]")).find((el) => {
+    const name = el.getAttribute("aria-label");
+    // A select's trigger is named "<label>: <selected value>", so the label alone is a prefix match.
+    return name === target || (name !== null && name.startsWith(`${target}: `));
+  });
   if (byLabel) return byLabel;
   const lower = target.toLowerCase();
   // Buttons and h4s are searched too, so an action ("Recompute now") or a sub-heading ("Invite by email") can be a target.

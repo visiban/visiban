@@ -3,6 +3,7 @@ import { renderHook, waitFor, act, render, screen } from '@testing-library/react
 import { createElement } from 'react'
 import BoardSettingsModal from '../components/Board/BoardSettingsModal'
 import { useBoard, reorderWithinCellOptimistically, carryParent } from '../hooks/useBoard'
+import { stashBoardSeed, clearBoardSeed } from '../hooks/boardSeed'
 import { mergeSwimlaneFromBroadcast, swimlaneForRole } from '../utils/swimlaneMerge'
 import type { BoardFull, Card, CardChildrenRollup, CardSiblingPosition, Column, Swimlane, Label, CustomFieldDefinition, SwimlaneCustomFieldDefinition } from '../types'
 
@@ -60,6 +61,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -3776,5 +3778,177 @@ describe('useBoard — parent survives a wholesale replace (#1104 regression-che
     mockMoveCard.mockResolvedValueOnce({ card: { ...moved, version: stored.version + 1 }, movement: null })
     await act(async () => { await result.current.moveCard(stored.id, stored.column, stored.swimlane, 0) })
     expect(result.current.board!.cards[0].parent).toEqual(parent)
+  })
+})
+
+// ─── Entry requirements (#1923) ─────────────────────────────────────────────
+
+describe('useBoard entry requirements (#1923)', () => {
+  const unmet = [{ requirement_uid: 'r1', operator: 'filled', operand: null, field_uid: 'f1', field_name: 'Owner', field_set_uid: null, field_set_name: null }]
+
+  it('a Block refusal keeps the move for Move anyway and turns the server also into sentences', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+      code: 'entry_requirements_unmet', detail: 'x', column_name: 'To Do', mode: 'block', unmet,
+      also: [{ code: 'wip_limit_exceeded', column_name: 'To Do', current_count: 2, wip_limit: 2 }],
+    } } })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    expect(result.current.moveError).toMatchObject({
+      code: 'entry_requirements_unmet', mode: 'block', also: ['"To Do" is at its limit of 2 cards (2 active).'],
+    })
+    expect(result.current.pendingMoveCardId).toBe(100)
+  })
+
+  it('a Hard refusal keeps the move for "Fill in and move", never for force (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+      code: 'entry_requirements_unmet', detail: 'x', column_name: 'To Do', mode: 'hard', unmet, also: [],
+    } } })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    expect(result.current.moveError).toMatchObject({ code: 'entry_requirements_unmet', mode: 'hard', also: [] })
+    expect(result.current.pendingMoveCardId).toBe(100)
+  })
+
+  const blockRefusal = () => ({ response: { status: 409, data: {
+    code: 'entry_requirements_unmet', detail: 'x', column_name: 'To Do', mode: 'block', unmet, also: [],
+  } } })
+
+  it('retryMoveCard sends the refused move again without force and clears the refusal (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    const card = makeBoard().cards.find((c: { id: number }) => c.id === 100)
+    mockMoveCard.mockResolvedValueOnce({ card: { ...card, column: 10, version: 99 } })
+    let outcome: unknown
+    await act(async () => { outcome = await result.current.retryMoveCard!() })
+    expect(outcome).toEqual({ ok: true })
+    expect(mockMoveCard).toHaveBeenLastCalledWith(expect.anything(), 100, expect.objectContaining({ column_id: 10 }), false)
+    expect(result.current.moveError).toBeNull()
+  })
+
+  it('retryMoveCard keeps a second entry refusal for the dialog (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    const first = result.current.moveError
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    let outcome: { ok: boolean; surfaced?: boolean } | undefined
+    await act(async () => { outcome = await result.current.retryMoveCard!() as typeof outcome })
+    expect(outcome).toMatchObject({ ok: false })
+    expect(outcome?.surfaced).toBeUndefined()
+    expect(result.current.moveError).toBe(first)
+  })
+
+  it('retryMoveCard raises a WIP refusal as its own toast and keeps it forceable (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce(blockRefusal())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+      code: 'wip_limit_exceeded', detail: 'x', column_name: 'To Do', current_count: 2, wip_limit: 2,
+    } } })
+    let outcome: { ok: boolean; surfaced?: boolean } | undefined
+    await act(async () => { outcome = await result.current.retryMoveCard!() as typeof outcome })
+    expect(outcome).toMatchObject({ ok: false, surfaced: true })
+    expect(result.current.moveError).toMatchObject({ code: 'wip_limit_exceeded' })
+    expect(result.current.pendingMoveCardId).toBe(100)
+  })
+
+  it('retryMoveCard without a refused move reports a failure and sends nothing (#2571)', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    mockMoveCard.mockClear()
+    let outcome: { ok: boolean } | undefined
+    await act(async () => { outcome = await result.current.retryMoveCard!() })
+    expect(outcome?.ok).toBe(false)
+    expect(mockMoveCard).not.toHaveBeenCalled()
+  })
+
+  it('a hard WIP refusal carries the entry requirement the server put in also', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard())
+    mockMoveCard.mockRejectedValueOnce({ response: { status: 409, data: {
+      code: 'wip_hard_blocked', column_name: 'To Do', current_count: 1, wip_limit: 1,
+      also: [{ code: 'entry_requirements_unmet', column_name: 'To Do', unmet }],
+    } } })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    expect(result.current.moveError).toMatchObject({
+      code: 'wip_hard_blocked', also: ['"To Do" has 1 entry requirement this card doesn\'t meet.'],
+    })
+  })
+
+  it('a Warn move succeeds and exposes entry_unmet for the Warn toast', async () => {
+    const board = makeBoard()
+    mockGetBoardFull.mockResolvedValue(board)
+    mockMoveCard.mockResolvedValueOnce({ card: { ...board.cards[0] }, entry_unmet: unmet })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.moveCard(100, 10, 20, 0) })
+    expect(result.current.entryWarning).toMatchObject({ cardId: 100, columnName: 'To Do', unmet })
+    act(() => { result.current.clearEntryWarning?.() })
+    expect(result.current.entryWarning).toBeNull()
+  })
+
+  it('a forced move into a Warn column also exposes entry_unmet for the Warn toast', async () => {
+    const board = makeBoard()
+    mockGetBoardFull.mockResolvedValue(board)
+    mockMoveCard.mockResolvedValueOnce({ card: { ...board.cards[0] }, entry_unmet: unmet })
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+    await act(async () => { await result.current.forceMoveCardTo(100, 10, 20, 0) })
+    expect(result.current.entryWarning).toMatchObject({ cardId: 100, columnName: 'To Do', unmet })
+  })
+})
+
+
+describe('useBoard seed from a child board preview (#2749)', () => {
+  beforeEach(() => { clearBoardSeed(); vi.clearAllMocks(); mockParamId = '1' })
+  afterEach(() => { clearBoardSeed() })
+
+  it('paints the seeded board with no loading skeleton, then replaces it with the real read', async () => {
+    let resolve!: (b: BoardFull) => void
+    mockGetBoardFull.mockReturnValue(new Promise<BoardFull>((r) => { resolve = r }))
+    stashBoardSeed(makeBoard({ id: 1, name: 'Seeded' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board?.name).toBe('Seeded')
+    expect(result.current.loading).toBe(false)
+    expect(mockGetBoardFull).toHaveBeenCalledTimes(1)
+    await act(async () => { resolve(makeBoard({ id: 1, name: 'Fresh' })) })
+    await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
+  })
+
+  it('a real read that fails (not 403/404) after a seeded paint surfaces the load error, and the seed is gone', async () => {
+    mockGetBoardFull.mockRejectedValue({ response: { status: 500 } })
+    stashBoardSeed(makeBoard({ id: 1, name: 'Seeded' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board?.name).toBe('Seeded')
+    await waitFor(() => expect(result.current.error).toBe('Failed to load board'))
+    expect(result.current.unavailable).toBe(false)
+    expect(result.current.loading).toBe(false)
+    // Retry reads the board for real: a spent seed cannot repaint stale columns.
+    mockGetBoardFull.mockResolvedValue(makeBoard({ id: 1, name: 'Fresh' }))
+    await act(async () => { result.current.reload() })
+    await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
+    expect(result.current.error).toBeNull()
+  })
+
+  it('a board with no seed (reload, pasted link) loads normally, and a seed for another board is ignored', async () => {
+    mockGetBoardFull.mockResolvedValue(makeBoard({ id: 1, name: 'Real' }))
+    stashBoardSeed(makeBoard({ id: 9, name: 'Other' }))
+    const { result } = renderHook(() => useBoard())
+    expect(result.current.board).toBeNull()
+    expect(result.current.loading).toBe(true)
+    await waitFor(() => expect(result.current.board?.name).toBe('Real'))
   })
 })

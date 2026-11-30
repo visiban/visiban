@@ -510,6 +510,72 @@ def _archive_some(cards: list[dict], done_cols: set[str], slug: str) -> None:
         })
 
 
+# ── Analytics history (#2759) ─────────────────────────────────────────────────
+def _history_cards(data: dict, slug: str, history) -> list[dict]:
+    """Finished, archived cards that give the sample Analytics-grade history (#2759).
+
+    ``history`` is ``analytics_history.py``: it plans when each card moved,
+    finished, was blocked and was archived; this writes the plans in the
+    shape the board exporter writes, with the same history pieces every other
+    card carries (creation note, assignee activity, block activities), so the
+    #1889 reconciliation holds. Archived, so the board's face and the
+    manifest's ``card_count`` are unchanged. Private per-card generators, so
+    no other sample value moves.
+    """
+    cols = data["columns"]
+    done_idx = next(
+        (i for i, c in enumerate(cols) if c["is_done"] and not _LOST_RX.search(c["name"])),
+        next(i for i, c in enumerate(cols) if c["is_done"]),
+    )
+    path = [c["name"] for i, c in enumerate(cols[: done_idx + 1]) if not c["is_done"] or i == done_idx]
+    lanes = [s["name"] for s in data["swimlanes"]]
+    cards = []
+    for p in history.plan(slug, len(path), len(lanes)):
+        lane = lanes[p.lane]
+        title = f"{lane} -- finished item {p.seq:02d}"
+        rng = _card_rng(slug, "history:" + title)
+        mover = rng.choice(DEMO_USERS)
+
+        def at(days):
+            return _iso(ANCHOR - timedelta(days=days))
+
+        movs = [{
+            "from_column": path[i - 1] if i else None, "to_column": path[i],
+            "from_swimlane": lane if i else None, "to_swimlane": lane,
+            "moved_at": at(days), "moved_by": mover,
+        } for i, days in p.arrivals]
+        _annotate_movements(movs, path, rng)
+        card = _c(title, path[-1], lane, "medium", None, 1, [], [])
+        card["assignee"] = mover
+        card["movements"] = movs
+        card["created_by"] = mover
+        card["created_at"] = movs[0]["moved_at"]
+        card["activities"] = _gen_activities(card, movs, rng, [])
+        card["custom_field_values"] = {}
+        card["external_ref"] = None
+        if p.block:
+            b = p.block
+            card["blocks"] = [{
+                "blocked_at": at(b.start), "blocked_by": mover, "reason": b.reason,
+                "unblocked_at": at(b.end), "unblocked_by": mover, "resolution": b.resolution,
+                "column": path[p.arrivals[b.step][0]],
+            }]
+            card["activities"] = sorted(card["activities"] + [
+                {"event_type": "blocked", "from_value": "", "to_value": b.reason,
+                 "actor": mover, "created_at": at(b.start)},
+                {"event_type": "unblocked", "from_value": b.reason, "to_value": b.resolution,
+                 "actor": mover, "created_at": at(b.end)},
+            ], key=lambda a: a["created_at"])
+        card["archived_at"] = at(p.archived)
+        movs.append({
+            "from_column": path[-1], "to_column": path[-1], "from_swimlane": lane, "to_swimlane": lane,
+            "moved_at": at(p.archived), "moved_by": mover,
+            "notes": "Archived after the weekly board cleanup.", "movement_type": "archived",
+        })
+        cards.append(card)
+    return cards
+
+
 # ── Manual blocks (#1149, #2061) ──────────────────────────────────────────────
 # Boards that carry block history, and how many cards get a closed block (an
 # activity pair plus an ended `blocks[]` entry) and an open one (blocked now).
@@ -525,6 +591,9 @@ CUSTOM_FIELD_CHANGE_SAMPLES = {"product_roadmap"}
 # Templates that carry one override_used History row (#1923), on a card in the
 # board's over-WIP-limit column.
 OVERRIDE_SAMPLES = {"simple_kanban"}
+# Templates that carry a dimension field and one card's plan for it, with the
+# three dimension_* History rows (#2703).
+DIMENSION_PLAN_SAMPLES = {"product_roadmap"}
 
 _BLOCK_REASONS = [
     "Waiting on a decision from the stakeholder.",
@@ -650,6 +719,45 @@ def _add_custom_field_change(cards: list[dict], slug: str, done_cols: set[str]) 
         {"event_type": "custom_field_changed", "from_value": "",
          "to_value": card["custom_field_values"][name],
          "actor": card["created_by"], "created_at": _iso(when), "item_text": name},
+    ], key=lambda a: a["created_at"])
+
+
+def _add_dimension_plan(data: dict, slug: str, done_cols: set[str]) -> None:
+    """Add a "Design review" dimension and one card's plan for it (#2703).
+
+    The importer restores ``dimension_plans`` but records no history for them,
+    so the file carries the rows ``set_dimension_plan`` writes: one per part
+    of the plan, from an empty side, with ``item_text`` naming the dimension.
+    No random draw is made, so no other card or template shifts.
+    """
+    name = "Design review"
+    definition = _definition({
+        "name": name, "field_type": "dropdown", "show_on_card": False,
+        "choices": ["Not needed", "In review", "Approved"],
+        "help_text": "Where the design review stands.",
+    }, "show_on_card")
+    definition.update(
+        position=len(data["custom_fields"]), is_dimension=True,
+        choice_resolutions={"Not needed": "not_applicable", "In review": "open", "Approved": "satisfied"},
+    )
+    data["custom_fields"].append(definition)
+
+    eligible = [c for c in data["cards"] if not c.get("archived_at") and c["column"] not in done_cols]
+    card = min(eligible, key=lambda c: zlib.crc32(f"{slug}|dimension-plan|{c['title']}".encode()))
+    card["custom_field_values"] = {**card["custom_field_values"], name: "In review"}
+    owner = card.get("assignee") or DEMO_USERS[0]
+    action = "Walk through the revised mockups with the design lead"
+    target = (ANCHOR + timedelta(days=10)).strftime("%Y-%m-%d")
+    card["dimension_plans"] = {name: {"owner": owner, "next_action": action, "target_date": target}}
+    when = _iso(_parse(card["created_at"]) + timedelta(minutes=40))
+    card["activities"] = sorted(card["activities"] + [
+        {"event_type": event_type, "from_value": "", "to_value": value,
+         "actor": card["created_by"], "created_at": when, "item_text": name}
+        for event_type, value in (
+            ("dimension_owner_changed", owner),
+            ("dimension_next_action_changed", action),
+            ("dimension_target_date_changed", target),
+        )
     ], key=lambda a: a["created_at"])
 
 
@@ -786,6 +894,8 @@ def _build(tpl: dict, features: dict | None = None) -> dict:
         _add_custom_field_change(enriched, slug, {c["name"] for c in data["columns"] if c["is_done"]})
     if slug in OVERRIDE_SAMPLES:
         _add_override_used(data, slug)
+    if slug in DIMENSION_PLAN_SAMPLES:
+        _add_dimension_plan(data, slug, {c["name"] for c in data["columns"] if c["is_done"]})
     data["relations"] = _add_relations(enriched, slug, {c["name"] for c in data["columns"] if c["is_done"]})
     # Key order matches the board exporter, so a sample diffs cleanly
     # against an export of the board it produces.
@@ -2254,8 +2364,11 @@ DOCS_PAGE = os.path.normpath(
     os.path.join(SEED_DATA_DIR, "..", "..", "..", "docs", "getting-started", "sample-boards.md")
 )
 README_PAGE = os.path.join(CSV_DIR, "README.md")
-TABLE_BEGIN = "<!-- BEGIN sample-table (generated by generate_seed_data.py; do not edit) -->"
-TABLE_END = "<!-- END sample-table -->"
+# Markdown link-reference definitions, not HTML comments: they render as
+# nothing, and unlike `<!-- -->` they survive the MDX parse the docs site runs
+# on every page (docs-site `npm run check:mdx`, #2019).
+TABLE_BEGIN = '[//]: # "BEGIN sample-table (generated by generate_seed_data.py; do not edit)"'
+TABLE_END = '[//]: # "END sample-table"'
 JSON_PATH_IN_REPO = "backend/boards/sample_boards"
 
 
@@ -2344,6 +2457,7 @@ def main(json_dir: str | None = None, csv_dir: str | None = None):
     features = _load_module("sample_features.py", "sample_features").FEATURES
     features = {**features, overlay.SALES_OVERLAY["slug"]: overlay.FEATURES}
     gallery = {g["slug"]: g for g in _load_module("sample_gallery.py", "sample_gallery").GALLERY}
+    history = _load_module("analytics_history.py", "analytics_history")
     if set(gallery) != {t["slug"] for t in ALL_TEMPLATES}:
         raise SystemExit("sample_gallery.GALLERY and ALL_TEMPLATES list different slugs")
 
@@ -2373,11 +2487,16 @@ def main(json_dir: str | None = None, csv_dir: str | None = None):
         # no shift_dates_from. Same value as the manifest's date_anchor.
         data = {"schema_version": data["schema_version"], "date_anchor": ANCHOR.date().isoformat(), **data}
 
+        # Analytics history (#2759) goes in the JSON only: the CSV is the
+        # board's face, and a CSV import has no archive or history to put it in.
+        csv_data = {**data, "cards": list(data["cards"])}
+        data["cards"] = data["cards"] + _history_cards(data, slug, history)
+
         json_bytes = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
         with open(os.path.join(json_dir, f"{slug}.json"), "wb") as f:
             f.write(json_bytes)
 
-        _write_csv(os.path.join(csv_dir, f"{slug}.csv"), data)
+        _write_csv(os.path.join(csv_dir, f"{slug}.csv"), csv_data)
         manifest.append(_manifest_entry(gallery[slug], data, json_bytes))
 
         print(f"  ✓  {slug}.json + .csv  ({len(data['cards'])} cards)")

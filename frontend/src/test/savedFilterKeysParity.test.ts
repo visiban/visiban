@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { sanitizeLaneFilter, LANE_FILTER_OPS, LANE_BUILTIN_FIELDS, LANE_FILTER_MAX_ID, LANE_FILTER_MAX_ITEMS, LANE_FILTER_MAX_RULES, LANE_FILTER_MAX_STRING } from '../utils/laneFilter'
+import { sanitizeLaneFilter, LANE_FILTER_OPS, LANE_BUILTIN_FIELDS, LANE_FILTER_MAX_ID, LANE_FILTER_MAX_ITEMS, LANE_FILTER_MAX_RULES, LANE_FILTER_MAX_STRING, LANE_FILTER_MAX_VALUES } from '../utils/laneFilter'
 import { EMPTY_FILTER, type FilterState } from '../components/Board/FilterBar'
 import { TRACK_STATES, STAGE_FILTER_MAX_IDS } from '../utils/stageFilter'
 import { HEALTH_STATUS_VALUES } from '../constants/healthStatus'
 import { NUMBER_FILTER_OPS } from '../utils/numberFilter'
 import { PARENT_FILTER_MAX_ID } from '../utils/parentFilter'
 import { loadCustomFields } from '../hooks/usePersistedFilters'
+import { DIMENSION_FILTER_RESOLUTIONS } from '../utils/dimensionFilter'
+import { DUE_RANGE_KEYS, sanitizeDueRange } from '../utils/dueRangeFilter'
 
 // #2213 — the backend pins the same fixture against
 // SavedFilterSerializer._STATE_V1_KEYS (test_saved_filters.py), so a
@@ -30,13 +32,16 @@ const FILTER_STATE_KEYS: Record<keyof FilterState, true> = {
   subColumnIds: true,
   trackStates: true,
   parentFilter: true,
+  parentLaneFilter: true,
   plannedFilter: true,
+  entryFilter: true,
+  dueRange: true,
 }
 
 describe('FilterState keys parity with backend', () => {
   const fixture = JSON.parse(
     readFileSync(resolve(__dirname, '../../../backend/boards/tests/fixtures/filter_state_keys.json'), 'utf8'),
-  ) as { keys: string[]; numberFilterOps: string[]; numberFilterValidEntries: Record<string, unknown>[]; laneFilterKeys: string[]; trackStates: string[]; stageFilterMaxIds: number; laneBuiltinFields: string[]; healthStatusValues: string[]; laneFilterOps: string[]; laneFilterLimits: { maxItems: number; maxRules: number; maxString: number; maxId: number } }
+  ) as { keys: string[]; dimensionFilterResolutions: string[]; dimensionFilterValidEntries: Record<string, unknown>[]; numberFilterOps: string[]; numberFilterValidEntries: Record<string, unknown>[]; laneFilterKeys: string[]; trackStates: string[]; stageFilterMaxIds: number; laneBuiltinFields: string[]; healthStatusValues: string[]; laneFilterOps: string[]; laneFilterLimits: { maxItems: number; maxRules: number; maxString: number; maxId: number; maxValues: number } }
 
   it('every FilterState key matches the shared fixture', () => {
     expect(Object.keys(FILTER_STATE_KEYS).sort()).toEqual([...fixture.keys].sort())
@@ -63,6 +68,7 @@ describe('FilterState keys parity with backend', () => {
       maxRules: LANE_FILTER_MAX_RULES,
       maxString: LANE_FILTER_MAX_STRING,
       maxId: LANE_FILTER_MAX_ID,
+      maxValues: LANE_FILTER_MAX_VALUES,
     }).toEqual(fixture.laneFilterLimits)
   })
 
@@ -90,5 +96,31 @@ describe('FilterState keys parity with backend', () => {
     expect([...NUMBER_FILTER_OPS].sort()).toEqual([...fixture.numberFilterOps].sort())
     const raw = Object.fromEntries(fixture.numberFilterValidEntries.map((e, i) => [String(i + 1), e]))
     expect(loadCustomFields(raw)).toEqual(raw)
+  })
+
+  // #2653 — the dimension Resolution enum and every choice entry the serializer
+  // accepts (pre-1.3 {kind, values} included) must survive the client's load.
+  it('pins the dimension filter resolutions and valid entries', () => {
+    expect([...DIMENSION_FILTER_RESOLUTIONS].sort()).toEqual([...fixture.dimensionFilterResolutions].sort())
+    const raw = Object.fromEntries(fixture.dimensionFilterValidEntries.map((e, i) => [String(i + 1), e]))
+    expect(loadCustomFields(raw)).toEqual(raw)
+  })
+
+  // #2742 — the Custom range keys and every range the serializer accepts must survive the client's load.
+  it('pins the due range keys and valid entries', () => {
+    const f = JSON.parse(readFileSync(resolve(__dirname, '../../../backend/boards/tests/fixtures/filter_state_keys.json'), 'utf8')) as { dueRangeKeys: string[]; dueRangeValidEntries: Record<string, string>[] }
+    expect([...DUE_RANGE_KEYS].sort()).toEqual([...f.dueRangeKeys].sort())
+    for (const entry of f.dueRangeValidEntries) expect(sanitizeDueRange(entry)).toEqual(entry)
+  })
+
+  it('drops a choice entry with malformed dimension keys', () => {
+    const out = loadCustomFields({
+      '1': { kind: 'choice', values: [], resolutions: ['satisfied'] },
+      '2': { kind: 'choice', values: [], unassigned: 'yes' },
+      '3': { kind: 'choice', values: [], stale: 1 },
+      '4': { kind: 'choice', values: [], resolutions: 'open' },
+      '5': { kind: 'choice', values: [], resolutions: ['open'], stale: true },
+    })
+    expect(Object.keys(out)).toEqual(['5'])
   })
 })

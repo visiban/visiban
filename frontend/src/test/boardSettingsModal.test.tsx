@@ -1,3 +1,4 @@
+import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { stubVisualViewport, clearVisualViewport } from './visualViewportStub'
 import { render, screen, waitFor, act, fireEvent, within, cleanup } from '@testing-library/react'
@@ -103,6 +104,7 @@ const fakeBoard: BoardFull = {
   health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
   swimlane_rollup_field: null,
   commitment_column_uid: null,
+  time_zone: null,
   cards_can_have_children: false,
   default_child_board: null,
   parent_name_singular: "",
@@ -341,6 +343,16 @@ describe('BoardSettingsModal — Members tab', () => {
       await user.click(screen.getAllByRole('combobox')[1])
       await user.click(screen.getByRole('option', { name: 'Viewer' }))
       expect(await screen.findByText(/Failed to update role\. The board owner is always an admin/)).toBeInTheDocument()
+    })
+
+    it('shows the server detail when a role change is refused with group_admin_role_floor', async () => {
+      const user = userEvent.setup()
+      mockSetBoardMember.mockRejectedValueOnce({ response: { status: 400, data: { detail: 'This role is lower than the group role.', code: 'group_admin_role_floor' } } })
+      render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+      await user.click(screen.getAllByRole('combobox')[1])
+      await user.click(screen.getByRole('option', { name: 'Viewer' }))
+      expect(await screen.findByText('This role is lower than the group role.')).toBeInTheDocument()
+      expect(screen.queryByText(/Please try again/)).toBeNull()
     })
   })
 
@@ -1436,6 +1448,34 @@ describe('BoardSettingsModal — add-member flow (Members tab)', () => {
 
 // ─── Export section ─────────────────────────────────────────────────────────
 
+describe('BoardSettingsModal — sidebar count badges and Export icon (#2713)', () => {
+  it('shows counts as muted badges after the name, named from content as "Card fields 7"', () => {
+    const defs = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, uid: `f${i}`, name: `F${i}`, field_type: 'text', choices: [] }))
+    const board = { ...fakeBoard, custom_field_definitions: defs } as unknown as BoardFull
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} />)
+    const tab = screen.getByRole('tab', { name: 'Card fields 7' })
+    const badge = within(tab).getByTestId('section-count-fields')
+    expect(badge).toHaveTextContent('7')
+    // Named from content, never aria-label: axe label-content-name-mismatch needs the name to contain the visible text.
+    expect(tab).not.toHaveAttribute('aria-label')
+    expect(badge).not.toHaveAttribute('aria-hidden')
+    expect(badge.className).toContain('text-fg-secondary')
+    expect(tab).not.toHaveTextContent('(7)')
+    expect(screen.getByRole('tab', { name: `Members ${fakeBoard.members.length}` })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Swimlane fields 0' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Display' })).toBeInTheDocument()
+  })
+
+  it('draws an aria-hidden download icon in the Export button without changing its name', async () => {
+    const user = userEvent.setup()
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} />)
+    await user.click(screen.getByRole('tab', { name: 'Export' }))
+    const btn = screen.getByRole('button', { name: 'Export JSON' })
+    expect(btn.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(btn.firstElementChild?.tagName.toLowerCase()).toBe('svg')
+  })
+})
+
 describe('BoardSettingsModal — Export section', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -1950,6 +1990,48 @@ describe('BoardSettingsModal — Commitment point (#2050)', () => {
     await openRules({ ...withColumns, commitment_column_uid: 'col3' }, vi.fn(), false)
     expect(screen.queryByRole('combobox', { name: 'Cycle time starts at' })).toBeNull()
     expect(screen.getByRole('region', { name: 'Flow metrics' })).toHaveTextContent('Cycle time starts at: Review')
+  })
+
+  // #2051 — the flow-metric time zone
+  const TZ = 'Time zone for days and weeks'
+
+  it('defaults to UTC and sends an IANA name, or null for the default', async () => {
+    const { user, onUpdate } = await openRules(withColumns)
+    const select = screen.getByRole('combobox', { name: TZ })
+    expect(select).toHaveTextContent('UTC (default)')
+    await user.click(select)
+    const names = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(names[0]).toBe('UTC (default)')
+    expect(names).toContain('America/Los Angeles')
+    expect(names.filter((n) => n === 'UTC')).toEqual([])
+    await user.click(screen.getByRole('option', { name: 'America/Los Angeles' }))
+    expect(onUpdate).toHaveBeenCalledWith({ time_zone: 'America/Los_Angeles' })
+  })
+
+  it('shows a stored zone, and clearing it sends null', async () => {
+    const { user, onUpdate } = await openRules({ ...withColumns, time_zone: 'Europe/Berlin' })
+    expect(screen.getByRole('combobox', { name: TZ })).toHaveTextContent('Europe/Berlin')
+    await user.click(screen.getByRole('combobox', { name: TZ }))
+    await user.click(screen.getByRole('option', { name: 'UTC (default)' }))
+    expect(onUpdate).toHaveBeenCalledWith({ time_zone: null })
+  })
+
+  it('still offers a stored zone the browser does not list, and reads UTC as the default', async () => {
+    const { user } = await openRules({ ...withColumns, time_zone: 'Mars/Olympus_Mons' })
+    expect(screen.getByRole('combobox', { name: TZ })).toHaveTextContent('Mars/Olympus Mons')
+    await user.click(screen.getByRole('combobox', { name: TZ }))
+    expect(screen.getAllByRole('option')[1]).toHaveTextContent('Mars/Olympus Mons')
+  })
+
+  it('reads an explicit UTC as the default', async () => {
+    await openRules({ ...withColumns, time_zone: 'UTC' })
+    expect(screen.getByRole('combobox', { name: TZ })).toHaveTextContent('UTC (default)')
+  })
+
+  it('shows the time zone read-only to a non-admin', async () => {
+    await openRules({ ...withColumns, time_zone: 'America/New_York' }, vi.fn(), false)
+    expect(screen.queryByRole('combobox', { name: TZ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Flow metrics' })).toHaveTextContent(`${TZ}: America/New York`)
   })
 })
 
@@ -3148,6 +3230,17 @@ describe('BoardSettingsModal — Export permission (#843)', () => {
     expect(screen.getByText('Anyone with read access (default)')).toBeInTheDocument()
   })
 
+  it('names the section, the export card, the format group and the permission select (#2661)', () => {
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={true} onClose={vi.fn()} initialTab="data" />)
+    expect(screen.getByRole('heading', { level: 2, name: 'Export' })).toBeInTheDocument()
+    expect(screen.getByText('Download this board, choose who may export it, and see past exports.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Export board' })).toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'Export format' })
+    expect(within(group).getAllByRole('radio')).toHaveLength(2)
+    expect(screen.getByRole('combobox', { name: /^Who can export/ })).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Settings sections' })).toBeInTheDocument()
+  })
+
   it('non-admin sees a plain-English read-only sentence (no dropdown)', () => {
     const boardAdminOnly = { ...fakeBoard, export_min_role: 'admin' as const, current_user_role: 'member' as const }
     render(<BoardSettingsModal currentUserId={null} board={boardAdminOnly} isAdmin={false} onClose={vi.fn()} initialTab="data" />)
@@ -3349,9 +3442,9 @@ describe('BoardSettingsModal — hosted demo (#1179)', () => {
   })
 })
 
-// ─── Danger Zone: archived cards (#1289) ────────────────────────────────────
+// ─── Danger zone: archived cards (#1289) ────────────────────────────────────
 
-describe('BoardSettingsModal — Danger Zone and archived cards (#1289)', () => {
+describe('BoardSettingsModal — Danger zone and archived cards (#1289)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -3452,7 +3545,7 @@ describe('BoardSettingsModal — own delete signals (#2041)', () => {
   })
 })
 
-describe('BoardSettingsModal — Danger Zone gate and failures (#2034)', () => {
+describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
   const owned = { ...fakeBoard, owner: fakeUser, cards: [], archived_card_count: 0 } as BoardFull
@@ -3466,7 +3559,7 @@ describe('BoardSettingsModal — Danger Zone gate and failures (#2034)', () => {
 
   it('keeps the section for a non-owner admin but removes the delete control and says why', () => {
     renderDz({ ...owned, current_user_role: 'admin' }, { currentUserId: 999 })
-    expect(screen.getByText('Danger Zone')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Delete board/ })).not.toBeInTheDocument()
     expect(screen.getByText(`Only the board owner (${fakeUser.display_name}) or a site administrator can delete this board.`)).toBeInTheDocument()
   })
@@ -4183,7 +4276,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
   it('is a vertical tablist grouped Board, Fields, Access, Integrations, Data', () => {
     mount({ gitLensEnabled: true })
     expect(screen.getByRole('tablist')).toHaveAttribute('aria-orientation', 'vertical')
-    expect(tabNames().map((n) => n.replace(/ \(\d+\)$/, ''))).toEqual([
+    expect(tabNames().map((n) => n.replace(/\d+$/, ""))).toEqual([
       'Display', 'Rules & limits', 'Card fields', 'Field sets', 'Swimlane fields', 'Members', 'Sharing', 'Webhooks', 'Issue lens', 'Export', 'Danger zone',
     ])
     for (const g of ['Board', 'Fields', 'Access', 'Integrations', 'Data']) expect(screen.getByText(g)).toBeInTheDocument()
@@ -4217,7 +4310,7 @@ describe('BoardSettingsModal — grouped sidebar (#2436)', () => {
     mount({ initialTab: 'data' })
     expect(screen.getByRole('tab', { name: 'Export' })).toHaveAttribute('aria-selected', 'true')
     const heads = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(heads).toEqual(['Export', 'Export permission', 'Export history'])
+    expect(heads).toEqual(['Export board', 'Export permission', 'Export history'])
     expect(screen.getByText(/Also on the board toolbar/)).toBeInTheDocument()
   })
 
@@ -4533,5 +4626,65 @@ describe('BoardSettingsModal — Find a setting index (#2436)', () => {
 
   it('finds Column policies by policy', () => {
     expect(findSettings('policies', new Set<SettingsSection>(['rules'])).some((e) => e.label === 'Column policies')).toBe(true)
+  })
+})
+
+describe('BoardSettingsModal docs links by section (#2593)', () => {
+  const helpName = (subject: string) => `Learn more about ${subject}, opens docs`
+  it.each([
+    ['display', 'card density and display', 'board.display'],
+    ['rules', 'WIP limits', 'wip-limit'],
+    ['rules', 'stale card detection', 'board.stale'],
+    ['rules', 'flow metric definitions', 'analytics.definitions'],
+    ['rules', 'health review reminders', 'health.review'],
+    ['sharing', 'public sharing', 'board.sharing'],
+    ['export', 'export and import', 'board.export'],
+    ['members', 'board roles', 'permissions'],
+    ['rules', 'child cards', 'child-cards'],
+    ['lens', 'setting up the Issue Board Lens', 'lens.configure', { gitLensEnabled: true }],
+    ['rules', 'WIP limits', 'wip-limit', { isAdmin: false }],
+    ['fields', 'card fields', 'custom-fields'],
+    ['fields', 'card fields', 'custom-fields', { isAdmin: false }],
+    ['swimlane-fields', 'swimlane fields', 'swimlane-fields'],
+    ['swimlane-fields', 'swimlane fields', 'swimlane-fields', { isAdmin: false }],
+  ] as const)('%s section links %s', async (section, subject, topic, extra: { isAdmin?: boolean; gitLensEnabled?: boolean } = {}) => {
+    render(<BoardSettingsModal currentUserId={null} board={fakeBoard} isAdmin={extra.isAdmin ?? true} gitLensEnabled={extra.gitLensEnabled} onClose={vi.fn()} initialTab={section} onUpdateBoardSettings={vi.fn()} />)
+    const link = await screen.findByRole('link', { name: helpName(subject) })
+    expect(link).toHaveAttribute('href', docsUrl(topic))
+  })
+})
+
+describe('BoardSettingsModal — band slots wiring (#2663)', () => {
+  it('passes bandSlots through to the Swimlane fields tab', () => {
+    const defs = [1, 2, 3].map((id) => ({
+      id, uid: `sfuid000000${id}`, name: `Lane field ${id}`, field_type: 'text', choices: [], position: id,
+      show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band',
+      number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+    }))
+    const board = { ...fakeBoard, swimlane_custom_field_definitions: defs } as unknown as BoardFull
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} initialTab="swimlane-fields" bandSlots={2} />)
+    expect(screen.getByTestId('swimlane-band-counter')).toHaveTextContent('3 / 6 · 2 fit on this screen')
+  })
+})
+
+// #2672: the lane scope of an entry requirement is derived, so its helper line links to Field sets.
+describe('BoardSettingsModal — entry requirements link to Field sets (#2672)', () => {
+  it('switches to the Field sets tab when the lane-scope link is clicked', async () => {
+    const user = userEvent.setup()
+    const board = {
+      ...fakeBoard,
+      swimlanes: [{ id: 21, name: 'Enterprise' }],
+      custom_field_definitions: [{ id: 1, uid: 'f1', name: 'Amount', field_type: 'number', choices: [] }],
+      custom_field_sets: [{ id: 9, uid: 's9', name: 'MEDDIC', description: null, position: 0, default_size: 'summary', scope: 'swimlanes', swimlanes: [21], field_ids: [1], created_at: '' }],
+      columns: [{
+        id: 2, uid: 'c2', name: 'Proposal', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null,
+        allow_card_creation: true, is_done: false, policy: null, entry_enforcement: 'block',
+        entry_requirements: [{ uid: 'r1', field_uid: 'f1', field_set_uid: null, operator: 'gt', operand: '5', position: 0 }],
+      }],
+    } as unknown as BoardFull
+    render(<BoardSettingsModal currentUserId={null} board={board} isAdmin={true} onClose={vi.fn()} initialTab="rules" initialEntryColumnId={2} />)
+    await user.click(await screen.findByRole('button', { name: 'Field sets' }))
+    expect(await screen.findByRole('heading', { name: 'Field sets' })).toBeInTheDocument()
+    expect(screen.queryByTestId('entry-lanes-help')).toBeNull()
   })
 })

@@ -1,5 +1,6 @@
 ---
 title: "Kubernetes (Helm)"
+lastUpdated: false
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
@@ -39,7 +40,7 @@ helm show values oci://ghcr.io/visiban/charts/visiban
 
 The `backend` and `frontend` images the chart pulls are signed too, and each platform image
 carries a CycloneDX SBOM attestation *(since 1.2)*. See
-[Verifying release images and the Helm chart](https://docs.visiban.com/v1.2/administration/image-verification/) for the
+[Verifying release images and the Helm chart](/v1.2/administration/image-verification/) for the
 image and SBOM verification commands, and for which older releases are unsigned.
 
 > A chart signing gap (#1284, fixed after `v1.2.0-alpha.2`) means any chart published at or
@@ -195,7 +196,7 @@ kubectl exec -n visiban deploy/visiban-backend -- \
   python -c "import urllib.request as u; print(u.urlopen(u.Request('http://localhost:8000/api/health/readiness/', headers={'Host': '<your host>'})).read().decode())"
 ```
 
-`<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart no longer adds `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400. Adding `localhost` (or `*`, `127.0.0.1` and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`; see [Upgrade notes](https://docs.visiban.com/v1.2/administration/upgrade/#upgrading-to-12x).
+`<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart no longer adds `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400. Adding `localhost` (or `*`, `127.0.0.1` and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`; see [Upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x).
 
 ## TLS with cert-manager
 
@@ -479,7 +480,7 @@ To use a password-protected Valkey or Redis outside the cluster instead, see
 Earlier development builds of the 1.2 chart ran Valkey through the Bitnami
 `valkey` subchart, whose default image was the floating
 `bitnami/valkey:latest`. See the
-[upgrade note](https://docs.visiban.com/v1.2/administration/upgrade/#upgrading-to-12x) for what
+[upgrade note](/v1.2/administration/upgrade/#upgrading-to-12x) for what
 `helm upgrade` does to an existing install.
 :::
 
@@ -644,7 +645,7 @@ When `backendReplicaCount > 1`, the chart automatically:
 - Creates a **PodDisruptionBudget** (`minAvailable: 1`) so node drains do not take all replicas offline
 - Adds **pod anti-affinity** (preferred) to spread replicas across nodes
 
-See the [Scaling guide](https://docs.visiban.com/v1.2/architecture/scaling/) for component-by-component tuning advice.
+See the [Scaling guide](/v1.2/architecture/scaling/) for component-by-component tuning advice.
 
 ## Scheduled jobs
 
@@ -660,7 +661,7 @@ helm upgrade visiban helm/visiban --namespace visiban --reuse-values \
 
 That schedules `notify_due_soon` (07:00) and `notify_stale_cards` (08:00). The
 two prune jobs delete data and are enabled individually. See
-[Scheduled Jobs](https://docs.visiban.com/v1.2/administration/scheduled-jobs/) for every key, and for how
+[Scheduled Jobs](/v1.2/administration/scheduled-jobs/) for every key, and for how
 to check and trigger runs.
 
 ## Health check endpoints
@@ -691,7 +692,7 @@ helm upgrade visiban helm/visiban \
   --set frontend.image.tag=v1.2.0
 ```
 
-Each new backend pod runs the `migrate` init container before its application container starts, so migrations are applied automatically and no pod serves traffic against a schema it has not migrated. See the [Upgrade guide](https://docs.visiban.com/v1.2/administration/upgrade/) for version-specific notes and rollback procedures.
+Each new backend pod runs the `migrate` init container before its application container starts, so migrations are applied automatically and no pod serves traffic against a schema it has not migrated. See the [Upgrade guide](/v1.2/administration/upgrade/) for version-specific notes and rollback procedures.
 
 :::note[Rotating `secret.djangoSecretKey` in-flight]
 A `--set-string secret.djangoSecretKey=...` override applied during `helm upgrade` takes effect for that same upgrade. The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods — which is what puts the new key in front of both the application and the `migrate` init container. Chart versions before 1.2 used a hook-managed bootstrap Secret to achieve the same thing for a separate migrate Job; that Job and that Secret are gone.
@@ -723,7 +724,7 @@ helm upgrade visiban helm/visiban --reuse-values \
 
 The allowlist is enforced by both the frontend Nginx config and the Django `AdminIPRestrictionMiddleware` for defense in depth.
 
-Both Nginx and the Django middleware accept CIDR ranges (e.g. `10.0.0.0/8`) as well as individual IPs for this value. See [Secret Rotation](https://docs.visiban.com/v1.2/administration/secret-rotation/#helm).
+Both Nginx and the Django middleware accept CIDR ranges (e.g. `10.0.0.0/8`) as well as individual IPs for this value. See [Secret Rotation](/v1.2/administration/secret-rotation/#helm).
 
 ## Uninstalling
 

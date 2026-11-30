@@ -398,7 +398,7 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
 
 **Signature:** on a `v*` tag pipeline, `release-main-pipeline-guard` (#1154) fails with
 `REFUSED: ...`, and every publish job (`*-docker-push`, `*-docker-push-arm64`,
-`*-manifest`, `*-image-attest`, `helm-publish`, `github-release`, `docs-deploy`) is
+`*-manifest`, `*-image-attest`, `helm-publish`, `github-release`, `pages`) is
 `skipped`.
 
 **What already happened:** the guard gates only the tag pipeline's own jobs. For a tag cut by
@@ -416,19 +416,27 @@ verified with the backfill regexp in `docs/administration/image-verification.md`
 
 **Watch out:** **The versioned docs are not live.**
 
-- `release.sh` sets `APP_VERSION=<tag>` in `.env.example` and edits `docs/`, so the release
-  merge's own `main` pipeline runs `docs-deploy`. That run skips a version whose tag is not on
-  origin yet (`resolve-docs-version.sh --require-tag`, #1997) and deploys nothing.
-- Only the tag pipeline's `docs-deploy`, which waits for the guard, publishes the versioned
-  docs, so a refusal leaves them unpublished.
+- For a GA minor, the release commit carries the new docs version's snapshot
+  (`docs-site/src/content/docs/vX.Y/`, #2019). The release merge's own `main` pipeline builds the
+  site without it: `docs-build` leaves out a version whose tag is not on origin yet
+  (`resolve-docs-version.sh --require-tag`, #1997), so `/` keeps serving the previous release.
+- Only the tag pipeline's `pages`, which waits for the guard, publishes the site with the new
+  version, so a refusal leaves it unpublished.
 - The refused tag stays on origin, but `--require-tag` also requires the tag pipeline's
-  `release-main-pipeline-guard` job to be `success`, so a later `docs/**` or `mkdocs.yml` push to
-  `main` skips that version (#2398).
-- It fails closed: a failed or unreadable status lookup fails the `main` `docs-deploy` job rather
-  than deploying.
-- A docs edit pushed to `main` while the guard is still pending is skipped, and the tag pipeline
-  then deploys from the tag commit, so re-run `docs-deploy` on `main` after the tag pipeline
-  finishes.
+  `release-main-pipeline-guard` job to be `success`, so a later docs push to `main` still leaves
+  that version out (#2398).
+- A patch or a pre-release adds no docs version, so nothing is left out of its build. Its release
+  merge does set `APP_VERSION` in `.env.example`, and a patch re-pins the install pages of its
+  `/vX.Y/` snapshot. So `docs-build` asks the same question of the version `.env.example` names,
+  and until that tag exists and its guard is `success` it writes a `skip` decision: `pages` on
+  `main` exits 3 and publishes nothing. While a refused release stays unresolved, every docs push
+  to `main` is held back the same way.
+- It fails closed: a failed or unreadable status lookup fails the `main` `docs-build` job rather
+  than building.
+- A docs edit pushed to `main` while the guard is still pending builds without the new version
+  and is not published; once the tag pipeline's `pages` has run, the next `main` docs push
+  includes it and publishes. To republish
+  sooner, re-run `docs-build` and `pages` on `main`.
 
 What the refusal **did** stop, one tag-pipeline job each:
 
@@ -440,7 +448,7 @@ What the refusal **did** stop, one tag-pipeline job each:
 | `backend-image-attest`, `frontend-image-attest` | the cosign signatures and SBOM attestations |
 | `helm-publish` | the signed Helm chart |
 | `github-release` | the **GitHub** Release |
-| `docs-deploy` | the versioned docs: `<tag> v<MAJOR.MINOR> latest` plus `set-default` for a stable tag, or `<tag> next` for a pre-release |
+| `pages` | docs.visiban.com with the release's docs: for a GA minor, the new version at `/` and `/vX.Y/`; for a patch, its re-pinned install pages on `/vX.Y/` (and on `/` when that is the newest line); for a pre-release, its pins on `/next/` |
 
 So the GitLab Release page names a version whose images cannot be pulled yet.
 Treat the refusal as an open incident, not a quiet failure.
@@ -451,17 +459,9 @@ re-tagging. If the release has to be abandoned instead:
 
 1. Delete the GitLab Release and the tag. The mirrors carry the deletion.
 2. Reopen the milestone if it was closed.
-3. Nothing to roll back in the docs: the versioned docs are published only by the tag
-   pipeline after the guard (#1997), so a refused release never reached `gh-pages`, unless a
-   manual deploy ran (a docs push to `main` after the refusal skips the version, because the
-   tag's guard job is not `success`; #2398). If a docs deploy for the tag ran anyway (for example a manual `DOCS_VERSION=<tag>` run on
-   `main`), remove it with `mike delete --push <tag>` from a checkout with
-   `docs/requirements.txt` installed and push access to `gh-pages`. For a stable tag, also
-   point the aliases back at the previous stable version with
-   `mike alias --push --update-aliases <previous-tag> latest v<previous MAJOR.MINOR>`, then
-   `mike set-default --push v<previous MAJOR.MINOR>`. Docs versions and aliases are always
-   `v`-prefixed (for example `v1.1.0` and `v1.1`); an unprefixed alias creates a stray
-   duplicate entry (#1270).
+3. Nothing to roll back on the docs site: the new version is published only by the tag
+   pipeline's `pages` after the guard, and `main` leaves it out until then (#1997, #2398). The
+   snapshot itself is in the release commit; revert it with the rest of the release.
 4. Cut a new version once `main` is green.
 
 **What the guard checks:**
@@ -470,7 +470,7 @@ re-tagging. If the release has to be abandoned instead:
   `schedule` pipelines at the same commit are ignored, they run a different job set).
 - It reads that pipeline's jobs, not its top-level status.
 - Every job must be `success` unless `scripts/wait-for-main-pipeline.py` lists it in
-  `EXEMPT_JOBS` (cache warmers, the `main` image pushes, `docs-deploy`, and the manual on-demand
+  `EXEMPT_JOBS` (cache warmers, the `main` image pushes, and the manual on-demand
   tools).
 - A failed `allow_failure: true` job counts as a failure here: a release does not ship over a red
   `backend-lint`, `oidc-smoke` or SAST analyzer. The one tolerated failure is `dep-scan-osv`
@@ -521,9 +521,9 @@ that introduced it.
 **What is never canceled:** jobs with an external side effect are `interruptible: false` and are
 never canceled once they start. `scripts/tests/ci-interruptible.test.sh` enforces the list:
 
-- image, manifest and attestation pushes, `helm-publish`, `github-release`, `docs-deploy`,
-  `pages`, `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`, `sonar:scan`
-- `release-main-pipeline-guard` (seconds on `main`; it is `docs-deploy`'s only need)
+- image, manifest and attestation pushes, `helm-publish`, `github-release`, `pages`,
+  `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`, `sonar:scan`
+- `release-main-pipeline-guard` (seconds on `main`; `pages` needs it)
 - the kind/Compose drills
 - the scheduled-only long jobs (`backend-mutation`, `backend-mutation-report`,
   `nightly-load-test`, `backend-schema-fuzz-deep`)
@@ -701,7 +701,7 @@ class, script failures included. Use `retry: 0` to opt out.
 `retry: 0` with a reason on the line, and any new job whose side effect is not safe to repeat
 must do the same:
 
-- `helm-publish`, `github-release`, `docs-deploy`, `pages`, the image-attest jobs
+- `helm-publish`, `github-release`, `pages`, the image-attest jobs
 - `cleanup-merged-branches`, `seed-demo-data`, `kaizen-yield-watch`
 - `main-red-tripwire` (posts issue comments)
 - `backend-schema-fuzz-deep` (files issues in `after_script`)
@@ -775,3 +775,121 @@ out blind.
       lock timeout there comes with no `[pg-activity-watch]` report.
     - There is deliberately no `statement_timeout` (it could fail legitimately slow statements)
       and no `idle_in_transaction_session_timeout` (it would kill the leaked holder and hide it).
+
+## `nightly-load-test`: every scenario slower at once on one NUC (#2726)
+
+**Signature:** a scheduled `nightly-load-test` breaches many budgets together, and the
+analytics-free endpoints are slower too: `notifications_unread`, `board_list` and `card_search`
+move with `board_full` and the aged analytics scenarios, instead of one scenario or one family
+moving on its own. A retry on the same runner reproduces the same numbers.
+
+**First seen:** 2026-11-28, pipeline 3125878005 (`main` at `d955d169e`), jobs 18447099746 and
+retry 18447317507, both on `gitlab-runner-nuc-2-visiban` (runner 56787877, host
+`gitlab-nuc-02`). On the retry every scenario was 1.08x to 1.90x slower; on attempt 1 all but
+`board_movements_deep` (0.95x) were slower. The baseline is the green 2026-11-27 run (job 18418835734, `main` at `90c57e992`,
+`gitlab-runner-nuc-3-visiban`). Both hosts report the same CPU (AMD Ryzen 7 PRO 8845HS).
+
+**Cause: most likely the host, found by elimination.** An A/B of the two commits on one
+machine, on one fixture, found no difference. The A/B ran on a laptop, not on a NUC, with a
+hand-written driver that hits the same URLs as the same users as the job but is not the job's
+script (`scripts/nightly_load_test.py`). So it shows the code range did not slow those requests
+there; it does not show the NUC is the cause.
+
+**What would overturn this:** a NUC run of `90c57e992` that does not show the fast numbers, or a
+run of `d955d169e` on another NUC (`Runner-03-NUC`, which logs as
+`gitlab-runner-nuc-3-visiban` on `gitlab-nuc-03`, or `runner-04-NUC`, runner 56277916; see
+[`ci-runners.md`](ci-runners.md)) that is also slow.
+
+- The fixture was seeded once at `90c57e992` with the job's flags, then copied per side with
+  `CREATE DATABASE ... TEMPLATE` and migrated forward with each commit's own tree. Each side ran
+  `runserver --noreload` with `DEBUG=True`, as the job does.
+- The runs were interleaved (four rounds of 20 timed requests per scenario, the order flipped each
+  round), twice, with the order of the two servers swapped between the passes.
+- New over old, by scenario:
+
+    | scenario | p95, pass 1 | p95, pass 2 | p50, pass 1 | p50, pass 2 |
+    |---|---|---|---|---|
+    | `notifications_unread` | 1.01 | 0.96 | 0.99 | 1.00 |
+    | `notifications_list` | 1.22 | 0.95 | 0.99 | 0.98 |
+    | `board_list` | 1.00 | 1.11 | 1.00 | 1.01 |
+    | `board_full` | 1.06 | 1.05 | 1.00 | 1.00 |
+    | `card_search` | 1.03 | 0.88 | 1.01 | 0.96 |
+    | `card_list` | 1.01 | 1.00 | 1.01 | 1.02 |
+    | `board_movements` | 1.00 | 1.03 | 0.99 | 1.01 |
+    | `children_view` | 1.02 | 1.02 | 1.01 | 0.98 |
+    | `aged_flow_cycle_time` | 0.95 | 0.97 | 1.00 | 0.99 |
+
+- Every p50 ratio is between 0.96 and 1.02, and no p95 ratio above 1.06 repeats across the two
+  passes (`board_full` 1.06/1.05, `children_view` 1.02/1.02 and `card_list` 1.01/1.00 do repeat,
+  all inside the spread), so the differences are inside the job's own run-to-run spread (a median max/min of 1.09, see
+  [`nightly-load-test.md`](../development/nightly-load-test.md#pending-budgets)). CI
+  saw 1.28 to 1.90 on the same scenarios.
+- Neither `scripts/nightly_load_test.py`, the baseline file nor the `seed_demo_data` command
+  changed between the two commits. `.gitlab-ci.yml` changed by 32 inserted lines: 24 are a new
+  `frontend-claude-md-size` lint job (its rules do match `main` branch pipelines), and the rest are
+  the `backend-test*` `changes:` and `script-tests` lines. There is still no hunk in the
+  `nightly-load-test` job. Settings, middleware and requirements are unchanged. In `accounts/` and
+  `visiban/`, two non-test files changed (plus the test file
+  `backend/accounts/tests/test_user_signal_receivers_strong_2145.py`):
+  `backend/accounts/signals.py` (`weak=False` on the `User` receivers) and
+  `backend/visiban/field_enforcement.py`.
+
+The same job logs carry a weaker, supporting signal: `check_email_login_plan.py` times the
+`resolve_login_user` lookup at 20,000 users. Its p50 was 0.77 to 1.05 ms and its p95 0.92 to
+1.50 ms in each of the 9 runs from 2026-11-20 to 2026-11-27, on both NUCs. On 2026-11-28 it was
+1.24/1.81 ms and 1.18/1.76 ms, the highest p95 on record. That is 9 samples, all under 2 ms, and
+a database or authentication change could move it too, so it supports the host reading without
+proving it.
+
+The `provision_fuzz_token` steps are weaker still and are not evidence about the code (a
+`manage.py` start imports the merged code and migrations 0150 to 0155). For the record, the mean over the four provisioning steps was 1.67 s on attempt 1 and 1.20 s on the retry,
+against 0.81 to 1.27 s per job in the 27 earlier runs (single steps 0.78 to 1.41 s). The retry is
+inside that envelope (2026-11-19 was 1.27 s on `nuc-2`, green).
+
+**Triage, next time:**
+
+1. Compare the `resolve_login_user at 20000 users: p50=... p95=...` line at the end of the job log
+   with earlier runs. A p95 above the 0.9 to 1.5 ms of earlier runs is a signal to check the host
+   first (the range rests on 9 sub-2 ms samples, and a database or authentication change could
+   also move that lookup).
+2. If that line is normal and the slowdown is real, A/B the two commits on one machine as above
+   before bisecting. A slowdown across the analytics-free endpoints points at a per-request cost
+   (middleware, authentication, settings) or the host. A per-feature regression rarely reaches
+   them.
+3. Check the results artifact's per-scenario `host_load` and its top-level `remeasure.recovered`
+   list, and the job log's `WARNING — breached on first pass` block (see
+   [Re-measure on breach](../development/nightly-load-test.md#re-measure-on-breach-2726)). A
+   scenario that recovers on re-measure with high first-pass host load is contention. The motivating
+   case is the 2026-11-30 job 18475218528 on `gitlab-runner-nuc-2-visiban`: one contiguous block of 11 scenarios
+   (`flow_wip_age` through `aged_board_summary`) ran 1.4x to 1.9x slower while the runner ran
+   other `main` jobs at the same time, with the scenarios either side of the block in budget.
+4. Never raise a budget to fit a slow host. A budget only changes by the re-derivation rule in
+   [`nightly-load-test.md`](../development/nightly-load-test.md#budget-derivation-the-rule), from a run on a
+   healthy NUC.
+
+**What to check on the slow NUC** (a maintainer with shell access to the host; runner inventory
+is in [`ci-runners.md`](ci-runners.md)). The slow host is `gitlab-nuc-02` (runner
+`gitlab-runner-nuc-2-visiban`, id 56787877); both 2026-11-28 job logs say "via gitlab-nuc-02". The
+fast 2026-11-27 job log names its runner `gitlab-runner-nuc-3-visiban` on host `gitlab-nuc-03`,
+while `ci-runners.md` lists that NUC as `Runner-03-NUC` (56277672), so match by host when you
+compare.
+
+- **Jobs from other projects.** This project's CI only shows this project's jobs.
+  [`ci-runners.md`](ci-runners.md) records TruePPM sharing only for `gitlab-nuc-03` (line 133);
+  for `gitlab-nuc-02` it is unchecked. On `gitlab-nuc-02`, check the runner's `config.toml` (the
+  `concurrent` setting and the `[[runners]]` entries in `/etc/gitlab-runner/config.toml`),
+  `docker ps`, and any builds from other projects running at the same time.
+- **Leftover containers, networks and volumes** from `compose-prod-drill`, the Helm drills and
+  kind clusters: `docker ps -a`, `docker network ls`, `docker volume ls`, and `docker system df`
+  for disk use. A stopped kind node or a drill database that did not shut down still holds memory
+  and I/O.
+- **Thermal state and clocks.** Both NUCs have the same CPU, so a lasting gap points at
+  throttling on `gitlab-nuc-02`: compare `cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq` and
+  `sensors` under load on both hosts, and check the BIOS power profile.
+- **Memory and swap:** `free -h` and `vmstat 1`. Swapping makes every request slower in the same
+  way.
+- **Disk:** the Postgres service writes to the host's disk, so check free space and the disk's
+  health (`df -h`, `smartctl -a`).
+
+#2726 stays open until a scheduled `nightly-load-test` is green on `main` after these host checks.
+The soak count on !2136 restarts at that green run.

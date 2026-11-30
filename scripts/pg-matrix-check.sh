@@ -88,6 +88,9 @@ with connection.cursor() as c:
   python manage.py makemigrations --check --dry-run --verbosity=1
 
   echo "==> pytest-split group ${group}/${splits} on PostgreSQL ${got} (re-run with PG_TEST_GROUP=${group})"
+  # least_duration, deliberately unlike backend-test (#2818): a pipeline runs
+  # only one group, and with duration_based_chunks some groups are almost all
+  # seed command tests, so those pipelines would check this major on little else.
   python -m pytest \
     --splitting-algorithm least_duration \
     --durations-path .test_durations \

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useId, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useId, useMemo, type ReactNode } from "react";
 import { laneDefaultAssignee, teamRowNames } from "../../utils/swimlaneDefaultTeam";
 import SeparatorPlus from "./SeparatorPlus";
 import type { BoardColor } from "../../utils/boardColors";
@@ -12,6 +12,7 @@ import type { HealthStatus } from "../../constants/healthStatus";
 import { laneHealthAuto, laneHealthFields } from "../../utils/healthStatus";
 import BoardCell from "./BoardCell";
 import type { CardMenuAnchor } from "../Card/CardContextMenu";
+import { inProgressChip } from "../../utils/childrenMode";
 import OverflowMenu from "../Layout/OverflowMenu";
 import EditSwimlaneModal from "./EditSwimlaneModal";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
@@ -22,14 +23,16 @@ import type { LimitFlags, TrippedLimit } from "../../utils/placementLimits";
 import { isImeComposing } from "../../utils/imeComposition";
 import { laneRollup } from "../../utils/laneRollup";
 import { splitCellBySubColumn, stageSubColumns } from "../../utils/stages";
-import { DEFAULT_LANE_DETAILS_CAP, INLINE_FIELD_COUNT, laneBandFields, laneBandLimit, laneGridFields, laneTierFields, type LaneBandField } from "../../utils/laneBand";
-import LaneFieldGrid, { LaneTierDetails } from "./LaneFieldGrid";
+import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, laneToggleState, type LaneBandField } from "../../utils/laneBand";
+import { LaneTierDetails } from "./LaneFieldGrid";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import { BAND_MAX_WIDTH, boardGridTemplate, clampColumnWidth, measureTrackLeftOf, resizedColumnWidth, startInsertGesture } from "./boardGrid";
 
 interface Props {
   swimlane: Swimlane;
+  /** #2698 — the lane sort's band slot (sorted value, Pinned tag, pin button); only while a sort is on. */
+  sortBand?: ReactNode;
   /** #2245: the board's auto health is on, so the lane shows its computed status. */
   healthAutoEnabled?: boolean;
   columns: Column[];
@@ -38,6 +41,8 @@ interface Props {
   isAdmin: boolean;
   /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers`. */
   laneDetailsCap?: number;
+  /** #2663 — Band fields this screen shows (`useBoardViewWidthVar`). Omitted: the default two. */
+  bandSlots?: number;
   canEdit: boolean;
   closeEditorOnEnter: boolean;
   collapsedColumnIds: Set<number>;
@@ -68,6 +73,11 @@ interface Props {
   onFocus: (id: number) => void;
   /** Called when the user exits focus mode via the crosshair toggle. */
   onExitFocus: () => void;
+  /**
+   * The Children lane action (#2370 way in 1), on a board where cards can have children: for everyone, it
+   * opens Children mode at this lane. `inProgress` is the server's count, null until it lands.
+   */
+  childrenAction?: { inProgress: number | null; onOpen: () => void };
   /** True when this swimlane is currently the active focus target. */
   isFocused: boolean;
   onHoverEnter?: () => void;
@@ -147,6 +157,8 @@ interface Props {
   getDropVerdict?: (cardId: number, column: Column, swimlane: Swimlane) => TrippedLimit[];
   /** Entry criteria a dragged card would meet in *column* (#1101); empty for none. */
   getEntryCriteria?: (cardId: number, column: Column) => string[];
+  /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
+  entryUnmetByCard?: ReadonlyMap<number, number>;
   /**
    * The board's swimlane rollup field (#2275, `resolveRollupField`): the card
    * number field the band sums over the lane's open cards. Null or omitted:
@@ -167,7 +179,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
-export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, getDropVerdict, getEntryCriteria, showWipAtLimit = false, rollupField = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, getDropVerdict, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -179,30 +191,29 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
   const focusTriggerRef = useRef(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const heightResizeState = useRef<{ startY: number; startHeight: number } | null>(null);
-  // The "N fields" toggle opens the aligned field grid (#2354).
+  // The "Show N more" toggle opens the lane details (#2354, #2439).
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const extraFieldsId = useId();
 
-  // The band shows the first two fields inline; the full grid sits behind "N fields" (#2271, #2354,
-  // on-demand tier #2335). Pinning no longer decides what shows: position does.
-  // Guards and order: `laneBandFields`, shared with the phone band (#2329).
-  const { inline: inlineFields } = laneBandFields(swimlane, swimlaneFieldDefinitions);
-  const gridFields = laneGridFields(swimlane, swimlaneFieldDefinitions, isAdmin);
-  // Until the band slots (#2356) land, K is the inline fields shown today.
-  // #2439: on a board with tiers the band shows its Band fields, and "Show N more" opens the
-  // Details grid plus Hidden on band (N = details + hidden the viewer may see). Null is a
-  // legacy board, which keeps the band above exactly until an admin sets a tier.
-  const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap);
+  // #2439 / #2658: every board renders through the tiers. The band shows its Band fields (as many
+  // as `bandSlots` fit, #2663), and "Show N more" opens the Details grid plus Hidden on band
+  // (N = details + hidden the viewer may see). A board with no tiers set resolves them by
+  // position (`resolveLaneTiers`), so it no longer keeps the pre-#2439 "N fields" grid.
+  const tiers = laneTierFields(swimlane, swimlaneFieldDefinitions, isAdmin, laneDetailsCap, bandSlots);
   // #2211: the lane's default team is the first row behind "+N"; it is not on the band itself.
   const laneDefault = useMemo(() => laneDefaultAssignee(swimlane, members), [swimlane, members]);
   const teamNames = useMemo(() => teamRowNames(swimlane, members), [swimlane, members]);
   const teamRows = teamNames.length > 0 ? 1 : 0;
-  const moreCount = (tiers ? tiers.details.length + tiers.hidden.length : gridFields.length) + teamRows;
-  // Per board, so every lane shows the toggle or none does; a lane with a team also shows it.
-  const showFieldToggle = (tiers ? moreCount - teamRows > 0 : gridFields.length > INLINE_FIELD_COUNT) || teamRows > 0;
-  // A legacy board whose toggle exists only for the team reads "Show 1 more", never "0 fields".
-  const moreLabel = tiers != null || gridFields.length <= INLINE_FIELD_COUNT;
-  const bandFields = tiers ? tiers.band : inlineFields;
+  // #2662: N is the Band fields that did not fit + Details + Hidden; the default-team row is behind
+  // the toggle but is not counted.
+  const moreCount = tiers.details.length + tiers.hidden.length;
+  const bandFields = tiers.band;
+  // #2663: only more than the default two share one clipping line (and cap the name to make room).
+  // Two or fewer keep the wrapping band, so a narrow screen shows them in full.
+  const oneLine = bandFields.length > BAND_DEFAULT_COUNT;
+  // Per lane: the toggle shows when the lane has more fields behind it or a team row, or when its Band
+  // is one line (a value may be truncated), so opening it wraps the values in full (#2668).
+  const showFieldToggle = laneToggleState(moreCount, teamRows, bandFields.length).show;
 
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
@@ -330,6 +341,11 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
       adminOnly={def.is_admin_only}
       hideName={hideRowChipFieldNames}
       userDateFormat={userDateFormat}
+      // #2663: a one-line band does not wrap a multi-select.
+      singleLine={oneLine && !fieldsOpen}
+      // #2668: opened, the band shows each label and value in full. A wrapping band (two or fewer
+      // Band fields) has no one-line clip, and may have no toggle, so it is always in full.
+      full={fieldsOpen || !oneLine}
     />
   );
 
@@ -361,7 +377,7 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
           data-tour-step="swimlane"
           data-testid="swimlane-band"
           data-no-pan
-          // A double-click on a control inside the band (rename input, chevron, N fields, icons) is
+          // A double-click on a control inside the band (rename input, chevron, Show N more, icons) is
           // that control's own gesture, never "open Edit Swimlane".
           onDoubleClick={isAdmin ? (e) => { if (!(e.target as HTMLElement).closest("button, input, a, [role=button]")) setEditing(true); } : undefined}
         >
@@ -411,7 +427,11 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
             />
           ) : (
             <span
-              className="min-w-0 max-w-full truncate text-[17px] font-semibold text-fg"
+              // #2663: on a one-line band the name stops at 24rem so a long one cannot push the
+              // fields and stats to a second line.
+              // #2722: opening the band toggle lifts the cap and wraps, so the full name is readable
+              // without hover.
+              className={`min-w-0 p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${fieldsOpen ? "break-words" : "truncate"} ${oneLine && !fieldsOpen ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
             >
@@ -420,7 +440,7 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
                 <button
                   type="button"
                   ref={renameTriggerRef}
-                  className="block max-w-full truncate text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className={`block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "break-words" : "truncate"}`}
                   title={`${swimlane.name} (click to rename)`}
                   onClick={(e) => { e.stopPropagation(); startRenaming(); }}
                 >
@@ -431,7 +451,7 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
               )}
             </span>
           )}
-          {!collapsed && isAdmin && swimlane.contact_email && <span className="text-xs text-fg-secondary truncate min-w-0 max-w-48">{swimlane.contact_email}</span>}
+          {!collapsed && isAdmin && swimlane.contact_email && <span className={`text-xs text-fg-secondary min-w-0 ${fieldsOpen ? "break-all" : "truncate max-w-48"}`} title={swimlane.contact_email} data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
 
           {/* Health status (#2243), after the name. Collapsed: shape only. The stop on
               double-click is required: the band's double-click opens the edit modal for
@@ -480,7 +500,7 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
               controls keep their space (opacity, never display:none) so nothing shifts on hover. */}
           <button type="button"
             onClick={() => isFocused ? onExitFocus() : onFocus(swimlane.id)}
-            className={`relative inline-flex items-center justify-center min-w-6 min-h-6 rounded shrink-0 hover:bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isFocused ? "!opacity-100 text-info" : "text-fg-tertiary hover:text-fg"}`}
+            className={`relative inline-flex items-center justify-center min-w-6 min-h-6 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:min-h-11 rounded shrink-0 hover:bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${isFocused ? "!opacity-100 text-info" : "text-fg-tertiary hover:text-fg"}`}
             title={isFocused ? "Exit focus" : `Focus on ${swimlane.name}`}
             // Stable label: aria-pressed carries the state, so a swapped name would announce it twice.
             aria-label={`Focus on ${swimlane.name}`}
@@ -495,6 +515,21 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
             </svg>
             <ActiveUnderline active={isFocused} placement="below" />
           </button>
+          {childrenAction && (
+            // Visible text leads the name (WCAG 2.5.3); the lane name tells the bands' buttons apart.
+            <button
+              type="button"
+              onClick={childrenAction.onOpen}
+              aria-label={`Children${childrenAction.inProgress != null ? ` ${inProgressChip(childrenAction.inProgress)}` : ""}, ${swimlane.name}`}
+              data-testid="lane-children-action"
+              className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 px-1.5 rounded shrink-0 text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity motion-reduce:transition-none focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              Children
+              {childrenAction.inProgress != null && (
+                <span className="rounded-full bg-surface-active px-1.5 text-xs text-fg">{inProgressChip(childrenAction.inProgress)}</span>
+              )}
+            </button>
+          )}
           {isAdmin && (
             // A portaled menu breaks focus-within, so the open state is held here to keep the trigger visible.
             <span
@@ -516,8 +551,19 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
           <span role="status" aria-live="polite" className="sr-only">{healthAnnouncement}</span>
           {renameError && <span className="text-xs text-danger-on-tint" role="alert">{renameError}</span>}
 
-          {/* The "N fields" toggle sits before the two inline fields, so opening and closing
-              never moves it; open, the inline fields hide because the grid shows everything. */}
+          {/* The lane fields as "Label value". They stay in the band when the lane
+              is collapsed (the band is the collapsed lane's header). */}
+          {/* Band fields stay while open. More than two (#2663) share one group that takes
+              the free space and truncates, so they never push the stats to a second line; the p-0.5
+              keeps a link's focus ring inside the clip. Two or fewer: `contents`, no box, so they
+              wrap with the band like any other item. */}
+          {bandFields.length > 0 && (
+            <div className={oneLine ? `flex flex-1 basis-0 min-w-48 items-center gap-x-3 p-0.5 -m-0.5 ${fieldsOpen ? "flex-wrap gap-y-1" : "overflow-hidden"}` : "contents"} data-testid="swimlane-band-fields">
+              {bandFields.map((bandField) => renderField(bandField))}
+            </div>
+          )}
+          {/* The "Show N more" toggle follows the Band fields (#2662, canvas LaneFields order: name,
+              Band fields, toggle) as a borderless text button. */}
           {showFieldToggle && (
             <button
               type="button"
@@ -525,30 +571,26 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
               aria-expanded={fieldsOpen}
               aria-controls={fieldsOpen ? extraFieldsId : undefined}
               // Visible text leads the accessible name (WCAG 2.5.3 label-in-name).
-              aria-label={moreLabel ? (fieldsOpen ? `Hide details for ${swimlane.name}` : `Show ${moreCount} more fields for ${swimlane.name}`) : `${gridFields.length} fields: show all field values for ${swimlane.name}`}
+              aria-label={fieldsOpen ? `Hide details for ${swimlane.name}` : moreCount > 0 ? `Show ${moreCount} more fields for ${swimlane.name}` : `Show details for ${swimlane.name}`}
               data-testid="swimlane-fields-toggle"
-              className={`inline-flex items-center gap-1 min-h-6 text-xs px-2 py-0.5 rounded-full border shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "bg-info/10 text-info-on-tint border-info/40" : "border-line-strong text-fg-secondary hover:text-fg hover:bg-surface-hover"}`}
+              className="inline-flex items-center gap-1 min-h-6 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              {moreLabel ? (fieldsOpen ? "Hide details" : `Show ${moreCount} more`) : `${gridFields.length} fields`}
-              <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${tiers ? (fieldsOpen ? "rotate-180" : "") : fieldsOpen ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
+              {fieldsOpen ? "Hide details" : laneToggleState(moreCount, teamRows, bandFields.length).text}
+              <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
             </button>
           )}
-          {/* The first two lane fields as "Label value". They stay in the band when the lane
-              is collapsed (the band is the collapsed lane's header). */}
-          {/* Legacy: open hides the inline pair (the grid repeats it). Tiered: Band fields stay. */}
-          {(tiers || !(showFieldToggle && fieldsOpen)) && bandFields.map((bandField) => renderField(bandField))}
-
-          <div className="flex-1 min-w-0" />
+          {!oneLine && <div className="flex-1 min-w-0" />}
 
           {/* Trailing stats (tiers: frontend/CLAUDE.md § Swimlane bands, #2335): overdue and
               stale (secondary, omitted at zero), the limit line (#1150; tertiary: a calm one
               folds away when collapsed, an over-limit one never does), then the number rollup
               (#2275). The band ends at the rollup, as in board-dark.png: no card count (#2328).
               Text always carries the state; color only reinforces it. */}
+          {sortBand}
           {noMatch && <span className="text-sm text-fg-tertiary whitespace-nowrap" data-testid="swimlane-no-match">No matching cards</span>}
           {/* board-states.png: the no-match band is the name and "No matching cards" only, so the stats go. */}
           {!noMatch && (
-          <div className="flex flex-wrap items-center justify-end gap-x-3 text-sm font-semibold" data-testid="swimlane-band-stats">
+          <div className={`flex flex-wrap items-center justify-end gap-x-3 text-sm font-semibold ${oneLine ? "shrink-0 max-w-full" : ""}`} data-testid="swimlane-band-stats">
             {overdueCount > 0 && <span className="text-danger-on-tint whitespace-nowrap" data-testid="swimlane-overdue-count">{overdueCount} {STATUS_LABEL.overdue}</span>}
             {staleCount > 0 && <span className="text-warning-on-tint whitespace-nowrap" data-testid="swimlane-stale-count">{staleCount} {STATUS_LABEL.stale}</span>}
             {limit !== null && (
@@ -572,22 +614,8 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
             </p>
           )}
           {/* The aligned field grid: last in the band, on its own line (#2354). */}
-          {showFieldToggle && fieldsOpen && tiers && (
+          {showFieldToggle && fieldsOpen && (
             <LaneTierDetails id={extraFieldsId} laneColor={color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} />
-          )}
-          {showFieldToggle && fieldsOpen && !tiers && (
-            <>
-              <LaneFieldGrid id={extraFieldsId} laneName={swimlane.name} laneColor={color} fields={gridFields} userDateFormat={userDateFormat} />
-              {isAdmin && onEditFieldOrder && (
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); onEditFieldOrder(); }}
-                  className="inline-flex items-center min-h-6 text-xs text-info-on-tint underline rounded shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  Change field order
-                </button>
-              )}
-            </>
           )}
         </div>
 
@@ -757,6 +785,7 @@ export default function SwimlaneRow({ swimlane, healthAutoEnabled = false, colum
                 overlayLabel={overlayLabel}
                 getDropVerdict={getDropVerdict}
                 getEntryCriteria={getEntryCriteria}
+                entryUnmetByCard={entryUnmetByCard}
               />
             </div>
           );

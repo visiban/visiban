@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import HelpLink from "../Common/HelpLink";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Column, ColumnPolicy } from "../../types";
 import { columnPolicy, policyCountSummary, POLICY_MODE_LABEL } from "../../utils/columnPolicy";
 import { useColumnPolicyDraft } from "../../hooks/useColumnPolicyDraft";
@@ -180,7 +181,13 @@ export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenC
       : `Discard changes to “${switchName(openColumnId)}” and open “${switchName(pendingSwitchId)}”?`,
   );
 
-  const focusRow = (id: number) => requestAnimationFrame(() => buttonRefs.current.get(id)?.focus());
+  // The row button that gets focus when its editor closes. The editor unmounts in the same commit, so a layout
+  // effect (focus rule 3, #2608, #2632) moves focus before paint; a frame callback left it on <body>.
+  const [focusRowId, setFocusRowId] = useState<{ id: number } | null>(null);
+  useLayoutEffect(() => {
+    if (focusRowId) buttonRefs.current.get(focusRowId.id)?.focus();
+  }, [focusRowId]);
+  const focusRow = (id: number) => setFocusRowId({ id });
   const onDirtyChange = useCallback((d: boolean) => { dirtyRef.current = d; }, []);
 
   // The open column was deleted (by anyone): drop the draft silently.
@@ -223,7 +230,12 @@ export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenC
     setOpenColumnId(id);
   };
 
-  const heading = <h3 id={headingId} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Column policies</h3>;
+  const heading = (
+    <div className="flex items-center gap-2 mb-2 min-w-0">
+      <h3 id={headingId} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Column policies</h3>
+      <HelpLink topic="column-policies" />
+    </div>
+  );
   const intro = (
     <p className="text-xs text-fg-muted mb-2">
       Entry criteria and definition of done for each column. Policies are guidance for the team; they never block a card move.
@@ -299,8 +311,8 @@ export default function BoardSettingsPoliciesSection({ columns, isAdmin, hiddenC
               >
                 <Chevron open={open} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm text-fg truncate" title={col.name}>{col.name}</span>
-                  <span className="block text-xs text-fg-muted truncate" title={summary}>{summary}</span>
+                  <span className="block text-sm text-fg break-words" title={col.name}>{col.name}</span>
+                  <span className="block text-xs text-fg-muted min-w-0 break-words" title={summary}>{summary}</span>
                 </span>
                 {hiddenColumnIds.includes(col.id) && (
                   <span className="text-xs px-1.5 py-0.5 rounded bg-surface-hover text-fg-secondary shrink-0">Hidden</span>

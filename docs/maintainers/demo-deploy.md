@@ -107,6 +107,22 @@ Record both rule names and their live status in [Deployment record](#deployment-
 when first configured — Cloudflare dashboard config is not visible to CI or to `git log`,
 so the deployment record is the only durable trace that these were actually set up.
 
+### 4. Ubuntu 26.04 hosts: AppArmor can stop PostgreSQL
+
+On Ubuntu 26.04, AppArmor can deny signals inside a container, and the bundled PostgreSQL then restarts in a loop. This applies to any hosted deployment of the chart, not only the demo. Check the node:
+
+```bash
+# on the node
+. /etc/os-release && echo "$PRETTY_NAME"
+sudo journalctl -k | grep 'apparmor="DENIED"' | grep 'operation="signal"'
+```
+
+The workaround override sets `postgresql.securityContext.container.appArmorProfile.type: Unconfined`, and it removes AppArmor confinement from the PostgreSQL container. It was confirmed on 2026-11-30 on one setup only (Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart `0.8.0-alpha.1`, `values-demo.yaml`): the container's label read `unconfined`, the pod was `1/1` with no restarts, the release reached `deployed`, and both `helm test` suites passed. It is not confirmed with persistence on or on an upgrade of an existing release. No `DENIED` entries from the backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install; their shutdown and restart paths have not been exercised. Read [PostgreSQL restart loop on Ubuntu 26.04](../getting-started/kubernetes.md#apparmor-ubuntu-2604) for the symptom, the trade-off, and the upstream fix status.
+
+If you use it, save the YAML from that section as `~/visiban-apparmor-override.yaml` and add `-f ~/visiban-apparmor-override.yaml` to **every** `helm upgrade --install` below. The demo's PostgreSQL has no persistence, so recreating its pod erases the database; run the upgrade again to reseed.
+
+Other Linux distributions, for example RHEL, may exhibit similar issues. They are untested.
+
 ## Install or upgrade
 
 1. Create the secrets file outside the repository (never commit it):

@@ -81,6 +81,10 @@ RENDER_ARGS=(
   # database connection: section 7 must see its pod, section 8 its command.
   --set webhooks.dispatcher.enabled=true
   --set backend.settings.webhooksEnabled=true
+  # The backup CronJob (#1464) is off by default and opens a database
+  # connection: section 7 must see its pod, sections 11/12 its image and
+  # hardening, section 22 its wiring.
+  --set backup.enabled=true
 )
 
 # Public demo mode (#1180) renders a second shape of the chart: the shipped
@@ -118,6 +122,18 @@ pass() {
 section() {
   echo
   echo "── $* ─────────────────────────────────────────"
+}
+
+# first_line: print the first line of stdin, reading ALL of it (#2819).
+# Never `cmd | head -1` in this file: head exits after one line, and under
+# pipefail a cmd that writes again after that dies of SIGPIPE (status 141),
+# which fails the pipeline, so an assignment from it kills the section under
+# errexit with no output at all. Whether cmd writes again after head exits is a
+# scheduling race (GNU grep on musl writes its matches in more than one write),
+# so it failed ~1.5% of standalone runs of check_spa_cache_policy under load.
+# sed without `q` never closes the pipe early. The test file lints for `| head`.
+first_line() {
+  sed -n '1p'
 }
 
 render() {
@@ -254,7 +270,7 @@ check_secret_rotation_reaches_migrate() {
   section "2. A rotated Secret reaches the migrating pod"
 
   local runtime_name refs
-  runtime_name="$(yq 'select(.kind == "Secret" and (.metadata.name | test("visiban$"))) | .metadata.name' "$RENDERED" | head -1)"
+  runtime_name="$(yq 'select(.kind == "Secret" and (.metadata.name | test("visiban$"))) | .metadata.name' "$RENDERED" | first_line)"
   if [ -z "$runtime_name" ] || [ "$runtime_name" = "null" ]; then
     fail "no chart-managed runtime Secret rendered"
     return
@@ -411,7 +427,7 @@ check_nginx_upstream() {
   # hardcoded "<release>-visiban-backend" is wrong for a release actually named
   # "visiban" — and a check that is wrong at the defaults gets deleted, not fixed.
   local conf expected
-  expected="$(yq 'select(.kind == "Service" and (.metadata.name | test("backend$"))) | .metadata.name' "$RENDERED" | head -1)"
+  expected="$(yq 'select(.kind == "Service" and (.metadata.name | test("backend$"))) | .metadata.name' "$RENDERED" | first_line)"
   if [ -z "$expected" ]; then
     fail "no backend Service rendered — nothing for the frontend to proxy to"
     return
@@ -473,21 +489,23 @@ check_spa_cache_policy() {
 
   local bad=0
   if ! grep -qE 'location[[:space:]]+/assets/[[:space:]]*\{' <<< "$conf" \
-     || ! grep -A3 -E 'location[[:space:]]+/assets/' <<< "$conf" | grep -qE 'try_files[[:space:]]+\$uri[[:space:]]+=404;'; then
+     || ! grep -A3 -E 'location[[:space:]]+/assets/' <<< "$conf" | grep >/dev/null -E 'try_files[[:space:]]+\$uri[[:space:]]+=404;'; then
     fail "nginx has no 'location /assets/' with 'try_files \$uri =404' — a missing hashed asset falls back to index.html (200 text/html) and blanks the SPA after a deploy"
     bad=1
   fi
   # Bind each entry to its value: the map line that names the file must be the
   # line that carries the value, not merely coexist with it somewhere in the conf.
+  # `|| true` on these lookups: no match (grep exit 1) is a state the check
+  # below reports; under pipefail it would instead kill the section silently.
   local f line
   for f in 'index\\.html' 'theme-init\\.js' 'site\\.webmanifest' 'favicon' 'apple-touch-icon' 'android-chrome-' '\^/brand/'; do
-    line="$(grep -E "^[[:space:]]*~.*${f}.*\"[^\"]*\";[[:space:]]*\$" <<< "$conf" | head -1)"
+    line="$(grep -E "^[[:space:]]*~.*${f}.*\"[^\"]*\";[[:space:]]*\$" <<< "$conf" | first_line || true)"
     if ! grep -q '"no-cache";' <<< "$line"; then
       fail "nginx cache map does not bind '${f}' to \"no-cache\" — a stale copy survives a deploy"
       bad=1
     fi
   done
-  line="$(grep -E '^[[:space:]]*~\^/assets/' <<< "$conf" | head -1)"
+  line="$(grep -E '^[[:space:]]*~\^/assets/' <<< "$conf" | first_line || true)"
   if ! grep -q '"public, max-age=31536000, immutable";' <<< "$line"; then
     fail "nginx cache map does not bind ^/assets/ to \"public, max-age=31536000, immutable\""
     bad=1
@@ -505,7 +523,7 @@ check_spa_cache_policy() {
     fail "nginx cache map is not keyed on \$uri — \$request_uri keeps the query/original URI, so the SPA fallback's /index.html never matches"
     bad=1
   else
-    firstre="$(grep -E '^[[:space:]]*~' <<< "$mapblk" | head -1)"
+    firstre="$(grep -E '^[[:space:]]*~' <<< "$mapblk" | first_line || true)"
     if ! grep -qE '^[[:space:]]*~\^/\(index\\\.html\|' <<< "$firstre"; then
       fail "first regex in the cache map is not the anchored no-cache entry rule — nginx uses the first matching regex, so an earlier or re-prefixed rule changes what is cached"
       bad=1
@@ -579,7 +597,7 @@ check_frontend_security_headers() {
     fail "nginx does not send 'Referrer-Policy \$visiban_referrer_policy always' (the bundled templates do) (#1531)"
     bad=1
   fi
-  if ! tr -s '[:space:]' ' ' <<< "$conf" | grep -qE 'map \$upstream_http_referrer_policy \$visiban_referrer_policy \{ default ""; "" "same-origin"; \}'; then
+  if ! tr -s '[:space:]' ' ' <<< "$conf" | grep >/dev/null -E 'map \$upstream_http_referrer_policy \$visiban_referrer_policy \{ default ""; "" "same-origin"; \}'; then
     fail "nginx lacks the Referrer-Policy fallback map (empty when Django set one, same-origin otherwise) (#1531)"
     bad=1
   fi
@@ -589,7 +607,7 @@ check_frontend_security_headers() {
   # explicit FAIL below can print.
   local csp_re='^[[:space:]]*add_header[[:space:]]+Content-Security-Policy[[:space:]]'
   local csp tpl tpl_csp
-  csp="$(grep -E "$csp_re" <<< "$conf" | head -1 || true)"
+  csp="$(grep -E "$csp_re" <<< "$conf" | first_line || true)"
   if [ -z "$csp" ]; then
     fail "nginx sends no Content-Security-Policy header"
     bad=1
@@ -602,7 +620,7 @@ check_frontend_security_headers() {
     # the connect-src host list (the templated part), so any other drift —
     # a widened img-src or style-src included — fails.
     tpl="$(dirname "${BASH_SOURCE[0]}")/../nginx/app.conf.template"
-    tpl_csp="$(grep -E 'add_header[[:space:]]+Content-Security-Policy' "$tpl" 2>/dev/null | head -1 | sed -E 's/.*"([^"]*)".*/\1/' || true)"
+    tpl_csp="$(grep -E 'add_header[[:space:]]+Content-Security-Policy' "$tpl" 2>/dev/null | first_line | sed -E 's/.*"([^"]*)".*/\1/' || true)"
     if [ -z "$tpl_csp" ]; then
       echo "  - skipped: nginx/app.conf.template not found; CSP parity not compared" >&2
     else
@@ -638,7 +656,7 @@ check_frontend_security_headers() {
       continue
     fi
     got="$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("nginx$"))) | .data."nginx.conf"' "$out" \
-           | grep -E "$csp_re" | grep -oE "connect-src[^;]*" | head -1 || true)"
+           | grep -E "$csp_re" | grep -oE "connect-src[^;]*" | first_line || true)"
     if [ "$got" != "$want" ]; then
       fail "CSP variant '${variant%%|*}': expected '$want', got '$got'"
       bad=1
@@ -672,7 +690,7 @@ check_frontend_image_headers() {
   # One normalized line per header: name + quoted value (connect-src hosts
   # collapsed), whitespace squeezed.
   norm() {
-    grep -E "^[[:space:]]*add_header[[:space:]]+$2[[:space:]]" "$1" | head -1 \
+    grep -E "^[[:space:]]*add_header[[:space:]]+$2[[:space:]]" "$1" | first_line \
       | sed -E 's/"//g; s/connect-src[^;]*/connect-src X/; s/\$visiban_referrer_policy/same-origin/; s/[[:space:]]+/ /g; s/^ //' || true
   }
   for h in X-Frame-Options X-Content-Type-Options Referrer-Policy Content-Security-Policy; do
@@ -769,7 +787,7 @@ check_transport_limits() {
   local app_bytes app_mb nginx_mb ingress_mb conf
   app_bytes="$(doc Deployment 'backend$' \
     | yq '.spec.template.spec.containers[].env[] | select(.name == "MAX_UPLOAD_SIZE_BYTES") | .value' \
-    | tr -d '"' | head -1)"
+    | tr -d '"' | first_line)"
   if [ -z "$app_bytes" ] || [ "$app_bytes" = "null" ]; then
     fail "MAX_UPLOAD_SIZE_BYTES is not wired — the app cap is invisible to the chart and the transport limits cannot be checked against it"
     return
@@ -780,7 +798,7 @@ check_transport_limits() {
   local import_bytes
   import_bytes="$(doc Deployment 'backend$' \
     | yq '.spec.template.spec.containers[].env[] | select(.name == "IMPORT_MAX_SIZE_BYTES") | .value' \
-    | tr -d '"' | head -1)"
+    | tr -d '"' | first_line)"
   if [ -z "$import_bytes" ] || [ "$import_bytes" = "null" ]; then
     fail "IMPORT_MAX_SIZE_BYTES is not wired — the Trello import cap is invisible to the chart"
     return
@@ -791,7 +809,7 @@ check_transport_limits() {
   app_mb=$(( (app_bytes + 1048575) / 1048576 ))
 
   conf="$(doc ConfigMap 'nginx$' | yq '.data."nginx.conf"')"
-  nginx_mb="$(grep -oE 'client_max_body_size[[:space:]]+[0-9]+[Mm]' <<< "$conf" | grep -oE '[0-9]+' | head -1)"
+  nginx_mb="$(grep -oE 'client_max_body_size[[:space:]]+[0-9]+[Mm]' <<< "$conf" | grep -oE '[0-9]+' | first_line || true)"
   if [ -z "$nginx_mb" ]; then
     fail "nginx declares no client_max_body_size — it inherits the 1m default and 413s every upload above 1 MB against a ${app_mb} MB app cap"
   elif [ "$nginx_mb" -lt "$app_mb" ]; then
@@ -800,7 +818,7 @@ check_transport_limits() {
     pass "nginx client_max_body_size ${nginx_mb}M clears the ${app_mb} MB app cap"
   fi
 
-  ingress_mb="$(doc Ingress '.' | yq '.metadata.annotations."nginx.ingress.kubernetes.io/proxy-body-size" // ""' | grep -oE '[0-9]+' | head -1)"
+  ingress_mb="$(doc Ingress '.' | yq '.metadata.annotations."nginx.ingress.kubernetes.io/proxy-body-size" // ""' | grep -oE '[0-9]+' | first_line || true)"
   if [ -z "$ingress_mb" ]; then
     fail "ingress declares no proxy-body-size annotation — ingress-nginx defaults to 1m, and /api reaches the app through the ingress on a default install"
   elif [ "$ingress_mb" -lt "$app_mb" ]; then
@@ -929,7 +947,7 @@ check_manage_commands() {
     [ -z "$cmd" ] && continue
     count=$((count + 1))
     case " $builtin " in *" $cmd "*) continue ;; esac
-    if ! find "$REPO_ROOT/backend" -path "*/management/commands/$cmd.py" -print -quit | grep -q .; then
+    if ! find "$REPO_ROOT/backend" -path "*/management/commands/$cmd.py" -print -quit | grep >/dev/null .; then
       fail "chart runs 'manage.py $cmd' but no management command by that name exists under backend/ — the init container crash-loops on every deploy"
       bad=1
     fi
@@ -992,7 +1010,7 @@ check_demo_mode() {
     pass "demo.enabled=false renders no demo object"
   fi
   if yq '.. | select(tag == "!!map") | select(has("name") and (has("value") or has("valueFrom"))) | .name' "$RENDERED" \
-       | grep -qE '^DEMO_[A-Z_]+$'; then
+       | grep >/dev/null -E '^DEMO_[A-Z_]+$'; then
     fail "DEMO_* env renders with demo off — the default render must be unchanged (#1180)"
   else
     pass "no DEMO_* env in the default render"
@@ -1058,7 +1076,7 @@ check_demo_mode() {
   else
     pass "the seed hook and the reset CronJob run the identical pod spec"
   fi
-  if ! yq '.containers[0].command | join(" ")' <<< "$seed_spec" | grep -q 'manage.py seed_demo_data .*--demo-site.*--reset-database'; then
+  if ! yq '.containers[0].command | join(" ")' <<< "$seed_spec" | grep >/dev/null 'manage.py seed_demo_data .*--demo-site.*--reset-database'; then
     fail "the demo seed does not run 'seed_demo_data ... --demo-site --reset-database' — without the database reset, sessions and visitor leftovers survive the reset"
   else
     pass "the seed/reset command is the whole-database demo reset"
@@ -1084,7 +1102,7 @@ check_demo_mode() {
       fail "the demo egress policy does not declare policyTypes [Egress]"
     elif [ "$selected" != "$allowed" ]; then
       fail "the demo egress policy selects ($(tr '\n' ' ' <<< "$selected")) but the datastore clients are ($(tr '\n' ' ' <<< "$allowed")) — a datastore client outside it keeps unrestricted egress"
-    elif yq '.. | select(tag == "!!map") | select(has("ipBlock"))' <<< "$egress" | grep -q .; then
+    elif yq '.. | select(tag == "!!map") | select(has("ipBlock"))' <<< "$egress" | grep >/dev/null .; then
       fail "the demo egress policy contains an ipBlock — it may only allow DNS and the release's own datastores"
     else
       pass "the demo egress policy covers every datastore client and opens nothing outside the cluster"
@@ -1094,7 +1112,7 @@ check_demo_mode() {
   local probe_target
   probe_target="$(yq 'select(.kind == "Pod" and (.metadata.name | test("demo-read-only$"))) | .spec.containers[0].env[] | select(.name == "FRONTEND") | .value' "$RENDERED")"
   local frontend_svc
-  frontend_svc="$(yq 'select(.kind == "Service" and (.metadata.name | test("frontend$"))) | .metadata.name' "$RENDERED" | head -1)"
+  frontend_svc="$(yq 'select(.kind == "Service" and (.metadata.name | test("frontend$"))) | .metadata.name' "$RENDERED" | first_line)"
   if [ -z "$probe_target" ]; then
     fail "no demo-read-only helm test renders in demo mode — nothing proves the fence after a deploy"
   elif [[ "$probe_target" != "http://${frontend_svc}:"* ]]; then
@@ -1378,14 +1396,14 @@ check_valkey_auth() {
         fail "$mode: expected exactly one chart-managed Valkey password Secret, found: '${want_secret//$'\n'/, }'"
         bad=1; continue
       fi
-    elif yq 'select(.kind == "Secret" and .metadata.labels."app.kubernetes.io/component" == "valkey") | .metadata.name' "$out" | grep -qvE '^(---)?$'; then
+    elif yq 'select(.kind == "Secret" and .metadata.labels."app.kubernetes.io/component" == "valkey") | .metadata.name' "$out" | grep >/dev/null -vE '^(---)?$'; then
       fail "$mode: the chart renders its own Valkey password Secret although valkey.auth.existingSecret is set"
       bad=1
     fi
 
     # a) No plaintext password anywhere in the render.
     if grep -qF -- "$VALKEY_AUTH_STRESS_PW" "$out"; then
-      fail "$mode: the Valkey password appears as plaintext in the render ($(grep -nF -- "$VALKEY_AUTH_STRESS_PW" "$out" | head -1 | cut -c1-80)…) — it must reach pods only through a secretKeyRef"
+      fail "$mode: the Valkey password appears as plaintext in the render ($(grep -nF -- "$VALKEY_AUTH_STRESS_PW" "$out" | first_line | cut -c1-80)…) — it must reach pods only through a secretKeyRef"
       bad=1
     fi
 
@@ -1458,7 +1476,7 @@ check_valkey_auth() {
 
   # d) The backend reads REDIS_URL_PASSWORD (same lookup rule as section 3).
   if ! find "$REPO_ROOT/backend" -name '*.py' -exec cat {} + | tr '\n' ' ' \
-       | grep -qE "(env|env\.[a-z_]+|os\.getenv|os\.environ\.get)\([[:space:]]*[\"']REDIS_URL_PASSWORD[\"']"; then
+       | grep >/dev/null -E "(env|env\.[a-z_]+|os\.getenv|os\.environ\.get)\([[:space:]]*[\"']REDIS_URL_PASSWORD[\"']"; then
     fail "the chart injects REDIS_URL_PASSWORD but nothing under backend/ looks it up — the backend would connect without a password"
     bad=1
   fi
@@ -2165,7 +2183,7 @@ check_postgres_password_guard() {
       fail "with postgresql.auth.existingSecret, $n_with of $n_total backend containers read DATABASE_URL_PASSWORD from my-pg-secret/password -- all of them must"
       bad=1
     fi
-    if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep -qE '^postgres://visiban@[^:@]+-postgresql:5432/visiban$'; then
+    if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep >/dev/null -E '^postgres://visiban@[^:@]+-postgresql:5432/visiban$'; then
       fail "with postgresql.auth.existingSecret, the chart Secret's database-url is not the password-free postgres://visiban@<release>-postgresql:5432/visiban"
       bad=1
     fi
@@ -2186,13 +2204,13 @@ check_postgres_password_guard() {
     # shellcheck disable=SC2086
     rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" $nowire 2>"$errf")" \
       || { fail "render ($nowire) failed: $(head -2 "$errf" | tr '\n' ' ')"; bad=1; continue; }
-    if grep -q 'DATABASE_URL_PASSWORD' <<< "$rendered"; then
+    if grep -q 'name: DATABASE_URL_PASSWORD' <<< "$rendered"; then
       fail "DATABASE_URL_PASSWORD is rendered for '${nowire:-the default}' -- it must only appear for postgresql.auth.existingSecret without secret.existingSecret"
       bad=1
     fi
   done
   rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" 2>/dev/null || true)"
-  if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep -qE '^postgres://visiban:structure-check-not-a-real-password@'; then
+  if ! yq 'select(.kind == "Secret" and (.stringData."database-url" != null)) | .stringData."database-url"' <<< "$rendered" | grep >/dev/null -E '^postgres://visiban:structure-check-not-a-real-password@'; then
     fail "without existingSecret the chart Secret's database-url no longer carries the password (byte-for-byte compatibility)"
     bad=1
   fi
@@ -2220,7 +2238,7 @@ backend_num_proxies() {
     || { echo "RENDER-ERROR"; return 0; }
   yq 'select(.kind == "Deployment" and (.metadata.name | test("backend$")))
       | .spec.template.spec.containers[].env[] | select(.name == "NUM_PROXIES") | .value' <<< "$rendered" \
-    | grep -vE '^(---)?$' | head -1 || true
+    | grep -vE '^(---)?$' | first_line || true
 }
 
 check_num_proxies_default() {
@@ -2508,6 +2526,60 @@ run_all_checks() {
   check_sweep_webhook_secrets_fallback
   check_dispatcher_egress_policy
   check_share_cache_and_rollout
+  check_backup_job
+}
+
+# ---------------------------------------------------------------------------
+# 22. The backup CronJob runs the shipped scripts and keeps data on uninstall (#1464).
+# ---------------------------------------------------------------------------
+# One backup engine for Compose and Helm (#2626/#1464): the chart ships
+# files/backup.sh and files/restore.sh, which must be byte-identical to
+# scripts/ — a drift would let the two install paths disagree about the dump
+# format or the integrity checks, and only the Compose path is drilled live
+# (scripts/prod-compose-drill.sh step 9). The CronJob must actually run that
+# script in container mode, read media through a READ-ONLY mount, and be absent
+# unless enabled. Both PVCs carry helm.sh/resource-policy: keep by default, so
+# `helm uninstall` deletes neither the attachments nor their backups.
+STRUCTURE_CHECK_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+check_backup_job() {
+  section "22. Backup CronJob runs files/backup.sh (== scripts/backup.sh), media read-only, PVCs kept on uninstall (#1464)"
+  local bad=0 f cj got rendered
+  for f in backup.sh restore.sh; do
+    if ! cmp -s "$CHART_UNDER_TEST/files/$f" "$STRUCTURE_CHECK_ROOT/scripts/$f"; then
+      fail "helm/visiban/files/$f differs from scripts/$f — copy it (cp scripts/$f helm/visiban/files/) so Compose and Helm run the same backup code"; bad=1
+    fi
+  done
+  got="$(yq 'select(.kind == "ConfigMap" and (.metadata.name | test("-backup-scripts$"))) | .data."backup.sh"' "$RENDERED")"
+  if [ "$got" != "$(cat "$STRUCTURE_CHECK_ROOT/scripts/backup.sh")" ]; then
+    fail "the rendered backup-scripts ConfigMap's backup.sh is not scripts/backup.sh verbatim"; bad=1
+  fi
+  cj="$(yq 'select(.kind == "CronJob" and (.metadata.name | test("-backup$")))' "$RENDERED")"
+  if [ -z "$cj" ]; then
+    fail "backup.enabled=true renders no backup CronJob"; return 0
+  fi
+  got="$(yq '.spec.jobTemplate.spec.template.spec.containers[0].command | join(" ")' <<< "$cj")"
+  [ "$got" = "/bin/sh /opt/visiban/backup.sh" ] || { fail "the backup CronJob runs '$got', not /bin/sh /opt/visiban/backup.sh"; bad=1; }
+  got="$(yq '.spec.jobTemplate.spec.template.spec.containers[0].env[] | select(.name == "VISIBAN_BACKUP_MODE") | .value' <<< "$cj")"
+  [ "$got" = "container" ] || { fail "the backup CronJob does not set VISIBAN_BACKUP_MODE=container (got '$got')"; bad=1; }
+  got="$(yq '.spec.jobTemplate.spec.template.spec.containers[0].volumeMounts[] | select(.mountPath == "/app/media") | .readOnly' <<< "$cj")"
+  [ "$got" = "true" ] || { fail "the backup CronJob mounts /app/media read-write (readOnly: '$got') — a backup must never be able to change the data it copies"; bad=1; }
+  got="$(yq '.spec.jobTemplate.spec.template.spec.containers[0].env[] | select(.name == "DATABASE_URL") | .valueFrom.secretKeyRef.key' <<< "$cj")"
+  [ "$got" = "database-url" ] || { fail "the backup CronJob does not read DATABASE_URL from the database-url secret key (got '$got')"; bad=1; }
+  got="$(yq 'select(.kind == "PersistentVolumeClaim" and (.metadata.name | test("-media$"))) | .metadata.annotations."helm.sh/resource-policy"' "$RENDERED")"
+  [ "$got" = "keep" ] || { fail "the media PVC lacks helm.sh/resource-policy: keep (got '$got') — helm uninstall deletes every attachment"; bad=1; }
+  got="$(yq 'select(.kind == "PersistentVolumeClaim" and (.metadata.name | test("-backup$"))) | .metadata.annotations."helm.sh/resource-policy"' "$RENDERED")"
+  [ "$got" = "keep" ] || { fail "the backup PVC lacks helm.sh/resource-policy: keep (got '$got') — helm uninstall deletes the backups with the data"; bad=1; }
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backup.includeMedia=false 2>&1)" \
+    || { fail "backup.includeMedia=false does not render: $(head -c 300 <<< "$rendered")"; return 0; }
+  got="$(yq 'select(.kind == "CronJob" and (.metadata.name | test("-backup$"))) | .spec.jobTemplate.spec.template.spec.containers[0].env[] | select(.name == "BACKUP_SKIP_MEDIA") | .value' <<< "$rendered")"
+  [ "$got" = "1" ] || { fail "backup.includeMedia=false does not set BACKUP_SKIP_MEDIA=1 (got '$got')"; bad=1; }
+  rendered="$(helm template "$RELEASE" "$CHART_UNDER_TEST" "${RENDER_ARGS[@]}" --set backup.enabled=false 2>&1)" \
+    || { fail "backup.enabled=false does not render"; return 0; }
+  if grep -qE 'name: .*-backup(-scripts)?$' <<< "$rendered"; then
+    fail "backup.enabled=false still renders a backup CronJob, PVC or ConfigMap — an upgrade must create nothing"; bad=1
+  fi
+  [ "$bad" -eq 0 ] && pass "the backup CronJob runs the shipped scripts/backup.sh in container mode, mounts media read-only, both PVCs are kept on uninstall, and nothing renders when off"
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -2729,6 +2801,12 @@ selftest_define_fixtures() {
     # 19 (#2119): the missing-key fallback is dropped, so --reuse-values from 1.2
     # silently loses the sweep CronJob.
     "sweep_webhook_secrets_fallback|19 sweep fallback removed|templates/cronjobs.yaml|s/ | default \$job.fallback//"
+    # 22 (#1464): helm uninstall deletes every attachment again.
+    "backup_job|22 media PVC keep annotation removed|templates/media-pvc.yaml|s/helm.sh\/resource-policy: keep/helm.sh\/resource-policy: delete/"
+    # 22: the chart's copy of the backup engine drifts from scripts/backup.sh.
+    "backup_job|22 files/backup.sh drifted from scripts/backup.sh|files/backup.sh|s/^umask 077$/umask 022/"
+    # 22: the backup pod could write to the media it copies.
+    "backup_job|22 backup CronJob media mount loses readOnly|templates/backup.yaml|s/^                  mountPath: \/app\/media$/                  mountPath: \/app\/media-rw/"
   )
 }
 
@@ -2810,8 +2888,25 @@ selftest_run_case() {
         (
           RUN_TMP="$secdir/$s"; mkdir -p "$RUN_TMP"; TMPDIR="$RUN_TMP"
           CHART_UNDER_TEST="$control"; FAILURES=0
-          [ "${SELF_TEST_STANDALONE_SABOTAGE:-}" != "$s" ] || exit 3
-          "check_$s" >"$secdir/$s.log" 2>&1
+          exec >"$secdir/$s.log" 2>&1 9>&2
+          # A section killed by errexit prints nothing of its own (#2819: a
+          # SIGPIPE'd pipeline in an assignment left only the section header),
+          # so record what killed it. ERR fires exactly where errexit exits;
+          # set -E carries it into the check function, and the level test keeps
+          # it out of command substitutions, which must not gain output. Fd 9
+          # is the log whatever the failing command redirected.
+          sec_level="$BASH_SUBSHELL"; __sec_rc=0  # a name no check uses: the trap also runs in substitutions
+          set -E
+          trap '__sec_rc=$?; [ "$BASH_SUBSHELL" -ne "$sec_level" ] || echo "  ✗ $s: \`$BASH_COMMAND\` failed with status $__sec_rc (line $LINENO)" >&9' ERR
+          trap '__sec_rc=$?; [ -f "$secdir/$s.status" ] || echo "  ✗ $s ran alone and reached no pass verdict: exit status $__sec_rc, $FAILURES fail line(s)" >&9' EXIT
+          if [ "${SELF_TEST_STANDALONE_SABOTAGE:-}" = "$s" ]; then
+            # Die the way #2819 did: errexit inside a function the section
+            # calls (which only set -E lets the ERR trap see), status 141, no output.
+            # shellcheck disable=SC2034 # never read: the failing assignment is the point
+            __selftest_sabotage() { sabotaged="$(exit 141)"; }
+            __selftest_sabotage
+          fi
+          "check_$s"
           [ "$FAILURES" -eq 0 ] && echo pass >"$secdir/$s.status"
           exit 0
         ) &
@@ -2820,7 +2915,6 @@ selftest_run_case() {
       done
       wait
       for s in $(selftest_known_sections); do
-        [ ! -f "$secdir/$s.log" ] || cat "$secdir/$s.log" >>"$control_log"
         [ "$(cat "$secdir/$s.status" 2>/dev/null)" = "pass" ] || alone_failed="$alone_failed $s"
       done
     else
@@ -2831,7 +2925,12 @@ selftest_run_case() {
       echo pass > "$resultdir/$idx.status"
     elif [ "$alone_failed" != "(whole check)" ]; then
       echo "  ✗ SELF-TEST FAIL: section(s)${alone_failed} fail ALONE on the undamaged chart, so every fixture naming them would be scored detected without proving anything"
-      sed 's/^/      /' "$control_log"
+      # The whole check passed, so its log is no lead; each failing section's
+      # own standalone output is (#2819).
+      for s in $alone_failed; do
+        echo "      ── output of $s, run alone:"
+        if [ -s "$secdir/$s.log" ]; then sed 's/^/      /' "$secdir/$s.log"; else echo "      (none)"; fi
+      done
       echo fail > "$resultdir/$idx.status"
     else
       # Unlike every fixture, a control failure has no injected damage to
@@ -3050,7 +3149,7 @@ self_test() {
     printf 'echo hi > %s\n' "$lt_bad" >> "$lt/$lt_file"
     if lt_out="$(LINT_TMP_DIR="$lt" bash "$lt_self" --lint-tmp 2>&1)"; then
       lt_ok=0
-    elif ! printf '%s' "$lt_out" | grep -q "scripts/$lt_file"; then
+    elif ! grep -q "scripts/$lt_file" <<<"$lt_out"; then
       lt_ok=0
     fi
     mv "$lt/$lt_file.keep" "$lt/$lt_file"

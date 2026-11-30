@@ -13,6 +13,8 @@ interface Props {
   max?: number;
   /** Let the chips wrap onto further lines (row header, detail) instead of one line (card face). */
   wrap?: boolean;
+  /** Let each chip's text wrap rather than truncate (the lane band in full mode, #2668). */
+  fullText?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * with its full text in `title`; the `+N` overflow pill's `title` lists every
  * entry, so nothing is reachable only by opening the card.
  */
-export default function MultiSelectChips({ entries, definition, max, wrap = false }: Props) {
+export default function MultiSelectChips({ entries, definition, max, wrap = false, fullText = false }: Props) {
   if (entries.length === 0) return null;
   const shown = max === undefined ? entries : entries.slice(0, max);
   const hidden = entries.length - shown.length;
@@ -39,7 +41,7 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
         const colorKey = definition ? explicitChoiceColor(definition, entry) : null;
         if (colorKey) {
           return (
-            <ChoiceBadge key={entry} colorKey={colorKey} className={width} title={entry}>
+            <ChoiceBadge key={entry} colorKey={colorKey} className={width} title={entry} wrap={fullText}>
               {entry}
             </ChoiceBadge>
           );
@@ -47,7 +49,7 @@ export default function MultiSelectChips({ entries, definition, max, wrap = fals
         return (
           <span
             key={entry}
-            className={`text-xs px-1.5 py-0.5 rounded truncate bg-surface-hover text-fg-secondary min-w-0 ${width}`}
+            className={`text-xs px-1.5 py-0.5 rounded ${fullText ? "break-words" : "truncate"} bg-surface-hover text-fg-secondary min-w-0 ${width}`}
             title={entry}
           >
             {entry}

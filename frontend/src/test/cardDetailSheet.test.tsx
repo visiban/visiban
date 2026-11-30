@@ -39,7 +39,7 @@ vi.mock('../api/cards', () => ({
   deleteCardRelation: vi.fn(),
   searchCards: vi.fn().mockResolvedValue([]),
 }))
-vi.mock('../api/boards', () => ({ createLabel: vi.fn() }))
+vi.mock('../api/boards', () => ({ createLabel: vi.fn(), getColumns: vi.fn().mockResolvedValue([]) }))
 vi.mock('../components/Card/ActivityTabPanel', () => ({
   default: () => <div data-testid="activity-tab-panel">Activity</div>,
 }))
@@ -76,6 +76,7 @@ function makeBoard(): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -1065,6 +1066,11 @@ describe('Back to parent from the Children tab (#2209)', () => {
     render(<CardDetail {...defaultProps()} card={card} backToParentId={900} />)
     const back = screen.getByRole('link', { name: 'Back to Initech: security review' })
     expect(back).toHaveAttribute('href', `/boards/3?card=900&tab=children&focus_child=${card.id}`)
+  })
+  it('hands the parent board scroll back as restore_scroll (#2740)', () => {
+    const card = makeCard({ parent })
+    render(<CardDetail {...defaultProps()} card={card} backToParentId={900} backScroll="120x340" />)
+    expect(screen.getByRole('link', { name: 'Back to Initech: security review' })).toHaveAttribute('href', `/boards/3?card=900&tab=children&focus_child=${card.id}&restore_scroll=120x340`)
   })
   it('shows nothing for another parent id, a hidden parent, or no request', () => {
     const { unmount } = render(<CardDetail {...defaultProps()} card={makeCard({ parent })} backToParentId={901} />)

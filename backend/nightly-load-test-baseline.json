@@ -1,7 +1,7 @@
 {
   "_readme": "Committed p95 latency budgets for the nightly-load-test CI job (#1082). See docs/development/nightly-load-test.md for the full contract: fixture size, budget-derivation rule, and how to re-derive this file at each release. DO NOT hand-edit budget_p95_ms to a round number — every value here must trace to a measured_p95_ms via the stated formula.",
   "status": "ci-derived",
-  "status_note": "Re-derived 2026-11-25 (#2430, #2195, #2237, #2538) from job 18346366386 -- the 2026-11-25 scheduled nightly-load-test run on main at f22f8d19a on gitlab-runner-nuc-3-visiban (tag nuc), pipeline 3111903584. Every p95 budget is ceil(measured_p95_ms * 1.4 / 5) * 5 and every peak-RSS budget is ceil(measured_peak_rss_mb * 1.4 / 5) * 5 from that one artifact, whole file in one pass; measured_peak_rss_mb is the artifact's peak_rss_mb, kept next to its budget so the memory figure traces. All 42 scenarios were in the artifact and the job passed with --server-pid-file, so nothing in this file is pending any more: the aged-board, linked-board, overview and fan-out scenarios (#2430), the gate-row scenarios (#2195, #2237) and children_view (#2538) all have committed p95 and peak-RSS budgets, and the pending_budget / pending_memory_budget keys are gone. This is a single run on the 4-generation aged fixture (9,640 archived cards, about 1 year of history); the nightly never runs the 12-generation (3-year) fixture or DEBUG=False, so there is no committed budget for one overview open on 3 years of history (see the Exit run section of the doc). Run-to-run spread of the two preceding scheduled runs (jobs 18307746300 on 2026-11-24 and 18268136113 on 2026-11-23, same fixture, 40-41 of the 42 scenarios present): the max/min p95 ratio across the three runs has a median of 1.09 and is at most 1.15 for 31 of 40 scenarios; the widest are board_movements_deep (101.5 to 161.4ms), card_search (67.0 to 97.9ms), flow_wip_age (358.2 to 476.5ms) and flow_dwell. Peak RSS of this run is 0.5 to 39.4MB above the lowest of the three. No p95 or peak RSS from either earlier run exceeds the budgets below. History: 2026-11-19 (#2110, #2237, #2063) from job 18170442650 on gitlab-runner-nuc-2-visiban; 2026-10-21 (#1808) from job 17348200339 on gitlab-runner-nuc-2-visiban; 2026-10-20 (#1767) from job 17304593759 on runner-04-NUC; 2026-09-30 (#1233) from job 16796708105. Peak RSS is measured with DEBUG=True under runserver --noreload, so it is higher than a production pod's; the budget moves with the code, not with production. Re-derive again at the next release per docs/development/nightly-load-test.md#re-deriving-the-baseline.",
+  "status_note": "Re-derived 2026-11-25 (#2430, #2195, #2237, #2538) from job 18346366386 -- the 2026-11-25 scheduled nightly-load-test run on main at f22f8d19a on gitlab-runner-nuc-3-visiban (tag nuc), pipeline 3111903584. Every p95 budget is ceil(measured_p95_ms * 1.4 / 5) * 5 and every peak-RSS budget is ceil(measured_peak_rss_mb * 1.4 / 5) * 5 from that one artifact, whole file in one pass; measured_peak_rss_mb is the artifact's peak_rss_mb, kept next to its budget so the memory figure traces. All 42 scenarios were in the artifact and the job passed with --server-pid-file, so nothing from those issues is pending any more (the one exception is the dimension_matrix entry, pending #2745: not yet measured, since the nightly script has no scenario for it until #2745): the aged-board, linked-board, overview and fan-out scenarios (#2430), the gate-row scenarios (#2195, #2237) and children_view (#2538) all have committed p95 and peak-RSS budgets, and their pending_budget / pending_memory_budget keys are gone; only dimension_matrix still carries pending_budget. This is a single run on the 4-generation aged fixture (9,640 archived cards, about 1 year of history); the nightly never runs the 12-generation (3-year) fixture or DEBUG=False, so there is no committed budget for one overview open on 3 years of history (see the Exit run section of the doc). Run-to-run spread of the two preceding scheduled runs (jobs 18307746300 on 2026-11-24 and 18268136113 on 2026-11-23, same fixture, 40-41 of the 42 scenarios present): the max/min p95 ratio across the three runs has a median of 1.09 and is at most 1.15 for 31 of 40 scenarios; the widest are board_movements_deep (101.5 to 161.4ms), card_search (67.0 to 97.9ms), flow_wip_age (358.2 to 476.5ms) and flow_dwell. Peak RSS of this run is 0.5 to 39.4MB above the lowest of the three. No p95 or peak RSS from either earlier run exceeds the budgets below. History: 2026-11-19 (#2110, #2237, #2063) from job 18170442650 on gitlab-runner-nuc-2-visiban; 2026-10-21 (#1808) from job 17348200339 on gitlab-runner-nuc-2-visiban; 2026-10-20 (#1767) from job 17304593759 on runner-04-NUC; 2026-09-30 (#1233) from job 16796708105. Peak RSS is measured with DEBUG=True under runserver --noreload, so it is higher than a production pod's; the budget moves with the code, not with production. Re-derive again at the next release per docs/development/nightly-load-test.md#re-deriving-the-baseline.",
   "measured_at": "2026-11-25T05:29:03.572181+00:00",
   "fixture": {
     "board_name": "Visiban Load Test Board",
@@ -14,7 +14,7 @@
     "extra_board_count": 199,
     "multi_board_accessible_boards": 200,
     "multi_board_note": "#1810: --extra-boards 199 adds 199 small boards (8 cards each, 1,592 cards) owned by demo3, so demo3 can access 200 boards with the load-test board. The extra boards belong to demo3 alone, so the demo1 board_list and demo2 scenarios see the same boards as before. Every measured_p95_ms in this file was taken with the extra boards present (#1808).",
-    "aged_and_linked": "#2430/#2424: seed_demo_data also gets --aged-generations N and --linked-boards. Both fixtures live on boards only the loadtest_analytics user can open, so what viewers can see is unchanged. Row counts grow (cards about 4k to about 16.5k, movements about 5x, with the aged fixture on; --linked-boards adds about 525 more cards and the children-view fixture about 50,500, so about 67.5k, #2538; the load-test board also gets gate rows and \"Doing\" sub-columns, #2405), so the existing budgets may move: expected, not proven (as #1810). The isolation is about board access, not authorship (demo1-5 still author and are assigned the aged cards). Known limit: aged copies carry movements only, no CardBlock history, and blocked_at/due_date are not shifted, so aged_flow_blocked is not an aged-history measurement."
+    "aged_and_linked": "#2430/#2424: seed_demo_data also gets --aged-generations N and --linked-boards. Both fixtures live on boards only the loadtest_analytics user can open, so what viewers can see is unchanged. Row counts grow (cards about 4k to about 16.5k, movements about 5x, with the aged fixture on; --linked-boards adds about 525 more cards and the children-view fixture about 50,500, so about 67.5k, #2538; the load-test board also gets gate rows and \"Doing\" sub-columns, #2405), so the existing budgets may move: expected, not proven (as #1810). The isolation is about board access, not authorship (demo1-5 still author and are assigned the aged cards). Since #2783 every fifth archived copy carries one closed CardBlock, so block reads face rows that grow with age; budgets derived before then did not include them. Known limit: blocked_at/due_date on the copied cards are not shifted."
   },
   "measurement_method": {
     "script": "scripts/nightly_load_test.py",
@@ -392,7 +392,7 @@
       "measured_p99_ms": 950.6,
       "budget_p95_ms": 1335,
       "budget_peak_rss_mb": 380,
-      "note": "The overview open on the active-only board (#2430). Since #2426 the overview fires two reads (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); wall time to the last response, peak RSS of the one server process.",
+      "note": "The overview open on the active-only board (#2430). Two reads fired together (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); opening the Overview sends only the first, the second only for the Table view or Export (#2778); wall time to the last response, peak RSS of the one server process.",
       "measured_peak_rss_mb": 269.5
     },
     "aged_analytics_overview": {
@@ -402,7 +402,7 @@
       "measured_p99_ms": 1468.4,
       "budget_p95_ms": 2060,
       "budget_peak_rss_mb": 390,
-      "note": "The overview open on the aged board (#2430). Since #2426 the overview fires two reads (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); wall time to the last response, peak RSS of the one server process.",
+      "note": "The overview open on the aged board (#2430). Two reads fired together (metrics/overview/ for the seven flow charts, analytics/ for the heatmap); opening the Overview sends only the first, the second only for the Table view or Export (#2778); wall time to the last response, peak RSS of the one server process.",
       "measured_peak_rss_mb": 278.3
     },
     "children_view": {
@@ -414,6 +414,15 @@
       "budget_peak_rss_mb": 365,
       "note": "Children mode's first page (#2370) on a parent board with 500 parents, about 100 children each (#2538). The endpoint recomputes every live link on the board per page with correlated subqueries, so one request is O(parents x children) and scrolling the board is that cost times the page count; the query-count tests cannot see it. If its p95 or peak RSS is out of proportion, whether the per-page recompute should become per-lane or cached is the open question #2538 owns.",
       "measured_peak_rss_mb": 257.9
+    },
+    "dimension_matrix": {
+      "method": "GET",
+      "path": "/api/v1/boards/{id}/dimension-matrix/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2745",
+      "note": "The dimension matrix read (#2652, #1924). No NUC measurement exists yet, so there is no budget; SUPPRESSED-UNTIL(#2745) assigns one in the next whole-file re-derivation. The nightly script has no scenario for it yet, which #2745 also owns."
     }
   }
 }

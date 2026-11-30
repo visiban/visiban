@@ -48,19 +48,21 @@ from rest_framework.fields import DateTimeField as _DRFDateTimeField
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardMembership, Card, CardMovement, Column, Label, Swimlane,
+    Board, BoardMembership, Card, CardMovement, Column, Label, SubColumn, Swimlane,
 )
 from boards.permissions import (
     GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_role, get_board_roles,
 )
 from boards.serializers import (
     BlockCardSerializer, CardChecklistSerializer, CardMovementSerializer, CardSerializer,
-    SubColumnSerializer, UnblockCardSerializer,
-    _board_health_start, _card_checklist_items, _card_queryset,
+    ColumnEntryRequirementSerializer, SubColumnSerializer, UnblockCardSerializer,
+    _board_health_start, _card_checklist_items, _card_dimension_plans, _card_queryset,
+    dimension_plans_prefetch, entry_requirements_prefetch,
 )
 from boards.services import cards as card_services
 from boards.services import flow_metrics
-from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTooLarge, analytics_slot
+from boards.services.entry_requirements import warn_record_items
+from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge, analytics_slot
 from groups.health import build_health_map, resolve_health_origin, valid_health_status
 from boards.services.errors import (
     BoardNotFound, CardNotFound, CardServiceError,
@@ -455,6 +457,24 @@ def _nul_errors(**values):
     return errors
 
 
+def _assignable_member_id(board, username):
+    """The pk of the assignable board member named ``username``, or ``None``.
+
+    The one username rule every MCP tool that names a person shares (#512,
+    #1671): scoped to assignable board members first (viewers excluded, per
+    ``_get_assignable_member_ids``), THEN matched case-insensitively, so a
+    user with no assignable role on this board never resolves. ``len != 1``
+    rather than ``== 0`` keeps the uniform error even if the case-insensitive
+    uniqueness rule were ever relaxed. The caller refuses NUL bytes first.
+    """
+    matches = list(
+        User.objects.filter(
+            pk__in=_get_assignable_member_ids(board), username__iexact=username,
+        ).values_list("pk", flat=True)[:2]
+    )
+    return matches[0] if len(matches) == 1 else None
+
+
 def _translate_card_fields(board, *, title=None, description=None, priority=None,
                             assignee=None, labels=None, due_date=None):
     """Build a CardSerializer-shaped dict from MCP-facing arguments.
@@ -493,17 +513,9 @@ def _translate_card_fields(board, *, title=None, description=None, priority=None
         if assignee == "":
             data["assignee_id"] = None
         else:
-            # Scoped to assignable board members first (excludes viewers, per
-            # _get_assignable_member_ids' own rule), THEN matched by username,
-            # so a user with no assignable role on this board never resolves.
-            # `len != 1` rather than `== 0` keeps the uniform error even if
-            # the case-insensitive uniqueness rule were ever relaxed.
-            assignable_ids = _get_assignable_member_ids(board)
-            matches = list(
-                User.objects.filter(pk__in=assignable_ids, username__iexact=assignee)[:2]
-            )
-            if len(matches) == 1:
-                data["assignee_id"] = matches[0].pk
+            assignee_id = _assignable_member_id(board, assignee)
+            if assignee_id is not None:
+                data["assignee_id"] = assignee_id
             else:
                 errors["assignee"] = [_ASSIGNEE_NOT_FOUND]
 
@@ -583,6 +595,22 @@ def _serialize_card(card):
         # the card has passed (0 outside a stage). A card column on the row, so
         # no extra query; pair it with list_columns' sub_columns for the range.
         "gates_passed": card.gates_passed,
+        # Dimension plans (#2704), additive: one entry per planned dimension,
+        # field identified by name (the set_dimension_plan argument) and owner
+        # by username. Read from _card_queryset's parked prefetch, which joins
+        # the owner and the definition, so no query per card or per plan.
+        "dimension_plans": [_serialize_dimension_plan(plan) for plan in _card_dimension_plans(card)],
+    }
+
+
+def _serialize_dimension_plan(plan):
+    definition = plan.field_definition
+    return {
+        "field": {"id": definition.id, "uid": definition.uid, "name": definition.name},
+        "owner": _serialize_user(plan.owner) if plan.owner_id else None,
+        "next_action": plan.next_action,
+        "target_date": plan.target_date.isoformat() if plan.target_date else None,
+        "updated_at": plan.updated_at.isoformat(),
     }
 
 
@@ -682,6 +710,9 @@ def _serialize_movement(movement):
         # Same as the REST field (#1675): the source file's username on a row
         # created by a board import with history, null otherwise.
         "imported_from_username": movement.imported_from_username,
+        # Same as the REST field (#2655): the Warn record of an entry into a
+        # ``warn`` column with unmet entry requirements, null otherwise.
+        "entry_unmet": warn_record_items(movement.entry_unmet),
     }
 
 
@@ -745,7 +776,7 @@ def _columns_payload(board):
     columns = (
         Column.objects.filter(board=board)
         .annotate(_card_count=Count("cards", filter=Q(cards__archived_at__isnull=True)))
-        .prefetch_related("sub_columns")
+        .prefetch_related("sub_columns", entry_requirements_prefetch())
         .order_by("position")
     )
     return [
@@ -764,6 +795,14 @@ def _columns_payload(board):
             # #1102: the stage's ordered sub-columns, [] on a plain column.
             # REST's shape, so `gates_passed` on a card (0..len-1) is readable.
             "sub_columns": SubColumnSerializer(c.sub_columns.all(), many=True).data,
+            # #1923: REST's shape. A move or create into the column can be
+            # refused with entry_requirements_unmet (and MCP has no override,
+            # so Block acts as Hard); read these first instead of finding out
+            # from the refusal.
+            "entry_enforcement": c.entry_enforcement,
+            "entry_requirements": ColumnEntryRequirementSerializer(
+                c.entry_requirements.all(), many=True,
+            ).data,
         }
         for c in columns
     ]
@@ -902,7 +941,8 @@ def _cards_page(board, *, column_id=None, swimlane_id=None, assignee=None,
     qs = (
         Card.objects.filter(board=board)
         .select_related("column", "swimlane", "assignee")
-        .prefetch_related("labels")
+        # Plans (#2704) ride the card shape; one query for the page.
+        .prefetch_related("labels", dimension_plans_prefetch())
     )
     if not include_archived:
         qs = qs.filter(archived_at__isnull=True)
@@ -1002,6 +1042,10 @@ def create_card(*, board_id, column_id, swimlane_id, title, description=None,
     a create into a full column comes back as the same structured
     ``wip_limit_exceeded``/``wip_hard_blocked``/``weight_limit_exceeded``
     error (``swimlane_*`` for a full swimlane, #1150), and nothing is written.
+    A column with unmet entry requirements (#1923) refuses with
+    ``entry_requirements_unmet`` in Block and Hard mode (Block acts as Hard
+    here: no override argument). Warn mode creates the card; the tool result
+    does not carry the unmet list.
     """
     user = get_current_user()
     try:
@@ -1060,15 +1104,19 @@ def move_card(*, card_id, to_column_id=None, to_swimlane_id=None, position=0, ve
     """Move a card to a new column, swimlane, and/or position.
 
     At least one of ``to_column_id``/``to_swimlane_id`` is required; the other
-    defaults to the card's current value, matching how a client that only
-    wants to reorder within its current column calls the REST move endpoint
-    with an unchanged column/swimlane id.
+    keeps the value the card has when the move runs, not one this tool read
+    earlier: the service resolves it under its own lock (#2370, #2657).
 
     WIP/weight limits are enforced exactly as they are over REST, with no
     override: this tool never exposes ``force``, so a blocked move always
     comes back as a structured ``wip_limit_exceeded``/``wip_hard_blocked``
     (or ``swimlane_*``, #1150)
-    error rather than a 500.
+    error rather than a 500. A forward move into a column whose entry
+    requirements (#1923) are unmet comes back as ``entry_requirements_unmet``
+    (``mode``, ``unmet``, ``also``) in Block and Hard mode; Block acts as Hard
+    here because there is no override argument. Warn moves the card and
+    records the unmet list on the movement; the result's ``movement`` carries
+    it as ``entry_unmet`` (#2655), the same list the REST movement serves.
 
     ``version`` (#1974) is the REST move endpoint's optional ``version`` body
     field, passed to the same service argument, so the two agree on what
@@ -1087,13 +1135,16 @@ def move_card(*, card_id, to_column_id=None, to_swimlane_id=None, position=0, ve
             "to_column_id": ["At least one of to_column_id or to_swimlane_id is required."],
         }))
     try:
-        board, role, card = _resolve_board_for_card(user, card_id)
-        target_column_id = to_column_id if to_column_id is not None else card.column_id
-        target_swimlane_id = to_swimlane_id if to_swimlane_id is not None else card.swimlane_id
+        board, role, _card = _resolve_board_for_card(user, card_id)
         render = _BroadcastRender(board)
         result = card_services.move_card(
             actor=user, board=board, role=role, card_id=card_id,
-            target_column_id=target_column_id, target_swimlane_id=target_swimlane_id,
+            # An omitted end is left to the service, which keeps the column
+            # (#2657) or lane (#2370) the card is in at move time.
+            target_column_id=(
+                to_column_id if to_column_id is not None else card_services.KEEP_COLUMN
+            ),
+            target_swimlane_id=to_swimlane_id,
             position=position if position is not None else 0,
             render=render.moved, expected_version=version, gates_passed=gates_passed,
         )
@@ -1167,6 +1218,70 @@ def block_card(*, card_id, reason):
         card_services.block_card(
             actor=user, board=board, role=role, card_id=card_id,
             reason=body.validated_data["reason"], render=render.card,
+        )
+        return render.tool_card
+    except (CardServiceError, ValidationFailed, _DRFValidationError) as exc:
+        return _error_payload(exc)
+
+
+def set_dimension_plan(*, card_id, field, owner=None, next_action="", target_date=None):
+    """Replace a card's plan for one dimension (#2704).
+
+    The same serializer and service as ``PUT .../cards/{id}/dimension-plans/
+    {field_id}/`` (#1922): the role and ownership gate, owner scoped to the
+    board's assignable members, the history rows (#2703), the version bump and
+    the ``card.updated`` frame. A full replace: an omitted argument is cleared,
+    and all three empty removes the plan.
+
+    MCP vocabulary, not REST's (#512): ``field`` is the dimension field's name
+    on the card's board (unique per board, like a label name) and ``owner`` is
+    a username resolved by :func:`_assignable_member_id`, so no tool asks an
+    agent for an internal user or field id. ``owner`` omitted or ``""`` leaves
+    the plan without an owner (the full-replace rule above). A name that is not
+    a dimension field on the card's board is ``not_found``, never another
+    board's field.
+    """
+    from boards.models import CustomFieldDefinition  # noqa: PLC0415
+    from boards.serializers import DimensionPlanWriteSerializer  # noqa: PLC0415
+
+    user = get_current_user()
+    try:
+        board, role, _card = _resolve_board_for_card(user, card_id)
+        role = card_services.require_mutation_role(actor=user, board=board, role=role)
+        errors = _nul_errors(field=field, owner=owner)
+        if errors:
+            raise ValidationFailed(errors)
+        definition = CustomFieldDefinition.objects.filter(
+            board=board, name=field, is_dimension=True,
+        ).first()
+        if definition is None:
+            raise card_services.ObjectNotFound()
+        submitted = {"next_action": next_action or ""}
+        if owner:
+            owner_id = _assignable_member_id(board, owner)
+            if owner_id is None:
+                raise ValidationFailed({"owner": [_ASSIGNEE_NOT_FOUND]})
+            submitted["owner_id"] = owner_id
+        if target_date:
+            # "" means "no date", like an empty owner (full replace); anything
+            # else, malformed included, still goes to the serializer.
+            submitted["target_date"] = target_date
+        body = DimensionPlanWriteSerializer(data=submitted, context={"board": board})
+        if not body.is_valid():
+            # The serializer also refuses an inactive account; report it under
+            # the argument the agent sent, with the same uniform message.
+            body_errors = dict(body.errors)
+            if "owner_id" in body_errors:
+                del body_errors["owner_id"]
+                body_errors["owner"] = [_ASSIGNEE_NOT_FOUND]
+            raise ValidationFailed(body_errors)
+        render = _BroadcastRender(board)
+        card_services.set_dimension_plan(
+            actor=user, board=board, role=role, card_id=card_id, field=definition,
+            owner=body.validated_data.get("owner"),
+            next_action=body.validated_data.get("next_action", ""),
+            target_date=body.validated_data.get("target_date"),
+            render=render.card,
         )
         return render.tool_card
     except (CardServiceError, ValidationFailed, _DRFValidationError) as exc:
@@ -1402,6 +1517,10 @@ _AGING_MAX_ROWS = 100
 # One message for a swimlane that does not exist and one that belongs to
 # another board: a distinct message would confirm that a guessed id exists.
 _SWIMLANE_NOT_ON_BOARD = "No swimlane with this id on this board."
+# Same rule for a label (#2789): one message for missing and for another board's.
+_LABEL_NOT_ON_BOARD = "No label with this id on this board."
+# ``needs_attention``'s default and largest ``limit``: the list is per card, so it is capped like ``aging_cards``.
+_ATTENTION_MAX_ROWS = 100
 
 
 def _is_int(value):
@@ -1409,7 +1528,7 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _flow_args_errors(board, *, window_days=None, swimlane_id=None, percentile=None):
+def _flow_args_errors(board, *, window_days=None, swimlane_id=None, label_id=None, percentile=None, limit=None):
     """``{argument: [message]}`` for out-of-range flow arguments, bounded like REST."""
     errors = {}
     if window_days is not None and not (
@@ -1424,14 +1543,22 @@ def _flow_args_errors(board, *, window_days=None, swimlane_id=None, percentile=N
             board.swimlanes.filter(pk=swimlane_id).exists()
         ):
             errors["swimlane_id"] = [_SWIMLANE_NOT_ON_BOARD]
+    if label_id is not None:
+        # REST's ``validate_label_id`` rule (#2789): a label of this board only.
+        if not (_is_int(label_id) and 1 <= label_id <= MAX_DB_INT) or not (
+            board.labels.filter(pk=label_id).exists()
+        ):
+            errors["label_id"] = [_LABEL_NOT_ON_BOARD]
+    if limit is not None and not (_is_int(limit) and 1 <= limit <= _ATTENTION_MAX_ROWS):
+        errors["limit"] = [f"Must be a whole number from 1 to {_ATTENTION_MAX_ROWS}."]
     return errors
 
 
-def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
-    """Cycle time, weekly throughput, WIP per column and blocked time for a board.
+def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None, label_id=None):
+    """Cycle and lead time, weekly throughput, WIP per column and blocked time for a board.
 
-    Every board role may call it. Only cycle time and throughput are the REST
-    ``metrics/cycle-time`` and ``metrics/throughput`` responses, minus their
+    Every board role may call it. Only cycle time, lead time (#2756) and throughput are the REST
+    ``metrics/cycle-time`` (and its ``lead_time``) and ``metrics/throughput`` responses, minus their
     per-card lists (``samples``, ``card_uids``), which would make the payload
     scale with the board, and minus throughput's ``completed_in_range``, which
     MCP does not return. WIP and ``blocked`` come from the same service but
@@ -1440,8 +1567,8 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
     rounded to 0.1, keyed by column name, reasons ranked by block count).
     ``blocked_summary`` is the REST ``metrics/blocked`` response itself (by
     column uid, unrounded, reasons ranked by time), so an MCP client can rank
-    reasons the way the Analytics page does (#2297). Both are cut by ``swimlane_id`` like the rest, because
-    ``_block_spans`` reads the flow's swimlane (#2280). Percentiles stay
+    reasons the way the Analytics page does (#2297). Both are cut by ``swimlane_id`` and ``label_id``
+    (#2789) like the rest, because ``_block_spans`` reads the flow's filters (#2280). Percentiles stay
     ``null`` below the service's sample-size rule, and throughput counts whole
     ISO weeks only, dropping the partial week at each end of the window, so a
     short window yields few or no weeks (under five, the weekly median is
@@ -1450,7 +1577,7 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
     user = get_current_user()
     try:
         board, _role = _resolve_board(user, board_id)
-        errors = _flow_args_errors(board, window_days=window_days, swimlane_id=swimlane_id)
+        errors = _flow_args_errors(board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id)
         if errors:
             raise ValidationFailed(errors)
     except (CardServiceError, ValidationFailed) as exc:
@@ -1462,25 +1589,37 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
         with analytics_slot(user, board_id=board.pk, endpoint="mcp_board_flow_metrics", wait=False):
             # One ``now`` so the range and the flow agree, as in the REST views.
             now = timezone.now()
-            flow_range = flow_metrics.rolling_range(window_days, now=now)
+            flow_range = flow_metrics.rolling_range(window_days, now=now, zone=flow_metrics.zone_of(board))
             # Range-bounded like REST's metrics/* endpoints (#2445): every number here
             # (cycle time, throughput, WIP, both blocked shapes) is the same as on a
             # whole-history load (RangeNarrowingServiceTests, BoardFlowMetricsAgedTests).
-            flow = flow_metrics.load_range_flow(board, flow_range, now=now, swimlane_id=swimlane_id)
+            flow = flow_metrics.load_range_flow(
+                board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
+            )
 
             cycle = flow_metrics.cycle_time(flow, flow_range)
+            lead = flow_metrics.lead_time(flow, flow_range)
             throughput = flow_metrics.throughput(flow, flow_range, "week")
             wip = flow_metrics.wip(flow)
+            blocked, blocked_summary = flow_metrics.blocked_time_and_summary(flow, flow_range)
             column_ids = {c.uid: c.id for c in flow.columns}
             return {
                 "window_days": window_days,
                 "swimlane_id": swimlane_id,
+                "label_id": label_id,
                 "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
                 "cycle_time": {
                     "definition": cycle["definition"],
                     "sample_size": cycle["sample_size"],
                     "excluded_incomplete_history": cycle["excluded_incomplete_history"],
                     "percentiles": cycle["percentiles"],
+                },
+                # Additive (#2756): REST metrics/cycle-time's ``lead_time``, minus its samples.
+                "lead_time": {
+                    "definition": lead["definition"],
+                    "sample_size": lead["sample_size"],
+                    "excluded_incomplete_history": lead["excluded_incomplete_history"],
+                    "percentiles": lead["percentiles"],
                 },
                 "throughput": {
                     "definition": throughput["definition"],
@@ -1501,19 +1640,48 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
                         for c in wip["columns"]
                     ],
                 },
-                "blocked": flow_metrics.blocked_time(flow, flow_range),
-                "blocked_summary": flow_metrics.blocked_summary(flow, flow_range),
+                "blocked": blocked,
+                "blocked_summary": blocked_summary,
+                # Additive (#2751): metrics/swimlanes' board split, from the same service.
+                **flow_metrics.split_fields(flow, list(flow_metrics.split_by_swimlane(flow, flow_range).values())),
             }
-    except (AnalyticsBusy, AnalyticsTooLarge) as exc:
+    except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
         return _error_payload(exc)
 
 
-def aging_cards(*, board_id, percentile=85):
+def _aging_sub_columns(board, page):
+    """``{card id: {uid, name, is_wait}}`` for the page's cards in gated stages (#2751).
+
+    For ``aging_cards``, which names the sub-column a card is aging in instead of
+    a second dwell comparison: ``is_wait`` is the stage's last sub-column, which
+    #1102 counts as wait. Two queries for the page, however many cards.
+    """
+    ids = [card.id for _, card, _, _ in page]
+    if not ids:
+        return {}
+    stages: dict = {}
+    for column_id, uid, name in (
+        SubColumn.objects.filter(column__board=board).order_by("column_id", "position", "id")
+        .values_list("column_id", "uid", "name")
+    ):
+        stages.setdefault(column_id, []).append({"uid": uid, "name": name})
+    found = {}
+    for card_id, column_id, gates in Card.objects.filter(board=board, pk__in=ids).values_list("id", "column_id", "gates_passed"):
+        subs = stages.get(column_id)
+        if subs and len(subs) > 1:
+            index = min(max(gates, 0), len(subs) - 1)
+            found[card_id] = {**subs[index], "is_wait": index == len(subs) - 1}
+    return found
+
+
+def aging_cards(*, board_id, percentile=85, swimlane_id=None, label_id=None):
     """Cards that have sat in their current column longer than its historical *percentile* dwell.
 
     The threshold per column is the nearest-rank *percentile* of the dwell of
     visits that closed in the last 90 days (``completed_dwell``, REST's default
-    dwell range), board-wide. A column under the service's sample-size rule has
+    dwell range), over the same cards the list is drawn from: board-wide, or
+    only the cards now in ``swimlane_id`` / carrying ``label_id`` (#2789), the
+    cut the REST heatmap applies to both its history and its current stays. A column under the service's sample-size rule has
     ``threshold_days: null`` and flags nothing, so an empty ``cards`` list is not
     proof that nothing is aging: read ``columns``. Done columns and archived
     cards never appear.
@@ -1521,7 +1689,7 @@ def aging_cards(*, board_id, percentile=85):
     user = get_current_user()
     try:
         board, _role = _resolve_board(user, board_id)
-        errors = _flow_args_errors(board, percentile=percentile)
+        errors = _flow_args_errors(board, percentile=percentile, swimlane_id=swimlane_id, label_id=label_id)
         if errors:
             raise ValidationFailed(errors)
     except (CardServiceError, ValidationFailed) as exc:
@@ -1532,11 +1700,12 @@ def aging_cards(*, board_id, percentile=85):
     try:
         with analytics_slot(user, board_id=board.pk, endpoint="mcp_aging_cards", wait=False):
             now = timezone.now()
-            history_range = flow_metrics.rolling_range(_AGING_HISTORY_DAYS, now=now)
+            history_range = flow_metrics.rolling_range(_AGING_HISTORY_DAYS, now=now, zone=flow_metrics.zone_of(board))
             # The REST heatmap's loader (analytics.py): only the cards that have an open
             # visit or a visit closing in the history range, not the whole board's past.
             flow = flow_metrics.load_recent_dwell(
                 board, history_range, columns=list(Column.objects.filter(board=board).order_by("position")),
+                swimlane_id=swimlane_id, label_id=label_id,
             )
             history = flow_metrics.completed_dwell(flow, history_range)
             by_column: dict[str, list] = {}
@@ -1567,6 +1736,7 @@ def aging_cards(*, board_id, percentile=85):
                 {u.id: _serialize_user(u) for u in User.objects.filter(pk__in=assignee_ids)}
                 if assignee_ids else {}
             )
+            sub_columns = _aging_sub_columns(board, page)
             swimlane_ids = {card.swimlane_id for _, card, _, _ in page}
             swimlanes = (
                 dict(Swimlane.objects.filter(board=board, pk__in=swimlane_ids).values_list("id", "name"))
@@ -1574,6 +1744,8 @@ def aging_cards(*, board_id, percentile=85):
             )
             return {
                 "percentile": percentile,
+                "swimlane_id": swimlane_id,
+                "label_id": label_id,
                 "history_days": _AGING_HISTORY_DAYS,
                 "columns": [
                     {
@@ -1606,9 +1778,67 @@ def aging_cards(*, board_id, percentile=85):
                         "value_days": sample["value_days"],
                         "threshold_days": threshold,
                         "blocked": sample["is_blocked"],
+                        # Additive (#2751): where in a gated stage the card is aging.
+                        "sub_column": sub_columns.get(card.id),
                     }
                     for _, card, sample, threshold in page
                 ],
             }
-    except (AnalyticsBusy, AnalyticsTooLarge) as exc:
+    except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
+        return _error_payload(exc)
+
+
+def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None, limit=_ATTENTION_MAX_ROWS):
+    """The Analytics page's Needs attention list: cards blocked, past the cycle-time p85, or stalled (#2789).
+
+    It is the REST ``metrics/attention`` response for ``days=window_days`` and
+    the same filters, built by the same function (``_attention_payload`` in
+    ``boards/views/analytics.py``) from the same range-bounded loader, so MCP
+    and REST list the same cards in the same order; the numbers are never
+    recomputed here. ``limit`` is REST's (the list's own order, so the cut drops
+    cards not in progress first) and is capped at 100 like ``aging_cards``.
+    The one change is the card directory's ``assignee``: MCP's user shape
+    (``_serialize_user``, username and display name), never REST's id and
+    avatar, so the tool is no broader than the other MCP tools (Rule 10).
+    """
+    # Imported here: the views package imports DRF view machinery MCP does not otherwise need at import time.
+    from boards.views.analytics import _attention_payload
+
+    # A direct caller's None means the cap, never "no limit": the payload's cut is what bounds it.
+    if limit is None:
+        limit = _ATTENTION_MAX_ROWS
+    user = get_current_user()
+    try:
+        board, _role = _resolve_board(user, board_id)
+        errors = _flow_args_errors(
+            board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
+        )
+        if errors:
+            raise ValidationFailed(errors)
+    except (CardServiceError, ValidationFailed) as exc:
+        return _error_payload(exc)
+
+    try:
+        with analytics_slot(user, board_id=board.pk, endpoint="mcp_needs_attention", wait=False):
+            now = timezone.now()
+            flow_range = flow_metrics.rolling_range(window_days, now=now, zone=flow_metrics.zone_of(board))
+            # REST's metrics/attention loader (``_load_range_flow``), with the same filters.
+            flow = flow_metrics.load_range_flow(
+                board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
+            )
+            payload = _attention_payload(board, flow, flow_range, limit)
+            for entry in payload["cards"]:
+                assignee = entry.get("assignee")
+                entry["assignee"] = (
+                    {"username": assignee["username"], "display_name": assignee["display_name"]}
+                    if assignee else None
+                )
+            return {
+                "window_days": window_days,
+                "swimlane_id": swimlane_id,
+                "label_id": label_id,
+                "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
+                **payload,
+            }
+    except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
         return _error_payload(exc)

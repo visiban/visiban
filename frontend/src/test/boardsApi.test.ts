@@ -15,6 +15,7 @@ vi.mock('../api/client', () => {
 
 import client from '../api/client'
 import {
+  getColumns,
   recomputeBoardHealth,
   listBoardInviteLinks,
   listBoardInviteLinksPage,
@@ -67,6 +68,7 @@ import {
   updateSwimlaneCustomFieldDefinition,
   deleteSwimlaneCustomFieldDefinition,
   reorderSwimlaneCustomFields,
+  getBoardExportHistory, listCustomFieldDefinitions, createCustomFieldDefinition, updateCustomFieldDefinition, deleteCustomFieldDefinition, reorderCustomFields,
 } from '../api/boards'
 import { moveCard, createCard } from '../api/cards'
 
@@ -483,8 +485,16 @@ describe('Board API wrappers', () => {
   it('getBoardSummary calls GET /api/boards/:id/summary/', async () => {
     mockClient.get.mockResolvedValue({ data: { total_cards: 5 } })
     const result = await getBoardSummary(1)
-    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/1/summary/')
+    expect(mockClient.get).toHaveBeenCalledWith('/api/v1/boards/1/summary/', { signal: undefined })
     expect(result).toEqual({ total_cards: 5 })
+  })
+
+  it('getBoardSummary and getBoardAnalytics hand the exact signal to the client (#2776)', async () => {
+    const { signal } = new AbortController()
+    await getBoardSummary(1, { signal })
+    expect(vi.mocked(client.get).mock.lastCall![1]!.signal).toBe(signal)
+    await getBoardAnalytics(1, 30, undefined, {}, undefined, { signal })
+    expect(vi.mocked(client.get).mock.lastCall![1]!.signal).toBe(signal)
   })
 
   it('getBoardAnalytics uses default days=30 when not specified', async () => {
@@ -687,5 +697,73 @@ describe('getCustomFieldDefinition (#2202)', () => {
     vi.mocked(client.get).mockResolvedValueOnce({ data: { id: 7, has_values: false } })
     await expect(getCustomFieldDefinition(3, 7)).resolves.toEqual({ id: 7, has_values: false })
     expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/7/')
+  })
+})
+
+// #1759: request shape for wrappers that were only ever mocked by component tests.
+describe('export history and card custom field definitions (#1759)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('getBoardExportHistory GETs the board export history with the paging params', async () => {
+    const page = { results: [], count: 0, next: null, previous: null }
+    vi.mocked(client.get).mockResolvedValueOnce({ data: page })
+    await expect(getBoardExportHistory(3, { page: 2 })).resolves.toEqual(page)
+    expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/export-history/', { params: { page: 2 } })
+  })
+
+  it('listCustomFieldDefinitions GETs the card custom-fields route', async () => {
+    vi.mocked(client.get).mockResolvedValueOnce({ data: [{ id: 7 }] })
+    await expect(listCustomFieldDefinitions(3)).resolves.toEqual([{ id: 7 }])
+    expect(client.get).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/')
+  })
+
+  it('createCustomFieldDefinition POSTs the definition', async () => {
+    const data = { name: 'Stage', field_type: 'dropdown' as const, choices: ['a', 'b'] }
+    vi.mocked(client.post).mockResolvedValueOnce({ data: { id: 7 } })
+    await expect(createCustomFieldDefinition(3, data)).resolves.toEqual({ id: 7 })
+    expect(client.post).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/', data)
+  })
+
+  it('updateCustomFieldDefinition PATCHes the one field', async () => {
+    vi.mocked(client.patch).mockResolvedValueOnce({ data: { id: 7 } })
+    await expect(updateCustomFieldDefinition(3, 7, { show_on_card: true })).resolves.toEqual({ id: 7 })
+    expect(client.patch).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/7/', { show_on_card: true })
+  })
+
+  it('deleteCustomFieldDefinition DELETEs the one field', async () => {
+    await deleteCustomFieldDefinition(3, 7)
+    expect(client.delete).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/7/')
+  })
+
+  it('reorderCustomFields POSTs the id order', async () => {
+    vi.mocked(client.post).mockResolvedValueOnce({ data: [{ id: 2 }, { id: 1 }] })
+    await expect(reorderCustomFields(3, [2, 1])).resolves.toEqual([{ id: 2 }, { id: 1 }])
+    expect(client.post).toHaveBeenCalledWith('/api/v1/boards/3/custom-fields/reorder/', { order: [2, 1] })
+  })
+})
+
+// #2549: the columns list is limit/offset paged ({count, offset, page_size, results}, no `next`); the Needed
+// options must cover every later column on a larger board.
+describe('getColumns (#2549)', () => {
+  const col = (id: number) => ({ id, name: `C${id}`, position: id })
+  beforeEach(() => { vi.mocked(client.get).mockReset() })
+
+  it('advances offset across every page of a board with more than 50 columns', async () => {
+    const all = Array.from({ length: 70 }, (_, i) => col(i + 1))
+    vi.mocked(client.get)
+      .mockResolvedValueOnce({ data: { count: 70, offset: 0, page_size: 50, results: all.slice(0, 50) } })
+      .mockResolvedValueOnce({ data: { count: 70, offset: 50, page_size: 50, results: all.slice(50) } })
+    const cols = await getColumns(7)
+    expect(cols).toHaveLength(70)
+    expect(cols[69].id).toBe(70)
+    expect(vi.mocked(client.get)).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(client.get).mock.calls[0]).toEqual(['/api/v1/boards/7/columns/', { params: { offset: 0, page_size: 200 } }])
+    expect(vi.mocked(client.get).mock.calls[1]).toEqual(['/api/v1/boards/7/columns/', { params: { offset: 50, page_size: 200 } }])
+  })
+
+  it('returns a bare list as is, without a second request', async () => {
+    vi.mocked(client.get).mockResolvedValueOnce({ data: [col(1), col(2)] })
+    expect(await getColumns(7)).toHaveLength(2)
+    expect(vi.mocked(client.get)).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,5 +1,6 @@
 ---
 title: "Sample Boards"
+lastUpdated: false
 ---
 
 Visiban ships ready-to-import sample boards: a set of templates. Import
@@ -112,7 +113,7 @@ In the Import Board dialog the **Dates** section shows when the file carries an 
   only when you change it; otherwise the server uses today (UTC).
 
 From the API the same choices are the `shift_dates` and `shift_dates_to` import options; see
-[Date shifting](https://docs.visiban.com/v1.2/api/boards/#date-shifting).
+[Date shifting](/v1.2/api/boards/#date-shifting).
 
 :::tip[Who did what]
 The samples name the users `demo1` through `demo5` as assignees and as the people
@@ -122,7 +123,7 @@ with you, or members of the group you import into. Site administrators and users
 all-content access see all active accounts, and inactive accounts are never linked.
 Otherwise cards are imported unassigned. Moves and history entries are always
 recorded under you, the importing user, with the sample's name kept beside yours
-("imported, originally demo1") — see [Imported history](https://docs.visiban.com/v1.2/features/card-history/#imported-history).
+("imported, originally demo1") — see [Imported history](/v1.2/features/card-history/#imported-history).
 Comments are always imported as written by you, with the sample's name kept beside
 yours in the same way.
 :::

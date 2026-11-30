@@ -78,7 +78,7 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 | **Bulk operations** | Select multiple cards and move, reassign, reprioritize, archive, or delete them all at once. |
 | **OAuth & OIDC login** | Google, GitHub, and GitLab OAuth out of the box. Connect any OIDC provider via environment variables. [→ OAuth setup](https://docs.visiban.com/next/getting-started/oauth/) |
 | **Notifications** | In-app alerts for @mentions, card assignments, and stale cards. [→ Notifications](https://docs.visiban.com/next/features/notifications/) |
-| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Board guide](https://docs.visiban.com/next/features/board/#filters-and-search) |
+| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Board guide](https://docs.visiban.com/next/features/board/#saved-filters) |
 | **Board history** | Board-level History tab with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
 | **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Board guide](https://docs.visiban.com/next/features/board/) |
 | **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/next/features/board/) |
@@ -105,8 +105,8 @@ Full documentation is at **[docs.visiban.com](https://docs.visiban.com/next/)**.
 To serve the docs locally:
 
 ```bash
-pip install -r docs/requirements.txt
-mkdocs serve --dev-addr=localhost:8001
+cd docs-site && npm ci
+npm run dev   # http://localhost:4321/next/ — Node 22.12+
 ```
 
 ---
@@ -138,7 +138,7 @@ What stands between AI-written code and `main`:
 - **Schema fuzzing.** The API is fuzzed against its own schema in CI. A failing fuzz run is treated as a real defect, not a flake.
 - **Static analysis.** A [SonarCloud](https://sonarcloud.io/project/overview?id=visiban_visiban) scan runs nightly.
 
-What this does **not** prove: that AI-written tests assert the right things. Coverage numbers do not show that. Mutation testing is the way to measure it: a [manual baseline](https://docs.visiban.com/next/development/mutation-testing/) covers the movement record, RBAC, and import/export modules, and a weekly CI job (`backend-mutation`) runs mutation testing on those same modules (RBAC, the card service, the movement-record model and import/export) with a 90% floor on the merged score. The floor is blocking: a merged score under 90%, or a run that could not be measured, turns that weekly pipeline red. Most of the codebase has not been mutated. If you find a test that passes without checking anything meaningful, please [open an issue](https://gitlab.com/visiban/visiban/-/issues).
+What this does **not** prove: that AI-written tests assert the right things. Coverage numbers do not show that. Mutation testing is the way to measure it: a [manual baseline](docs/development/mutation-testing.md) covers the movement record, RBAC, and import/export modules, and a weekly CI job (`backend-mutation`) runs mutation testing on those same modules (RBAC, the card service, the movement-record model and import/export) with a 90% floor on the merged score. The floor is blocking: a merged score under 90%, or a run that could not be measured, turns that weekly pipeline red. Most of the codebase has not been mutated. If you find a test that passes without checking anything meaningful, please [open an issue](https://gitlab.com/visiban/visiban/-/issues).
 
 ---
 
@@ -164,8 +164,8 @@ docker pull ghcr.io/visiban/visiban/frontend:latest
 Pin to a specific release for production:
 
 ```bash
-docker pull ghcr.io/visiban/visiban/backend:v1.2.0
-docker pull ghcr.io/visiban/visiban/frontend:v1.2.0
+docker pull ghcr.io/visiban/visiban/backend:v1.3.0-alpha.1
+docker pull ghcr.io/visiban/visiban/frontend:v1.3.0-alpha.1
 ```
 
 All release tags are listed at [github.com/visiban/visiban/releases](https://github.com/visiban/visiban/releases).

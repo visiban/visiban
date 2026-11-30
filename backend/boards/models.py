@@ -213,15 +213,20 @@ class Board(models.Model):
         max_length=20,
         default="comfortable",
         help_text=(
-            "Per-board card layout density (#961). Drives how much metadata "
-            "renders on the card face: ``comfortable`` shows one urgency badge "
-            "and one primary label, ``standard`` adds due date and weight, "
-            "``dense`` shows everything (today's pre-1.1 layout). New boards "
-            "default to ``comfortable`` so first-time users get the cleaner "
-            "scan; existing boards are migrated to ``dense`` to preserve their "
-            "current visual. The middle tier is named ``standard`` rather than "
-            "``compact`` to avoid colliding with the per-user *Card layout: "
-            "Compact / Expanded* toolbar pref. Validated at the serializer layer."
+            "Per-board card layout density (#961): how much the card face "
+            "draws. ``comfortable``: the title on up to two lines with its "
+            "subtitle, one label plus an overflow count, and the status line "
+            "(overdue, due soon or stale) on its own row. ``standard``: a "
+            "one-line title and a second label, with the status line sharing "
+            "the metadata row, plus a due date not already in the status line, "
+            "a weight above 1, the attachment count and the reference link "
+            "text. ``dense``: a single row with the title, a short status and "
+            "the first pinned field with a value, and the assignee avatar. New "
+            "boards default to ``comfortable``; boards that existed at 1.1 "
+            "were set to ``dense``. The middle tier is named ``standard`` "
+            "rather than ``compact`` to avoid colliding with the per-user "
+            "*Card layout: Compact / Expanded* toolbar pref. Validated at the "
+            "serializer layer."
         ),
     )
     # ``db_default`` keeps the DB-level default so an old pod's INSERT that omits
@@ -328,6 +333,20 @@ class Board(models.Model):
             "commitment point. Must be a column of this board that is not done. "
             "null (the default) keeps the flow-metric ADR's rule: the first move "
             "out of the column a card was created in."
+        ),
+    )
+    # The IANA time zone flow metrics date their days and ISO weeks in (#2051).
+    # null (the default) = the flow-metric ADR's UTC rule, so a board that does
+    # not opt in measures exactly as before. Not defaulted from
+    # INSTANCE_TIMEZONE, which decides "today" for due dates: that default
+    # would move every existing board's buckets on an install that sets it.
+    # The serializer accepts only names the tz database has; a name that later
+    # disappears from it reads as UTC (flow_metrics.zone_of).
+    time_zone = models.CharField(
+        max_length=64, null=True, blank=True, default=None,
+        help_text=(
+            "IANA time zone (for example America/Los_Angeles) that flow metrics "
+            "date their days and weeks in (#2051). null (the default) keeps UTC."
         ),
     )
     # Two-tier card links (#2208, prerequisite for #1104): a board with this on
@@ -801,6 +820,19 @@ class Column(models.Model):
     # and an older pod's INSERT that omits it stores NULL (no policy).
     policy = models.JSONField(null=True, blank=True, default=None)
 
+    class EntryEnforcement(models.TextChoices):
+        WARN = "warn", "Warn"
+        BLOCK = "block", "Block"
+        HARD = "hard", "Hard"
+
+    # Entry requirements (#1923): how a forward entry that leaves a
+    # ``ColumnEntryRequirement`` unmet is treated. NULL means "not evaluated"
+    # (no requirements, or turned off with the rows kept), which is what
+    # keeps a column without requirements at zero extra queries per move.
+    entry_enforcement = models.CharField(
+        max_length=8, choices=EntryEnforcement.choices, null=True, blank=True, default=None,
+    )
+
     class Meta:
         db_table = "columns"
         ordering = ["position"]
@@ -920,7 +952,11 @@ class SwimlaneTeamMember(models.Model):
     its cards (Add child) are pre-assigned to its first eligible member, who is
     notified (``services.cards.create_card``). Limited to the board's listed,
     active, non-viewer members when written (the serializer, re-checked under
-    the board lock in ``boards.services.swimlane_team.set_team``). Removing a
+    the board lock in ``boards.services.swimlane_team.set_team``). The JSON
+    import (#2761) is the exception: it matches usernames against the
+    visible-user pool only, so it can write rows for people not (yet) on the
+    new board; those stay inert until a reader's filter
+    (``swimlane_team.listed_team_ids``) passes them. Removing a
     member from the board deletes their rows on that board's lanes
     (``BoardViewSet.remove_member``). A row is not rewritten when its person is
     demoted to viewer or loses access another way, so every reader filters on
@@ -1339,6 +1375,14 @@ class CardMovement(models.Model):
         null=True,
         blank=True,  # pragma: no mutate -- schema constant (migration-check)
     )
+    # The Warn record (#1923): the entry requirements the card did not meet
+    # when it entered a ``warn`` column. Requirement/field uids and operators
+    # only, never field values. NULL when nothing was unmet or not checked.
+    entry_unmet = models.JSONField(
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+        default=None,
+    )
 
     class Meta:
         db_table = "card_movements"
@@ -1375,6 +1419,15 @@ class CardMovement(models.Model):
             models.Index(
                 fields=["board", "moved_at", "card"],  # pragma: no mutate -- schema constant (migration-check)
                 name="movement_board_moved_card_idx",  # pragma: no mutate -- schema constant (migration-check)
+            ),
+            # The JSON export's deleted_card_history (#2581): a board's
+            # card-less rows, oldest first. Without it the read walks every
+            # board's rows. Partial, so a live card's movement costs nothing.
+            # Built concurrently in migration 0146.
+            models.Index(
+                fields=["board", "moved_at", "id"],  # pragma: no mutate -- schema constant (migration-check)
+                condition=models.Q(card__isnull=True),  # pragma: no mutate -- schema constant (migration-check)
+                name="movement_deleted_board_idx",  # pragma: no mutate -- schema constant (migration-check)
             ),
         ]
 
@@ -1587,6 +1640,17 @@ class CardActivity(models.Model):
         # to_value the comma-joined kinds tripped (wip, weight). On the
         # assignee basis ``assigned_by`` is who assigned the card (#2594).
         OVERRIDE_USED = "override_used", "Override used"
+        # #2703: one row per changed part of a dimension plan (#1922), so a
+        # retrospective can see who reassigned a dimension or moved its
+        # target. ``item_text`` is the dimension field's name at write time.
+        # Owner: from/to are usernames (blank = Unassigned), as for checklist
+        # assignees (#445). Next action: the full text (at most 200
+        # characters, the same text the card payload carries). Target date:
+        # ISO dates (blank = none). A purge removes them with the card's other
+        # activity rows.
+        DIMENSION_OWNER_CHANGED = "dimension_owner_changed", "Dimension owner changed"
+        DIMENSION_NEXT_ACTION_CHANGED = "dimension_next_action_changed", "Dimension next action changed"
+        DIMENSION_TARGET_DATE_CHANGED = "dimension_target_date_changed", "Dimension target date changed"
 
     # Event types whose ``item_text`` is meaningful (#2199, #1921): the
     # checklist item's text on assign/due rows, the custom field's name on
@@ -1597,6 +1661,9 @@ class CardActivity(models.Model):
         EventType.CHECKLIST_ITEM_DUE_CHANGED,
         EventType.CUSTOM_FIELD_CHANGED,
         EventType.OVERRIDE_USED,
+        EventType.DIMENSION_OWNER_CHANGED,
+        EventType.DIMENSION_NEXT_ACTION_CHANGED,
+        EventType.DIMENSION_TARGET_DATE_CHANGED,
     })
 
     # SET_NULL, not CASCADE (#1799): a hard-deleted card keeps its activity
@@ -1703,6 +1770,13 @@ class CardActivity(models.Model):
                 fields=["assigned_by"],  # pragma: no mutate -- schema constant (migration-check)
                 name="activity_assigned_by_idx",  # pragma: no mutate -- schema constant (migration-check)
                 condition=models.Q(assigned_by__isnull=False),
+            ),
+            # The export's card-less read (#2581), as movement_deleted_board_idx.
+            # Built concurrently in migration 0147.
+            models.Index(
+                fields=["board", "created_at", "id"],  # pragma: no mutate -- schema constant (migration-check)
+                condition=models.Q(card__isnull=True),  # pragma: no mutate -- schema constant (migration-check)
+                name="activity_deleted_board_idx",  # pragma: no mutate -- schema constant (migration-check)
             ),
         ]
 
@@ -2113,10 +2187,12 @@ class SavedFilter(models.Model):
 class BoardExportLog(models.Model):
     """Audit entry for a successful board export (#842).
 
-    Written by ``BoardImportExportMixin.export`` after the response body is
-    assembled. Deliberately records only successful exports — a denied
-    attempt never reached the data, so it is not an exfiltration event.
-    Failed-export logging is tracked as a 1.2 follow-up.
+    Written by ``BoardImportExportMixin.export``: after the response body is
+    assembled for JSON, and before the first byte is sent for the streamed
+    CSV (#2585), where ``row_count`` is the board's card count until the
+    stream completes. A CSV download that is cut off therefore still has its
+    row, since data left the server. A denied attempt never reached the data,
+    so it is not an exfiltration event and is not recorded.
 
     The ``actor`` FK is SET_NULL so the audit row survives user
     deactivation — admins investigating a past export must still be able to
@@ -2663,6 +2739,23 @@ class CustomFieldValue(models.Model):
         CustomFieldDefinition, on_delete=models.CASCADE, related_name="values"
     )
     value = models.TextField(blank=True)
+    # When ``value`` last really changed (#2651): age in state for the
+    # dimension matrix and the health roll-up. Written by
+    # ``boards.services.custom_fields`` only when the stored value differs, so
+    # re-saving the same choice keeps the clock. Kept on the value row rather
+    # than in a table of its own so the card read carries it in the
+    # ``custom_field_values`` prefetch it already runs (no added query).
+    # Clearing a value deletes the row, so a cleared field has no time here;
+    # its "not set" age is the card's ``column_entered_at`` (the matrix design).
+    # Nullable, no default: rows older than this column are backfilled from
+    # CardActivity where history exists (migration 0152) and stay NULL
+    # ("unknown") otherwise, as does a row an older release inserts during a
+    # rolling upgrade, and a row the CSV import or the seed/demo commands
+    # create (they do not stamp it; it is stamped on the next real edit).
+    value_changed_at = models.DateTimeField(
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
 
     class Meta:
         db_table = "custom_field_values"
@@ -2852,9 +2945,10 @@ class SwimlaneCustomFieldDefinition(models.Model):
 
     # Where the field shows on a lane band (#2439). NULL means "derived from
     # position" and is what every pre-#2439 row holds: a board whose rows are
-    # all NULL renders exactly as before (the first two non-empty values on the
-    # band). The first tier-affecting write materializes every NULL row under
-    # the board lock (``boards.services.lane_field_tiers``), so after that a
+    # all NULL resolves at read time to the first two Band and the rest
+    # Details, its cap grown to fit (#2658; an admin may mark up to six Band,
+    # #2663). The first tier-affecting write materializes exactly that, every
+    # NULL row and the grown cap, under the board lock (``boards.services.lane_field_tiers``), so after that a
     # reorder never moves a field between tiers. Nullable rather than a
     # ``db_default`` because the legacy tier depends on position, which a
     # column default cannot express.
@@ -3658,3 +3752,93 @@ class SwimlaneTrackException(models.Model):
     class Meta:
         db_table = "swimlane_track_exceptions"
         unique_together = [("swimlane", "field_definition")]
+
+
+class ColumnEntryRequirement(models.Model):
+    """One condition a card must meet to enter a column (#1923).
+
+    A column's requirements are AND-ed. Typed rows rather than JSON on
+    ``Column.policy`` (``column_policy`` forbids that) so that deleting a field
+    definition or a field set CASCADE-deletes the requirements that name it.
+
+    Exactly one target: ``field_definition`` for a field condition, or
+    ``field_set`` with ``set_complete`` ("every field in the set is filled").
+    ``operand`` is set only for the operators that compare against a number.
+    Lane scope is not stored here: it is derived from the field set the
+    requirement belongs to (see ``boards.services.entry_requirements``).
+
+    ``MAX_PER_COLUMN`` is a count over a column's rows, so it is enforced in
+    the replace-all write under the board and column locks, like the field
+    caps.
+    """
+
+    MAX_PER_COLUMN = 10
+
+    class Operator(models.TextChoices):
+        FILLED = "filled", "is filled"
+        MIN_COUNT = "min_count", "has at least N choices"
+        GT = "gt", "is more than"
+        GTE = "gte", "is at least"
+        SATISFIED = "satisfied", "is satisfied"
+        SET_COMPLETE = "set_complete", "whole field set complete"
+        # Upper bounds (#2718). Added after the rest, so existing rows and the
+        # order of the choices above are untouched (1.0 contract: additive only).
+        LT = "lt", "is less than"
+        LTE = "lte", "is at most"
+
+    #: Operators that compare against ``operand``.
+    OPERAND_OPERATORS = (Operator.MIN_COUNT, Operator.GT, Operator.GTE, Operator.LT, Operator.LTE)
+
+    uid = models.CharField(max_length=16, unique=True, editable=False, default=_generate_uid)
+    column = models.ForeignKey(Column, on_delete=models.CASCADE, related_name="entry_requirements")
+    field_definition = models.ForeignKey(
+        CustomFieldDefinition, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="entry_requirements",
+    )
+    field_set = models.ForeignKey(
+        CustomFieldSet, null=True, blank=True, on_delete=models.CASCADE,
+        related_name="entry_requirements",
+    )
+    operator = models.CharField(max_length=16, choices=Operator.choices)
+    operand = models.DecimalField(max_digits=20, decimal_places=6, null=True, blank=True)
+    position = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "column_entry_requirements"
+        ordering = ["position", "id"]
+        # Built with the new table, so exempt from the concurrent-build rule
+        # (the operand rule was later replaced concurrently, 0151).
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(field_definition__isnull=False, field_set__isnull=True)
+                    | models.Q(field_definition__isnull=True, field_set__isnull=False)
+                ),
+                name="entry_req_exactly_one_target",
+            ),
+            # Renamed with lt/lte (#2718): migration 0151 adds this one NOT VALID
+            # and validates it, then 0152 drops "entry_req_operand_iff_needed",
+            # so the table is never without the rule. Keep the list equal to
+            # OPERAND_OPERATORS (test_operand_constraint_matches_operand_operators).
+            models.CheckConstraint(
+                condition=(
+                    models.Q(operator__in=["min_count", "gt", "gte", "lt", "lte"], operand__isnull=False)
+                    | (
+                        ~models.Q(operator__in=["min_count", "gt", "gte", "lt", "lte"])
+                        & models.Q(operand__isnull=True)
+                    )
+                ),
+                name="entry_req_operand_iff_needed_v2",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(operator="set_complete", field_set__isnull=False)
+                    | (~models.Q(operator="set_complete") & models.Q(field_definition__isnull=False))
+                ),
+                name="entry_req_set_complete_iff_set",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.column_id} / {self.operator}"

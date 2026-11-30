@@ -113,7 +113,7 @@ Click any card for its full detail panel (Shift+click opens a read-only summary 
 
 Select multiple cards and apply bulk actions (move to a column, assign, set priority, archive, or delete) from a toolbar at the bottom of the board.
 
-- **Export** your board as CSV or JSON for backup or analysis.
+- **Export** your board as CSV or JSON for backup or analysis (parent/child links are not included; see [Export & import](board.md#export-import)).
 - **Import** a previously exported board to recreate it with all its structure and cards. Import accepts lowercase and snake_case column headers (e.g. `title`, `due_date`) so files from external tools import cleanly without manual editing.
 - **Coming from Trello?** Import a Trello board JSON export into a new board, with a preview of how lists, labels, checklists, comments, and members will map before anything is created.
 
@@ -284,7 +284,7 @@ Every signed-in page has one header. Its menu button (or `[`) opens a navigation
 
 Site admins see a **Site admin** link in the navigation drawer and the account menu that opens the administration panel directly. The link is hidden for all other users.
 
-Navigation opens in a drawer from the header's menu button at every width; on tablets the board grid scrolls sideways inside its own box, and below 640 px the board shows one column at a time, so the app stays usable on phones and tablets (see [Navigation → Mobile behavior](navigation.md#mobile-behavior)). Public join, share, and account-recovery pages remain accessible on any viewport.
+Navigation opens in a drawer from the header's menu button at every width; on tablets the board grid scrolls sideways inside its own box, and below 640 px the board shows one column at a time, so the app stays usable on phones and tablets (see [Navigation → Mobile behavior](navigation.md#the-navigation-drawer)). Public join, share, and account-recovery pages remain accessible on any viewport. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 → [Navigation](navigation.md)
 
@@ -371,7 +371,7 @@ Save any combination of filters (search text, assignee, labels, priority, due da
 
 Board admins can define up to 30 typed metadata fields per board — text, number, date, dropdown, checkbox, URL, or multi-select — for tracking anything specific to that board's workflow. Up to 2 fields can be pinned to the card face as small chips; checkbox and dropdown chips are editable directly from the card face. Every field also gets its own input in the card detail panel, and the filter bar can filter on any of them.
 
-Boards can also define up to 30 separate fields scoped to **swimlanes** (rows) instead of cards; each swimlane's header band shows the fields you mark **Band** and puts the rest behind a **Show N more** button (on a board set up before 1.3, the first two by field order show and every field is in an aligned grid behind an **N fields** button). Swimlane fields are a fully independent per-board schema, managed on their own **Swimlane fields** tab in Board Settings, and each can be marked admin-only so only board admins see its values.
+Boards can also define up to 30 separate fields scoped to **swimlanes** (rows) instead of cards; each swimlane's header band shows the fields you mark **Band** and puts the rest behind a **Show N more** button (on a board set up before 1.3, the first two by field order are Band and the rest Details, with the details limit grown to fit). Swimlane fields are a fully independent per-board schema, managed on their own **Swimlane fields** tab in Board Settings, and each can be marked admin-only so only board admins see its values.
 
 Admins can also turn off **Show field names on row chips** (Board Settings → Swimlane fields) so each swimlane row chip shows its value alone; the name stays in the tooltip and for screen readers (added in 1.2).
 
@@ -468,7 +468,7 @@ The **moderator** entitlement lets a board admin delegate content-moderation rig
 
 ## Board export and per-board threshold
 
-By default any board member (including Collaborators and Viewers) can export the full CSV or JSON dump. Board admins can restrict exports to a higher minimum role via the `export_min_role` board setting, which limits only the export action and file formats, not ordinary reads. A per-board export history log records every successful export and is visible to board admins.
+By default any board member (including Collaborators and Viewers) can export the full CSV or JSON dump. Board admins can restrict exports to a higher minimum role via the `export_min_role` board setting, which limits only the export action and file formats, not ordinary reads. A per-board export history log records every successful export (and, since 1.3, a CSV download interrupted partway) and is visible to board admins.
 
 → [Board & Cards — Export](board.md#export-import)
 

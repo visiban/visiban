@@ -3,7 +3,7 @@ import type { ChartColor } from "../../../utils/chartScale";
 import { effectiveLimit, wipCount } from "./flowRowData";
 import type { ReferenceLine } from "../../Common/Chart";
 import type {
-  FlowAgeSample, FlowBlocked, FlowCumulativeColumn, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowPercentiles, FlowThroughput, FlowWipAge,
+  FlowAgeSample, FlowBlocked, FlowCumulativeColumn, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowDwellColumn, FlowPercentiles, FlowThroughput, FlowWipAge,
 } from "../../../types";
 
 /**
@@ -17,10 +17,44 @@ export const formatDays = (days: number) => (isTinyDays(days) ? "<0.1d" : `${day
 /** A real duration that one decimal would show as 0.0. */
 export const isTinyDays = (days: number) => days > 0 && days < 0.05;
 
-const SHORT_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const SHORT_DATES = new Map<string, Intl.DateTimeFormat>();
+const RESOLVED_ZONES = new Map<string, string>();
 
-/** A calendar day or instant, in UTC, the zone every bucket and window uses (ADR). */
-export const formatDate = (value: string | number) => SHORT_DATE.format(new Date(value));
+/**
+ * The zone to format in: `zone` when this browser's ICU knows it, else UTC.
+ * A board zone the server accepts may be missing from an older browser, and
+ * `Intl.DateTimeFormat` throws a RangeError on it (#2051).
+ */
+export const resolveZone = (zone: string): string => {
+  let resolved = RESOLVED_ZONES.get(zone);
+  if (resolved === undefined) {
+    // Constructing a formatter is the only probe, and it is costly: once per zone (#2786).
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: zone });
+      resolved = zone;
+    } catch {
+      resolved = "UTC";
+    }
+    RESOLVED_ZONES.set(zone, resolved);
+  }
+  return resolved;
+};
+
+/**
+ * A calendar day or instant, in UTC by default. A `YYYY-MM-DD` bucket day
+ * parses as UTC midnight and is already the board's day, so it keeps UTC. An
+ * instant (a completion, a start, a transition, an axis tick, "now") takes the
+ * board's resolved zone (#2051), or it reads a day late or early off UTC.
+ */
+export const formatDate = (value: string | number, timeZone = "UTC") => {
+  const zone = resolveZone(timeZone);
+  let format = SHORT_DATES.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: zone });
+    SHORT_DATES.set(zone, format);
+  }
+  return format.format(new Date(value));
+};
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
@@ -41,8 +75,11 @@ export function excludedNote(excluded: number): string | null {
   return `${plural(excluded, "card")} left out for missing or broken history.`;
 }
 
-export function cycleTimeSummary({ sample_size: n, percentiles }: FlowCycleTime): string {
-  if (n === 0) return "No card with a measurable cycle time finished in this range. Try a longer date range.";
+export function cycleTimeSummary(
+  { sample_size: n, percentiles }: Pick<FlowCycleTime, "sample_size" | "percentiles">,
+  measure: "cycle time" | "lead time" = "cycle time",
+): string {
+  if (n === 0) return `No card with a measurable ${measure} finished in this range. Try a longer date range.`;
   if (percentiles.p85 !== null) return `85% of ${n} cards finished within ${formatDays(percentiles.p85)}.`;
   if (percentiles.p50 !== null) return `Half of ${n} cards finished within ${formatDays(percentiles.p50)}.`;
   return `${plural(n, "card")} finished in this range.`;
@@ -186,7 +223,7 @@ export function cardsPastP85({ samples, cycle_time_percentiles: zones, past_p85_
 
 const daysText = (days: number) => `${formatNumber(days)} ${dayUnit(days)}`;
 
-/** "Cards wait 6.2 days here, about half of the whole cycle. The queue grew …" from returned numbers only. */
+/** "Cards spend 6.2 days here, about half of the whole cycle. The queue grew …" from returned numbers only. */
 export function bottleneckSentence(
   uid: string,
   { cumulative, dwell, cycle, columns, filtered = false }: {
@@ -197,12 +234,12 @@ export function bottleneckSentence(
   },
 ): string {
   const parts: string[] = [];
-  const wait = dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null;
-  if (wait === null) {
-    parts.push("The median wait here is not available yet.");
+  const time = dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null;
+  if (time === null) {
+    parts.push("The median time here is not available yet.");
   } else {
-    const share = shareOfCycle(wait, cycle?.percentiles.p50 ?? null);
-    parts.push(`Cards wait ${daysText(wait)} here${share === null ? "" : `, ${shareOfCyclePhrase(share)}`}.`);
+    const share = shareOfCycle(time, cycle?.percentiles.p50 ?? null);
+    parts.push(`Cards spend ${daysText(time)} here${share === null ? "" : `, ${shareOfCyclePhrase(share)}`}.`);
   }
   const band = cumulative?.columns.find((c) => c.column_uid === uid);
   if (band && band.start_count !== null && band.end_count !== null) {
@@ -216,7 +253,26 @@ export function bottleneckSentence(
     }
     parts.push(`${queue}.`);
   }
+  const handoff = handoffSentence(dwell?.columns.find((c) => c.column_uid === uid), band?.left_per_week ?? null);
+  if (handoff) parts.push(handoff);
   return parts.join(" ");
+}
+
+/**
+ * "5 of the 11 are waiting in Ready for QA, which takes 7.8 cards a week, so the queue is at the
+ * handoff." for a split bottleneck (#2750), or null for a plain column or an empty wait
+ * sub-column. "Takes" is the column's leaving rate: a card leaves a split column from its last
+ * sub-column. "The queue is at the handoff" only when the wait sub-column holds the most cards.
+ */
+export function handoffSentence(column: Pick<FlowDwellColumn, "sub_columns"> | undefined, leftPerWeek: number | null): string | null {
+  const subs = column?.sub_columns;
+  const wait = subs?.find((s) => s.is_wait);
+  if (!subs || !wait || wait.current_count === 0) return null;
+  const total = subs.reduce((sum, s) => sum + s.current_count, 0);
+  const taken = leftPerWeek !== null ? formatNumber(leftPerWeek) : null;
+  const rate = taken !== null ? `, which takes ${taken} ${taken === "1" ? "card" : "cards"} a week` : "";
+  const atHandoff = subs.every((s) => s.current_count <= wait.current_count) ? ", so the queue is at the handoff" : "";
+  return `${wait.current_count} of the ${total} ${wait.current_count === 1 ? "is" : "are"} waiting in ${wait.name}${rate}${atHandoff}.`;
 }
 
 /**

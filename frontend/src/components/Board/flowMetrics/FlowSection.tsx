@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, FlowCumulativeFlow, FlowDwell, FlowThroughput, FlowWipAge } from "../../../types";
 import { ChartPanel } from "../../Common/Chart";
@@ -7,6 +8,7 @@ import FlowRow, { squareCounts } from "./FlowRow";
 import { buildFlowRow } from "./flowRowData";
 import { cumulativeFlowSummary } from "./flowFormat";
 import type { AnalyticsData, ViewMode } from "./heatmap";
+import { parentNotAppliedNote } from "./heatmap";
 import { colorOfGroup, groupName } from "./breakdown";
 import TimeBar from "./TimeBar";
 import type { TimeBarGroup } from "./TimeBar";
@@ -26,6 +28,8 @@ interface Props {
   onViewChange: (view: ChartPanelView) => void;
   /** The period the numbers on screen were fetched for. */
   filters: FlowFilters;
+  /** The period of the Table view's rows: they are fetched on their own (#2778) and stay on screen while a new period loads. */
+  analyticsDays?: number;
   /** A swimlane or label filter is on: the board-wide WIP limit no longer applies to the counts shown. */
   filtered?: boolean;
   /** Every request has answered once: a missing response is then a failure, not a load. */
@@ -35,6 +39,14 @@ interface Props {
   isolated?: number | null;
   /** What the breakdown colors by, for the section's sentence. */
   breakdownNoun?: string;
+  /** The viewer can export the heatmap, so its cap note may point at Export CSV (#2548). */
+  canExport?: boolean;
+  /**
+   * The parent term ("Initiative") while a Parent filter is set (#2754). The
+   * Table view reads the older ``analytics/`` endpoint, which takes no
+   * ``parent_id``, so it says on the page that it is not narrowed.
+   */
+  parentFilterTerm?: string;
 }
 
 /** Names only the shapes on screen: hollow squares when a column is over its limit, the warning connectors when a bottleneck is drawn. */
@@ -54,20 +66,24 @@ function Loading({ failed }: { failed: boolean }) {
     : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
 }
 
-function TableBody({ analytics, mode, onModeChange, days }: Pick<Props, "analytics" | "mode" | "onModeChange"> & { days: number }) {
+function TableBody({ analytics, mode, onModeChange, days, canExport, parentFilterTerm }: Pick<Props, "analytics" | "mode" | "onModeChange" | "parentFilterTerm"> & { days: number; canExport: boolean }) {
   const data = analytics?.data?.swimlanes ? analytics.data : null;
   if (data) {
     return (
       <div className="flex flex-col gap-3 min-w-0">
         <ViewModeToggle mode={mode} onChange={onModeChange} />
-        <DwellTable data={data} mode={mode} days={days} />
+        {parentFilterTerm && (
+          <p className="text-sm text-fg-tertiary" data-testid="table-parent-note">{parentNotAppliedNote("This table", parentFilterTerm)}</p>
+        )}
+        <DwellTable data={data} mode={mode} days={days} canExport={canExport} />
       </div>
     );
   }
   if (analytics === undefined) {
     return (
-      <div className="flex items-center justify-center py-12 gap-2">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      // Hidden from screen readers: the Overview's always-mounted status region announces this load (#2778).
+      <div aria-hidden="true" className="flex items-center justify-center py-12 gap-2">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin motion-reduce:animate-none" />
         <span className="text-sm text-fg-tertiary">Loading analytics…</span>
       </div>
     );
@@ -86,8 +102,8 @@ function TableBody({ analytics, mode, onModeChange, days }: Pick<Props, "analyti
  * Table view is today's dwell heatmap, its modes renamed Current and In
  * period; its period, swimlane and label come from the page's filter bar.
  */
-export default function FlowSection({
-  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun,
+function FlowSection({
+  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays, parentFilterTerm,
 }: Props) {
   const grouping = dwell?.grouping;
   const groups: TimeBarGroup[] | undefined = grouping && grouping.groups.length > 0
@@ -101,12 +117,13 @@ export default function FlowSection({
   return (
     <ChartPanel
       title="How work flows"
-      summary={cumulative ? cumulativeFlowSummary(cumulative) : "Where cards queue and how long they wait."}
+      summary={cumulative ? cumulativeFlowSummary(cumulative) : "Where cards queue and how long they stay."}
       notes={view === "chart" && cumulative ? [flowNote(row)] : []}
       testId="analytics-flow"
+      help="analytics.how-work-flows"
       view={view}
       onViewChange={onViewChange}
-      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={filters.days} />}
+      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} parentFilterTerm={parentFilterTerm} />}
     >
       {() => cumulative ? (
         <div className="flex flex-col gap-5 min-w-0">
@@ -125,3 +142,6 @@ export default function FlowSection({
     </ChartPanel>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(FlowSection);

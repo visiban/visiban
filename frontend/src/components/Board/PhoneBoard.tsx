@@ -1,5 +1,6 @@
-import LaneFieldGrid, { LaneTierDetails } from "./LaneFieldGrid";
-import { useState, useId, useRef, useEffect, useCallback } from "react";
+import { LaneTierDetails } from "./LaneFieldGrid";
+import { inProgressChip } from "../../utils/childrenMode";
+import { useState, useId, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { cardSubColumnIndex, getTrackStates, stageSubColumns } from "../../utils/stages";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { Card, CardDensity, Column, CustomFieldDefinition, EffectiveBoardMember, Swimlane, SwimlaneCustomFieldDefinition } from "../../types";
@@ -12,7 +13,7 @@ import EditColumnModal from "./EditColumnModal";
 import ActiveMark from "../Common/ActiveMark";
 import type { BoardColor } from "../../utils/boardColors";
 import type { LimitFlags } from "../../utils/placementLimits";
-import { DEFAULT_LANE_DETAILS_CAP, INLINE_FIELD_COUNT, laneBandFields, laneBandLimit, laneGridFields, laneTierFields, type LaneBandField } from "../../utils/laneBand";
+import { BAND_DEFAULT_COUNT, DEFAULT_LANE_DETAILS_CAP, laneBandLimit, laneTierFields, type LaneBandField } from "../../utils/laneBand";
 import { laneRollup } from "../../utils/laneRollup";
 import SwimlaneLimitStat from "./SwimlaneLimitStat";
 import CustomFieldValueDisplay from "../Card/CustomFieldValueDisplay";
@@ -53,9 +54,11 @@ interface Props {
   staleness_threshold_days?: number;
   stale_warning_pct?: number;
   customFieldDefinitions?: CustomFieldDefinition[];
+  /** #2656: unmet entry-requirement count per card id, for its own column and lane. */
+  entryUnmetByCard?: ReadonlyMap<number, number>;
   /** Editing surfaces (#2277): the same gates and modals as the grid, so phones lose no controls. */
   isAdmin?: boolean;
-  /** #2439 — `Board.lane_details_cap`; only a board with a null tier row on a tiered board reads it. */
+  /** #2439 — `Board.lane_details_cap`, for `resolveLaneTiers` (a board with no tiers set grows it to fit, #2658). */
   laneDetailsCap?: number;
   allColumns?: Column[];
   /** Admin shortcut from the open field grid to Board settings -> Swimlane fields, as on the grid band. */
@@ -78,6 +81,11 @@ interface Props {
   focusedSwimlaneId?: number | null;
   onFocusLane?: (swimlaneId: number) => void;
   onExitFocus?: () => void;
+  /**
+   * The Children lane action (#2370 way in 1, item 12), on a board where cards can have children: always shown on
+   * touch, for everyone; opens Children mode at the lane. `counts` holds the server's in-progress counts, absent until they land.
+   */
+  childrenAction?: { counts: Map<number, number>; onOpen: (swimlaneId: number) => void };
   /** Asks the board to open the add-card input for a cell (header "+", empty-board button). */
   addRequest?: { columnId: number; swimlaneId: number; nonce: number } | null;
   /** Called once `addRequest` is acted on, so the board can clear it and a remount does not replay it. */
@@ -176,10 +184,10 @@ export default function PhoneBoard({
   columns, swimlanes, cards, boardId, canEdit, filteredCardIds, collapsedSwimlaneIds, onToggleSwimlane,
   selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onCardClick, onOpenCardMenu,
   contextTargetCardId, onCardUpdated, density, userTimezone, currentUserId, userDateFormat,
-  staleness_threshold_days, stale_warning_pct, customFieldDefinitions,
+  staleness_threshold_days, stale_warning_pct, customFieldDefinitions, entryUnmetByCard,
   isAdmin = false, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, allColumns, onEditFieldOrder, onManageSwimlaneFields, boardColors, limitFlags, members, swimlaneFieldDefinitions, intakeColumnId = null,
   onCardAdded, onColumnUpdated, onRequestDeleteColumn, onSwimlaneUpdated, onSwimlaneDeleted,
-  onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, addRequest = null,
+  onAddColumn, onAddSwimlane, focusedSwimlaneId = null, onFocusLane, onExitFocus, childrenAction, addRequest = null,
   onAddRequestHandled, allSwimlanes, onColumnsReordered, onSwimlanesReordered, hardWipEnforced = false,
   healthAutoEnabled = false, showWipAtLimit = false, rollupField = null, hideRowChipFieldNames = false,
   showSubColumns = true,
@@ -187,6 +195,11 @@ export default function PhoneBoard({
   const ordered = [...columns].sort((a, b) => a.position - b.position);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const uid = useId();
+  // Arrow/Home/End on a column tab focus the newly selected tab in a layout effect (focus rule 3, #2608, #2632).
+  const [focusTabId, setFocusTabId] = useState<{ id: number } | null>(null);
+  useLayoutEffect(() => {
+    if (focusTabId) document.getElementById(`${uid}-tab-${focusTabId.id}`)?.focus();
+  }, [focusTabId, uid]);
   const [addingLane, setAddingLane] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
@@ -280,7 +293,7 @@ export default function PhoneBoard({
     // An open input (and its error) belongs to the column it was opened in.
     if (id !== column.id) { setAddingLane(null); setDraft(""); setAddError(null); setPolicyRect(null); }
     setSelectedId(id);
-    if (focus) requestAnimationFrame(() => document.getElementById(`${uid}-tab-${id}`)?.focus());
+    if (focus) setFocusTabId({ id });
   };
   // Roving tabindex: arrows, Home and End move between tabs, so one Tab stop covers the row.
   const onTabKey = (e: React.KeyboardEvent, idx: number) => {
@@ -313,7 +326,7 @@ export default function PhoneBoard({
       setAddingLane(null);
     } catch (err) {
       // Same wording as the grid cell: a WIP or weight 409 names the column and the numbers.
-      setAddError(limitBlockedMessage(err) ?? "Failed to add card.");
+      setAddError(limitBlockedMessage(err, customFieldDefinitions) ?? "Failed to add card.");
     }
   };
   const editLane = swimlanes.find((l) => l.id === editingLane) ?? null;
@@ -496,15 +509,13 @@ export default function PhoneBoard({
           const stale = allLane.filter((c) => statusOf(c) === "stale").length;
           // Second line (#2329): the grid band's fields, limit line and rollup, from the
           // same helpers, so a lane reads the same at every width.
-          const fields = laneBandFields(lane, swimlaneFieldDefinitions);
-          const gridFields = laneGridFields(lane, swimlaneFieldDefinitions, !!isAdmin);
-          // #2439: a board with tiers shows its Band fields, and "Show N more" opens Details plus
-          // Hidden on band. Null (a legacy board) keeps the pre-#2439 band exactly. A missing
-          // role is a non-admin (`!!isAdmin`), so admin-only fields stay out of every count.
-          const tiers = laneTierFields(lane, swimlaneFieldDefinitions, !!isAdmin, laneDetailsCap);
-          const moreCount = tiers ? tiers.details.length + tiers.hidden.length : gridFields.length;
-          const showFieldToggle = tiers ? moreCount > 0 : gridFields.length > INLINE_FIELD_COUNT; // per board, so every lane shows the toggle or none does
-          const bandFields = tiers ? tiers.band : fields.inline;
+          // #2439 / #2658: every board shows its Band fields, and "Show N more" opens Details plus
+          // Hidden on band; a board with no tiers set resolves them by position. A missing role is
+          // a non-admin (`!!isAdmin`), so admin-only fields stay out of every count.
+          const tiers = laneTierFields(lane, swimlaneFieldDefinitions, !!isAdmin, laneDetailsCap, BAND_DEFAULT_COUNT); // a phone always shows two (#2663)
+          const moreCount = tiers.details.length + tiers.hidden.length;
+          const showFieldToggle = moreCount > 0; // per board, so every lane shows the toggle or none does
+          const bandFields = tiers.band;
           const fieldsOpen = showFieldToggle && openFieldLanes.has(lane.id);
           const laneLimit = laneBandLimit(lane, allColumns ?? columns, allLane, limitFlags ?? NO_FLAGS, collapsed);
           const rollup = laneRollup(lane.id, rollupField, allColumns ?? columns, allLane);
@@ -517,15 +528,15 @@ export default function PhoneBoard({
           const showFocus = !!onFocusLane && swimlanes.length > 1;
           const hasLaneMenu = isAdmin || showFocus;
           const laneActionsOpen = openLaneActions.has(lane.id);
-          const hasActions = canAdd || hasLaneMenu || lanePillVisible(lane, healthAutoEnabled);
+          const hasActions = canAdd || hasLaneMenu || !!childrenAction || lanePillVisible(lane, healthAutoEnabled);
           const renderField = ({ def, value }: LaneBandField) => (
-            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} />
+            <CustomFieldValueDisplay key={def.id} definition={def} value={value} variant="band" adminOnly={def.is_admin_only} hideName={hideRowChipFieldNames} userDateFormat={userDateFormat} full />
           );
           return (
             <section key={lane.id} aria-label={lane.name} data-testid="phone-lane" className="flex flex-col gap-2">
               {/* The band: tinted, one collapse target (the first line, 44px), then a second
                   line of fields and stats. The second line sits outside the button because a
-                  URL field is a link and the "N fields" toggle is a button, and neither may nest in a button. */}
+                  URL field is a link and the "Show N more" toggle is a button, and neither may nest in a button. */}
               <div
                 data-testid="phone-lane-band"
                 style={columnTintStyle(lane.color)}
@@ -546,25 +557,25 @@ export default function PhoneBoard({
                 </button>
                 {hasSecondLine && (
                   // Order and tiers as the grid band (frontend/CLAUDE.md § Swimlane bands): the
-                  // "N fields", the first two fields, then overdue, stale, the limit line and the rollup.
+                  // Band fields, "Show N more", then overdue, stale, the limit line and the rollup.
                   // A link in a URL field is lifted to 44px, as every phone target is.
                   <div data-testid="phone-lane-band-details" className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-9 pr-3 pb-2.5 text-sm [&_a]:inline-flex [&_a]:items-center [&_a]:min-h-11">
+                    {/* Band fields stay while the details are open. */}
+                    {bandFields.map((bandField) => renderField(bandField))}
                     {showFieldToggle && (
                       <button
                         type="button"
                         onClick={() => toggleLaneFields(lane.id)}
                         aria-expanded={fieldsOpen}
                         aria-controls={fieldsOpen ? extraId : undefined}
-                        aria-label={tiers ? (fieldsOpen ? `Hide details for ${lane.name}` : `Show ${moreCount} more fields for ${lane.name}`) : `${gridFields.length} fields: show all field values for ${lane.name}`}
+                        aria-label={fieldsOpen ? `Hide details for ${lane.name}` : `Show ${moreCount} more fields for ${lane.name}`}
                         data-testid="phone-lane-fields-toggle"
-                        className={`inline-flex items-center gap-1 min-h-11 text-xs px-2 py-0.5 rounded-full border shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "bg-info/10 text-info-on-tint border-info/40" : "border-line-strong text-fg-secondary hover:text-fg"}`}
+                        className="inline-flex items-center gap-1 min-h-11 text-xs font-semibold text-info-on-tint hover:underline shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                       >
-                        {tiers ? (fieldsOpen ? "Hide details" : `Show ${moreCount} more`) : `${gridFields.length} fields`}
-                        <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${tiers ? (fieldsOpen ? "rotate-180" : "") : fieldsOpen ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
+                        {fieldsOpen ? "Hide details" : `Show ${moreCount} more`}
+                        <svg aria-hidden="true" className={`w-3 h-3 transition-transform motion-reduce:transition-none ${fieldsOpen ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
                       </button>
                     )}
-                    {/* Legacy: open hides the inline pair (the grid repeats it). Tiered: Band fields stay. */}
-                    {(tiers || !fieldsOpen) && bandFields.map((bandField) => renderField(bandField))}
                     {overdue > 0 && <span className="font-semibold text-danger-on-tint whitespace-nowrap">{overdue} {STATUS_LABEL.overdue}</span>}
                     {stale > 0 && <span className="font-semibold text-warning-on-tint whitespace-nowrap">{stale} {STATUS_LABEL.stale}</span>}
                     {laneLimit !== null && (
@@ -577,22 +588,8 @@ export default function PhoneBoard({
                         <span className="sr-only">{rollup.fieldName}: </span>{rollup.text} open
                       </span>
                     )}
-                    {fieldsOpen && tiers && (
+                    {fieldsOpen && (
                       <LaneTierDetails id={extraId} laneColor={lane.color} tiers={tiers} userDateFormat={userDateFormat} onManage={isAdmin ? onManageSwimlaneFields : undefined} touch />
-                    )}
-                    {fieldsOpen && !tiers && (
-                      <>
-                        <LaneFieldGrid id={extraId} laneName={lane.name} laneColor={lane.color} fields={gridFields} userDateFormat={userDateFormat} />
-                        {isAdmin && onEditFieldOrder && (
-                          <button
-                            type="button"
-                            onClick={onEditFieldOrder}
-                            className="inline-flex items-center min-h-11 text-xs text-info-on-tint underline rounded shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                          >
-                            Change field order
-                          </button>
-                        )}
-                      </>
                     )}
                   </div>
                 )}
@@ -607,6 +604,16 @@ export default function PhoneBoard({
                         <span aria-hidden="true" className="mr-1">+</span>Add card<span className="sr-only"> to {column.name} in {lane.name}</span>
                       </button>
                     )}
+                    {childrenAction && (() => {
+                      const n = childrenAction.counts.get(lane.id);
+                      return (
+                        <button type="button" className={ACTION_BTN} data-testid="phone-lane-children-action" onClick={() => childrenAction.onOpen(lane.id)}
+                          aria-label={`Children${n != null ? ` ${inProgressChip(n)}` : ""}, ${lane.name}`}>
+                          Children
+                          {n != null && <span className="ml-1.5 rounded-full bg-surface-active px-1.5 text-xs text-fg">{inProgressChip(n)}</span>}
+                        </button>
+                      );
+                    })()}
                     {hasLaneMenu && (
                       <button
                         type="button"
@@ -719,6 +726,7 @@ export default function PhoneBoard({
                         trackStates={getTrackStates(card, column, lane, customFieldDefinitions)}
                         trackStatesSpelledOut
                         gateProgress={gateNames && gateNames.length >= 2 ? { index: cardSubColumnIndex(card, column), names: gateNames } : null}
+                        entryUnmet={entryUnmetByCard?.get(card.id) ?? 0}
                       />
                     ))}
                   </div>

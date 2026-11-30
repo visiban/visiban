@@ -1,13 +1,16 @@
 {
-  "_comment": "Top-level keys of the frontend FilterState (frontend/src/components/Board/FilterBar.tsx; EMPTY_FILTER plus the optional laneFilter, #2205). Shared by backend test_saved_filters.py (pinned against SavedFilterSerializer._STATE_V1_KEYS) and frontend src/test/savedFilterKeysParity.test.ts so a key added on one side fails CI until the other follows (#2213). laneFilterLimits (#2205) pins the lane-filter bounds on both sides; laneBuiltinFields (#2336) pins the built-in lane rule fields. healthStatusValues (#2247) pins the health status enum against HealthStatus.values, and laneFilterOps (#2247) the lane rule op list against SavedFilterSerializer._LANE_OPS. laneFilterKeys (#2214) pins the keys of the laneFilter object itself. parentFilterMaxId (#2209) pins the Parent filter id bound. plannedFilterValues (#2550) pins the Planned filter enum. numberFilterOps / numberFilterValidEntries (#2357) pin the number custom-field operator enum and entries both sides must accept.",
+  "_comment": "Top-level keys of the frontend FilterState (frontend/src/components/Board/FilterBar.tsx; EMPTY_FILTER plus the optional laneFilter, #2205). Shared by backend test_saved_filters.py (pinned against SavedFilterSerializer._STATE_V1_KEYS) and frontend src/test/savedFilterKeysParity.test.ts so a key added on one side fails CI until the other follows (#2213). laneFilterLimits (#2205) pins the lane-filter bounds on both sides (maxValues, #2659, the most values one multi-select rule holds); laneBuiltinFields (#2336) pins the built-in lane rule fields. healthStatusValues (#2247) pins the health status enum against HealthStatus.values, and laneFilterOps (#2247) the lane rule op list against SavedFilterSerializer._LANE_OPS. laneFilterKeys (#2214) pins the keys of the laneFilter object itself. parentFilterMaxId (#2209) pins the Parent filter id bound. plannedFilterValues (#2550) pins the Planned filter enum. numberFilterOps / numberFilterValidEntries (#2357) pin the number custom-field operator enum and entries both sides must accept. dimensionFilterResolutions / dimensionFilterValidEntries (#2653) pin the dimension Resolution enum and the choice entries (resolutions, unassigned, stale) both sides must accept. dueRangeKeys / dueRangeValidEntries (#2742) pin the Due date Custom range object both sides must accept.",
   "keys": [
     "assigneeIds",
     "blockedOnly",
     "customFields",
     "dueDate",
+    "dueRange",
+    "entryFilter",
     "labelIds",
     "laneFilter",
     "parentFilter",
+    "parentLaneFilter",
     "plannedFilter",
     "priorities",
     "search",
@@ -19,6 +22,14 @@
   "stageFilterMaxIds": 50,
   "parentFilterMaxId": 2147483647,
   "plannedFilterValues": ["hide", "only"],
+  "entryFilterValues": ["overridden", "unmet"],
+  "dueRangeKeys": ["from", "to"],
+  "dueRangeValidEntries": [
+    {"from": "2026-03-01", "to": "2026-03-31"},
+    {"from": "2026-03-01"},
+    {"to": "2026-03-31"},
+    {"from": "2026-03-31", "to": "2026-03-01"}
+  ],
   "laneFilterKeys": ["hideUnmatched", "items"],
   "laneBuiltinFields": ["contact_email", "health_status", "name"],
   "laneFilterOps": ["between", "contains", "is", "is_empty", "is_not", "is_set", "not_contains", "wildcard"],
@@ -34,10 +45,21 @@
     {"kind": "number", "equals": "", "op": "empty"},
     {"kind": "number", "equals": "", "op": "not_empty"}
   ],
+  "dimensionFilterResolutions": ["done", "not_applicable", "not_set", "open"],
+  "dimensionFilterValidEntries": [
+    {"kind": "choice", "values": ["Approved"]},
+    {"kind": "choice", "values": [], "resolutions": ["open", "not_set"]},
+    {"kind": "choice", "values": ["Approved"], "resolutions": ["done", "not_applicable"]},
+    {"kind": "choice", "values": [], "unassigned": true},
+    {"kind": "choice", "values": [], "stale": true},
+    {"kind": "choice", "values": [], "resolutions": [], "unassigned": false, "stale": false},
+    {"kind": "choice", "values": [], "resolutions": ["open"], "unassigned": true, "stale": true}
+  ],
   "laneFilterLimits": {
     "maxItems": 20,
     "maxRules": 50,
     "maxString": 500,
-    "maxId": 2147483647
+    "maxId": 2147483647,
+    "maxValues": 100
   }
 }

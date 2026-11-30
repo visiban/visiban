@@ -27,8 +27,8 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.models import (
-    Board, CardActivity, CardBlock, CardComment, CardExternalRef, CardMovement, CardRelation,
-    CustomFieldDefinition, CustomFieldValue, SwimlaneCustomFieldDefinition,
+    Board, CardActivity, CardBlock, CardComment, CardDimensionPlan, CardExternalRef, CardMovement,
+    CardRelation, CustomFieldDefinition, CustomFieldValue, SwimlaneCustomFieldDefinition,
     SwimlaneCustomFieldValue,
 )
 from boards.views.import_export import BoardImportThrottle
@@ -416,6 +416,10 @@ class SampleBoardImportTests(TestCase):
                     sum(len(s["custom_field_values"]) for s in data["swimlanes"]),
                 )
                 self.assertEqual(
+                    CardDimensionPlan.objects.filter(card__board=board).count(),
+                    sum(len(c.get("dimension_plans", {})) for c in cards),
+                )
+                self.assertEqual(
                     CardExternalRef.objects.filter(card__board=board).count(),
                     sum(1 for c in cards if c.get("external_ref")),
                 )
@@ -459,10 +463,15 @@ class SampleBoardImportTests(TestCase):
     def test_imported_blocks_keep_the_sample_name_beside_the_importer(self):
         path = SAMPLE_DIR / "simple_kanban.json"
         board = self._import(path)
-        names = sorted(b["blocked_by"] for c in _load(path)["cards"] for b in c.get("blocks", []))
+        # The three hand-placed blocks (#2061); the #2759 history cards carry more.
+        names = sorted(
+            b["blocked_by"] for c in _load(path)["cards"] for b in c.get("blocks", [])
+            if " -- finished item " not in c["title"]
+        )
         self.assertEqual(len(names), 3)
         self.assertEqual(
-            sorted(CardBlock.objects.filter(board=board).values_list("imported_from_username", flat=True)),
+            sorted(CardBlock.objects.filter(board=board).exclude(card_title__contains=" -- finished item ")
+                   .values_list("imported_from_username", flat=True)),
             names,
         )
 

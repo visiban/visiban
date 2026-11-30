@@ -1,18 +1,21 @@
+import { clearBoardSeed, peekBoardSeed } from "./boardSeed";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { pruneSetFields, pruneSetLane } from "../utils/fieldSets";
 import { useParams } from "react-router-dom";
 import { getBoardFull, patchBoard as apiPatchBoard, reorderColumns as apiReorderColumns, reorderSwimlanes as apiReorderSwimlanes, deleteSwimlane as apiDeleteSwimlane, deleteColumn as apiDeleteColumn } from "../api/boards";
 import { moveCard as apiMoveCard, getArchivedCards } from "../api/cards";
 import { failureReason } from "../utils/moveFailure";
+import { alsoSentences } from "../components/Board/moveBlockedMessages";
 import { placementVerdict, pruneLaneLimitColumn, trippedLimitSentence } from "../utils/placementLimits";
 import { dropUnknownLabels } from "../utils/cardLabels";
 import { isStaleCard } from "../utils/cardVersion";
 import { swimlaneForRole } from "../utils/swimlaneMerge";
-import type { CardChildrenRollup, BoardFull, BoardMembership, Card, CardParent, CardSiblingPosition, EffectiveBoardMember, Column, Swimlane, Label, CustomFieldDefinition, CustomFieldSet, SwimlaneCustomFieldDefinition } from "../types";
+import type { EntryUnmetItem, CardChildrenRollup, BoardFull, BoardMembership, Card, CardParent, CardSiblingPosition, EffectiveBoardMember, Column, Swimlane, Label, CustomFieldDefinition, CustomFieldSet, SwimlaneCustomFieldDefinition } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 
-/** Result of useBoard.moveCard: it never rejects, so callers must check `ok`. */
-export type MoveOutcome = { ok: true } | { ok: false; error: unknown };
+/** Result of useBoard.moveCard: it never rejects, so callers must check `ok`.
+ * `surfaced` (#2571): the failure already raised its own refusal toast. */
+export type MoveOutcome = { ok: true } | { ok: false; error: unknown; surfaced?: boolean };
 
 /**
  * `also` (#1150) is client-side: sentences naming the other limits the move
@@ -28,6 +31,10 @@ export type MoveBlockedError =
   | { code: "swimlane_wip_limit_exceeded"; column_name: string; swimlane_name: string; current_count: number; wip_limit: number; also?: string[] }
   | { code: "swimlane_wip_hard_blocked"; column_name: string; swimlane_name: string; current_count: number; wip_limit: number; also?: string[] }
   | { code: "swimlane_weight_limit_exceeded"; column_name: string; swimlane_name: string; current_weight: number; weight_limit: number; card_weight: number; also?: string[] }
+  // Entry requirements (#1923): `mode` says whether "Move anyway" exists
+  // (`block`) or not (`hard`). The server's `also` holds the other limits'
+  // bodies; the client turns them into sentences before storing the error.
+  | { code: "entry_requirements_unmet"; detail: string; column_name: string; mode: "block" | "hard"; unmet: EntryUnmetItem[]; also?: string[] }
   | { code: "version_conflict"; detail: string; current_version: number }
   | { code: "permission_denied"; detail: string }
   | { code: "maintenance_mode"; detail: string }
@@ -41,7 +48,17 @@ const KNOWN_MOVE_ERROR_CODES = new Set<string>([
   "wip_limit_exceeded", "wip_hard_blocked", "weight_limit_exceeded",
   "swimlane_wip_limit_exceeded", "swimlane_wip_hard_blocked", "swimlane_weight_limit_exceeded",
   "version_conflict", "permission_denied", "maintenance_mode", "move_failed",
+  "entry_requirements_unmet",
 ]);
+
+/** A Warn-mode move that went through with requirements unmet (#1923): the
+ * Warn toast reads it. `seq` makes a repeat into the same column re-raise. */
+export interface EntryWarning {
+  cardId: number;
+  columnName: string;
+  unmet: EntryUnmetItem[];
+  seq: number;
+}
 
 // Limit refusals a board admin can override with force (#1150 adds the
 // swimlane pair); the hard codes have no retry path.
@@ -73,6 +90,8 @@ function otherTrippedLimits(
   if (!before || !column || !lane) return [];
   const reported = reportedLimit(code);
   return placementVerdict({ flags: board, columns: board.columns, cards: board.cards, card: before, column, lane })
+    // No entry-requirements verdict here: no `entry` context is passed, so
+    // placementVerdict never predicts one; the 409's own `also` names it (#2656).
     .filter((t) => !(t.scope === reported.scope && t.kind === reported.kind))
     .map((element) => trippedLimitSentence(element, board.allow_assignee_override));
 }
@@ -681,6 +700,18 @@ export function useBoard() {
   // page swaps in an "isn't available" state; the hook never redirects.
   const [unavailable, setUnavailable] = useState(false);
   const [moveError, setMoveError] = useState<MoveBlockedError | null>(null);
+  const [entryWarning, setEntryWarning] = useState<EntryWarning | null>(null);
+  const entryWarningSeqRef = useRef(0);
+  const clearEntryWarning = useCallback(() => setEntryWarning(null), []);
+  // Warn mode (#1923): a move that went through lists what is unmet. Shared by
+  // the plain and the forced move: a forced WIP move into a Warn column is
+  // still a move into it, so its notice must not be lost.
+  const announceEntryWarning = useCallback((cardId: number, columnId: number, unmet?: EntryWarning["unmet"]) => {
+    if (!unmet || unmet.length === 0) return;
+    const columnName = boardRef.current?.columns.find((c) => c.id === columnId)?.name ?? "";
+    entryWarningSeqRef.current += 1;
+    setEntryWarning({ cardId, columnName, unmet, seq: entryWarningSeqRef.current });
+  }, []);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
 
   // Ref mirrors the latest board state so callbacks can read it without
@@ -857,7 +888,11 @@ export function useBoard() {
   }, [boardId]);
 
   const load = useCallback(() => {
-    setLoading(true);
+    // #2749: arriving from a child board preview, paint its already-fetched read at once; the real read below
+    // still runs (no skeleton) and replaces it, so stale preview columns never persist.
+    const seeded = peekBoardSeed(boardId);
+    if (seeded) setBoard(seeded);
+    setLoading(!seeded);
     // A retry from the load-error state must clear it, or the error and the skeleton show together.
     setError(null);
     const seq = ++fetchSeqRef.current;
@@ -870,6 +905,7 @@ export function useBoard() {
         loadPendingRef.current = false;
         archivedCountGen.current += 1;
         lastFullAtRef.current = Date.now();
+        clearBoardSeed();
         setUnavailable(false);
         applyFullSnapshot(b, touches);
         if (touches.recountArchived) refreshArchivedCount(b.archived_card_count);
@@ -877,6 +913,7 @@ export function useBoard() {
       .catch((err) => {
         // A superseded failure must not surface: the newer request owns state.
         if (seq !== fetchSeqRef.current) return;
+        clearBoardSeed();
         if (fetchTouchesRef.current === touches) fetchTouchesRef.current = null;
         loadPendingRef.current = false;
         if (err?.response?.status === 404 || err?.response?.status === 403) {
@@ -985,7 +1022,7 @@ export function useBoard() {
     try {
       // `gates_passed` only when the caller chose a sub-column (#1102): omitted
       // keeps it within a column and starts the card at 0 in a new one.
-      const { card } = await apiMoveCard(boardId, cardId, {
+      const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position, version: cardVersion,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
       });
@@ -1003,6 +1040,8 @@ export function useBoard() {
       });
       // A stale "Move failed" / limit toast must not outlive a later success (#1761).
       clearMoveError();
+      // Warn mode (#1923): the move went through; the server lists what is unmet.
+      announceEntryWarning(cardId, columnId, entryUnmet);
       return { ok: true };
     } catch (err: unknown) {
       // Roll back the optimistic update, leaving frames that landed meanwhile.
@@ -1053,9 +1092,23 @@ export function useBoard() {
           // Another user modified this card — reload the board to get fresh state.
           surfaced = true; setMoveError(data);
           load();
+        } else if (data?.code === "entry_requirements_unmet") {
+          // #1923: the server names every other limit this move trips in `also`
+          // (as bodies), and one force plus a reason covers them all.
+          surfaced = true;
+          setMoveError({ ...data, also: alsoSentences(data.also) });
+          // Hard too (#2571): "Fill in and move" replays it without force; no
+          // surface offers force on a Hard refusal, and the server refuses it.
+          setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed });
         } else if (data?.code && (SOFT_LIMIT_CODES.has(data.code) || HARD_LIMIT_CODES.has(data.code))) {
           const board = boardRef.current;
-          const also = board ? otherTrippedLimits(board, before, columnId, swimlaneId, data.code) : [];
+          const predicted = board ? otherTrippedLimits(board, before, columnId, swimlaneId, data.code) : [];
+          // A hard WIP refusal that also tripped an entry requirement carries it
+          // in the server's `also` (#1923); merge it after the predicted limits.
+          const fromServer = alsoSentences("also" in data ? data.also : undefined)
+            .filter((line) => !predicted.includes(line));
+          const also = [...predicted, ...fromServer];
+          // Server `also` is absent here unless an entry requirement tripped, so `fromServer` is then non-empty.
           surfaced = true; setMoveError(also.length > 0 ? { ...data, also } as MoveBlockedError : data);
           // Hard-blocked moves have no retry path — never set pendingMove.
           if (SOFT_LIMIT_CODES.has(data.code)) setPendingMove({ cardId, columnId, swimlaneId, position, gatesPassed });
@@ -1070,7 +1123,7 @@ export function useBoard() {
       // CardDetail uses it to roll back its local copy and name the cause.
       return { ok: false, error: err };
     }
-  }, [boardId, load, clearMoveError]);
+  }, [boardId, load, clearMoveError, announceEntryWarning]);
 
   // Admin-only: move a card with force=true, bypassing a soft WIP/weight limit.
   // Shared by the toast's override (forceMoveCard, which replays pendingMove)
@@ -1081,7 +1134,10 @@ export function useBoard() {
   // `keepRefusal` (#1923): the toast's reason dialog lives on the current
   // refusal, so it stays until the move succeeds; a failure is the dialog's to
   // report, and the typed reason survives it.
-  const runForcedMove = useCallback(async (move: PendingMove, reason?: string, keepRefusal = false): Promise<MoveOutcome> => {
+  // `force = false` (#2571) replays the refused move as a plain move, after
+  // "Fill in and move" saved the values: a refusal that is no longer an entry
+  // refusal (only a WIP limit still trips) replaces the toast with its own.
+  const runForcedMove = useCallback(async (move: PendingMove, reason?: string, keepRefusal = false, force = true): Promise<MoveOutcome> => {
     if (!boardRef.current) return { ok: false, error: new Error("board not loaded") };
     const { cardId, columnId, swimlaneId, position, gatesPassed } = move;
     if (!keepRefusal) clearMoveError();
@@ -1101,11 +1157,11 @@ export function useBoard() {
     });
 
     try {
-      const { card } = await apiMoveCard(boardId, cardId, {
+      const { card, entry_unmet: entryUnmet } = await apiMoveCard(boardId, cardId, {
         column_id: columnId, swimlane_id: swimlaneId, position,
         ...(gatesPassed !== undefined ? { gates_passed: gatesPassed } : {}),
         ...(reason ? { override_reason: reason } : {}),
-      }, true);
+      }, force);
       // A socket frame for a later change (a remote edit, or another move) can
       // arrive before this response; keep that newer copy (#1969).
       const touches = fetchTouchesRef.current;
@@ -1120,6 +1176,7 @@ export function useBoard() {
       });
       // Only the refusal this move answered: a newer one stays.
       if (keepRefusal && pendingMoveRef.current === move) clearMoveError();
+      announceEntryWarning(cardId, columnId, entryUnmet);
       return { ok: true };
     } catch (err: unknown) {
       setBoard((b) => {
@@ -1127,6 +1184,14 @@ export function useBoard() {
         const cards = rollbackMovedCard(b.cards, before);
         return cards === b.cards ? b : { ...b, cards };
       });
+      if (keepRefusal && !force) {
+        const data = (err as { response?: { status?: number; data?: MoveBlockedError } })?.response?.data;
+        if (data?.code && data.code !== "entry_requirements_unmet" && KNOWN_MOVE_ERROR_CODES.has(data.code)) {
+          setMoveError("also" in data && data.also ? { ...data, also: alsoSentences(data.also) } as MoveBlockedError : data);
+          setPendingMove(SOFT_LIMIT_CODES.has(data.code) ? move : null);
+          return { ok: false, error: err, surfaced: true };
+        }
+      }
       if (keepRefusal) return { ok: false, error: err };
       // Surface any structured error so the user knows the override failed
       // (e.g. a server error or unexpected 409) rather than silently reverting.
@@ -1139,7 +1204,7 @@ export function useBoard() {
       if (axiosErr?.response?.data) {
         const data = axiosErr.response.data as MoveBlockedError;
         if (data?.code && KNOWN_MOVE_ERROR_CODES.has(data.code)) {
-          setMoveError(data);
+          setMoveError("also" in data && data.also ? { ...data, also: alsoSentences(data.also) } as MoveBlockedError : data);
           return { ok: false, error: err };
         }
       }
@@ -1147,12 +1212,20 @@ export function useBoard() {
       setMoveError(genericMoveFailure(err));
       return { ok: false, error: err };
     }
-  }, [boardId, clearMoveError]);
+  }, [boardId, clearMoveError, announceEntryWarning]);
 
   // Retry the last blocked move (the toast's "Move anyway"). Takes no
   // arguments: App passes it straight to the toast's onClick.
   const forceMoveCard = useCallback(async (reason?: string): Promise<MoveOutcome | void> => {
     if (pendingMoveRef.current) return runForcedMove(pendingMoveRef.current, reason, reason !== undefined);
+  }, [runForcedMove]);
+
+  // "Fill in and move" (#2571): send the refused move again, without force,
+  // once the values are saved. Keeps the refusal on a failure, for the dialog.
+  const retryMoveCard = useCallback(async (): Promise<MoveOutcome> => {
+    const move = pendingMoveRef.current;
+    if (!move) return { ok: false, error: new Error("no refused move to retry") };
+    return runForcedMove(move, undefined, true, false);
   }, [runForcedMove]);
 
   // Force a move to an explicit target, independent of pendingMove (#1772).
@@ -1727,5 +1800,5 @@ export function useBoard() {
     }
   }, [boardId, load, writeBoard]);
 
-  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, moveCard, forceMoveCard, forceMoveCardTo, moveError, ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
+  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: () => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
 }

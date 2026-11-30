@@ -19,7 +19,7 @@ Each term the app uses for organizing work has one plain definition here, with w
 | Belongs to | Terms |
 |---|---|
 | A card | [checklist item](#concept-checklist-item), [child card](#concept-child-card), [planned child](#concept-planned-child) |
-| A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [track](#concept-track), [entry criteria](#concept-entry-criteria), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
+| A column | [stage](#concept-stage), [stage settings](#concept-stage-settings), [sub-column](#concept-sub-column), [track](#concept-track), [entry criteria](#concept-entry-criteria), [entry requirements](#concept-entry-requirements), [column policy](#concept-column-policy), [WIP limit](#concept-wip-limit) |
 | A board | [custom field](#concept-custom-field), [field set](#concept-field-set), [Band, Details and Hidden](#concept-field-visibility) |
 | A board or group | [health status](#concept-health-status) |
 
@@ -75,8 +75,17 @@ A **track** is a check every card in a stage needs, which can be finished in any
 - **Where do I find it?** The **Policy** button in the column header. To write them, the column's **⋮** menu, then **Add policy…**, or **Board settings → Rules & limits → Column policies**.
 - **Full section:** [Column Policies](column-policies.md#column-policies).
 
-!!! note "Entry requirements"
-    Entry criteria are advisory text. A rule the server enforces on a move, such as a field that must be filled before a card enters a column, is a different thing, called an entry requirement. Entry requirements are not described here yet; they are tracked in #2602. Use WIP limits or [Field Enforcement](../architecture/field-enforcement.md) to see what the server enforces today.
+Entry criteria are advisory text. A rule the server enforces on a move, such as a field that must be filled before a card enters a column, is a different thing, called an [entry requirement](#concept-entry-requirements).
+
+### Entry requirements
+
+<a id="concept-entry-requirements"></a>
+
+**Entry requirements** are conditions on a card's fields that the server checks when a card moves into a column: an amount above a threshold, a field filled in, a dimension satisfied, or a whole field set complete. They are the enforceable form of entry criteria. Each column chooses a mode: **Warn** lets the move happen and says what was not met, **Block** refuses it unless an admin overrides with a reason, or the card's assignee when the board allows it, and **Hard** refuses it for every role. Entry criteria stay free text that a person reads; entry requirements are checked by the server whether or not anyone reads them.
+
+- **Belongs to:** the column.
+- **Where do I find it?** The column's **⋮** menu, then **Entry requirements…**, or **Board settings → Rules & limits → Entry requirements**. When a move is refused, the message says which requirements were not met, and **Fill in and move** lets you fix them in place.
+- **Full section:** [Entry requirements](entry-requirements.md#entry-requirements).
 
 ### Column policy
 
@@ -156,7 +165,7 @@ A **field set** is a named block that groups some of a board's card fields in th
 
 <a id="concept-field-visibility"></a>
 
-**Band**, **Details** and **Hidden** are the three places a swimlane field can show. **Band** is always visible on the lane band (2 fields). **Details** is behind the band's **Show N more** toggle. **Hidden** keeps the field off the band, though it can still be read, searched and filtered.
+**Band**, **Details** and **Hidden** are the three places a swimlane field can show. **Band** is on the lane band itself: you can mark up to 6 fields (2 by default), each screen shows as many as fit (2 on a phone), and the rest move behind **Show N more**. **Details** is behind the band's **Show N more** toggle. **Hidden** keeps the field off the band, though it can still be read, searched and filtered.
 
 - **Belongs to:** the swimlane field, set per board.
 - **Where do I find it?** **Board settings → Swimlane fields**, the **Show** control on each row.
@@ -190,6 +199,7 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Sub-column | `concepts.md#concept-sub-column` | `board.md#sub-columns-and-tracks` |
 | Track | `concepts.md#concept-track` | `board.md#sub-columns-and-tracks` |
 | Entry criteria | `concepts.md#concept-entry-criteria` | `column-policies.md#column-policies` |
+| Entry requirements | `concepts.md#concept-entry-requirements` | `entry-requirements.md#entry-requirements` |
 | Column policy | `concepts.md#concept-column-policy` | `column-policies.md#column-policies` |
 | WIP limit | `concepts.md#concept-wip-limit` | `board.md#wip-limit` |
 | Checklist item | `concepts.md#concept-checklist-item` | `board.md#checklist` |

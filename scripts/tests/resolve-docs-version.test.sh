@@ -2,7 +2,7 @@
 # scripts/tests/resolve-docs-version.test.sh
 #
 # Tests for scripts/resolve-docs-version.sh — the VERSION resolution +
-# normalization logic behind docs-deploy (#1270). Covers all three
+# normalization logic the docs build relies on (#1270). Covers all three
 # resolution sources (DOCS_VERSION, CI_COMMIT_TAG, .env.example fallback)
 # crossed with prefixed/unprefixed and release/pre-release inputs, plus the
 # "nothing to deploy" case.

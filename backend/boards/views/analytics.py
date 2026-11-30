@@ -134,14 +134,31 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     child=serializers.FloatField(allow_null=True),
                     help_text=(
                         "Gated stages only (#2360): the mean of the In period visits' time in the stage's "
-                        "last sub-column, which #1102 counts as wait time. The rest of "
-                        "throughput_avg_days_per_column is work time. A stage with no sub-columns is "
-                        "absent. Additive."
+                        "last sub-column, which #1102 counts as wait time. The mean is over visits with "
+                        "a gate record only (#2752), while throughput_avg_days_per_column counts every "
+                        "visit, so on a board with history from before the stage had sub-columns the "
+                        "two are not a subtraction pair. A stage with no sub-columns is absent. Additive."
                     ),
                 ),
                 "age_wait_avg_days_per_column": serializers.DictField(
                     child=serializers.FloatField(allow_null=True),
-                    help_text="The same wait-time mean for current dwell (Age mode). Additive (#2360).",
+                    help_text=(
+                        "The same wait-time mean for current dwell (Age mode), visits with a gate record "
+                        "only. Additive (#2360)."
+                    ),
+                ),
+                "throughput_work_avg_days_per_column": serializers.DictField(
+                    child=serializers.FloatField(allow_null=True),
+                    help_text=(
+                        "Gated stages only (#2750): the mean work time (every sub-column before the last) "
+                        "of the same In period visits as throughput_wait_avg_days_per_column, so the two "
+                        "add up to the mean of the visits with a gate record. A stage with no sub-columns "
+                        "is absent. Additive."
+                    ),
+                ),
+                "age_work_avg_days_per_column": serializers.DictField(
+                    child=serializers.FloatField(allow_null=True),
+                    help_text="The same work-time mean for current dwell (Age mode). Additive (#2750).",
                 ),
                 "deal_velocity_days": serializers.FloatField(allow_null=True),
                 "stalled_cards": inline_serializer(
@@ -163,7 +180,7 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     required=False,
                     help_text=(
                         "Only with `limit` (#2429): this swimlane's stalled cards before the cut. `limit` "
-                        "applies to the stalled cards of all swimlanes together and keeps the board's "
+                        "applies to the stalled cards of all swimlanes shown together and keeps the "
                         "longest-unmoved ones, each list in its usual order."
                     ),
                 ),
@@ -173,7 +190,19 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
         "staleness_threshold_days": serializers.IntegerField(),
         "stale_warning_pct": serializers.IntegerField(),
         "sampled": serializers.BooleanField(
-            required=False, help_text="Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut to it.",
+            required=False,
+            help_text=(
+                "Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut to it, "
+                "or `swimlanes` was (#2548)."
+            ),
+        ),
+        "swimlanes_total": serializers.IntegerField(
+            required=False,
+            help_text=(
+                "Only with `limit` (#2548): the swimlane rows before the cut. `limit` also caps "
+                "`swimlanes`, keeping the lanes with the most stalled cards, then the most `high` "
+                "and `warning` cells, then the most cells with data, in board order."
+            ),
         ),
         "blocked": inline_serializer(
             name="BoardAnalyticsBlocked",
@@ -213,6 +242,12 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                         "total_seconds": serializers.IntegerField(),
                     },
                 ),
+                "reason_count": serializers.IntegerField(
+                    help_text=(
+                        "Distinct reasons before `top_reasons` was cut to 10, as `metrics/blocked`'s "
+                        "`reason_count`. Additive (#2788)."
+                    ),
+                ),
             },
         ),
     },
@@ -243,13 +278,15 @@ _ANALYTICS_400 = OpenApiResponse(
 _ADMISSION_ERROR_SERIALIZER = inline_serializer(
     name="AnalyticsAdmissionError",
     fields={
-        "code": serializers.CharField(help_text="`analytics_busy` (503) or `analytics_too_large` (422)."),
+        "code": serializers.CharField(
+            help_text="`analytics_busy` (503), `analytics_timeout` (503) or `analytics_too_large` (422).",
+        ),
         "detail": serializers.CharField(),
     },
 )
 
 # Every action that replays board history is admitted through analytics_slot
-# (#2428); these are its two refusals. The bodies are constant.
+# (#2428); these are its refusals. The bodies are constant.
 _ADMISSION_RESPONSES = {
     422: OpenApiResponse(
         description=(
@@ -261,7 +298,8 @@ _ADMISSION_RESPONSES = {
     503: OpenApiResponse(
         description=(
             "No analytics slot came free in time (`ANALYTICS_MAX_CONCURRENT`; `code: analytics_busy`). "
-            "Retry after the `Retry-After` seconds."
+            "Retry after the `Retry-After` seconds. Or the request ran past the server's time limit "
+            "(`ANALYTICS_MAX_SECONDS`; `code: analytics_timeout`, no `Retry-After`): try a shorter range."
         ),
         response=_ADMISSION_ERROR_SERIALIZER,
     ),
@@ -317,20 +355,40 @@ def _invalid_query_param(detail):
     return Response({"detail": detail, "code": _INVALID_QUERY_PARAM}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def _local_day_start(day):
-    """Midnight starting ``day`` in the current time zone, as an aware datetime.
+def _local_day_start(day, zone):
+    """The UTC instant ``day`` opens at in ``zone``, the board's (#2788).
+
+    ``zone`` is ``_movement_day_zone(board)``: the board's ``time_zone``, so
+    History's ``moved_after``/``moved_before`` days are the same local days the
+    flow metrics bucket in, and a move the cumulative-flow drill lists on a day
+    is in History filtered to that day. Built from the local wall clock with
+    ``fold=0``, as ``flow_metrics._midnight`` builds a range's days, so a
+    daylight-saving day is 23 or 25 hours long.
 
     ``moved_at__date__gte/lte`` wraps the column in a time-zone cast that cannot
-    use an index on ``moved_at`` (#1961). A half-open range on the raw column
-    selects exactly the same rows, because ``__date`` also converts in the
-    current time zone. Returns None when the boundary is outside the
-    representable range (``date.max`` plus a day); the caller then omits that
-    bound, which matches every row anyway.
+    use an index on ``moved_at`` (#1961); a half-open range on the raw column
+    keeps the index. Returns None when the boundary is outside the
+    representable range (near ``date.min`` or ``date.max``); the caller then
+    omits that bound, which matches every row anyway.
     """
     try:
-        return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
+        return datetime.datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(datetime.timezone.utc)
     except OverflowError:
         return None
+
+
+def _movement_day_zone(board):
+    """The zone History's day filters read: the board's ``time_zone`` (#2788).
+
+    A board with no zone keeps the server's current zone, the boundary these
+    filters always had. ``settings.TIME_ZONE`` is UTC, which is also what the
+    flow metrics read for a null zone (``flow_metrics.zone_of``), so the two
+    agree on every board; keeping the server zone rather than hard-coding UTC
+    means a null-zone board's History never changes.
+    """
+    if getattr(board, "time_zone", None):
+        return flow_metrics.zone_of(board)
+    return timezone.get_current_timezone()
 
 
 def _parse_iso_date(value):
@@ -414,6 +472,8 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
     to_date = serializers.DateField(required=False)
     swimlane_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
     label_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
+    # Only one visible parent's children (#2754); see ``validate_parent_id``.
+    parent_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
 
     def _in_bounds(self, value):
         if not _MIN_FLOW_DATE <= value <= _MAX_FLOW_DATE:
@@ -433,12 +493,28 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
             raise serializers.ValidationError("Not a label on this board.")
         return value
 
+    def validate_parent_id(self, value):
+        """A parent of this board's cards that the caller can open, or the one fixed 400 (#2754).
+
+        Membership in ``flow_grouping.visible_parents``, the set the parent
+        list and the Parent breakdown use, is the only check, so a missing id,
+        a hidden parent (with or without children here), a card that is not a
+        parent, and a parent whose children are on another board all get the
+        same message, which never echoes the id. With no ``user`` in the
+        context the set is empty and every id is refused (#1075).
+        """
+        if value not in flow_grouping.visible_parents(self.context["board"], self.context.get("user")):
+            raise serializers.ValidationError(flow_grouping.PARENT_NOT_ON_BOARD)
+        return value
+
     def validate(self, attrs):
         from_date, to_date = attrs.get("from_date"), attrs.get("to_date")
         if "days" in attrs and (from_date or to_date):
             raise serializers.ValidationError("Send either days or from_date/to_date, not both.")
         if from_date or to_date:
-            to_date = to_date or timezone.now().date()
+            # "Today" in the board's time zone (#2051), the zone date_range reads.
+            zone = flow_metrics.zone_of(self.context["board"])
+            to_date = to_date or timezone.now().astimezone(zone).date()
             from_date = from_date or to_date - datetime.timedelta(days=flow_metrics.DEFAULT_RANGE_DAYS - 1)
             if from_date > to_date:
                 raise serializers.ValidationError("from_date must not be after to_date.")
@@ -548,8 +624,24 @@ class FlowOverviewQuerySerializer(ThroughputQuerySerializer):
 
 class CumulativeFlowQuerySerializer(FlowMetricsQuerySerializer):
     date = serializers.DateField(required=False)
+    # ``limit`` (#2779) caps each band's card list on the ``date`` drill-down. It is
+    # not a declared field: it is read raw from the query and parsed in ``validate``
+    # only with ``date``. The diagram has no list to cap, so a stray ``limit`` there
+    # stays an unknown parameter it ignores, as before 1.3, whatever its value (even
+    # one a CharField would refuse, such as a NUL), never a 400 (the same rule as
+    # ``_ListLimitMixin``).
 
     validate_date = FlowMetricsQuerySerializer._in_bounds
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        raw = self.initial_data.get("limit")
+        if raw is not None and attrs.get("date") is not None:
+            try:
+                attrs["limit"] = _ListLimitField().to_internal_value(raw)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({"limit": exc.detail}) from exc
+        return attrs
 
 
 class _HeatmapCard(NamedTuple):
@@ -563,6 +655,36 @@ class _HeatmapCard(NamedTuple):
     dwells: list
     velocity: float | None
     stalled: dict | None
+
+
+def _cut_swimlane_rows(rows, limit):
+    """At most ``limit`` heatmap rows, the ones most worth reading, in board order (#2548).
+
+    WHY: a heatmap row is about 1.1 KB of per-column maps whatever the lane holds,
+    so on a 1,000-swimlane board the rows alone are about 1.1 MB, and a per-card
+    cap cannot shrink them. A table of hundreds of rows is not read row by row;
+    it is scanned for the red. So the cut keeps the lanes with the most stalled
+    cards, then the most over-threshold cells, then the most warning cells, then
+    the most cells with any data (both Current and In period count, since the
+    mode is the reader's), and an empty lane last. Ties keep board order, so the
+    cut is deterministic, and the kept rows stay in board order. Every number
+    outside ``swimlanes`` (``board_medians``, ``blocked``) was computed from every
+    lane before this runs.
+    """
+    def rank(item):
+        index, sw = item
+        levels = [*sw["age_heat_level"].values(), *sw["throughput_heat_level"].values()]
+        cells = [*sw["age_avg_days_per_column"].values(), *sw["throughput_avg_days_per_column"].values()]
+        return (
+            -len(sw["stalled_cards"]),
+            -levels.count("high"),
+            -levels.count("warning"),
+            -sum(v is not None for v in cells),
+            index,
+        )
+
+    kept = sorted(sorted(enumerate(rows), key=rank)[:limit])
+    return [sw for _, sw in kept]
 
 
 def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_cutoff, col_id_to_name, done_col_ids):
@@ -689,7 +811,8 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
 
 def _flow_query(serializer_class, request, board, **context):
     """Validated query params, or a 400 in the API-wide bad-parameter shape (#1825)."""
-    serializer = serializer_class(data=request.query_params, context={"board": board, **context})
+    # ``user`` is read by the parent filter's validator (#2754).
+    serializer = serializer_class(data=request.query_params, context={"board": board, "user": request.user, **context})
     if not serializer.is_valid():
         field, errors = next(iter(serializer.errors.items()))
         prefix = "" if field == "non_field_errors" else f"{field}: "
@@ -697,10 +820,12 @@ def _flow_query(serializer_class, request, board, **context):
     return serializer.validated_data
 
 
-def _flow_range(params, now):
+def _flow_range(params, now, board):
+    """The request's range, its days dated in the board's time zone (#2051; UTC when unset)."""
+    zone = flow_metrics.zone_of(board)
     if "from_date" in params:
-        return flow_metrics.date_range(params["from_date"], params["to_date"], now=now)
-    return flow_metrics.rolling_range(params.get("days", flow_metrics.DEFAULT_RANGE_DAYS), now=now)
+        return flow_metrics.date_range(params["from_date"], params["to_date"], now=now, zone=zone)
+    return flow_metrics.rolling_range(params.get("days", flow_metrics.DEFAULT_RANGE_DAYS), now=now, zone=zone)
 
 
 def _load_range_flow(board, params, now, flow_range):
@@ -711,15 +836,19 @@ def _load_range_flow(board, params, now, flow_range):
     """
     return flow_metrics.load_range_flow(
         board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+        parent_id=params.get("parent_id"),
     )
 
 
-def _grouping(board, params, flow):
-    """The card group keys for ``group_by``, or None when the request asked for no breakdown."""
+def _grouping(board, params, flow, user):
+    """The card group keys for ``group_by``, or None when the request asked for no breakdown.
+
+    ``user`` is the viewer: the parent breakdown (#2754) groups only by parents they can open.
+    """
     by = params.get("group_by")
     if by is None:
         return None
-    return flow_grouping.load_grouping(board, flow, by, params.get("group_by_field"))
+    return flow_grouping.load_grouping(board, flow, by, params.get("group_by_field"), user=user)
 
 
 _FLOW_FILTER_PARAMETERS = [
@@ -733,11 +862,11 @@ _FLOW_FILTER_PARAMETERS = [
     ),
     OpenApiParameter(
         name="from_date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
-        description="First UTC day of the range, inclusive (`YYYY-MM-DD`).",
+        description="First day of the range, inclusive (`YYYY-MM-DD`), in the board's `time_zone` (UTC when null).",
     ),
     OpenApiParameter(
         name="to_date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
-        description=f"Last UTC day of the range, inclusive. A range holds at most {_MAX_FLOW_RANGE_DAYS} days.",
+        description=f"Last day of the range, inclusive, in the board's `time_zone` (UTC when null). A range holds at most {_MAX_FLOW_RANGE_DAYS} days.",
     ),
     OpenApiParameter(
         name="swimlane_id", type={"type": "integer", "format": "int64", "minimum": 1},
@@ -748,6 +877,15 @@ _FLOW_FILTER_PARAMETERS = [
         name="label_id", type={"type": "integer", "format": "int64", "minimum": 1},
         location=OpenApiParameter.QUERY, required=False,
         description="Only cards now carrying this label of this board.",
+    ),
+    OpenApiParameter(
+        name="parent_id", type={"type": "integer", "format": "int64", "minimum": 1},
+        location=OpenApiParameter.QUERY, required=False,
+        description=(
+            "Added in 1.3 (#2754). Only the cards whose current parent is this card. It must be a parent of "
+            "this board's cards on a board the caller can open (see `metrics/parents`); any other id gets "
+            "the one 400 `parent_id: Not a parent on this board.`"
+        ),
     ),
 ]
 
@@ -787,7 +925,8 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "returns every entry, as before. Scatter samples are downsampled (the `limit / 4` largest "
         "values, at least one, always kept), other lists truncated in their documented order. Every count and percentile is still "
         "computed from the whole set. With `limit`, the response adds `sampled` and the full sizes "
-        "(`samples_total`, `items_total`, `stalled_cards_total`)."
+        "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
+        "it also caps the heatmap's swimlane rows, #2548)."
     ),
 )
 
@@ -795,7 +934,9 @@ _FLOW_400 = OpenApiResponse(
     description=(
         "A filter is malformed or out of range, names a swimlane or label that is not on "
         "this board, or `group_by_field_id` is not a dropdown or checkbox card field of this "
-        "board (`code: invalid_query_param`)."
+        "board (`code: invalid_query_param`). Since 1.3 (#2754) a `parent_id` that is not a parent of "
+        "this board's cards on a board the caller can open gets the one message "
+        "`parent_id: Not a parent on this board.`, whatever the reason."
     ),
     response=_BAD_QUERY_PARAM_SERIALIZER,
 )
@@ -887,6 +1028,18 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
         "sample_size": serializers.IntegerField(),
         "excluded_incomplete_history": serializers.IntegerField(),
         "percentiles": _PERCENTILES_FIELD,
+        "wait_share": serializers.FloatField(
+            required=False, allow_null=True,
+            help_text=(
+                "Σwait_days / Σvalue_days, 0 to 1, over the samples with no gated-stage visit lacking a "
+                "sub-column record (#2750). Null on a board with no sub-columns, while `percentiles.p50` "
+                "is withheld, or with fewer than 5 such samples. Additive."
+            ),
+        ),
+        "wait_part_days": serializers.FloatField(
+            required=False, allow_null=True,
+            help_text="`percentiles.p50` times `wait_share`: how much of a typical cycle is waiting (#2750). Additive.",
+        ),
         "samples": inline_serializer(
             name="FlowCycleTimeSample",
             many=True,
@@ -916,7 +1069,44 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
         "grouping": _grouping_field("FlowCycleTime", {
             "sample_size": serializers.IntegerField(),
             "percentiles": _PERCENTILES_FIELD,
+            "lead_time": inline_serializer(
+                name="FlowCycleTimeGroupLeadTime",
+                help_text="The group's lead time, under the same rules (added in 1.3, #2756).",
+                fields={"sample_size": serializers.IntegerField(), "percentiles": _PERCENTILES_FIELD},
+            ),
         }),
+        "lead_time": inline_serializer(
+            name="FlowLeadTime",
+            help_text=(
+                "Added in 1.3 (#2756): lead time of the cards whose first completion falls in the range, "
+                "from creation to done, under the same filters, sample-size rule and `limit` as cycle time. "
+                "`cards` names its cards too."
+            ),
+            fields={
+                "definition": serializers.CharField(),
+                "sample_size": serializers.IntegerField(),
+                "excluded_incomplete_history": serializers.IntegerField(),
+                "percentiles": _PERCENTILES_FIELD,
+                "samples": inline_serializer(
+                    name="FlowLeadTimeSample",
+                    many=True,
+                    fields={
+                        "card_uid": serializers.CharField(),
+                        "value_days": serializers.FloatField(),
+                        "start": serializers.DateTimeField(),
+                        "end": serializers.DateTimeField(),
+                        "reopened": serializers.BooleanField(),
+                        "group_keys": _GROUP_KEYS_FIELD,
+                    },
+                ),
+                "samples_total": serializers.IntegerField(
+                    required=False, help_text="Only with `limit`: samples before downsampling.",
+                ),
+                "sampled": serializers.BooleanField(
+                    required=False, help_text="Only with `limit`: true when `samples` was cut to it.",
+                ),
+            },
+        ),
     },
 )
 
@@ -930,6 +1120,15 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "finished": serializers.IntegerField(),
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
+                "split_work_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
+                ),
+                "split_wait_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                ),
+                "split_finished": serializers.IntegerField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
+                ),
             },
         ),
         "status_threshold_pct": serializers.IntegerField(),
@@ -947,6 +1146,15 @@ _SWIMLANE_COMPARISON_RESPONSE = inline_serializer(
                 "median_days": serializers.FloatField(allow_null=True),
                 "p85_days": serializers.FloatField(allow_null=True),
                 "blocked_share": serializers.FloatField(allow_null=True),
+                "split_work_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): work days in sub-columns; null with no gated stage, no card in the range or under 5 cards.",
+                ),
+                "split_wait_days": serializers.FloatField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): wait days (last sub-column); null like split_work_days.",
+                ),
+                "split_finished": serializers.IntegerField(
+                    allow_null=True, help_text="Added in 1.3 (#2751): cards behind the split; null with no gated stage or no card in the range.",
+                ),
                 "rolling_median": inline_serializer(
                     name="FlowSwimlaneRollingPoint",
                     many=True,
@@ -1104,9 +1312,16 @@ _CUMULATIVE_FLOW_DAY_RESPONSE = inline_serializer(
             fields={
                 "column_uid": serializers.CharField(allow_null=True),
                 "card_uids": serializers.ListField(child=serializers.CharField()),
+                "card_uids_total": serializers.IntegerField(
+                    required=False,
+                    help_text="Only with `limit` (#2779): the band's card count before `card_uids` was cut to it.",
+                ),
             },
         ),
         "cards": _FLOW_CARD_FIELD,
+        "sampled": serializers.BooleanField(
+            required=False, help_text="Only with `limit` (#2779): true when a band's `card_uids` was cut to it.",
+        ),
     },
 )
 
@@ -1194,6 +1409,59 @@ _DWELL_COLUMN_FIELD = inline_serializer(
         "wait_percentiles": serializers.DictField(
             child=serializers.FloatField(allow_null=True), allow_null=True,
             help_text="The same for wait time (the last sub-column), null for a stage with no sub-columns. Additive (#2360).",
+        ),
+        "wait_share": serializers.FloatField(
+            allow_null=True,
+            help_text=(
+                "Gated stages only (#2750): Σwait / Σtime over the visits with a sub-column record, 0 to 1. "
+                "Null for a stage with no sub-columns, while `percentiles.p50` is withheld, or while fewer than 5 visits "
+                "have a sub-column record (`split_sample_size`). Additive."
+            ),
+        ),
+        "work_part_days": serializers.FloatField(
+            allow_null=True,
+            help_text="`percentiles.p50` times (1 - `wait_share`): the median's work part, so work + wait = p50. Additive (#2750).",
+        ),
+        "wait_part_days": serializers.FloatField(
+            allow_null=True,
+            help_text="`percentiles.p50` times `wait_share`: the median's wait part. Additive (#2750).",
+        ),
+        "split_sample_size": serializers.IntegerField(
+            allow_null=True,
+            help_text="Gated stages only: how many visits have a sub-column record, the sample of the split. Null otherwise. Additive (#2750).",
+        ),
+        "sub_columns": inline_serializer(
+            name="FlowDwellSubColumn",
+            many=True,
+            required=False,
+            help_text=(
+                "Gated stages only (#2752): one entry per current sub-column, in board order. Absent "
+                "for a stage with no sub-columns. `percentiles` are each sub-column's own median "
+                "(and p85, p95) of the time closed visits spent there, so they need not add up to the "
+                "stage's. Counts read every card, as WIP and cumulative flow do. Visits with no gate record "
+                "(begun before gates were recorded or before the stage had sub-columns, with no gate move "
+                "inside the visit) are left out of every "
+                "number but `current_count`. Additive."
+            ),
+            fields={
+                "sub_column_uid": serializers.CharField(),
+                "name": serializers.CharField(),
+                "is_wait": serializers.BooleanField(help_text="The stage's last sub-column, counted as wait time (#1102)."),
+                "current_count": serializers.IntegerField(help_text="Cards not archived in this sub-column now."),
+                "start_count": serializers.IntegerField(
+                    allow_null=True, help_text="Cards here at the end of the range's first day, as cumulative flow's `start_count`.",
+                ),
+                "end_count": serializers.IntegerField(
+                    allow_null=True, help_text="Cards here at the end of the range's last day (never past now).",
+                ),
+                "sample_size": serializers.IntegerField(),
+                "percentiles": _PERCENTILES_FIELD,
+                "blocked_days": serializers.FloatField(help_text=(
+                    "Blocked time in this sub-column inside the range, in days, unrounded (#2757). Never "
+                    "subtracted from any time: a block counts in the sub-column the card was in while "
+                    "blocked, so it is wait in the last sub-column and work before it."
+                )),
+            },
         ),
     },
 )
@@ -1322,15 +1590,42 @@ def _cap_samples(payload, limit):
     payload["samples"], payload["sampled"] = flow_metrics.downsample(payload["samples"], limit)
 
 
+def _cap_day_bands(payload, limit):
+    """Cut each band of a cumulative-flow day to ``limit`` uids (#2779), keeping its full size.
+
+    On a board with thousands of finished cards one day names every one of them,
+    so the drill-down drawer would download and mount them all. Without a limit
+    the payload is left exactly as before, with no new keys, so a client that
+    does not send ``limit`` gets a byte-identical response.
+    """
+    if limit is None:
+        return
+    sampled = False
+    for band in payload["columns"]:
+        band["card_uids_total"] = len(band["card_uids"])
+        if band["card_uids_total"] > limit:
+            band["card_uids"] = band["card_uids"][:limit]
+            sampled = True
+    payload["sampled"] = sampled
+
+
 def _cycle_time_payload(flow, flow_range, grouping, limit=None):
     payload = flow_metrics.cycle_time(flow, flow_range)
+    # Additive (#2756): lead time rides the cycle-time response as a sibling,
+    # for the chart's "Cycle time | Lead time" switch, under the same filters,
+    # range, sample-size rule, grouping and ``limit``.
+    lead = flow_metrics.lead_time(flow, flow_range)
+    payload["lead_time"] = lead
     if grouping is not None:
         flow_grouping.group_cycle_time(payload, flow, flow_range, grouping)
     # The group percentiles are recomputed from ``flow`` (group_cycle_time),
     # never from these samples, so the cap cannot change them; it runs after
     # grouping only so each kept sample carries its ``group_keys``.
     _cap_samples(payload, limit)
-    payload["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in payload["samples"]))
+    _cap_samples(lead, limit)
+    payload["cards"] = flow_metrics.card_directory(
+        flow, (s["card_uid"] for samples in (payload["samples"], lead["samples"]) for s in samples),
+    )
     return payload
 
 
@@ -1470,7 +1765,9 @@ class BoardAnalyticsMixin:
             # from the flow service (ADR #1532, #448). A card that bounces between
             # done columns counts once and stays counted after it is archived.
             rollup = flow_metrics.swimlane_completion_rollup(
-                flow_metrics.load_recent_completions(board, flow_metrics.rolling_range(30, now=now), columns=columns)
+                flow_metrics.load_recent_completions(
+                    board, flow_metrics.rolling_range(30, now=now, zone=flow_metrics.zone_of(board)), columns=columns,
+                )
             )
 
             result = []
@@ -1565,6 +1862,12 @@ class BoardAnalyticsMixin:
             (dwell, velocity, stalled cards, blocked time) to the cards the flow service's
             ``_base_cards`` selects, so the filter means what it does on ``metrics/*``.
             An id from another board gets the same 400 as a nonexistent one.
+          - No ``parent_id`` (#2754): #2754 scoped the Parent filter to ``metrics/*`` and left
+            this endpoint unchanged. Adding it would not need a second check: this endpoint
+            reuses ``FlowMetricsQuerySerializer``'s validators, so it would reuse
+            ``validate_parent_id`` too. Until then (#2754) the heatmap Table view and Export CSV
+            are not narrowed by Parent, and each says so on the page while one is set (and
+            analytics.md).
 
         ``age_avg_days_per_column`` (current dwell) and
         ``throughput_avg_days_per_column`` (completed dwell) are visits from the
@@ -1582,7 +1885,10 @@ class BoardAnalyticsMixin:
         # aggregate endpoint never reads (#928).
         board, _ = get_board_for_user(pk, request.user, slim=True)
         try:
-            days = int(request.query_params.get("days", 30))
+            # An empty ``days=`` reads as absent, as on ``metrics/*`` (#2788);
+            # it was a 400 here. The default stays 30 (``metrics/*`` default
+            # to 90): changing it would move every existing caller's numbers.
+            days = int(request.query_params.get("days") or 30)
         except (ValueError, TypeError):
             return _invalid_query_param("Query param 'days' must be a positive integer.")
         if days <= 0:
@@ -1632,7 +1938,7 @@ class BoardAnalyticsMixin:
             col_id_to_name = {c.id: c.name for c in columns}
             # Current and completed dwell come from the flow service (#448), so the
             # heatmap's Current and In period modes agree with the flow charts.
-            flow_range = flow_metrics.rolling_range(days, now=now)
+            flow_range = flow_metrics.rolling_range(days, now=now, zone=flow_metrics.zone_of(board))
             # The heatmap's own frozen figures (avg_days_per_column, velocity,
             # stalled cards) read the same cards' movements, so they are derived
             # from the flow service's one history load, card by card as it is
@@ -1664,6 +1970,14 @@ class BoardAnalyticsMixin:
                     stall_cutoff=stall_cutoff, col_id_to_name=col_id_to_name, done_col_ids=done_col_ids,
                 ))
 
+            # A window longer than the default can hold more history than the
+            # size limit allows on an old board; refuse it up front with the
+            # same analytics_too_large rather than after reading up to the
+            # limit (one bounded count, only for these long windows).
+            if days > flow_metrics.DEFAULT_RANGE_DAYS:
+                flow_metrics.refuse_if_range_exceeds_budget(
+                    board, flow_range, swimlane_id=swimlane_filter, label_id=label_filter,
+                )
             extra = _heatmap_extra_term(board, buffer_cutoff, done_col_ids)
             flow = flow_metrics.load_recent_dwell(
                 board, flow_range, columns=columns, swimlane_id=swimlane_filter, label_id=label_filter,
@@ -1671,8 +1985,8 @@ class BoardAnalyticsMixin:
             )
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)
             completed_dwell = flow_metrics.completed_dwell_by_swimlane(flow, flow_range)
-            current_wait = flow_metrics.current_wait_by_swimlane(flow)
-            completed_wait = flow_metrics.completed_wait_by_swimlane(flow, flow_range)
+            current_wait, current_work = flow_metrics.current_split_by_swimlane(flow)
+            completed_wait, completed_work = flow_metrics.completed_split_by_swimlane(flow, flow_range)
             gated_columns = [col for col in active_columns if col.uid in flow.gate_last]
             blocked = flow_metrics.blocked_time(flow, flow_range)
             # Everything read from the flow service is now in the dicts above.
@@ -1744,13 +2058,22 @@ class BoardAnalyticsMixin:
                     "throughput_is_warning": {},  # populated below (#2306)
                     "age_heat_level": {},  # populated below (#2331)
                     "throughput_heat_level": {},  # populated below (#2331)
-                    # Additive (#2360): the wait part of the two dwell means above,
-                    # keyed only by gated stages so a plain stage reads unchanged.
+                    # Additive (#2360): wait means beside the two dwell means above,
+                    # over visits with a gate record only (#2752), keyed only by
+                    # gated stages so a plain stage reads unchanged.
                     "throughput_wait_avg_days_per_column": _rounded({
                         col.name: _mean(completed_wait.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
                     }),
                     "age_wait_avg_days_per_column": _rounded({
                         col.name: _mean(current_wait.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
+                    }),
+                    # Additive (#2750): the work means over the same visits, so
+                    # work + wait is the mean of the recorded visits' time.
+                    "throughput_work_avg_days_per_column": _rounded({
+                        col.name: _mean(completed_work.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
+                    }),
+                    "age_work_avg_days_per_column": _rounded({
+                        col.name: _mean(current_work.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
                     }),
                     "deal_velocity_days": (
                         round(sum(deal_velocity_days) / len(deal_velocity_days), 1)
@@ -1817,21 +2140,6 @@ class BoardAnalyticsMixin:
                         levels[col.name] = "ok"
                 return levels
 
-            limit = filters.get("limit")
-            sampled = False
-            if limit is not None:
-                # One cut across the board, not per swimlane (#2429): a 1,000-lane
-                # board with a few stalled cards each is thousands of cards, and the
-                # heatmap reads only each lane's count. The cut keeps the board's
-                # longest-unmoved cards, each lane's list in its usual order.
-                ranked = sorted(
-                    ((-card["days_since_move_exact"], card["id"]) for sw in swimlane_results for card in sw["stalled_cards"]),
-                )
-                keep = {card_id for _, card_id in ranked[:limit]}
-                sampled = len(ranked) > limit
-                for sw in swimlane_results:
-                    sw["stalled_cards_total"] = len(sw["stalled_cards"])
-                    sw["stalled_cards"] = [card for card in sw["stalled_cards"] if card["id"] in keep]
             for sw in swimlane_results:
                 raw_avg, raw_age, raw_throughput = raw_means[sw["id"]]
                 sw["is_outlier"] = _flags(raw_avg)
@@ -1841,6 +2149,29 @@ class BoardAnalyticsMixin:
                 sw["throughput_is_warning"] = _warnings(raw_throughput)
                 sw["age_heat_level"] = _heat_levels(raw_age)
                 sw["throughput_heat_level"] = _heat_levels(raw_throughput)
+
+            limit = filters.get("limit")
+            sampled = False
+            swimlanes_total = len(swimlane_results)
+            if limit is not None and swimlanes_total > limit:
+                # The rows first (#2548), so the stalled-card cut below spends its
+                # budget on the lanes that are shown. Every row is complete before
+                # the cut, so a kept row reads exactly as it does uncapped.
+                swimlane_results = _cut_swimlane_rows(swimlane_results, limit)
+                sampled = True
+            if limit is not None:
+                # One cut across the board, not per swimlane (#2429): a 1,000-lane
+                # board with a few stalled cards each is thousands of cards, and the
+                # heatmap reads only each lane's count. The cut keeps the board's
+                # longest-unmoved cards, each lane's list in its usual order.
+                ranked = sorted(
+                    ((-card["days_since_move_exact"], card["id"]) for sw in swimlane_results for card in sw["stalled_cards"]),
+                )
+                keep = {card_id for _, card_id in ranked[:limit]}
+                sampled = sampled or len(ranked) > limit
+                for sw in swimlane_results:
+                    sw["stalled_cards_total"] = len(sw["stalled_cards"])
+                    sw["stalled_cards"] = [card for card in sw["stalled_cards"] if card["id"] in keep]
 
             return Response({
                 "days": days,
@@ -1853,7 +2184,7 @@ class BoardAnalyticsMixin:
                 "stale_warning_pct": board.stale_warning_pct,
                 # Additive (#1149): blocked time per column and top reasons.
                 "blocked": blocked,
-                **({"sampled": sampled} if limit is not None else {}),
+                **({"sampled": sampled, "swimlanes_total": swimlanes_total} if limit is not None else {}),
             })
 
     @extend_schema(
@@ -1868,9 +2199,9 @@ class BoardAnalyticsMixin:
         params = _flow_query(CappedGroupedFlowMetricsQuerySerializer, request, board)
         with _analytics_slot(request, board, "metrics_cycle_time"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_cycle_time_payload(flow, flow_range, _grouping(board, params, flow), params.get("limit")))
+            return Response(_cycle_time_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
 
     @extend_schema(
         summary="Per-swimlane cycle time, trend, blocked share and status against the board",
@@ -1900,7 +2231,7 @@ class BoardAnalyticsMixin:
         params = _flow_query(SwimlaneComparisonQuerySerializer, request, board, role=role)
         with _analytics_slot(request, board, "metrics_swimlanes"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
             lanes = list(board.swimlanes.order_by("position", "id"))
             return Response(flow_metrics.swimlane_comparison(
@@ -1908,7 +2239,7 @@ class BoardAnalyticsMixin:
             ))
 
     @extend_schema(
-        summary="Cards completed per whole ISO week or UTC day",
+        summary="Cards completed per whole ISO week or day in the board's `time_zone` (UTC when null)",
         parameters=[
             *_FLOW_FILTER_PARAMETERS,
             *_FLOW_GROUP_PARAMETERS,
@@ -1928,21 +2259,34 @@ class BoardAnalyticsMixin:
         params = _flow_query(ThroughputQuerySerializer, request, board)
         with _analytics_slot(request, board, "metrics_throughput"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
             return Response(_throughput_payload(
-                flow, flow_range, params["period"], _grouping(board, params, flow), params.get("limit"),
+                flow, flow_range, params["period"], _grouping(board, params, flow, request.user), params.get("limit"),
             ))
 
     @extend_schema(
-        summary="Cards per column at the end of each UTC day, or the cards behind one day",
+        summary="Cards per column at the end of each day in the board's `time_zone` (UTC when null), or the cards behind one day",
         parameters=[
             *_FLOW_FILTER_PARAMETERS,
             OpenApiParameter(
                 name="date", type=OpenApiTypes.DATE, location=OpenApiParameter.QUERY, required=False,
                 description=(
                     "Return the cards behind this day's counts instead of the diagram. "
-                    "Must be a whole UTC day before today."
+                    "Must be a whole day in the board's `time_zone` (UTC when null) before today."
+                ),
+            ),
+            OpenApiParameter(
+                name="limit", type={"oneOf": [
+                    {"type": "integer", "format": "int64", "minimum": 1, "maximum": MAX_DB_INT},
+                    {"type": "string", "enum": ["all"]},
+                ]},
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Added in 1.3 (#2779), only with `date`. Cap each band's `card_uids` at this many; "
+                    "`all`, or no `limit`, lists every card, as before. With `limit` each band adds "
+                    "`card_uids_total`, the response adds `sampled`, and `cards` describes only the listed cards. "
+                    "Without `date` it is ignored."
                 ),
             ),
         ],
@@ -1959,14 +2303,21 @@ class BoardAnalyticsMixin:
         params = _flow_query(CumulativeFlowQuerySerializer, request, board)
         now = timezone.now()
         day = params.get("date")
-        if day is not None and day >= now.date():
-            # Today is still running, so it is never a bucket (ADR "Whole days").
-            raise CodedValidationError(INVALID_QUERY_PARAM, "date must be a whole UTC day before today.")
+        zone = flow_metrics.zone_of(board)
+        if day is not None and day >= now.astimezone(zone).date():
+            # Today is still running, so it is never a bucket (ADR "Whole days"),
+            # and "today" is the board's (#2051). A UTC board keeps its message.
+            # The label comes from the resolved zone, never the stored text: a
+            # name the tz database lacks reads as UTC here, and its raw value is
+            # user-chosen text that must not be echoed.
+            raise CodedValidationError(
+                INVALID_QUERY_PARAM, f"date must be a whole {getattr(zone, 'key', 'UTC')} day before today.",
+            )
         with _analytics_slot(request, board, "metrics_cumulative_flow"):
             if day is None:
-                flow_range = _flow_range(params, now)
+                flow_range = _flow_range(params, now, board)
                 flow = flow_metrics.load_cumulative_flow(
-                    board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+                    board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
                 )
                 return Response(flow_metrics.cumulative_flow(flow, flow_range))
             # One day's card list names every card resting in each band that day,
@@ -1974,9 +2325,11 @@ class BoardAnalyticsMixin:
             # loaded, but only the few rows that decide where it rests at the end
             # of that day, not its whole history (#2444).
             flow = flow_metrics.load_cumulative_day(
-                board, day, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+                board, day, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
             )
-            payload = flow_metrics.cumulative_flow_cards(flow, day)
+            payload = flow_metrics.cumulative_flow_cards(flow, day, zone=zone)
+            _cap_day_bands(payload, params.get("limit"))
+            # Only the listed uids: with ``limit`` the directory shrinks with the lists (#2779).
             payload["cards"] = flow_metrics.card_directory(
                 flow, (uid for column in payload["columns"] for uid in column["card_uids"]),
             )
@@ -1994,9 +2347,9 @@ class BoardAnalyticsMixin:
         params = _flow_query(CappedGroupedFlowMetricsQuerySerializer, request, board)
         with _analytics_slot(request, board, "metrics_wip_age"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_wip_age_payload(flow, flow_range, _grouping(board, params, flow), params.get("limit")))
+            return Response(_wip_age_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
 
     @extend_schema(
         summary="Completed dwell time per column, with percentiles",
@@ -2010,9 +2363,9 @@ class BoardAnalyticsMixin:
         params = _flow_query(GroupedFlowMetricsQuerySerializer, request, board)
         with _analytics_slot(request, board, "metrics_dwell"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_dwell_payload(flow, flow_range, _grouping(board, params, flow)))
+            return Response(_dwell_payload(flow, flow_range, _grouping(board, params, flow, request.user)))
 
     @extend_schema(
         summary="Blocked time per column and reason, and the cards blocked now",
@@ -2029,9 +2382,9 @@ class BoardAnalyticsMixin:
             # Only live not-done cards: the block rows are their own query, and
             # blocked_now counts only those cards (see load_live_wip).
             flow = flow_metrics.load_live_wip(
-                board, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), now=now,
+                board, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"), now=now,
             )
-            return Response(flow_metrics.blocked_summary(flow, _flow_range(params, now)))
+            return Response(flow_metrics.blocked_summary(flow, _flow_range(params, now, board)))
 
     @extend_schema(
         summary="Cards that need attention: blocked, past the cycle-time p85, or stalled",
@@ -2045,9 +2398,61 @@ class BoardAnalyticsMixin:
         params = _flow_query(AttentionQuerySerializer, request, board)
         with _analytics_slot(request, board, "metrics_attention"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
             return Response(_attention_payload(board, flow, flow_range, params.get("limit")))
+
+    @extend_schema(
+        summary="The parents of this board's cards that the caller can open",
+        description=(
+            "Added in 1.3 (#2754). The choices for the `parent_id` filter and whether `group_by=parent` has "
+            "anything to show. Only parents on boards the caller can open are listed; a parent on any other "
+            "board is left out, never named or counted. Unarchived parents come first, then archived ones, "
+            "each by title. `term` is the parent boards' singular name for a parent (for example "
+            "`Initiative`) when every listed parent's board uses the same one, else `null` (say `Parent`); "
+            "`term_plural` is the same for the plural (`Initiatives`, else `null`: say `Parents`). "
+            "`card_count` is the parent's live children on this board."
+        ),
+        responses={
+            200: inline_serializer(
+                name="FlowParentsResponse",
+                fields={
+                    "term": serializers.CharField(allow_null=True),
+                    "term_plural": serializers.CharField(allow_null=True),
+                    "parents": inline_serializer(
+                        name="FlowParent",
+                        many=True,
+                        fields={
+                            "id": serializers.IntegerField(),
+                            "title": serializers.CharField(),
+                            "archived": serializers.BooleanField(),
+                            "card_count": serializers.IntegerField(),
+                        },
+                    ),
+                },
+            ),
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="metrics/parents")
+    def metrics_parents(self, request, pk=None):
+        """No history is replayed: one links read plus the role batch, so no analytics slot."""
+        board, _ = get_board_for_user(pk, request.user, slim=True)
+        parents = flow_grouping.visible_parents(board, request.user)
+        terms = {entry["parent_name_singular"] for entry in parents.values()}
+        # The plural reads only the boards of listed parents, which the caller can open.
+        plurals = set(
+            Board.objects.filter(pk__in={entry["board_id"] for entry in parents.values()})
+            .values_list("parent_name_plural", flat=True)
+        ) if parents else set()
+        ordered = sorted(parents.items(), key=lambda item: (item[1]["archived"], item[1]["title"].casefold(), item[0]))
+        return Response({
+            "term": next(iter(terms)) if len(terms) == 1 and "" not in terms else None,
+            "term_plural": next(iter(plurals)) if len(plurals) == 1 and "" not in plurals else None,
+            "parents": [
+                {"id": pk_, "title": entry["title"], "archived": entry["archived"], "card_count": entry["card_count"]}
+                for pk_, entry in ordered
+            ],
+        })
 
     @extend_schema(
         summary="Every Analytics overview chart from one history load",
@@ -2088,11 +2493,11 @@ class BoardAnalyticsMixin:
         params = _flow_query(FlowOverviewQuerySerializer, request, board)
         with _analytics_slot(request, board, "metrics_overview"):
             now = timezone.now()
-            flow_range = _flow_range(params, now)
+            flow_range = _flow_range(params, now, board)
             flow = flow_metrics.load_cumulative_flow(
-                board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+                board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
             )
-            grouping = _grouping(board, params, flow)
+            grouping = _grouping(board, params, flow, request.user)
             limit = params.get("limit")
             return Response({
                 "cycle_time": _cycle_time_payload(flow, flow_range, grouping, limit),
@@ -2126,12 +2531,18 @@ class BoardAnalyticsMixin:
             OpenApiParameter(
                 name="moved_after", type=OpenApiTypes.DATE,
                 location=OpenApiParameter.QUERY, required=False,
-                description="Include movements on or after this date (`YYYY-MM-DD`).",
+                description=(
+                    "Include movements on or after this date (`YYYY-MM-DD`), a day in the board's "
+                    "`time_zone` (UTC when null; since 1.3, #2788)."
+                ),
             ),
             OpenApiParameter(
                 name="moved_before", type=OpenApiTypes.DATE,
                 location=OpenApiParameter.QUERY, required=False,
-                description="Include movements on or before this date (`YYYY-MM-DD`).",
+                description=(
+                    "Include movements on or before this date (`YYYY-MM-DD`), a day in the board's "
+                    "`time_zone` (UTC when null; since 1.3, #2788)."
+                ),
             ),
             OpenApiParameter(
                 name="exclude_type", type={"type": "array", "items": {"type": "string"}},
@@ -2142,6 +2553,16 @@ class BoardAnalyticsMixin:
                 ),
             ),
             OFFSET_QUERY_PARAMETER,
+            # Documented since 1.3 (#2788); the parameter is older.
+            OpenApiParameter(
+                name="export", type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Export format (for example `csv`), served only when an enterprise movement export "
+                    "backend is registered; without one it is ignored and the JSON page is returned. "
+                    "Subject to the board's `export_min_role` and the board export rate limit."
+                ),
+            ),
         ],
         responses={
             200: inline_serializer(
@@ -2154,6 +2575,18 @@ class BoardAnalyticsMixin:
                 },
             ),
             400: _MOVEMENTS_400,
+            403: OpenApiResponse(
+                description=(
+                    "With `export`, when an export backend is registered: the caller is below the board's "
+                    "`export_min_role` (`code: export_restricted`, with `min_role`)."
+                ),
+            ),
+            429: OpenApiResponse(
+                description=(
+                    "With `export`, when an export backend is registered: the board export rate limit "
+                    "(20 exports per hour per user, scope `board_export`) is spent."
+                ),
+            ),
         },
     )
     @action(detail=True, methods=["get"], url_path="movements")
@@ -2198,6 +2631,11 @@ class BoardAnalyticsMixin:
         # exit (about 100x slower on a 10k-row board), so it is added only
         # while rollout rows with no board exist; the probe is an index scan on
         # the same index and the common, backfilled case keeps the fast plan.
+        # The probe stays (#2783). Migration 0080 backfilled once, and an older
+        # release still serving during that upgrade can write NULL rows after
+        # it. While their card exists only the operator's command fills them,
+        # and no constraint makes the column NOT NULL, so nothing guarantees
+        # there are none. The probe costs about 0.02 ms.
         on_board = Q(board=board)
         if CardMovement.objects.filter(board__isnull=True, card__isnull=False).exists():
             on_board |= Q(board__isnull=True, card__board=board)
@@ -2219,11 +2657,13 @@ class BoardAnalyticsMixin:
         # absence of a default window does not cause runaway queries.
         moved_after = request.query_params.get("moved_after")
         moved_before = request.query_params.get("moved_before")
+        # Days in the board's zone, as the flow metrics read them (#2788).
+        zone = _movement_day_zone(board)
         if moved_after:
             after_date = _parse_iso_date(moved_after)
             if after_date is None:
                 return _invalid_query_param("moved_after must be a valid ISO date.")
-            after_start = _local_day_start(after_date)
+            after_start = _local_day_start(after_date, zone)
             if after_start is not None:
                 qs = qs.filter(moved_at__gte=after_start)
         if moved_before:
@@ -2232,7 +2672,7 @@ class BoardAnalyticsMixin:
                 return _invalid_query_param("moved_before must be a valid ISO date.")
             # Inclusive end date: strictly before the next local midnight.
             before_end = (
-                _local_day_start(before_date + datetime.timedelta(days=1))
+                _local_day_start(before_date + datetime.timedelta(days=1), zone)
                 if before_date < datetime.date.max else None
             )
             if before_end is not None:
@@ -2249,7 +2689,9 @@ class BoardAnalyticsMixin:
             if raw:
                 parsed = _parse_id(raw)
                 if parsed is None:
-                    return _invalid_query_param(f"{param} must be a positive integer.")
+                    # "an integer", not "a positive integer" (#2788): 0 and
+                    # negatives were always accepted (matching nothing) and stay so.
+                    return _invalid_query_param(f"{param} must be an integer.")
                 qs = qs.filter(**{lookup: parsed})
 
         # Parent filter (#2209, #2499): the children of one parent card. Only a
@@ -2262,7 +2704,7 @@ class BoardAnalyticsMixin:
         if raw_parent:
             parent_pk = _parse_id(raw_parent)
             if parent_pk is None:
-                return _invalid_query_param("parent_id must be a positive integer.")
+                return _invalid_query_param("parent_id must be an integer.")
             parent_board_id = Card.objects.filter(pk=parent_pk).values_list("board_id", flat=True).first()
             parent_board = (
                 Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).filter(pk=parent_board_id).first()
@@ -2348,8 +2790,10 @@ class BoardAnalyticsMixin:
         # read the board's whole history. A short page already tells us the
         # total; otherwise a bare COUNT(*) runs (Django drops select_related and
         # ordering from count(), so it touches only the board filter's index).
+        # ``count`` is documented as the exact total, so a full page still
+        # counts; a has-more or cached figure would change what it means (#2783).
         page = list(qs[offset: offset + PAGE_SIZE])
-        if page and len(page) < PAGE_SIZE:
+        if len(page) < PAGE_SIZE and (page or offset == 0):
             total = offset + len(page)
         else:
             total = qs.count()

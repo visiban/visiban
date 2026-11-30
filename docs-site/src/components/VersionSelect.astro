@@ -1,0 +1,111 @@
+---
+// The version dropdown, in both builds (#2019). It replaces starlight-versions'
+// own select, which can only list versions inside its build and so cannot
+// offer /next/. The entries come from scripts/version-menu.mjs. Markup, style
+// and script follow starlight-versions' VersionSelect.astro (0.9.1).
+import { Icon } from '@astrojs/starlight/components'
+import { versions } from '../../docs-versions.mjs'
+import { newestGA } from '../../scripts/version-slugs.mjs'
+import { existsSync } from 'node:fs'
+import { builtVersions, pageSources, versionMenu } from '../../scripts/version-menu.mjs'
+
+const target = process.env.DOCS_TARGET === 'ga' ? 'ga' : 'next'
+const built = builtVersions(versions)
+// scripts/build-site.mjs runs astro with docs-site/ as the working directory.
+const menu = versionMenu(Astro.url.pathname, target, built, newestGA(built), pageSources(process.cwd(), existsSync))
+---
+
+<vb-version-select>
+  <label>
+    <span class="sr-only">Select the docs version</span>
+    <Icon name="seti:clock" class="icon label-icon" />
+    <select autocomplete="off">
+      {menu.map(({ href, label, selected }) => <option selected={selected} value={href}>{label}</option>)}
+    </select>
+    <Icon name="down-caret" class="icon caret-icon" />
+  </label>
+</vb-version-select>
+
+<style>
+  label {
+    --vb-versions-label-icon-size: 0.875rem;
+    --vb-versions-caret-icon-size: 1.25rem;
+
+    align-items: center;
+    color: var(--sl-color-gray-1);
+    display: flex;
+    gap: 0.25rem;
+    position: relative;
+  }
+
+  label:hover {
+    color: var(--sl-color-gray-2);
+  }
+
+  .icon {
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .label-icon {
+    font-size: var(--vb-versions-label-icon-size);
+    inset-inline-start: 0;
+  }
+
+  .caret-icon {
+    font-size: var(--vb-versions-caret-icon-size);
+    inset-inline-end: 0;
+  }
+
+  select {
+    appearance: none;
+    background-color: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    padding-block: 0.625rem;
+    padding-inline: calc(var(--vb-versions-label-icon-size) + 0.375rem)
+      calc(var(--vb-versions-caret-icon-size) + 0.25rem);
+    text-overflow: ellipsis;
+    /* Wider than the plugin's 6.5em, to fit "next (development)". */
+    width: 9.5em;
+  }
+
+  option {
+    background-color: var(--sl-color-bg-nav);
+    color: var(--sl-color-gray-1);
+  }
+
+  @media (min-width: 50rem) {
+    select {
+      font-size: var(--sl-text-sm);
+    }
+  }
+</style>
+
+<script>
+  customElements.define(
+    'vb-version-select',
+    class VersionSelect extends HTMLElement {
+      constructor() {
+        super()
+        const select = this.querySelector('select')
+        if (!select) return
+
+        select.addEventListener('change', () => {
+          globalThis.location.pathname = select.value
+        })
+
+        // A page restored from the back/forward cache keeps the last choice;
+        // put the select back on this page's own version.
+        window.addEventListener('pageshow', (event) => {
+          if (!event.persisted) return
+          const index = select.querySelector<HTMLOptionElement>('option[selected]')?.index
+          if (index !== select.selectedIndex) select.selectedIndex = index ?? 0
+        })
+      }
+    },
+  )
+</script>

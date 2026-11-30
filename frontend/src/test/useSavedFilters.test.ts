@@ -147,6 +147,26 @@ describe('useSavedFilters', () => {
   })
 
   describe('hydrateFilter', () => {
+    it('reads a Custom due range, drops a malformed bound, and omits it from an old filter without one (#2742)', async () => {
+      vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([])
+      const { result } = renderHook(() => useSavedFilters(1))
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      const ranged = makeFilter(1, 'March')
+      ranged.state_json = { dueRange: { from: '2026-03-01', to: '2026-03-31' } }
+      expect(result.current.hydrateFilter(ranged)).toMatchObject({ dueDate: null, dueRange: { from: '2026-03-01', to: '2026-03-31' } })
+      const half = makeFilter(2, 'Half')
+      half.state_json = { dueRange: { from: '2026-03-01', to: 'next week' } }
+      expect(result.current.hydrateFilter(half).dueRange).toEqual({ from: '2026-03-01' })
+      const bad = makeFilter(3, 'Bad')
+      bad.state_json = { dueRange: 'March' }
+      expect(result.current.hydrateFilter(bad)).not.toHaveProperty('dueRange')
+      const old = makeFilter(4, 'Old')
+      old.state_json = { dueDate: 'overdue' }
+      const fs = result.current.hydrateFilter(old)
+      expect(fs.dueDate).toBe('overdue')
+      expect(fs).not.toHaveProperty('dueRange')
+    })
+
     it('reads sub-column and track-state filters, and omits them when absent or malformed (#2367)', async () => {
       vi.mocked(savedFiltersApi.listSavedFilters).mockResolvedValue([])
       const { result } = renderHook(() => useSavedFilters(1))

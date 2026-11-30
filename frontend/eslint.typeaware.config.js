@@ -8,49 +8,13 @@
 // limit". Splitting keeps `npm run lint` (and editors) on the fast untyped
 // parse and gives this rule its own measured heap. Only this one rule is
 // enabled here; every other rule is in eslint.config.js.
+//
+// This config is shared by three of the four `npm run lint:typeaware` runs
+// (non-test src/, and src/test in two halves, partitioned by --ignore-pattern
+// in package.json so a new file or directory is always picked up, #2532). The
+// allowDefaultProject files are in eslint.typeaware.defaultproject.config.js.
+// Rules and plugins live in eslint.typeaware.base.js.
 // See docs/development/sonarcloud.md#sonar-rules-mirrored-in-eslint.
-import tseslint from 'typescript-eslint'
-import reactHooks from 'eslint-plugin-react-hooks'
-import reactRefresh from 'eslint-plugin-react-refresh'
-import security from 'eslint-plugin-security'
-import jsxA11y from 'eslint-plugin-jsx-a11y'
-import unicorn from 'eslint-plugin-unicorn'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import { typeAwareConfig } from './eslint.typeaware.base.js'
 
-export default defineConfig([
-  globalIgnores(['dist', '.vite']),
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    // Registered (no rules enabled) so an eslint-disable comment naming one of
-    // their rules resolves instead of failing with "Definition for rule ...
-    // was not found". Add a plugin here when eslint.config.js gains one.
-    plugins: {
-      '@typescript-eslint': tseslint.plugin,
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-      security,
-      'jsx-a11y': jsxA11y,
-      unicorn,
-    },
-    languageOptions: {
-      parser: tseslint.parser,
-      parserOptions: {
-        // cardPeek.test.tsx / groupTree.test.tsx share a stem with a .ts file,
-        // so tsc (and thus the project service) skips them; lint them via the
-        // default project instead of failing to parse.
-        projectService: {
-          allowDefaultProject: ['src/test/cardPeek.test.tsx', 'src/test/groupTree.test.tsx'],
-        },
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    // Files carry eslint-disable comments for rules this config does not
-    // enable (react-hooks, jsx-a11y, ...). Those are only meaningful to
-    // eslint.config.js, which reports its own unused directives, so do not
-    // report them here.
-    linterOptions: { reportUnusedDisableDirectives: 'off' },
-    rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-    },
-  },
-])
+export default typeAwareConfig('main')

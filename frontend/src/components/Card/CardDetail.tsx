@@ -9,6 +9,7 @@ import type { SheetPlacement } from "../../hooks/useCardSheetPlacement";
 import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
+import CardDimensionsSection from "./CardDimensionsSection";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -17,12 +18,12 @@ import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
-import { isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
+import { entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
-import { deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
+import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, isGatedStage } from "../../utils/stages";
@@ -40,6 +41,7 @@ import { dropUnknownLabels } from "../../utils/cardLabels";
 import { isStaleCard } from "../../utils/cardVersion";
 import { formatDateStr, formatDateTimeUser, formatRelativeTime, todayInTimezone } from "../../utils/date";
 import PlannedMoveWarning, { firstColumnId, plannedMoveWarningText } from "./PlannedMoveWarning";
+import CardNeededField from "./CardNeededField";
 import type { UserDatePrefs } from "../../utils/date";
 import { isOverdue } from "../../utils/cardUrgency";
 import MentionTextarea from "./MentionTextarea";
@@ -55,6 +57,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -63,6 +66,7 @@ import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DE
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { isImeComposing } from "../../utils/imeComposition";
+import { markCardSheetKey } from "../../utils/keyboard";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import CardSheetDockToggle from "./CardSheetDockToggle";
 import HelpLink from "../Common/HelpLink";
@@ -138,6 +142,8 @@ interface Props {
    * focus on this card. Any other value, or a parent the viewer cannot open, shows the ordinary header.
    */
   backToParentId?: number | null;
+  /** The parent board's scroll (`from_scroll`, #2740), handed back through "‹ parent" as `restore_scroll`. */
+  backScroll?: string | null;
   /** On a parent: the child the Children tab focuses when it opens (the child's Back link returns here). */
   focusChildId?: number | null;
   blockFormRequest?: { mode: "block" | "unblock"; seq: number } | null;
@@ -220,8 +226,9 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
+  const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
   const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<number | null>(null);
   const deleteCommentTriggerRef = useConfirmFocusReturn(confirmDeleteCommentId);
@@ -555,6 +562,14 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // The assignee override's inline reason box (#1923).
   const [overrideReasonOpen, setOverrideReasonOpen] = useState(false);
   const overrideLinkRef = useRef<HTMLButtonElement>(null);
+  // Cancel or Escape on the reason form: the override link is not in the DOM until that commit, so focus moves
+  // in a layout effect (focus rule 3), never a frame later.
+  const refocusOverride = useRef(false);
+  useLayoutEffect(() => {
+    if (overrideReasonOpen || !refocusOverride.current) return;
+    refocusOverride.current = false;
+    overrideLinkRef.current?.focus();
+  }, [overrideReasonOpen]);
   const checklistHintId = useId();
   // Shown in the panel header (always-mounted status line) when a refresh
   // replaced the card out from under a failed move, because the popover that
@@ -897,7 +912,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     } catch (err) {
       // save() has already rolled the weight back. Only a limit refusal gets
       // a reason; any other failure keeps the indicator's "Couldn't save".
-      const reason = limitBlockedMessage(err);
+      const reason = limitBlockedMessage(err, board.custom_field_definitions);
       setWeightLimitReason(reason);
       setWeightLimitRefused(reason !== null);
       throw err;
@@ -913,6 +928,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     // carries is only the target cell's.
     if (isLimitFailure(err) && typeof body?.swimlane_name === "string") {
       return `Card could not be moved — swimlane "${body.swimlane_name}" has reached its limit.`;
+    }
+    // An entry refusal carries column_name too and counts as a limit failure;
+    // it must not read as a full column.
+    if (entryRefusal(err) && typeof body?.column_name === "string") {
+      return `Card could not be moved — "${body.column_name}" has entry requirements this card doesn't meet.`;
     }
     if (isLimitFailure(err) && typeof body?.column_name === "string") {
       return `Card could not be moved — "${body.column_name}" has reached its limit.`;
@@ -1376,6 +1396,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     );
 
   const column = board.columns.find((c) => c.id === localCard.column);
+  // #2571: "1 entry requirement for Proposal not met" / "Moved in anyway · 2 not met".
+  const entryDetailLine = cardEntryDetailLine(
+    column && boardHasEntryRequirements(board.columns)
+      ? cardEntryUnmetCount(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets })
+      : 0,
+    column?.name ?? "", !!localCard.entry_override_at,
+  );
   const cardHasTracks = (column?.tracks?.length ?? 0) > 0;
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
@@ -1581,6 +1608,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     // A viewer's disabled control cannot take focus, and a read-only field has
     // no control at all: fall back to the section itself (tabIndex -1).
+    // The Readiness fact lands on the Dimensions heading, not its first control (#2617).
+    if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
     };
@@ -1730,6 +1759,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 </div>
               )}
             </div>
+            {/* #2571: why the card is flagged, under the column name (no request: the board payload). */}
+            {entryDetailLine && <p className="mt-0.5 px-1 text-xs text-warning-on-tint" data-testid="card-entry-status">{entryDetailLine}</p>}
             {/* Parent chip (#2455): on a card that has children, named by the board's
                 parent_name_singular. The count is the live rollup's total (#2210), never
                 a second field; it also counts children on boards the viewer cannot open.
@@ -1757,8 +1788,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             {/* Phone (#2359): the peek sheet's reorder, one step earlier or later in the cell, since there is no drag. */}
             {canEdit && onMoveCard && cellOrder !== undefined && cellOrder.count > 1 && (
               <div className="mt-2 flex gap-2 px-1" data-testid="card-detail-reorder">
-                <button type="button" disabled={cellOrder.earlier === null} aria-disabled={movesPaused || reordering || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="disabled:opacity-40 disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move earlier</button>
-                <button type="button" disabled={cellOrder.later === null} aria-disabled={movesPaused || reordering || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="disabled:opacity-40 disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move later</button>
+                <button type="button" aria-disabled={movesPaused || reordering || cellOrder.earlier === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(-1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move earlier</button>
+                <button type="button" aria-disabled={movesPaused || reordering || cellOrder.later === null || undefined} aria-describedby={movesPaused ? "card-detail-moves-paused" : undefined} onClick={movesPaused ? undefined : () => void reorder(1)} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover rounded px-4 py-2 text-sm min-h-11">Move later</button>
               </div>
             )}
             {reorderError && <p role="alert" className="mt-2 text-sm text-danger px-1">{reorderError}</p>}
@@ -1768,7 +1799,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   return (
     // `contents`: no box of its own, so each layer below positions itself;
     // the wrapper only marks pointer events from this React tree as inside.
-    <div className="contents" onPointerDownCapture={markPointerInside}>
+    <div className="contents" onPointerDownCapture={markPointerInside} onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {/* Docked only: a light dimming layer that is visual, not a click
           target, so the cards behind stay clickable to swap (#1914). Anchored
           and full-screen sheets have none. */}
@@ -1828,7 +1859,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
             // Opened from a parent's Children tab (#2209 Back link): "‹ <parent>" in place of "‹ Board".
             <BackLink
               inRouter={inRouter}
-              to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}`}
+              to={`/boards/${backParent.board_id}?card=${backParent.id}&tab=children&focus_child=${card.id}${backScroll ? `&restore_scroll=${backScroll}` : ""}`}
               aria-label={`Back to ${backParent.title}`}
               data-testid="back-to-parent"
               className={`${fullscreen ? "h-11 -my-2 -ml-2" : "min-h-6 -ml-1"} px-2 max-w-[14rem] flex items-center gap-1 rounded text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
@@ -2064,6 +2095,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                             ref={dueDateRef}
                             type="date"
                             aria-label="Due date"
+                            aria-describedby={localCard.planned ? duePlannedHelpId : undefined}
                             value={localCard.due_date}
                             onChange={(e) => {
                               const v = e.target.value || null;
@@ -2094,6 +2126,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                         ref={dueDateEmptyRef}
                         type="date"
                         aria-label="Due date"
+                        aria-describedby={localCard.planned ? duePlannedHelpId : undefined}
                         value=""
                         min={new Date().toISOString().slice(0, 10)}
                         onChange={(e) => {
@@ -2106,7 +2139,42 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                       />
                     </div>
                   )}
+                  {localCard.planned && (
+                    // #2549: a planned child's date is stored but inactive; say why it is not in Due soon.
+                    <p id={duePlannedHelpId} data-testid="due-planned-help" className="mt-1 text-xs text-fg-tertiary">
+                      <strong className="font-semibold text-fg-secondary">Inactive while planned.</strong>{" "}
+                      <span className="max-sm:hidden">
+                        {localCard.needed_at_column_name
+                          ? `Counts once the work is pulled or the parent reaches ${localCard.needed_at_column_name}.`
+                          : "Counts once the work is pulled or needed."}
+                      </span>
+                      <span className="sm:hidden">Counts once needed.</span>
+                    </p>
+                  )}
                 </div>
+                <CardNeededField
+                  card={localCard}
+                  boardId={board.id}
+                  firstColumnId={firstColumnId(board.columns)}
+                  canEdit={canEdit}
+                  onChanged={(fields) => {
+                    setLocalCard((c) => ({ ...c, ...fields }));
+                    // The write returns three fields; the helper's column name and the needed-now flags come from
+                    // the card read, so merge only those planned fields from a fresh read (a failed read keeps the three).
+                    Promise.resolve()
+                      .then(() => getCard(board.id, localCard.id))
+                      .then((fresh) => setLocalCard((c) => ({
+                        ...c,
+                        needed_at_column: fresh.needed_at_column,
+                        needed_at_column_name: fresh.needed_at_column_name,
+                        needed_now: fresh.needed_now,
+                        needed_now_reason: fresh.needed_now_reason,
+                        planned: fresh.planned,
+                        planned_released_at: fresh.planned_released_at,
+                      })))
+                      .catch(() => {});
+                  }}
+                />
               </div>
 
               {/* Priority */}
@@ -2296,6 +2364,24 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 </>
               )}
 
+              {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
+              {board.custom_field_definitions.some((d) => d.is_dimension === true) && (
+                <>
+                  <div className="border-t border-line" />
+                  <CardDimensionsSection
+                    board={board}
+                    card={localCard}
+                    canEdit={canEdit}
+                    userDateFormat={userDateFormat}
+                    userTimezone={userTimezone}
+                    refreshSignal={refreshSignal}
+                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`)}
+                    onOpenHistory={() => selectTab("history")}
+                    onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
+                  />
+                </>
+              )}
+
               {/* Weight */}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">Weight</p>
@@ -2432,9 +2518,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                         type="button"
                         aria-pressed={hideCompleted}
                         onClick={() => setHideCompleted((h) => !h)}
-                        className="max-sm:min-h-11 inline-flex items-center gap-1 text-xs text-fg-tertiary hover:text-fg whitespace-nowrap rounded px-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                        className={`max-sm:min-h-11 inline-flex items-center gap-1 text-xs text-fg-tertiary hover:text-fg whitespace-nowrap rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                          hideCompleted ? "px-1" : "px-3"
+                        }`}
                       >
-                        <ActiveMark active={hideCompleted} />
+                        {/* #2673: idle holds the check's room as symmetric padding so the label reads centered */}
+                        {hideCompleted && <ActiveMark active />}
                         Hide completed
                       </button>
                     </div>
@@ -2691,9 +2780,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               laterColumns={laterParentColumns(board.columns, card.column)}
               cardArchived={!!card.archived_at}
               canHaveChildren={canHaveChildren}
+              lane={(() => { const l = board.swimlanes?.find((x) => x.id === card.swimlane); return l ? { id: l.id, name: l.name } : null; })()}
               state={childrenState}
               remoteSignal={childrenRefreshSignal}
               lastMovedAt={card.children_rollup && "last_moved_at" in card.children_rollup ? card.children_rollup.last_moved_at : null}
+              rollup={card.children_rollup ?? null}
               focusChildId={focusChildId}
               userTimezone={userTimezone}
               userDateFormat={userDateFormat}
@@ -2947,8 +3038,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   escapePriority={36.5}
                   onSubmit={(reason) => void handleForceMove(reason)}
                   onCancel={() => {
+                    refocusOverride.current = true;
                     setOverrideReasonOpen(false);
-                    requestAnimationFrame(() => overrideLinkRef.current?.focus());
                   }}
                 />
               )}

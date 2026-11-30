@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within, act } from '@testing-library/react'
+import { render, screen, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
+import { isCardSheetKey } from '../utils/keyboard'
 import CardPeekSheet, { dwellKey } from '../components/Card/CardPeekSheet'
 import type { BoardFull, Card, CardMovement } from '../types'
 
@@ -535,6 +536,17 @@ describe('CardPeekSheet', () => {
       return p
     }
 
+    it('words an entry-requirements refusal as unmet requirements, not a limit (#1923)', async () => {
+      await refuse({
+        onMoveCard: vi.fn().mockResolvedValue({
+          ok: false,
+          error: axiosRefusal({ code: 'entry_requirements_unmet', column_name: 'Proposal', unmet: [] }),
+        }),
+      })
+      expect(screen.getByRole('alert')).toHaveTextContent('"Proposal" has entry requirements this card doesn\'t meet.')
+      expect(screen.getByRole('alert')).not.toHaveTextContent(/has reached its limit/)
+    })
+
     it('offers Move anyway to an admin, forcing the form target, and closes on success', async () => {
       const onForceMoveCard = vi.fn().mockResolvedValue({ ok: true })
       await refuse({ onForceMoveCard })
@@ -557,7 +569,8 @@ describe('CardPeekSheet', () => {
       // Cancel closes only the reason box.
       await userEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0])
       expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument()
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Move anyway (assignee override)' })).toHaveFocus())
+      // A layout effect, so focus is there as soon as the click resolves (#2631).
+      expect(screen.getByRole('button', { name: 'Move anyway (assignee override)' })).toHaveFocus()
       await userEvent.click(screen.getByRole('button', { name: 'Move anyway (assignee override)' }))
       await userEvent.type(screen.getByLabelText('Reason (required)'), 'Ship it')
       await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
@@ -760,5 +773,26 @@ describe('CardPeekSheet — hard refusal focus (#2608)', () => {
       focused = document.activeElement
     })
     expect(focused).toBe(screen.getByRole('button', { name: 'Move card' }))
+  })
+})
+
+describe('CardPeekSheet shortcut scope (#2767)', () => {
+  it('scopes the peek root so board single-key shortcuts skip it', () => {
+    setup()
+    expect(screen.getByTestId('card-peek-sheet').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+  })
+
+  // Without the root's DOM attribute only the capture handler can identify the key, which is
+  // the position of any layer the peek portals to <body>.
+  it('marks a key that the DOM attribute cannot see, as from a portaled layer (#2710)', () => {
+    setup()
+    const sheet = screen.getByTestId('card-peek-sheet')
+    sheet.closest('[data-shortcut-scope="card-sheet"]')!.removeAttribute('data-shortcut-scope')
+    let marked = false
+    const listener = (e: KeyboardEvent) => { marked = isCardSheetKey(e) }
+    document.addEventListener('keydown', listener)
+    fireEvent.keyDown(sheet, { key: 'e' })
+    document.removeEventListener('keydown', listener)
+    expect(marked).toBe(true)
   })
 })

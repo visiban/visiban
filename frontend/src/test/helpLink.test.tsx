@@ -19,12 +19,24 @@ describe('docsVersionSegment', () => {
   })
 })
 
-// #2612: the segment must name a directory docs-deploy actually publishes. The
-// deploy side v-prefixes every version; if that stops, this fails with it.
-describe('docs version segment matches docs-deploy', () => {
-  it('both carry the v prefix', () => {
-    const script = readFileSync(resolve(__dirname, '../../../scripts/resolve-docs-version.sh'), 'utf-8')
-    expect(script).toMatch(/^\s*\*\) v="v\$\{v\}" ;;$/m)
+// #2612, #2019: the segment must name a version the docs site actually serves.
+// The published slugs are docs-site/docs-versions.mjs, held to the v-prefixed
+// SLUG_PATTERN in docs-site/scripts/version-slugs.mjs; if either drifts from
+// docsVersionSegment, this fails with it.
+describe('docs version segment matches the published docs versions', () => {
+  const docsSite = resolve(__dirname, '../../../docs-site')
+  it('every GA release in docs-versions.mjs resolves to its own slug', () => {
+    const list = readFileSync(resolve(docsSite, 'docs-versions.mjs'), 'utf-8')
+    const entries = [...list.matchAll(/slug: '([^']+)'.*?tag: '([^']+)'/g)].map((m) => ({ slug: m[1], tag: m[2] }))
+    expect(entries.length).toBeGreaterThan(0)
+    for (const { slug, tag } of entries) {
+      expect(docsVersionSegment(tag.replace(/^v/, ''))).toBe(slug)
+      expect(docsVersionSegment(tag)).toBe(slug)
+    }
+  })
+  it('the slug guard requires the v prefix', () => {
+    const guard = readFileSync(resolve(docsSite, 'scripts/version-slugs.mjs'), 'utf-8')
+    expect(guard).toMatch(/SLUG_PATTERN = new RegExp\(`\^v\$\{num\}/)
     expect(docsVersionSegment('1.3.0')).toBe('v1.3')
   })
 })

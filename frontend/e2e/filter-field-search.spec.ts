@@ -22,7 +22,7 @@ test.describe('Filter panel field and value search (#2437)', () => {
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
 
     await page.getByRole('button', { name: /^Filters/ }).click()
-    const panel = page.getByRole('dialog', { name: 'Filter' })
+    const panel = page.getByRole('dialog', { name: 'Filters' })
     const search = panel.getByRole('textbox', { name: 'Search fields and values to filter' })
     await expect(search).toBeFocused()
 
@@ -32,14 +32,14 @@ test.describe('Filter panel field and value search (#2437)', () => {
     await expect(hit).toContainText('1 lane')
     await hit.click()
 
-    const chips = panel.getByRole('group', { name: 'Filtered by' })
-    await expect(chips.getByText(/Tier is gold/)).toBeVisible()
-
-    // Escape clears the query first, then closes the panel.
-    await page.keyboard.press('Escape')
-    await expect(panel).toBeVisible()
+    // Adding a value clears the query and keeps the panel open (#2693), then Escape closes it.
     await expect(search).toHaveValue('')
+    await expect(panel.getByTestId('filter-added-note')).toHaveText('Tier: gold added.')
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
+
+    // Reopened, the lane filter it just set is an Active row (rows re-sort only on open, #2692).
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await expect(panel.getByTestId('filter-panel-active').getByRole('button', { name: /^Lane filters/ })).toContainText('1 rule')
   })
 })

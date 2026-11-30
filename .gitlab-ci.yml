@@ -142,7 +142,7 @@ secret-detection-gate:
 # always-go-through-an-MR workflow.
 #
 # Main-branch commits always get a pipeline (post-merge verification).
-# Tag pipelines run for version tags so docs-deploy can fire on release.
+# Tag pipelines run for version tags so the release publishes (images, chart, docs).
 
 workflow:
   # When a newer commit lands on the same ref, GitLab cancels only the jobs
@@ -273,7 +273,8 @@ default:
 # is discarded with the job, so crash durability buys nothing and fsync/WAL flushes
 # are pure test-time cost. Reference with `command: *pg_ci_fast_flags` on the
 # service entry; never use on a job whose database must survive (migration-check,
-# drills, load tests).
+# drills, load tests). The backend-test-pg-matrix jobs get these flags through
+# .pg-ci-test-flags below (#2817).
 .pg-ci-fast-flags: &pg_ci_fast_flags
   - postgres
   - -c
@@ -287,6 +288,32 @@ default:
   # (#2536). Shared memory cost is 16 KB per backend slot.
   - -c
   - track_activity_query_size=16384
+
+# The flags above plus autovacuum=off, for the pytest jobs (the backend-test
+# shards, backend-test-migrations, backend-test-slow, backend-test-pg-matrix and
+# backend-test-pg-matrix-nightly) (#2759, #2817). Django's TestCase keeps each
+# test's rows in a transaction it rolls back, so an autovacuum ANALYZE that fires
+# mid-test cannot see them and records the tables as empty; the planner then
+# picks nested-loop plans for the rest of the job. Measured on the demo seed
+# (1,586 cards): 24 analytics requests 0.7 s -> 88 s, a reseed 10 s -> 31 s,
+# after one ANALYZE from another session. Whether it fires depends on the
+# 1-minute autovacuum naptime, which is why the same job ran 645 s or 1,074 s on
+# main. With it off the tables are never analyzed and the planner sizes them
+# from their real page count. Not for a job that measures committed data (the
+# fuzz jobs, the load test): those want the statistics.
+# A YAML list cannot extend another, so the shared flags are repeated here.
+.pg-ci-test-flags: &pg_ci_test_flags
+  - postgres
+  - -c
+  - fsync=off
+  - -c
+  - synchronous_commit=off
+  - -c
+  - full_page_writes=off
+  - -c
+  - track_activity_query_size=16384
+  - -c
+  - autovacuum=off
 
 # ─── Rule templates ───────────────────────────────────────────────────────────
 #
@@ -549,6 +576,7 @@ dockerfile-lint:
 #   cost-ledger-selftest                 MR cost ledger scripts + kaizen reader (#2128)
 #   lint:sonar-exclusions                Sonar exclusion-integrity guard (#1380)
 #   gate-selftest-parity                 meta-gate for #1093: every gate's --self-test is invoked
+#   pipefail-grep-q                      no pipeline into grep -q or head under pipefail (#2729, #2820)
 #   image-attest-selftest                attest-image-sbom.sh, MR-time (#1093)
 #   check-release-attestations-selftest  nightly check's self-test, MR-time (#1610)
 #   registry-keep-regex-test             registry cleanup keep-regex pin (#1196, #1541)
@@ -576,6 +604,9 @@ lint-selftests-alpine:
     - changes:
         - docker-compose*.yml
         - scripts/check-compose-*.sh
+        - scripts/backup.sh
+        - scripts/restore.sh
+        - scripts/tests/backup-restore.test.sh
         - nginx/app.conf.template
         - nginx/app-http.conf.template
         - init-prod.sh
@@ -609,9 +640,15 @@ lint-selftests-alpine:
         - scripts/cap-release-notes.sh
         - scripts/tests/release.test.sh
         - scripts/**/*
+        - helm/visiban/files/*.sh
+        - '*.sh'
+        - .claude/hooks/*.sh
+        - .claude/skills/**/*
+        - .claude/commands/**/*
         - docs/administration/image-verification.md
         - docs/administration/container-image-retention.md
         - .gitlab-ci.yml
+        - .gitlab/**/*.yml
   script:
     - |
       . scripts/ci-fold.sh
@@ -641,8 +678,13 @@ lint-selftests-alpine:
         # Invoked directly (not only via release.test.sh) so check-gate-selftest-parity.sh
         # (#1093) sees the --self-test flag on the release.sh line itself.
         bash scripts/release.sh --self-test
-        # release.test.sh adds the end-to-end rollback cases in hermetic clones;
-        # python3 is for assemble-changelog.sh.
+        # release.sh calls this destructive script with no argument; its self-test
+        # holds that an unrecognized argument modifies nothing (#2824).
+        bash scripts/assemble-changelog.sh --self-test
+        # release.test.sh adds the rollback cases and the end-to-end merge/tag cases
+        # (stubbed glab, local bare origin) in hermetic clones. The end-to-end cases
+        # write their own copies of the files release.sh rewrites, so those paths are
+        # not in `rules:changes`. python3 is for assemble-changelog.sh and release.sh.
         sh scripts/ci-hermetic-run.sh bash scripts/tests/release.test.sh  # #2461: poisoned + canary
       }
 
@@ -652,19 +694,24 @@ lint-selftests-alpine:
         bash scripts/check-compose-image-pins.sh
         bash scripts/check-compose-project-names.sh --self-test
         bash scripts/check-compose-project-names.sh
+        # Backup/restore failure handling (#2626): failed, empty, truncated
+        # dumps exit non-zero and keep nothing; retention; restore refusals.
+        apk add --no-cache gzip tar coreutils findutils >/dev/null 2>&1 || true
+        bash scripts/tests/backup-restore.test.sh
         bash scripts/render-nginx-hsts.sh --self-test
         bash scripts/render-nginx-hsts.sh --check nginx/app.conf.template
         # SPA cache policy (#1633): a missing /assets/* must 404, never fall back to index.html.
+        # The runner may run this under pipefail, so no pipeline ends in grep -q or head (#2729).
         for t in nginx/app.conf.template nginx/app-http.conf.template; do
-          grep -q 'location /assets/' "$t" && grep -A2 'location /assets/' "$t" | grep -q 'try_files \$uri =404;' || { echo "$t: /assets/ must be 'try_files \$uri =404' (#1633)"; exit 1; }
+          grep -q 'location /assets/' "$t" && grep -A2 'location /assets/' "$t" | grep >/dev/null 'try_files \$uri =404;' || { echo "$t: /assets/ must be 'try_files \$uri =404' (#1633)"; exit 1; }
           blk="$(awk '/^map \$uri \$visiban_cache_control/,/^}/' "$t")"
           for p in 'index\\.html' 'theme-init\\.js' 'site\\.webmanifest' 'favicon' 'apple-touch-icon' 'android-chrome-' '\^/brand/'; do
-            printf '%s\n' "$blk" | grep -E "$p" | grep -q '"no-cache";' || { echo "$t: cache map must bind $p to no-cache (#1633)"; exit 1; }
+            printf '%s\n' "$blk" | grep -E "$p" | grep >/dev/null '"no-cache";' || { echo "$t: cache map must bind $p to no-cache (#1633)"; exit 1; }
           done
           [ -n "$blk" ] || { echo "$t: cache map must be keyed on \$uri (#1633)"; exit 1; }
-          printf '%s\n' "$blk" | grep -E '^[[:space:]]*~' | head -1 | grep -qE '^[[:space:]]*~\^/\(index\\\.html\|' || { echo "$t: first regex in cache map must be the index.html no-cache rule (#1633)"; exit 1; }
-          grep -A2 'location / {' "$t" | grep -q 'try_files \$uri \$uri/ /index.html;' || { echo "$t: location / must fall back to /index.html (#1633)"; exit 1; }
-          printf '%s\n' "$blk" | grep -E '\^/assets/' | grep -q 'immutable' || { echo "$t: cache map must bind ^/assets/ to immutable (#1633)"; exit 1; }
+          printf '%s\n' "$blk" | grep -E '^[[:space:]]*~' | sed -n 1p | grep >/dev/null -E '^[[:space:]]*~\^/\(index\\\.html\|' || { echo "$t: first regex in cache map must be the index.html no-cache rule (#1633)"; exit 1; }
+          grep -A2 'location / {' "$t" | grep >/dev/null 'try_files \$uri \$uri/ /index.html;' || { echo "$t: location / must fall back to /index.html (#1633)"; exit 1; }
+          printf '%s\n' "$blk" | grep -E '\^/assets/' | grep >/dev/null 'immutable' || { echo "$t: cache map must bind ^/assets/ to immutable (#1633)"; exit 1; }
           grep -q 'add_header Cache-Control \$visiban_cache_control;' "$t" || { echo "$t: Cache-Control map not applied (#1633)"; exit 1; }
         done
       }
@@ -695,6 +742,21 @@ lint-selftests-alpine:
         apk add --no-cache bash grep
         bash scripts/check-gate-selftest-parity.sh --self-test
         bash scripts/check-gate-selftest-parity.sh
+      }
+
+      m_pipefail_grep_q() {
+        apk add --no-cache bash git grep sed findutils
+        # #2729/#2820: any producer | grep -q or | head under pipefail is a SIGPIPE race.
+        bash scripts/check-pipefail-grep-q.sh --self-test
+        bash scripts/check-pipefail-grep-q.sh
+      }
+
+      m_skill_positionals() {
+        apk add --no-cache bash grep findutils
+        # #2813: a numbered dollar placeholder in a skill body is replaced by the
+        # invocation's argument words.
+        bash scripts/check-skill-positionals.sh --self-test
+        bash scripts/check-skill-positionals.sh
       }
 
       m_image_attest() {
@@ -728,6 +790,8 @@ lint-selftests-alpine:
       fold_member cost-ledger-selftest m_cost_ledger
       fold_member lint:sonar-exclusions m_sonar_exclusions
       fold_member_not_on_tag gate-selftest-parity m_gate_parity
+      fold_member pipefail-grep-q m_pipefail_grep_q
+      fold_member skill-positionals m_skill_positionals
       fold_member_not_on_tag image-attest-selftest m_image_attest
       fold_member_not_on_tag check-release-attestations-selftest m_release_attestations
       fold_member_not_on_tag registry-keep-regex-test m_registry_keep_regex
@@ -903,7 +967,17 @@ backend-lint:
 # ─── Backend — test ───────────────────────────────────────────────────────────
 #
 # Runs Django tests via pytest, sharded across 8 parallel jobs using
-# pytest-split's least_duration algorithm for time-balanced distribution.
+# pytest-split's duration_based_chunks algorithm: each shard runs one
+# contiguous run of the collected tests, balanced by recorded time (#2818).
+# least_duration placed every test on its own, so the tests of one
+# setUpTestData class landed on up to eight shards and each shard re-ran the
+# class's seed (a seed-command class paid up to 8 seeds of 20-60 s each). Keeping
+# a class on one shard pays its setUpTestData once per job (twice when a chunk
+# boundary falls inside the class). backend-test-slow keeps least_duration:
+# it splits DemoSiteAnalyticsFloorTests (setUpTestData, 6 slow tests) over both
+# shards, so that class seeds twice, but the modeled shards are 530/530 s
+# against 543/518 s with chunks. scripts/pg-matrix-check.sh also keeps
+# least_duration, so the one group a pipeline runs is a mix of the suite.
 # The shards skip migrations (--nomigrations -m "not migrations", #2490): the
 # test DB is built from the models, saving ~73 s of setup per shard. Tests that
 # need the real migration graph carry @pytest.mark.migrations and run, with the
@@ -936,13 +1010,15 @@ backend-test:
   rules: &backend-test-rules
     - changes:
         - backend/**/*
+        # test_entry_requirements_1923.py reads it (the frontend suite shares it).
+        - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   services: &backend-test-services
     - name: ${DOCKERHUB_MIRROR}/postgres:17-alpine
       alias: postgres
-      command: *pg_ci_fast_flags
+      command: *pg_ci_test_flags
     - name: ${DOCKERHUB_MIRROR}/valkey/valkey:8-alpine
       alias: valkey
   variables: &backend-test-variables
@@ -984,10 +1060,10 @@ backend-test:
     # test was running. -v prints each node id when the test FINISHES, so the
     # hung test is the one after the last printed line. faulthandler_timeout
     # dumps every thread's stack to stderr (and names the test) when a single
-    # test runs over 300 s, without killing it; 300 s is about 2x the slowest
-    # test in .test_durations (~154 s).
+    # test runs over 300 s, without killing it; 300 s is over 3x the slowest
+    # test in .test_durations (~80 s).
     - coverage run --parallel --data-file=.coverage.${CI_NODE_INDEX} -m pytest
-        --splitting-algorithm least_duration
+        --splitting-algorithm duration_based_chunks
         --durations-path .test_durations
         --group $CI_NODE_INDEX
         --splits $CI_NODE_TOTAL
@@ -1020,6 +1096,8 @@ backend-test-migrations:
   rules:
     - changes:
         - backend/**/*
+        # test_entry_requirements_1923.py reads it (the frontend suite shares it).
+        - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -1044,9 +1122,9 @@ backend-test-migrations:
     expire_in: 1 day
 
 # The slow tests (#2524): @pytest.mark.slow marks tests that cost >= ~10 s on
-# Postgres (the seed/sample command suites: 25 tests, 433 s = ~7.2 runner-minutes
-# per pipeline by backend/.test_durations).
-# backend-test deselects them; this single job runs them, so the MR path keeps
+# Postgres (the seed/sample command suites: 36 tests; duration: see the latest
+# pipeline, the #2759 floor tests add two full demo seeds).
+# backend-test deselects them; this job runs them in 2 shards (#2816), so the MR path keeps
 # the cheap seed tests and pays for the expensive ones only where they can
 # change. It runs on:
 #   * the Nightly schedule (FUZZ_DEEP == "true") and default-branch pushes, so
@@ -1056,7 +1134,7 @@ backend-test-migrations:
 # Every other schedule (the weekly mutation and nightly load-test schedules)
 # skips it (Sonar and CVE ride the Nightly, which runs it). On those,
 # backend-test and backend-test-coverage still run (`changes:` is always true on
-# a schedule) but without .coverage.slow; measured impact ~5 statements of
+# a schedule) but without the .coverage.slow-* data; measured impact ~5 statements of
 # 31,449 (~0.016%) (#2489 caveat).
 # Instrumented like the shards: backend-test-coverage lists it with
 # `needs: optional: true`, so an MR pipeline that did not create this job still
@@ -1069,6 +1147,7 @@ backend-test-slow:
   timeout: 30m
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
+  parallel: 2
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $FUZZ_DEEP == "true"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
@@ -1077,6 +1156,8 @@ backend-test-slow:
       changes:
         - backend/boards/tests/test_seed_demo_data.py
         - backend/boards/tests/test_sample_boards.py
+        - backend/boards/tests/test_seed_analytics_history_2759.py
+        - backend/boards/services/flow_metrics.py
         - backend/boards/tests/test_container_delete_vs_card_entry_lock.py
         - backend/boards/tests/history_reconciliation.py
         - backend/boards/views/import_export.py
@@ -1103,12 +1184,19 @@ backend-test-slow:
   before_script: *backend-test-before-script
   script:
     - cd backend
-    # --nomigrations like the shards. No pytest-split: one job runs the whole
-    # marked set (25 tests) so there is nothing to balance.
-    - coverage run --parallel --data-file=.coverage.slow -m pytest
+    # --nomigrations like the shards. Two pytest-split shards (#2816) because
+    # this job was usually the last input backend-test-coverage waited on.
+    # Split from the same .test_durations as backend-test; pytest-split
+    # balances only what -m leaves selected. The `slow-` prefix keeps these
+    # data and report files apart from backend-test's numbered ones.
+    - coverage run --parallel --data-file=.coverage.slow-${CI_NODE_INDEX} -m pytest
+        --splitting-algorithm least_duration
+        --durations-path .test_durations
+        --group $CI_NODE_INDEX
+        --splits $CI_NODE_TOTAL
         -m "slow and not migrations"
         --strict-markers --nomigrations
-        --junitxml=test-results/junit-slow.xml
+        --junitxml=test-results/junit-slow-${CI_NODE_INDEX}.xml
         -o faulthandler_timeout=300
         -v
   allow_failure: false
@@ -1116,7 +1204,7 @@ backend-test-slow:
     paths:
       - backend/.coverage.*
     reports:
-      junit: backend/test-results/junit-slow.xml
+      junit: backend/test-results/junit-slow-*.xml
     when: always
     expire_in: 1 day
 
@@ -1185,6 +1273,8 @@ backend-test-coverage:
   rules:
     - changes:
         - backend/**/*
+        # test_entry_requirements_1923.py reads it (the frontend suite shares it).
+        - frontend/src/test/fixtures/entry-requirements-cases.json
         - requirements*.txt
         - .gitlab-ci.yml
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -1360,9 +1450,15 @@ backend-test-pg-matrix:
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:${PG_MAJOR}-alpine
       alias: postgres
-      # Server defaults otherwise (this matrix tests stock settings); the full
-      # statement text lets pg-activity-watch EXPLAIN a stall (#2536).
-      command: ["postgres", "-c", "track_activity_query_size=16384"]
+      # Not stock settings, on purpose; everything not listed here is the server
+      # default for that major. fsync, synchronous_commit and full_page_writes
+      # are off (#2817): they govern crash safety only, not query planning or SQL
+      # behavior, so the matrix still catches version-specific migration, SQL and
+      # planner differences, and this database is discarded with the job.
+      # track_activity_query_size lets pg-activity-watch EXPLAIN a stall (#2536).
+      # autovacuum=off for the reason on .pg-ci-test-flags (#2759): a mid-test
+      # ANALYZE took the [15] leg past this job's timeout on the seed tests.
+      command: *pg_ci_test_flags
     - name: ${DOCKERHUB_MIRROR}/valkey/valkey:8-alpine
       alias: valkey
   variables:
@@ -2837,6 +2933,9 @@ oidc-smoke:
         - scripts/helm-netpol-drill.sh
         - nginx/app.conf.template
         - nginx/app-http.conf.template
+        # Section 22 (#1464): the chart's backup engine must equal scripts/.
+        - scripts/backup.sh
+        - scripts/restore.sh
         - frontend/nginx.default.conf
         - frontend/Dockerfile
         - frontend/Dockerfile.prod
@@ -2850,6 +2949,9 @@ oidc-smoke:
         - scripts/helm-netpol-drill.sh
         - nginx/app.conf.template
         - nginx/app-http.conf.template
+        # Section 22 (#1464): the chart's backup engine must equal scripts/.
+        - scripts/backup.sh
+        - scripts/restore.sh
         - frontend/nginx.default.conf
         - frontend/Dockerfile
         - frontend/Dockerfile.prod
@@ -3115,7 +3217,7 @@ helm-template:
     - curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o /tmp/helm.tar.gz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
     - tar -xzf /tmp/helm.tar.gz -C /tmp linux-amd64/helm
     - mv /tmp/linux-amd64/helm /usr/local/bin/helm
-    - kind version && kubectl version --client=true 2>/dev/null | head -1 && helm version --short
+    - kind version && kubectl version --client=true 2>/dev/null | sed -n '1p' && helm version --short
     - until docker info >/dev/null 2>&1; do echo "waiting for dind..."; sleep 2; done
     - |
       # This dind daemon is a fresh, un-authenticated container per job
@@ -3322,6 +3424,10 @@ compose-prod-drill:
         - nginx/**/*
         - scripts/prod-compose-drill.sh
         - scripts/drill-image.sh
+        # Step 9 (#2626): the backup/restore round-trip.
+        - scripts/backup.sh
+        - scripts/restore.sh
+        - scripts/upgrade-drill-probe.py
         - .gitlab-ci.yml
         # What step 8 (#1364) exercises: login/CSRF/origin handling and the WS gate.
         - backend/accounts/**/*
@@ -3456,10 +3562,18 @@ frontend-lint:
 # run does not fit frontend-lint's 1024 MB heap cap: with the rule in
 # eslint.config.js, `npm run lint` died with "Reached heap limit" under
 # --max-old-space-size=1024 (node:22-alpine), and frontend-lint's 1500 MB
-# attempt was already OOM-killed (exit 137) on the 2 GB runner. Measured
-# 2026-11-22 on its own (node:22-alpine, docker --memory=2g): the smallest
-# heap cap that passes is 1408 MB (1344 fails), peak RSS about 1.6 GB, about
-# 25 s. 1536 adds about 9% headroom and is still well under the 2 GB limit.
+# attempt was already OOM-killed (exit 137) on the 2 GB runner. Peak heap grows
+# with the number of files the rule asks for types on, and the 420-odd src/test
+# files dominate it, so `npm run lint:typeaware` is four sequential ESLint
+# processes (#2532), each with its own heap: non-test src/, src/test names
+# starting a-d, the rest of src/test, and cardPeek.test.tsx alone (it only parses
+# through allowDefaultProject). The splits are --ignore-pattern complements in
+# package.json, so every file lints exactly once and new files are covered.
+# Measured 2026-11-28 (node:22-alpine, docker --memory=2g): the old single run
+# needed about 1.5 GB of heap and peaked at 1.72 GB RSS at 1536 (it died at that
+# cap on main); the largest split process passes at 1024 MB (fails at 896), peak
+# RSS about 1.2 GB. 1536 therefore leaves about a third of headroom; do not raise
+# it (1500 was OOM-killed above).
 # allow_failure: true until it has passed on the real runners: no runner's
 # memory is recorded in docs/maintainers/ci-runners.md, and the frontend-lint
 # 1500 MB kill above says the real headroom is smaller than a 2 GB container's.
@@ -3536,6 +3650,10 @@ script-tests:
         - scripts/**/*
         - .claude/kaizen-yield-state.json
         - .claude/hooks/**/*
+        # pre-tool-agent-budget.test.sh reads these for its wiring checks (#2564).
+        - .claude/settings.json
+        - .claude/skills/wave/SKILL.md
+        - .claude/agents/wave-harness-worker.md
         - backend/boards/**/*
         - backend/groups/**/*
         - backend/git_lens/**/*
@@ -3583,8 +3701,14 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/osv-severity-gate.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-safety.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/post-edit-checks.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/setup-hooks-check.test.sh
+    # pre-tool-agent-budget.sh is a Claude Code PreToolUse hook, not a CI gate (macrodream/blueprint#352, #2564).
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-tool-agent-budget.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/resolve-docs-version.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/resolve-docs-version.sh --self-test  # gate-selftest-parity (#2019)
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-path.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/refresh_test_durations.test.sh
     # Upgrade-drill and PG-matrix helpers (#2463).
@@ -3660,13 +3784,34 @@ help-link-anchors:
     - python3 scripts/check-help-link-anchors.py --self-test
     - python3 scripts/check-help-link-anchors.py
 
-# Astro docs-site prototype suites (#2614): version slugs, the mkdocs anchor
-# model, and the rewrite fact check's controls. The controls compare the
-# prototype root page with docs/index.md, so a docs/-only MR can break them;
-# nothing ran these suites before and main stayed red unnoticed. `changes:`
-# therefore covers both trees. Offline apart from `npm ci`; no site build.
-# Apart from the release banner, which the controls ignore, an edit that adds a
-# fact to docs/index.md must now be mirrored in the prototype's root page.
+# The always-loaded frontend rules stay short (#2681). Claude Code loads
+# frontend/CLAUDE.md into context on every frontend task; it had grown to 723 KB
+# before it was split into an index plus frontend/ui-conventions/ topic files.
+# Fails when the index exceeds 64 KiB, an index line exceeds 300 characters, an
+# index line points at a missing topic file or section, or a topic-file section
+# has no index line. Offline, standard library only.
+frontend-claude-md-size:
+  stage: lint
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/python:3.12-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: &frontend-claude-md-paths
+        - frontend/CLAUDE.md
+        - frontend/ui-conventions/**/*
+        - scripts/check-frontend-claude-md.py
+        - scripts/_paths.py
+        - .gitlab-ci.yml
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: *frontend-claude-md-paths
+  script:
+    - python3 scripts/check-frontend-claude-md.py --self-test
+    - python3 scripts/check-frontend-claude-md.py
+
+# docs-site unit suites (#2614, #2019): the version-slug guard and _redirects
+# rules, the mkdocs anchor model, the rewrite fact check and the docs/ converter,
+# each with negative controls. No build needed. The build and its checks are
+# docs-build below.
 docs-site-test:
   stage: test
   needs: []
@@ -3686,6 +3831,73 @@ docs-site-test:
     - npm ci --ignore-scripts --no-audit --no-fund
     - npm test
 
+# docs.visiban.com build (#2019). Builds both halves of the site with
+# docs-site/scripts/build-site.mjs: the newest GA snapshot at / and main's docs/
+# at /next/. Then runs the checks mkdocs --strict used to give us and more:
+# every page parses as MDX (a version cut must never be the first place that
+# fails), every page is in the sidebar or unpublished, every internal link and #anchor in the
+# built site resolves, and every anchor mike published for an archived version
+# still resolves. `pages` publishes the artifact.
+#
+# #1997/#2398: on main, a version whose release tag does not exist yet, or whose
+# tag pipeline's release-main-pipeline-guard is not `success`, is left out of
+# the build (DOCS_RELEASED_ONLY, checked per version with
+# scripts/resolve-docs-version.sh --require-tag, read with GITLAB_API_TOKEN).
+# So the release merge, which commits the new version's snapshot before the
+# tag exists, cannot switch / to the new release from main. The tag pipeline
+# builds everything; its `pages` waits for the guard.
+docs-build:
+  stage: test
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/node:24-alpine
+  variables:
+    # "Last updated" on each page is its source's last commit (docs/ for /next/,
+    # the snapshot file for / and an archived version); a shallow clone would
+    # date every page at the clone boundary.
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: &docs-build-paths
+        - .gitlab-ci.yml
+        - CHANGELOG.md
+        - docs-site/**/*
+        - docs/**/*
+        - scripts/resolve-docs-version.sh
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: *docs-build-paths
+      variables:
+        DOCS_RELEASED_ONLY: "1"
+  before_script:
+    - apk add --no-cache git bash python3
+    # check:archive and check:version-anchors read docs/ at each archived
+    # version's release tag (docs-versions.mjs `tag`).
+    - git fetch --quiet --tags origin
+  script:
+    - cd docs-site
+    # The release lookup runs first, before dependencies are installed: it needs
+    # only node, bash, git and python3. On main (DOCS_RELEASED_ONLY) it asks
+    # whether the newest listed docs version and the release .env.example names
+    # are published, and writes the answers to .stage/release-lookup.json, which
+    # build-site.mjs reads. Nothing after it asks again, so GITLAB_API_TOKEN,
+    # which only the lookup reads, is unset here and the rest of the job (the
+    # install, the build, the checks) runs in a minimal environment.
+    - node scripts/release-lookup.mjs
+    - unset GITLAB_API_TOKEN
+    # --ignore-scripts: the native pieces (sharp, rolldown, lightningcss) ship
+    # prebuilt as optional dependencies, so no install script is needed.
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - npm run build
+    - npm run check
+  artifacts:
+    paths:
+      - docs-site/dist/
+      # Whether `pages` may publish this build (docs-site/scripts/publish-decision.mjs).
+      - docs-site/publish-decision.txt
+    expire_in: 1 week
+
 # ─── Frontend — test ──────────────────────────────────────────────────────────
 
 frontend-test:
@@ -3702,6 +3914,9 @@ frontend-test:
         - backend/boards/tests/fixtures/filter_state_keys.json
         # helpLink.test.tsx reads it: the Help-link version segment must match (#2612).
         - scripts/resolve-docs-version.sh
+        # helpLink.test.tsx also reads the published slugs and the slug pattern
+        # from docs-site/ (docs-versions.mjs, scripts/version-slugs.mjs, #2019).
+        - docs-site/**/*
         # Every other file a test reads from outside frontend/ (#2613).
         # ciFrontendTestPaths.test.ts fails when a new read is not listed here,
         # and reads this file itself, hence the first entry.
@@ -4144,8 +4359,9 @@ changelog-check:
         exit 0
       fi
     - |
-      # Skip if the MR carries the no-changelog label
-      if echo "$CI_MERGE_REQUEST_LABELS" | tr ',' '\n' | grep -qx 'no-changelog'; then
+      # Skip if the MR carries the no-changelog label. No grep -q: the runner
+      # may enable pipefail, and grep -q exiting early can SIGPIPE tr (#2729).
+      if echo "$CI_MERGE_REQUEST_LABELS" | tr ',' '\n' | grep >/dev/null -x 'no-changelog'; then
         echo "INFO — 'no-changelog' label present; skipping."
         exit 0
       fi
@@ -4156,7 +4372,7 @@ changelog-check:
         '^\.gitlab(-ci\.yml|/)' \
         || true)
       MEANINGFUL=$(echo "$MEANINGFUL" | grep -Ev \
-        '^(docs/|README|CLAUDE\.md|\.gitignore|Makefile|scripts/|mkdocs\.yml)' \
+        '^(docs/|docs-site/|README|CLAUDE\.md|\.gitignore|Makefile|scripts/)' \
         || true)
       MEANINGFUL=$(echo "$MEANINGFUL" | grep -Ev \
         '\.(md|sh)$' \
@@ -4602,6 +4818,24 @@ frontend-license-check:
     - npx --yes license-checker@25.0.1 --excludePrivatePackages --json --out ../npm-licenses.json
     - python3 ../scripts/license-gate.py --npm ../npm-licenses.json
 
+# docs-site's npm dependencies (#2019): the same GPL gate as frontend-license-check.
+# Its lockfile carries LGPL-3.0-or-later entries (sharp's optional libvips
+# binaries); the project's rules allow LGPL, which license-gate.py does not block.
+docs-site-license-check:
+  extends: [.rules-license-check, .npm-cache]
+  stage: security
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/node:24-alpine
+  before_script:
+    - apk add --no-cache python3
+    - cd docs-site
+    - npm ci --prefer-offline --ignore-scripts
+  script:
+    - python3 ../scripts/license-gate.py --self-test
+    # --excludePrivatePackages drops only the site itself, which declares no license.
+    - npx --yes license-checker@25.0.1 --excludePrivatePackages --json --out ../docs-site-npm-licenses.json
+    - python3 ../scripts/license-gate.py --npm ../docs-site-npm-licenses.json
+
 # trivy: filesystem scan of the repository for known-vulnerable declared
 # dependencies, IaC misconfigurations in Dockerfiles, and committed secrets.
 #
@@ -4660,6 +4894,7 @@ trivy-scan:
         - backend/requirements-build.lock
         - frontend/package-lock.json
         - clients/typescript/package-lock.json
+        - docs-site/package-lock.json
         - helm/**/*
         - .gitlab-ci.yml
         - .trivyignore.yaml
@@ -4766,6 +5001,7 @@ dep-scan-osv:
         --lockfile backend/requirements.txt
         --lockfile frontend/package-lock.json
         --lockfile clients/typescript/package-lock.json
+        --lockfile docs-site/package-lock.json
         --format json
         --output-file osv-report.json
         || true
@@ -5205,7 +5441,7 @@ frontend-docker-build-prod:
 #
 # This job resolves the newest `main` pipeline (source push/web) at
 # $CI_COMMIT_SHA and judges it job by job, not by its top-level status (which
-# `docs-deploy` left `manual` keeps unresolved): every job must be `success`
+# a `manual` job left unplayed keeps unresolved): every job must be `success`
 # unless scripts/wait-for-main-pipeline.py exempts it, allow_failure or not, and
 # a fixed set that runs on every main pipeline must be present. It polls while
 # main is still running, then fails closed: no pipeline, an API error or a
@@ -5213,7 +5449,7 @@ frontend-docker-build-prod:
 # `--check-ci-file` fails if one stops doing so. There is no bypass variable.
 #
 # Also runs on main/schedule pipelines, where it exits at once: the docker-push
-# and docs-deploy jobs that need it exist there too, and a strict `needs:` (not
+# and pages jobs that need it exist there too, and a strict `needs:` (not
 # `optional: true`) makes GitLab refuse to create a tag pipeline in which the
 # guard is missing, rather than publishing without it.
 #
@@ -5225,7 +5461,7 @@ frontend-docker-build-prod:
 # docs/maintainers/tokens-and-rotation.md. Diagnosing a refusal:
 # docs/maintainers/known-ci-failures.md.
 release-main-pipeline-guard:
-  interruptible: false  # seconds on main; keeps docs-deploy's only need from being canceled (#2421)
+  interruptible: false  # seconds on main; keeps pages' guard need from being canceled (#2421)
   stage: lint
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
@@ -5490,9 +5726,9 @@ arm64-runner-preflight:
     # its daemon-free self-test runs here, ahead of them (gate-selftest-parity).
     - bash scripts/docker-push-retry.sh --self-test
     - |
-      # `set -eu` only, not `-o pipefail` — alpine's default /bin/sh (busybox
-      # ash) doesn't support that option and errors out immediately on it,
-      # matching every other inline script in this file (none use pipefail).
+      # `set -eu` only. GitLab Runner may enable pipefail for `sh` scripts
+      # when the shell supports it (busybox ash does), so treat inline pipelines
+      # here as pipefail-on (#2729).
       set -eu
       if [ -z "${RUNNER_STATUS_TOKEN:-}" ]; then
         echo "ERROR: RUNNER_STATUS_TOKEN not set — cannot verify an arm64 runner is online"
@@ -5704,7 +5940,7 @@ frontend-docker-push-arm64:
       echo "${MANIFEST_TOOL_SHA256}  /tmp/manifest-tool.tar.gz" | sha256sum -c -
       mkdir -p /tmp/manifest-tool-extracted
       tar xzf /tmp/manifest-tool.tar.gz -C /tmp/manifest-tool-extracted
-      MT_BIN="$(find /tmp/manifest-tool-extracted -type f -name '*linux-amd64*' | head -1)"
+      MT_BIN="$(find /tmp/manifest-tool-extracted -type f -name '*linux-amd64*' | sed -n '1p')"
       if [ -z "${MT_BIN}" ]; then
         echo "ERROR: no linux-amd64 binary found in the manifest-tool release tarball. Contents:"
         find /tmp/manifest-tool-extracted -type f
@@ -6339,8 +6575,8 @@ github-release:
       # GitHub "pre-release" badge can never disagree with them (#1410). Anything
       # not strictly vX.Y.Z (alpha/beta/rc, or any other suffix) is a pre-release.
       STABLE="$(bash scripts/classify-release-tag.sh "${CI_COMMIT_TAG}" | sed -n 's/^STABLE=//p')"
-      # No pipefail in alpine sh: a missing/crashed script would leave STABLE empty
-      # and silently flag a real stable release as --prerelease, so fail loudly.
+      # Do not rely on pipefail to catch a missing/crashed script: an empty STABLE
+      # would silently flag a real stable release as --prerelease, so fail loudly.
       [ -n "$STABLE" ] || { echo "classify-release-tag.sh produced no STABLE value for ${CI_COMMIT_TAG}" >&2; exit 1; }
       PRERELEASE_FLAG=""
       if [ "$STABLE" != "true" ]; then
@@ -6364,110 +6600,11 @@ github-release:
         ${PRERELEASE_FLAG}
       rm -f "$NOTES_FILE"
 
-# ─── Docs — versioned with mike ───────────────────────────────────────────────
+# ─── Docs — docs.visiban.com (#2019) ─────────────────────────────────────────
 #
-# mike manages a versioned MkDocs site on the gh-pages branch.
-# Docs are deployed by scripts/release.sh as part of the release process.
-#
-# This CI job exists only as a manual recovery tool — e.g. if a release script
-# run was interrupted after tagging but before mike deployed. To redeploy:
-# CI/CD → Run pipeline on main → set DOCS_VERSION=<version tag> → play job.
-# The docs content used is whatever is on main at the time of the manual trigger.
-#
-# After mike pushes to gh-pages, GitLab triggers a new pipeline on that branch.
-# The "pages" job (which must be named exactly "pages") runs there, copies the
-# branch content to public/, and GitLab Pages serves it at docs.visiban.com.
-#
-# Required CI/CD project variable (Settings → CI/CD → Variables):
-#   DOCS_DEPLOY_TOKEN — a project access token with "write_repository" scope,
-#                       used so mike can push to the gh-pages branch.
-#                       Create at Settings → Access Tokens → role: Developer,
-#                       scope: write_repository. Store as a masked variable.
-#
-# Added: 2026-03-13
-
-docs-deploy:
-  interruptible: false  # publishes the docs site (#2419)
-  retry: 0  # publishes the docs site; not re-run blindly (#2462)
-  stage: deploy
-  image: ${DOCKERHUB_MIRROR}/python:3.12-slim
-  # #1154: the tag-pipeline run waits for the guard. On main the guard exits at
-  # once, so the main run is not gated; #1997: instead, main skips any version
-  # whose tag is not on origin yet (`resolve-docs-version.sh --require-tag`). The
-  # release merge sets APP_VERSION=<tag> before the tag exists, so its versioned
-  # docs are now published only by the tag pipeline, after the guard.
-  needs: [release-main-pipeline-guard]
-  variables:
-    DOCS_VERSION: ""
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq git
-    - !reference [.pip-floor, script]
-    - pip install --quiet -r docs/requirements.txt
-    - git config user.email "ci@visiban.com"
-    - git config user.name "Visiban CI"
-    - git remote set-url origin "https://oauth2:${DOCS_DEPLOY_TOKEN}@gitlab.com/${CI_PROJECT_PATH}.git"
-    # Restore existing gh-pages history so mike can append to it.
-    # Force-update in case a stale local branch exists from a previous job on the same runner.
-    - git fetch origin gh-pages --depth=1 && (git branch -f gh-pages origin/gh-pages 2>/dev/null || git branch gh-pages origin/gh-pages) || true
-  script:
-    # Self-test runs first, per #1093's gate-selftest-parity rule.
-    - bash scripts/resolve-docs-version.sh --self-test
-    - |
-      # Resolution + v-prefix normalization lives in a standalone script so
-      # it's unit-testable (scripts/tests/resolve-docs-version.test.sh) —
-      # see scripts/resolve-docs-version.sh for why normalization must be
-      # unconditional across all three VERSION sources (#1270).
-      # --require-tag (#1997): a push to main whose APP_VERSION tag does not exist
-      # yet (the release merge) deploys nothing; the tag pipeline publishes it.
-      # #2398: also requires the tag pipeline's release-main-pipeline-guard job to
-      # be `success` (read with GITLAB_API_TOKEN, the guard's own variable), so a
-      # refused release's tag cannot publish its docs from main.
-      rc=0; VERSION=$(scripts/resolve-docs-version.sh --require-tag) || rc=$?
-      if [ "$rc" -eq 3 ]; then
-        echo "INFO: the release tag does not exist yet; its versioned docs are published by the tag pipeline, after release-main-pipeline-guard."
-        exit 0
-      elif [ "$rc" -eq 5 ]; then
-        echo "INFO: the release tag exists but its release-main-pipeline-guard job is not success (refused, still running, or missing); not deploying its docs from main. The tag pipeline's docs-deploy publishes them once the guard passes (#2398)."
-        exit 0
-      elif [ "$rc" -eq 4 ]; then
-        echo "ERROR: could not look up the release tag or its release-main-pipeline-guard status (is GITLAB_API_TOKEN available on main?); failing rather than silently skipping the docs deploy." >&2
-        exit 1
-      elif [ "$rc" -ne 0 ]; then
-        # Manual trigger from main without DOCS_VERSION set and no APP_VERSION found.
-        echo "INFO: no version to deploy. Re-run with DOCS_VERSION=<tag> to publish docs."
-        exit 0
-      fi
-      if echo "$VERSION" | grep -qE '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
-        MINOR=$(echo "$VERSION" | grep -oE '^v?[0-9]+\.[0-9]+')
-        mike deploy --push --update-aliases "$VERSION" "${MINOR}" latest
-        mike set-default --push "${MINOR}"
-      else
-        mike deploy --push --update-aliases "$VERSION" next
-      fi
-  rules:
-    # Auto-deploy on version tags (pushed by scripts/release.sh)
-    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
-      variables:
-        DOCS_VERSION: $CI_COMMIT_TAG
-    # Auto-deploy on main when docs content or mkdocs config changes
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      changes:
-        - docs/**/*
-        - mkdocs.yml
-      when: on_success
-    # Manual recovery on main — set DOCS_VERSION in pipeline variables
-    #
-    # allow_failure: true is required here even though this is already a
-    # manual job: when `when: manual` is set inside a `rules:` entry (as
-    # opposed to bare at the job level), GitLab defaults allow_failure to
-    # false, not true — so without this, an un-triggered docs-deploy blocks
-    # main's pipeline from ever reporting "success", which shows as
-    # "blocked"/manual (not green) on the pipeline widget and the
-    # shields.io/GitLab pipeline badge. seed-demo-data and nightly-load-test
-    # already set this explicitly for the same reason.
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      when: manual
-      allow_failure: true
+# Built by docs-build (test stage) and published by `pages` below. mike and the
+# gh-pages branch are retired: gh-pages is frozen as an archive and nothing
+# reads or writes it. Runbook: docs/maintainers/docs-site.md.
 
 # ─── Nightly schedule: CVE/OSV, Sonar, deep fuzz, kaizen (#1383) ─────────────
 #
@@ -6501,12 +6638,13 @@ docs-deploy:
 # Deletes remote branches that have been fully merged into main.
 # Runs on a GitLab CI schedule (e.g. weekly) — not on every push.
 #
-# Requires the same DOCS_DEPLOY_TOKEN variable used by docs-deploy
-# (write_repository scope is sufficient to delete branches).
+# Requires DOCS_DEPLOY_TOKEN (write_repository scope is sufficient to delete
+# branches). Despite its name it is now used only here: the docs deploy pushes
+# nothing since #2019. See docs/maintainers/tokens-and-rotation.md.
 #
 # Protected branches (main, gh-pages) are never touched — GitLab enforces
 # this server-side regardless, but the grep exclude below makes the intent
-# explicit. The gh-pages branch is managed by mike and must never be deleted.
+# explicit. The gh-pages branch is mike's frozen archive (#2019) and is not deleted here.
 #
 # To configure the schedule: CI/CD → Schedules → New schedule → set branch
 # to main and cron to "0 3 * * 1" (Mondays at 03:00 UTC).
@@ -6666,7 +6804,8 @@ backend-benchmark:
 # ─── Nightly load test ─────────────────────────────────────────────────────────
 #
 # Measures p50/p95/p99 latency for the endpoints most sensitive to data volume
-# and fails the pipeline if any exceeds its committed budget (#1082).
+# and fails the pipeline if any exceeds its committed budget (#1082). A p95
+# breach is re-measured once and fails only if it breaches again (#2726).
 #
 # Why this exists alongside perf-check/perf-bench: those two are both a
 # query-COUNT check (static N+1 review and on-demand query counting) — neither
@@ -6756,8 +6895,9 @@ nightly-load-test:
     # fails the run with analytics_busy. Two is the fan-out width
     # (_OVERVIEW_PATHS in scripts/nightly_load_test.py). This is NOT the
     # shipped configuration: the job runs at ANALYTICS_MAX_CONCURRENT=2 (the
-    # default is 1) and the web app sends these two reads one after the other
-    # (#2428), so it measures neither. What it measures is each endpoint's
+    # default is 1), and opening the Overview sends only metrics/overview/;
+    # analytics/ is sent when the Table view opens or Export is clicked
+    # (#2778), so it measures neither. What it measures is each endpoint's
     # latency, and the cost of two overlapping reads, with no admission queue.
     ANALYTICS_MAX_CONCURRENT: "2"
     # Exit run (#2588), manual pipelines only; the scheduled nightly leaves all of these at their
@@ -7021,19 +7161,44 @@ schedule-config-check:
     - bash scripts/check-pipeline-schedules.sh --self-test
     - bash scripts/check-pipeline-schedules.sh
 
-# Runs on the gh-pages branch after docs-deploy pushes to it.
-# Copies the branch content to public/ for GitLab Pages to serve.
-# The job name must be exactly "pages" for GitLab Pages to pick it up.
+# GitLab Pages: publishes docs-build's dist/ as docs.visiban.com (#2019). The
+# job name must be exactly "pages". Runs on release tags (after the guard, like
+# every publish job) and on main when the docs change, so a docs fix to either
+# the GA snapshot or docs/ is live once it merges.
+#
+# A deploy replaces the whole site, so a build older than what is live must not
+# publish: on main, one that left out the newest listed version (its release is
+# not published yet); on a tag, any tag but the newest release tag (a re-run, or
+# a patch on an older line). docs-build decides (publish-decision.txt); a skip
+# exits 3, an allowed failure, so nothing deploys and the pipeline stays green
+# (WARN_TOLERATED in scripts/wait-for-main-pipeline.py). A missing decision
+# fails the job.
 pages:
   interruptible: false  # GitLab Pages deploy (#2419)
   retry: 0  # GitLab Pages deploy; not re-run blindly (#2462)
   stage: deploy
   image: ${DOCKERHUB_MIRROR}/alpine:3.19
-  needs: []
+  needs: [docs-build, release-main-pipeline-guard]
+  allow_failure:
+    exit_codes: [3]
   script:
-    - cp -r . public
+    # Block scalars: a plain scalar containing "ERROR: " parses as a YAML mapping.
+    - |
+      test -s docs-site/publish-decision.txt || { echo "ERROR: docs-build wrote no publish decision; not publishing"; exit 1; }
+    - cat docs-site/publish-decision.txt
+    - if grep -q '^skip:' docs-site/publish-decision.txt; then echo "NOT PUBLISHING docs.visiban.com (see the line above)"; exit 3; fi
+    - |
+      grep -q '^publish:' docs-site/publish-decision.txt || { echo "ERROR: unreadable publish decision; not publishing"; exit 1; }
+    - rm -rf public
+    - cp -r docs-site/dist public
   artifacts:
     paths:
       - public/
   rules:
-    - if: '$CI_COMMIT_BRANCH == "gh-pages"'
+    # docs-build never runs on a schedule, and a `needs:` on a job that is not
+    # in the pipeline makes GitLab refuse to create it.
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: *docs-build-paths

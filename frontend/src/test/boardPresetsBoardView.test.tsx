@@ -86,6 +86,9 @@ vi.mock('../api/boards', () => ({
   updateSwimlane: vi.fn(),
 }))
 vi.mock('../api/cards', () => ({ createCard: vi.fn(), updateCard: vi.fn() }))
+vi.mock('../components/Board/DimensionMatrixView', () => ({
+  default: ({ ignoredFilters = [] }: { ignoredFilters?: string[] }) => <p data-testid="matrix-ignored">{ignoredFilters.join(',')}</p>,
+}))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
 vi.mock('../components/Card/CardDetail', () => ({ default: () => <div data-testid="card-detail" /> }))
@@ -96,10 +99,12 @@ vi.mock('../components/Board/BoardSettingsModal', () => ({
     <div data-testid="settings-modal" data-density-source={JSON.stringify(densityPresetSource ?? null)} />
   ),
 }))
+// The latest props BoardView gave the bar, so a test can drive its onChange (#2742).
+const barProps = vi.hoisted(() => ({ current: null as null | { filters: Record<string, unknown>; onChange: (f: Record<string, unknown>) => void } }))
 vi.mock('../components/Board/FilterBar', () => ({
-  default: () => <div data-testid="filter-bar" />,
+  default: (props: { filters: Record<string, unknown>; onChange: (f: Record<string, unknown>) => void }) => { barProps.current = props; return <div data-testid="filter-bar" /> },
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
-  countActiveFilters: () => 0,
+  countActiveFilters: (f: { dueDate?: unknown; dueRange?: unknown }) => (f.dueDate ? 1 : 0) + (f.dueRange ? 1 : 0),
   isCustomFieldFilterActive: () => false,
 }))
 vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({ default: () => <div /> }))
@@ -154,6 +159,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -307,7 +313,7 @@ describe('BoardView — board presets (#1146)', () => {
     })
 
     // #2271: the swimlane band shows the first two lane fields at every density and
-    // folds the rest behind the N fields toggle, for every preset (the redesign replaces the grid for every
+    // folds the rest behind "Show N more" (#2658: a board with no tiers set derives them), for every preset (the redesign replaces the grid for every
     // preset, so the old #1417 density-following chip cap no longer exists).
     describe('swimlane band fields (#2271)', () => {
       const defs = Array.from({ length: 6 }, (_, i) => ({
@@ -323,10 +329,10 @@ describe('BoardView — board presets (#1146)', () => {
           swimlanes: [{ ...base.swimlanes[0], custom_field_values: defs.map((d) => ({ field_definition: d.id, value: `val${d.id}` })) }],
         })
       }
-      it.each(['comfortable', 'standard', 'dense'] as const)('Classic %s shows 2 of 6 fields and a 6 fields toggle', (card_density) => {
+      it.each(['comfortable', 'standard', 'dense'] as const)('Classic %s shows 2 of 6 fields and a Show 4 more toggle', (card_density) => {
         renderBoard(pinnedBoard(card_density), 'preset=classic')
         expect(screen.queryAllByText(/^val\d$/)).toHaveLength(2)
-        expect(screen.getByRole('button', { name: '6 fields: show all field values for Customer A' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Show 4 more fields for Customer A' })).toBeInTheDocument()
       })
     })
 
@@ -909,6 +915,25 @@ describe('BoardView — Show chips (#2272)', () => {
     expect(screen.queryByText('Overdue one')).not.toBeInTheDocument()
   })
 
+  it('#2742 — f_due_from / f_due_to in the URL apply the Custom range on load', () => {
+    const board = makeBoard({ cards: [
+      makeCard(1, { title: 'In range', due_date: '2026-06-15' }),
+      makeCard(2, { title: 'After range', due_date: '2026-07-15' }),
+      makeCard(3, { title: 'No date', due_date: null }),
+    ] })
+    renderBoard(board, 'f_due_from=2026-06-01&f_due_to=2026-06-30')
+    expect(screen.getByText('In range')).toBeInTheDocument()
+    expect(screen.queryByText('After range')).not.toBeInTheDocument()
+    expect(screen.queryByText('No date')).not.toBeInTheDocument()
+  })
+
+  it('#2742 — a link naming a preset and a range applies only the preset', () => {
+    const board = makeBoard({ cards: [makeCard(1, { title: 'Overdue one', due_date: '2026-06-10' }), makeCard(2, { title: 'Later', due_date: '2026-09-10' })] })
+    renderBoard(board, 'f_due=overdue&f_due_from=2026-09-01')
+    expect(screen.getByText('Overdue one')).toBeInTheDocument()
+    expect(screen.queryByText('Later')).not.toBeInTheDocument()
+  })
+
   it('swatches reuse the collapsed-lane square tokens', () => {
     renderBoard(chipBoard())
     expect(chip(/^Overdue/).querySelector('span[aria-hidden="true"]')).toHaveClass('bg-danger-emphasis')
@@ -957,5 +982,44 @@ describe('BoardView — Show chips (#2272)', () => {
   it('says so when only the chip empties the board, and does not count chip-hidden cards as filtered out', () => {
     renderBoard(makeBoard({ cards: [makeCard(1, { title: 'Calm one' })] }), 'show=overdue')
     expect(screen.getByText('No cards are overdue')).toBeInTheDocument()
+  })
+})
+
+describe('Due date Custom range in the board view (#2742, #2697)', () => {
+  const lastParams = () => urlHistory[urlHistory.length - 1]
+  beforeEach(() => { urlHistory.length = 0; barProps.current = null })
+
+  it('writes f_due_from / f_due_to to the URL when a range is set and removes them when it is cleared', async () => {
+    renderBoard()
+    fireEvent.keyDown(document.body, { key: 'f' })
+    expect(await screen.findByTestId('filter-bar')).toBeInTheDocument()
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, dueRange: { from: '2026-03-01', to: '2026-03-31' } }) })
+    expect(lastParams().get('f_due_from')).toBe('2026-03-01')
+    expect(lastParams().get('f_due_to')).toBe('2026-03-31')
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, dueRange: { from: '2026-03-01' } }) })
+    expect(lastParams().get('f_due_from')).toBe('2026-03-01')
+    expect(lastParams().has('f_due_to')).toBe(false)
+    act(() => { barProps.current!.onChange({ ...barProps.current!.filters, dueRange: undefined }) })
+    expect(lastParams().has('f_due_from')).toBe(false)
+    expect(lastParams().has('f_due_to')).toBe(false)
+  })
+
+  it('the matrix names an active Custom due range among the filters it ignores', () => {
+    renderBoard(makeBoard(), '?layout=matrix&f_due_from=2026-03-01&f_due_to=2026-03-31')
+    expect(screen.getByTestId('matrix-ignored')).toHaveTextContent('due date')
+  })
+
+  it('on a phone the result count is its own line under the toolbar while a filter is active', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((q: string) => ({ matches: q.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    })
+    try {
+      renderBoard(makeBoard(), '?f_due_from=2026-03-01')
+      expect(screen.getByTestId('filters-result-count')).toHaveTextContent('2 of 3 cards')
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
   })
 })

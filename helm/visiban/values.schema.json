@@ -126,6 +126,10 @@
               "description": "WEBHOOK_ALLOWED_PRIVATE_TARGETS (#863). Comma-separated exact hostnames, private IPs or private CIDRs webhooks may target. Empty (default) means public destinations only.",
               "type": "string"
             },
+            "smtpAllowPrivateHosts": {
+              "description": "SMTP_ALLOW_PRIVATE_HOSTS (#1878). true lets a mail host entered in the admin UI be on the local machine (loopback or link-local). Default false.",
+              "type": "boolean"
+            },
             "webhookHostMaxPerMinute": {
               "description": "WEBHOOK_HOST_MAX_PER_MINUTE (#2055). Webhook deliveries per minute to one destination host, shared by every board on the instance. 0 turns the limit off. Default 120.",
               "type": "integer",
@@ -161,6 +165,11 @@
               "type": "integer",
               "minimum": 1,
               "description": "ANALYTICS_MAX_MOVEMENTS: movement rows one analytics request may hold in memory before it is refused; rows read and dropped card by card have a fixed ceiling of 4x this (#2428)."
+            },
+            "analyticsMaxSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "ANALYTICS_MAX_SECONDS: wall-clock seconds one admitted analytics request may run before it is stopped with analytics_timeout and its slot freed."
             },
             "attachmentMaxPerCard": {
               "description": "ATTACHMENT_MAX_PER_CARD — most attachments one card may hold (#2007). 0 = no limit.",
@@ -278,6 +287,7 @@
           "additionalProperties": false,
           "properties": {
             "enabled": { "type": "boolean" },
+            "keepOnUninstall": { "description": "Annotate the media PVC helm.sh/resource-policy: keep so helm uninstall leaves the attachments in place (#1464).", "type": "boolean" },
             "size": { "type": "string" },
             "storageClassName": { "type": "string" },
             "accessModes": {
@@ -556,6 +566,89 @@
                 "denyCIDRsIPv6": { "type": "array", "minItems": 1, "items": { "type": "string" } },
                 "allowedCIDRs": { "type": "array", "items": { "type": "string" } }
               }
+            }
+          }
+        }
+      }
+    },
+"backup": {
+      "description": "Opt-in backup CronJob (templates/backup.yaml, #1464): pg_dump + media archive to a PVC, via the same scripts/backup.sh the Compose install uses. Off by default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "schedule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "retentionDays": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "includeMedia": {
+          "type": "boolean"
+        },
+        "image": {
+          "description": "Image with pg_dump and psql. Its major version must be >= the PostgreSQL server's.",
+          "type": "string",
+          "minLength": 1
+        },
+        "activeDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "backoffLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "startingDeadlineSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "successfulJobsHistoryLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedJobsHistoryLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resources": {
+          "description": "Passed through with toYaml.",
+          "type": "object"
+        },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingClaim": {
+              "type": "string"
+            },
+            "size": {
+              "type": "string"
+            },
+            "storageClassName": {
+              "type": "string"
+            },
+            "accessModes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "ReadWriteOnce",
+                  "ReadOnlyMany",
+                  "ReadWriteMany",
+                  "ReadWriteOncePod"
+                ]
+              }
+            },
+            "keepOnUninstall": {
+              "type": "boolean"
             }
           }
         }

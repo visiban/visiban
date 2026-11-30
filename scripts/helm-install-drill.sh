@@ -673,10 +673,10 @@ print("VALKEY_AUTH_ROUNDTRIP_OK")
   live="$(kubectl -n "$NAMESPACE" get secret "$secret_name" -o go-template="{{index .data \"$secret_key\"}}" | base64 -d)"
   [ "$live" = "$pw" ] \
     || die "$label: control failed — Secret $secret_name/$secret_key does not hold the drill password, so the plaintext check below would prove nothing"
-  if kubectl -n "$NAMESPACE" get configmap,statefulset,deployment,cronjob,job,pod,service,networkpolicy -o yaml | grep -qF -- "$pw"; then
+  if kubectl -n "$NAMESPACE" get configmap,statefulset,deployment,cronjob,job,pod,service,networkpolicy -o yaml | grep >/dev/null -F -- "$pw"; then
     die "$label: the Valkey password appears as plaintext in a non-Secret object (ConfigMap, workload or pod spec)"
   fi
-  if helm get manifest "$AUTH_RELEASE" --namespace "$NAMESPACE" | grep -qF -- "$pw"; then
+  if helm get manifest "$AUTH_RELEASE" --namespace "$NAMESPACE" | grep >/dev/null -F -- "$pw"; then
     die "$label: the Valkey password appears as plaintext in 'helm get manifest'"
   fi
   ok "$label: the password is in Secret $secret_name only — no plaintext in any other object or in 'helm get manifest'"
@@ -859,10 +859,10 @@ print("EXTERNAL_REDIS_ROUNDTRIP_OK")
   # control first proves the Secret the backend reads really holds it.
   live="$(kubectl -n "$NAMESPACE" get secret drill-extredis -o go-template='{{index .data "redis-password"}}' | base64 -d)"
   [ "$live" = "$EXT_PW" ] || die "control failed — drill-extredis does not hold the drill password, so the plaintext check would prove nothing"
-  if kubectl -n "$NAMESPACE" get configmap,statefulset,deployment,cronjob,job,pod,service -o yaml | grep -qF -- "$EXT_PW"; then
+  if kubectl -n "$NAMESPACE" get configmap,statefulset,deployment,cronjob,job,pod,service -o yaml | grep >/dev/null -F -- "$EXT_PW"; then
     die "the external Redis password appears as plaintext in a non-Secret object"
   fi
-  if helm get manifest "$EXT_RELEASE" --namespace "$NAMESPACE" | grep -qF -- "$EXT_PW"; then
+  if helm get manifest "$EXT_RELEASE" --namespace "$NAMESPACE" | grep >/dev/null -F -- "$EXT_PW"; then
     die "the external Redis password appears as plaintext in 'helm get manifest'"
   fi
   ok "the password is in Secrets only — no plaintext in any other object or in 'helm get manifest'"

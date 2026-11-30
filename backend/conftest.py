@@ -47,6 +47,58 @@ def pytest_configure(config):
     hashers.get_hashers.cache_clear()
     hashers.get_hashers_by_algorithm.cache_clear()
 
+
+@pytest.fixture(autouse=True)
+def _isolate_process_global_state():
+    """After every test, reseed ``random`` and empty the in-memory channel layer (#2815).
+
+    Runs at teardown, so it protects the test after the one that leaked; the
+    first test of a class that seeds ``random`` in ``setUpTestData`` still sees
+    that seed. Two process-wide objects outlive a test, and together they
+    failed ``groups/tests/test_group_consumer_access_recheck.py`` in full runs
+    only. Reproduced with reset off by these four node ids, in this order:
+    ``boards/tests/test_seed_demo_data.py::SeedCreateTests::test_label_names``,
+    ``accounts/tests/test_ws_credential_revocation_e2e.py``,
+    ``boards/tests/test_seed_demo_data.py::SeedResetDatabaseTests::test_reset_signs_everyone_out_and_removes_visitor_leftovers``,
+    ``groups/tests/test_group_consumer_access_recheck.py``.
+
+    The global ``random`` stream: ``seed_demo_data`` calls ``random.seed(42)``
+    on the module-level generator, and a default run always makes the same
+    draws, so every in-process run leaves ``random`` in the same state. The
+    credential-revocation sockets opened after one run and the recheck sockets
+    opened after the next (``SeedResetDatabaseTests`` is a TransactionTestCase,
+    so it runs between them) draw from that same state, and Channels'
+    ``InMemoryChannelLayer.new_channel`` names channels with ``random.choice``:
+    the recheck tests are handed the credential-revocation tests' channel
+    names.
+
+    The channel layer: ``get_channel_layer()`` caches one
+    ``InMemoryChannelLayer`` for the whole process. A credential-revocation
+    test ends on a server-side close it never answers with a disconnect, so
+    the consumer's ``group_discard`` never runs and its channel stays in
+    ``board_<id>``. The reset-database seed restarts the id sequences, so the
+    boards it creates reuse those ids, and the ``board_event`` frames it
+    broadcasts are queued for the dead channels. A recheck ``GroupConsumer``
+    handed one of those names receives that frame, has no handler for it,
+    and dies with ``ValueError: No handler for message type board_event``.
+
+    Either step alone breaks that chain; both stay because each closes a
+    separate leak. Reseeded, not restored: restoring the state a test started
+    with would hand the next test the very sequence this one drew. A test
+    that wants a deterministic stream still seeds it itself, as
+    ``seed_demo_data`` does. Emptying the layer means no test receives
+    another test's frames, whatever channel name it is given.
+
+    The reset itself is ``boards.tests.suite_isolation.reset_process_global_state``,
+    imported here at teardown (Django is configured by then), so its test can
+    call it directly and patch it.
+    """
+    yield
+    from boards.tests.suite_isolation import reset_process_global_state
+
+    reset_process_global_state()
+
+
 def migrations_guard_error(items, nomigrations):
     """Return an error message when a `migrations` test would run without migrations.
 

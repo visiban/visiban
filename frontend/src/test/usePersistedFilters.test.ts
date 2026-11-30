@@ -28,6 +28,20 @@ describe('usePersistedFilters', () => {
     expect(again.result.current.filters).not.toHaveProperty('trackStates')
   })
 
+  it('loads a Custom due range from localStorage and drops a malformed one (#2742)', () => {
+    const store = makeLocalStorageMock()
+    Object.defineProperty(globalThis, 'localStorage', { value: store, writable: true, configurable: true })
+    store.setItem('board:9:filters', JSON.stringify({ dueRange: { from: '2026-03-01', to: '2026-03-31' } }))
+    const { result } = renderHook(() => usePersistedFilters(9))
+    expect(result.current.filters).toMatchObject({ dueDate: null, dueRange: { from: '2026-03-01', to: '2026-03-31' } })
+    store.setItem('board:9:filters', JSON.stringify({ dueRange: { from: 'soon', to: 7 } }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters).not.toHaveProperty('dueRange')
+    store.setItem('board:9:filters', JSON.stringify({ dueRange: ['2026-03-01'] }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters).not.toHaveProperty('dueRange')
+    store.setItem('board:9:filters', JSON.stringify({ dueDate: 'today' }))
+    expect(renderHook(() => usePersistedFilters(9)).result.current.filters).not.toHaveProperty('dueRange')
+  })
+
   const mockStorage = makeLocalStorageMock()
 
   beforeEach(() => {

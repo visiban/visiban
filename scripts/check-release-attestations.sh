@@ -444,7 +444,7 @@ STUB
   reset; run
   check "exits 0" "$([ "$rc" -eq 0 ] && echo 0 || echo 1)"
   check "counts 8 attestations (2 registries x 2 images x 2 arches)" \
-    "$(echo "$out" | grep -q '8 attestation(s) verified' && echo 0 || echo 1)"
+    "$(grep -q '8 attestation(s) verified' <<<"$out" && echo 0 || echo 1)"
   check "uses the tag-only identity" \
     "$(grep -qF "$IDENTITY_TAG" "$tmp/identity.log" && ! grep -qF "$IDENTITY_BACKFILL" "$tmp/identity.log" && echo 0 || echo 1)"
 
@@ -452,7 +452,7 @@ STUB
   reset; : > "$tmp/empty-att"; run
   check "exits 1 (never a silent pass)" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "names ZERO attestations and the digest" \
-    "$(echo "$out" | grep -q "reg.example.com/v/v/backend@$AMD (amd64 of v1.2.0).*ZERO" && echo 0 || echo 1)"
+    "$(grep -q "reg.example.com/v/v/backend@$AMD (amd64 of v1.2.0).*ZERO" <<<"$out" && echo 0 || echo 1)"
 
   echo "case: attestation for the wrong subject"
   reset; : > "$tmp/bad-subject"; run
@@ -462,24 +462,24 @@ STUB
   reset; : > "$tmp/no-att"; run
   check "exits 1" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "names the registry, image and digest" \
-    "$(echo "$out" | grep -q "ghcr.example/v/v/frontend@$ARM (arm64 of v1.2.0)" && echo 0 || echo 1)"
+    "$(grep -q "ghcr.example/v/v/frontend@$ARM (arm64 of v1.2.0)" <<<"$out" && echo 0 || echo 1)"
 
   echo "case: signature tag deleted"
   reset; : > "$tmp/no-sig"; run
   check "exits 1" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports the index signature too" \
-    "$(echo "$out" | grep -q "(index of v1.2.0): no verifying signature" && echo 0 || echo 1)"
+    "$(grep -q "(index of v1.2.0): no verifying signature" <<<"$out" && echo 0 || echo 1)"
 
   echo "case: release image missing"
   reset; : > "$tmp/no-image"; run
   check "exits 1" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "names the missing reference" \
-    "$(echo "$out" | grep -q 'reg.example.com/v/v/backend:v1.2.0: manifest not readable' && echo 0 || echo 1)"
+    "$(grep -q 'reg.example.com/v/v/backend:v1.2.0: manifest not readable' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: platform missing from the index"
   reset; : > "$tmp/no-arm"; write_crane; run
   check "exits 1 and names linux/arm64" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'no single linux/arm64 manifest' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'no single linux/arm64 manifest' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: backfilled tag uses the main-or-tag identity, others do not"
   reset; ATTEST_BACKFILLED_TAGS="v1.2.0"; run
@@ -511,12 +511,12 @@ STUB
   echo "case: only a platform-digest signature is missing"
   reset; : > "$tmp/no-platform-sig"; run
   check "exits 1 even though the index signature verifies" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q "(amd64 of v1.2.0): no verifying signature" && ! echo "$out" | grep -q '(index of' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q "(amd64 of v1.2.0): no verifying signature" <<<"$out" && ! grep -q '(index of' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: index digest cannot be resolved"
   reset; : > "$tmp/no-digest"; write_crane; run
   check "exits 1 and says so" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'cannot resolve the index digest' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'cannot resolve the index digest' <<<"$out" && echo 0 || echo 1)"
 
   # Test repos: commit_ci <dir> <signed|unsigned> commits a .gitlab-ci.yml that
   # does or does not define the image signing jobs (#1606). The unsigned one
@@ -546,7 +546,7 @@ STUB
   rc=0
   out="$( cd "$tmp/repo" && ATTEST_TAGS="" && ATTEST_CHECK_COUNT=2 && run_checks 2>&1 )" || rc=$?
   check "exactly 2 releases are checked, the newest 2" \
-    "$([ "$(echo "$out" | grep -c '^== ')" -eq 2 ] && echo "$out" | grep -q '^== v1.2.0' && echo "$out" | grep -q '^== v1.1.0' && ! echo "$out" | grep -q '^== v1.0.0' && echo 0 || echo 1)"
+    "$([ "$(grep -c '^== ' <<<"$out")" -eq 2 ] && grep -q '^== v1.2.0' <<<"$out" && grep -q '^== v1.1.0' <<<"$out" && ! grep -q '^== v1.0.0' <<<"$out" && echo 0 || echo 1)"
 
   # #1606: the first nightly checked the three newest tags, all cut before
   # image signing existed, and reported every digest as unsigned.
@@ -558,33 +558,33 @@ STUB
   ( cd "$tmp/era" && git tag v1.1.0 && git tag v1.2.0-alpha.3 && git tag v1.2.0-alpha.4 )
   in_repo "$tmp/era"
   check "no signing-era release yet: exits 0 with a notice, verifies nothing" \
-    "$([ "$rc" -eq 0 ] && echo "$out" | grep -q 'no release has been cut since image signing' && [ ! -e "$tmp/identity.log" ] && echo 0 || echo 1)"
+    "$([ "$rc" -eq 0 ] && grep -q 'no release has been cut since image signing' <<<"$out" && [ ! -e "$tmp/identity.log" ] && echo 0 || echo 1)"
   check "names the pre-signing releases it skipped" \
-    "$(echo "$out" | grep -q 'not checked, descended from no signed release (cut before image signing, #1153): v1.2.0-alpha.4 v1.2.0-alpha.3 v1.1.0$' && echo 0 || echo 1)"
+    "$(grep -q 'not checked, descended from no signed release (cut before image signing, #1153): v1.2.0-alpha.4 v1.2.0-alpha.3 v1.1.0$' <<<"$out" && echo 0 || echo 1)"
   commit_ci "$tmp/era" signed
   ( cd "$tmp/era" && git tag v1.2.0-alpha.5 )
   reset; in_repo "$tmp/era"
   check "only the signing-era release is checked, and it passes" \
-    "$([ "$rc" -eq 0 ] && [ "$(echo "$out" | grep -c '^== ')" -eq 1 ] && echo "$out" | grep -q '^== v1.2.0-alpha.5$' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 0 ] && [ "$(grep -c '^== ' <<<"$out")" -eq 1 ] && grep -q '^== v1.2.0-alpha.5$' <<<"$out" && echo 0 || echo 1)"
   ATTEST_BACKFILLED_TAGS="v1.2.0-alpha.3"; reset; in_repo "$tmp/era"
   check "a backfilled pre-signing release is in scope, and does not make other pre-signing tags fail" \
-    "$([ "$rc" -eq 0 ] && echo "$out" | grep -q '^== v1.2.0-alpha.3 (documented backfill' && ! echo "$out" | grep -q 'descends from a signed release' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 0 ] && grep -q '^== v1.2.0-alpha.3 (documented backfill' <<<"$out" && ! grep -q 'descends from a signed release' <<<"$out" && echo 0 || echo 1)"
   ATTEST_BACKFILLED_TAGS=""
   : > "$tmp/no-sig"; in_repo "$tmp/era"
   check "a signing-era release with a missing signature still fails" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q '(index of v1.2.0-alpha.5): no verifying signature' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q '(index of v1.2.0-alpha.5): no verifying signature' <<<"$out" && echo 0 || echo 1)"
   commit_ci "$tmp/era" unsigned
   ( cd "$tmp/era" && git tag v1.2.0-beta.1 )
   reset; in_repo "$tmp/era"
   check "a release cut AFTER signing without the signing jobs fails, never skips" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'v1.2.0-beta.1: descends from a signed release' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'v1.2.0-beta.1: descends from a signed release' <<<"$out" && echo 0 || echo 1)"
   # Signing dropped (beta.1) and then restored (beta.2): beta.1 now sorts
   # BELOW a signed tag, but it is still a release cut after signing.
   commit_ci "$tmp/era" signed
   ( cd "$tmp/era" && git tag v1.2.0-beta.2 )
   reset; in_repo "$tmp/era"
   check "signing dropped then restored: the gap still fails, not 'pre-signing'" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'v1.2.0-beta.1: descends from a signed release' && ! echo "$out" | grep -q 'not checked.*v1.2.0-beta.1' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'v1.2.0-beta.1: descends from a signed release' <<<"$out" && ! grep -q 'not checked.*v1.2.0-beta.1' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: a patch on an older release line, cut after signing (#1606)"
   reset
@@ -598,14 +598,14 @@ STUB
   ( cd "$tmp/line" && git tag v1.2.1 )
   in_repo "$tmp/line"
   check "v1.2.1 sorts below signed v1.3.0 but descends from signed v1.2.0: fails" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'v1.2.1: descends from a signed release' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'v1.2.1: descends from a signed release' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: a tag that does not resolve to a commit"
   reset
   ( cd "$tmp/line" && git checkout -q release-1.2 && git tag v1.2.2 "$(git hash-object -w .gitlab-ci.yml)" )
   in_repo "$tmp/line"
   check "fails and names it, never treats it as pre-signing" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'v1.2.2: does not resolve to a commit' && ! echo "$out" | grep -q 'not checked.*v1.2.2' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'v1.2.2: does not resolve to a commit' <<<"$out" && ! grep -q 'not checked.*v1.2.2' <<<"$out" && echo 0 || echo 1)"
   # Same, with no signed release to compare ancestry against: only the
   # commit check itself stands between this tag and a pre-signing skip.
   mkdir "$tmp/blob"
@@ -614,7 +614,7 @@ STUB
   ( cd "$tmp/blob" && git tag v1.0.0 && git tag v1.0.1 "$(git hash-object -w .gitlab-ci.yml)" )
   reset; in_repo "$tmp/blob"
   check "fails even when no signed release exists (no ancestry fallback)" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'v1.0.1: does not resolve to a commit' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'v1.0.1: does not resolve to a commit' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: git merge-base errors (missing object, corrupt or partial clone)"
   reset
@@ -631,14 +631,14 @@ STUB
     && git() { if [ "$1" = merge-base ]; then return 128; fi; command git "$@"; } \
     && ATTEST_TAGS="" && ATTEST_CHECK_COUNT=3 && run_checks 2>&1 )" || rc=$?
   check "fails and names the tag, never skips it as pre-signing" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'v1.0.0: does not resolve to a commit, or its ancestry cannot be read' && ! echo "$out" | grep -q 'not checked.*v1.0.0' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'v1.0.0: does not resolve to a commit, or its ancestry cannot be read' <<<"$out" && ! grep -q 'not checked.*v1.0.0' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: a shallow clone"
   reset
   git clone -q --depth 1 "file://$tmp/era" "$tmp/shallow" 2>/dev/null
   in_repo "$tmp/shallow"
   check "fails: ancestry cannot be trusted (GIT_DEPTH 0)" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'shallow clone: commit ancestry is unreliable' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'shallow clone: commit ancestry is unreliable' <<<"$out" && echo 0 || echo 1)"
   # An old git (< 2.15) does not know --is-shallow-repository and echoes it
   # back; anything but "false" must count as shallow (fail closed).
   reset; rc=0
@@ -646,7 +646,7 @@ STUB
     && git() { if [ "$1" = rev-parse ] && [ "${2:-}" = --is-shallow-repository ]; then echo "$2"; return 0; fi; command git "$@"; } \
     && ATTEST_TAGS="" && ATTEST_CHECK_COUNT=3 && run_checks 2>&1 )" || rc=$?
   check "an unrecognized shallow answer fails closed" \
-    "$([ "$rc" -eq 1 ] && echo "$out" | grep -q 'shallow clone: commit ancestry is unreliable' && echo 0 || echo 1)"
+    "$([ "$rc" -eq 1 ] && grep -q 'shallow clone: commit ancestry is unreliable' <<<"$out" && echo 0 || echo 1)"
 
   check "the repo's own .gitlab-ci.yml still defines every ATTEST_SIGNING_JOBS job" \
     "$(cfg="$(cat "$here/../.gitlab-ci.yml")"; r=0; for j in $ATTEST_SIGNING_JOBS; do grep -qx "${j}:" <<<"$cfg" || r=1; done; echo "$r")"

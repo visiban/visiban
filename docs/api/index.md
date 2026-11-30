@@ -107,7 +107,7 @@ Many errors carry a machine-readable `code` next to the human-readable `detail`:
 This covers:
 
 - `GET /boards/{id}/analytics/`: `days`, `stalled_days`, `swimlane_id` and `label_id`, including a swimlane or label that is not on this board
-- `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`: `days`, `from_date`, `to_date` and `label_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board; `period` on `throughput` and `overview`; `date` on `cumulative-flow`; `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
+- `GET /boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/`, `.../swimlanes/` and `.../overview/`: `days`, `from_date`, `to_date`, `label_id` and `parent_id` (and `swimlane_id` on all but `swimlanes`), including a swimlane or label that is not on this board, or a `parent_id` that is not a [parent you can filter by](boards.md#flow-metric-parent-filter) (*added in 1.3*, #2754); `period` on `throughput` and `overview`; `date` on `cumulative-flow`, and `limit` there when `date` is sent (*added in 1.3*, #2779); `group_by_field_id` on `swimlanes` (a swimlane field that is missing, on another board, not a dropdown or checkbox, or admin-only for a non-admin)
 - `GET /boards/{id}/cards/`: `limit`
 - `GET /boards/{id}/movements/`: `moved_after`, `moved_before`, `swimlane_id`, `to_column_id`, `moved_by_id` and `parent_id`
 - `GET /boards/{id}/events/`: `after` and `limit`
@@ -217,7 +217,7 @@ authenticate (session cookie or personal access token).
 A small set of endpoints stay writable even during maintenance — mainly login, logout, the
 password-reset/forced-change flows, the admin API itself, and the health probes. See
 [Maintenance mode → endpoints that stay writable](admin.md#maintenance-mode) for the exact list.
-MCP write tools (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`) return an equivalent
+MCP write tools (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) return an equivalent
 `{"error": {"code": "maintenance_mode", "detail": "..."}}` result instead of a 503 — see
 [MCP Server](mcp.md#tool-errors).
 
@@ -252,11 +252,12 @@ keeps retrying until the cache answers; it does not fall back to the sign-in pag
 which signed the web app user out until they signed in again (#2143). The browser pages under
 `/accounts/` and `/admin/` answer the same JSON `503`.
 
-### Analytics refusals (`analytics_busy`, `analytics_too_large`)
+### Analytics refusals (`analytics_busy`, `analytics_timeout`, `analytics_too_large`)
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-The Analytics endpoints (`summary`, `analytics` and every `metrics/*`, see
+The Analytics endpoints (`summary`, `analytics` and every `metrics/*` except
+[`metrics/parents`](boards.md#get-apiv1boardsidmetricsparents), see
 [Boards](boards.md#flow-metrics)) are admitted through an operator-configurable
 concurrency limit and size limit ([Analytics limits](../administration/configuration.md#analytics-limits)).
 These codes and settings follow the 1.0+ compatibility rules.
@@ -283,7 +284,22 @@ does not help the `date` drill-down, which reads every card of the board whateve
 the range (only the few rows that decide where each card rests that day, counted
 against the same fixed ceiling as the settled pass). The rows are
 counted as they are read, so this refusal can take as long as reading up to the
-limit. Both bodies are always exactly
+limit, except on `analytics` with `days` over 90 and no `swimlane_id` or `label_id`: there the movements dated
+inside the range are counted first, and when they alone are over the limit the
+request is refused before its history is read.
+
+When an admitted request runs longer than the server allows (`ANALYTICS_MAX_SECONDS`,
+45 seconds by default, counted from when it got its slot):
+
+```json
+{ "code": "analytics_timeout", "detail": "This analysis took longer than this server allows for one request. Try a shorter range, or ask your administrator to raise the server's analytics time limit." }
+```
+
+with `503 Service Unavailable` and no `Retry-After`: the same request would most
+likely take as long again. A shorter `days` range, a filter, or an administrator
+raising `ANALYTICS_MAX_SECONDS` helps. *Added in 1.3.*
+
+All three bodies are always exactly
 these: they never include counts, limits or queue positions. Match on `code`,
 not on the status alone. A board you cannot access is still `404`, and a bad
 parameter still `400`, whatever the limits.

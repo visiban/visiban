@@ -20,10 +20,19 @@ export function nearestRankMedian(sorted: readonly number[]): number {
   return sorted[Math.floor((50 * sorted.length + 99) / 100) - 1];
 }
 
-/** `column_entered_at` in epoch ms, or null when the card has no measured visit. */
+/**
+ * `column_entered_at` in epoch ms, or null when the card has no measured visit.
+ *
+ * A planned child (#2755) is null: its planned time is not dwell, the same rule the analytics
+ * pages use, so it is counted as "not measured" and the legend says so. A released child is
+ * measured from the later of its column entry and its release.
+ */
 function enteredAtMs(card: Card): number | null {
+  if (card.planned) return null;
   const parsed = card.column_entered_at ? Date.parse(card.column_entered_at) : NaN;
-  return Number.isNaN(parsed) ? null : parsed;
+  if (Number.isNaN(parsed)) return null;
+  const released = card.planned_released_at ? Date.parse(card.planned_released_at) : NaN;
+  return Number.isNaN(released) ? parsed : Math.max(parsed, released);
 }
 
 /**

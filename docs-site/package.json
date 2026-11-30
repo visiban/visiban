@@ -1,26 +1,36 @@
 {
-  "name": "visiban-docs-site-spike",
+  "name": "visiban-docs-site",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
+    "dev": "node scripts/build-site.mjs --stage next && DOCS_TARGET=next astro dev",
+    "build": "node scripts/build-site.mjs",
+    "preview": "astro preview --outDir dist",
+    "cut": "node scripts/cut-version.mjs",
     "snapshot": "node scripts/snapshot-from-tag.mjs",
+    "check": "npm run check:archive && npm run check:mdx && npm run check:sidebar && npm run check:links && npm run check:version-anchors && npm run check:last-updated && npm run check:banners",
+    "check:mdx": "node scripts/build-site.mjs --stage next && node scripts/measure-mdx-parse.mjs ../docs .stage/next/src/content/docs src/content/docs",
+    "check:archive": "node scripts/check-archive.mjs",
+    "check:sidebar": "node scripts/check-sidebar.mjs",
     "check:links": "node scripts/check-links.mjs",
     "check:facts": "node scripts/check-rewrite-facts.mjs",
+    "check:version-anchors": "node scripts/check-version-anchors.mjs",
+    "check:last-updated": "node scripts/check-last-updated.mjs",
+    "check:banners": "node scripts/check-banners.mjs",
     "measure:mdx": "node scripts/measure-mdx-parse.mjs",
     "measure:anchors": "node scripts/measure-anchor-drift.mjs",
-    "check:version-anchors": "node scripts/check-version-anchors.mjs",
     "test:versions": "node scripts/test-version-slugs.mjs",
     "test:anchors": "node scripts/test-anchor-model.mjs",
     "test:facts": "node scripts/test-rewrite-facts.mjs",
-    "test": "node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs"
+    "test:convert": "node scripts/test-mkdocs-convert.mjs",
+    "test:cut": "node scripts/test-cut-version.mjs",
+    "test:archive": "node scripts/test-check-archive.mjs",
+    "test": "node scripts/test-check-archive.mjs && node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs && node scripts/test-cut-version.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.41.3",
-    "astro": "7.3.3",
+    "astro": "7.4.13",
     "starlight-versions": "0.9.1"
   },
   "engines": {

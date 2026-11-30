@@ -84,6 +84,8 @@ describe('stage structure (#1102)', () => {
     expect(movementGateNote({ from_gates_open: 1 })).toBe('left 1 sub-column early')
     expect(movementGateNote({ to_gates_passed: 2 })).toBe('entered at sub-column 3')
     expect(movementGateNote({ from_gates_open: null, to_gates_passed: null })).toBeNull()
+    // #2822: a card created in a gated stage records to_gates_passed 0; its creation row gets no note.
+    expect(movementGateNote({ from_gates_open: null, to_gates_passed: 0 })).toBeNull()
   })
 })
 

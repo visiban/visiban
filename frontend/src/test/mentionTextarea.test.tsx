@@ -564,3 +564,68 @@ describe('MentionTextarea visualViewport (#2138)', () => {
     expect(remove.mock.calls.map((c) => c[0]).sort()).toEqual(['resize', 'scroll'])
   })
 })
+
+describe('MentionTextarea keyboard insertion (#1759)', () => {
+  function Controlled({ onSubmit }: { onSubmit: () => void }) {
+    const [v, setV] = useState('')
+    return <MentionTextarea value={v} onChange={setV} onSubmit={onSubmit} members={members} />
+  }
+
+  it.each(['{Enter}', '{Tab}'])('%s inserts the highlighted mention instead of submitting', async (key) => {
+    const onSubmit = vi.fn()
+    const user = userEvent.setup()
+    render(<Controlled onSubmit={onSubmit} />)
+    const ta = screen.getByRole('combobox')
+    await user.type(ta, 'hey @')
+    await user.keyboard('{ArrowDown}')
+    await user.keyboard(key)
+    expect(ta).toHaveValue('hey @alice ')
+    expect(ta).toHaveFocus()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('puts the cursor after the inserted mention in the commit that shows it (#2632)', async () => {
+    // A requestAnimationFrame restore never fires here, so only a layout effect can pass.
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      const user = userEvent.setup()
+      render(<Controlled onSubmit={vi.fn()} />)
+      const ta = screen.getByRole('combobox') as HTMLTextAreaElement
+      await user.type(ta, 'hey @')
+      ta.blur()
+      await user.click(await screen.findByText('Alice Smith'))
+      expect(ta).toHaveValue('hey @alice ')
+      expect(ta).toHaveFocus()
+      expect(ta.selectionStart).toBe('hey @alice '.length)
+      expect(ta.selectionEnd).toBe('hey @alice '.length)
+    } finally {
+      raf.mockRestore()
+    }
+  })
+
+  it('clears the pending cursor when the parent normalizes the value, so a later match does not steal focus (#2632)', async () => {
+    const user = userEvent.setup()
+    function Upper() {
+      const [v, setV] = useState('')
+      return (
+        <>
+          <MentionTextarea value={v} onChange={(n) => setV(n.toUpperCase())} members={members} />
+          <button onClick={() => setV('HEY @alice ')}>force</button>
+          <input aria-label="other" />
+        </>
+      )
+    }
+    render(<Upper />)
+    const ta = screen.getByRole('combobox') as HTMLTextAreaElement
+    await user.type(ta, 'hey @')
+    await user.click(await screen.findByText('Alice Smith'))
+    expect(ta).toHaveValue('HEY @ALICE ')
+    const other = screen.getByLabelText('other')
+    await user.click(other)
+    const force = screen.getByText('force')
+    await user.click(force)
+    expect(ta).toHaveValue('HEY @alice ')
+    expect(force).toHaveFocus()
+    expect(ta).not.toHaveFocus()
+  })
+})

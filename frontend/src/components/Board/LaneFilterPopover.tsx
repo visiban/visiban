@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { SwimlaneCustomFieldDefinition } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
+import CheckboxDropdown from "../Common/CheckboxDropdown";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import ActiveMark from "../Common/ActiveMark";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
 import {
@@ -12,6 +15,8 @@ import {
   isTextRuleType,
   opsForFieldType,
   ruleText,
+  ruleValues,
+  withRuleValues,
   type FieldRuleJoin,
   type FieldRuleOp,
   type RuleFieldType,
@@ -20,6 +25,7 @@ import {
   LANE_FILTER_MAX_ITEMS,
   LANE_FILTER_MAX_RULES,
   LANE_FILTER_MAX_STRING,
+  LANE_FILTER_MAX_VALUES,
   laneRuleCount,
   isLaneBuiltinField,
   nextLaneItemId,
@@ -73,6 +79,14 @@ interface Props {
   cardFilterActive?: boolean;
   /** #2337 — rules dropped because this viewer cannot use their field (countUnusableLaneRules). */
   ignoredCount?: number;
+  /** #2660 — focus this field's rule on open, adding one when the filter has none for it. */
+  preselectField?: LaneFieldKey | null;
+  /**
+   * Where the popover is portaled (default <body>). The Filter panel passes an empty host inside itself (#2748), so
+   * the popover is part of the panel's modal dialog: the panel's trap, `aria-modal` and outside-click test hold, and
+   * the popover traps Tab in itself on top of the panel's trap.
+   */
+  container?: HTMLElement;
 }
 
 type FocusTarget = { kind: "row"; id: number } | { kind: "add" };
@@ -99,9 +113,20 @@ function MenuUnmountGuard({ ruleId, onGone }: { ruleId: number; onGone: (key: st
  * Complete rules apply live (filters are reversible view state); Done only
  * closes. Inner menus are deliberately not portaled: a portaled menu would sit
  * outside the panel and the focusin-outside close would fire on it.
+ *
+ * The popover itself is portaled out of its trigger's DOM (#2697/#2748): the filter bar
+ * is a single scrolling line on phones, so the bar's copy goes to <body>. The Filter
+ * panel opens it from its Lanes row's Edit rules control (#2748) and portals it into an
+ * empty host inside the panel (`container`), so it is part of the panel's modal dialog;
+ * `position: fixed` is not clipped there (the panel has no transform), and z-[60] puts
+ * it above the panel's other content. Outside the bar, it lifts its own controls to
+ * 44px on phones (`max-sm:` rules on its root).
  */
-export default function LaneFilterPopover({ filter, fields, onChange, anchorRect, triggerRef, onClose, fmt, id, textChoices, cardFilterActive = false, ignoredCount = 0 }: Props) {
+export default function LaneFilterPopover({ filter, fields, onChange, anchorRect, triggerRef, onClose, fmt, id, textChoices, cardFilterActive = false, ignoredCount = 0, preselectField = null, container }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Inside the Filter panel (#2748) the popover is a nested dialog of a modal one: Tab cycles inside it, and the
+  // trap stack lets only this innermost trap act. In the filter bar it stays untrapped (focus leaving closes it).
+  useFocusTrap(panelRef, container !== undefined);
   const listRef = useRef<HTMLDivElement>(null);
   // #2231 — the inner menus are in-flow (not portaled, see frontend/CLAUDE.md
   // #2205), so an `absolute` menu opened from a short rule list is clipped by
@@ -149,10 +174,19 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
   const typeOf = (r: LaneRule): RuleFieldType | null =>
     r.field === null ? null : ((fieldsById.get(r.field)?.field_type as RuleFieldType | undefined) ?? null);
 
+  const lastWidthRef = useRef(typeof window === "undefined" ? 0 : window.innerWidth);
   const top = useAnchoredPlacement(panelRef, {
     anchor: { top: anchorRect.top, bottom: anchorRect.bottom },
     deps: [ruleCount, items.length, menuReserve],
-    onResize: () => onClose(false),
+    // A soft keyboard resizes the viewport (height only) when a value input takes focus; closing on that would shut
+    // the popover as the user starts typing. Ignore a height-only resize while focus is inside it, like the Filter
+    // panel does (#2697).
+    onResize: () => {
+      const widthChanged = window.innerWidth !== lastWidthRef.current;
+      lastWidthRef.current = window.innerWidth;
+      if (!widthChanged && panelRef.current?.contains(document.activeElement)) return;
+      onClose(false);
+    },
     onOutsideScroll: () => onClose(false),
   });
 
@@ -177,9 +211,24 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
   const placed = top !== null;
   const openedRef = useRef(false);
+  // Captured at mount: the control clears the prop once the popover is open (#2660).
+  const preselectRef = useRef(preselectField);
   useEffect(() => {
     if (!placed || openedRef.current) return;
     openedRef.current = true;
+    const want = preselectRef.current;
+    if (want !== null && fieldsById.has(want)) {
+      const existing = items.flatMap((it) => (it.kind === "rule" ? [it] : it.rules)).find((r) => r.field === want);
+      if (existing) { setFocusTarget({ kind: "row", id: existing.id }); return; }
+      if (canAdd) {
+        // The first operator of the field's own type: "is" is never valid on a number or date (isRuleComplete).
+        const wantType = fieldsById.get(want)?.field_type as RuleFieldType | undefined;
+        const r: LaneRule = { ...newRule("and"), field: want, op: wantType ? opsForFieldType(wantType)[0] : "is" };
+        commit([...items, r]);
+        setFocusTarget({ kind: "row", id: r.id });
+        return;
+      }
+    }
     const first = items[0];
     setFocusTarget(first ? { kind: "row", id: first.kind === "rule" ? first.id : first.rules[0].id } : { kind: "add" });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on first placement
@@ -335,7 +384,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
             if (fid === null || fid === r.field) return;
             const nt = fieldsById.get(fid)?.field_type as RuleFieldType;
             // A new field resets the operator and operands: they are typed.
-            updateRule(r.id, { field: fid, op: opsForFieldType(nt)[0], value: undefined, min: undefined, max: undefined });
+            updateRule(r.id, { field: fid, op: opsForFieldType(nt)[0], value: undefined, values: undefined, min: undefined, max: undefined });
           }}
         />
         {ops.length > 1 ? (
@@ -366,7 +415,32 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
             />
           </div>
         )}
-        {(t === "dropdown" || t === "enum" || t === "multi_select") && def && !isPresenceOp(r.op) && (
+        {t === "multi_select" && def && (
+          <div className="flex-1 min-w-[10rem]">
+            {/* #2659 — several values, picked with the card multi-select filter's
+                checklist. The menu stays inline: a portaled one sits outside
+                the panel, and focus moving into it would close the popover. */}
+            <CheckboxDropdown<string>
+              label={`Filter ${n} values`}
+              placeholder="Choose values"
+              ariaLabel={`Filter ${n} value`}
+              menuMode="inline"
+              triggerClassName="w-full justify-between max-sm:min-h-11"
+              escapePriority={INNER_ESCAPE_PRIORITY}
+              // A stored value that is no longer a choice stays listed, and says so, so it can be removed.
+              options={[...def.choices, ...ruleValues(r).filter((v) => !def.choices.includes(v))].map((c) => ({ value: c, label: def.choices.includes(c) ? c : `${c} (not a choice)` }))}
+              // Kept in the field's choice order, so the chip reads the same however they were picked.
+              selected={ruleValues(r)}
+              onChange={(picked) => {
+                // A soft cap refuses the extra tick rather than letting the server reject the save.
+                if (picked.length > LANE_FILTER_MAX_VALUES && picked.length > ruleValues(r).length) return;
+                const order = [...def.choices, ...picked.filter((v) => !def.choices.includes(v))];
+                updateRule(r.id, withRuleValues(order.filter((v) => picked.includes(v))));
+              }}
+            />
+          </div>
+        )}
+        {(t === "dropdown" || t === "enum") && def && !isPresenceOp(r.op) && (
           <div className="flex-1 min-w-[10rem]">
             <SingleSelectDropdown<string>
               label="Choose a value"
@@ -375,7 +449,7 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
               className="w-full justify-between"
               labelClassName="truncate"
               escapePriority={INNER_ESCAPE_PRIORITY}
-              options={def.choices.map((c) => ({ value: c, label: t === "multi_select" ? c : laneValueLabel(def, c, fmt) }))}
+              options={def.choices.map((c) => ({ value: c, label: laneValueLabel(def, c, fmt) }))}
               selected={r.value ? r.value : null}
               onChange={(v) => updateRule(r.id, { value: v ?? "" })}
             />
@@ -453,15 +527,16 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
     );
   };
 
-  return (
+  return createPortal(
     <div
       ref={panelRef}
       id={id}
       role="dialog"
       tabIndex={-1}
+      data-lane-filter-popover
       aria-labelledby={headingId}
       aria-describedby={readsAsId}
-      className="fixed z-50 bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none"
+      className="fixed z-[60] bg-surface border border-line-strong rounded-lg shadow-xl focus:outline-none max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11"
       // Single-key board shortcuts (`f`, `e`, …) listen on the document and only
       // skip text fields, so a printable key on a button in here would reach
       // them. Escape and modified keys still propagate (the Escape stack).
@@ -601,7 +676,8 @@ export default function LaneFilterPopover({ filter, fields, onChange, anchorRect
           Done
         </button>
       </div>
-    </div>
+    </div>,
+    container ?? document.body,
   );
 }
 
@@ -646,16 +722,23 @@ interface ControlProps {
   cardFilterActive?: boolean;
   /** #2337 — rules ignored because the viewer cannot use their field. */
   ignoredCount?: number;
+  preselectField?: LaneFieldKey | null;
+  /** Called once the popover has opened, so a later plain click does not preselect again. */
+  onPreselectConsumed?: () => void;
 }
 
-/** The "Lanes" trigger in the filter strip plus its popover. */
-export function LaneFilterControl({ filter, fields, onChange, fmt, activeRuleCount, triggerRef: externalRef, textChoices, cardFilterActive, ignoredCount }: ControlProps) {
+/** The "Lane filters" trigger in the filter strip plus its popover (renamed from "Lanes" by #2698). */
+export function LaneFilterControl({ filter, fields, onChange, fmt, activeRuleCount, triggerRef: externalRef, textChoices, cardFilterActive, ignoredCount, preselectField, onPreselectConsumed }: ControlProps) {
   const ownRef = useRef<HTMLButtonElement>(null);
   const triggerRef = externalRef ?? ownRef;
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const id = useId();
   const popoverId = `lane-filter-${id.replace(/:/g, "")}`;
   const open = anchor !== null;
+  useEffect(() => {
+    // The request is a one-shot: clear it so a later plain click on Lane filters does not preselect again.
+    if (open && preselectField != null) onPreselectConsumed?.();
+  }, [open, preselectField, onPreselectConsumed]);
   const hasRules = (filter?.items.length ?? 0) > 0;
   const onClose = useRef((refocus: boolean) => {
     setAnchor(null);
@@ -670,7 +753,7 @@ export function LaneFilterControl({ filter, fields, onChange, fmt, activeRuleCou
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
-        aria-label={activeRuleCount > 0 ? `Lanes, ${activeRuleCount} active` : undefined}
+        aria-label={activeRuleCount > 0 ? `Lane filters, ${activeRuleCount} active` : undefined}
         onClick={() => {
           if (open) setAnchor(null);
           else if (triggerRef.current) setAnchor(triggerRef.current.getBoundingClientRect());
@@ -679,7 +762,7 @@ export function LaneFilterControl({ filter, fields, onChange, fmt, activeRuleCou
           hasRules && activeRuleCount > 0 ? "border-primary-soft text-info" : "border-line-strong text-fg-secondary hover:border-line-emphasis"
         }`}
       >
-        Lanes
+        Lane filters
         {activeRuleCount > 0 && " "}
         {activeRuleCount > 0 && (
           <span aria-hidden="true" className="bg-primary-emphasis/30 text-info text-xs rounded-full px-1.5 tabular-nums">{activeRuleCount}</span>
@@ -701,6 +784,7 @@ export function LaneFilterControl({ filter, fields, onChange, fmt, activeRuleCou
           textChoices={textChoices}
           cardFilterActive={cardFilterActive}
           ignoredCount={ignoredCount}
+          preselectField={preselectField}
         />
       )}
     </>

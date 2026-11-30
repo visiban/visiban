@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getFlowCumulativeDay } from "../../../api/flowMetrics";
+import { OVERVIEW_LIST_LIMIT } from "../../../api/analyticsLimits";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type {
@@ -7,7 +8,7 @@ import type {
   FlowThroughputSample, FlowWipAge,
 } from "../../../types";
 import type { DrillSelection } from "./FlowDrillDrawer";
-import { bandName, formatDate, formatDays } from "./flowFormat";
+import { bandName, formatDate, formatDays, resolveZone } from "./flowFormat";
 
 interface DrillData {
   cycle?: FlowCycleTime;
@@ -22,7 +23,7 @@ interface DrillData {
  * is open, and the card directory every response contributes to. A filter
  * change closes the drawer, because what it lists no longer matches the page.
  */
-export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillData) {
+export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillData, timeZone?: string | null) {
   const [drill, setDrill] = useState<DrillSelection | null>(null);
   const [dayCards, setDayCards] = useState<FlowCard[]>([]);
   // A filter changed while the day's list was loading: drop that late answer.
@@ -30,6 +31,7 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
   // The day list's pending busy retry, canceled whenever that list is superseded (#2428).
   const drillRetry = useRef<AbortController | null>(null);
   const { cycle, throughput, cumulative, wipAge, attention } = data;
+  const zone = resolveZone(timeZone ?? "UTC");
 
   const cards = useMemo(() => {
     const directory = new Map<string, FlowCard>();
@@ -56,29 +58,33 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
     setDrill(null);
   }, [cancelDrillRetry]);
 
-  useEffect(() => { closeDrill(); }, [filters, closeDrill]);
+  // A zone change re-buckets days, so an open drill would show the old zone's cards (#2051).
+  useEffect(() => { closeDrill(); }, [filters, timeZone, closeDrill]);
   useEffect(() => cancelDrillRetry, [cancelDrillRetry]);
 
-  const selectCycleSample = (sample: FlowCycleTimeSample) =>
+  // The four selectors are stable for the same data: the chart panels are memoized on them (#2786).
+  // ``measure`` (#2756): a lead-time sample starts at creation, so its facts say so.
+  const selectCycleSample = useCallback((sample: FlowCycleTimeSample, measure: "cycle" | "lead" = "cycle") =>
     setDrill({
       kind: "card",
       uid: sample.card_uid,
       facts: [
-        { label: "Cycle time", value: formatDays(sample.value_days) },
-        { label: "Started", value: formatDate(sample.start) },
-        { label: "Finished", value: formatDate(sample.end) },
+        { label: measure === "lead" ? "Lead time" : "Cycle time", value: formatDays(sample.value_days) },
+        // Instants, so they read in the board zone; a YYYY-MM-DD bucket day below stays UTC (#2051).
+        { label: measure === "lead" ? "Created" : "Started", value: formatDate(sample.start, zone) },
+        { label: "Finished", value: formatDate(sample.end, zone) },
         ...(sample.reopened ? [{ label: "Reopened", value: "Yes, after finishing" }] : []),
       ],
-    });
+    }), [zone]);
 
-  const openCards = (title: string, uids: string[], more = 0) =>
-    setDrill({ kind: "cards", title, groups: [{ label: null, uids }], ...(more > 0 && { more }) });
+  const openCards = useCallback((title: string, uids: string[], more = 0) =>
+    setDrill({ kind: "cards", title, groups: [{ label: null, uids }], ...(more > 0 && { more }) }), []);
 
   // A capped response (#2429) keeps each period's whole count but lists only the first cards.
-  const selectThroughputSample = (sample: FlowThroughputSample) =>
-    openCards(`Finished the week of ${formatDate(sample.start)}`, sample.card_uids, sample.count - sample.card_uids.length);
+  const selectThroughputSample = useCallback((sample: FlowThroughputSample) =>
+    openCards(`Finished the week of ${formatDate(sample.start)}`, sample.card_uids, sample.count - sample.card_uids.length), [openCards]);
 
-  const selectAgeSample = (sample: FlowAgeSample) => {
+  const selectAgeSample = useCallback((sample: FlowAgeSample) => {
     const names = new Map(wipAge?.columns.map((c) => [c.column_uid, c.column_name]));
     const p85 = wipAge?.cycle_time_percentiles.p85 ?? null;
     setDrill({
@@ -95,7 +101,7 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
         days: entry.value_days,
       })),
     });
-  };
+  }, [wipAge]);
 
   const selectDay = useCallback((date: string) => {
     drillRequest.current += 1;
@@ -107,7 +113,14 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
       const controller = new AbortController();
       drillRetry.current = controller;
       // A day's cards read every card of the board, so a large board can be too large here (#2428).
-      withAnalyticsBusyRetry(() => getFlowCumulativeDay(boardId, filters, date), cancelableWait, controller.signal)
+      // Each band is capped (#2779): a day names every finished card of any year, and the drawer
+      // lists only the first of each band, with the band's full count. The signal aborts the
+      // request itself when the drawer closes or another day is picked (#2776).
+      withAnalyticsBusyRetry(
+        () => getFlowCumulativeDay(boardId, filters, date, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
+        cancelableWait,
+        controller.signal,
+      )
         .then((day) => {
           if (request !== drillRequest.current) return;
           setDayCards(day.cards);
@@ -116,8 +129,10 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
             kind: "cards",
             title,
             groups: day.columns.map((column) => ({
+              key: String(column.column_uid),
               label: columnNames.get(column.column_uid) ?? "Deleted columns",
               uids: column.card_uids,
+              ...(column.card_uids_total !== undefined && { total: column.card_uids_total }),
             })),
           });
         })

@@ -8,7 +8,7 @@ How to rewrite a Visiban docs page so a reader gets the one thing they need firs
 
 ## The one rule
 
-**Brevity cuts words, never facts.** Every command, env var, default, version note, warning, and edge case on the old page must be on the new page. If a fact looks too minor to keep, move it lower on the page or into a table. Do not delete it.
+**Brevity cuts words, never facts.** The [long-form page rules](#long-form-pages) say what doesn't belong on a page at all: issue numbers, history, and repeated version notes. Except what those rules remove, every command, env var, default, version note, warning, and edge case on the old page must be on the new page. If a fact looks too minor to keep, move it lower on the page or into a table. Do not delete it.
 
 Before you call a rewrite done, diff the old and new pages for:
 
@@ -33,7 +33,7 @@ cd docs-site && npm ci
 node scripts/check-rewrite-facts.mjs --base origin/main features
 ```
 
-It must end with `problems 0`. Paste that summary line in the MR.
+It must end with `problems 0`, apart from [removals the long-form page rules require](#long-form-pages). Paste that summary line in the MR.
 
 ## Page anatomy
 
@@ -111,7 +111,43 @@ Write the callout title as the takeaway, not a category. "Back up first: this de
 - **Prose notes** must survive word for word. A badge doesn't stand in for one.
 - **Every badge** must be well formed, newer than 1.0, and in one of the places above. A badge inside a sentence is reported.
 
-**Yes, but: mkdocs won't style it yet.** The badge is a plain `<span class="vb-version">`, so pages stay `.md` and parse as MDX at a Starlight version cut. Under mkdocs (`docs/`) it renders as plain text "1.2+" until the stylesheet is added with `extra_css`. The rule for doing that lives in #2020; the CSS is `docs-site/src/styles/version-badge.css`.
+**How it renders:** the badge is a plain `<span class="vb-version">`, so pages stay `.md` and parse as MDX at a Starlight version cut. Starlight styles it with `docs-site/src/styles/version-badge.css`, which `docs-site/astro.config.mjs` loads in `customCss`.
+
+## Long-form pages
+
+These four rules cover the body of every user and reference page: `features/`, `getting-started/`, `administration/`, `api/`, and `architecture/`. They apply to new and edited text, rewrite or not.
+
+**Why it matters:** The lede gets a reader to the page. Issue numbers, old behavior, packed table cells, and repeated version notes are what stop them in the body.
+
+### No issue or MR numbers in prose
+
+Don't write `#NNNN` or `!NNNN` in user or reference prose, linked or not. Say what the product does.
+
+- **ADR status lines are the exception.** A decision record may name the issue that set its status.
+- Traceability belongs in the commit message, the MR, and the changelog.
+- A link to the issue tracker stays only when the reader has something to do there, such as report a problem.
+
+### History goes in the changelog
+
+Describe how the product behaves now. Don't narrate how it used to behave ("Changed in 1.3: it used to ...", "before 1.2 the body had ...", "Removed in 1.3: ...").
+
+- The changelog records what changed. [Upgrading](../administration/upgrade.md) records what an operator must do about it, so both of those keep their history.
+- If a reader on an older release would be misled without it, keep the [`Changed in` note](#version-badges): the version and the behavior since then, not the old behavior.
+
+### One clause per table cell
+
+A table cell holds one clause. Put conditions, exceptions, and caveats in a **Yes, but:** block under the table, naming the row each one belongs to.
+
+**Don't** put a paragraph in a cell. A reader scans a table to compare rows, and one long cell hides every other row.
+
+### One version badge per feature or section
+
+Mark a version once, with one [version badge](#version-badges) on the feature or under the section heading. Don't repeat it as a prose note on the same page ("*(new in 1.3)*"), and never in every sentence of the section.
+
+- A part that arrived later than the rest of its section gets its own heading or bullet, with its own badge.
+- A behavior change to something older is not a badge: it gets one `Changed in` note, placed where the behavior is described.
+
+**Yes, but:** `check-rewrite-facts.mjs` doesn't know these rules. A rewrite that removes an issue link, a history note, or a repeated version note gets each one reported as lost. List those lines in the MR as intended removals; every other problem it reports must still be fixed.
 
 ## Headings and links
 
@@ -194,9 +230,10 @@ What changed, and why:
 ## Checklist for a rewrite MR
 
 - [ ] Every page has a lede sentence and a **Why it matters:** line.
-- [ ] `check-rewrite-facts.mjs --base origin/main <section>` reports `problems 0`. That means no code block, inline-code token, external or internal link, callout (per severity), blockquote label, bullet lead term, list or table number, version note, or published anchor was lost.
+- [ ] The page follows the [long-form page rules](#long-form-pages): no issue or MR numbers, no history, one clause per cell, one version badge per feature or section.
+- [ ] `check-rewrite-facts.mjs --base origin/main <section>` reports `problems 0`, or only the removals the long-form page rules require, listed in the MR. That means no code block, inline-code token, external or internal link, callout (per severity), blockquote label, bullet lead term, list or table number, version note, or published anchor was lost.
 - [ ] A reviewer read the old and new pages side by side for facts stated only in prose, which the check can't see.
 - [ ] Every warning and danger is still a callout of the same severity.
-- [ ] Every feature or section called out as added after 1.0 carries a `MAJOR.MINOR+` version badge, placed per [Version badges](#version-badges): never in a sentence, never in heading text, never 1.0. Prose version notes stay prose.
+- [ ] Every feature or section called out as added after 1.0 carries a `MAJOR.MINOR+` version badge, placed per [Version badges](#version-badges): never in a sentence, never in heading text, never 1.0. Prose version notes stay prose, except those the long-form page rules remove.
 - [ ] No "Coming in X" or "Ships in X" wording for a version that has shipped. CI's `docs-version-accuracy` job fails on it.
 - [ ] Every page is written in US English.

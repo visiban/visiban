@@ -157,6 +157,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -389,6 +390,28 @@ describe('BoardView socket event routing — new event types', () => {
       state = arg(state)
     }
     expect(state.map((f) => (f as { name: string }).name)).toEqual(['A', 'B2'])
+  })
+
+  it('swimlane_custom_field.bulk_updated replaces every listed row in one update, and replays idempotently (#2712)', async () => {
+    const ctx = makeContext()
+    mockBoardContextValue = ctx
+    render(<BoardView />)
+    await act(async () => {})
+    const def = (id: number, band_visibility: string | null) => ({ id, uid: `sf${id}`, name: `F${id}`, band_visibility }) as unknown as Record<string, unknown>
+    act(() => {
+      getOnEvent.dispatch({ event: 'swimlane_custom_field.bulk_updated', data: { swimlane_custom_fields: [def(1, 'band'), def(2, 'band'), def(3, 'details')] } })
+    })
+    const calls = (ctx.applySwimlaneFieldDefinitions as ReturnType<typeof vi.fn>).mock.calls
+    // One call: the board goes from unset to materialized without a mixed state in between.
+    expect(calls).toHaveLength(1)
+    const updater = calls[0][0] as (prev: unknown[]) => { id: number; band_visibility: string | null }[]
+    expect(typeof updater).toBe('function')
+    const prev = [def(1, null), def(2, null), def(3, null), def(4, 'hidden')]
+    const next = updater(prev)
+    expect(next.map((f) => f.band_visibility)).toEqual(['band', 'band', 'details', 'hidden'])
+    // A replace by id, never an add: a replay over a snapshot that already has the rows changes nothing.
+    expect(updater(next)).toEqual(next)
+    expect(updater([def(2, null)]).map((f) => f.id)).toEqual([2])
   })
 
   describe('field_set frames (#2570)', () => {

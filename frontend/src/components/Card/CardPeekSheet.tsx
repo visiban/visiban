@@ -13,7 +13,7 @@ import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
-import { isHardLimit, limitCounts, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
+import { entryRefusal, isHardLimit, limitCounts, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
   buildFieldRows,
@@ -23,11 +23,16 @@ import {
   pinnedNote,
 } from "../../utils/cardPeek";
 import CardPeekHistory from "./CardPeekHistory";
+import PeekDimensionsRow from "./PeekDimensionsRow";
+import { peekDimensions } from "../../utils/dimensionPanel";
+import { todayInTimezone } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
 import CustomFieldValueDisplay from "./CustomFieldValueDisplay";
 import { colorChipStyle } from "../../utils/colorContrast";
 import Avatar from "../Common/Avatar";
 import { activeDueDate } from "../../utils/plannedFields";
 import { agingReference } from "../../utils/agingTint";
+import { markCardSheetKey } from "../../utils/keyboard";
 
 const OUTSIDE_CONTROL_SELECTOR = 'button, a[href], input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"]';
 
@@ -89,7 +94,8 @@ export const PEEK_WIDTH = 400;
  * detail sheet placement): focus goes to Open card on open (#2358), and on close returns to
  * the opener, else the card's face, else the board region.
  */
-export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY", userTimezone: _userTimezone = "" }: Props) {
+export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+  const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
   const panelRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const [dockedPref, setDockedPref] = useCardSheetDockedPref();
@@ -287,6 +293,11 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
     if (isLimitFailure(err) && typeof body?.swimlane_name === "string") {
       return `Card could not be moved: swimlane "${body.swimlane_name}" has reached its limit.`;
     }
+    // An entry refusal carries column_name too and counts as a limit failure;
+    // it must not read as a full column.
+    if (entryRefusal(err) && typeof body?.column_name === "string") {
+      return `Card could not be moved: "${body.column_name}" has entry requirements this card doesn't meet.`;
+    }
     if (isLimitFailure(err) && typeof body?.column_name === "string") {
       return `Card could not be moved: "${body.column_name}" has reached its limit.`;
     }
@@ -305,6 +316,14 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   // The assignee override's inline reason box.
   const [reasonOpen, setReasonOpen] = useState(false);
   const overrideLinkRef = useRef<HTMLButtonElement>(null);
+  // Cancel or Escape on the reason form: the override link is not in the DOM until that commit, so focus moves
+  // in a layout effect (focus rule 3), never a frame later.
+  const refocusOverride = useRef(false);
+  useLayoutEffect(() => {
+    if (reasonOpen || !refocusOverride.current) return;
+    refocusOverride.current = false;
+    overrideLinkRef.current?.focus();
+  }, [reasonOpen]);
   const refusalId = useId();
   // Counts closes of the Move form (a move, a same-place no-op, Cancel, Escape). A layout effect, so the commit
   // that closes the form (and drops its focused control) also focuses the remounted Move button (#2608, #2611).
@@ -464,7 +483,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   const notch = anchored ? placement.notch : null;
 
   return (
-    <div className="contents">
+    <div className="contents" onKeyDownCapture={markCardSheetKey} data-shortcut-scope="card-sheet">
       {placement.mode === "docked" && (
         <div className="fixed inset-0 z-50 bg-backdrop/20 pointer-events-none" aria-hidden="true" data-testid="card-peek-backdrop" />
       )}
@@ -571,6 +590,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
             <p data-testid="peek-track-hint" className="mt-1.5 text-xs text-fg-muted">Set in the card's Custom fields.</p>
             </>
           )}
+          {dimensions && <PeekDimensionsRow data={dimensions} className="mt-2" />}
         </section>
 
         <section aria-labelledby="peek-fields">
@@ -717,8 +737,8 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
                 escapePriority={36.5}
                 onSubmit={(reason) => void forceMove(reason)}
                 onCancel={() => {
+                  refocusOverride.current = true;
                   setReasonOpen(false);
-                  requestAnimationFrame(() => overrideLinkRef.current?.focus());
                 }}
               />
             )}

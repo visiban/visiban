@@ -137,7 +137,7 @@ Card
  ├── weight (int, default 1 — used for column weight budget enforcement)
  ├── position (int — sort order within the cell)
  ├── created_by (→ User, nullable — set to null if the creator account is deleted)
- ├── version (int, default 1 — optimistic concurrency control; incremented by a field update (`update_card`), a block or unblock (`block_card` / `unblock_card`, since 1.3), a move (`move_card`) or any Django admin change save (`CardAdmin.save_model`, since 1.3, including one that only archives or restores) only — the API's archive/unarchive, comments, attachments, checklists and relations leave it unchanged, and it never decreases; clients send the version they have; 409 returned if the card has been modified in the meantime)
+ ├── version (int, default 1 — optimistic concurrency control; incremented by a field update (`update_card`), a block or unblock (`block_card` / `unblock_card`, since 1.3), a dimension plan change (`set_dimension_plan`, since 1.3), a move (`move_card`) or any Django admin change save (`CardAdmin.save_model`, since 1.3, including one that only archives or restores) only — the API's archive/unarchive, comments, attachments, checklists and relations leave it unchanged, and it never decreases; clients send the version they have; 409 returned if the card has been modified in the meantime)
  ├── assignee → User (nullable)
  ├── assigned_by → User (nullable, SET_NULL — who set the current assignee; read-only; 1.3+, #1923)
  ├── labels → Label (M2M)
@@ -302,7 +302,7 @@ One change to an audited board setting (#1923, #2584): `allow_assignee_override`
 
 ### CardMovement
 
-`CardMovement` also records the gate state of a move (1.3, #1102): `from_gates_passed`, `from_gates_open` and `to_gates_passed`, nullable smallints (null where that end is not a gated stage).
+`CardMovement` also records the gate state of a move (1.3, #1102): `from_gates_passed`, `from_gates_open` and `to_gates_passed`, nullable smallints (null where that end is not a gated stage). `entry_unmet` (1.3, #1923) is the nullable JSON Warn record of an entry into a `warn` column: requirement and field uids, operators, operands and names, never a card's value; every reader serves it through `warn_record_items` (#2655).
 
 `movement_type` distinguishes regular workflow moves from system events:
 
@@ -390,7 +390,7 @@ This is the delivery source for OSS webhooks — see [Open-core boundary § Outg
 
 ### BoardExportLog
 
-Records a successful board export (#842): actor, the role they held at export time, format, and row count. Only successful exports are logged; a denied attempt never reached the data. `actor` is `SET_NULL` so the row survives the user's later deactivation, and `role_at_export` is captured verbatim so a later role change doesn't rewrite history.
+Records a successful board export (#842): actor, the role they held at export time, format, and row count. Only successful exports are logged, with one exception since 1.3 (#2585): a streamed CSV download is recorded before its first byte is sent, so one that is interrupted partway is logged too, with the board's card count as `row_count`. A denied attempt never reached the data and is not logged. `actor` is `SET_NULL` so the row survives the user's later deactivation, and `role_at_export` is captured verbatim so a later role change doesn't rewrite history.
 
 ### BoardTemplate
 
@@ -478,7 +478,7 @@ A movement leaves in two ways:
 
 See [Card History Retention](../administration/card-history-retention.md).
 
-**BoardMembership is explicit per board.** A user can have different roles on different boards. Group membership is inherited automatically (see [Group Inheritance](../features/rbac/inheritance.md)), but an explicit `BoardMembership` row overrides it.
+**BoardMembership is explicit per board.** A user can have different roles on different boards. Group membership is inherited automatically (see [Group Inheritance](../features/rbac/inheritance.md)), but an explicit `BoardMembership` row overrides it. *(1.3+)* A row below `admin` is not written for a user who is an `admin` through the board's group (#1942).
 
 **Column positions use a two-pass update.** To avoid `unique_together(board, position)` conflicts when reordering, columns are first shifted to high temporary positions, then assigned final positions.
 

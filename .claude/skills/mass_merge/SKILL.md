@@ -56,13 +56,13 @@ quality problem:
    app has two heads and every subsequent migration command fails until someone
    adds a merge migration. The `changelog-check` job has the same shape: two
    MRs each add a distinct fragment file, so neither collides on its own tree,
-   but a shared file two MRs both edit (`frontend/CLAUDE.md`, a shared config)
+   but a shared file two MRs both edit (`frontend/CLAUDE.md` or a `frontend/ui-conventions/` topic file, a shared config)
    can still merge textually-clean and be semantically wrong.
 2. **Stale merge base.** GitLab gates each MR against the main it *branched
    from*, not current main (no merged-results pipelines / merge trains are
    configured — `.gitlab-ci.yml` uses plain `merge_request_event` /
    `on-mr` rules, not `merge_train_event`). Auto-merges on shared files
-   (`changelog.d/*`, `frontend/CLAUDE.md`, `docs/`, `backend/*/migrations/*`)
+   (`changelog.d/*`, `frontend/CLAUDE.md`, `frontend/ui-conventions/*`, `docs/`, `backend/*/migrations/*`)
    apply cleanly as text but can break semantically.
 
 This skill fixes both **before** merge by (A) stacking the MRs on a local
@@ -180,7 +180,7 @@ in the batch — these are where the stale-base semantic conflicts land. Known
 hotspots in this repo: `changelog.d/*`, `backend/*/migrations/*` (two MRs each
 adding a migration under the same app produce two graph heads once both land —
 `makemigrations --check --dry-run` on the merged tree is what catches this),
-`frontend/CLAUDE.md`, `docs/`, `CLAUDE.md`, `.gitlab-ci.yml`. Serial landing
+`frontend/CLAUDE.md`, `frontend/ui-conventions/*`, `docs/`, `CLAUDE.md`, `.gitlab-ci.yml`. Serial landing
 (Phase A/B) handles these correctly by construction, but tell the user which
 MRs collide so the ordering is deliberate.
 
@@ -373,8 +373,7 @@ first and drive git there with `git -C "$WT"`:
 
 ```bash
 BR=$(glab mr view <iid> --output json | python3 -c 'import sys,json;print(json.load(sys.stdin)["source_branch"])')
-WT=$(git worktree list --porcelain | awk -v b="refs/heads/$BR" '
-  /^worktree /{p=$2} $0=="branch "b{print p}')   # empty if not in a worktree
+WT=$(scripts/wt path "$BR") || { echo "wt path failed for $BR → STOP"; exit 1; }   # empty if not in a worktree
 if [ -z "$WT" ]; then
   glab mr checkout <iid>; WT=.                     # not worktree-held → check out here
 fi
@@ -510,8 +509,8 @@ its jobs.
 
 **Read required-job status on the newest pipeline, not the top-level status.**
 Two things make a main pipeline's top-level status wrong for this gate. First,
-`docs-deploy` stays `manual` on a merge that touched no docs, so the pipeline
-never reads `success`. Second, a newer merge (another session's, or a human's)
+a `manual` job left unplayed (`seed-demo-data`, `nightly-load-test`) keeps the
+pipeline from ever reading `success`. Second, a newer merge (another session's, or a human's)
 auto-cancels a running main pipeline's interruptible jobs (#2421), so a
 superseded pipeline ends `canceled` without being red. Main is linear, so the
 newest main push pipeline tests a superset of `$MAINSHA`. When the merge's own

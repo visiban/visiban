@@ -3,6 +3,8 @@ import { getCurrentUser, logout as apiLogout } from "../api/auth";
 import { isSessionUnavailableError } from "../api/client";
 import { retryAfterDelayMs } from "../api/retryAfter";
 import { clearRecentBoardsPrefs } from "./useRecentBoardsPref";
+import { clearBoardSeed } from "./boardSeed";
+import { clearFilterRecentPrefs } from "../utils/filterRecent";
 import { stashDemoNextReset } from "../utils/demoReset";
 import type { User } from "../types";
 
@@ -62,6 +64,8 @@ export function useAuth() {
       // Recent boards hold board/group names; drop them so the next account on
       // this browser cannot read them (#1955).
       clearRecentBoardsPrefs();
+      clearFilterRecentPrefs(); // #2692: Recent filter values name members and labels.
+      clearBoardSeed(); // #2749: the in-memory board handoff is per-user client state too.
       setUser(null);
     };
     window.addEventListener("auth:sessionExpired", handleSessionExpired);
@@ -76,6 +80,8 @@ export function useAuth() {
     sessionStorage.removeItem("pendingJoinToken");
     sessionStorage.removeItem("returnTo");
     clearRecentBoardsPrefs();
+    clearFilterRecentPrefs(); // #2692
+    clearBoardSeed(); // #2749
     setUser(null);
   };
 

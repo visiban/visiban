@@ -26,10 +26,11 @@ and creators of the aged board's cards, and archived copies inherit
 ``assignee_id``. No scenario filters by assignee or author; the test suite pins
 this so a change is deliberate.
 
-Known limits of the aged copy: movements are copied but block history
-(``CardBlock``, read by ``metrics/blocked/``) is not, and ``blocked_at`` /
-``due_date`` on copies are not shifted, so ``aged_flow_blocked`` is not an
-aged-history measurement.
+Block history (#2783): every ``_BLOCKED_COPY_EVERY``-th archived copy gets one
+closed ``CardBlock`` inside its own lifetime, so the block reads
+(``metrics/blocked/``, overview, summary) face rows that grow with the board's
+age. The live cards get none. Known limit: ``blocked_at`` / ``due_date`` on the
+copied cards themselves are not shifted.
 """
 
 import datetime
@@ -41,6 +42,7 @@ from boards.models import (
     Board,
     BoardMembership,
     Card,
+    CardBlock,
     CardGateTransition,
     CardMovement,
     CardParentLink,
@@ -97,6 +99,11 @@ def ensure_analytics_user():
         user.set_unusable_password()
         user.save()
     return user
+
+
+# One archived copy in this many carries a closed block (#2783).
+_BLOCKED_COPY_EVERY = 5
+_BLOCK_LENGTH = datetime.timedelta(days=2)
 
 
 def copy_archived_generations(board, generations, anchor, spacing_days=GENERATION_SPACING_DAYS):
@@ -160,6 +167,18 @@ def copy_archived_generations(board, generations, anchor, spacing_days=GENERATIO
             for mv, moved_at in zip(moves, shifted):
                 mv.moved_at = moved_at
             CardMovement.objects.bulk_update(moves, ["moved_at"], batch_size=_BULK_BATCH)
+            CardBlock.objects.bulk_create(
+                [
+                    CardBlock(
+                        card=copy, board=board, card_uid=copy.uid, card_title=copy.title,
+                        column_id=copy.column_id, reason="Waiting on review",
+                        blocked_at=copy.created_at,
+                        unblocked_at=min(copy.created_at + _BLOCK_LENGTH, archived_at),
+                    )
+                    for copy in copies[::_BLOCKED_COPY_EVERY]
+                ],
+                batch_size=_BULK_BATCH,
+            )
         total_cards += len(copies)
         total_movements += len(moves)
     return total_cards, total_movements

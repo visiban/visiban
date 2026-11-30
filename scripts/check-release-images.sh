@@ -222,7 +222,7 @@ verify_images() {
           continue
         fi
         for want in $RELEASE_REQUIRED_ARCHES; do
-          if ! printf '%s\n' "$arches" | grep -qx "$want"; then
+          if ! grep -qx "$want" <<<"$arches"; then
             missing_arch="${missing_arch} ${want}"
           fi
         done
@@ -326,11 +326,11 @@ SH
   out="$(verify_images "v1.2.0" 2>&1)" || rc=$?
   check "exits 1 when every image is gone" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "names the missing GitLab-registry backend ref" \
-    "$(echo "$out" | grep -q 'registry.example.com/visiban/visiban/backend:v1.2.0' && echo 0 || echo 1)"
+    "$(grep -q 'registry.example.com/visiban/visiban/backend:v1.2.0' <<<"$out" && echo 0 || echo 1)"
   check "names the missing GHCR frontend ref" \
-    "$(echo "$out" | grep -q 'ghcr.io/visiban/visiban/frontend:v1.2.0' && echo 0 || echo 1)"
+    "$(grep -q 'ghcr.io/visiban/visiban/frontend:v1.2.0' <<<"$out" && echo 0 || echo 1)"
   check "points at the retention doc as the next step" \
-    "$(echo "$out" | grep -qi 'container-image-retention.md' && echo 0 || echo 1)"
+    "$(grep -qi 'container-image-retention.md' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: one registry healthy, the other reaped"
   present "registry.example.com/visiban/visiban/backend:v1.2.0" \
@@ -339,9 +339,9 @@ SH
   out="$(verify_images "v1.2.0" 2>&1)" || rc=$?
   check "still exits 1 — a healthy registry does not mask the other" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "does not report the surviving GitLab backend as missing" \
-    "$(echo "$out" | grep -q 'MISSING registry.example.com/visiban/visiban/backend:v1.2.0' && echo 1 || echo 0)"
+    "$(grep -q 'MISSING registry.example.com/visiban/visiban/backend:v1.2.0' <<<"$out" && echo 1 || echo 0)"
   check "reports the missing GHCR backend" \
-    "$(echo "$out" | grep -q 'MISSING ghcr.io/visiban/visiban/backend:v1.2.0' && echo 0 || echo 1)"
+    "$(grep -q 'MISSING ghcr.io/visiban/visiban/backend:v1.2.0' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: both registries healthy"
   present "registry.example.com/visiban/visiban/backend:v1.2.0" \
@@ -361,11 +361,11 @@ SH
   out="$(verify_images "v1.2.0" 2>&1)" || rc=$?
   check "exits 1 (not 0) when a present image is missing a required arch" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports ARCH-MISSING, not a plain OK" \
-    "$(echo "$out" | grep -q 'ARCH-MISSING' && echo 0 || echo 1)"
+    "$(grep -q 'ARCH-MISSING' <<<"$out" && echo 0 || echo 1)"
   check "names arm64 as the missing arch" \
-    "$(echo "$out" | grep -q 'ARCH-MISSING .*missing: *arm64' && echo 0 || echo 1)"
+    "$(grep -q 'ARCH-MISSING .*missing: *arm64' <<<"$out" && echo 0 || echo 1)"
   check "points at the manifest-assembly job as the next step" \
-    "$(echo "$out" | grep -qi 'backend-manifest' && echo 0 || echo 1)"
+    "$(grep -qi 'backend-manifest' <<<"$out" && echo 0 || echo 1)"
   arches amd64 arm64  # restore full coverage for the remaining cases
 
   echo "case: image exists but its manifest can't be read (transient registry error)"
@@ -374,7 +374,7 @@ SH
   out="$(verify_images "v1.2.0" 2>&1)" || rc=$?
   check "exits 1 when the arch probe itself fails" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports PROBE-ERROR, not ARCH-MISSING" \
-    "$(echo "$out" | grep -q '  PROBE-ERROR ' && ! echo "$out" | grep -q '  ARCH-MISSING ' && echo 0 || echo 1)"
+    "$(grep -q '  PROBE-ERROR ' <<<"$out" && ! grep -q '  ARCH-MISSING ' <<<"$out" && echo 0 || echo 1)"
   rm -f "$ARCH_PROBE_FAIL"
 
   echo "case: no registry configured (explicit empty override)"
@@ -409,9 +409,9 @@ SH
   out="$(verify_images "v1.2.0" 2>&1)" || rc=$?
   check "still exits 1 — accepting one gap does not mask the other" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports the accepted image as SKIP, not MISSING" \
-    "$(echo "$out" | grep -q 'SKIP    registry.example.com/visiban/visiban/backend:v1.2.0' && echo 0 || echo 1)"
+    "$(grep -q 'SKIP    registry.example.com/visiban/visiban/backend:v1.2.0' <<<"$out" && echo 0 || echo 1)"
   check "still lists the non-accepted missing image" \
-    "$(echo "$out" | grep -q 'MISSING registry.example.com/visiban/visiban/frontend:v1.2.0' && echo 0 || echo 1)"
+    "$(grep -q 'MISSING registry.example.com/visiban/visiban/frontend:v1.2.0' <<<"$out" && echo 0 || echo 1)"
   unset ACCEPTED_GAPS
 
   echo

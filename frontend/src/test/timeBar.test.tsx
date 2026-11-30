@@ -3,8 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import TimeBar from '../components/Board/flowMetrics/TimeBar'
 import type { FlowRowColumn } from '../components/Board/flowMetrics/flowRowData'
 
-const col = (uid: string, medianWait: number | null, over: Partial<FlowRowColumn> = {}): FlowRowColumn => ({
-  uid, name: uid.toUpperCase(), count: 1, limit: null, medianWait, enteredPerWeek: null, queueDelta: null, note: '', bottleneck: false, ...over,
+const col = (uid: string, medianTime: number | null, over: Partial<FlowRowColumn> = {}): FlowRowColumn => ({
+  uid, name: uid.toUpperCase(), count: 1, limit: null, medianTime, enteredPerWeek: null, queueDelta: null, note: '', bottleneck: false, ...over,
 })
 
 describe('Where the time goes: the sum of medians is not a silent total (#2293)', () => {
@@ -73,6 +73,26 @@ describe('Where the time goes: the sum of medians is not a silent total (#2293)'
     expect(legend).toHaveTextContent('A')
     expect(legend).not.toHaveTextContent('2.0d')
     expect(legend).not.toHaveTextContent('3.0d')
+  })
+})
+
+describe('Where the time goes: the work and wait split under a breakdown (#2750)', () => {
+  const columns = [col('a', 5, { split: { work: 3, wait: 2 } }), col('b', 5)]
+
+  it('draws the dots, their legend entry and "What is wait?" on the All cards bar', () => {
+    render(<TimeBar columns={columns} />)
+    expect(screen.getByTestId('time-segment-wait')).toBeInTheDocument()
+    expect(screen.getByTestId('time-legend-wait')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'What is wait?' })).toBeInTheDocument()
+  })
+
+  it('draws none of them over the group bars, whose medians carry no split', () => {
+    const groups = [{ name: 'Platform', color: 'red', medians: new Map<string, number | null>([['a', 5], ['b', 5]]) }]
+    render(<TimeBar columns={columns} groups={groups} />)
+    expect(screen.getByTestId('time-bar-groups')).toBeInTheDocument()
+    expect(screen.queryByTestId('time-legend-wait')).toBeNull()
+    expect(screen.queryByTestId('time-segment-wait')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'What is wait?' })).toBeNull()
   })
 })
 

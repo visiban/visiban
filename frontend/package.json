@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.3.0-alpha.1",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,7 +10,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint src/",
-    "lint:typeaware": "eslint -c eslint.typeaware.config.js src/",
+    "lint:typeaware": "npm run lint:typeaware:app && npm run lint:typeaware:test-ad && npm run lint:typeaware:test-rest && npm run lint:typeaware:default-project",
+    "lint:typeaware:app": "eslint -c eslint.typeaware.config.js src/ --ignore-pattern \"src/test/**\"",
+    "lint:typeaware:test-ad": "eslint -c eslint.typeaware.config.js src/test/ --ignore-pattern \"src/test/[!a-d]*\"",
+    "lint:typeaware:test-rest": "eslint -c eslint.typeaware.config.js src/test/ --ignore-pattern \"src/test/[a-d]*\"",
+    "lint:typeaware:default-project": "eslint -c eslint.typeaware.defaultproject.config.js src/test/",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",

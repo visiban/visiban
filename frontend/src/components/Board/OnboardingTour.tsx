@@ -105,6 +105,9 @@ function FullScreenStep({
       role="dialog"
       aria-modal="true"
       aria-label={currentStep.title}
+      // This step says to hold Space: useBoardPan and the board's F and C let it through (#2710).
+      data-tour-keys
+      data-tour-pan
       className="fixed inset-0 z-50 bg-backdrop/60 flex items-center justify-center p-4"
       data-testid="onboarding-tour"
     >
@@ -266,6 +269,8 @@ export default function OnboardingTour({ onComplete }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={currentStep.title}
+        // The tour copy says to press F and C, so the board does not hold them back (#2710).
+        data-tour-keys
         className="absolute bg-surface border border-line rounded-lg shadow-xl p-4 z-50"
         style={{ top: pos.top, left: pos.left, width: 320 }}
         data-testid="tour-tooltip"

@@ -221,7 +221,7 @@ class BoardFullQueryCountTests(TestCase):
     # second time anywhere in this serialization. The budget here cannot
     # detect a regression of that prefetch being removed; BoardForUserPrefetchTests
     # below asserts the prefetch cache directly for that reason.
-    BUDGET = 24  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #1104: the card-parent link lookup (constant; +2 more only when a card is linked); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup)
+    BUDGET = 25  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #1104: the card-parent link lookup (constant; +2 more only when a card is linked); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         self.user = User.objects.create_user(username="u2", password="x")
@@ -331,7 +331,7 @@ class BoardFullQueryCountTests(TestCase):
     # measured count, not 2x: the regression it guards is one constant extra
     # query, get_members() re-reading the all-content user list that
     # get_cards() already loaded.
-    SITE_ADMIN_READER_QUERIES = 24  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup)
+    SITE_ADMIN_READER_QUERIES = 25  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def test_full_site_admin_reader_reuses_all_content_list(self):
         reader = User.objects.create_user(
@@ -519,7 +519,7 @@ class BoardFullGroupInheritedQueryCountTests(TestCase):
     # 21 measured with one board-level + one swimlane-level custom field
     # definition in the fixture (#1334); 23 is generous headroom for
     # middleware and the group-inherited membership walk.
-    BUDGET = 27  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup)
+    BUDGET = 28  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         from groups.models import Group, GroupMembership
@@ -865,7 +865,7 @@ class ParkedPrefetchQueryCountTests(TestCase):
     query, raise it deliberately with a note.
     """
 
-    FULL_QUERIES = 24  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup)
+    FULL_QUERIES = 25  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +2 #1102/#1921: columns__sub_columns, columns__stage_tracks prefetches; +1 #1104 card-parent link lookup (constant); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         from boards.models import CustomFieldDefinition
@@ -1250,7 +1250,7 @@ class IsStaleAnnotationQueryCountTests(TestCase):
     the full/ query count does not grow when is_stale-affecting cards are added.
     """
 
-    BUDGET = 24  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup)
+    BUDGET = 25  # +1 #1922: dimension_plans prefetch (constant); +1 #2570: custom_field_sets prefetch (constant; +2 more when a set exists); +1 #2211: swimlanes__team_members prefetch (constant); +1 #2446: the leftover-parent ids lookup on a flag-off board (constant; it gates children_rollup); +1 #1923: columns__entry_requirements prefetch (constant)
 
     def setUp(self):
         self.user = User.objects.create_user(username="u_stale", password="x")
@@ -1820,7 +1820,10 @@ class CardMutationQueryCountTests(TestCase):
     # +2 on create and update (#1632): the board row FOR SHARE that every card
     # create/update now takes first, and the re-read of the labels the write
     # names, so a concurrent label delete answers 400, not 500.
-    BUDGET_CREATE = 42              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
+    # +1 on create (#2822): the SubColumn exists() that decides whether the
+    # creation movement records to_gates_passed. Read after the column lock on
+    # purpose; folding it into the locking SELECT could read a pre-wait snapshot.
+    BUDGET_CREATE = 43              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
     # +1 on update (#1587): update_card locks the card row before the write so
     # a concurrent hard delete cannot be undone by save()'s INSERT fallback.
     BUDGET_UPDATE = 35              # measured 32 (34 pre-#1883, 32 pre-#1632, 31 pre-#1587, 28 pre-#449, 26 pre-#371)
@@ -2357,7 +2360,8 @@ class ChildBoardReadsQueryCountTests(TestCase):
     """The four #2208 part 2 reads are flat in the number of boards (#2449).
 
     ``child-board-options`` and ``default-child-board-options`` list qualifying
-    boards (for a site admin, every one on the instance), ``delete-impact``
+    boards (for a site admin, every one on the instance) and, since #2719, the
+    unavailable ones with a reason, ``delete-impact``
     names the parent boards of this board's children, and
     ``children-setting-blockers`` the boards that default to this one. Each
     resolves roles once, in bulk (``get_board_roles``), never per board, so
@@ -2402,8 +2406,10 @@ class ChildBoardReadsQueryCountTests(TestCase):
             tag = f"{Board.objects.count()}-{i}"
             qualifying = self.make_board(self.owner, f"QC qual {tag}")
             other_parent = self.make_board(self.owner, f"QC par {tag}", parent_tier=True)
+            # #2719: a board that fails the child-board rule is listed as unavailable.
+            unavailable = self.make_board(self.owner, f"QC unav {tag}", first_column_creates=False)
             if i % 3:
-                for b in (qualifying, other_parent):
+                for b in (qualifying, other_parent, unavailable):
                     BoardMembership.objects.create(board=b, user=self.member, role=BoardMembership.Role.ADMIN)
             # A parent of one of this child board's cards (delete-impact) that
             # also names it as its default child board (blockers).

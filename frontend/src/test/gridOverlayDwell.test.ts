@@ -121,6 +121,25 @@ describe('dwellOverlay', () => {
   })
 })
 
+describe('dwellOverlay planned children (#2755)', () => {
+  it('shows no dwell for a planned child, and counts it as not measured', () => {
+    const planned = { ...makeCard(1, 1, 9), planned: true }
+    const cells = dwellOverlay.compute(ctx([planned, makeCard(1, 1, 2)]))
+    expect(cells.get(KEY)?.value).toBe(2)
+    expect(cells.get(KEY)?.label).toContain('1 of 2 cards measured')
+    expect(dwellOverlay.compute(ctx([planned])).has(KEY)).toBe(false)
+  })
+
+  it('measures a released child from its release when that is later than the column entry', () => {
+    const released = { ...makeCard(1, 1, 9), planned: false, planned_released_at: new Date(NOW - 2 * DAY).toISOString() }
+    expect(dwellOverlay.compute(ctx([released])).get(KEY)?.value).toBe(2)
+  })
+
+  it('leaves an ordinary card unchanged', () => {
+    expect(dwellOverlay.compute(ctx([{ ...makeCard(1, 1, 4), planned: false, planned_released_at: null }])).get(KEY)?.value).toBe(4)
+  })
+})
+
 describe('dwellOverlay legend note', () => {
   const note = (cards: Card[], overrides: Partial<GridOverlayContext> = {}) => dwellOverlay.note!(ctx(cards, overrides))
 

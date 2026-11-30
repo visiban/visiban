@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
+import type { FlowParents } from "../../../types";
 import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
 import ActiveMark from "../../Common/ActiveMark";
 import type { Breakdown } from "./breakdown";
@@ -17,6 +18,18 @@ interface Props {
   onBreakdownChange?: (breakdown: Breakdown) => void;
   /** The card fields a breakdown may use (dropdown and checkbox), in board order. */
   breakdownFields?: { id: number; name: string }[];
+  /**
+   * The name of the Parent entry ("Initiative", or "Parent"), offered only when the board's
+   * cards have a parent the viewer can open (#2754); undefined leaves the entry out.
+   */
+  parentTerm?: string;
+  /**
+   * The parents the viewer can open (#2754), for the Parent filter; omitted or empty, no filter.
+   * More than five makes the menu searchable; archived parents go last, under "Archived".
+   */
+  parents?: FlowParents;
+  /** Runs before Clear removes its own line, so the page can move focus to a stable target (#2754). */
+  onBeforeParentClear?: () => void;
   /** Right-aligned page actions, such as Export CSV. */
   actions?: ReactNode;
 }
@@ -27,8 +40,13 @@ interface Props {
  */
 export default function AnalyticsFilterBar({
   filters, onFiltersChange, swimlanes, labels, showSwimlane = true, actions,
-  breakdown, onBreakdownChange, breakdownFields = [],
+  breakdown, onBreakdownChange, breakdownFields = [], parentTerm, parents, onBeforeParentClear,
 }: Props) {
+  const parentList = parents?.parents ?? [];
+  const term = parents?.term ?? "Parent";
+  const plural = (parents?.term_plural ?? "Parents").toLowerCase();
+  const anyArchived = parentList.some((p) => p.archived);
+  const shownParent = filters.parentId == null ? undefined : parentList.find((p) => p.id === filters.parentId);
   return (
     <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Filters">
       {/* The default is not an active filter: it keeps the neutral trigger. */}
@@ -58,22 +76,61 @@ export default function AnalyticsFilterBar({
         onChange={(labelId) => onFiltersChange({ ...filters, labelId })}
         portalMenu
       />
+      {parentList.length > 0 && (
+        <SingleSelectDropdown
+          label={`All ${plural}`}
+          ariaLabel={term}
+          options={parentList.map((p) => ({
+            value: p.id,
+            label: p.archived ? `${p.title} (archived)` : p.title,
+            // Headings show only with two groups, so a list with no archived parent has none.
+            ...(anyArchived && { group: p.archived ? "Archived" : (parents?.term_plural ?? "Parents") }),
+          }))}
+          selected={shownParent ? shownParent.id : null}
+          onChange={(parentId) => onFiltersChange({ ...filters, parentId })}
+          searchLabel={parentList.length > 5 ? `Search ${plural}` : undefined}
+          // Titles are free text: the trigger truncates and shows the full title on hover.
+          className="max-w-[16rem]"
+          labelClassName="truncate min-w-0"
+          triggerTitle={shownParent?.title}
+          portalMenu
+        />
+      )}
       {breakdown && onBreakdownChange && (
-        <BreakdownControl breakdown={breakdown} onChange={onBreakdownChange} fields={breakdownFields} />
+        <BreakdownControl breakdown={breakdown} onChange={onBreakdownChange} fields={breakdownFields} parentTerm={parentTerm} />
       )}
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+      {shownParent && (
+        // Its own line under the controls (design States 11): what the page is narrowed to.
+        <p className="basis-full flex flex-wrap items-center gap-x-2 text-sm text-fg-secondary min-w-0" data-testid="analytics-parent-showing">
+          <span className="min-w-0 break-words">
+            {"Showing "}<span className="font-medium text-fg">{shownParent.archived ? `${shownParent.title} (archived)` : shownParent.title}</span>
+            <span className="text-fg-faint select-none mx-1" aria-hidden="true">·</span>
+            {`${shownParent.card_count} ${shownParent.card_count === 1 ? "card" : "cards"}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => { onBeforeParentClear?.(); onFiltersChange({ ...filters, parentId: null }); }}
+            aria-label={`Clear filter: ${shownParent.title}`}
+            className="min-h-6 max-sm:min-h-11 px-1 text-sm text-info underline hover:no-underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            Clear
+          </button>
+        </p>
+      )}
     </div>
   );
 }
 
 /** The segmented "Break down by" group: None, Swimlane, Label, then one entry per eligible card field. */
-function BreakdownControl({ breakdown, onChange, fields }: {
-  breakdown: Breakdown; onChange: (b: Breakdown) => void; fields: { id: number; name: string }[];
+function BreakdownControl({ breakdown, onChange, fields, parentTerm }: {
+  breakdown: Breakdown; onChange: (b: Breakdown) => void; fields: { id: number; name: string }[]; parentTerm?: string;
 }) {
   const options: { label: string; value: Breakdown }[] = [
     { label: "None", value: { by: "none" } },
     { label: "Swimlane", value: { by: "swimlane" } },
     { label: "Label", value: { by: "label" } },
+    ...(parentTerm !== undefined ? [{ label: parentTerm, value: { by: "parent" } as Breakdown }] : []),
     ...fields.map((f) => ({ label: f.name, value: { by: "custom_field", fieldId: f.id, fieldName: f.name } as Breakdown })),
   ];
   const isActive = (v: Breakdown) =>

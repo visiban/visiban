@@ -1,5 +1,6 @@
 ---
 title: "Installation"
+lastUpdated: false
 ---
 
 Get Visiban running locally with Docker Compose, or follow the production steps below for a self-hosted deployment with TLS, environment configuration, and backups.
@@ -83,7 +84,7 @@ docker compose up --build       # recreate from scratch
 ```
 
 If the frontend container exits right after upgrading from a pre-1.2 checkout, the cause is a stale
-root-owned `node_modules` volume; see [Upgrading to 1.2.x](https://docs.visiban.com/v1.2/administration/upgrade/#upgrading-to-12x).
+root-owned `node_modules` volume; see [Upgrading to 1.2.x](/v1.2/administration/upgrade/#upgrading-to-12x).
 
 After the containers start, run migrations and recreate the site admin account:
 
@@ -242,7 +243,7 @@ A template with comments is at `frontend/.env.local.example`.
 | `DJANGO_SUPERUSER_EMAIL` | No | Override bootstrap admin email (default: `admin@localhost`) |
 | `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default — sends verification email but allows login without it), `none` (no verification required, works without SMTP), or `mandatory` (blocks login until email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1 — use `EMAIL_VERIFICATION` only. |
 | `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development, `31536000` — 1 year — in production when `DEBUG=false`). **In the production Docker Compose stack, this value also drives the `Strict-Transport-Security` header `init-prod.sh` renders into nginx** (`TLS_MODE=letsencrypt` defaults to `63072000` — 2 years — when unset, to preserve the header value existing installs already got; `TLS_MODE=selfsigned` sends no header unless you set this explicitly). Nginx is the only thing that actually sends the header in that stack — see [TLS modes](#tls-modes). For the Compose stack specifically, the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`) — `init-prod.sh` fails closed with an error rather than guessing at a malformed value; Django's own parsing elsewhere is more lenient. **Warning:** setting this incorrectly locks browsers into HTTPS for the full duration with no easy rollback. Set to a small value (e.g. `300`) when first enabling HTTPS, then increase once you confirm everything works. |
-| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`); setting this **replaces** that default, so include `127.0.0.1,::1` if you still need loopback access. Also documented in [Secret Rotation](https://docs.visiban.com/v1.2/administration/secret-rotation/). |
+| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`); setting this **replaces** that default, so include `127.0.0.1,::1` if you still need loopback access. Also documented in [Secret Rotation](/v1.2/administration/secret-rotation/). |
 | `OIDC_CLIENT_ID` | No | OIDC provider client ID — required when using generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth Setup](/v1.2/getting-started/oauth/). |
 | `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1 — only `OIDC_CLIENT_SECRET` is read. |
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root — allauth appends `.well-known/openid-configuration` to discover endpoints. |
@@ -250,12 +251,12 @@ A template with comments is at `frontend/.env.local.example`.
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](#tls-modes). |
 | `FORCE_INSECURE_COOKIES` | No | Set `true` to disable `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. Automatically set by `init-prod.sh` when `TLS_MODE=none`. Default: `false`. |
 | `MAX_UPLOAD_SIZE_BYTES` | No | Maximum file size for card attachment uploads in bytes (default: `10485760` — 10 MB). Increase for teams with large attachment needs; decrease to limit storage use. |
-| `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](https://docs.visiban.com/v1.2/api/events/) event stays readable, in days (default: `30`). Nothing expires on its own — schedule `manage.py prune_board_events` (see [Scheduled Jobs](https://docs.visiban.com/v1.2/administration/scheduled-jobs/)) or the `board_events` table grows without bound. Set this longer than the longest outage a feed consumer is expected to survive. |
-| `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled — see [Scheduled Jobs](https://docs.visiban.com/v1.2/administration/scheduled-jobs/). Unscheduled, notifications are kept forever. |
-| `SCHEDULE_NOTIFY_DUE_SOON`, `SCHEDULE_NOTIFY_STALE_CARDS`, `SCHEDULE_PRUNE_BOARD_EVENTS`, `SCHEDULE_PRUNE_NOTIFICATIONS` | No | Daily run time (`HH:MM`, UTC, or `off`) for each job of the opt-in Compose `scheduler` service. Defaults: `07:00`, `08:00`, `off`, `off`. Read only by `manage.py run_scheduler`. See [Scheduled Jobs](https://docs.visiban.com/v1.2/administration/scheduled-jobs/). |
-| `GIT_LENS_ENABLED` | No | Set `true` to enable the [Issue Board Lens](https://docs.visiban.com/v1.2/features/issue-board-lens/) (default: `false`). See [Optional features](https://docs.visiban.com/v1.2/administration/configuration/#optional-features-off-by-default). |
-| `MCP_SERVER_ENABLED` | No | Set `true` to serve the [MCP server](https://docs.visiban.com/v1.2/features/mcp-server/) at `/mcp` (default: `false`). Also configurable: `MCP_ALLOWED_HOSTS` and the `MCP_THROTTLE_READ_RATE`, `MCP_THROTTLE_COMPUTE_RATE` and `MCP_THROTTLE_PREAUTH_RATE` limits. See [Optional features](https://docs.visiban.com/v1.2/administration/configuration/#optional-features-off-by-default). |
-| `IMPORT_MAX_SIZE_BYTES` | No | Maximum Trello JSON export size for the [Trello import wizard](https://docs.visiban.com/v1.2/features/trello-import/), in bytes (default: `26214400` — 25 MB). Your reverse proxy must accept bodies at least this large; see [Import limits](https://docs.visiban.com/v1.2/administration/configuration/#import-limits). The 1.2 pre-release name `VISIBAN_IMPORT_MAX_SIZE` still works as a deprecated alias. |
+| `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](/v1.2/api/events/) event stays readable, in days (default: `30`). Nothing expires on its own — schedule `manage.py prune_board_events` (see [Scheduled Jobs](/v1.2/administration/scheduled-jobs/)) or the `board_events` table grows without bound. Set this longer than the longest outage a feed consumer is expected to survive. |
+| `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled — see [Scheduled Jobs](/v1.2/administration/scheduled-jobs/). Unscheduled, notifications are kept forever. |
+| `SCHEDULE_NOTIFY_DUE_SOON`, `SCHEDULE_NOTIFY_STALE_CARDS`, `SCHEDULE_PRUNE_BOARD_EVENTS`, `SCHEDULE_PRUNE_NOTIFICATIONS` | No | Daily run time (`HH:MM`, UTC, or `off`) for each job of the opt-in Compose `scheduler` service. Defaults: `07:00`, `08:00`, `off`, `off`. Read only by `manage.py run_scheduler`. See [Scheduled Jobs](/v1.2/administration/scheduled-jobs/). |
+| `GIT_LENS_ENABLED` | No | Set `true` to enable the [Issue Board Lens](/v1.2/features/issue-board-lens/) (default: `false`). See [Optional features](/v1.2/administration/configuration/#optional-features-off-by-default). |
+| `MCP_SERVER_ENABLED` | No | Set `true` to serve the [MCP server](/v1.2/features/mcp-server/) at `/mcp` (default: `false`). Also configurable: `MCP_ALLOWED_HOSTS` and the `MCP_THROTTLE_READ_RATE`, `MCP_THROTTLE_COMPUTE_RATE` and `MCP_THROTTLE_PREAUTH_RATE` limits. See [Optional features](/v1.2/administration/configuration/#optional-features-off-by-default). |
+| `IMPORT_MAX_SIZE_BYTES` | No | Maximum Trello JSON export size for the [Trello import wizard](/v1.2/features/trello-import/), in bytes (default: `26214400` — 25 MB). Your reverse proxy must accept bodies at least this large; see [Import limits](/v1.2/administration/configuration/#import-limits). The 1.2 pre-release name `VISIBAN_IMPORT_MAX_SIZE` still works as a deprecated alias. |
 
 OAuth variables are documented in [OAuth Setup](/v1.2/getting-started/oauth/).
 
@@ -265,7 +266,7 @@ OAuth variables are documented in [OAuth Setup](/v1.2/getting-started/oauth/).
 
 > **Tested:** The Helm chart has been deployed and verified on a live Kubernetes cluster.
 
-A Helm chart is included for Kubernetes deployments. See [Deployment — Kubernetes / Helm](https://docs.visiban.com/v1.2/architecture/deployment/#kubernetes-helm) for install instructions, configuration values, and upgrade steps.
+A Helm chart is included for Kubernetes deployments. See [Deployment — Kubernetes / Helm](/v1.2/architecture/deployment/#kubernetes--helm) for install instructions, configuration values, and upgrade steps.
 
 ## Production Deployment
 
@@ -275,7 +276,7 @@ A Helm chart is included for Kubernetes deployments. See [Deployment — Kuberne
 
 The `backend` and `frontend` images this stack pulls are cosign-signed and carry
 a per-architecture CycloneDX SBOM. Verify them before deploying: see
-[Verifying release images](https://docs.visiban.com/v1.2/administration/image-verification/). The stack's other images
+[Verifying release images](/v1.2/administration/image-verification/). The stack's other images
 (`postgres`, `valkey`, `nginx`, `certbot`) are upstream images that Visiban does not sign.
 
 ### TLS modes
@@ -553,7 +554,7 @@ docker compose -f docker-compose.prod.yml up -d
 Changing `APP_VERSION` is the step that actually upgrades: without it, `pull`
 fetches the version you already run. The `backend-init` service applies the
 new migrations before the new backend starts, and `frontend-build` copies the
-new SPA into place. See the [Upgrade guide](https://docs.visiban.com/v1.2/administration/upgrade/) for
+new SPA into place. See the [Upgrade guide](/v1.2/administration/upgrade/) for
 version-specific notes and rollback. Check the backend logs after updating:
 
 ```bash
@@ -614,7 +615,7 @@ The connection indicator in the toolbar reflects the WebSocket connection to `/w
    ```
    Wait for a line containing `daphne` before reloading the page.
 
-2. **Valkey unavailable** — Django Channels requires Valkey for the channel layer. If Valkey is down, the backend accepts the WebSocket upgrade but immediately closes the connection. Edits still save normally, but their live updates are dropped, and the backend logs a `board broadcast dropped` warning for each one. Once Valkey is back, an open board catches up when its socket reconnects, the next time its tab regains focus, or when you choose **Refresh board** in the connection popover. API clients can replay missed board events from the [change feed](https://docs.visiban.com/v1.2/api/events/):
+2. **Valkey unavailable** — Django Channels requires Valkey for the channel layer. If Valkey is down, the backend accepts the WebSocket upgrade but immediately closes the connection. Edits still save normally, but their live updates are dropped, and the backend logs a `board broadcast dropped` warning for each one. Once Valkey is back, an open board catches up when its socket reconnects, the next time its tab regains focus, or when you choose **Refresh board** in the connection popover. API clients can replay missed board events from the [change feed](/v1.2/api/events/):
    ```bash
    docker compose -f docker-compose.prod.yml logs valkey
    docker compose -f docker-compose.prod.yml exec backend python manage.py shell -c "from django.core.cache import cache; cache.set('healthcheck', 'ok'); print(cache.get('healthcheck'))"

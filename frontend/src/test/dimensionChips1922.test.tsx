@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import CardItem from "../components/Card/CardItem";
 import { DimensionChips } from "../components/Card/TrackChips";
 import { attentionText, dimensionsNeedingAttention, pinnedDimensionStates, DIMENSION_PIN_CAP } from "../utils/dimensionChips";
 import type { Card, CustomFieldDefinition } from "../types";
 import { isPinnedValueField } from "../utils/stages";
+
+vi.mock("@dnd-kit/core", () => ({
+  useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+}));
 
 const def = (id: number, name: string, extra: Partial<CustomFieldDefinition> = {}) => ({
   id, name, field_type: "dropdown", choices: ["Pending", "Approved", "Waived"], position: id,
@@ -61,6 +66,9 @@ describe("DimensionChips (#1922)", () => {
     const item = screen.getByTestId("card-dimension-attention");
     expect(item).toHaveTextContent("2 need attention: Security, Budget");
     expect(item).toHaveClass("text-warning-on-tint");
+    const icon = item.querySelector("svg");
+    expect(icon).not.toBeNull();
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
     expect(item).toHaveAttribute("title", "Open dimensions past their target date: Security, Budget");
   });
   it("renders nothing with no pinned dimension and no attention", () => {
@@ -78,5 +86,29 @@ describe("isPinnedValueField (#1922)", () => {
     expect(isPinnedValueField({ show_on_card: true, is_dimension: false })).toBe(true);
     expect(isPinnedValueField({ show_on_card: true, is_dimension: true })).toBe(false);
     expect(isPinnedValueField({ show_on_card: false, is_dimension: false })).toBe(false);
+  });
+});
+
+describe("CardItem attention count honors the lane rule (#2617)", () => {
+  const full = (values: Record<number, string>, plans: Card["dimension_plans"]) => ({
+    id: 1, uid: "carduid00001", column: 10, swimlane: 20, title: "Lane rule", description: "", priority: "low", assignee: null, labels: [],
+    due_date: null, weight: 1, position: 0, created_by: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+    last_moved_at: null, attachment_count: 0, checklist_total: 0, checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+    blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: "",
+    custom_field_values: card(values, plans).custom_field_values, dimension_plans: plans,
+  }) as unknown as Card;
+
+  it("a lane-N/A dimension with a passed target gives no attention text; without the lane rule it does", () => {
+    const c = full({ 1: "Pending" }, [plan(1, "2000-01-01")]);
+    const { unmount } = render(<CardItem card={c} customFieldDefinitions={[def(1, "Security")]} laneNotApplicableIds={[1]} />);
+    expect(screen.queryByTestId("card-dimension-attention")).not.toBeInTheDocument();
+    expect(screen.queryByText(/need.* attention/)).not.toBeInTheDocument();
+    unmount();
+    render(<CardItem card={c} customFieldDefinitions={[def(1, "Security")]} />);
+    expect(screen.getByTestId("card-dimension-attention")).toHaveTextContent("1 needs attention");
+  });
+  it("dimensionsNeedingAttention skips lane-N/A ids", () => {
+    const c = card({ 1: "Pending" }, [plan(1, "2000-01-01")]);
+    expect(dimensionsNeedingAttention(c, [def(1, "Security")], "2026-11-28", [1])).toEqual([]);
   });
 });

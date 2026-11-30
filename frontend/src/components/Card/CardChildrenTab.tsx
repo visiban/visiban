@@ -1,4 +1,7 @@
+import { encodeScrollParam } from "../../utils/parentReturnScroll";
 import { focusSurvivor } from "../../utils/focusSurvivor";
+import { useChildrenLaneCounts } from "../../hooks/useChildrenLaneCounts";
+import { allChildrenLinkText } from "../../utils/childrenMode";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import HelpLink from "../Common/HelpLink";
 import { Link, useInRouterContext } from "react-router-dom";
@@ -7,10 +10,13 @@ import { getChildBoardOptions, linkCardParent, moveCard, unlinkCardChild } from 
 import { useToast } from "../../contexts/useToast";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
-import type { BoardFull, CardChildRow, CardChildrenColumn } from "../../types";
+import type { BoardFull, CardChildRow, CardChildrenColumn, CardChildrenRollup } from "../../types";
+import ChildBoardPreview from "./ChildBoardPreview";
+import { previewAnnouncement, useChildBoardPreviews } from "./childBoardPreviewState";
 import { formatBlockedDuration } from "../../utils/blockedState";
 import { colorChipStyle } from "../../utils/colorContrast";
-import { formatDueDate, formatRelativeTime, todayInTimezone } from "../../utils/date";
+import { formatDueDate, todayInTimezone } from "../../utils/date";
+import { shortAge } from "./childrenRollup";
 import { buildPlannedStatusLine } from "../../utils/cardStatusLine";
 import PlannedMoveWarning, { plannedMoveWarningText } from "./PlannedMoveWarning";
 import { useSharedMinuteClock } from "../../hooks/useSharedMinuteClock";
@@ -20,14 +26,20 @@ import Avatar from "../Common/Avatar";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
+import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
 import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
 
-type Segment = "done" | "doing" | "blocked" | "todo";
+/** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
+const CLICK_NOTE_KEY = "visiban:children-click-note-dismissed";
+
+type Segment = "done" | "doing" | "blocked" | "todo" | "planned";
 
 function segmentOf(child: CardChildRow, columns: CardChildrenColumn[]): Segment {
   const col = columns.find((c) => c.id === child.column_id);
   if (col?.is_done) return "done";
   if (child.blocked) return "blocked";
+  // #2551: the footer's rule (is_planned_state): blocked and done beat planned, planned beats to do.
+  if (child.planned === true) return "planned";
   return columns[0]?.id === child.column_id ? "todo" : "doing";
 }
 
@@ -63,6 +75,11 @@ interface Props {
   remoteSignal?: number;
   /** The newest move among the children (`children_rollup.last_moved_at`, #2210): "Work moved 1d ago". */
   lastMovedAt?: string | null;
+  /**
+   * This card's `children_rollup` (#2210): the child board group header's "This card" line (#2736), read with
+   * no request of its own and kept live by `card.children_changed`. Absent: the header counts the tab's own read.
+   */
+  rollup?: CardChildrenRollup | null;
   /** A child to focus once the read lands: the child's "Back to <parent>" link returns here (#2209). */
   focusChildId?: number | null;
   userTimezone?: string;
@@ -72,6 +89,11 @@ interface Props {
    * existing stay focusable but `aria-disabled`, with the reason beside them.
    */
   cardArchived?: boolean;
+  /**
+   * The parent's own lane on this board (#2370 way in 2): Tab stop 8, "All children in {lane} (N in progress)",
+   * opens Children mode at that lane. Absent: no link.
+   */
+  lane?: { id: number; name: string } | null;
 }
 
 const ARCHIVED_PARENT_REASON = "This card is archived. Restore it before adding or linking children.";
@@ -83,13 +105,15 @@ const ARCHIVED_PARENT_REASON = "This card is archived. Restore it before adding 
  * `CardMovement` history and broadcasts apply unchanged. The parent board's role never authorizes a write on
  * the child board: Move needs member on the child board, Add child and Link existing member on both.
  */
-export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTitle, cardColumnName, state, onExitToTabs, lastMovedAt = null, focusChildId = null, userTimezone = "", userDateFormat = "MM/DD/YYYY", cardArchived = false, laterColumns, currentUserId = null }: Props) {
+export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTitle, cardColumnName, state, onExitToTabs, lastMovedAt = null, rollup = null, focusChildId = null, userTimezone = "", userDateFormat = "MM/DD/YYYY", cardArchived = false, laterColumns, currentUserId = null, lane = null }: Props) {
   const { notify, dismiss } = useToast();
   // Minute ticker (#2210 footer uses the same one) so "Work moved Xd ago" never goes stale
   // while the tab stays open.
   const clock = useSharedMinuteClock();
   const inRouter = useInRouterContext();
   const archivedReasonId = useId();
+  // The lane's in-progress count is the server's lane rollup (children-view), read only where Children mode exists.
+  const laneCounts = useChildrenLaneCounts(board.id, !!lane && board.cards_can_have_children === true, lane?.id ?? null);
   const { data, error, loading, reload } = state;
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -98,6 +122,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const [wide, setWide] = useState(true);
   const [adding, setAdding] = useState(false);
   const [linkBoards, setLinkBoards] = useState<{ id: number; name: string }[] | null>(null);
+  // #2724: set only when the chooser lists `linkableChildBoards`, never for the fixed or default board.
+  const [linkCapLine, setLinkCapLine] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [announcement, setAnnouncementState] = useState({ text: "", n: 0 });
   // Every call re-announces, even identical text: the counter alternates a trailing no-break space so the live
@@ -115,6 +141,9 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const writeFocus = useRef<{ id: number; since: typeof data } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
+  // Set when Add child succeeds: `{actions}` sits at a different place in the empty, loading and populated
+  // branches, so the Add child button remounts when the first child lands and focus drops to <body> (#2627).
+  const addFocus = useRef<{ since: typeof data } | null>(null);
   // An Unlink in flight: the child whose row (and focused button) will go, and where focus goes then.
   const unlinkFocus = useRef<{ gone: number; to: number | "add" } | null>(null);
   // A re-read after this tab's own write is announced by that write; any other re-read (a
@@ -130,6 +159,21 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   // "Try again" goes with the error (at once, or when the re-read answers): the tab takes focus first (#2575).
   const retryRead = () => { focusSurvivor(rootRef.current); reload(); };
   const tgt = wide ? "" : "min-h-11";
+  // #2736: the "Preview board" wells, keyed by child board, lifted here so a row click (#2737) or Expand all
+  // (#2738) can open them too.
+  const previews = useChildBoardPreviews(() => reload());
+  const previewId = useId();
+  const previewToggleRef = useRef<HTMLButtonElement>(null);
+  // #2737: the child row the person clicked; its board's well pins a "You clicked" line for it and the row stays
+  // ringed while the well is open. `tick` re-runs the focus/scroll effect when the same row is clicked again.
+  const [clicked, setClicked] = useState<{ id: number; tick: number } | null>(null);
+  const [noteDismissed, setNoteDismissed] = useState(() => {
+    try { return window.localStorage.getItem(CLICK_NOTE_KEY) === "1"; } catch { return false; }
+  });
+  const dismissNote = () => {
+    setNoteDismissed(true);
+    try { window.localStorage.setItem(CLICK_NOTE_KEY, "1"); } catch { /* private mode: the note returns next visit */ }
+  };
 
   useLayoutEffect(() => {
     const el = rootRef.current;
@@ -157,6 +201,64 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   // `from_parent` makes the child's sheet header read "‹ <this card>" and return here (#2209 Back link).
   const childUrl = (id: number) => `/boards/${childBoard?.id}?card=${id}&from_parent=${cardId}`;
 
+  const previewOpen = !!childBoard && previews.isExpanded(childBoard.id);
+  const clickedChild = previewOpen && clicked ? children.find((c) => c.id === clicked.id) ?? null : null;
+  // The pinned line always exists for the clicked card, even when it is in none of the well's lists (#2737).
+  const pinnedLine = clickedChild
+    ? `You clicked ${clickedChild.title} · ${columns.find((c) => c.id === clickedChild.column_id)?.name ?? ""}${
+      clickedChild.blocked
+        ? ` · blocked${clickedChild.blocked_at && !Number.isNaN(Date.parse(clickedChild.blocked_at)) ? ` ${formatBlockedDuration(clock - Date.parse(clickedChild.blocked_at), 1)}` : ""}`
+        : ""}`
+    : null;
+  // Open board from a row-opened well lands on the clicked card with `from_parent`, so "‹ parent" returns here (R-G).
+  // Read at click time (a docked sheet leaves the board scrollable), and only when a card rides along: the
+  // child's "‹ parent" link hands it back as `restore_scroll` (#2740).
+  const openBoardHref = () => {
+    if (!childBoard) return "";
+    if (!clickedChild) return `/boards/${childBoard.id}`;
+    const el = document.querySelector<HTMLElement>("[data-board-scroll]");
+    const scroll = el && (el.scrollLeft > 0 || el.scrollTop > 0) ? `&from_scroll=${encodeScrollParam({ left: el.scrollLeft, top: el.scrollTop })}` : "";
+    return `${childUrl(clickedChild.id)}${scroll}`;
+  };
+
+  // The pin and ring belong to one open well: closing it by any path (Hide preview, Collapse all, E, Esc) must clear
+  // them, or re-expanding later shows the old line, steals focus into the well and opens Open board on a stale card.
+  const wasPreviewOpen = useRef(false);
+  useEffect(() => {
+    if (wasPreviewOpen.current && !previewOpen) setClicked(null);
+    wasPreviewOpen.current = previewOpen;
+  }, [previewOpen]);
+
+  // A row click moves focus into the well (so Esc and O reach it) and brings it into view.
+  useEffect(() => {
+    if (!clicked) return;
+    const well = document.getElementById(`${previewId}-well`);
+    if (!well) return;
+    well.focus({ preventScroll: true });
+    well.scrollIntoView?.({ block: "nearest" });
+  }, [clicked, previewId, previewOpen]);
+
+  const childBoardId = childBoard?.id;
+  const toggleAllPreviews = () => {
+    if (childBoardId === undefined) return;
+    // The tab holds one child board today; each board not yet loaded is fetched by `open`, a held read is reused.
+    if (previews.isExpanded(childBoardId)) previews.close(childBoardId);
+    else previews.open(childBoardId, previewToggleRef.current);
+  };
+  // E (scoped to this tab, #2738) toggles every preview. The board's own guard skips this scope, so the board's
+  // collapse state never moves. Typing and open dialogs keep their keys.
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.defaultPrevented || isImeComposing(e)) return;
+    if ((e.key !== "e" && e.key !== "E") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement;
+    // The card sheet is itself the surrounding dialog: only a dialog opened inside the tab (Add child, Move) keeps E.
+    const dialog = t.closest('[role="dialog"], [aria-modal="true"]');
+    if (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || (dialog && rootRef.current?.contains(dialog))) return;
+    if (childBoardId === undefined) return;
+    e.preventDefault();
+    toggleAllPreviews();
+  };
+
   const historyUrl = `/boards/${childBoard?.id}?view=history&parent=${cardId}`;
   const byColumn = (colId: number) =>
     children.filter((c) => c.column_id === colId).sort((a, b) => a.position - b.position || a.id - b.id);
@@ -164,7 +266,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   const shownColumn = columns.find((c) => c.id === shownColumnId) ?? nonEmpty[0] ?? columns[0];
   const shownColumns = wide ? columns : shownColumn ? [shownColumn] : [];
 
-  const counts = { done: 0, doing: 0, blocked: 0, todo: 0 } as Record<Segment, number>;
+  const counts = { done: 0, doing: 0, blocked: 0, todo: 0, planned: 0 } as Record<Segment, number>;
   for (const c of children) counts[segmentOf(c, columns)] += 1;
   const total = children.length;
   const doneLine = (n: number) => `${n} of ${total} done`;
@@ -180,9 +282,14 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         return;
       }
       const fixed = o.fixed_board && !o.fixed_board.hidden ? [{ id: o.fixed_board.id, name: o.fixed_board.name }] : null;
-      const boards = fixed ?? (o.default ? [o.default] : o.boards.map((b) => ({ id: b.id, name: b.name })));
+      // #2721: the link write's rule, not Add child's creation rule (a closed first column still links).
+      const listed = !fixed && !o.default;
+      const boards = fixed ?? (o.default ? [o.default] : linkableChildBoards(o));
       if (boards.length === 0) setLinkError("There is no board you can link children from.");
-      else setLinkBoards(boards);
+      else {
+        setLinkCapLine(listed ? linkableCapLine(o) : null);
+        setLinkBoards(boards);
+      }
     } catch {
       setLinkError("Couldn't load the child boards. Try again.");
     }
@@ -257,7 +364,8 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     beginWrite();
     try {
       const target = moveTargetState(col, childBoard, { userId: currentUserId, child });
-      await moveCard(childBoard.id, child.id, { column_id: col.id, swimlane_id: child.swimlane_id, position: col.card_count, ...(reason ? { override_reason: reason } : {}) }, target.force);
+      // No `swimlane_id`: the server keeps the child's current lane; the one read here can be stale (#2370 audit).
+      await moveCard(childBoard.id, child.id, { column_id: col.id, position: col.card_count, ...(reason ? { override_reason: reason } : {}) }, target.force);
       const doneAfter = counts.done
         + (col.is_done ? 1 : 0)
         - (columns.find((c) => c.id === child.column_id)?.is_done ? 1 : 0);
@@ -299,6 +407,22 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     e.preventDefault();
     if (target) focusCard(target.id);
   };
+  // A card's Move and Unlink live inside its one roving stop (#2370 roving fix): Tab never stops on them.
+  // Right from the card link walks into its buttons, then on to the next column; Left walks back. Up, Down,
+  // Home and End act from any of them as from the card link.
+  const cardStops = (id: number) => [
+    gridRef.current?.querySelector<HTMLElement>(`[data-child-id="${id}"]`),
+    ...Array.from(gridRef.current?.querySelectorAll<HTMLElement>(`[data-child-action="${id}"]`) ?? []),
+  ].filter((el): el is HTMLElement => !!el);
+  const onCardStopKeyDown = (e: React.KeyboardEvent<HTMLElement>, child: CardChildRow) => {
+    if (isImeComposing(e)) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const stops = cardStops(child.id);
+      const next = stops[stops.indexOf(e.currentTarget) + (e.key === "ArrowRight" ? 1 : -1)];
+      if (next) { e.preventDefault(); next.focus(); return; }
+    }
+    onCardKeyDown(e, child);
+  };
   const rovingId = children.some((c) => c.id === activeId && shownColumns.some((s) => s.id === c.column_id))
     ? activeId
     : shownColumns.flatMap((c) => byColumn(c.id))[0]?.id ?? null;
@@ -320,7 +444,18 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
     if (!error) return;
     localWrite.current = false;
     writeFocus.current = null;
+    addFocus.current = null;
   }, [error]);
+
+  // A layout effect (focus rule 3, #2608): the commit that remounts Add child must also refocus it, or focus
+  // sits on <body> until paint. Only recovers lost focus; never pulls the user back from where they went.
+  useLayoutEffect(() => {
+    const add = addFocus.current;
+    if (!add || !data || data === add.since) return;
+    addFocus.current = null;
+    const active = document.activeElement;
+    if (!active || active === document.body || active === rootRef.current) addRef.current?.focus();
+  }, [data]);
 
   // Stale text must not linger for a screen reader's virtual cursor; the visible default-not-set notice stays.
   useEffect(() => {
@@ -456,21 +591,30 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
       ["doing", "doing", "bg-info"],
       ["blocked", "blocked", "bg-danger"],
       ["todo", "to do", "bg-fg-tertiary"],
+      // Dashed outline, as in the card footer: shape, not color, marks work that is not needed yet.
+      ["planned", "planned for later columns", "border border-dashed border-fg-tertiary"],
     ];
     return (
       <div className="flex flex-col gap-4">
+        {!noteDismissed && (
+          <div role="note" data-testid="children-click-note" className="flex items-center gap-2 flex-wrap rounded border border-info/40 px-3 py-2 text-sm text-fg-secondary">
+            <span className="flex-1 min-w-0">New: clicking a child shows its board here. To go to it, use Open board.</span>
+            <button type="button" onClick={dismissNote} className={`${tgt} px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}>Got it</button>
+          </div>
+        )}
         <div className={`flex gap-3 ${wide ? "items-center justify-between" : "flex-col"}`}>
           <div className="flex flex-col gap-1 min-w-0 flex-1">
             <div className="flex items-baseline gap-3 flex-wrap">
               <span className="text-base font-semibold text-fg">{doneLine(counts.done)}</span>
               {counts.blocked > 0 && <span className="text-sm text-danger"><span aria-hidden="true">⊘ </span>{counts.blocked} blocked</span>}
-              {lastMovedAt && formatRelativeTime(lastMovedAt, clock) && (
-                <span className="text-sm text-fg-tertiary" data-testid="children-work-moved">Work moved {formatRelativeTime(lastMovedAt, clock)}</span>
+              {counts.planned > 0 && <span className="text-sm text-fg-tertiary" data-testid="children-planned-count">{counts.planned} planned</span>}
+              {lastMovedAt && !Number.isNaN(new Date(lastMovedAt).getTime()) && (
+                <span className="text-sm text-fg-tertiary" data-testid="children-work-moved">Work moved {shortAge(lastMovedAt, clock)}</span>
               )}
             </div>
             <div
               role="img"
-              aria-label={segments.map(([k, label]) => `${counts[k]} ${label}`).join(", ")}
+              aria-label={segments.filter(([k]) => k !== "planned" || counts[k] > 0).map(([k, label]) => `${counts[k]} ${label}`).join(", ")}
               className="flex h-2 w-full rounded overflow-hidden bg-surface-hover"
             >
               {segments.map(([k, , cls]) => counts[k] > 0 && (
@@ -493,6 +637,77 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           </div>
           <p className="text-xs text-fg-muted">A filtered view of {boardName}. Columns, limits and history are {boardName}&apos;s own.</p>
         </div>
+
+        {childBoard && (() => {
+          // The group header (#2736): this card's children on the board, from the rollup; no request.
+          const r = rollup?.visible ? rollup : null;
+          const groupDone = r ? r.done : counts.done;
+          const groupTotal = r ? r.total : total;
+          const groupBlocked = r ? r.blocked : counts.blocked;
+          const moved = r ? r.last_moved_at : lastMovedAt;
+          const summary = [
+            `${groupDone} of ${groupTotal} done`,
+            ...(groupBlocked > 0 ? [`${groupBlocked} blocked`] : []),
+            ...(moved && !Number.isNaN(new Date(moved).getTime()) ? [`moved ${shortAge(moved, clock)}`] : []),
+          ].join(" · ");
+          const expanded = previews.isExpanded(childBoard.id);
+          return (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2 flex-wrap" data-testid="child-board-group-header">
+                <span className="inline-flex items-center rounded border border-accent-violet/50 px-1.5 py-0.5 text-xs font-semibold text-accent-violet">This card</span>
+                <span className="text-sm text-fg-secondary">{summary}</span>
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  onClick={toggleAllPreviews}
+                  data-testid="expand-all-previews"
+                  className={`${tgt} inline-flex items-center gap-1.5 px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                >
+                  {expanded ? "Collapse all previews" : "Expand all previews"}
+                  <kbd aria-hidden="true" className="px-1 rounded border border-line bg-surface font-sans text-xs text-fg-secondary">E</kbd>
+                </button>
+                <button
+                  ref={previewToggleRef}
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={previewId}
+                  onClick={() => previews.toggle(childBoard.id, previewToggleRef.current)}
+                  className={`${tgt} inline-flex items-center gap-1 px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                >
+                  {expanded ? "Hide preview" : "Preview board"}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={expanded ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} /></svg>
+                </button>
+              </div>
+              {/* aria-busy alone is silent. This region mounts with the tab, empty, so its later text is spoken. */}
+              <p id={`${previewId}-live`} role="status" className="sr-only" data-testid="preview-live">
+                {previewAnnouncement(expanded, previews.entry(childBoard.id), userTimezone)}
+              </p>
+              <div id={previewId} hidden={!expanded}>
+                {expanded && (
+                  <ChildBoardPreview
+                    id={`${previewId}-well`}
+                    boardId={childBoard.id}
+                    boardName={boardName}
+                    entry={previews.entry(childBoard.id)}
+                    childIds={new Set(children.map((c) => c.id))}
+                    tgt={tgt}
+                    inRouter={inRouter}
+                    userTimezone={userTimezone}
+                    now={clock}
+                    pinnedLine={pinnedLine}
+                    getOpenHref={openBoardHref}
+                    onRefresh={() => previews.refresh(childBoard.id)}
+                    onClose={() => {
+                      setClicked(null);
+                      const opener = previews.close(childBoard.id);
+                      (opener?.isConnected ? opener : previewToggleRef.current)?.focus();
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {!wide && (
           <div role="group" aria-label={`Columns on ${boardName}`} className="flex gap-1 overflow-x-auto" onKeyDown={onColumnButtonsKeyDown}>
@@ -551,17 +766,25 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                 </div>
                 {list.map((child, i) => (
                   <div key={child.id} className="flex flex-col gap-1 rounded border border-line bg-surface p-2">
-                    <a
-                      href={childUrl(child.id)}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        if (!childBoard) return;
+                        // #2737: a row click opens its board's preview in place; only Open board navigates.
+                        previews.open(childBoard.id, e.currentTarget);
+                        setClicked((c) => ({ id: child.id, tick: (c?.tick ?? 0) + 1 }));
+                      }}
+                      aria-expanded={previewOpen}
+                      aria-controls={previewId}
                       data-child-id={child.id}
                       tabIndex={child.id === rovingId ? 0 : -1}
                       onFocus={() => setActiveId(child.id)}
-                      onKeyDown={(e) => onCardKeyDown(e, child)}
+                      onKeyDown={(e) => onCardStopKeyDown(e, child)}
                       aria-label={`${child.title}, ${col.name}${child.assignee ? `, ${child.assignee.display_name || child.assignee.username}` : ""}${child.blocked ? ", blocked" : ""}, ${i + 1} of ${list.length}`}
-                      className={`${tgt} ${wide ? "" : "flex items-center"} text-sm text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}
+                      className={`${tgt} ${wide ? "" : "flex items-center"} text-left text-sm text-fg hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded ${clickedChild?.id === child.id ? "ring-2 ring-primary-emphasis" : ""}`}
                     >
                       {child.title}
-                    </a>
+                    </button>
                     <ChildCardFace child={child} userTimezone={userTimezone} userDateFormat={userDateFormat} />
                     <div className="flex items-center gap-2 text-xs">
                       {child.assignee && <Avatar user={child.assignee} size="sm" />}
@@ -569,7 +792,10 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                       {canMove && (
                         <button
                           type="button"
-                          tabIndex={child.id === rovingId ? 0 : -1}
+                          tabIndex={-1}
+                          data-child-action={child.id}
+                          onFocus={() => setActiveId(child.id)}
+                          onKeyDown={(e) => onCardStopKeyDown(e, child)}
                           aria-label={`Move ${child.title}`}
                           onClick={() => setMoving(child)}
                           className={`${tgt} ${wide ? "" : "min-w-11"} px-2 py-0.5 text-xs text-fg-secondary rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
@@ -580,7 +806,10 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
                       {canLinkHere && data?.visible && (
                         <button
                           type="button"
-                          tabIndex={child.id === rovingId ? 0 : -1}
+                          tabIndex={-1}
+                          data-child-action={child.id}
+                          onFocus={() => setActiveId(child.id)}
+                          onKeyDown={(e) => onCardStopKeyDown(e, child)}
                           aria-label={`Unlink child ${child.title}`}
                           onClick={() => void unlink(child)}
                           className={`${tgt} ${wide ? "" : "min-w-11"} px-2 py-0.5 text-xs text-fg-secondary rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
@@ -601,13 +830,22 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {inRouter
           ? <Link to={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</Link>
           : <a href={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</a>}
+        {/* Tab stop 8 (#2370): the parent's whole lane in Children mode on this board. */}
+        {lane && board.cards_can_have_children === true && (() => {
+          const href = `/boards/${board.id}?show=children&lane=${lane.id}`;
+          const text = allChildrenLinkText(lane.name, laneCounts.get(lane.id) ?? null);
+          const cls = `${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          return inRouter
+            ? <Link to={href} className={cls} data-testid="all-children-in-lane">{text}</Link>
+            : <a href={href} className={cls} data-testid="all-children-in-lane">{text}</a>;
+        })()}
         <p className="text-xs text-fg-muted">Arrows move between cards · Enter open on {boardName} · Esc back</p>
       </div>
     );
   })();
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-4 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
+    <div ref={rootRef} onKeyDown={onTabKeyDown} data-shortcut-scope="children-previews" className="flex flex-col gap-4 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis" data-testid="card-children-tab">
       {body}
       {error && data && (
         <div role="alert" className="flex items-center gap-2 text-xs text-danger">
@@ -648,6 +886,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
             // Visible as well as announced: the default-not-set notice is the only word the user gets
             // that the checkbox's second write failed (#2208).
             setAnnouncement(`Added "${title}" to ${b}${defaultNotSet ? "; the default was not changed" : ""}.`);
+            addFocus.current = { since: dataRef.current };
             reloadAfterWrite();
             queueMicrotask(() => addRef.current?.focus());
           }}
@@ -659,6 +898,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           cardId={cardId}
           cardTitle={cardTitle}
           boards={linkBoards}
+          capLine={linkCapLine}
           onWriteStart={beginWrite}
           onWriteFailed={() => { localWrite.current = false; }}
           onClose={() => { setLinkBoards(null); queueMicrotask(() => linkRef.current?.focus()); }}
@@ -674,8 +914,11 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
   );
 }
 
+/** What the Move picker reads of a child: the Children tab's row, or a Children mode card (#2370 item 11). */
+export type MovableChild = Pick<CardChildRow, "id" | "title" | "column_id" | "assignee" | "due_date"> & Partial<Pick<CardChildRow, "assigned_by" | "planned">>;
+
 interface MoveProps {
-  child: CardChildRow;
+  child: MovableChild;
   boardName: string;
   columns: CardChildrenColumn[];
   board: { role: string; enforce_wip_limits?: boolean; enforce_wip_hard?: boolean; allow_assignee_override?: boolean };
@@ -692,7 +935,7 @@ interface MoveProps {
  * child board's counts, at-limit columns disabled with their reason. The server re-checks the limit; its
  * refusal is shown as the tab's error line.
  */
-function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose }: MoveProps) {
+export function ChildMovePopover({ child, boardName, columns, board, currentUserId, error, userTimezone = "", onMove, onClose }: MoveProps) {
   const [choice, setChoice] = useState<number>(child.column_id);
   const firstRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);

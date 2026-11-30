@@ -152,7 +152,10 @@ describe('PhoneBoard (#2277)', () => {
     first.focus()
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: /Qualified/ })).toHaveAttribute('aria-selected', 'true')
+    // Focus follows the selection in the same commit (a layout effect, #2632), not a frame later.
+    expect(screen.getByRole('tab', { name: /Qualified/ })).toHaveFocus()
     await user.keyboard('{Home}')
+    expect(screen.getByRole('tab', { name: /Prospect/ })).toHaveFocus()
     expect(screen.getByRole('tab', { name: /Prospect/ })).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{End}')
     expect(screen.getByRole('tab', { name: /Qualified/ })).toHaveAttribute('aria-selected', 'true')
@@ -584,24 +587,31 @@ describe('PhoneBoard lane band second line (#2329)', () => {
     expect(toggle.className).toContain('min-h-11')
   })
 
-  it('puts the full field list behind a 44px "N fields" toggle that opens a single-column grid', async () => {
+  // #2658: these defs carry no tier, so the first two by position are Band and the rest Details.
+  it('puts the Details behind a 44px "Show N more" toggle that opens a single-column grid', async () => {
     const user = userEvent.setup()
     setup({ swimlanes: [fielded(1, 'North', [[1, 'Avery'], [2, '600'], [3, 'West']])], swimlaneFieldDefinitions: defs })
-    const more = screen.getByRole('button', { name: /^4 fields: show all field values for North/ })
+    const more = screen.getByRole('button', { name: /^Show 2 more fields for North/ })
+    expect(more).toHaveTextContent('Show 2 more')
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(more.className).toContain('min-h-11')
     expect(screen.queryByTestId('swimlane-field-grid')).toBeNull()
     await user.click(more)
     expect(more).toHaveAttribute('aria-expanded', 'true')
     expect(more).toHaveFocus()
-    const grid = screen.getByTestId('swimlane-field-grid')
-    expect(more).toHaveAttribute('aria-controls', grid.id)
+    expect(more).toHaveTextContent('Hide details')
+    const details = screen.getByTestId('swimlane-lane-details')
+    expect(more).toHaveAttribute('aria-controls', details.id)
+    const grid = within(details).getByTestId('swimlane-field-grid')
     // 18rem tracks: one column at 390px.
     expect(grid.className).toContain('minmax(18rem,1fr)')
-    expect(Array.from(grid.querySelectorAll('dt')).map((e) => e.textContent)).toEqual(['Owner', 'Quota', 'Region', 'Site'])
+    expect(Array.from(grid.querySelectorAll('dt')).map((e) => e.textContent)).toEqual(['Region', 'Site'])
     expect(within(grid).getByText('West')).toBeInTheDocument()
     // The unset URL field is a dash with sr-only "Not set".
     expect(within(grid).getByText('Not set')).toHaveClass('sr-only')
+    // The Band fields stay while open.
+    expect(within(band('North')).getByText('Avery')).toBeInTheDocument()
+    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('2 in details')
     await user.click(more)
     expect(screen.queryByTestId('swimlane-field-grid')).toBeNull()
   })
@@ -610,23 +620,24 @@ describe('PhoneBoard lane band second line (#2329)', () => {
     const user = userEvent.setup()
     const withAdminOnly = [fdef(1, 'Owner'), fdef(2, 'Quota'), fdef(3, 'Region'), { ...fdef(4, 'ARR'), is_admin_only: true } as SwimlaneCustomFieldDefinition]
     setup({ swimlanes: [fielded(1, 'North', [[1, 'Avery']])], swimlaneFieldDefinitions: withAdminOnly, isAdmin: false })
-    await user.click(screen.getByRole('button', { name: /^3 fields: show all field values for North/ }))
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
     const grid = screen.getByTestId('swimlane-field-grid')
     expect(within(grid).queryByText('ARR')).toBeNull()
-    expect(grid.querySelectorAll('dt')).toHaveLength(3)
+    expect(grid.querySelectorAll('dt')).toHaveLength(1)
   })
 
   it('shows the toggle consistently across lanes regardless of how many values are set', () => {
     const lanes = [fielded(1, 'North', []), fielded(2, 'South', [[1, 'a']]), fielded(3, 'East', [[1, 'a'], [2, 'b']])]
     setup({ swimlanes: lanes, swimlaneFieldDefinitions: [fdef(1, 'Owner'), fdef(2, 'Quota')] })
-    expect(screen.queryAllByRole('button', { name: /fields: show all/ })).toHaveLength(0)
+    expect(screen.queryAllByTestId('phone-lane-fields-toggle')).toHaveLength(0)
     cleanup()
     setup({ swimlanes: lanes, swimlaneFieldDefinitions: defs.slice(0, 3) })
-    expect(screen.getAllByRole('button', { name: /^3 fields: show all/ })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: /^Show 1 more fields for/ })).toHaveLength(3)
   })
 
   it('keeps a URL field link out of the button and lifts it to 44px', () => {
-    setup({ swimlanes: [fielded(1, 'North', [[4, 'https://example.com']])], swimlaneFieldDefinitions: defs })
+    // The URL field first by position, so it is on the band of a board with no tiers set (#2658).
+    setup({ swimlanes: [fielded(1, 'North', [[4, 'https://example.com']])], swimlaneFieldDefinitions: [{ ...defs[3], position: -1 }, ...defs.slice(0, 3)] })
     const details = screen.getByTestId('phone-lane-band-details')
     expect(within(details).getByRole('link')).toBeInTheDocument()
     expect(details.className).toContain('[&_a]:min-h-11')
@@ -679,21 +690,30 @@ describe('PhoneBoard lane band second line (#2329)', () => {
     expect(screen.getByTestId('swimlane-limit-stat')).toHaveTextContent(/^WIP 2 \/ 9$/)
   })
 
-  it('offers admins "Change field order" after the open field grid, 44px, and hides it otherwise', async () => {
+  it('offers admins Manage swimlane fields after the open details, never a Change field order link (#2658)', async () => {
     const user = userEvent.setup()
-    const onEditFieldOrder = vi.fn()
-    const props = { swimlanes: [fielded(1, 'North', [[1, 'Avery'], [2, '600'], [3, 'West']])], swimlaneFieldDefinitions: defs, onEditFieldOrder }
+    const onManageSwimlaneFields = vi.fn()
+    const props = { swimlanes: [fielded(1, 'North', [[1, 'Avery'], [2, '600'], [3, 'West']])], swimlaneFieldDefinitions: defs, onEditFieldOrder: vi.fn(), onManageSwimlaneFields }
     setup({ ...props, isAdmin: true })
+    expect(screen.queryByRole('button', { name: 'Manage swimlane fields' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for North/ }))
     expect(screen.queryByRole('button', { name: 'Change field order' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: /^4 fields:/ }))
-    const link = screen.getByRole('button', { name: 'Change field order' })
-    expect(link.className).toContain('min-h-11')
-    await user.click(link)
-    expect(onEditFieldOrder).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Manage swimlane fields' }))
+    expect(onManageSwimlaneFields).toHaveBeenCalledTimes(1)
     cleanup()
     setup({ ...props, isAdmin: false })
-    await user.click(screen.getByRole('button', { name: /^4 fields:/ }))
+    await user.click(screen.getByRole('button', { name: /^Show 2 more fields for North/ }))
+    expect(screen.queryByRole('button', { name: 'Manage swimlane fields' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Change field order' })).toBeNull()
+  })
+
+  it('a board with no tiers set grows the cap to fit and lists fields past 2 + 16 as Hidden on band (#2658)', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...fdef(100 + i, `M${i}`), position: i }) as SwimlaneCustomFieldDefinition)
+    setup({ swimlanes: [fielded(1, 'North', [[119, 'last']])], swimlaneFieldDefinitions: many, isAdmin: true, onManageSwimlaneFields: vi.fn() })
+    await user.click(screen.getByRole('button', { name: /^Show 18 more fields for North/ }))
+    expect(within(screen.getByTestId('swimlane-hidden-group')).getByText('last')).toBeInTheDocument()
+    expect(screen.getByTestId('swimlane-lane-details-footer')).toHaveTextContent('16 in details · 2 hidden on band')
   })
 
   it('shows the number rollup over the lane\'s open cards, and orders stats as the grid band', () => {
@@ -832,6 +852,9 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     expect(more).toHaveTextContent('Show 2 more')
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('swimlane-lane-details')).toBeNull()
+    // #2662: the Band fields come before the toggle.
+    const bandEl = screen.getByTestId('phone-lane-band-details')
+    expect(bandEl.textContent!.indexOf('Avery')).toBeLessThan(bandEl.textContent!.indexOf('Show 2 more'))
     await user.click(more)
     const open = screen.getByTestId('swimlane-lane-details')
     expect(within(open).getByText('Region')).toBeInTheDocument()
@@ -842,6 +865,45 @@ describe('PhoneBoard lane band tiers (#2439)', () => {
     expect(open).toHaveTextContent('1 in details · 1 hidden on band')
     await user.click(screen.getByRole('button', { name: /^Hide details for North/ }))
     expect(screen.queryByTestId('swimlane-lane-details')).toBeNull()
+  })
+
+  it('shows a long Band value in full on the phone band (#2668)', () => {
+    const long = 'abcdefghij'.repeat(4)
+    const lane1 = { ...tiered, custom_field_values: [{ field_definition: 1, value: long }] } as unknown as Swimlane
+    setup({ swimlanes: [lane1], swimlaneFieldDefinitions: defs, isAdmin: false })
+    expect(screen.getByTestId('phone-lane-band-details')).toHaveTextContent(long)
+  })
+
+  it('leaves a zero count out of the footer (#2662)', async () => {
+    const user = userEvent.setup()
+    // Details only: no "hidden on band" text.
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: [tdef(1, 'Owner', 'band'), tdef(2, 'Region', 'details')], isAdmin: false })
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    let footer = screen.getByTestId('swimlane-lane-details-footer')
+    expect(footer).toHaveTextContent('1 in details')
+    expect(footer).not.toHaveTextContent('hidden on band')
+    cleanup()
+    // Hidden only: no "in details" text.
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: [tdef(1, 'Owner', 'band'), tdef(3, 'Site', 'hidden')], isAdmin: false })
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    footer = screen.getByTestId('swimlane-lane-details-footer')
+    expect(footer).toHaveTextContent('1 hidden on band')
+    expect(footer).not.toHaveTextContent('in details')
+  })
+
+  it('shows at most two Band fields and moves the rest behind "Show N more" (#2663)', async () => {
+    const user = userEvent.setup()
+    const many = [tdef(1, 'Owner', 'band'), tdef(2, 'Region', 'band'), tdef(3, 'Site', 'band')]
+    setup({ swimlanes: [tiered], swimlaneFieldDefinitions: many, isAdmin: false })
+    const band = screen.getByTestId('phone-lane-band-details')
+    expect(band).toHaveTextContent(/Region\s*West/)
+    expect(band).not.toHaveTextContent('example.test')
+    await user.click(screen.getByRole('button', { name: /^Show 1 more fields for North/ }))
+    const open = screen.getByTestId('swimlane-lane-details')
+    expect(within(open).getByText('Site')).toBeInTheDocument()
+    expect(open).toHaveTextContent('1 in details')
+    expect(open).not.toHaveTextContent('hidden on band ·')
+    expect(within(open).getByTestId('swimlane-lane-details-footer')).not.toHaveTextContent('0 hidden')
   })
 
   it('never shows an admin-only field to a non-admin, and shows it to an admin', async () => {
@@ -909,5 +971,23 @@ describe('PhoneBoard lane default team (#2211)', () => {
     await user.click(screen.getByRole('button', { name: 'Unassign Mia Reyes' }))
     await user.type(screen.getByLabelText(/New card title/), 'Two{Enter}')
     expect(createCard).toHaveBeenLastCalledWith(1, { column: 1, swimlane: 2, title: 'Two' })
+  })
+})
+
+describe('PhoneBoard Children lane action (#2370 way in 1, item 12)', () => {
+  it('shows on every lane band for everyone, with the count once it lands, at 44px, and opens Children mode', async () => {
+    const onOpen = vi.fn()
+    setup({ canEdit: false, childrenAction: { counts: new Map([[1, 12]]), onOpen } })
+    const north = screen.getByRole('button', { name: 'Children 12 in progress, North' })
+    expect(north).toHaveClass('min-h-11')
+    // No count yet for APAC: the action shows without one.
+    expect(screen.getByRole('button', { name: 'Children, APAC' })).toBeInTheDocument()
+    await userEvent.click(north)
+    expect(onOpen).toHaveBeenCalledWith(1)
+  })
+
+  it('is absent where cards cannot have children', () => {
+    setup({ canEdit: false })
+    expect(screen.queryByTestId('phone-lane-children-action')).toBeNull()
   })
 })

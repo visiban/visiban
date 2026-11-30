@@ -48,6 +48,30 @@ class BoardUnavailableIndistinguishableTests(TestCase):
         self.assertEqual(inaccessible.status_code, gone.status_code)
         self.assertEqual(inaccessible.data, gone.data)
 
+    def test_movements_matches_for_outsider_and_nonexistent(self):
+        # The Children tab's board preview (#2736) reads the first page of movements too.
+        self._assert_same("/api/v1/boards/{id}/movements/?exclude_type=archived,unarchived")
+
+    def test_revoked_mid_session_matches_deleted_board_for_both_preview_reads(self):
+        """#2736: a child board preview whose access was revoked after the tab loaded gets the deleted board's 404."""
+        member = User.objects.create_user(username="member", password="pass")
+        membership = BoardMembership.objects.create(
+            board=self.board, user=member, role=BoardMembership.Role.MEMBER
+        )
+        client = APIClient()
+        client.force_authenticate(member)
+        self.assertEqual(client.get(f"/api/v1/boards/{self.board.id}/full/").status_code, 200)
+        membership.delete()
+        deleted = Board.objects.create(name="Gone", owner=self.owner)
+        deleted_id = deleted.id
+        deleted.delete()
+        for path in ("/api/v1/boards/{id}/full/", "/api/v1/boards/{id}/movements/?exclude_type=archived,unarchived"):
+            revoked = client.get(path.format(id=self.board.id))
+            gone = client.get(path.format(id=deleted_id))
+            self.assertEqual(revoked.status_code, 404, path)
+            self.assertEqual(revoked.status_code, gone.status_code, path)
+            self.assertEqual(revoked.content, gone.content, path)
+
 
 class GroupUnavailableIndistinguishableTests(TestCase):
     def setUp(self):

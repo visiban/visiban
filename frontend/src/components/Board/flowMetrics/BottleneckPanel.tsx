@@ -1,3 +1,5 @@
+import { memo } from "react";
+import HelpLink from "../../Common/HelpLink";
 import type { Column, FlowCumulativeFlow, FlowCycleTime, FlowDwell, FlowWipAge } from "../../../types";
 import { bottleneckSentence, formatDate, pluralize } from "./flowFormat";
 import { wipCount } from "./flowRowData";
@@ -45,7 +47,7 @@ const SECONDARY_BUTTON = "px-3 py-1.5 text-sm rounded border border-line-strong 
  * (`cumulative.bottleneck_column_uid`), one sentence of its numbers, and the
  * way to its cards. The warning border is the bottleneck's system signal.
  */
-export default function BottleneckPanel({
+function BottleneckPanel({
   cumulative, dwell, cycle, wipAge, columns, filtered = false, failed = false, onOpenColumn, onGoToBoard,
 }: Props) {
   const uid = cumulative?.bottleneck_column_uid ?? null;
@@ -65,6 +67,7 @@ export default function BottleneckPanel({
           </svg>
         )}
         <span id="analytics-bottleneck-eyebrow" className={uid !== null ? "text-warning" : undefined}>Bottleneck</span>
+        <HelpLink topic="analytics.bottleneck" />
       </p>
       {cumulative && uid !== null ? (
         <>
@@ -97,3 +100,6 @@ export default function BottleneckPanel({
     </section>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(BottleneckPanel);

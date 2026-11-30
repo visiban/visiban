@@ -37,7 +37,7 @@ test.describe('filter bar', () => {
     const trigger = page.getByRole('button', { name: /^Filters/ })
     await trigger.focus()
     await page.keyboard.press('Enter')
-    const panel = page.getByRole('dialog', { name: 'Filter' })
+    const panel = page.getByRole('dialog', { name: 'Filters' })
     await expect(panel).toBeVisible()
     await expect(panel.getByRole('textbox', { name: 'Search fields and values to filter' })).toBeFocused()
 
@@ -53,7 +53,9 @@ test.describe('filter bar', () => {
 
     await expect(row).toContainText(LABEL_BUG.name)
     await expect(page).toHaveURL(/f_labels=/)
-    // #2437: the first Escape clears the typed query, the second closes the panel.
+    // #2694: the first Escape closes the open editor, #2437: the next clears the typed query, the last closes the panel.
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(panel).toBeVisible()
     await page.keyboard.press('Escape')
@@ -61,23 +63,29 @@ test.describe('filter bar', () => {
     await expect(trigger).toBeFocused()
   })
 
-  test('the Filter panel Filtered by row removes a chip and clears all, reflected in the URL (#2315)', async ({ page }) => {
+  test('the Filter panel Active row removes a filter and clears all, reflected in the URL (#2315, #2692)', async ({ page }) => {
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
 
     await page.getByRole('button', { name: /^Filters/ }).click()
-    const panel = page.getByRole('dialog', { name: 'Filter' })
+    const panel = page.getByRole('dialog', { name: 'Filters' })
     await panel.getByRole('button', { name: /^Label/ }).click()
     await panel.getByRole('checkbox', { name: LABEL_BUG.name }).check()
     await expect(page).toHaveURL(/f_labels=/)
 
-    const chips = panel.getByRole('group', { name: 'Filtered by' })
-    await expect(chips.getByText(LABEL_BUG.name)).toBeVisible()
-    await chips.getByRole('button', { name: `Remove ${LABEL_BUG.name} filter` }).first().focus()
+    // Rows re-sort only when the panel opens (#2692): close and reopen, and Label is in Active.
+    // The first Escape closes the open editor (#2694), the second the panel.
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    const active = panel.getByTestId('filter-panel-active')
+    await expect(active.getByText(LABEL_BUG.name)).toBeVisible()
+    await active.getByRole('button', { name: /^Label/ }).focus()
     await page.keyboard.press('Delete')
     await expect(page).not.toHaveURL(/f_labels=/)
-    await expect(panel.getByTestId('filter-panel-chips')).toHaveCount(0)
+    await expect(panel.getByTestId('filter-panel-active')).toHaveCount(0)
 
+    await panel.getByRole('button', { name: /^Label/ }).click()
     await panel.getByRole('checkbox', { name: LABEL_BUG.name }).check()
     await panel.getByRole('button', { name: 'Clear all' }).click()
     await expect(page).not.toHaveURL(/f_labels=/)
@@ -146,7 +154,7 @@ test.describe('filter bar', () => {
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
 
     await page.getByRole('button', { name: /^Filters/ }).click()
-    const panel = page.getByRole('dialog', { name: 'Filter' })
+    const panel = page.getByRole('dialog', { name: 'Filters' })
     await panel.getByRole('button', { name: /^Label/ }).click()
     await panel.getByRole('checkbox', { name: LABEL_BUG.name }).check()
     await panel.getByRole('button', { name: 'Save filter' }).click()

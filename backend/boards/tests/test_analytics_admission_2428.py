@@ -14,6 +14,7 @@ import threading
 from types import SimpleNamespace
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
@@ -25,8 +26,8 @@ from accounts.models import User
 from boards.models import Board, BoardMembership, CardBlock, CardMovement, Column, Swimlane
 from boards.services import analytics_admission as admission
 from boards.services import flow_metrics
-from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTooLarge, analytics_slot
-from boards.tests.test_flow_metrics import FlowFixture
+from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge, analytics_slot
+from boards.tests.test_flow_metrics import UTC, FlowFixture
 from boards.views.analytics import BoardAnalyticsMixin
 from visiban.analytics_limits import parse_positive_int
 
@@ -197,6 +198,31 @@ class AdmissionTests(SimpleTestCase):
         self.assertIn("outcome=busy", logs.output[1])
 
 
+    def test_a_refusal_or_failure_is_a_warning_and_a_served_request_is_not(self):
+        # #2780: throttling must be visible without INFO logging.
+        name = "boards.services.analytics_admission"
+        for raised, outcome in ((AnalyticsTooLarge, "too_large"), (AnalyticsTimedOut, "timeout"), (KeyError, "error")):
+            with self.assertLogs(name, "WARNING") as logs, self.assertRaises(raised):
+                with analytics_slot(_user(7), board_id=3, endpoint="metrics_overview"):
+                    raise raised()
+            self.assertEqual(logs.records[0].levelname, "WARNING")
+            self.assertIn(f"outcome={outcome}", logs.output[0])
+        with analytics_slot(_user(7), board_id=3, endpoint="metrics_overview"):
+            with self.assertLogs(name, "WARNING") as logs, self.assertRaises(AnalyticsBusy):
+                with analytics_slot(_user(8), board_id=3, endpoint="metrics_overview"):
+                    pass
+        self.assertIn("outcome=busy", logs.output[0])
+        with self.assertLogs(name, logging.INFO) as logs:
+            with analytics_slot(_user(7), board_id=3, endpoint="metrics_overview"):
+                pass
+        self.assertEqual((logs.records[0].levelname, "outcome=ok" in logs.output[0]), ("INFO", True))
+
+    def test_the_logger_is_configured_to_the_console(self):
+        # Unconfigured, its INFO line shows only where the server configures the root logger.
+        entry = settings.LOGGING["loggers"]["boards.services.analytics_admission"]
+        self.assertEqual((entry["handlers"], entry["level"], entry["propagate"]), (["console"], "INFO", False))
+
+
 class SettingsParsingTests(SimpleTestCase):
     def test_blank_or_unset_is_the_default(self):
         for raw in (None, "", "  "):
@@ -255,7 +281,7 @@ class BlockRowsCountTests(FlowFixture):
 
     def test_block_spans_count_as_held_rows(self):
         self._blocks()
-        last = flow_metrics.rolling_range(30, now=self.now)
+        last = flow_metrics.rolling_range(30, now=self.now, zone=UTC)
         flow = flow_metrics.load_board_flow(self.board, now=self.now)
         with override_settings(ANALYTICS_MAX_MOVEMENTS=2), self.assertRaises(AnalyticsTooLarge):
             list(flow_metrics._block_spans(flow, last))
@@ -266,6 +292,31 @@ class BlockRowsCountTests(FlowFixture):
             with analytics_slot(self.user, board_id=self.board.pk, endpoint="test") as ticket:
                 list(flow_metrics._block_spans(flow, last))
             self.assertEqual(ticket.movements, 3)
+
+    def test_done_entries_and_exits_count_as_held_rows_but_done_to_done_moves_do_not(self):
+        card = self._blocks()
+        self.row(card, self.doing, self.done, 5.5)
+        self.row(card, self.done, self.released, 3)
+        self.row(card, self.released, self.doing, 2.5)
+        last = flow_metrics.rolling_range(30, now=self.now, zone=UTC)
+        flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        # Three block rows, one Done entry and one exit (#2775). The done-to-done move is not read.
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=4), self.assertRaises(AnalyticsTooLarge):
+            list(flow_metrics._block_spans(flow, last))
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
+            with analytics_slot(self.user, board_id=self.board.pk, endpoint="test") as ticket:
+                list(flow_metrics._block_spans(flow, last))
+            self.assertEqual(ticket.movements, 5)
+
+    def test_serving_both_blocked_shapes_reads_and_charges_the_blocks_once(self):
+        self._blocks()
+        last = flow_metrics.rolling_range(30, now=self.now, zone=UTC)
+        flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        with override_settings(ANALYTICS_MAX_MOVEMENTS=100):
+            with analytics_slot(self.user, board_id=self.board.pk, endpoint="test") as ticket:
+                both = flow_metrics.blocked_time_and_summary(flow, last)
+            self.assertEqual(ticket.movements, 3)
+        self.assertEqual(both, (flow_metrics.blocked_time(flow, last), flow_metrics.blocked_summary(flow, last)))
 
     def test_in_progress_blocked_seconds_count_as_held_rows(self):
         card = self._blocks()
@@ -494,10 +545,12 @@ class AnalyticsGateConcurrencyTests(TransactionTestCase):
         results = {}
 
         def get(user):
-            client = APIClient()
-            client.force_authenticate(user)
-            results[user.username] = client.get(f"/api/v1/boards/{self.board.pk}/metrics/overview/").status_code
-            _conns.close_all()
+            try:
+                client = APIClient()
+                client.force_authenticate(user)
+                results[user.username] = client.get(f"/api/v1/boards/{self.board.pk}/metrics/overview/").status_code
+            finally:
+                _conns.close_all()
 
         return slow, inside, release, results, get
 

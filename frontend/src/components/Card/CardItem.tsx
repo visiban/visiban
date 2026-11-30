@@ -1,4 +1,5 @@
 import { Fragment, useId, useState, useRef, useCallback, useEffect, useLayoutEffect, useMemo, memo } from "react";
+import { entryFaceText } from "../../utils/entryRequirements";
 import LockGlyph from "./LockGlyph";
 import CardChildrenRollup, { CardChildrenRollupSkeleton } from "./CardChildrenRollup";
 import { useRollupLoading } from "./rollupLoading";
@@ -127,8 +128,12 @@ interface Props {
   trackStates?: CardTrackState[];
   /** Spell the track state out on each chip ("Technical: done"), phone width. */
   trackStatesSpelledOut?: boolean;
+  /** The lane's not-applicable dimension ids, for the hover peek's Dimensions row (#2617). */
+  laneNotApplicableIds?: number[];
   /** Gate progress (#1102) when a split stage renders at normal width. */
   gateProgress?: { index: number; names: string[] } | null;
+  /** #2656: entry requirements of the card's current column it does not meet in its lane (0 hides the line). */
+  entryUnmet?: number;
 }
 
 /** True when focus arrived by keyboard. Falls back to true where `:focus-visible` is unsupported. */
@@ -169,6 +174,8 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.card.blocker_count !== next.card.blocker_count ||
     prev.card.blocked_at !== next.card.blocked_at ||
     prev.card.blocked_reason !== next.card.blocked_reason ||
+    // #2656: the face's "Overridden · N unmet".
+    prev.card.entry_override_at !== next.card.entry_override_at ||
     prev.card.external_ref?.url !== next.card.external_ref?.url ||
     prev.card.external_ref?.ref !== next.card.external_ref?.ref ||
     prev.card.external_ref?.provider !== next.card.external_ref?.provider ||
@@ -244,9 +251,18 @@ function arePropsEqual(prev: Props, next: Props): boolean {
     prev.card.gates_passed === next.card.gates_passed &&
     prev.card.version === next.card.version &&
     prev.trackStatesSpelledOut === next.trackStatesSpelledOut &&
+    sameIds(prev.laneNotApplicableIds, next.laneNotApplicableIds) &&
     sameTrackStates(prev.trackStates, next.trackStates) &&
-    sameGateProgress(prev.gateProgress, next.gateProgress)
+    sameGateProgress(prev.gateProgress, next.gateProgress) &&
+    (prev.entryUnmet ?? 0) === (next.entryUnmet ?? 0)
   );
+}
+
+/** Compares by content: the swimlane serializer hands a fresh array on every board reload (#1924). */
+function sameIds(a: number[] | undefined, b: number[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((id, i) => id === b[i]);
 }
 
 function sameTrackStates(a: CardTrackState[] | undefined, b: CardTrackState[] | undefined): boolean {
@@ -267,13 +283,13 @@ function sameGateProgress(a: Props["gateProgress"], b: Props["gateProgress"]): b
 // peek sheet, #2358) rather than act on their own.
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
-const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, dimmed = false, onExpandChange, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null }: Props) {
+const CardItem = memo(function CardItem({ card, onClick, overlay, selected, highlighted, current = false, onSelect, density = "comfortable", userTimezone = "", currentUserId, userDateFormat = "MM/DD/YYYY", readOnly = false, peekSuppressed = false, compact = false, staleness_threshold_days = 14, stale_warning_pct = 50, inDoneColumn = false, customFieldDefinitions: allFieldDefinitions = EMPTY_DEFS, boardId, canEdit = false, dimmed = false, onExpandChange, onCardUpdated, onOpenMenu, contextTarget = false, trackStates, trackStatesSpelledOut = false, gateProgress = null, entryUnmet = 0, laneNotApplicableIds }: Props) {
   // Dimension fields (#1921) never render as pinned value chips; pinned ones are state chips (#1922, DimensionChips).
   const customFieldDefinitions = useMemo(() => allFieldDefinitions.filter((d) => !isDimensionField(d)), [allFieldDefinitions]);
   const pinnedDimensions = useMemo(() => pinnedDimensionStates(card, allFieldDefinitions, trackStates), [card, allFieldDefinitions, trackStates]);
   const dimensionAttention = useMemo(
-    () => dimensionsNeedingAttention(card, allFieldDefinitions, todayInTimezone(instanceTimezone())),
-    [card, allFieldDefinitions],
+    () => dimensionsNeedingAttention(card, allFieldDefinitions, todayInTimezone(instanceTimezone()), laneNotApplicableIds),
+    [card, allFieldDefinitions, laneNotApplicableIds],
   );
   const dimensionChipsVisible = !compact && density !== "dense";
   const dimensionSrText = [
@@ -631,8 +647,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const planned = !compact && !status && !cardClosed
     ? buildPlannedStatusLine(card, todayInTimezone(instanceTimezone(), new Date(urgencyNow)))
     : null;
-  const statusInline = (status !== null || planned !== null) && density !== "comfortable";
-  const statusRow = (status !== null || planned !== null) && density === "comfortable";
+  // #2656: the entry-requirements line sits after the status, in the same row.
+  const showEntry = !compact && entryUnmet > 0;
+  const statusInline = (status !== null || planned !== null || showEntry) && density !== "comfortable";
+  const statusRow = (status !== null || planned !== null || showEntry) && density === "comfortable";
   // The badge is only ever the calm "Just moved" cue (#2393). `urgency` and
   // `statusUrgency` classify the same inputs at the same instant and differ only
   // in `last_moved_at`, which decides nothing but the lowest-priority "recent"
@@ -767,6 +785,24 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       className={`min-w-0 max-w-full truncate text-xs font-semibold ${planned.tone === "warning" ? urgencyBadgeToneClass("warning", aging.stage) : "text-fg-tertiary"}`}
     >
       {density === "dense" ? planned.shortText : planned.text}
+    </span>
+  ) : null;
+
+  const entryNode = showEntry ? (
+    <span
+      data-testid="card-entry-unmet"
+      data-overridden={card.entry_override_at ? "true" : undefined}
+      className={`min-w-0 truncate text-xs font-semibold ${urgencyBadgeToneClass("warning", aging.stage)}${status || planned ? " ml-2" : ""}`}
+      title={entryFaceText(entryUnmet, !!card.entry_override_at, false)}
+    >
+      {density === "dense" ? (
+        <>
+          <span className="sr-only">{card.entry_override_at ? "Overridden, " : ""}Entry requirements: </span>
+          {entryFaceText(entryUnmet, !!card.entry_override_at, true)}
+        </>
+      ) : (
+        entryFaceText(entryUnmet, !!card.entry_override_at, false)
+      )}
     </span>
   ) : null;
 
@@ -1174,6 +1210,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                 {/* The status line (#2272) carries overdue, due soon and stale;
                     the one badge left is the calm "Just moved" cue (#961, #2393). */}
                 {statusInline && statusNode}
+                {statusInline && entryNode}
                 {justMovedBadge && (
                   <span className={`text-xs font-semibold shrink-0 ${justMovedToneClass}`} title={justMovedBadge.label}>
                     {justMovedBadge.label}
@@ -1457,6 +1494,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
             className={`mt-1.5 flex items-center ${card.assignee && !avatarInRow ? "pr-7" : ""}${metaClass ? ` ${metaClass}` : ""}`}
           >
             {statusNode}
+            {entryNode}
           </div>
         )}
 
@@ -1497,6 +1535,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
         customFieldDefinitions={customFieldDefinitions}
         userDateFormat={userDateFormat}
         userTimezone={userTimezone}
+        laneNotApplicableIds={laneNotApplicableIds}
       />,
       document.body,
     )}

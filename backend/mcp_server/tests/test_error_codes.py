@@ -53,6 +53,8 @@ FACTORIES = {
         "column", board_pk=1, card_pk=2),
     "CardAlreadyBlocked": lambda: service_errors.CardAlreadyBlocked(),
     "CardNotBlocked": lambda: service_errors.CardNotBlocked(),
+    "EntryRequirementsUnmet": lambda: service_errors.EntryRequirementsUnmet(
+        column_name="c", mode="hard", unmet=[]),
 }
 
 # Codes that do not come from a CardServiceError: built directly in
@@ -61,7 +63,7 @@ NON_SERVICE_CODES = {
     "validation_error", "missing_scope", "maintenance_mode", "throttled",
     "demo_read_only",
     # The analytics gate's refusals (#2428), from board_flow_metrics and aging_cards.
-    "analytics_busy", "analytics_too_large",
+    "analytics_busy", "analytics_timeout", "analytics_too_large",
 }
 
 # Exact class -> wire code mapping. Pinned per class, not just as a set, so
@@ -94,6 +96,7 @@ EXPECTED_SERVICE_CODES = {
     "UseMoveEndpoint": "use_move_endpoint",
     "CardAlreadyBlocked": "card_already_blocked",
     "CardNotBlocked": "card_not_blocked",
+    "EntryRequirementsUnmet": "entry_requirements_unmet",
 }
 
 # The complete public vocabulary. Adding to it means updating docs/api/mcp.md

@@ -203,7 +203,8 @@ def board_qualifies_as_child(board) -> bool:
     """True when ``board`` can be a default child board / Add child target.
 
     It must be a child tier (two tiers, never three) and its first column
-    must allow card creation, since that is where Add child puts the card. A
+    must allow card creation, since that is where Add child puts the card, and
+    it must have a swimlane, since a card needs a lane. A
     missing board fails closed (#1075). Judged at use, never cached: a later
     column edit makes a stored default stop qualifying without clearing it.
     """
@@ -311,8 +312,9 @@ def _lock_endpoints(parent_pk, child_pk, board_pks=()):
     to commit and then counts it in :func:`links_blocking_flag_flip`. Cards
     second, so two links naming the same parent (the one-child-board and cap
     checks) or the same pair in opposite directions (the two-tier check)
-    queue instead of both passing on a stale read. pk order on both, so two
-    requests naming the same rows in opposite roles queue, not deadlock.
+    queue instead of both passing on a stale read. pk order on both, to match
+    the other pk-ordered lockers of these rows (e.g. ``move_card`` for cards):
+    taking them in another order can deadlock against those.
 
     Returns ``{card_pk: board_id}`` for the cards still present, read under
     the lock so a card moved to another board meanwhile is judged where it is.
@@ -748,10 +750,15 @@ def create_child(*, user, parent, parent_role, board_id, make_card, needed_at_co
     return result
 
 
-def _qualifying(boards_qs):
-    """``boards_qs`` narrowed to boards that qualify as child boards, in one query.
+def _with_child_rule(boards_qs):
+    """The child-tier boards of ``boards_qs``, annotated with the inputs of the child-board rule (#2719).
 
-    The bulk form of :func:`board_qualifies_as_child`: same rule.
+    ``_first_creates`` is the first column's ``allow_card_creation`` (``None``
+    when the board has no column) and ``_has_lane`` whether it has a lane.
+    Parent-tier boards are never child targets, so they are left out here and
+    never reported as unavailable. With :func:`_child_rule_failure` it is the
+    bulk form of :func:`board_qualifies_as_child`: same rule. One query,
+    however many boards.
     """
     from django.db.models import Exists
 
@@ -764,8 +771,48 @@ def _qualifying(boards_qs):
     return (
         boards_qs.filter(cards_can_have_children=False)
         .annotate(_first_creates=first_creates, _has_lane=Exists(Swimlane.objects.filter(board_id=OuterRef("pk"))))
-        .filter(_first_creates=True, _has_lane=True)
     )
+
+
+def _child_rule_failure(board):
+    """Why a :func:`_with_child_rule` board cannot take a child, or ``None`` when it can (#2719).
+
+    One reason, the one to fix first: a board with no column has nothing to
+    put a card in, a card needs a lane (``Card.swimlane`` is not null), and
+    Add child puts the card in the first column. The same rule as
+    :func:`board_qualifies_as_child`, so a board is reported unavailable
+    exactly when the write would refuse it.
+    """
+    if board._first_creates is None:
+        return "no_column"
+    if not board._has_lane:
+        return "no_swimlane"
+    if not board._first_creates:
+        return "first_column_closed"
+    return None
+
+
+def _split_child_rule(candidates, roles, allowed_roles):
+    """``candidates`` the viewer holds one of ``allowed_roles`` on, as (qualifying boards, unavailable rows, unavailable total).
+
+    Unavailable rows are ``{"id", "name", "reason"}`` (#2719), at most
+    :data:`CHILD_BOARD_OPTIONS_LIMIT`, in the candidates' (name) order; the
+    total counts them all before the cap (#2720), so a client can say "more
+    not shown" instead of truncating silently, as ``boards_total`` lets it
+    for ``boards``. A board
+    the viewer holds a lesser role on, or none, is in neither: the chooser
+    never names a board the viewer could not add to even once it is fixed.
+    """
+    qualifying, unavailable = [], []
+    for b in candidates:
+        if roles.get(b.pk) not in allowed_roles:
+            continue
+        reason = _child_rule_failure(b)
+        if reason is None:
+            qualifying.append(b)
+        else:
+            unavailable.append({"id": b.pk, "name": b.name, "reason": reason})
+    return qualifying, unavailable[:CHILD_BOARD_OPTIONS_LIMIT], len(unavailable)
 
 
 def child_board_options_for_viewer(parent, user):
@@ -790,6 +837,19 @@ def child_board_options_for_viewer(parent, user):
       chooser can preselect it.
     * ``disabled_reason`` (#2447): ``"parent_archived"`` when ``parent`` is
       archived (the POST refuses it with that code), else ``None``.
+    * ``unavailable`` (#2719): child-tier boards where the viewer holds MEMBER
+      or higher that fail the child-board rule, by name, each ``{"id",
+      "name", "reason"}`` with ``reason`` one of ``no_column``,
+      ``no_swimlane`` or ``first_column_closed`` (:func:`_child_rule_failure`),
+      at most :data:`CHILD_BOARD_OPTIONS_LIMIT`. The chooser lists them
+      disabled with the reason, so a board the viewer just made (with no
+      lane) does not vanish without a word. Parent-tier boards and the
+      parent's own board are never in it. Every reason is creation-only: the
+      link write (:func:`resolve_link_child_board`) checks none of them, so
+      Link existing also offers the ``first_column_closed`` ones (#2721).
+    * ``unavailable_total`` (since 1.3, #2720): how many boards fail the rule
+      in all; ``unavailable`` holds at most
+      :data:`CHILD_BOARD_OPTIONS_LIMIT` of them.
     * ``default_team`` (#2211): the parent's lane team as ``{"swimlane":
       {"id", "name"}, "member_ids"}`` (active members still listed as
       non-viewers on the parent board, team order), or None when none are.
@@ -811,7 +871,8 @@ def child_board_options_for_viewer(parent, user):
     """
     out = {
         "fixed_board": None, "default": None, "boards": [], "can_set_default": False,
-        "boards_total": 0, "disabled_reason": None, "default_team": None,
+        "boards_total": 0, "disabled_reason": None, "default_team": None, "unavailable": [],
+        "unavailable_total": 0,
     }
     if user is None or not getattr(user, "is_authenticated", False):
         return out
@@ -848,23 +909,25 @@ def child_board_options_for_viewer(parent, user):
             out["fixed_board"] = {"hidden": True}
         else:
             # ``can_add`` is the POST's own rule, so the dialog never offers a
-            # target the write always refuses (a viewer there, or a first
-            # column that stopped allowing card creation).
+            # target the write always refuses (a viewer there, a board
+            # with no swimlane or column, or a first column that stopped allowing
+            # card creation).
             out["fixed_board"] = {
                 "hidden": False, "id": fixed.pk, "name": fixed.name,
                 "can_add": fixed_role in LINK_WRITE_ROLES and board_qualifies_as_child(fixed),
             }
+    # One query for qualifying and unavailable boards alike (#2719), split in
+    # Python, so the cost stays flat in the number of boards.
     candidates = list(
-        _qualifying(_accessible_boards(user).exclude(pk=parent_board.pk))
+        _with_child_rule(_accessible_boards(user).exclude(pk=parent_board.pk))
         .select_related(GROUP_ANCESTOR_SELECT_RELATED)
         .order_by(Lower("name"), "pk")
     )
     roles = get_board_roles(user, candidates) if candidates else {}
+    qualifying, out["unavailable"], out["unavailable_total"] = _split_child_rule(candidates, roles, LINK_WRITE_ROLES)
     rows = []
-    for b in candidates:
-        role = roles.get(b.pk)
-        if role not in LINK_WRITE_ROLES:
-            continue
+    for b in qualifying:
+        role = roles[b.pk]
         if b.pk == parent_board.default_child_board_id:
             out["default"] = {"id": b.pk, "name": b.name}
         rows.append({
@@ -879,7 +942,7 @@ def child_board_options_for_viewer(parent, user):
         # the boards in the capped page (#2449) are offered, so only they
         # need a pick.
         page_ids = {r["id"] for r in out["boards"]}
-        offered = {b.pk: b for b in candidates if b.pk in page_ids}
+        offered = {b.pk: b for b in qualifying if b.pk in page_ids}
         fixed_entry = out["fixed_board"]
         if fixed_entry and not fixed_entry["hidden"]:
             offered[fixed.pk] = fixed
@@ -914,30 +977,35 @@ def default_child_board_options_for_admin(board, user):
     boards. Same rule the write's validator applies, so the select never offers
     a board the PATCH would refuse.
 
-    Returns ``{"boards": [...], "boards_total": N}`` (#2449): at most
+    Returns ``{"boards": [...], "boards_total": N, "unavailable": [...],
+    "unavailable_total": M}`` (#2449, #2719, #2720): at most
     :data:`CHILD_BOARD_OPTIONS_LIMIT` boards by name, and how many qualify in
     all. ``board``'s current default child board, when it qualifies here, is
-    always in the page (:func:`_options_page`). Empty when the viewer is not ADMIN on ``board`` or there is no viewer
+    always in the page (:func:`_options_page`). ``unavailable`` lists the
+    child-tier boards the viewer administers that fail the rule, with the
+    reason, as in :func:`child_board_options_for_viewer`, capped the same way,
+    and ``unavailable_total`` counts them all. Empty when the viewer is not ADMIN on ``board`` or there is no viewer
     (#1075 fail closed). Flat in the number of boards: one candidate query and
     one ``get_board_roles`` batch.
     """
-    out = {"boards": [], "boards_total": 0}
+    out = {"boards": [], "boards_total": 0, "unavailable": [], "unavailable_total": 0}
     if user is None or not getattr(user, "is_authenticated", False):
         return out
-    if get_board_roles(user, [board])[board.pk] not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+    admin_roles = (BoardMembership.Role.ADMIN, SITE_ADMIN)
+    if get_board_roles(user, [board])[board.pk] not in admin_roles:
         return out
     candidates = list(
-        _qualifying(_accessible_boards(user).exclude(pk=board.pk))
+        _with_child_rule(_accessible_boards(user).exclude(pk=board.pk))
         .select_related(GROUP_ANCESTOR_SELECT_RELATED)
         .order_by(Lower("name"), "pk")
     )
     roles = get_board_roles(user, candidates) if candidates else {}
-    rows = [
-        {"id": b.pk, "name": b.name}
-        for b in candidates
-        if roles.get(b.pk) in (BoardMembership.Role.ADMIN, SITE_ADMIN)
-    ]
-    return {"boards": _options_page(rows, board.default_child_board_id), "boards_total": len(rows)}
+    qualifying, unavailable, unavailable_total = _split_child_rule(candidates, roles, admin_roles)
+    rows = [{"id": b.pk, "name": b.name} for b in qualifying]
+    return {
+        "boards": _options_page(rows, board.default_child_board_id), "boards_total": len(rows),
+        "unavailable": unavailable, "unavailable_total": unavailable_total,
+    }
 
 
 def remove_link(link, *, actor, moved_from=None, siblings=True):
@@ -1824,7 +1892,27 @@ def _empty_rollup():
     return {
         "visible": True, "total": 0, "done": 0, "doing": 0, "todo": 0, "blocked": 0,
         "last_moved_at": None,
+        # Since 1.3 (#2551): planned children, their stored dates and the
+        # released-but-not-started warning. See :func:`rollups_for_viewer`.
+        "planned": 0, "planned_due_dates": [], "needed_not_started": [],
     }
+
+
+#: The ``rollup_link_rows`` extras :func:`rollups_for_viewer` reads (#2551):
+#: one join on the Needed column for its name, no extra query.
+_PLANNED_ROLLUP_EXTRA = (
+    "needed_at_column_id", "planned_released_at", "needed_at_column__name",
+    "needed_at_column__position", "child__due_date",
+)
+
+
+def is_planned_state(state, needed_col, released):
+    """True when a child counts as planned: Needed set, not released, and not blocked or done.
+
+    The ONE rule Children mode and the card's children_rollup share (#2551): blocked and done beat planned,
+    planned beats to do, so a planned child leaves ``todo`` and never feeds ``last_moved_at``.
+    """
+    return needed_col is not None and released is None and state not in ("blocked", "done")
 
 
 def rollup_link_rows(links, *extra):
@@ -1902,7 +1990,8 @@ def rollups_for_viewer(parent_ids, user):
     card face shows as "No children"). A rollup is either
 
     * ``{"visible": True, "total", "done", "doing", "todo", "blocked",
-      "last_moved_at"}`` when ``user`` holds a role on the child board, or
+      "last_moved_at", "planned", "planned_due_dates", "needed_not_started"}``
+      when ``user`` holds a role on the child board, or
     * ``{"visible": False, "total"}`` when it does not: the accepted count-only
       disclosure (owner sign-off 2026-11-17, decision B). No state, timestamp,
       board, column or id of a child the viewer cannot open is returned.
@@ -1923,6 +2012,20 @@ def rollups_for_viewer(parent_ids, user):
     rollup (#2209). Like :func:`children_for_viewer`, only the board of a
     parent's first link is read.
 
+    **Planned children (#2551, #2371 § 3)** are their own bucket, ``planned``
+    (Needed set and not released, the ``LINK_PLANNED_Q`` predicate), checked
+    after blocked and done and before the column, so ``todo`` and the
+    "No work started" / "Work idle" lines describe only work needed now: a
+    planned child's moves never feed ``last_moved_at`` either.
+    ``planned_due_dates`` is the sorted stored dates of planned children (the
+    client compares them with its own today, as the child's "passed while
+    planned" line does, so both agree). ``needed_not_started`` is
+    ``[{"column_name", "count"}]`` in column order: children released by the
+    parent reaching their Needed column that have not moved since (the
+    ``needed_now`` predicate of ``planned_children.planned_entries``). The
+    column is the PARENT board's, which the reader of the parent card can
+    open; the hidden variant below drops all three with every other state.
+
     **Cost is fixed, not per card** (perf-check, #2210): one query for every
     live child row of every parent in ``parent_ids`` (the write side caps a
     parent at ``CHILDREN_PER_PARENT_LIMIT`` links under its row lock; the read
@@ -1934,7 +2037,7 @@ def rollups_for_viewer(parent_ids, user):
     if not ids:
         return {}
     out = {pid: _empty_rollup() for pid in ids}
-    rows = rollup_link_rows(CardParentLink.objects.filter(parent_id__in=ids))
+    rows = rollup_link_rows(CardParentLink.objects.filter(parent_id__in=ids), *_PLANNED_ROLLUP_EXTRA)
     if not rows:
         return out
     board_of = first_link_boards(rows)
@@ -1944,14 +2047,37 @@ def rollups_for_viewer(parent_ids, user):
         roles = {}
     else:
         roles = get_board_roles(user, boards)
-    for parent_id, child_board_id, blocked_at, has_blocker, is_done, position, moved, *_ in rows:
+    not_started = {}
+    for (
+        parent_id, child_board_id, blocked_at, has_blocker, is_done, position, moved,
+        needed_col, released, needed_name, needed_pos, due,
+    ) in rows:
         if board_of[parent_id] != child_board_id:
             continue
         r = out[parent_id]
         r["total"] += 1
-        r[rollup_state(blocked_at, has_blocker, is_done, position, first_position.get(child_board_id))] += 1
+        state = rollup_state(blocked_at, has_blocker, is_done, position, first_position.get(child_board_id))
+        if is_planned_state(state, needed_col, released):
+            r["planned"] += 1
+            if due is not None:
+                r["planned_due_dates"].append(due)
+            continue
+        r[state] += 1
         if moved is not None and (r["last_moved_at"] is None or moved > r["last_moved_at"]):
             r["last_moved_at"] = moved
+        if (
+            state == "todo" and needed_col is not None and released is not None
+            and (moved is None or moved <= released)
+        ):
+            key = (needed_pos, needed_col, needed_name)
+            per = not_started.setdefault(parent_id, {})
+            per[key] = per.get(key, 0) + 1
+    for parent_id, per in not_started.items():
+        out[parent_id]["needed_not_started"] = [
+            {"column_name": name, "count": n} for (_pos, _pk, name), n in sorted(per.items())
+        ]
+    for r in out.values():
+        r["planned_due_dates"] = [d.isoformat() for d in sorted(r["planned_due_dates"])]
     for parent_id, child_board_id in board_of.items():
         if roles.get(child_board_id) is None:
             # Count only: every other key would describe a board the viewer

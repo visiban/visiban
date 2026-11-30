@@ -276,7 +276,7 @@ check_latest_not_drifted() {
     if command -v docker >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
       probe="$(mktemp)"; made_probe=1
       printf '%s\n' '#!/usr/bin/env bash' \
-        'docker buildx imagetools inspect "$1" 2>/dev/null | sed -n "s/^Digest:[[:space:]]*//p" | head -1 | grep .' > "$probe"
+        'docker buildx imagetools inspect "$1" 2>/dev/null | sed -n "s/^Digest:[[:space:]]*//p" | sed -n 1p | grep .' > "$probe"
       chmod +x "$probe"
     else
       echo "WARN: neither crane nor docker buildx is available — skipping the :latest drift guard; the tag pipeline's latest-tag-stability-check is the backstop." >&2
@@ -316,6 +316,30 @@ pin_helm_tags() {
     pin && /^    tag: / { sub(/tag: .*/, "tag: \"" tag "\""); pin=0 }
     { print }
   ' "$1"
+}
+
+# docs_patch_slug <version> — prints vX.Y for a GA patch release (X.Y.Z, Z > 0),
+# nothing otherwise (#2019).
+docs_patch_slug() {
+  if grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]*$' <<<"$1"; then printf 'v%s' "${1%.*}"; fi
+}
+
+# pin_docs_snapshot <snapshot-dir> <tag> — the same install pins the docs/ seds
+# above write, applied to an archived docs version's snapshot (#2019). A patch
+# release does not cut a version, but `/` and `/vX.Y/` are built from the
+# vX.Y snapshot, so its installation and Kubernetes pages must name the patch.
+# Prints each file it rewrote, for `git add`.
+pin_docs_snapshot() {
+  local dir="$1/getting-started" f
+  for f in "$dir/installation.md" "$dir/installation.mdx"; do
+    [ -f "$f" ] || continue
+    sed_inplace "s|^APP_VERSION=.*|APP_VERSION=$2|" "$f"; printf '%s\n' "$f"
+  done
+  for f in "$dir/kubernetes.md" "$dir/kubernetes.mdx"; do
+    [ -f "$f" ] || continue
+    sed_inplace "s|backend\.image\.tag=v[^ ]*|backend.image.tag=$2|" "$f"
+    sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=$2|" "$f"; printf '%s\n' "$f"
+  done
 }
 
 # bump_chart_app_version <file> <version> — writes the rewritten file to stdout.
@@ -834,6 +858,12 @@ dependencies:
   _wire "confirm gate gets the combined body" 'confirm_release_notes "$RELEASE_BODY" || {'
   _wire "rotation inserts the summary" 'rotate_changelog_with_summary CHANGELOG.md "$VERSION" "$TODAY" "$RELEASE_SUMMARY_TEXT" > "$TMP" && mv "$TMP" CHANGELOG.md'
   _wire "GitLab release body comes from RELEASE_BODY" 'write_release_notes_file "$RELEASE_BODY" "$NOTES_FILE"'
+  # Merge and tag call sites (#1822). The `|| exit 1`s are redundant while errexit
+  # is on, so no end-to-end case can see one go missing; pin the lines here.
+  # release.test.sh covers the behavior (what gets merged, gated and tagged).
+  _wire "a failed release-MR merge stops the release" 'merge_release_mr "$MR_NUM" || exit 1'
+  _wire "an unresolved merge commit stops the release" 'MERGE_SHA=$(resolve_mr_merge_sha "$MR_NUM") || exit 1'
+  _wire "the tag goes on the MR's merge commit" 'git tag "$TAG" "$MERGE_SHA"'
   # Order: the summary must be resolved before the release branch exists.
   # grep -m1, not `| head -1`: with several matches head exits early and, under
   # pipefail, busybox grep dies of SIGPIPE (141) in CI while macOS grep does not.
@@ -1067,6 +1097,24 @@ STUB
   else echo "SELF-TEST FAILED: resolve_mr_merge_sha must fail closed after 5 attempts (rc=$gotrc reads=$(cat "$stub/n"))" >&2; rc=1; fi
   _sha_case "resolve_mr_merge_sha fails closed when the SHA is not in local history" "" '{"merge_commit_sha":"0123456789abcdef0123456789abcdef01234567"}'
 
+  # #2019: a GA patch re-pins the archived snapshot's install pages; nothing else does.
+  [[ "$(docs_patch_slug 1.3.1)" == "v1.3" && -z "$(docs_patch_slug 1.3.0)" && -z "$(docs_patch_slug 1.3.1-rc.1)" ]] \
+    && echo "SELF-TEST OK: docs_patch_slug names the minor only for a GA patch" \
+    || { echo "SELF-TEST FAILED: docs_patch_slug" >&2; rc=1; }
+  snap="$tmp/2019-snap/v1.3"; mkdir -p "$snap/getting-started"
+  printf 'x\nAPP_VERSION=v1.3.0\ny\n' > "$snap/getting-started/installation.md"
+  printf -- '  --set backend.image.tag=v1.3.0 \\\n  --set frontend.image.tag=v1.3.0\nSet `backend.image.tag` too.\n' > "$snap/getting-started/kubernetes.mdx"
+  changed="$(pin_docs_snapshot "$snap" v1.3.1)"
+  if grep -qx 'APP_VERSION=v1.3.1' "$snap/getting-started/installation.md" \
+    && grep -q 'backend.image.tag=v1.3.1 ' "$snap/getting-started/kubernetes.mdx" \
+    && grep -q 'frontend.image.tag=v1.3.1$' "$snap/getting-started/kubernetes.mdx" \
+    && grep -q 'Set `backend.image.tag` too.' "$snap/getting-started/kubernetes.mdx" \
+    && [[ "$(printf '%s\n' "$changed" | wc -l | tr -d ' ')" == 2 ]]; then
+    echo "SELF-TEST OK: pin_docs_snapshot re-pins the snapshot's installation and kubernetes pages"
+  else
+    echo "SELF-TEST FAILED: pin_docs_snapshot (changed: $changed)" >&2; rc=1
+  fi
+
   [[ $rc -eq 0 ]] && echo "release: self-test passed."
   exit $rc
 fi
@@ -1099,17 +1147,19 @@ fi
 # shellcheck disable=SC2086
 set -- $REST
 
-VERSION="${1:-}"
-if [[ -z "$VERSION" ]]; then
+# Exactly one positional argument: an unrecognized extra (`1.3.0 --dry-run`) must not
+# be dropped and followed by a real release (#2824).
+if [[ $# -ne 1 || -z "$1" ]]; then
   echo "Usage: $0 [-y|--yes] [--summary-file <path>] <version>  (e.g. 0.2.0-beta.1)" >&2
-  exit 1
+  exit 2
 fi
+VERSION="$1"
 
 TAG="v${VERSION}"
 TODAY=$(date +%Y-%m-%d)
 
 # Validate semver: MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-label.N
-if ! echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$'; then
+if ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$' <<<"$VERSION"; then
   echo "Error: '$VERSION' is not valid semver (e.g. 1.2.3 or 1.2.3-beta.1)" >&2
   exit 1
 fi
@@ -1263,7 +1313,7 @@ sed_inplace "s|frontend\.image\.tag=v[^ ]*|frontend.image.tag=${TAG}|" docs/gett
 #
 # Matches "**MAJOR.MINOR.PATCH-rc.N**" (just the version bolded, not the whole phrase)
 # and "Earlier release candidates (rc.1–rc.N) are superseded..."
-if echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$' <<<"$VERSION"; then
   RC_NUM=$(echo "$VERSION" | grep -oE 'rc\.[0-9]+')
   PREV_RC_NUM=$(( $(echo "$RC_NUM" | grep -oE '[0-9]+$') - 1 ))
   sed_inplace "s|\*\*[0-9][0-9.]*-rc\.[0-9]*\*\*|**${VERSION}**|g" docs/index.md
@@ -1286,7 +1336,7 @@ if echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$'; then
       { skip = 0; print }
     ' docs/index.md > "$TMP_INDEX" && mv "$TMP_INDEX" docs/index.md
   fi
-elif echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$'; then
+elif grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$' <<<"$VERSION"; then
   # alpha/beta: same two-path structure as rc above (bump-in-place sed, then
   # a first-of-cycle awk fallback), but deliberately its own, more cautious
   # wording -- an alpha/beta is not "the current release candidate" (#1265).
@@ -1306,7 +1356,7 @@ elif echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta)\.[0-9]+$';
       { skip = 0; print }
     ' docs/index.md > "$TMP_INDEX" && mv "$TMP_INDEX" docs/index.md
   fi
-elif echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+elif grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$VERSION"; then
   # GA: replace whatever pre-release admonition (header + indented body) is
   # currently there with the stable "Latest release" banner. Without this the
   # GA docs shipped carrying the previous banner and it was fixed by hand
@@ -1359,7 +1409,40 @@ pin_helm_tags helm/visiban/values.yaml "$TAG" > "$TMP" && mv "$TMP" helm/visiban
 TMP=$(mktemp)
 bump_chart_app_version helm/visiban/Chart.yaml "$VERSION" > "$TMP" && mv "$TMP" helm/visiban/Chart.yaml
 
-echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md"
+# Cut the docs version (#2019). A GA minor (X.Y.0) gets its own archived docs
+# version: docs/ as of this release is converted into
+# docs-site/src/content/docs/vX.Y/, its sidebar recorded, and vX.Y added to
+# docs-site/docs-versions.mjs. After the tag's pipeline publishes, / serves
+# this release and /vX.Y/ keeps it at a stable address. Runs after the docs/
+# rewrites above, so the snapshot carries this release's banner and pins.
+# Pre-releases and patch releases do not cut a version. The cut is atomic
+# (docs-site/scripts/write-version.mjs): a failure leaves no partial version.
+# Recovery: docs/maintainers/docs-site.md ("When a cut fails").
+DOCS_CUT=""
+if grep -Eq '^[0-9]+\.[0-9]+\.0$' <<<"$VERSION"; then
+  DOCS_SLUG="v${VERSION%.0}"
+  echo "Cutting docs version ${DOCS_SLUG}..."
+  if ! (cd docs-site && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node scripts/cut-version.mjs "$DOCS_SLUG" "$TAG"); then
+    echo "ERROR: cutting docs version ${DOCS_SLUG} failed. Fix the cause (npm run check:mdx names" >&2
+    echo "       an unparseable page) and rerun; see docs/maintainers/docs-site.md." >&2
+    abort_release_branch
+    exit 1
+  fi
+  DOCS_CUT="docs-site/docs-versions.mjs docs-site/src/content/docs/${DOCS_SLUG} docs-site/src/content/versions/${DOCS_SLUG}.json"
+fi
+# A GA patch (X.Y.Z, Z > 0) cuts nothing, but / and /vX.Y/ are built from the
+# vX.Y snapshot: give its install pages the same pins as docs/ above (#2019).
+DOCS_PATCH_SLUG="$(docs_patch_slug "$VERSION")"
+if [ -n "$DOCS_PATCH_SLUG" ]; then
+  if [ -d "docs-site/src/content/docs/${DOCS_PATCH_SLUG}" ]; then
+    DOCS_CUT="$(pin_docs_snapshot "docs-site/src/content/docs/${DOCS_PATCH_SLUG}" "$TAG" | tr '\n' ' ')"
+    echo "Pinned ${TAG} in the ${DOCS_PATCH_SLUG} docs snapshot: ${DOCS_CUT}"
+  else
+    echo "NOTE: no docs-site/src/content/docs/${DOCS_PATCH_SLUG}/ snapshot; its install pins are not updated." >&2
+  fi
+fi
+
+echo "Updated .env.example, helm/visiban/values.yaml, helm/visiban/Chart.yaml, frontend/package.json, CHANGELOG.md, README.md, docs/index.md, docs/getting-started/installation.md, docs/getting-started/kubernetes.md${DOCS_CUT:+, and docs-site: ${DOCS_CUT}}"
 
 # Verify version consistency across key files
 echo "Verifying version consistency..."
@@ -1401,7 +1484,7 @@ if ! grep -q "frontend.image.tag=${TAG}" docs/getting-started/kubernetes.md; the
 fi
 
 # docs/index.md must reference the RC number (for RC releases)
-if echo "$VERSION" | grep -qE 'rc\.[0-9]+'; then
+if grep -qE 'rc\.[0-9]+' <<<"$VERSION"; then
   RC_NUM=$(echo "$VERSION" | grep -oE 'rc\.[0-9]+')
   if ! rc_banner_is_current docs/index.md "$VERSION"; then
     echo "  WARN: docs/index.md does not reference ${RC_NUM} as current RC" >&2
@@ -1410,7 +1493,7 @@ if echo "$VERSION" | grep -qE 'rc\.[0-9]+'; then
 fi
 
 # docs/index.md must reference the pre-release version (for alpha/beta releases)
-if echo "$VERSION" | grep -qE '\-(alpha|beta)\.[0-9]+$'; then
+if grep -qE '\-(alpha|beta)\.[0-9]+$' <<<"$VERSION"; then
   if ! dev_banner_is_current docs/index.md "$VERSION"; then
     echo "  WARN: docs/index.md does not reference ${VERSION} as the current pre-release" >&2
     ERRORS=$((ERRORS + 1))
@@ -1418,7 +1501,7 @@ if echo "$VERSION" | grep -qE '\-(alpha|beta)\.[0-9]+$'; then
 fi
 
 # docs/index.md must carry the stable banner for a GA release
-if echo "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$VERSION"; then
   if ! grep -qF "**${VERSION}** is the current stable release." docs/index.md \
      || grep -qiE 'release candidate|pre-release development build' docs/index.md; then
     echo "  WARN: docs/index.md does not carry the GA banner for ${VERSION}" >&2
@@ -1492,6 +1575,8 @@ fi
 git add CHANGELOG.md .env.example docker-compose.prod.yml \
         frontend/package.json README.md docs/index.md docs/getting-started/installation.md \
         docs/getting-started/kubernetes.md helm/visiban/values.yaml helm/visiban/Chart.yaml changelog.d/
+# shellcheck disable=SC2086 # DOCS_CUT is a space-separated path list, or empty.
+[ -z "$DOCS_CUT" ] || git add $DOCS_CUT
 git commit -m "chore: release ${TAG}"
 git push -u origin "$RELEASE_BRANCH"
 
@@ -1605,7 +1690,7 @@ rm -f "$NOTES_FILE"
 # is still open by definition — closing every remaining issue in it would mark
 # the GA blockers as done the moment the first alpha ships. The milestone is
 # closed by the stable tag that ends it.
-if echo "$VERSION" | grep -qE '\-[a-z]+\.[0-9]+$'; then
+if grep -qE '\-[a-z]+\.[0-9]+$' <<<"$VERSION"; then
   echo "Pre-release ${VERSION}: leaving milestone issues open."
 else
   MILESTONE_TITLE="${VERSION%.*}.x"  # e.g. "1.0" from "1.0.3", "1.x" from "1.2.0"

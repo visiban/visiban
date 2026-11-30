@@ -1,6 +1,7 @@
 import type { Card, CustomFieldDefinition } from "../types";
 import type { CardTrackState, TrackState } from "./stages";
 import { isDimensionField } from "./stages";
+import { ownResolution } from "./choiceResolution";
 
 /**
  * Dimension chips on the card face (#1922): pure derivations, no React.
@@ -13,9 +14,9 @@ import { isDimensionField } from "./stages";
  */
 export const DIMENSION_PIN_CAP = 3;
 
-function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
+export function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
   const value = card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "";
-  const resolution = value ? def.choice_resolutions?.[value] ?? "open" : "open";
+  const resolution = value ? ownResolution(def.choice_resolutions, value) ?? "open" : "open";
   return resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
 }
 
@@ -33,16 +34,17 @@ export function pinnedDimensionStates(
     .map((d) => ({ id: d.id, name: d.name, state: dimensionState(card, d), fromLane: false }));
 }
 
-/** Names of open dimensions past their plan's target date, in field order. */
+/** Names of open dimensions past their plan's target date, in field order. A lane-N/A track never counts (#2617: the lane rule wins). */
 export function dimensionsNeedingAttention(
   card: Pick<Card, "custom_field_values" | "dimension_plans">,
   definitions: CustomFieldDefinition[],
   today: string,
+  laneNotApplicableIds: readonly number[] = [],
 ): string[] {
   const plans = card.dimension_plans ?? [];
   if (plans.length === 0) return [];
   return definitions
-    .filter((d) => isDimensionField(d))
+    .filter((d) => isDimensionField(d) && !laneNotApplicableIds.includes(d.id))
     .sort((a, b) => a.position - b.position)
     .filter((d) => {
       const target = plans.find((p) => p.field_id === d.id)?.target_date;

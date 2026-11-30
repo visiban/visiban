@@ -1,11 +1,14 @@
 import { useState, useCallback } from "react";
+import { sanitizeDueRange } from "../utils/dueRangeFilter";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
 import type { CustomFieldFilterValue, FilterState } from "../components/Board/FilterBar";
 import { sanitizeSubColumnIds, sanitizeTrackStates } from "../utils/stageFilter";
-import { sanitizeParentFilter } from "../utils/parentFilter";
+import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentFilter";
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
+import { sanitizeEntryFilter } from "../utils/entryFilter";
 import { sanitizeLaneFilter } from "../utils/laneFilter";
 import { isValidNumberFilterValue, normalizeFiltersForSave } from "../utils/numberFilter";
+import { isValidDimensionFilterKeys } from "../utils/dimensionFilter";
 
 function storageKey(boardId: number): string {
   return `board:${boardId}:filters`;
@@ -22,7 +25,11 @@ function validCustomFieldFilterValue(v: unknown): v is CustomFieldFilterValue {
   // #2357 — number also accepts op/min/max; legacy equals-only entries stay valid.
   if (obj.kind === "number") return isValidNumberFilterValue(obj);
   if (obj.kind === "date") return typeof obj.equals === "string";
-  if (obj.kind === "choice" || obj.kind === "multi_choice") return Array.isArray(obj.values) && obj.values.every((x) => typeof x === "string");
+  if (obj.kind === "choice" || obj.kind === "multi_choice") {
+    if (!(Array.isArray(obj.values) && obj.values.every((x) => typeof x === "string"))) return false;
+    // #2653 — a choice entry may also carry the dimension keys; absent is valid (older entries).
+    return obj.kind === "multi_choice" || isValidDimensionFilterKeys(obj);
+  }
   return false;
 }
 
@@ -62,14 +69,22 @@ function load(boardId: number, pinnedFieldIds: number[]): FilterState {
     const trackStates = sanitizeTrackStates(parsed.trackStates);
     // #2209 — absent in state persisted before the Parent filter existed.
     const parentFilter = sanitizeParentFilter(parsed.parentFilter);
+    // #2370 — absent in a filter saved before the Parent lane filter existed.
+    const parentLaneFilter = sanitizeParentLaneFilter(parsed.parentLaneFilter);
     // #2550 — absent in state persisted before the Planned filter existed.
     const plannedFilter = sanitizePlannedFilter(parsed.plannedFilter);
+    const entryFilter = sanitizeEntryFilter(parsed.entryFilter);
+    // #2742 — absent in state persisted before the Custom range existed.
+    const dueRange = sanitizeDueRange(parsed.dueRange);
     return {
+      ...(dueRange ? { dueRange } : {}),
       ...(laneFilter ? { laneFilter } : {}),
       ...(subColumnIds ? { subColumnIds } : {}),
       ...(trackStates ? { trackStates } : {}),
       ...(parentFilter !== undefined ? { parentFilter } : {}),
+      ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
       ...(plannedFilter !== undefined ? { plannedFilter } : {}),
+      ...(entryFilter !== undefined ? { entryFilter } : {}),
       search: typeof parsed.search === "string" ? parsed.search : "",
       assigneeIds: Array.isArray(parsed.assigneeIds) ? (parsed.assigneeIds as number[]) : [],
       labelIds: Array.isArray(parsed.labelIds) ? (parsed.labelIds as number[]) : [],

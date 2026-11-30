@@ -83,7 +83,7 @@ GitLab CI runs on every push, MR, and version tag. It lints, tests, scans for vu
 │                                                             │
 │  lint                                                       │
 │  │  backend-lint    (Ruff + CodeClimate report)             │
-│  │  frontend-lint   (ESLint + tsc --noEmit)                 │
+│  │  frontend-lint   (ESLint + tsc -p tsconfig.app.json)     │
 │  │  frontend-lint-typeaware (type-aware ESLint rule)        │
 │  │  changelog-check (changelog.d/ fragment required)        │
 │                                                             │
@@ -112,9 +112,9 @@ GitLab CI runs on every push, MR, and version tag. It lints, tests, scans for vu
 │  │  backend-image-attest / frontend-image-attest (cosign    │
 │  │    sign + per-arch CycloneDX SBOM attestation, both      │
 │  │    registries, tags only)                                │
-│  │  docs-deploy           (version tags only — mike deploy  │
-│  │                         to gh-pages; stable → "latest",  │
-│  │                         pre-release → "next" alias)      │
+│  │  pages                 (main + version tags — publishes │
+│  │                         docs-build's Starlight site:    │
+│  │                         newest GA at /, main at /next/) │
 │  │  github-release, helm-publish (tags only)                │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -125,7 +125,7 @@ Key design decisions:
 - **Security scanners: most block, a few deliberately do not** — see [Which security jobs block a merge](#which-security-jobs-block-a-merge) below. A failing blocking job stops the merge because the GitLab project enforces `only_allow_merge_if_pipeline_succeeds`.
 - **Kaniko for amd64 Docker builds** — no Docker-in-Docker or privileged mode needed, runs on any runner. arm64 release images build on a dedicated Apple Silicon runner instead, since kaniko cannot cross-build — see [CI Runners](../maintainers/ci-runners.md).
 - **Auto-retry on infrastructure failures** — runner system failures and stuck pods are retried up to 2 times automatically.
-- **Docs versioned with mike** — each release tag publishes a frozen snapshot to docs.visiban.com; stable releases update the `latest` alias, pre-releases update `next`.
+- **Docs on Astro + Starlight** — `docs/` is converted and built by `docs-site/` (#2019): `/` serves the newest GA release from its committed snapshot, `/vX.Y/` each archived GA minor, `/next/` unreleased docs from main. Each GA minor's release cuts its snapshot; see [Docs Site](../maintainers/docs-site.md).
 
 ### Which security jobs block a merge
 

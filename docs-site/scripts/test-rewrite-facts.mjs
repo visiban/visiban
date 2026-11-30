@@ -3,7 +3,8 @@
 //
 // A "0 problems" from the fact check means something only if the check fails
 // when a fact is dropped. Each control below takes a real rewrite that passes
-// (the prototype's root page against docs/index.md), drops or alters one fact
+// (the prototype's root page against a frozen copy of the docs/index.md it
+// rewrote, so later edits to the live page don't move it), drops or alters one fact
 // of the kind earlier review rounds caught by hand, and requires the check to
 // report it in the right category. No build needed.
 //
@@ -14,9 +15,9 @@ import { readFileSync } from 'node:fs'
 import { comparePage, anchorsOf } from './rewrite-facts.mjs'
 import { shimIds } from './anchors.mjs'
 
-const old = readFileSync(new URL('../../docs/index.md', import.meta.url), 'utf8')
-const neu = readFileSync(new URL('../src/content/docs/index.md', import.meta.url), 'utf8')
-// scripts/release.sh rewrites the release banner in docs/index.md only, so it
+const old = readFileSync(new URL('./fixtures/rewrite-facts-original-index.md', import.meta.url), 'utf8')
+const neu = readFileSync(new URL('../drafts/index.md', import.meta.url), 'utf8')
+// scripts/release.sh rewrites the release banner in docs/index.md, so it
 // is left out of both sides: a release must not read as a lost fact. The titles
 // are the three release.sh writes, in mkdocs and Starlight form.
 const TITLE = '(?:Latest release|Release candidate|Pre-release)'

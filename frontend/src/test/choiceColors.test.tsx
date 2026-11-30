@@ -29,6 +29,7 @@ import {
 } from "../utils/customFieldValue";
 import CustomFieldValueDisplay from "../components/Card/CustomFieldValueDisplay";
 import MultiSelectChips from "../components/Card/MultiSelectChips";
+import { ChoiceBadge } from "../components/Card/ChoiceValue";
 import ChoiceColorPicker, { CHOICE_COLOR_ESCAPE_PRIORITY } from "../components/Board/ChoiceColorPicker";
 import ModalWrapper from "../components/shared/ModalWrapper";
 import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
@@ -304,6 +305,27 @@ describe("MultiSelectChips — colored choices (#1391)", () => {
     expect(tinted).toHaveTextContent("web");
     expect(screen.getByTitle("ios")).toHaveClass("bg-surface-hover");
   });
+
+  it("lets a tinted choice badge wrap only when asked, and truncates by default (#2668)", () => {
+    const { rerender } = render(<ChoiceBadge colorKey="green">Long label</ChoiceBadge>);
+    expect(screen.getByText("Long label")).toHaveClass("truncate");
+    rerender(<ChoiceBadge colorKey="green" wrap>Long label</ChoiceBadge>);
+    expect(screen.getByText("Long label")).toHaveClass("break-words");
+    expect(screen.getByText("Long label")).not.toHaveClass("truncate");
+  });
+
+  it("shows every multi-select entry, wrapping, in the band's full mode, and folds past three otherwise (#2668)", () => {
+    const def = shape({ field_type: "multi_select", choices: ["a", "b", "c", "d", "e"], choice_colors: { a: "green" } });
+    const value = JSON.stringify(["a", "b", "c", "d", "e"]);
+    const { container, rerender } = render(<CustomFieldValueDisplay definition={def} value={value} variant="band" />);
+    expect(container).toHaveTextContent("+2");
+    expect(screen.queryByTitle("e")).toBeNull();
+    rerender(<CustomFieldValueDisplay definition={def} value={value} variant="band" full />);
+    expect(container).not.toHaveTextContent("+2");
+    expect(screen.getByTitle("e")).toHaveClass("break-words");
+    expect(screen.getByTitle("e")).not.toHaveClass("truncate");
+    expect(screen.getByTitle("a")).toHaveClass("break-words");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -560,6 +582,7 @@ function makeBoard(fields: CustomFieldDefinition[]): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -911,5 +934,35 @@ describe("BoardSettingsFieldsTab — custom choice colors (#2096)", () => {
     await waitFor(() => expect(boardsApi.updateCustomFieldDefinition).toHaveBeenCalledWith(1, 1, expect.objectContaining({
       choice_colors: { Low: "#00FF88", High: "#123ABC" },
     })));
+  });
+});
+
+// #2668 — the band shows a long value in full once the lane's details are open (and on the phone band).
+describe("CustomFieldValueDisplay band — full (#2668)", () => {
+  const LONG = "abcdefghij".repeat(4); // 40 characters
+  const textDef = shape({ name: "Owner", field_type: "text", choices: [], choice_colors: undefined });
+
+  it("clips a 40-character text value to 20 characters and truncates it by default", () => {
+    const { container } = render(<CustomFieldValueDisplay definition={textDef} value={LONG} variant="band" />);
+    expect(container).not.toHaveTextContent(LONG);
+    expect(container).toHaveTextContent(`${LONG.slice(0, 20)}…`);
+    expect(container.querySelector(".truncate")).not.toBeNull();
+  });
+
+  it("renders the full value and label, wrapping with no truncate, when full", () => {
+    const { container } = render(<CustomFieldValueDisplay definition={textDef} value={LONG} variant="band" full />);
+    expect(container).toHaveTextContent(LONG);
+    expect(container.querySelector(".truncate")).toBeNull();
+    expect(container.querySelector(".break-words")).not.toBeNull();
+  });
+
+  it("renders a long URL host in full when full, and clips it otherwise", () => {
+    const urlDef = shape({ name: "Docs", field_type: "url", choices: [], choice_colors: undefined });
+    const host = "a-very-long-subdomain.example-company.test";
+    const closed = render(<CustomFieldValueDisplay definition={urlDef} value={`https://${host}/x`} variant="band" />);
+    expect(closed.container).not.toHaveTextContent(host);
+    closed.unmount();
+    const open = render(<CustomFieldValueDisplay definition={urlDef} value={`https://${host}/x`} variant="band" full />);
+    expect(open.container).toHaveTextContent(host);
   });
 });

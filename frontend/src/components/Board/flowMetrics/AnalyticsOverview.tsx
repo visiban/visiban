@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
@@ -15,13 +15,20 @@ import {
   CumulativeFlowPanel, CycleTimePanel, PanelPlaceholder, RegionSlot, ThroughputPanel, WipAgePanel,
 } from "./FlowChartPanels";
 import { NoHistoryState, NoMatchState, isNarrowed } from "./FlowEmptyStates";
+import { parentTermOf } from "./useFlowParents";
+import type { FlowParentsState } from "./useFlowParents";
 import FlowDrillDrawer from "./FlowDrillDrawer";
 import FlowSection from "./FlowSection";
-import { exportCsv, loadViewMode, saveViewMode } from "./heatmap";
-import type { ViewMode } from "./heatmap";
+import { resolveZone } from "./flowFormat";
+import { getBoardAnalytics } from "../../../api/boards";
+import { exportCsv, loadViewMode, parentNotAppliedNote, rowsCapped, saveViewMode } from "./heatmap";
+import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
-import { useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
-import { analyticsErrorMessage, analyticsErrorRetryable } from "../../../api/analyticsErrors";
+import { DEFAULT_DAYS } from "./useAnalyticsFilters";
+import { UNAPPLIED_NOTE, useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
+import { useAnalyticsHeatmapData } from "./useAnalyticsHeatmapData";
+import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
+import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, isParentRejection, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { useFlowDrill } from "./useFlowDrill";
 
 interface Props {
@@ -31,7 +38,8 @@ interface Props {
   swimlanes: { id: number; name: string }[];
   labels: { id: number; name: string }[];
   /** The board's columns, for WIP limits (matched on `uid`). */
-  columns?: (Pick<Column, "uid" | "wip_limit"> & { name?: string })[];
+  /** `id` and `sub_columns` (optional) name a split stage's sub-columns in the drawer's moves (#2753). */
+  columns?: (Pick<Column, "uid" | "wip_limit"> & Partial<Pick<Column, "id" | "sub_columns">> & { name?: string })[];
   currentUserRole?: string | null;
   onOpenCard?: (cardId: number) => void;
   onGoToBoard?: () => void;
@@ -48,8 +56,23 @@ interface Props {
    */
   breakdown?: Breakdown;
   onBreakdownChange?: (breakdown: Breakdown) => void;
-  /** Reports the filters the numbers on screen were fetched for, so the page's title row names that period. */
-  onFetchedFilters?: (filters: FlowFilters | null) => void;
+  /** Reports the filters the numbers on screen were fetched for, and when they arrived, so the page's title row names that period. */
+  onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
+  /** The parents the viewer can open (#2754), read once by the page: the Parent filter and breakdown entry. */
+  parents?: FlowParentsState;
+  /** Called with the filtered parent's id when the server refuses it (the one `parent_id` 400, #2754). */
+  onParentRejected?: (parentId: number) => void;
+  /** #2051 — the board's zone; a change refetches because every bucket moves. */
+  timeZone?: string | null;
+}
+
+/** The export's failure copy: a refusal gets its own words, and "Try again" only when retrying can help (#2428, #2645). */
+function exportFailedMessage(kind: AnalyticsErrorKind | "empty" | null): string {
+  // The heatmap is fetched on demand (#2778), so the button cannot know beforehand that there is nothing to export.
+  if (kind === "empty") return "Nothing to export for these filters.";
+  const own = kind === null ? null : analyticsErrorMessage(kind);
+  if (own) return own;
+  return "Export failed. Try again.";
 }
 
 function isEmpty(cycle: FlowCycleTime, throughput: FlowThroughput, cumulative: FlowCumulativeFlow, age: FlowWipAge) {
@@ -60,6 +83,23 @@ function isEmpty(cycle: FlowCycleTime, throughput: FlowThroughput, cumulative: F
     && cumulative.days.every((day) => Object.values(day.counts).every((count) => count === 0))
   );
 }
+
+/** The same value while its content is the same: a board update hands down new arrays (#2786). */
+function useSameContent<T>(value: T): T {
+  const key = JSON.stringify(value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the value's identity
+  return useMemo(() => value, [key]);
+}
+
+/** `fn` under one identity for the component's life, or undefined when there is none (#2786). */
+function useStableCallback<A extends unknown[]>(fn: ((...args: A) => void) | undefined) {
+  const latest = useRef(fn);
+  useLayoutEffect(() => { latest.current = fn; });
+  const [stable] = useState(() => (...args: A) => latest.current?.(...args));
+  return fn ? stable : undefined;
+}
+
+const PANELS = ["throughput", "cycle", "flow", "cumulative", "age"] as const;
 
 /** Two equal columns from `lg`, one below; every child may shrink (no sideways page scroll). */
 function ChartRow({ children }: { children: ReactNode }) {
@@ -93,9 +133,14 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
  * keeps the previous answers on screen, dimmed, until the new ones are in.
  */
 export default function AnalyticsOverview({
-  boardId, filters, onFiltersChange, swimlanes, labels, columns = [], currentUserRole = null,
-  onOpenCard, onGoToBoard, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange,
+  boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
+  onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone,
+  parents = { status: "loading" }, onParentRejected,
 }: Props) {
+  const swimlanes = useSameContent(swimlanesProp);
+  const columns = useSameContent(columnsProp);
+  const onOpenCard = useStableCallback(onOpenCardProp);
+  const onGoToBoard = useStableCallback(onGoToBoardProp);
   const [ownBreakdown, setOwnBreakdown] = useState<Breakdown>(NO_BREAKDOWN);
   const breakdown = breakdownProp ?? ownBreakdown;
   // Which group is isolated (its index in the response's groups); changing the breakdown clears it.
@@ -105,6 +150,9 @@ export default function AnalyticsOverview({
     if (onBreakdownChange) onBreakdownChange(next); else setOwnBreakdown(next);
   };
   const fields = useMemo(() => breakdownFields(customFields), [customFields]);
+  // "Break down by" > Parent (#2754): offered only when a card here has a parent the viewer can
+  // open. A failed read leaves the entry out; the rest of the page does not depend on it.
+  const parentTerm = parentTermOf(parents);
   const bKey = breakdownKey(breakdown);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- bKey is the breakdown's identity; the object is rebuilt only when it changes
   const grouping = useMemo(() => breakdownParams(breakdown), [bKey]);
@@ -112,9 +160,24 @@ export default function AnalyticsOverview({
   // Here, not in the panels, so a panel's Chart | Table choice outlives a refetch.
   const [views, setViews] = useState<Record<string, ChartPanelView>>({});
   const [mode, setModeState] = useState<ViewMode>(() => loadViewMode(boardId));
-  const { results, fetchedFilters, loading, failed, failedKind } = useAnalyticsOverviewData(boardId, filters, attempt, grouping);
+  const overview = useAnalyticsOverviewData(boardId, filters, attempt, grouping, timeZone);
+  const { results, fetchedFilters, loading } = overview;
+  // A parent hidden or moved after the page read the list: the server's one 400 (#2754) hands the
+  // page to its "isn't on this board" state rather than a failure line. Read from the requested
+  // filters once the request ends: after a failed refetch `fetchedFilters` stays the last load's (#2786).
+  const rejectedParent = !loading && filters.parentId != null && overview.errors.some((error) => isParentRejection(error)) ? filters.parentId : null;
+  useEffect(() => {
+    if (rejectedParent !== null) onParentRejected?.(rejectedParent);
+  }, [rejectedParent, onParentRejected]);
+  // After a failed refetch the charts on screen are still the last load's, so everything fetched beside
+  // them (the table's rows, a day's cards, an export) asks for those filters, not the selection (#2786).
+  const dataFilters = overview.stale && fetchedFilters ? fetchedFilters : filters;
+  // The heatmap loads only while the "How work flows" Table view is open (#2778), after the Overview's own request.
+  const tableOpen = views.flow === "table";
+  const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt, timeZone });
 
-  useEffect(() => { onFetchedFilters?.(fetchedFilters); }, [fetchedFilters, onFetchedFilters]);
+  // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
+  useLayoutEffect(() => { onFetchedFilters?.(fetchedFilters, overview.fetchedAt); }, [fetchedFilters, overview.fetchedAt, onFetchedFilters]);
 
   const cycle = results?.cycle.data;
   const throughput = results?.throughput.data;
@@ -122,23 +185,27 @@ export default function AnalyticsOverview({
   const wipAge = results?.wipAge.data;
   const dwell = results?.dwell.data;
   const attention = results?.attention.data;
-  const analytics = results?.analytics.data;
+  const analytics = heatmap.result?.data;
 
   const {
     drill, setDrill, cards, closeDrill, selectCycleSample, selectThroughputSample, selectAgeSample, selectDay,
-  } = useFlowDrill(boardId, filters, { cycle, throughput, cumulative, wipAge, attention });
+  } = useFlowDrill(boardId, dataFilters, { cycle, throughput, cumulative, wipAge, attention }, timeZone);
+  // Instants (a completion, a transition, an axis tick) read in the board zone; bucket days stay UTC labels (#2051).
+  const zone = resolveZone(timeZone ?? "UTC");
 
-  const setMode = (next: ViewMode) => {
+  const setMode = useCallback((next: ViewMode) => {
     saveViewMode(boardId, next);
     setModeState(next);
-  };
+  }, [boardId]);
 
-  const panelView = (panel: string) => ({
+  // One handler per panel for the page's life: a new closure each render would defeat the panels' memo (#2786).
+  const [viewHandlers] = useState(() => Object.fromEntries(
+    PANELS.map((panel) => [panel, (view: ChartPanelView) => setViews((current) => ({ ...current, [panel]: view }))]),
+  ) as Record<(typeof PANELS)[number], (view: ChartPanelView) => void>);
+  const panelView = (panel: (typeof PANELS)[number]) => ({
     view: views[panel] ?? ("chart" as ChartPanelView),
-    onViewChange: (view: ChartPanelView) => setViews((current) => ({ ...current, [panel]: view })),
+    onViewChange: viewHandlers[panel],
   });
-
-  const openColumn = (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered));
 
   // Period-labelled copy names the period the numbers on screen were fetched for, not the live selection.
   const shownDays = (fetchedFilters ?? filters).days;
@@ -147,10 +214,49 @@ export default function AnalyticsOverview({
   // The empty block follows the data on screen, so its chips and copy follow the filters that data was fetched
   // for, not the live selection: otherwise a pending refetch would show the wrong state.
   const shownFilters = fetchedFilters ?? filters;
+  // The filter bar can name a selection (or a breakdown) the kept numbers were never computed for.
+  const differs = (shown: FlowFilters) => shown.days !== filters.days || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId
+    || (shown.parentId ?? null) !== (filters.parentId ?? null);
+  const unapplied = differs(shownFilters) || JSON.stringify(overview.fetchedGrouping) !== JSON.stringify(grouping);
   // Board-wide WIP-limit wording follows the same fetched filters: the dimmed data on screen was not narrowed by the live selection.
-  const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null;
+  // The empty block's chips are built from the filters on screen. Apply only what a chip changed, so
+  // after a failed refetch it does not undo the newer selection in the filter bar (#2786).
+  const changeFromShown = (next: FlowFilters) => {
+    const parentId = (next.parentId ?? null) === (shownFilters.parentId ?? null) ? filters.parentId : next.parentId;
+    onFiltersChange({
+      days: next.days === shownFilters.days ? filters.days : next.days,
+      swimlaneId: next.swimlaneId === shownFilters.swimlaneId ? filters.swimlaneId : next.swimlaneId,
+      labelId: next.labelId === shownFilters.labelId ? filters.labelId : next.labelId,
+      ...(parentId != null && { parentId }),
+    });
+  };
+  // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
+  const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
+  const openColumn = useCallback(
+    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered)),
+    [setDrill, cumulative, dwell, wipAge, columns, filtered],
+  );
   const empty = cycle && throughput && cumulative && wipAge ? isEmpty(cycle, throughput, cumulative, wipAge) : false;
+  // The heatmap's failure joins the page's failure line (and its Retry) only while its view is on screen.
+  const heatmapError = tableOpen && !empty ? heatmap.result?.error : undefined;
+  const failed = overview.failed || heatmapError !== undefined;
+  const failedKind = heatmapError === undefined ? overview.failedKind : worstAnalyticsErrorKind([...overview.errors, heatmapError]);
+  // What the failure line says: which part of the page is the last load's, and whether it lags the controls.
+  const failureText = () => {
+    const own = analyticsErrorMessage(failedKind);
+    const lead = own ?? "Could not refresh analytics.";
+    if (overview.stale) {
+      return empty
+        ? `${lead} The message below is from the last load.${unapplied ? " It does not reflect your latest filter change." : ""}`
+        : `${lead} The numbers below are from the last load.${unapplied ? UNAPPLIED_NOTE : ""}`;
+    }
+    // Only the table's refetch failed: the charts are current, its rows are not.
+    if (!overview.failed && analytics) {
+      return `${lead} The table's rows are from the last load.${heatmap.fetchedFilters && differs({ ...heatmap.fetchedFilters, parentId: filters.parentId }) ? UNAPPLIED_NOTE : ""}`;
+    }
+    return own ?? "Some panels failed to load.";
+  };
   // The legend and colors follow the grouping on screen (the data's), not the live selection, like every other fetched-state label.
   const legendGrouping = (cycle?.grouping ?? throughput?.grouping ?? wipAge?.grouping ?? dwell?.grouping) ?? null;
   const legendGroups = legendGrouping && legendGrouping.groups.length > 0 ? legendGrouping.groups : null;
@@ -159,7 +265,68 @@ export default function AnalyticsOverview({
   const groupSignature = legendGroups?.map((g) => g.key ?? "other").join("|") ?? "";
   useEffect(() => { setIsolated(null); }, [groupSignature]);
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
-  const exportable = analytics?.swimlanes ? analytics : null;
+  // The Table view and Export CSV read the older analytics/ endpoint, which takes
+  // no parent_id (#2754), so while a Parent filter is set each says so on the page.
+  const parentFilterTerm = shownFilters.parentId != null ? parentTerm ?? "Parent" : undefined;
+  // The rows on screen can be exported as they are when they were fetched for the filters on screen, in the board's zone.
+  const heatmapFilters = heatmap.fetchedFilters;
+  const exportable = analytics?.swimlanes?.length && heatmapFilters !== null
+    && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
+    && heatmapFilters.labelId === shownFilters.labelId && heatmap.fetchedTimeZone === timeZone ? analytics : null;
+  const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
+  // A failure belongs to the filters and board zone it was raised for: new ones make it stale (#2548, #2051).
+  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${timeZone}`;
+  // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
+  // swimlane, so a capped response is fetched again without `limit`, for the
+  // filters the rows on screen were fetched for.
+  const [exporting, setExporting] = useState(false);
+  // The ref is the guard (a second click in the same tick still sees the old state); the state only drives aria-disabled.
+  const exportRequest = useRef<AbortController | null>(null);
+  // New filters or board zone, or leaving the page, abort the export (its busy retry and wait too) and free the button (#2776).
+  useEffect(() => {
+    setExportFailed(null);
+    return () => {
+      exportRequest.current?.abort();
+      exportRequest.current = null;
+      setExporting(false);
+    };
+  }, [shownKey]);
+  // With no rows loaded (the Table view never opened, #2778), Export fetches every row itself: one request.
+  const exportHeatmap = async (data: AnalyticsData | null) => {
+    if (exportRequest.current) return;
+    setExportFailed(null);
+    if (data && !rowsCapped(data)) {
+      exportCsv(data, mode);
+      return;
+    }
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExporting(true);
+    try {
+      // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
+      const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
+        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
+        undefined, { signal: controller.signal },
+      ), cancelableWait, controller.signal) as AnalyticsData | null;
+      if (controller.signal.aborted) return;
+      if (full?.swimlanes?.length) exportCsv(full, mode);
+      else setExportFailed("empty");
+    } catch (err) {
+      if (!controller.signal.aborted) setExportFailed(analyticsErrorKind(err));
+    } finally {
+      if (exportRequest.current === controller) {
+        exportRequest.current = null;
+        setExporting(false);
+      }
+    }
+  };
+
+  // One always-mounted status region: only its text changes, so each message is announced.
+  let status = "";
+  if (loading) status = results === null ? "Loading flow metrics" : "Updating";
+  else if (exportFailed === "empty") status = exportFailedMessage(exportFailed);
+  else if (tableOpen && heatmap.result === undefined) status = "Loading analytics";
+  else if (empty) status = narrowed ? "No cards match these filters" : "Nothing has moved yet";
 
   return (
     <div className="flex flex-col gap-4 min-w-0" data-testid="flow-metrics">
@@ -171,14 +338,25 @@ export default function AnalyticsOverview({
         breakdown={breakdown}
         onBreakdownChange={setBreakdown}
         breakdownFields={fields}
-        actions={canExport && exportable ? (
+        parentTerm={parentTerm}
+        parents={parents.status === "ready" ? parents.data : undefined}
+        onBeforeParentClear={() => headingRef?.current?.focus()}
+        actions={canExport && settled ? (
+          <>
+          {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
+          {exportFailed !== null && exportFailed !== "empty" && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
+          {parentFilterTerm && <span id="export-csv-parent-note" className="text-sm text-fg-tertiary" data-testid="export-csv-parent-note">{parentNotAppliedNote("Export CSV", parentFilterTerm)}</span>}
           <button
             type="button"
-            onClick={() => exportCsv(exportable, mode)}
-            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            onClick={() => { void exportHeatmap(exportable); }}
+            aria-describedby={parentFilterTerm ? "export-csv-parent-note" : undefined}
+            aria-disabled={exporting || undefined}
+            aria-busy={exporting || undefined}
+            className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
           >
-            Export CSV
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
+          </>
         ) : undefined}
       />
       {legendGroups && legendGrouping && !empty && (
@@ -197,11 +375,14 @@ export default function AnalyticsOverview({
         </p>
       )}
       <p role="status" className="sr-only">
-        {loading ? (results === null ? "Loading flow metrics" : "Updating") : (empty ? (narrowed ? "No cards match these filters" : "Nothing has moved yet") : "")}
+        {status}
       </p>
-      {failed && (
+      {/* Gone while reloading, so a Retry that fails the same way is announced again (#2786). */}
+      {failed && !loading && (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-danger-on-tint" role="alert">{analyticsErrorMessage(failedKind) ?? "Some panels failed to load."}</p>
+          <p className="text-sm text-danger-on-tint" role="alert">
+            {failureText()}
+          </p>
           {/* Too much history is not retried: the same request would be refused again (#2428). */}
           {analyticsErrorRetryable(failedKind) && (
             <button
@@ -223,7 +404,8 @@ export default function AnalyticsOverview({
         // the charts, which is safe because it follows the data itself, not a sibling's state.
         <div aria-busy={busy} className={`min-w-0 transition-opacity motion-reduce:transition-none ${busy ? "opacity-60" : ""}`}>
           {narrowed
-            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={onFiltersChange} onBeforeChange={() => headingRef?.current?.focus()} />
+            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })}
+                parentTitle={parents.status === "ready" ? parents.data.parents.find((p) => p.id === shownFilters.parentId)?.title : undefined} onBeforeChange={() => headingRef?.current?.focus()} />
             : <NoHistoryState onGoToBoard={onGoToBoard} />}
         </div>
       ) : (
@@ -265,15 +447,16 @@ export default function AnalyticsOverview({
               </RegionSlot>
               <RegionSlot busy={busy}>
                 {cycle
-                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} onSelect={selectCycleSample} noun={noun} isolated={isolated} />
+                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} fetchedAt={overview.fetchedAt ?? undefined} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} />
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>
           </AnalyticsQuestion>
           <AnalyticsQuestion id="stuck" title="Where is work stuck?" hint="Which columns queue, and which in-progress cards are getting old.">
-            <RegionSlot busy={busy}>
+            <RegionSlot busy={busy || (tableOpen && heatmap.loading && heatmap.result !== undefined)}>
               <FlowSection
-                analytics={results?.analytics}
+                analytics={heatmap.result}
+                analyticsDays={heatmap.fetchedFilters?.days}
                 cumulative={cumulative}
                 dwell={dwell}
                 wipAge={wipAge}
@@ -288,6 +471,8 @@ export default function AnalyticsOverview({
                 onOpenColumn={openColumn}
                 isolated={isolated}
                 breakdownNoun={noun}
+                canExport={canExport}
+                parentFilterTerm={parentFilterTerm}
               />
             </RegionSlot>
             <ChartRow>
@@ -323,6 +508,8 @@ export default function AnalyticsOverview({
           onChange={setDrill}
           onClose={closeDrill}
           onOpenCard={onOpenCard}
+          timeZone={zone}
+          columns={columns}
         />
       )}
     </div>

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnalyticsView from '../components/Board/AnalyticsView'
-import { barScale, cycleText, findingText, niceCeil, sortRows } from '../components/Board/flowMetrics/swimlanesFormat'
+import { barScale, cycleText, findingText, niceCeil, sortRows, splitView } from '../components/Board/flowMetrics/swimlanesFormat'
 
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 vi.mock('../api/flowMetrics', async () => ({
@@ -63,7 +63,7 @@ describe('Swimlanes view', () => {
     expect(screen.queryByRole('button', { name: /^Swimlane/ })).toBeNull() // no Swimlane filter
     await user.click(screen.getByRole('button', { name: /^Date range/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(within(nav).getByRole('link', { name: 'Overview' }))
     await waitFor(() => expect(vi.mocked(getFlowCycleTime).mock.calls.at(-1)?.[1]).toMatchObject({ days: 30 }))
   })
@@ -72,9 +72,19 @@ describe('Swimlanes view', () => {
     const user = await openSwimlanes()
     await user.click(screen.getByRole('button', { name: /^Label/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Urgent' }))
-    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(screen.getByRole('link', { name: 'Overview' }))
     await waitFor(() => expect(vi.mocked(getFlowCycleTime).mock.calls.at(-1)?.[1]).toMatchObject({ labelId: 4 }))
+  })
+
+  it('refetches the lanes when the board time zone changes (#2051)', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<AnalyticsView {...props} timeZone={null} />)
+    await user.click(screen.getByRole('link', { name: 'Swimlanes' }))
+    await screen.findByTestId('swimlanes-finding')
+    const before = vi.mocked(getFlowSwimlanes).mock.calls.length
+    rerender(<AnalyticsView {...props} timeZone="Pacific/Auckland" />)
+    await waitFor(() => expect(vi.mocked(getFlowSwimlanes).mock.calls.length).toBe(before + 1))
   })
 
   it('leaves a modified click on the view links alone', async () => {
@@ -168,7 +178,7 @@ describe('Swimlanes view', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Team' }))
     expect(await screen.findByRole('heading', { name: 'Team X' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No Team' })).toBeInTheDocument()
-    expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: null }, 8)
+    expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: null }, 8, { signal: expect.any(AbortSignal) })
   })
 
   it('colors a slower lane\'s trend bars with the warning color even when its trend is steady', async () => {
@@ -191,6 +201,18 @@ describe('Swimlanes view', () => {
     await user.click(screen.getByRole('link', { name: 'Swimlanes' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('This board has more history than this server is set up to analyze. Try a shorter period')
+    expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(vi.mocked(getFlowSwimlanes)).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains a timed-out request without a Retry (#2645)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getFlowSwimlanes).mockReset()
+    vi.mocked(getFlowSwimlanes).mockRejectedValue({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
+    render(<AnalyticsView {...props} />)
+    await user.click(screen.getByRole('link', { name: 'Swimlanes' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('This took longer than the server allows. Try a shorter period')
     expect(within(alert).queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(vi.mocked(getFlowSwimlanes)).toHaveBeenCalledTimes(1)
   })
@@ -286,5 +308,69 @@ describe('swimlanesFormat', () => {
     expect(sortRows(lanes as never, 'fastest').at(-1)!.name).toBe('Design')
     expect(sortRows(lanes as never, 'blocked')[0].name).toBe('Platform')
     expect(sortRows(lanes as never, 'board')[0].name).toBe('Growth')
+  })
+})
+
+describe('Swimlanes sub-column split (#2751)', () => {
+  const split = (over: Record<string, unknown>) => row({ id: 1, name: 'Growth', ...over })
+
+  it('shows the work and wait share, rounding to 100', async () => {
+    const d = data([split({ split_work_days: 12.2, split_wait_days: 7.8, split_finished: 9 })]) as { board: Record<string, unknown> }
+    d.board.split_finished = 9
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(d as never)
+    await openSwimlanes()
+    expect(screen.getByText(/Thin split bar/)).toBeInTheDocument()
+    const bar = screen.getByTestId('split-bar')
+    expect(within(bar).getByText('Sub-columns: 61% work, 39% wait')).toBeInTheDocument()
+    expect(screen.getByTestId('split-work')).toHaveStyle({ width: '61%' })
+    expect(screen.getByTestId('split-wait')).toHaveStyle({ width: '39%' })
+  })
+
+  it('withheld under the floor', async () => {
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data([split({ split_work_days: null, split_wait_days: null, split_finished: 4 })]))
+    await openSwimlanes()
+    expect(screen.getByText('Sub-columns: not enough cards yet (4 of 5)')).toBeInTheDocument()
+    expect(screen.queryByTestId('split-work')).not.toBeInTheDocument()
+  })
+
+  it('hidden with no split column or an older server', async () => {
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data([
+      split({ split_work_days: null, split_wait_days: null, split_finished: null }), split({ id: 2, name: 'Other' }),
+    ]))
+    await openSwimlanes()
+    expect(screen.queryByTestId('split-bar')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Thin split bar/)).not.toBeInTheDocument()
+  })
+})
+
+describe('splitView', () => {
+  const base = { split_work_days: 1, split_wait_days: 2, split_finished: 6 }
+  it('rounds so the pair sums to 100', () => {
+    for (const [w, d] of [[1, 2], [1, 1], [2, 1], [0.5, 99.5], [1, 6]]) {
+      const v = splitView({ ...base, split_work_days: w, split_wait_days: d })
+      expect(v?.kind === 'shown' && v.work + v.wait).toBe(100)
+    }
+  })
+  it('hides a zero total', () => {
+    expect(splitView({ ...base, split_work_days: 0, split_wait_days: 0 })).toBeNull()
+  })
+})
+
+describe('rapid filter changes (#2776)', () => {
+  it('send one request, for the value they settle on, and abort the superseded one', async () => {
+    vi.mocked(getFlowSwimlanes).mockReset()
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data(lanes))
+    const { rerender } = render(<AnalyticsView {...props} timeZone={null} />)
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Swimlanes' }))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledTimes(1))
+    const first = vi.mocked(getFlowSwimlanes).mock.calls[0][3]!.signal!
+    for (const timeZone of ['Pacific/Auckland', 'Europe/Paris', 'Asia/Tokyo']) {
+      rerender(<AnalyticsView {...props} timeZone={timeZone} />)
+    }
+    expect(first.aborted).toBe(true)
+    expect(getFlowSwimlanes).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(getFlowSwimlanes).toHaveBeenCalledTimes(2)
   })
 })

@@ -45,6 +45,13 @@ export interface ToastInput {
   /** Extra visible content under the message: hints, numbers, a list. Never announced. */
   details?: ReactNode;
   action?: ToastAction;
+  /**
+   * A second, leading action, drawn as a compact Primary before `action`
+   * (#2571). Scoped exception: only the blocked `move` toast carries it
+   * ("Fill in and move"); every other toast keeps one action. It never
+   * freezes the timer: it opens a dialog and returns.
+   */
+  leadAction?: Omit<ToastAction, "undo" | "pendingLabel">;
   /** Only `blocked` uses it: `⛔` for a hard limit, which stays reserved there. */
   hardGlyph?: boolean;
   /** Overrides the variant duration; `null` persists until dismissed. */
@@ -136,6 +143,7 @@ export function toastAnnouncement(t: ToastInput): string {
   if (t.announceText !== undefined) return t.announceText;
   const parts = [endWithStop(t.title)];
   if (t.message) parts.push(endWithStop(t.message));
+  if (t.leadAction) parts.push(`${t.leadAction.label} available.`);
   if (t.action) parts.push(`${t.action.label} available.`);
   return parts.join(" ");
 }

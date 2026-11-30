@@ -82,7 +82,7 @@ interface ItemProps {
 
 function ToastItem({ toast, pending, onClose, onAction }: ItemProps) {
   const guardId = useId();
-  const { variant, title, message, details, action, guarded } = toast;
+  const { variant, title, message, details, action, leadAction, guarded } = toast;
   const fullText = message ? `${title} — ${message}` : title;
   return (
     <div
@@ -100,6 +100,18 @@ function ToastItem({ toast, pending, onClose, onAction }: ItemProps) {
             {message && <> — {message}</>}
           </p>
           {details}
+          {(leadAction || action) && (
+            <div className="flex flex-wrap items-center gap-x-3">
+          {leadAction && (
+            // The one compact Primary a toast may carry (#2571, frontend/CLAUDE.md § Toasts).
+            <button
+              type="button"
+              onClick={() => { void leadAction.onAction(); }}
+              className="mt-1.5 inline-flex items-center max-[820px]:min-h-11 text-xs font-medium bg-button-primary hover:bg-button-primary-hover text-on-primary px-2 py-1 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              {leadAction.label}
+            </button>
+          )}
           {action && (
             <button
               type="button"
@@ -109,6 +121,8 @@ function ToastItem({ toast, pending, onClose, onAction }: ItemProps) {
             >
               {pending ? action.pendingLabel ?? `${action.label}…` : action.label}
             </button>
+          )}
+            </div>
           )}
         </div>
         <button

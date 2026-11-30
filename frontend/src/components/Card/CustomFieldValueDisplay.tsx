@@ -38,6 +38,14 @@ interface Props {
   hideName?: boolean;
   userDateFormat?: string;
   className?: string;
+  /** `band` only (#2663): keep multi-select chips on one line. */
+  singleLine?: boolean;
+  /**
+   * `band` only (#2668): show the label and value in full, wrapping, with no character clip and no
+   * `truncate`. The swimlane band passes it while "Show N more" is open and the phone band always;
+   * the closed one-line band keeps its clipped single line.
+   */
+  full?: boolean;
 }
 
 /**
@@ -56,7 +64,7 @@ interface Props {
  *      decides what "nothing" means for its context (omit vs. a ghost
  *      placeholder chip); this component never invents a placeholder.
  */
-export default function CustomFieldValueDisplay({ definition, value, variant, adminOnly, hideName, userDateFormat = "MM/DD/YYYY", className }: Props) {
+export default function CustomFieldValueDisplay({ definition, value, variant, adminOnly, hideName, userDateFormat = "MM/DD/YYYY", className, singleLine, full }: Props) {
   if (variant === "grid-value") return <GridValue definition={definition} value={value} userDateFormat={userDateFormat} className={className} />;
   if (value === undefined) return null;
 
@@ -103,6 +111,9 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
     // `band` (#2271): the swimlane header band's "Label value" pair, plain text
     // with no border or pill, label in tertiary text and value in the body color.
     const band = variant === "band";
+    const wrapFull = band && !!full;
+    const clip = wrapFull ? "break-words" : "truncate min-w-0";
+    const bandText = (max: number) => (wrapFull ? displayText : chipValueText(definition, displayText, max));
     // Same neutral bordered chip as the card face — not a fourth pill
     // treatment. Two deviations the surface forces: the swimlane header band
     // (#2271) has room, so a value gets max-w-full and 20 characters rather than 16.
@@ -123,20 +134,20 @@ export default function CustomFieldValueDisplay({ definition, value, variant, ad
           // Not aria-label: ARIA 1.2 prohibits naming a generic <span>.
           <span className="sr-only">{definition.name}: </span>
         ) : (
-          <span className={`text-fg-tertiary truncate min-w-0 ${multiEntries ? "shrink-[3]" : ""}`}>{definition.name}{band ? "" : ":"}</span>
+          <span className={`text-fg-tertiary ${clip} ${multiEntries ? "shrink-[3]" : ""}`}>{definition.name}{band ? "" : ":"}</span>
         )}
         {isUrl ? (
           // stopPropagation: the swimlane band is a double-click-to-edit
           // surface for admins, and the link must not select or edit the row.
-          <CustomFieldLink value={value} variant="host" maxHostChars={20} stopPropagation />
+          <CustomFieldLink value={value} variant="host" maxHostChars={wrapFull ? undefined : 20} stopPropagation />
         ) : multiEntries ? (
           // Up to three, wrapping: the row header is a narrow vertical column.
-          <MultiSelectChips entries={multiEntries} definition={definition} max={3} wrap />
+          <MultiSelectChips entries={multiEntries} definition={definition} max={wrapFull ? undefined : 3} wrap={!singleLine} fullText={wrapFull} />
         ) : colorKey ? (
-          <ChoiceBadge colorKey={colorKey}>{chipValueText(definition, displayText, 20)}</ChoiceBadge>
+          <ChoiceBadge colorKey={colorKey} wrap={wrapFull}>{bandText(20)}</ChoiceBadge>
         ) : (
-          <span className={`${band ? "text-fg font-medium" : "text-fg-secondary"} truncate min-w-0`}>
-            {chipValueText(definition, displayText, 20)}
+          <span className={`${band ? "text-fg font-medium" : "text-fg-secondary"} ${clip}`}>
+            {bandText(20)}
           </span>
         )}
       </span>

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
-import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { MENU_ITEM_FOCUS_RING } from "./menuItemFocusRing";
 import SelectedCheck from "./SelectedCheck";
 
@@ -131,13 +131,25 @@ export interface SingleSelectDropdownProps<T extends string | number> {
    * Opt-in: every other caller keeps showing `label`.
    */
   unselectedLabel?: string;
+  /**
+   * #2742 — style the trigger as active (the selected-value border and text) though no option is selected,
+   * for a filter set by something other than these options (the filter bar's Due date with a Custom range).
+   * Defaults to `selected !== null`.
+   */
+  active?: boolean;
+  /**
+   * #2754 — the accessible name of a search box at the top of the menu that narrows the options by
+   * label (a long list, such as the Analytics parent filter). It takes focus when the menu opens;
+   * ArrowDown moves into the options and ArrowUp from the first option returns to it. Omitted, no box.
+   */
+  searchLabel?: string;
 }
 
 const MIN_MENU_WIDTH = 140;
 
 export default function SingleSelectDropdown<T extends string | number>({
   label,
-  options,
+  options: allOptions,
   selected,
   onChange,
   triggerPrefix,
@@ -154,8 +166,17 @@ export default function SingleSelectDropdown<T extends string | number>({
   menuActions,
   optionRole = "menuitem",
   unselectedLabel,
+  active,
+  searchLabel,
 }: SingleSelectDropdownProps<T>) {
   const actions = menuActions ?? [];
+  // The search box's text (#2754): the options shown are the ones whose label contains it.
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const needle = query.trim().toLocaleLowerCase();
+  const options = searchLabel !== undefined && needle !== ""
+    ? allOptions.filter((o) => o.label.toLocaleLowerCase().includes(needle))
+    : allOptions;
   // Actions come first in the roving order, then the options (#1146).
   const itemCount = actions.length + options.length;
   const [open, setOpenState] = useState(false);
@@ -187,7 +208,7 @@ export default function SingleSelectDropdown<T extends string | number>({
           setAnchor({ top: rect.top, bottom: rect.bottom, left, minWidth });
         }
       }
-      if (!next) setAnchor(null);
+      if (!next) { setAnchor(null); setQuery(""); }
       setOpenState(next);
       onOpenChange?.(next);
     },
@@ -205,7 +226,20 @@ export default function SingleSelectDropdown<T extends string | number>({
 
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, itemCount]);
 
-  useDropdownEscape(open, () => setOpen(false), triggerRef, escapePriority);
+  // useDropdownEscape's behavior, plus (#2754) a first Escape that only clears a typed search.
+  useEscapeStack(() => {
+    if (!open) return false;
+    if (query !== "") { setQuery(""); return; }
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, escapePriority ?? 25);
+
+  // The search box takes focus once the menu is placed: a portaled menu is `visibility: hidden`
+  // until `top` is measured, and a browser ignores focus() on a hidden element.
+  const placed = open && (!portalMenu || top !== null);
+  useEffect(() => {
+    if (placed && searchLabel !== undefined) searchRef.current?.focus({ preventScroll: true });
+  }, [placed, searchLabel]);
 
   useEffect(() => {
     if (!open) return;
@@ -223,7 +257,7 @@ export default function SingleSelectDropdown<T extends string | number>({
   const displayLabel =
     selected === null
       ? unselectedLabel ?? label
-      : options.find((o) => o.value === selected)?.label ?? label;
+      : allOptions.find((o) => o.value === selected)?.label ?? label;
 
   const handleTriggerKeyDown = (e: React.KeyboardEvent) => {
     if (!open) {
@@ -238,7 +272,7 @@ export default function SingleSelectDropdown<T extends string | number>({
       return;
     }
     if (e.key === "ArrowDown") {
-      itemRefs.current[0]?.focus();
+      (searchRef.current ?? itemRefs.current[0])?.focus();
       e.preventDefault();
     }
   };
@@ -256,7 +290,7 @@ export default function SingleSelectDropdown<T extends string | number>({
       itemRefs.current[Math.min(i + 1, itemCount - 1)]?.focus();
       e.preventDefault();
     } else if (e.key === "ArrowUp") {
-      if (i === 0) triggerRef.current?.focus();
+      if (i === 0) (searchRef.current ?? triggerRef.current)?.focus();
       else itemRefs.current[i - 1]?.focus();
       e.preventDefault();
     } else if (e.key === "Home") {
@@ -312,7 +346,7 @@ export default function SingleSelectDropdown<T extends string | number>({
                   <span className="block text-xs text-fg-tertiary">{opt.description}</span>
                 </span>
               ) : (
-                <span className="min-w-0">{opt.label}</span>
+                <span className="min-w-0 break-words">{opt.label}</span>
               )}
               {opt.icon && <span className="ml-auto self-center shrink-0">{opt.icon}</span>}
             </span>
@@ -356,6 +390,23 @@ export default function SingleSelectDropdown<T extends string | number>({
       }
       className={`${portalMenu ? "" : "absolute top-full mt-1 left-0 "}z-50 bg-surface border border-line-strong rounded-lg shadow-lg py-1 min-w-[140px]`}
     >
+      {searchLabel !== undefined && (
+        <div className="px-2 pt-2 pb-1">
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label={searchLabel}
+            placeholder="Search…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") { itemRefs.current[0]?.focus(); e.preventDefault(); }
+              else if (e.key === "Tab" && portalMenu) { setOpen(false); triggerRef.current?.focus(); }
+            }}
+            className="min-h-11 sm:min-h-0 w-full bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent placeholder-fg-muted"
+          />
+        </div>
+      )}
       {/* Inner scroll region so the overflow fade can sit over it (#1455 rule (b)). */}
       <div ref={listRef} onScroll={onScroll} className={portalMenu ? "min-h-0 overflow-y-auto scroll-pb-8" : undefined}>
       {menuHeader !== undefined && menuHeader !== null && (
@@ -384,6 +435,9 @@ export default function SingleSelectDropdown<T extends string | number>({
           </button>
         </div>
       ))}
+      {searchLabel !== undefined && options.length === 0 && (
+        <p role="status" className="px-3 py-1.5 text-sm text-fg-tertiary">No matches</p>
+      )}
       {groupRuns.length === 0
         ? options.map((opt, optIndex) => renderOption(opt, optIndex, actions.length + optIndex > 0))
         : groupRuns.map((run, gi) => (
@@ -428,7 +482,7 @@ export default function SingleSelectDropdown<T extends string | number>({
             : undefined
         }
         className={`max-sm:min-h-11 bg-surface border rounded px-2 py-1 text-sm outline-none flex items-center gap-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
-          selected !== null
+          (active ?? selected !== null)
             ? "border-primary-soft text-info"
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
         } ${className ?? ""}`}

@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
+import { sanitizeDueRange } from "../utils/dueRangeFilter";
 import type { SavedFilter } from "../types";
 import type { FilterState } from "../components/Board/FilterBar";
 import { EMPTY_FILTER } from "../components/Board/FilterBar";
 import { loadCustomFields } from "./usePersistedFilters";
 import { sanitizeLaneFilter } from "../utils/laneFilter";
 import { sanitizeSubColumnIds, sanitizeTrackStates } from "../utils/stageFilter";
-import { sanitizeParentFilter } from "../utils/parentFilter";
+import { sanitizeParentFilter, sanitizeParentLaneFilter } from "../utils/parentFilter";
 import { sanitizePlannedFilter } from "../utils/plannedFilter";
+import { sanitizeEntryFilter } from "../utils/entryFilter";
 import { normalizeFiltersForSave } from "../utils/numberFilter";
 
 export { normalizeFiltersForSave };
@@ -95,8 +97,13 @@ export function useSavedFilters(boardId: number) {
     const trackStates = sanitizeTrackStates(s["trackStates"]);
     // #2209 — absent in a filter saved before the Parent filter existed.
     const parentFilter = sanitizeParentFilter(s["parentFilter"]);
+    // #2370 — absent in a filter saved before the Parent lane filter existed.
+    const parentLaneFilter = sanitizeParentLaneFilter(s["parentLaneFilter"]);
     // #2550 — absent in a filter saved before the Planned filter existed.
     const plannedFilter = sanitizePlannedFilter(s["plannedFilter"]);
+    const entryFilter = sanitizeEntryFilter(s["entryFilter"]);
+    // #2742 — absent in a filter saved before the Custom range existed.
+    const dueRange = sanitizeDueRange(s["dueRange"]);
     return {
       search: typeof s["search"] === "string" ? s["search"] : EMPTY_FILTER.search,
       assigneeIds: Array.isArray(s["assigneeIds"])
@@ -130,7 +137,10 @@ export function useSavedFilters(boardId: number) {
       ...(subColumnIds ? { subColumnIds } : {}),
       ...(trackStates ? { trackStates } : {}),
       ...(parentFilter !== undefined ? { parentFilter } : {}),
+      ...(parentLaneFilter !== undefined ? { parentLaneFilter } : {}),
       ...(plannedFilter !== undefined ? { plannedFilter } : {}),
+      ...(entryFilter !== undefined ? { entryFilter } : {}),
+      ...(dueRange ? { dueRange } : {}),
     };
   }, []);
 

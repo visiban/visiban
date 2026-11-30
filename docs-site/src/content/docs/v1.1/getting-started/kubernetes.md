@@ -1,5 +1,6 @@
 ---
 title: "Kubernetes (Helm)"
+lastUpdated: false
 ---
 
 Deploy Visiban to a Kubernetes cluster using the bundled Helm chart.
@@ -280,7 +281,7 @@ When `backendReplicaCount > 1`, the chart automatically:
 - Creates a **PodDisruptionBudget** (`minAvailable: 1`) so node drains do not take all replicas offline
 - Adds **pod anti-affinity** (preferred) to spread replicas across nodes
 
-See the [Scaling guide](https://docs.visiban.com/v1.1/architecture/scaling/) for component-by-component tuning advice.
+See the [Scaling guide](/v1.1/architecture/scaling/) for component-by-component tuning advice.
 
 ## Health check endpoints
 
@@ -303,7 +304,7 @@ helm upgrade visiban helm/visiban \
   --set frontend.image.tag=v1.1.0
 ```
 
-Init containers run `migrate` before the new backend pod becomes ready, so migrations are applied automatically. See the [Upgrade guide](https://docs.visiban.com/v1.1/administration/upgrade/) for version-specific notes and rollback procedures.
+Init containers run `migrate` before the new backend pod becomes ready, so migrations are applied automatically. See the [Upgrade guide](/v1.1/administration/upgrade/) for version-specific notes and rollback procedures.
 
 :::note[Rotating `secret.djangoSecretKey` in-flight]
 Since chart 0.2.0 the migrate Job reads from a hook-managed bootstrap Secret that lands ahead of the runtime Secret, so a `--set-string secret.djangoSecretKey=...` override applied during `helm upgrade` takes effect for that same upgrade. Earlier chart versions required patching the live Secret out of band before running `helm upgrade`.

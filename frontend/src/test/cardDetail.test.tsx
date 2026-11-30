@@ -1,4 +1,5 @@
 import type { MoveOutcome } from '../hooks/useBoard'
+import { isCardSheetKey } from '../utils/keyboard'
 import { StrictMode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -125,6 +126,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -173,6 +175,25 @@ describe('CardDetail', () => {
   it('renders card title in header', () => {
     render(<CardDetail {...defaultProps()} />)
     expect(screen.getByDisplayValue('Test Card')).toBeInTheDocument()
+  })
+
+  it('scopes the sheet root so board single-key shortcuts skip it (#2767)', () => {
+    render(<CardDetail {...defaultProps()} />)
+    expect(screen.getByRole('dialog').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+  })
+
+  // Without the root's DOM attribute only the capture handler can identify the key, which is
+  // the position of any layer the sheet portals to <body>.
+  it('marks a key that the DOM attribute cannot see, as from a portaled layer (#2710)', () => {
+    render(<CardDetail {...defaultProps()} />)
+    const dialog = screen.getByRole('dialog')
+    dialog.closest('[data-shortcut-scope="card-sheet"]')!.removeAttribute('data-shortcut-scope')
+    let marked = false
+    const listener = (e: KeyboardEvent) => { marked = isCardSheetKey(e) }
+    document.addEventListener('keydown', listener)
+    fireEvent.keyDown(dialog, { key: 'e' })
+    document.removeEventListener('keydown', listener)
+    expect(marked).toBe(true)
   })
 
   it('uses role="dialog" with proper ARIA attributes', () => {
@@ -1599,9 +1620,14 @@ describe('CardDetail', () => {
       const toggle = screen.getByRole('button', { name: 'Hide completed' })
       expect(toggle).toHaveAttribute('aria-pressed', 'false')
       expect(within(toggle).queryByTestId('active-mark')).toBeNull()
+      // #2673: idle holds the check's room as symmetric padding
+      expect(toggle.className).toMatch(/\bpx-3\b/)
+      expect(toggle.className).not.toMatch(/\bpx-1\b/)
       fireEvent.click(toggle)
       expect(toggle).toHaveAttribute('aria-pressed', 'true')
       expect(within(toggle).getByTestId('active-mark')).toBeInTheDocument()
+      expect(toggle.className).toMatch(/\bpx-1\b/)
+      expect(toggle.className).not.toMatch(/\bpx-3\b/)
       expect(screen.getByText('1 completed hidden')).toBeInTheDocument()
       expect(screen.queryByText('Theirs')).toBeNull()
       fireEvent.click(toggle)
@@ -2222,8 +2248,11 @@ describe('CardDetail', () => {
 
       it('disables a step with no visible neighbor, and shows nothing without cellOrder or for a single card', () => {
         renderWith({ cellOrder: { index: 0, count: 2, earlier: null, later: 2 } })
-        expect(screen.getByRole('button', { name: 'Move earlier' })).toBeDisabled()
-        expect(screen.getByRole('button', { name: 'Move later' })).toBeEnabled()
+        // aria-disabled, never `disabled`: a pressed step that reaches the end of the cell keeps focus (#2631).
+        const earlier = screen.getByRole('button', { name: 'Move earlier' })
+        expect(earlier).toHaveAttribute('aria-disabled', 'true')
+        expect(earlier).not.toBeDisabled()
+        expect(screen.getByRole('button', { name: 'Move later' })).not.toHaveAttribute('aria-disabled')
       })
 
       it('is absent without cellOrder', () => {
@@ -2431,6 +2460,15 @@ describe('CardDetail', () => {
         expect(screen.getByText('Card could not be moved — a column limit was reached.')).toBeInTheDocument()
       })
       expectNotMoved()
+    })
+
+    it('words an entry-requirements refusal as unmet requirements, not a limit (#1923)', async () => {
+      const onMoveCard = vi.fn().mockResolvedValue({ ok: false, error: axiosFailure(409, { code: 'entry_requirements_unmet', column_name: 'Proposal', unmet: [] }) })
+      await submitMove(onMoveCard)
+      await waitFor(() => {
+        expect(screen.getByText('Card could not be moved — "Proposal" has entry requirements this card doesn\'t meet.')).toBeInTheDocument()
+      })
+      expect(screen.queryByText(/has reached its limit/)).not.toBeInTheDocument()
     })
 
     it('names the column when the limit body carries column_name', async () => {
@@ -3144,7 +3182,8 @@ describe('CardDetail', () => {
         // Escape closes only the reason box and returns to the link.
         await user.keyboard('{Escape}')
         expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument()
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Move anyway (assignee override)' })).toHaveFocus())
+        // A layout effect, so focus is there as soon as the click resolves (#2631).
+        expect(screen.getByRole('button', { name: 'Move anyway (assignee override)' })).toHaveFocus()
         await user.click(screen.getByRole('button', { name: 'Move anyway (assignee override)' }))
         await user.type(screen.getByLabelText('Reason (required)'), ' Customer deadline ')
         await user.click(screen.getByRole('button', { name: 'Move anyway' }))
@@ -4378,15 +4417,22 @@ describe('CardDetail — custom field and weight saves follow the live card (#18
   })
 
   it('a pending weight edit is not reset by an unrelated remote bump', async () => {
-    const props = defaultProps()
-    const user = userEvent.setup()
-    const { rerender } = render(<CardDetail {...props} />)
-    await user.click(screen.getByRole('button', { name: 'Increase weight' }))
-    rerender(<CardDetail {...props} card={makeCard({ weight: 7, version: 4 })} />)
-    expect(screen.getByText('2')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Increase weight' }))
-    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledWith(1, 1, { weight: 3 }))
-    expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+    // Fake timers: with the real 600 ms debounce, a slow runner could fire the
+    // first save between the two clicks and send two PATCHes.
+    vi.useFakeTimers()
+    try {
+      const props = defaultProps()
+      const { rerender } = render(<CardDetail {...props} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Increase weight' }))
+      rerender(<CardDetail {...props} card={makeCard({ weight: 7, version: 4 })} />)
+      expect(screen.getByText('2')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Increase weight' }))
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      expect(mockUpdateCard).toHaveBeenCalledTimes(1)
+      expect(mockUpdateCard).toHaveBeenCalledWith(1, 1, { weight: 3 })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('the weight minus button steps down from a remotely changed weight', async () => {

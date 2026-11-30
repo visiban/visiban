@@ -69,6 +69,7 @@ Get board summary. Response includes:
 | `member_count` | integer | Number of direct board members. Reported as the true total for every viewer, including non-owner members, on list, retrieve and the `board.created` / `board.updated` payloads (before 1.2 a direct member who was not the owner saw `1` on `GET /api/v1/boards/`). `card_count` and `archived_card_count` are likewise true totals for every viewer. |
 | `card_count` | integer | Number of active (non-archived) cards |
 | `archived_card_count` | integer | Number of archived cards. Reported separately because `card_count` excludes them, yet `DELETE /api/v1/boards/{id}/` deletes them too. Clients that confirm a board delete should treat `card_count + archived_card_count` as the number of cards at stake. Also present on `GET /api/v1/boards/`, `GET /api/v1/groups/{id}/boards/`, and `/full/`. Added in 1.2 (#1289). |
+| `stage_counts` | array | *(1.3+, #2483)* Live cards per stage, in board order: one `{ uid, name, color, card_count }` entry per column, columns with no cards included, so the first and last entries are the board's first and last stage. A stage is a column; cards in a column's sub-columns count toward that column. Archived cards are left out, so the counts sum to `card_count`. `[]` for a board with no columns. Read-only. Present on list, retrieve, `GET /api/v1/groups/{id}/boards/`, `descendant-boards/` and `descendant-boards/paged/`, create, update and import responses, and the `board.created` / `board.updated` payloads (not on `/full/`, which returns the columns and cards themselves). A list resolves every board's counts in one query. The counts are a snapshot taken when the response or frame is built: card creates, moves and archives send card events, not `board.updated`, so re-fetch the list rather than keeping `stage_counts` current from WebSocket frames. A board created from a template starts with one zero-count entry per template column. The home page draws its stage bar from this field. |
 | `staleness_threshold_days` | integer | Days without movement before a card is considered stale (default: 7). Must be between 0 and 36500 (100 years); a larger value returns `400 Bad Request` keyed to the field. Before this cap a value near 30 million returned `500` on create and update. |
 | `allowed_priorities` | array / null | **Deprecated (#1429).** Has no effect and is kept only for API compatibility; marked `deprecated: true` in the OpenAPI schema. Still accepted on write and returned unchanged, but not enforced: card create and update accept any priority regardless of this list (scaffold, see [Field Enforcement](../architecture/field-enforcement.md)). It will be removed only in a future major release. Duplicate entries are silently de-duplicated (order of first occurrence is kept); a submitted list longer than 100 entries is rejected with `400 Bad Request`. |
 | `enforce_wip_limits` | boolean | When `true`, moving, creating, or restoring a card into a column at its WIP limit returns `409 Conflict` (default: `true` for new boards); board admins (or the card's assignee, when enabled) can override with `?force=true`. Board import is not checked (by design). Create and restore checked since 1.2 (#1428) |
@@ -99,17 +100,18 @@ Get board summary. Response includes:
 | `health_status_origin` | string / null | Read-only *(1.3+, #2245)*. Where `effective_health_status` comes from: `manual` (this board's own pin), `computed` (auto health), `inherited` (a group; `health_status_source` names it), or `null` for no status. Precedence: pin, then computed (auto on), then the nearest group. A computed value has no review cue: `health_review_due_at` is `null` while the origin is `computed`. |
 | `swimlane_rollup_field` | integer / null | Id of one of this board's card [number fields](#get-apiv1boardsidcustom-fields) whose values each swimlane band sums over the lane's cards that are not in a done column, shown as `{total} open`; `null` for no rollup (default: `null`). Must be a number field on this board: a non-number field returns `400 Bad Request` (`swimlane_rollup_field must be a number field.`), and an id that is not one of this board's fields returns the same `400` as an id that does not exist. `""`, booleans and fractions are `400` too; send `null` to clear. Not accepted with a non-null value on create (a new board has no fields yet). Deleting the field sets it to `null`; retyping the field away from number keeps the id, and clients hide the rollup until the field is a number again. Sending the board's current `swimlane_rollup_field` back unchanged (for example in an echoing `PUT` of the `GET` body) is accepted even if the field has since been retyped away from number; naming a different non-number field is still `400`. The total is computed by clients from the `/full/` card values, which every member can read. Admin-only when writing. On the board payloads (list, retrieve, create, update), `/full/` (read-only there) and the `board.updated` [WebSocket event](websockets.md); not on the public share-link payload. See [Swimlane rollup](../features/board.md#swimlane-rollup). Added in 1.3 (#2275). |
 | `commitment_column_uid` | string / null | The board's commitment point: the `uid` of a column of this board that is not a done column, where [cycle time and age](../features/analytics.md#flow-metric-definitions) start (default: `null`, which keeps the default definitions: the first move out of the column a card was created in). A done column or another board's column returns `400 Bad Request`; send `null` to clear. Not accepted with a non-null value on create (a new board has no columns yet). Sending the current value back unchanged is accepted even if that column has since been deleted or marked done; such a value reads as unset. Changing it re-measures the board's history and the `definition` the [metrics endpoints](../features/analytics.md) return for cycle time and age. Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload. Added in 1.3 (#2050). |
+| `time_zone` | string / null | The [IANA time zone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) the board's [flow metrics](../features/analytics.md#flow-metric-definitions) date their days and ISO weeks in, for example `America/Los_Angeles` (default: `null`, which is UTC, the rule every board had before). It moves the throughput and cumulative-flow buckets, `from_date`/`to_date`, the cumulative-flow `date` drill-down, the [movements](#get-apiv1boardsidmovements) `moved_after`/`moved_before` days (#2788) and "today"; durations and the rolling `days=N` sample window are elapsed time and do not change. Must be a name in the server's tz database, spelled exactly (case matters); anything else returns `400 Bad Request`. Send `null` or `""` to clear (stored as `null`). `UTC` is stored as sent and counts exactly as `null` does. Changing it re-buckets the board's past; no card data changes. Admin-only when writing. On the board payloads and `/full/` (read-only there); not on the public share-link payload. Added in 1.3 (#2051). |
 | `cards_can_have_children` | boolean | Whether cards on this board can have child cards on another board: `true` lets every card on the board get children; `false` (the default) is an ordinary board. The two-tier rule is per card, not per board (since 1.3, #2446): a card is never both a parent and a child, and a board with the setting off may still hold leftover parent cards that keep their children. Readable by every board member; admin-only when writing (a non-admin `PATCH` is `403`). Turning it **on** is refused with `400` (keyed `cards_can_have_children`), here and in the Django admin (#1104), while cards on this board are children of cards on another board, and while another board names this one as its `default_child_board`. Turning it **off** is never refused (#2446): cards that already have children keep them and stay parents until their last child is unlinked. Turning it off clears this board's own `default_child_board` in the same write. [`GET /boards/{id}/children-setting-blockers/`](#children-setting-blockers-since-13) lists the reasons. On the board payloads and `/full/` (read-only there), and on the `board.updated` [WebSocket event](websockets.md) and change feed; not on the public share-link payload. Added in 1.3 (#2208). |
 | `parent_name_singular` | string | What a parent card on this board is called, for example `"Initiative"` (#2212). Empty (the default) means the client says "Parent". Stripped; at most 24 characters; control, format (bidi, zero-width) and surrogate characters are refused with `400`. Admin-only when writing. The character and length rules are enforced on API writes and JSON import (ORM and migration writes skip them; the Django admin shows the field read-only). Shown on the child side of a link (`board_parent_name_singular` on [`parent`](cards.md#parent-on-a-card)). On the board payloads and `/full/` (read-only there) and `board.updated`; not on the public share-link payload or MCP. Stable from 1.3. |
 | `parent_name_plural` | string | The plural, for example `"Initiatives"` (#2212). Empty means "Parents". Same rules as `parent_name_singular`; each falls back on its own. Shown in the parent picker's helper line through `GET /boards/{id}/parent-boards/`. Stable from 1.3. The character and length rules are enforced on API writes and JSON import (ORM and migration writes skip them; the Django admin shows the field read-only). |
-| `default_child_board` | integer \| null | Id of the board where **Add child** on this board's cards creates the new child card, in that board's first column and first lane; `null` (the default) asks each time. A preference, not a link: setting, changing or clearing it never touches an existing parent/child link, and a parent whose children are already on another board keeps them there (one child board per parent). **Setting** it needs board admin on both boards, this board's `cards_can_have_children` on, and a target whose `cards_can_have_children` is off and whose first column allows card creation; an unknown id, a board you cannot open or do not administer, and a board that does not qualify all get the same `400` (`{"default_child_board": ["Unknown board, or not a board you administer that can take child cards."]}`). Re-sending the current value is a no-op, and **clearing** it (`null`) needs admin on this board only. Refused on `POST /boards/` (set it after creating the board). When the target board is deleted it becomes `null`. Id only, never a name. On the board payloads and `/full/` (read-only there), and on `board.updated`; not on the public share-link payload. Read-only in the Django admin. Added in 1.3 (#2208). |
+| `default_child_board` | integer \| null | Id of the board where **Add child** on this board's cards creates the new child card, in that board's first column and first lane; `null` (the default) asks each time. A preference, not a link: setting, changing or clearing it never touches an existing parent/child link, and a parent whose children are already on another board keeps them there (one child board per parent). **Setting** it needs board admin on both boards, this board's `cards_can_have_children` on, and a target whose `cards_can_have_children` is off, that has a swimlane, and whose first column allows card creation; an unknown id, a board you cannot open or do not administer, and a board that does not qualify all get the same `400` (`{"default_child_board": ["Unknown board, or not a board you administer that can take child cards."]}`). Re-sending the current value is a no-op, and **clearing** it (`null`) needs admin on this board only. Refused on `POST /boards/` (set it after creating the board). When the target board is deleted it becomes `null`. Id only, never a name. On the board payloads and `/full/` (read-only there), and on `board.updated`; not on the public share-link payload. Read-only in the Django admin. Added in 1.3 (#2208). |
 
 The health fields are on every board payload: list, retrieve, create and update responses, `/full/`, [`GET /api/v1/groups/{id}/boards/`](groups.md#get-apiv1groupsidboards), `descendant-boards/` and its paged form, and the `board.created` / `board.updated` [WebSocket events](websockets.md). A list resolves every row's inherited value from one ancestor lookup for the whole page.
 
 ### `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
 Update board fields. `PUT` and `PATCH` are both accepted, and every field is optional in either. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `lane_details_cap` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `commitment_column_uid` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
+**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `lane_details_cap` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `commitment_column_uid` (1.3+), `time_zone` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
 
 **`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires admin of that group or of one of its ancestor groups (or a site admin with all-content access). Otherwise, or if the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and changes nothing. The check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) or `null` (detach to a personal board) needs only board admin. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
@@ -332,7 +334,7 @@ Available templates: **Sales Pipeline**, **Customer Support**, **Customer Succes
 ### `GET /api/v1/boards/{id}/summary/`
 Board health summary: per-swimlane card counts, stage distribution, and velocity. Uses a fixed number of queries regardless of board size. *Changed in 1.3* (#448): velocity and cycle time replay the history of the cards that entered a done column in the last 30 days, so the cost grows with recent completions rather than with the board's whole history (before, this was SQL aggregates only).
 
-**Errors:** besides `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`) and `422` `analytics_too_large`. *Added in 1.3* (#2428). See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_too_large).
+**Errors:** besides `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3* (#2428). See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
 
 **Response shape:**
 
@@ -446,19 +448,21 @@ ANALYTICS_EXTENSIONS.append(delivery_risk)
 ### `GET /api/v1/boards/{id}/analytics/`
 Time-in-stage heatmap derived from `CardMovement` records.
 
-**Errors:** besides `400` for a bad query parameter, `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`) and `422` `analytics_too_large`. *Added in 1.3* (#2428). See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_too_large).
+**Errors:** besides `400` for a bad query parameter, `404` for a board you cannot access, `503` `analytics_busy` (with `Retry-After: 10`), `503` `analytics_timeout` (no `Retry-After`) and `422` `analytics_too_large`. *Added in 1.3* (#2428). With `days` over 90 and no `swimlane_id` or `label_id`, the movements dated inside the range are counted first, and a request whose in-range movements alone exceed `ANALYTICS_MAX_MOVEMENTS` (for example `days=365` on a board with years of busy history) is refused `422` `analytics_too_large` before its history is read. See [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large).
 
 **Query parameters:**
 
 | Parameter | Type | Default | Constraint |
 |---|---|---|---|
-| `days` | integer | `30` | Must be a positive integer (`≥ 1`, `≤ 365`). Returns `400` if non-integer, `≤ 0`, or `> 365`. |
+| `days` | integer | `30` | Must be a positive integer (`≥ 1`, `≤ 365`). Returns `400` if non-integer, `≤ 0`, or `> 365`. An empty `days=` counts as absent (`30`), as on the [flow metrics](#flow-metrics) endpoints (*changed in 1.3*, #2788: it returned `400`). The default stays `30` here while `metrics/*` default to `90`, so existing callers' numbers do not move; send `days` explicitly to compare the two. |
 | `stalled_days` | integer | board's `staleness_threshold_days` | When provided, overrides the board setting for stalled-card detection in this request only. Must be a positive integer (`≥ 1`, `≤ 90`). Returns `400` if non-integer, `≤ 0`, or `> 90`. Omit to use the board's configured threshold. |
 | `swimlane_id` | integer | none | Only cards currently in this swimlane, as on the [flow metrics](#flow-metrics) endpoints. Narrows the dwell, velocity, stalled-card and `blocked` sections together; `swimlanes` lists only that swimlane. |
 | `label_id` | integer | none | Only cards currently carrying this label. Combines with `swimlane_id` (both must match). |
-| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Caps the stalled cards of **all swimlanes together** at this many, keeping the board's longest-unmoved cards; each swimlane's list keeps its usual order and gains `stalled_cards_total` (its count before the cut), and the response gains `sampled`. Without it, or with `all`, the response is unchanged. Every other field is unaffected. See [Capped lists](#flow-metric-limit). |
+| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Caps the `swimlanes` rows at this many (*1.3*, #2548), keeping the swimlanes with the most stalled cards, then the most `high`, then `warning` cells (Current and In period both count), then the most cells with data, in board order; ties keep board order, and the response gains `swimlanes_total` (the rows before the cut). Then caps the stalled cards of **the swimlanes shown, together** at this many, keeping the longest-unmoved cards; each swimlane's list keeps its usual order and gains `stalled_cards_total` (its count before the cut). With `limit` the response also gains `sampled`, `true` when either cut dropped something. Without it, or with `all`, the response is unchanged. A kept row is exactly the row the uncapped response has (besides `stalled_cards`), and `board_medians` and `blocked` are computed from every swimlane. See [Capped lists](#flow-metric-limit). |
 
 A `swimlane_id` or `label_id` that is not on this board, including one that belongs to another board, returns the same `400` as one that does not exist. Without either parameter the response is unchanged.
+
+This endpoint deliberately takes no `parent_id` (*1.3*, #2754): the Parent filter is on the [flow metrics](#flow-metrics) endpoints only. A `parent_id` sent here is ignored like any unknown parameter, so the response is not narrowed.
 
 > **Added in 1.2** (`swimlane_id` and `label_id`: 1.3)
 
@@ -490,6 +494,10 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
       "throughput_is_warning": { "Backlog": false, "In Progress": false },
       "age_heat_level": { "Backlog": "ok", "In Progress": "high" },
       "throughput_heat_level": { "Backlog": "ok", "In Progress": "high" },
+      "throughput_wait_avg_days_per_column": { "In Progress": 3.1 },
+      "age_wait_avg_days_per_column": { "In Progress": 3.8 },
+      "throughput_work_avg_days_per_column": { "In Progress": 4.4 },
+      "age_work_avg_days_per_column": { "In Progress": 5.5 },
       "deal_velocity_days": 12.3,
       "stalled_cards": [
         { "id": 42, "uid": "3a9f1c2d7e4b8a05", "title": "Fix login bug", "days_since_move": 14, "days_since_move_exact": 14.6 }
@@ -503,7 +511,8 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
     "blocks_per_column": { "Backlog": 0, "In Progress": 2, "Done": 0 },
     "top_reasons": [
       { "reason": "Waiting on customer", "count": 2, "total_days": 3.5, "total_seconds": 302400 }
-    ]
+    ],
+    "reason_count": 1
   }
 }
 ```
@@ -530,22 +539,28 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
 | `swimlanes[].throughput_is_warning` | object | *Added in 1.3* (#2306). The same warning-band flag for the unrounded `throughput_avg_days_per_column` mean. |
 | `swimlanes[].age_heat_level` | object | *Added in 1.3* (#2331). The heatmap tier of each active column's unrounded `age_avg_days_per_column` mean: `"high"` when the mean divided by the threshold is at least 1, `"warning"` in the warning band, `"ok"` below it, `null` when the cell has no mean. A threshold of `0` counts as 1 day for every tier, so at threshold `0` a 0.96-day mean (served as `1.0`) is `"ok"` even though `age_is_outlier` is `true`. Absent from older servers. |
 | `swimlanes[].throughput_heat_level` | object | *Added in 1.3* (#2331). The same tier for the unrounded `throughput_avg_days_per_column` mean. |
-| `swimlanes[].throughput_wait_avg_days_per_column` | object | *Added in 1.3* (#2360). The part of each `throughput_avg_days_per_column` mean spent in the stage's last sub-column (wait time), keyed only by stages that have sub-columns. `{}` on a board with no gated stage. |
-| `swimlanes[].age_wait_avg_days_per_column` | object | *Added in 1.3* (#2360). The same wait share for `age_avg_days_per_column`. `{}` on a board with no gated stage. |
+| `swimlanes[].throughput_wait_avg_days_per_column` | object | *Added in 1.3* (#2360). The mean time the period's visits spent in the stage's last sub-column (wait time), keyed only by stages that have sub-columns. `{}` on a board with no gated stage. The mean is over visits with a gate record only (#2752), while `throughput_avg_days_per_column` counts every visit, so on a board with history from before the stage had sub-columns the two cover different visits and are not a subtraction pair: the wait mean can exceed the dwell mean. |
+| `swimlanes[].age_wait_avg_days_per_column` | object | *Added in 1.3* (#2360). The same wait mean beside `age_avg_days_per_column`, with the same rule: visits with a gate record only. `{}` on a board with no gated stage. |
+| `swimlanes[].throughput_work_avg_days_per_column` | object | *Added in 1.3* (#2750). The mean work time (every sub-column before the last) of the same visits as `throughput_wait_avg_days_per_column`, keyed by column name, only for stages that have sub-columns. `{}` on a board with no gated stage. The two add up (before rounding) to the mean time of the visits with a gate record, which need not equal `throughput_avg_days_per_column`. `null` when the swimlane has no such visit in that stage. |
+| `swimlanes[].age_work_avg_days_per_column` | object | *Added in 1.3* (#2750). The same work-time mean for current dwell, over the same visits as `age_wait_avg_days_per_column`, with the same keys and `null` rule. |
 | `swimlanes[].deal_velocity_days` | number or null | Average days from a card's first movement ever to its most recent movement, over this swimlane's cards whose most recent movement falls in the period. Cards count whether or not they reached a done column; a card whose only movement is its creation has not moved and is left out (*changed in 1.3*, #2297: it counted as 0.0 days). `null` when there is no velocity data. |
-| `blocked` | object | *Added in 1.3* (#1149). Manual blocked time inside the `days` window, by the column each block started in. A block counts for the part of it inside the window; an open block runs to now, or to the card's archive time while the card is archived (after a restore it runs to now again, archived period included). Every end is clipped to now, so an imported block with future timestamps adds nothing beyond now. An open block whose card was hard-deleted is left out; a closed block of a hard-deleted card still counts, as its movements do. Relation blocks are not timed. |
+| `blocked` | object | *Added in 1.3* (#1149). Manual blocked time inside the `days` window, by the column each block started in. A block counts for the part of it inside the window; an open block runs to now, or to the card's archive time while the card is archived (after a restore it runs to now again, archived period included). Every end is clipped to now, so an imported block with future timestamps adds nothing beyond now. *Changed in 1.3* (#2775): a block never counts while the card is in a done column, whether or not the card was unblocked. A card reopened while still blocked counts again from the reopen, a block set in a done column counts from when the card leaves it, and a move between two done columns does not end the time in done. A block split this way is still one block in `blocks` and in each reason's `count`. This is how every Analytics blocked-time figure is computed (`metrics/blocked`, `blocked_days`, the MCP tools); the card's block record stays open. An open block whose card was hard-deleted is left out; a closed block of a hard-deleted card still counts up to its unblock, although that card's movements are not in the heatmap. Relation blocks are not timed. |
 | `blocked.total` | object | `{days, seconds, blocks}` for every block in the window, including blocks in columns that no longer exist, which no per-column entry holds. |
 | `blocked.days_per_column` | object | Blocked days per column, keyed by column name, every column (done columns included) with zeros. One decimal. |
 | `blocked.seconds_per_column` | object | The same blocked time in whole seconds, for durations under a day. |
 | `blocked.blocks_per_column` | object | Number of blocks overlapping the window per column. |
 | `blocked.top_reasons` | array | Up to 10 `{reason, count, total_days, total_seconds}`, most frequent first (ties: more blocked time first). Reasons that differ only in case or spacing are one entry, shown with the newest spelling. Includes blocks in a column that no longer exists. |
+| `blocked.reason_count` | integer | *Added in 1.3* (#2788). How many distinct reasons there were before `top_reasons` was cut to 10, as `metrics/blocked`'s `reason_count`. More than `top_reasons` holds means reasons were left out. |
 | `swimlanes[].stalled_cards` | array | Cards that have not moved for longer than `stalled_threshold_days`. Each entry is `{ "id", "uid", "title", "days_since_move", "days_since_move_exact" }`. `days_since_move` is whole days, floored (a card unmoved 7.9 days reads `7`); `days_since_move_exact` (*new in 1.3*, #2297) is the same span rounded to 0.1, matching the Needs attention list. A [planned child](../features/board.md) is never listed, and a released one counts from its release if that is later than its last move (*new in 1.3*, #2554). |
+| `swimlanes_total` | integer | *New in 1.3* (#2548). Only with `limit`: the swimlane rows before `limit` cut `swimlanes`. More than `swimlanes` holds means rows were left out. |
+| `sampled` | boolean | *New in 1.3* (#2429, #2548). Only with `limit`: `true` when either cut dropped something, a swimlane row from `swimlanes` or a card from a swimlane's `stalled_cards`; `false` when everything fit. |
+| `swimlanes[].stalled_cards_total` | integer | *New in 1.3* (#2429). Only with `limit`: that swimlane's stalled cards before the cut. |
 
 *Changed in 1.3* (#448): columns are matched by identity, never by name. A column deleted and recreated under the same name no longer inherits the old column's visits, done flag or blocked time.
 
 A cell is flagged as an outlier (`is_outlier: true`) when its per-swimlane average meets or exceeds the board's `staleness_threshold_days`. The comparison uses the unrounded average, so a cell served as `7.0` (6.96 days) is not an outlier against a 7-day threshold (*changed in 1.3*, #2297); the same holds for `age_is_outlier` and `throughput_is_outlier`. The warning flags (`age_is_warning`, `throughput_is_warning`) compare the unrounded average too, so a cell served as `7.0` (6.96 days) is not yellow against a 7-day warning boundary (*added in 1.3*, #2306); the heatmap takes each cell's whole tier from `age_heat_level` / `throughput_heat_level` (*added in 1.3*, #2331), which apply the 1-day floor at a threshold of `0` (accepted by the API) to red as well, where `is_outlier` is `true` for every cell. Heatmap color-coding uses `staleness_threshold_days` and `stale_warning_pct` to determine green, yellow, and red thresholds (see [Analytics — Color-coding](../features/analytics.md#color-coding)). Done columns are excluded from dwell-time calculations entirely — cards that have moved into a done column are considered complete and do not accumulate further dwell time in the heatmap. Archived cards contribute their dwell time up to the archive timestamp; active cards accumulate dwell time until they move again. Cards are excluded from stalled detection once archived.
 
-CSV export (`Export CSV` button) is available to any board member whose role meets the board's `export_min_role` threshold. Owners and site admins always bypass.
+CSV export: the `Export CSV` button on the Analytics view is shown only to board admins and site admins. The browser builds the file from this response, so there is no export endpoint, the board's `export_min_role` setting does not apply, and no export-history row is written.
 
 ---
 
@@ -553,53 +568,65 @@ CSV export (`Export CSV` button) is available to any board member whose role mee
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints) return flow numbers for the [Analytics](../features/analytics.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../architecture/decisions.md#flow-metric-definitions), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../architecture/decisions.md#swimlane-comparison-2266).
+`GET /api/v1/boards/{id}/metrics/cycle-time/`, `.../throughput/`, `.../cumulative-flow/`, `.../wip-age/`, `.../dwell/`, `.../blocked/`, `.../attention/` and [`.../swimlanes/`](#get-apiv1boardsidmetricsswimlanes) and `.../overview/` (nine endpoints, plus the [parent list](#get-apiv1boardsidmetricsparents) behind the `parent_id` filter) return flow numbers for the [Analytics](../features/analytics.md#flow-metrics) tab, for any board member, viewers included. Every number follows the [flow metric definitions](../architecture/decisions.md#flow-metric-definitions), and each response quotes its definition in `definition`. The swimlane comparison's own numbers (blocked share, the rolling median, status and trend) are defined in [Swimlane comparison](../architecture/decisions.md#swimlane-comparison-2266).
 
-**Query parameters** (`days`, `from_date`, `to_date` and `label_id` on all nine; `swimlane_id` on all but `swimlanes`):
+**Query parameters** (`days`, `from_date`, `to_date`, `label_id` and `parent_id` on all nine; `swimlane_id` on all but `swimlanes`):
 
 | Parameter | Type | Default | Constraint |
 |---|---|---|---|
 | `days` | integer | `90` | Rolling range, `1`-`365`. Cannot be combined with `from_date` or `to_date`. |
-| `from_date` | date | 90 days ending at `to_date` | First UTC day of the range, inclusive. |
-| `to_date` | date | Today (UTC) | Last UTC day, inclusive. A range holds at most 366 days. |
+| `from_date` | date | 90 days ending at `to_date` | First day of the range, inclusive, in the board's [`time_zone`](#boards) (UTC when it is `null`). |
+| `to_date` | date | Today in the board's time zone | Last day, inclusive, in the board's time zone. A range holds at most 366 days. |
 | `swimlane_id` | integer | none | Cards now in this swimlane of this board. |
 | `label_id` | integer | none | Cards now carrying this label of this board. |
-| `group_by` | `swimlane`, `label` or `custom_field` | none | Break the numbers down (see [Breakdowns](#flow-metric-breakdowns)). On cycle-time, throughput, wip-age, dwell and overview; ignored elsewhere. |
+| `parent_id` | integer | none | *Added in 1.3 (#2754).* Only cards whose current parent is this card. It must be a parent of this board's cards, on a board you can open (see the [parent list](#get-apiv1boardsidmetricsparents)); see [the parent filter](#flow-metric-parent-filter). Combines with the other filters (all must match). |
+| `group_by` | `swimlane`, `label`, `custom_field` or `parent` (`parent` *added in 1.3*, #2754) | none | Break the numbers down (see [Breakdowns](#flow-metric-breakdowns)). On cycle-time, throughput, wip-age, dwell and overview; ignored elsewhere. |
 | `group_by_field_id` | integer | none | A dropdown or checkbox custom field of this board. On cycle-time, throughput, wip-age, dwell and overview it names a card field, is required with `group_by=custom_field` and is refused with any other `group_by`. On `metrics/swimlanes` it names a swimlane field and is honored on its own, with no `group_by`. Ignored on the other endpoints. |
-| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Cap each per-card list at this many entries, `1` or more. On cycle-time, throughput, wip-age, attention and overview; ignored elsewhere, whatever its value. See [Capped lists](#flow-metric-limit). |
+| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Cap each per-card list at this many entries, `1` or more. On cycle-time, throughput, wip-age, attention, overview and, *since 1.3 (#2779)*, the [cumulative-flow `date` drill-down](#flow-metric-day-cards); ignored elsewhere, whatever its value. See [Capped lists](#flow-metric-limit). |
 
 A bad value, or a swimlane or label that is not on this board, returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. A `group_by_field_id` that does not exist, is on another board, or is not a dropdown or checkbox field of the right kind (card field, or swimlane field on `metrics/swimlanes`) gets one and the same `400` (`group_by_field_id: Not a dropdown or checkbox card field on this board.`, or `... swimlane field ...` on `metrics/swimlanes`), so the answer says nothing about the field. A board you cannot access returns `404`.
 
-**Analytics limits** (*added in 1.3*, #2428). These nine endpoints, [`summary`](#get-apiv1boardsidsummary) and [`analytics`](#get-apiv1boardsidanalytics) can also return `503` `analytics_busy` (with `Retry-After: 10`) when no analytics slot comes free in time, and `422` `analytics_too_large` when the request needs more of the board's movement history than one request may hold (`ANALYTICS_MAX_MOVEMENTS`). On `cumulative-flow` and `overview` the cards that rest outside the range are read one at a time and count against a fixed ceiling of four times that setting instead, so an old board's standard range is not refused for its age. The `date` drill-down reads every card of the board whatever the range, and counts each card's few deciding rows against that same ceiling, so a shorter range does not help there. Both bodies are constant; see [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_too_large). These codes and settings follow the 1.0+ compatibility rules.
+<a id="flow-metric-parent-filter"></a>
+**Parent filter** (`parent_id`, *added in 1.3*, #2754). A `parent_id` that is a positive integer but not a parent you can filter by always returns one fixed `400`, whether the card does not exist, is on a board you cannot open, is not a parent, or is a parent only of another board's cards. The id is never echoed:
+
+```json
+{ "detail": "parent_id: Not a parent on this board.", "code": "invalid_query_param" }
+```
+
+A non-integer, or a value below `1`, is also a `400` with `code: "invalid_query_param"`. A parent you can open, archived ones included, with no matching cards in the range returns `200` with empty results. This differs from [`movements/`](#get-apiv1boardsidmovements), whose `parent_id` returns an empty page instead.
+
+**Analytics limits** (*added in 1.3*, #2428). These nine endpoints, [`summary`](#get-apiv1boardsidsummary) and [`analytics`](#get-apiv1boardsidanalytics) can also return `503` `analytics_busy` (with `Retry-After: 10`) when no analytics slot comes free in time, `503` `analytics_timeout` (no `Retry-After`) when an admitted request runs past `ANALYTICS_MAX_SECONDS`, and `422` `analytics_too_large` when the request needs more of the board's movement history than one request may hold (`ANALYTICS_MAX_MOVEMENTS`). On `cumulative-flow` and `overview` the cards that rest outside the range are read one at a time and count against a fixed ceiling of four times that setting instead, so an old board's standard range is not refused for its age. The `date` drill-down reads every card of the board whatever the range, and counts each card's few deciding rows against that same ceiling, so a shorter range does not help there. All three bodies are constant; see [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large). These codes and settings follow the 1.0+ compatibility rules.
 
 <a id="flow-metric-limit"></a>
-**Capped lists** (`limit`, *added in 1.3*, #2429). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list, taken by `cycle-time`, `throughput`, `wip-age`, `attention`, `overview` and [`analytics`](#get-apiv1boardsidanalytics). Its value is a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, every response is exactly what it was before this parameter existed**, so an existing API or MCP client sees no change. An empty `limit=` counts as absent and returns the uncapped response too. Any other value returns `400` (`code: invalid_query_param`, `limit: Must be a positive integer or "all".`).
+**Capped lists** (`limit`, *added in 1.3*, #2429). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list, taken by `cycle-time`, `throughput`, `wip-age`, `attention`, `overview`, [`analytics`](#get-apiv1boardsidanalytics) and, with `date` only (*added in 1.3*, #2779), [`cumulative-flow`](#flow-metric-day-cards). Its value is a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, every response is exactly what it was before this parameter existed**, so an existing API or MCP client sees no change. An empty `limit=` counts as absent and returns the uncapped response too, except on the cumulative-flow `date` drill-down, which refuses it. Any other value returns `400` (`code: invalid_query_param`, `limit: Must be a positive integer or "all".`).
 
 Every number a response states (`sample_size`, `percentiles`, `cycle_time_percentiles`, `wip_count`, `count`, `total`, `median`, the grouping aggregates) is still computed from the whole set. Only the lists shrink:
 
 | Endpoint | What `limit` cuts | Added with `limit` |
 |---|---|---|
-| `cycle-time` | `samples`, downsampled: the `limit / 4` longest cycle times are always kept, the rest an even spread over the others in their usual order (by completion) | `samples_total`, `sampled` |
+| `cycle-time` | `samples`, downsampled: the `limit / 4` longest cycle times are always kept, the rest an even spread over the others in their usual order (by completion) | `samples_total`, `sampled`; the same cut applies to `lead_time.samples`, with `lead_time.samples_total` and `lead_time.sampled`. Top-level `sampled` and `samples_total` describe `samples` only, as before; `lead_time.sampled` describes the lead list (*1.3*, #2756) |
 | `wip-age` | `samples`, downsampled the same way: the oldest are always kept | `samples_total`, `past_p85_count` (samples older than the cycle-time p85, strict `>`), each column's `sample_count` and `past_p85_count`, `sampled` |
 | `throughput` | each period's `card_uids` (and `by_group[].card_uids`) to the first `limit`; `count` is never cut | `sampled` |
 | `attention` | `items` to the first `limit`, in their usual order: cards in progress first, oldest first, then the rest by days without movement, so a card not in progress is cut before any card in progress | `items_total`, `sampled` |
 | `overview` | each section as its own endpoint does | as above, per section |
+| [`cumulative-flow` with `date`](#flow-metric-day-cards) (#2779) | each `columns[]` entry's `card_uids` to the first `limit` | each entry's `card_uids_total`, `sampled` |
+| [`analytics`](#get-apiv1boardsidanalytics) | the `swimlanes` rows to `limit`, the most stalled and hottest kept in board order (#2548), then the shown rows' `stalled_cards` together to `limit`, the longest-unmoved kept | `swimlanes_total`, each row's `stalled_cards_total`, `sampled` |
 
-`sampled` is `true` when a list was actually cut, `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included. Downsampling is deterministic: the same board and query give the same samples. The Analytics page sends `limit=300`. `dwell`, `cumulative-flow`, `swimlanes` and `blocked` have no per-card list to cap and ignore `limit` like any unknown parameter, whatever its value.
+`sampled` is `true` when a list was actually cut, `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included. Downsampling is deterministic: the same board and query give the same samples. The Analytics page sends `limit=300`, its day drawer included. `dwell`, `swimlanes`, `blocked` and `cumulative-flow` without `date` have no per-card list to cap and ignore `limit` like any unknown parameter, whatever its value.
 
 Response sizes quoted for `limit` are raw JSON bytes. The shipped nginx and Helm frontend configurations gzip `application/json`, so a browser behind them receives much less; daphne itself and the development Vite proxy do not compress, so a development or direct-to-backend client receives the raw size.
 
 <a id="flow-metric-breakdowns"></a>
 **Breakdowns** (`group_by`, #2265). The new parameters follow the 1.0+ compatibility rules, but may still change until 1.3 GA. Without `group_by` every response is exactly what it was before this parameter existed. With it, the response is the same plus:
 
-- a top-level `grouping`: `{by, field_id, excluded, overlapping, groups}`. `overlapping` (*new in 1.3*, #2297) is `true` when at least one of the board's cards in the range counts in two or more groups, which only label grouping can do, so the group sizes can add up to more than an endpoint's ungrouped total (the flag reflects label overlap across the cards active in the range, not only the ones that endpoint counts; a card finished before the range does not set it); `false` otherwise. Each group is `{key, name, member_keys, ...}` with the endpoint's own aggregates: cycle-time `{sample_size, percentiles}`, throughput `{total, median}`, wip-age `{sample_size}`, dwell `{sample_size, columns}` (the same per-column shape and order as the top-level `columns`);
+- a top-level `grouping`: `{by, field_id, excluded, overlapping, groups}`. `overlapping` (*new in 1.3*, #2297) is `true` when at least one of the board's cards in the range counts in two or more groups, which only label grouping can do, so the group sizes can add up to more than an endpoint's ungrouped total (the flag reflects label overlap across the cards active in the range, not only the ones that endpoint counts; a card finished before the range does not set it); `false` otherwise. Each group is `{key, name, member_keys, ...}` with the endpoint's own aggregates: cycle-time `{sample_size, percentiles, lead_time: {sample_size, percentiles}}` (`lead_time` *added in 1.3*, #2756), throughput `{total, median}`, wip-age `{sample_size}`, dwell `{sample_size, columns}` (the same per-column shape and order as the top-level `columns`);
 - on each cycle-time and wip-age sample, `group_keys`: the card's keys, `[]` when it has none; on each throughput sample, `by_group`: one `{key, count, card_uids}` per entry of `grouping.groups`, in the same order, zeros included. Throughput's `started` and wip-age's `cycle_time_percentiles` stay board-level. Dwell has no samples.
 
-Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"`/`"false"` for a checkbox. `name` is the swimlane, label or choice text, and `null` for a checkbox value. Label and custom-field groups use each card's **current** labels and field value, as the filters do. Swimlane groups are dated by the sample (*changed in 1.3*, #2334): cycle-time samples and throughput completions count under the swimlane the card was in at its first completion, a dwell visit under the swimlane the card was in when it left the column (the one in effect just before the move that ended the visit, even when that move also changed swimlane), and a wip-age sample under the card's current swimlane. Each sample is in exactly one swimlane group, so `overlapping` stays `false`; a sample whose swimlane was deleted, or an imported movement whose swimlane name matched none on the board, counts in `excluded`. The `swimlane_id` filter still selects the cards now in that swimlane, and `cards[].swimlane` stays current. Groups are ranked by how many of their cards are active in the range (started and not yet done, first completed in the range or on one of its bucketed days, or with a visit that closed in the range), so all four endpoints list the same groups in the same order; ties go by swimlane position, label name, choice order, or `true` before `false`. A group with no active card is left out; a listed group may still have size `0` on one endpoint. With more than five groups, the five first are named and the rest collapse into one last group with `key` and `name` `null` and every collapsed key in `member_keys`. A group's index in `groups` is its chart color, and Other is always last. Group percentiles follow the same sample-size rule as the board's.
+Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"`/`"false"` for a checkbox. `name` is the swimlane, label or choice text, and `null` for a checkbox value. Label and custom-field groups use each card's **current** labels and field value, as the filters do. Parent groups (*added in 1.3*, #2754) use each card's current parent: the key is the parent card id as a string, `name` is its title, `field_id` is `null`, `group_by_field_id` is refused, and ties in the ranking go by title, then id. Swimlane groups are dated by the sample (*changed in 1.3*, #2334): cycle-time samples and throughput completions count under the swimlane the card was in at its first completion, a dwell visit under the swimlane the card was in when it left the column (the one in effect just before the move that ended the visit, even when that move also changed swimlane), and a wip-age sample under the card's current swimlane. Each sample is in exactly one swimlane group, so `overlapping` stays `false`; a sample whose swimlane was deleted, or an imported movement whose swimlane name matched none on the board, counts in `excluded`. The `swimlane_id` filter still selects the cards now in that swimlane, and `cards[].swimlane` stays current. Groups are ranked by how many of their cards are active in the range (started and not yet done, first completed in the range or on one of its bucketed days, or with a visit that closed in the range), so all four endpoints list the same groups in the same order; ties go by swimlane position, label name, choice order, or `true` before `false`. A group with no active card is left out; a listed group may still have size `0` on one endpoint. With more than five groups, the five first are named and the rest collapse into one last group with `key` and `name` `null` and every collapsed key in `member_keys`. A group's index in `groups` is its chart color, and Other is always last. With `group_by=parent` only, every group also carries `archived` (boolean): `true` when that parent card is archived, and `false` on the Other group. Group percentiles follow the same sample-size rule as the board's.
 
-`excluded` counts, in the endpoint's own unit (completed cards, completions, cards in progress, visits), what belongs to no group: a card with no value for the field, a dropdown value that is no longer one of the choices, or a checkbox value other than `"true"`/`"false"`. A checkbox that was never set has no stored value, so on a new checkbox field most cards count as excluded. For swimlane and custom-field groups, the group sizes plus `excluded` equal the ungrouped number. For labels a card counts once in each named label group it carries, and at most once in Other, so the group sizes sum to the ungrouped number, minus `excluded`, plus, for each sample that has a group, the number of distinct groups its card lands in minus one.
+`excluded` counts, in the endpoint's own unit (completed cards, completions, cards in progress, visits), what belongs to no group: a card with no value for the field, a dropdown value that is no longer one of the choices, or a checkbox value other than `"true"`/`"false"`. A checkbox that was never set has no stored value, so on a new checkbox field most cards count as excluded. For parent groups, `excluded` holds the cards with no parent together with the cards whose parent is on a board you cannot open; the two are not told apart, so `excluded` and the groups can differ between callers. For swimlane, parent and custom-field groups, the group sizes plus `excluded` equal the ungrouped number. For labels a card counts once in each named label group it carries, and at most once in Other, so the group sizes sum to the ungrouped number, minus `excluded`, plus, for each sample that has a group, the number of distinct groups its card lands in minus one.
 
-**How a range applies.** A duration sample belongs to the range its completion falls in. Bucketed outputs (throughput, cumulative flow) report only whole UTC days and whole ISO weeks, and today, which is still running, is never a bucket. WIP age is a snapshot: the range moves only its `cycle_time_percentiles`.
+**How a range applies.** A duration sample belongs to the range its completion falls in. Bucketed outputs (throughput, cumulative flow) report only whole days and whole ISO weeks, dated in the board's `time_zone` (UTC when it is `null`, 1.3+ #2051), and today, which is still running, is never a bucket. WIP age is a snapshot: the range moves only its `cycle_time_percentiles`.
 
 **Percentiles** are nearest-rank, in days at full precision (round for display). A percentile is `null` when its sample is too small: `p50` needs 5 values, `p85` needs 7 and `p95` needs 20. Clients draw nothing for a `null`, and never recompute it.
 
@@ -613,10 +640,14 @@ Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"
   "sample_size": 34,
   "excluded_incomplete_history": 2,
   "percentiles": { "p50": 4.21, "p85": 8.14, "p95": 12.6 },
+  "wait_share": 0.31,
+  "wait_part_days": 1.31,
   "samples": [
     {
       "card_uid": "3a9f1c2d7e4b8a05",
       "value_days": 8.14,
+      "wait_days": 2.5,
+      "work_days": 5.64,
       "start": "2026-06-01T09:00:00Z",
       "end": "2026-06-09T12:21:36Z",
       "reopened": false
@@ -632,6 +663,33 @@ Keys are strings: the swimlane or label id, the dropdown choice text, or `"true"
 ```
 
 `excluded_incomplete_history` counts the cards left out only because their history is missing, broken or misdated. `reopened` is `true` when the card was reopened after this completion; its number does not change.
+
+*Added in 1.3* (#2750, additive): the response, and the `cycle_time` block of `metrics/overview/`, says how much of a typical cycle is waiting. Each sample's `wait_days` (*added in 1.3*, #2360) is its time in the last sub-column of stages that have sub-columns, and `work_days` is `value_days` minus `wait_days`. `lead_time` and the `grouping` groups do not carry `wait_share` or `wait_part_days`.
+
+| Field | Type | Description |
+|---|---|---|
+| `wait_share` | number or null | Sum of `wait_days` divided by the sum of `value_days` over the samples (before any `limit` cut) with no gated-stage visit lacking a sub-column record, `0` to `1`, rounded to 3 decimals |
+| `wait_part_days` | number or null | `percentiles.p50` times the share, rounded to 2 decimals. It is not the median of `wait_days` |
+
+Both are `null` on a board with no sub-columns, when the request selected no cards, while `percentiles.p50` is withheld, with fewer than 5 samples in the share (the percentile floor), and when their total time is zero. A cycle that spent time in a gated stage with no sub-column record is left out of the share; its `wait_days` still counts that time as 0.
+
+*Added in 1.3* (#2756). The response, and the `cycle_time` block of `metrics/overview/`, also carries a `lead_time` object for the same cards' lead time, with the same range, filters, sample-size rule, `limit` and `group_by` as cycle time:
+
+```json
+"lead_time": {
+  "definition": "the time from when a card was created to its first entry into a done column. A card created in a done column has no lead time.",
+  "sample_size": 41,
+  "excluded_incomplete_history": 1,
+  "percentiles": { "p50": 6.3, "p85": 11.9, "p95": 17.2 },
+  "samples": [
+    { "card_uid": "3a9f1c2d7e4b8a05", "value_days": 9.4, "start": "2026-05-31T08:00:00Z", "end": "2026-06-09T12:21:36Z", "reopened": false, "group_keys": ["7"] }
+  ]
+}
+```
+
+`group_keys` is present only with `group_by`. `samples_total` and `sampled` appear only with `limit`. `cards` also names cards that appear only in `lead_time.samples`. With `group_by`, each `grouping.groups[]` entry gains `lead_time: {sample_size, percentiles}`. Top-level `sampled` and `samples_total` describe `samples` only; `lead_time.sampled` and `lead_time.samples_total` describe `lead_time.samples`.
+
+*Added in 1.3* (#2755). A [planned child](../features/board.md) does not count its planned time: dwell (Current and In period), WIP age samples and `past_p85` leave it out, and a released child is measured from its release. WIP counts are unchanged. The deprecated heatmap fields on `analytics/` (`avg_days_per_column`, `is_outlier`, `board_medians`) are frozen and still count a planned child's time; only their stalled cards follow the rule (#2554). A blocked planned child is still listed under Needs attention as `blocked`, never as stalled or past p85.
 
 #### `GET /api/v1/boards/{id}/metrics/throughput/`
 
@@ -651,7 +709,7 @@ Adds an optional `period`, `week` (the default) or `day`.
 }
 ```
 
-`median` is the nearest-rank p50 of the period counts, zero periods included, and `null` under five whole periods. `start` is the period's first UTC day.
+`median` is the nearest-rank p50 of the period counts, zero periods included, and `null` under five whole periods. `start` is the period's first day, in the board's time zone (UTC by default).
 
 `total` sums the whole periods only. With `period=week` a range holds only the Monday-to-Sunday weeks that fit inside it: the partial week at the start of the range and the one at its end (today's, for a rolling range) are both left out, so a 30-day range covers 21 or 28 days of completions. `completed_in_range` *(added in 1.3, #2288)* counts every first completion in the range itself, the same `[start, end)` window a cycle-time sample belongs to (for `days`, from exactly `days` × 24 hours ago to now), so it equals `total` only when the range is whole weeks. It is always the ungrouped number. It counts *every* card whose first entry into a done column falls in the range, including one that went straight to done and one with incomplete history; cycle time needs a start, so those cards have no cycle-time sample, and `completed_in_range` can therefore exceed `cycle_time.sample_size`.
 
@@ -661,7 +719,7 @@ Adds an optional `period`, `week` (the default) or `day`.
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-One row per swimlane for the Swimlanes tab of Analytics, plus the board median for the same filters. Any board member, viewers included, as for `metrics/cycle-time/`. It takes `days`, `from_date`, `to_date` and `label_id` as above and no `swimlane_id` (a stray one is ignored). One optional parameter:
+One row per swimlane for the Swimlanes tab of Analytics, plus the board median for the same filters. Any board member, viewers included, as for `metrics/cycle-time/`. It takes `days`, `from_date`, `to_date`, `label_id` and `parent_id` (*added in 1.3*, #2754) as above and no `swimlane_id` (a stray one is ignored). One optional parameter:
 
 | Parameter | Type | Default | Constraint |
 |---|---|---|---|
@@ -669,11 +727,12 @@ One row per swimlane for the Swimlanes tab of Analytics, plus the board median f
 
 Response (cycle time is the same measure as `metrics/cycle-time/`; every number is computed on the server). A card counts under the swimlane it was in at the time (*changed in 1.3*, #2334): `finished`, `median_days`, `p85_days` and `rolling_median` use the swimlane at the card's first completion, `in_progress` its current swimlane, and `blocked_share` splits each in-progress second across the swimlanes the card was in. Counts follow the swimlane at their moment and `blocked_share` the swimlane the time was spent in, so a card moved into done and into another swimlane in one move is `finished` in the new swimlane and blocked in the one it left. A completion in a swimlane since deleted is in `board` and in no row. The `summary` endpoint's per-swimlane velocity and `avg_cycle_days` stay on each card's current swimlane.
 
-- `definition`, `board` `{finished, median_days, p85_days}`, and the two thresholds `status_threshold_pct` (20) and `status_min_finished` (10).
-- `swimlanes`: every swimlane in position order, empty ones included, each `{id, name, position, group, finished, in_progress, median_days, p85_days, blocked_share, rolling_median, status, trend}`.
+- `definition`, `board` `{finished, median_days, p85_days, split_work_days, split_wait_days, split_finished}`, and the two thresholds `status_threshold_pct` (20) and `status_min_finished` (10).
+- `swimlanes`: every swimlane in position order, empty ones included, each `{id, name, position, group, finished, in_progress, median_days, p85_days, blocked_share, rolling_median, status, trend, split_work_days, split_wait_days, split_finished}`.
     - `median_days` is `null` below 5 finished cards; `p85_days` is `null` below 7.
-    - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now), so blocked share covers the same in-progress time as age and `in_progress` (*changed in 1.3*, #2297; before, the window ended at the first completion); `null` when no card was in progress.
+    - `blocked_share` is the fraction (0 to 1) of the swimlane's in-progress time inside the period that its cards were blocked, with overlapping blocks counted once; a reopened card's time after the reopen counts too, from the reopen to its next completion (or archive, or now), so blocked share covers the same in-progress time as age and `in_progress` (*changed in 1.3*, #2297; before, the window ended at the first completion), and time a block spent in a done column never counts (#2775); `null` when no card was in progress.
     - `rolling_median` has eight `{at, median_days, sample_size}` points. Each is the median of the cards finished in a window half as long as the period, ending at `at`; the first window ends at the middle of the period and the last at its end, or at now when the period ends later (a `to_date` of today ends at tomorrow's midnight). A window with fewer than 5 cards has `median_days: null`.
+    - `split_work_days`, `split_wait_days`, `split_finished` (*added in 1.3*, #2751; also on `board`): the work/wait split of In-period visits to gated stages (stages with sub-columns), each attributed to the swimlane the card left the column from. `split_work_days` and `split_wait_days` are floats, `null` on a board with no gated stage, with no card in the range, or with fewer than 5 cards. `split_finished` is the number of cards behind them (distinct cards with such a visit), `null` with no gated stage or no card in the range.
     - `status` is `slower`, `in_line` or `faster` against the board median: more than 20% above or below, and only with at least 10 finished cards. Otherwise `null`.
     - `trend` is `{direction, first_days, last_days}` comparing the first and last rolling medians with the same 20% rule (`slower`, `steady`, `faster`). `null` with fewer than 5 finished cards or when either end point is withheld.
 - `grouping`: `null`, or with `group_by_field_id`, `{field_id, field_name, field_type, groups: [{key, name}]}` in the field's order; each swimlane's `group` is its value, `null` when it has none.
@@ -720,7 +779,8 @@ The response also carries the done band's rate *(added in 1.3, #2307)*:
 | `completed` | Cards whose first completion (first entry into a done column, the [throughput](../architecture/decisions.md#flow-metric-definitions) definition) falls in the same window as `entered`. A card that moves from one done column to another, or finishes again after a reopen, counts once, so this is not the sum of the done columns' `entered`. |
 | `completed_per_week` | `completed × 7 ÷ (days − 1)`, unrounded: a mean over the range, not throughput's weekly median. `null` with fewer than two whole days. |
 
-Add `date=YYYY-MM-DD`, a UTC day before today, for the cards behind that day's counts instead:
+<a id="flow-metric-day-cards"></a>
+Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by default), for the cards behind that day's counts instead. A later day returns `400` with `date must be a whole <zone> day before today.`, where `<zone>` is the board's `time_zone` or `UTC`:
 
 ```json
 {
@@ -730,7 +790,42 @@ Add `date=YYYY-MM-DD`, a UTC day before today, for the cards behind that day's c
     { "column_uid": "col0000001", "card_uids": ["3a9f1c2d7e4b8a05"] },
     { "column_uid": null, "card_uids": [] }
   ],
-  "cards": []
+  "cards": [
+    {
+      "uid": "3a9f1c2d7e4b8a05", "id": 42, "title": "Fix login redirect", "archived": false,
+      "assignee": null, "swimlane": { "id": 3, "name": "Platform" }
+    }
+  ]
+}
+```
+
+The drill-down also takes `limit` *(added in 1.3, #2779)*: a positive integer, or `all` (the default) for every card. It is honored only together with `date`; without `date` it is ignored, whatever its value. Without `limit`, or with `limit=all`, the response is the one above, unchanged. With an integer, the response also has:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `columns[].card_uids` | array of strings | At most `limit` uids: the first ones in ascending card `id` order, so the same board and query keep the same cards. |
+| `columns[].card_uids_total` | integer | The band's card count before the cut. On every entry, the `null` band included. |
+| `sampled` | boolean | `true` when any band was cut. |
+
+`cards` then describes only the listed uids. With `date`, a `limit` that is `0`, negative, not an integer, blank or too large for the database returns `400` with `code: "invalid_query_param"` and a `detail` starting `limit: `.
+
+For example, `?date=2026-06-01&limit=1`:
+
+```json
+{
+  "definition": "for each day, the number of cards in each column at the end of that day.",
+  "date": "2026-06-01",
+  "columns": [
+    { "column_uid": "col0000001", "card_uids": ["3a9f1c2d7e4b8a05"], "card_uids_total": 4 },
+    { "column_uid": null, "card_uids": [], "card_uids_total": 0 }
+  ],
+  "cards": [
+    {
+      "uid": "3a9f1c2d7e4b8a05", "id": 42, "title": "Fix login redirect", "archived": false,
+      "assignee": null, "swimlane": { "id": 3, "name": "Platform" }
+    }
+  ],
+  "sampled": true
 }
 ```
 
@@ -761,7 +856,7 @@ Add `date=YYYY-MM-DD`, a UTC day before today, for the cards behind that day's c
 }
 ```
 
-`columns` lists the columns that are not done, in position order. `wip_count` *(added in 1.3, #2287)* is every card not archived in the column now, under the same swimlane and label filters: the count the column header holds against its WIP limit. It includes cards that have not started yet and cards without complete history, which have no sample, so it can be larger than the column's samples. `samples` run in that order, oldest first within a column. `dwell_by_column` sums the card's measured visits per column, clipped to the age clock so the values sum to `value_days`, in order of first entry, with deleted columns as `column_uid: null`. `is_blocked` is the card's state now, manual or by a relation. `blocked_days` is its manual blocked time since its age started; it is reported beside age and never subtracted from it. A card without complete history has no age and counts in `excluded_incomplete_history`. Age samples carry no work/wait split (#2360): an age spans every column the card has been in. The share of age spent waiting in a gated stage's last sub-column is the analytics heatmap's `swimlanes[].age_wait_avg_days_per_column`, and the split for finished work is on the cycle-time samples and the dwell columns.
+`columns` lists the columns that are not done, in position order. `wip_count` *(added in 1.3, #2287)* is every card not archived in the column now, under the same swimlane, label and parent filters: the count the column header holds against its WIP limit. It includes cards that have not started yet and cards without complete history, which have no sample, so it can be larger than the column's samples. `samples` run in that order, oldest first within a column. `dwell_by_column` sums the card's measured visits per column, clipped to the age clock so the values sum to `value_days`, in order of first entry, with deleted columns as `column_uid: null`. `is_blocked` is the card's state now, manual or by a relation. `blocked_days` is its manual blocked time since its age started; it is reported beside age and never subtracted from it. Age starts no earlier than the card's latest reopen, so no time in a done column falls in it: a block left on from before a reopen counts from the reopen (#2775). A card without complete history has no age and counts in `excluded_incomplete_history`. Age samples carry no work/wait split (#2360): an age spans every column the card has been in. The mean wait time in a gated stage's last sub-column, over visits with a gate record, is the analytics heatmap's `swimlanes[].age_wait_avg_days_per_column`, and the split for finished work is on the cycle-time samples and the dwell columns.
 
 #### `GET /api/v1/boards/{id}/metrics/dwell/`
 
@@ -775,13 +870,63 @@ Add `date=YYYY-MM-DD`, a UTC day before today, for the cards behind that day's c
   "columns": [
     {
       "column_uid": "col0000001", "column_name": "Doing", "sample_size": 18,
-      "percentiles": { "p50": 2.3, "p85": 6.1, "p95": null }
+      "percentiles": { "p50": 2.3, "p85": 6.1, "p95": null },
+      "work_percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
+      "wait_percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
+      "wait_share": 0.4,
+      "work_part_days": 1.38,
+      "wait_part_days": 0.92,
+      "split_sample_size": 15
     }
   ]
 }
 ```
 
 `columns` lists the columns that are not done, in position order, each with its own sample size and percentiles under the same sample-size rule. The individual visits are not returned. *Added in 1.3* (#2360): each column also carries `work_percentiles` and `wait_percentiles`, the same percentiles for the time before and in the stage's last sub-column. Both are `null` for a stage with no sub-columns, and also for every stage when the request selected no cards (for example a swimlane filter that matches nothing), because the stage's gates are not read in that case.
+
+*Added in 1.3* (#2750, additive): each column also splits its median into a work part and a wait part. Unlike the medians in `work_percentiles` and `wait_percentiles`, the two parts add up to `percentiles.p50` (within rounding).
+
+| Field | Type | Description |
+|---|---|---|
+| `wait_share` | number or null | Sum of wait time divided by the sum of time over the visits with a sub-column record, `0` to `1`, rounded to 3 decimals |
+| `work_part_days` | number or null | `percentiles.p50` minus `wait_part_days`, rounded to 2 decimals |
+| `wait_part_days` | number or null | `percentiles.p50` times the share, rounded to 2 decimals |
+| `split_sample_size` | integer or null | How many of the column's visits have a sub-column record, which is the sample of the split. It can be smaller than `sample_size`, and `0` |
+
+All four are `null` for a stage with no sub-columns, and for every stage when the request selected no cards. The first three are also `null` while `percentiles.p50` is withheld, when fewer than 5 visits have a sub-column record (`split_sample_size` < 5, the same floor as the percentiles), and when the recorded visits have no time to split.
+
+*Added in 1.3* (#2752, additive): each column of a gated stage also carries `sub_columns`, one entry per current sub-column in board order. The key is absent (not `null`) for a stage with no sub-columns. The same `columns` shape is returned in the dwell section of `metrics/overview/` and in each `grouping` group's `columns`.
+
+```json
+"sub_columns": [
+  {
+    "sub_column_uid": "s4d8f2h6j9l3", "name": "Doing", "is_wait": false,
+    "current_count": 3, "start_count": 2, "end_count": 4,
+    "sample_size": 12, "percentiles": { "p50": 1.4, "p85": 3.2, "p95": null },
+    "blocked_days": 0.8
+  },
+  {
+    "sub_column_uid": "s7k1m5p9q2w6", "name": "Ready to pull", "is_wait": true,
+    "current_count": 5, "start_count": 1, "end_count": 5,
+    "sample_size": 9, "percentiles": { "p50": 0.8, "p85": 2.1, "p95": null },
+    "blocked_days": 0.5
+  }
+]
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `sub_column_uid` | string | Stable identifier of the sub-column |
+| `name` | string | Sub-column name |
+| `is_wait` | boolean | `true` for the stage's last sub-column, counted as wait time (#1102) |
+| `current_count` | integer | Cards not archived in this sub-column now |
+| `start_count` | integer or null | Cards here at the end of the range's first day, as cumulative flow's `start_count`; `null` when the range has no whole day yet (as cumulative flow), and then `null` in every entry |
+| `end_count` | integer or null | Cards here at the end of the range's last day, never past now; `null` as for `start_count` |
+| `sample_size` | integer | Closed visits in the range that spent time in this sub-column |
+| `percentiles` | object | `{p50, p85, p95}` of the time those visits spent in this sub-column, in days, under the same sample-size rule; each is `null` when the sample is too small |
+| `blocked_days` | number | *Added in 1.3* (#2757): blocked time in this sub-column inside the range, in days, unrounded. Never subtracted from any time: a block counts in the sub-column the card was in while blocked, so in the last sub-column it is wait and before it work |
+
+Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles. A visit with no gate record (its entering move predates gate recording, 1.3, or came before the stage had sub-columns, and no gate changed during it) has no recorded sub-column, so it is left out of every field but `current_count`, of the stage's `work_percentiles` and `wait_percentiles`, and of the heatmap's `throughput_wait_avg_days_per_column` and `age_wait_avg_days_per_column` means. It still counts in the stage's `percentiles`; it is also left out of `wait_share` and `split_sample_size` (#2750) and of the heatmap's work means. A cycle-time sample counts its time as work, and the cycle-time `wait_share` leaves that cycle out. A card created directly in a gated stage has a gate record (its creation movement's `to_gates_passed` is `0`), so that visit is not left out (*changed in 1.3*, #2822; creations recorded before the change are not rewritten). For a released [planned child](../features/board.md), `percentiles` and `sample_size` of a sub-column leave out its planned time, as the column's do (#2822): a sub-column it left before its release has no sample from that visit. `current_count` and `blocked_days` are not clipped. `blocked_days` reads the range's block rows (as `metrics/blocked/`): `metrics/overview/` reads them once for both sections, and `metrics/dwell/` on a board with a gated stage makes one more query for them.
 
 #### `GET /api/v1/boards/{id}/metrics/blocked/`
 
@@ -806,7 +951,7 @@ Add `date=YYYY-MM-DD`, a UTC day before today, for the cards behind that day's c
 - `columns` lists every current column in position order, by the column the card was in when it was blocked.
 - `reasons` lists the top ten reasons by days, then blocks, then name. Reasons that differ only in capitals or spacing are one reason, shown with its newest spelling. `reason_count` is how many distinct reasons there were before the cap.
 - `blocked_now` is the cards, not archived and not in a done column, that are blocked now, manually or by a relation.
-- Days are unrounded. A block counts for its part inside the range: an open block runs to now, or to the card's archive while it is archived, and every end stops at the end of the range.
+- Days are unrounded. A block counts for its part inside the range: an open block runs to now, or to the card's archive while it is archived, and every end stops at the end of the range. A block never counts while the card is in a done column, and counts again from a reopen (#2775, as in the [`analytics/` `blocked` object](#get-apiv1boardsidanalytics)).
 
 The `blocked` object on [`GET /api/v1/boards/{id}/analytics/`](#get-apiv1boardsidanalytics) keeps its own shape, rounded and keyed by column name.
 
@@ -841,7 +986,7 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 
 *Added in 1.3 (#2426).* Every chart of the Analytics overview in one response, computed from **one** load of the board's history. Calling `cycle-time`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked` and `attention` separately loads and replays that history seven times, which on a board with years of archived work holds several copies of it in the server process at once; the Analytics page uses this endpoint instead. The single-metric endpoints are unchanged and still answer on their own.
 
-**Query parameters:** the [shared filters](#flow-metrics) (`days`, or `from_date`/`to_date`, plus `swimlane_id`, `label_id`), `group_by` and `group_by_field_id` as on the four breakdown endpoints, `period` (`day` or `week`, default `week`) as on `throughput`, and `limit` (see [Capped lists](#flow-metric-limit)), which caps each section's lists as its own endpoint does. A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoints. The cumulative-flow `date` drill-down is not taken here; use `metrics/cumulative-flow/?date=` for it.
+**Query parameters:** the [shared filters](#flow-metrics) (`days`, or `from_date`/`to_date`, plus `swimlane_id`, `label_id`, `parent_id`), `group_by` and `group_by_field_id` as on the four breakdown endpoints, `period` (`day` or `week`, default `week`) as on `throughput`, and `limit` (see [Capped lists](#flow-metric-limit)), which caps each section's lists as its own endpoint does. A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoints. The cumulative-flow `date` drill-down is not taken here; use `metrics/cumulative-flow/?date=` for it.
 
 ```json
 {
@@ -861,6 +1006,35 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 
 **Permissions:** any board member (`viewer` and above), as on every `metrics/*` endpoint.
 
+#### `GET /api/v1/boards/{id}/metrics/parents/`
+
+*Added in 1.3 (#2754).* The parents of this board's cards that you can open: the choices for the [`parent_id` filter](#flow-metric-parent-filter), and whether `group_by=parent` has anything to show.
+
+**Permissions:** any board member (`viewer` and above). A board you cannot access returns `404`. A parent on a board you cannot open is left out, never named or counted, so two members can get different lists.
+
+**Query parameters:** none. The response is not paginated. The endpoint replays no history, so the [analytics limits](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large) (`analytics_busy`, `analytics_timeout`, `analytics_too_large`) do not apply to it.
+
+```json
+{
+  "term": "Initiative",
+  "term_plural": "Initiatives",
+  "parents": [
+    { "id": 118, "title": "Self-serve onboarding", "archived": false, "card_count": 6 },
+    { "id": 97, "title": "Billing migration", "archived": true, "card_count": 2 }
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `term` | string or null | The parent boards' singular name for a parent, when every listed parent's board sets the same one; otherwise `null`, including when the list is empty (say "Parent"). |
+| `term_plural` | string or null | The same for the plural name, decided separately; `null` means say "Parents". |
+| `parents` | array | Unarchived parents first, then archived ones, each group ordered by title. `[]` when there is none you can open. |
+| `parents[].id` | integer | The parent card's id: the value for `parent_id`. |
+| `parents[].title` | string | The parent card's title. |
+| `parents[].archived` | boolean | Whether the parent card is archived. |
+| `parents[].card_count` | integer | That parent's live (unarchived) children on this board, whatever the range or other filters. |
+
 ### `GET /api/v1/boards/{id}/movements/`
 Board-level movement history for all cards, sorted newest first.
 
@@ -875,17 +1049,20 @@ Board-level movement history for all cards, sorted newest first.
 | `swimlane_id` | integer | Filter by the card's current swimlane |
 | `to_column_id` | integer | Filter by destination column |
 | `moved_by_id` | integer | Filter by the user who performed the move |
-| `moved_after` | ISO date | Include movements on or after this date (e.g. `2026-01-01`) |
-| `moved_before` | ISO date | Include movements on or before this date |
+| `moved_after` | ISO date | Include movements on or after this date (e.g. `2026-01-01`), a day in the board's `time_zone` (UTC when `null`) |
+| `moved_before` | ISO date | Include movements on or before this date, a day in the board's `time_zone` (UTC when `null`) |
 | `parent_id` | integer | *Added in 1.3 (#2209).* Only movements of cards whose parent is this card. A parent you cannot open (or that does not exist) returns an empty page, the same answer as a parent with no children on this board. A non-integer returns `400` with `code: "invalid_query_param"` |
 | `exclude_type` | comma-separated string | Exclude movement types (e.g. `archived,unarchived` hides system events). A value containing a NUL (0x00) character returns `400` with `{"detail": "exclude_type must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3, #1887*; it was a `500` on PostgreSQL) |
 | `offset` | integer | Pagination offset (default: `0`). A negative value is treated as `0`; a value above `2^62` returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. |
+| `export` | string | An export format (for example `csv`), served only when an enterprise movement export backend is registered (the board's `capabilities.movement_export` is `true`); without one it is ignored and the JSON page is returned. In the OpenAPI schema since 1.3 (#2788); the parameter is older. |
 
 `export_min_role` also applies to movement exports requested with `?export=<format>`: a caller below the threshold receives the same `403` with `code: "export_restricted"` as the board export, and each successful export is recorded in the [export history](#get-apiv1boardsidexport-history). Movement exports share the board export rate limit (20 exports/hour per authenticated user, scope `board_export`; `429 Too Many Requests` when exceeded). Ordinary movement reads are not rate limited by it.
 
+*Changed in 1.3 (#2788):* `moved_after` and `moved_before` are days in the board's [`time_zone`](#get-apiv1boardsid), the same days the flow metrics bucket in, so a move the cumulative-flow `date` drill-down lists on a day is in this list filtered to that day. On a board in `Pacific/Auckland`, a move at 09:00 local time on 2 June (21:00 UTC on 1 June) matches `moved_after=2026-06-02&moved_before=2026-06-02`. A board whose `time_zone` is `null` keeps UTC days, as before.
+
 With neither `moved_after` nor `moved_before`, the full history is returned (no default date cutoff). Results are always paginated to `page_size: 50`, so a missing date window can't cause a runaway query.
 
-*(1.2+)* A `moved_after` or `moved_before` that is not a valid date (`YYYY-MM-DD`), or a `swimlane_id`, `to_column_id` or `moved_by_id` that is not an integer (or is outside the signed 64-bit range), returns `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}`. Earlier releases answered `500` for non-integer ids and unparseable dates; an id outside the signed 64-bit range matched nothing or errored, depending on the database. Values that were accepted before, such as an id of `0` (which matches nothing), are still accepted.
+*(1.2+)* A `moved_after` or `moved_before` that is not a valid date (`YYYY-MM-DD`), or a `swimlane_id`, `to_column_id` or `moved_by_id` that is not an integer (or is outside the signed 64-bit range), returns `400 Bad Request` with `{"detail": "...", "code": "invalid_query_param"}`; for an id the detail reads `<param> must be an integer.` (*changed in 1.3*, #2788: it said "a positive integer", which `0` and negative ids never had to be). Earlier releases answered `500` for non-integer ids and unparseable dates; an id outside the signed 64-bit range matched nothing or errored, depending on the database. Values that were accepted before, such as an id of `0` (which matches nothing), are still accepted.
 
 **Response**
 ```json
@@ -913,7 +1090,12 @@ With neither `moved_after` nor `moved_before`, the full history is returned (no 
       "moved_by": { "id": 3, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
       "moved_at": "2026-03-25T14:30:00Z",
       "movement_type": "move",
-      "notes": ""
+      "notes": "",
+      "from_gates_passed": null,
+      "from_gates_open": null,
+      "to_gates_passed": null,
+      "entry_unmet": null,
+      "imported_from_username": null
     }
   ]
 }
@@ -936,6 +1118,8 @@ Each result object fields:
 | `moved_at` | string | ISO 8601 timestamp |
 | `movement_type` | string | One of `move`, `archived`, `unarchived` |
 | `notes` | string | Optional notes recorded at move time |
+| `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | *Added in 1.3* (#1102). The [gate position](cards.md#new-read-fields) at each end of the movement; `null` where that end's column is not a gated stage. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822; earlier rows keep `null`) |
+| `entry_unmet` | array / null | *Added in 1.3* (#2655). The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
 | `imported_from_username` | string / null | *Since 1.2.* `null` unless the record was created by a board import with history; then `moved_by` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
 
 **Errors:** `404 Not Found` if the board does not exist or the caller has no access to it.
@@ -992,20 +1176,62 @@ The server rejects unknown top-level keys and type-checks each known key, but do
 | `labelIds` | integer[] | Label IDs to include |
 | `priorities` | string[] | Subset of `low`, `medium`, `high`, `urgent` |
 | `dueDate` | string \| null | One of `overdue`, `today`, `this_week`, `none`, or `null` for "no filter" |
+| `dueRange` | object | *Added in 1.3* (#2742). The Due date Custom range: `{from?, to?}`, each a calendar date `YYYY-MM-DD`, both inclusive. Either key may be left out for an open range; no other key is accepted, and a bound that is not a real date (`2026-02-30`, `20260301`, an empty string) is a `400` with `state_json.dueRange must be an object with optional "from" and "to" dates (YYYY-MM-DD).` The server does not order the bounds: a `from` after `to` is saved and matches nothing. Optional; absent means no range. Matched in the browser on each card's `due_date`. A separate key from `dueDate` so a client that predates it reads a saved range as no due-date filter |
 | `blockedOnly` | boolean | *Added in 1.3* (#1149). `true` shows only blocked cards (manual or relation). Absent means `false` |
-| `customFields` | object | Custom-field filter values keyed by numeric field id (digit string), at most 50 entries. Each value is `{kind: "text", query}`, `{kind: "number" \| "date", equals}` (strings), or `{kind: "choice" \| "multi_choice", values}` (at most 50 strings). Strings are capped at 500 characters. *Added in 1.3* (#2357): a `number` value may also carry `op`, one of `eq` (the default when absent), `between`, `empty` or `not_empty`, and `min` / `max` strings. A `between` needs a non-blank `min` or `max`; one empty bound means "at least" or "at most", both bounds are inclusive, and `min` greater than `max` is accepted (it matches no card). Every number value still carries `equals`, and clients write `equals: ""` for any op other than `eq`. An unknown `op` returns `400`. `date` values are unchanged: `equals` only. |
+| `customFields` | object | Custom-field filter values keyed by numeric field id (digit string), at most 50 entries. Each value is `{kind: "text", query}`, `{kind: "number" \| "date", equals}` (strings), or `{kind: "choice" \| "multi_choice", values}` (at most 50 strings). Strings are capped at 500 characters. *Added in 1.3* (#2357): a `number` value may also carry `op`, one of `eq` (the default when absent), `between`, `empty` or `not_empty`, and `min` / `max` strings. A `between` needs a non-blank `min` or `max`; one empty bound means "at least" or "at most", both bounds are inclusive, and `min` greater than `max` is accepted (it matches no card). Every number value still carries `equals`, and clients write `equals: ""` for any op other than `eq`. An unknown `op` returns `400`. `date` values are unchanged: `equals` only. *Added in 1.3* (#2653): a `choice` value, used for a dimension field, may also carry `resolutions` (distinct strings from `open`, `not_set`, `done`, `not_applicable`), `unassigned` (boolean) and `stale` (boolean), all optional. A `{kind, values}` entry saved earlier stays valid. Unknown keys on a `choice` or `multi_choice` entry are ignored, as before 1.3, and so are these three keys on a `multi_choice` entry. |
 | `visibleCustomFieldFilterIds` | integer[] | IDs of custom-field filters shown in the filter bar, at most 50 |
-| `laneFilter` | object | *Added in 1.3* (#2205). Rules that hide swimlanes by swimlane field values: `{items: [...]}`, at most 20 items and 50 rules in all. A rule is `{kind: "rule", id, join, field, op, value?, min?, max?}`: `id` a non-negative integer, `join` `"and"` or `"or"` (ignored on the first), `field` a swimlane field id, `"name"`, `"contact_email"` (*added in 1.3*, #2336: the lane's built-in name and contact email, matched as text; they take no `between`, `min` or `max`) or `"health_status"` (*added in 1.3*, #2247: the lane's effective health status; it takes `is` / `is_not` with a `value` of `on_track`, `at_risk` or `off_track`, or `is_set` / `is_empty` with no `value`, `min` or `max`; any other op or value is rejected, except that an absent or `""` `value` on `is` / `is_not` is accepted as a rule not finished yet, which the client ignores), or `null` (not chosen yet), `op` one of `is`, `is_not`, `between`, `contains` (*added in 1.3*, #2226, for text and URL fields), `is_set` and `is_empty` (*added in 1.3*, #2247, valid only on `health_status`), `not_contains` and `wildcard` (*added in 1.3*, #2227, text and URL fields: a case-insensitive negative substring match, and a match of any part of the value where `*` is any run of characters and `?` one character), and `value` / `min` / `max` strings of at most 500 characters. A `contains`, `not_contains` or `wildcard` rule must carry a `value` string (empty while the user has not typed yet) and no `min` or `max`. *Added in 1.3* (#2438): a rule on a **checkbox** swimlane field uses `is` with a `value` of `"true"` or `"false"` (a lane with no stored value counts as `"false"`); a rule on a **multi-select** field uses `is` or `is_not` with a `value` holding one entry (any-of is an `or` chain of single entries). The shape is unchanged, the server checks the shape and not the field's type, and neither type takes `is_set` or `is_empty`. A client that does not know these types treats such a rule as unusable and ignores it. The op list only grows; a client drops a rule whose op it does not know. A group is `{kind: "group", id, join, rules: [rule, ...]}`; groups do not nest. `hideUnmatched` (*added in 1.3*, #2214) is an optional boolean beside `items`: hide lanes with no matching card while a card filter is active; it is a setting, not a rule, so `{items: [], hideUnmatched: true}` is valid. Unknown keys are rejected. Absent means no lane filter |
+| `laneFilter` | object | *Added in 1.3* (#2205). Rules that hide swimlanes by swimlane field values: `{items: [...]}`, at most 20 items and 50 rules in all. A rule is `{kind: "rule", id, join, field, op, value?, values?, min?, max?}`: `id` a non-negative integer, `join` `"and"` or `"or"` (ignored on the first), `field` a swimlane field id, `"name"`, `"contact_email"` (*added in 1.3*, #2336: the lane's built-in name and contact email, matched as text; they take no `between`, `min` or `max`) or `"health_status"` (*added in 1.3*, #2247: the lane's effective health status; it takes `is` / `is_not` with a `value` of `on_track`, `at_risk` or `off_track`, or `is_set` / `is_empty` with no `value`, `min` or `max`; any other op or value is rejected, except that an absent or `""` `value` on `is` / `is_not` is accepted as a rule not finished yet, which the client ignores), or `null` (not chosen yet), `op` one of `is`, `is_not`, `between`, `contains` (*added in 1.3*, #2226, for text and URL fields), `is_set` and `is_empty` (*added in 1.3*, #2247, valid only on `health_status`), `not_contains` and `wildcard` (*added in 1.3*, #2227, text and URL fields: a case-insensitive negative substring match, and a match of any part of the value where `*` is any run of characters and `?` one character), and `value` / `min` / `max` strings of at most 500 characters. A `contains`, `not_contains` or `wildcard` rule must carry a `value` string (empty while the user has not typed yet) and no `min` or `max`. *Added in 1.3* (#2438): a rule on a **checkbox** swimlane field uses `is` with a `value` of `"true"` or `"false"` (a lane with no stored value counts as `"false"`); a rule on a **multi-select** field uses `is` or `is_not` with a `value` holding one entry. The server checks the shape and not the field's type, and neither type takes `is_set` or `is_empty`. A client that does not know these types treats such a rule as unusable and ignores it. *Added in 1.3* (#2659): a multi-select rule may instead name several entries in `values`, a list of 1 to 100 non-empty strings (the most choices a multi-select field may have) of at most 500 characters each. `is` matches a lane holding any of them and `is_not` a lane holding none of them; a lane with no value fails `is` and passes `is_not`. `values` is valid only with `is` or `is_not` on a swimlane field id (not a built-in or `null`) and never together with `value`, `min` or `max`; any other use is a `400`. As with `value` on a custom field, the server does not check entries against the field's choices; an entry no lane holds matches nothing. Clients write a one-entry rule as `value`, so a single-value rule keeps its shape, and `value` is never removed. A client released before #2659 reads only `value`, so it sees a `values` rule as unfinished and ignores it rather than applying part of it. The op list only grows; a client drops a rule whose op it does not know. A group is `{kind: "group", id, join, rules: [rule, ...]}`; groups do not nest. `hideUnmatched` (*added in 1.3*, #2214) is an optional boolean beside `items`: hide lanes with no matching card while a card filter is active; it is a setting, not a rule, so `{items: [], hideUnmatched: true}` is valid. Unknown keys are rejected. Absent means no lane filter |
 | `subColumnIds` | integer[] | *Added in 1.3* (#2367). Show only cards in these sub-columns (ids from a column's `sub_columns`); at most 50 integers. Absent means no sub-column filter |
 | `trackStates` | string[] | *Added in 1.3* (#2367). Show only cards with at least one track on their own stage in one of these states: `done`, `open`, `not_applicable`. Absent means no track-state filter |
 | `parentFilter` | string \| integer | *Added in 1.3* (#2209). The Parent filter on a child board: `"any"` (cards with a parent), `"none"` (cards without one) or a parent card's id (a positive integer). The server checks the shape only; the client matches it on each card's `parent`, so an id that names a card the viewer cannot open matches nothing. Absent means any card |
+| `parentLaneFilter` | integer | *Added in 1.3* (#2370). The Parent lane filter on a child board: a lane id on a parent board (a positive integer). The server checks the shape only; the client matches it on each card's `parent.swimlane_id`, so a lane of a parent the viewer cannot open matches nothing. Absent means any card. Any other value is a `400` |
 | `plannedFilter` | string | *Added in 1.3* (#2550). The Planned filter on a child board: `"hide"` (leave planned children out) or `"only"` (only planned children). Optional; absent means Any. Matched in the browser on each card's own `planned` field, so it names no column. Any other value is a `400` |
+| `entryFilter` | string | *Added in 1.3* (#2656). The Entry requirements filter: `"unmet"` (cards that don't meet their column's entry requirements in their lane) or `"overridden"` (those overridden into their current column). Optional; absent means Any. Matched in the browser; any other value (including a non-string) is a `400` with `state_json.entryFilter must be "unmet" or "overridden".` |
 
-All keys are optional. The total serialized size of `state_json` must not exceed 64 KB. String values (`search`, custom-field `query`, `equals`, `min`, `max` and `values` entries, and lane-rule `value`, `min`, and `max`) must not contain NUL (0x00) characters; they return `400`.
+All keys are optional. The total serialized size of `state_json` must not exceed 64 KB. String values (`search`, custom-field `query`, `equals`, `min`, `max` and `values` entries, and lane-rule `value`, `values` entries, `min`, and `max`) must not contain NUL (0x00) characters; they return `400`.
 
 **Compatibility (#2357):** the number `op`, `min` and `max` keys are additive and follow the 1.0+ API stability rules: the op list only grows, and `equals` is never removed or retyped. A client released before 1.3 reads only `equals`, so it treats a range, "is empty" or "has a value" entry (whose `equals` is `""`) as no filter on that field; it keeps the `op`, `min` and `max` keys when it saves a preset again, unless the user edits that field's filter in the old client, which rewrites the entry as `equals` only.
 
-**Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, a filter with the same name already exists for this user on this board, `state_json` contains unknown keys or wrong-typed values, or `state_version` is not an integer between 1 and 32767.
+**Dimension filter keys (#2653, *Added in 1.3*):** a `choice` entry may carry `resolutions`, `unassigned` and `stale` next to `values`:
+
+```json
+{
+  "state_json": {
+    "customFields": {
+      "12": {
+        "kind": "choice",
+        "values": ["Platform"],
+        "resolutions": ["open", "not_set"],
+        "unassigned": true,
+        "stale": false
+      }
+    }
+  }
+}
+```
+
+| Key | Type | Description |
+|---|---|---|
+| `resolutions` | string[] | Distinct values from `open`, `not_set`, `done`, `not_applicable` (at most 4) |
+| `unassigned` | boolean | Narrows to cards that are open or not set and have no plan owner |
+| `stale` | boolean | Narrows to cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` or more |
+
+The server checks shape only and does not check the keys against the field. The client applies them to dimension fields. Matching is client-side: `resolutions` and the exact `values` are OR-ed, then `unassigned` and `stale` narrow the result. Additive, so older `{kind, values}` entries and clients are unaffected.
+
+**Due date Custom range (#2742, *Added in 1.3*):** `dueRange` is optional and additive. The client writes `dueDate: null` alongside it; the server does not enforce that pairing.
+
+```json
+{
+  "state_json": {
+    "dueDate": null,
+    "dueRange": { "from": "2026-03-01", "to": "2026-03-31" }
+  }
+}
+```
+
+`{"from": "2026-03-01"}` (no end) and `{"to": "2026-03-31"}` (no start) are valid. A malformed `dueRange` returns `400` with the message given in the `dueRange` row above. A filter saved without `dueRange` reads back unchanged.
+
+**Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, a filter with the same name already exists for this user on this board, `state_json` contains unknown keys or wrong-typed values, or `state_version` is not an integer between 1 and 32767. Since 1.3 (#2653) also `400` when a `choice` entry's `resolutions` is not a list of distinct values from `open`, `not_set`, `done`, `not_applicable`, or `unassigned` / `stale` is not a boolean. The error body is `{"detail": "..."}`.
 
 ### `DELETE /api/v1/boards/{id}/saved-filters/{filter_id}/`
 Delete a saved filter preset. Only its owner can delete it; deleting another user's filter returns `404 Not Found`.
@@ -1052,7 +1278,7 @@ Export the board as JSON (`application/json`). Same permissions as the CSV varia
 
 The top-level `schema_version` is always `2` in 1.1+ exports. The importer reads versions 0 (pre-1.0, no field present), 1, and 2. Version 2 adds `archived_at` per card, `movement_type`, movement `notes`, and comment `created_at`.
 
-Each card also carries `movements` (`{from_column, to_column, from_swimlane, to_swimlane, moved_by, moved_at, notes, movement_type}`, one per `CardMovement`) and `activities` (`{event_type, from_value, to_value, actor, created_at}`, one per `CardActivity`) arrays, mirroring the [movements](cards.md#history) and [activities](cards.md#history) endpoints. `moved_by`/`actor` are usernames, not user objects, and `null` once the acting user is deleted. Since 1.2 both also carry `imported_from_username` (additive; `schema_version` stays `2`): `null` for history recorded on the board, and the source username for a row that came from an earlier import. Each card's `comments` (`{author, body, created_at}`) carry it too since 1.2, with the same meaning (#1702). Since 1.3 (#2199) each activity also carries `item_text`: the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, and the custom field's name on `custom_field_changed` entries (#1921), `null` otherwise (additive; `schema_version` stays `2`). On import a missing `item_text` is `null`; a present one must be `null` or a string of at most 500 characters, otherwise the import fails with `400`. Since 1.3 (#2594) each activity also carries `assigned_by`: the username of who assigned the card on an assignee `override_used` entry, `null` otherwise (additive; `schema_version` stays `2`). Import ignores it: like `actor`, history is not attributed to an account on the file's word, so an imported override entry names no assigner. Since 1.3 (#2052), a movement whose column or swimlane was deleted carries its recorded name instead of `null`; `schema_version` stays `2`.
+Each card also carries `movements` (`{from_column, to_column, from_swimlane, to_swimlane, moved_by, moved_at, notes, movement_type}`, one per `CardMovement`) and `activities` (`{event_type, from_value, to_value, actor, created_at}`, one per `CardActivity`) arrays, mirroring the [movements](cards.md#history) and [activities](cards.md#history) endpoints. `moved_by`/`actor` are usernames, not user objects, and `null` once the acting user is deleted. Since 1.2 both also carry `imported_from_username` (additive; `schema_version` stays `2`): `null` for history recorded on the board, and the source username for a row that came from an earlier import. Each card's `comments` (`{author, body, created_at}`) carry it too since 1.2, with the same meaning (#1702). Since 1.3 (#2199) each activity also carries `item_text`: the checklist item's text on `checklist_item_assigned` and `checklist_item_due_changed` entries, and the custom field's name on `custom_field_changed` entries (#1921) and on the dimension plan entries (#2703), `null` otherwise (additive; `schema_version` stays `2`). On import a missing `item_text` is `null`; a present one must be `null` or a string of at most 500 characters, otherwise the import fails with `400`. Since 1.3 (#2594) each activity also carries `assigned_by`: the username of who assigned the card on an assignee `override_used` entry, `null` otherwise (additive; `schema_version` stays `2`). Import ignores it: like `actor`, history is not attributed to an account on the file's word, so an imported override entry names no assigner. Since 1.3 (#2052), a movement whose column or swimlane was deleted carries its recorded name instead of `null`; `schema_version` stays `2`.
 
 On import with `history` on, every movement and activity entry is recorded under the importing user and keeps the file's time. Its source name is kept as text in `imported_from_username`: the entry's own value when the file has one (a re-exported import), otherwise its `moved_by` / `actor`, or `""`. Only `assignee` is resolved to an account; source names never are. `imported_from_username` must be a string or `null`, at most 150 characters, with no NUL characters.
 
@@ -1061,6 +1287,10 @@ Since 1.2 (#1906), import also restores each card's `created_at` from the file, 
 Comments (with `comments` on) work the same way since 1.2: each is posted under the importing user, keeps the file's `created_at`, and keeps its source name in `imported_from_username`: the comment's own value when the file has one, otherwise its `author` (a string; any other value is ignored, as before), or `""`. An `author` is never resolved to an account, and one over 150 characters is cut to 150. The same `imported_from_username` validation applies.
 
 Since 1.2 the payload also carries the board's `custom_fields` schema and each card's `custom_field_values`, keyed by field name. Both are **additive**: `schema_version` stays `2`. JSON import restores both (see [Custom fields on import](#custom-fields-on-import)).
+
+Since 1.3 (#2651) each card also carries `custom_field_values_changed_at`, keyed the same way: when each value last changed, as an ISO 8601 timestamp or `null` when unknown. JSON import restores it with the value, so a moved board keeps each dimension's age in state; a missing, malformed or future time imports as `null`. A file without the key imports every value with `null`. CSV export and import do not carry it.
+
+Since 1.3 (#2704) each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/custom-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`. JSON import restores plans with the `cards` option, recorded as updated by the importer. The owner resolves like a card's `assignee` (only users the importer can already see); an owner that does not resolve imports as `null` (Unassigned). An entry naming no imported dimension field, or whose `next_action` is not a string of at most 200 characters, is dropped; a `target_date` that is not `YYYY-MM-DD` imports as `null`; an entry left empty is not stored. Each entry counts toward the 50,000-row limit. CSV export and import do not carry plans, and board templates carry none.
 
 Also since 1.2, each card carries `external_ref` (`{ provider, ref, url }`, or `null` when unset). On import it is restored after validation against the same rules as the card API; invalid entries are silently dropped. CSV export and import do not carry it.
 
@@ -1076,11 +1306,29 @@ Since 1.3 (#1448), a top-level `relations` array, last in the payload, carries t
 
 On JSON import, relations are restored after the cards are created, with the `cards` option (with `cards` off they are counted in `import_summary.skipped.relations`), under the importing user. A file without `relations` imports without relations. `relations` must be an array (otherwise `400`) of at most 10,000 entries (`400` with code `limit_exceeded`), and each entry counts toward the 50,000-row limit. Its entries are lenient, like `external_ref`: an entry that is not an object, has an unknown `kind`, names an index that is not an integer or is outside `cards`, or relates a card to itself is dropped, not fatal. So is any entry the [relations API](cards.md#relations-since-12) would refuse: a duplicate, the reverse of a `relates_to` already listed, and the second half of a direct `blocks` cycle (A blocks B and B blocks A; the first listed is kept). Dropped entries are not counted in `skipped`.
 
-Both export formats read the card rows in chunks of 500 (since 1.3, #1962): the cards and their related rows (movements, comments and the rest) are fetched from the database one chunk at a time rather than for the whole board at once. Only those database rows are bounded by the chunk. The file is not streamed: the JSON document, with every card's entry, and the CSV body are still built whole in memory before the response is sent, and `deleted_card_history` and `relations` are each read in one pass. A board of fewer than 500 cards reads its cards in the same queries as before chunking; one of 500 cards or more adds one query for the ordered list of card ids and, per further chunk, one card query plus one per related collection. No snapshot is held across chunks, but cards come in the order of that id list, so no card appears twice and a card that exists throughout the export is never skipped, even if cards move meanwhile. A card deleted while the export runs may be left out, and one deleted after it was exported is not also listed in `deleted_card_history`. There is no size limit, so a board that exported before still exports.
+Both export formats read the card rows in chunks of 500 (since 1.3, #1962): the cards and their related rows (movements, comments and the rest) are fetched from the database one chunk at a time rather than for the whole board at once. Since 1.3 (#2585) the CSV response is also streamed, one chunk of cards at a time, so the memory used to build it is bounded by the chunk rather than the board (bytes a slow client has not yet read still wait in the reverse proxy's or server's buffer). The bytes are the same as before; the response has no `Content-Length` header. The JSON export is not streamed and stays whole by decision: its document is built in memory before the response is sent (the `relations` indexes and `deleted_card_history` depend on every card having been read), so only its database rows are bounded by the chunk, and `relations` is read in one pass. Each record type in `deleted_card_history` is read in chunks of 500 the same way (since 1.3, #2581), so a type with 500 rows or more adds the same id-list and per-chunk queries; the section's entries are still built whole. A board of fewer than 500 cards reads its cards in the same queries as before chunking; one of 500 cards or more adds one query for the ordered list of card ids and, per further chunk, one card query plus one per related collection. No snapshot is held across chunks, but cards come in the order of that id list, so no card appears twice and a card that exists throughout the export is never skipped, even if cards move meanwhile. A card deleted while the export runs may be left out, and one deleted after it was exported is not also listed in `deleted_card_history`. There is no size limit, so a board that exported before still exports.
+
+Because the CSV is streamed, an error after the first chunk (a database outage, for example) cannot change the `200` status already sent. The server logs `CSV export of board <id> failed after the response started` and stops without terminating the body, so the download stays unfinished until the client or reverse proxy times it out, and fails. Treat a CSV download that did not complete as incomplete. A reverse proxy must speak HTTP/1.1 to the backend to detect a response cut off by a server restart; the bundled nginx (1.30) does by default, while with HTTP/1.0 upstream, a streamed body ends when the connection closes and a partial file can look complete (set `proxy_http_version 1.1` on an older nginx). An error in the first chunk is still a `500`.
 
 Since 1.3 (#1101), each column object also carries its [policy](#column-policy-since-13) (`null` when it has none). Additive: `schema_version` stays `2`, and JSON import restores it after checking it like the column API does.
 
-Since 1.3 (#2454), the payload also carries the board's `parent_name_singular`, `parent_name_plural` and `cards_can_have_children`. Additive: `schema_version` stays `2`. JSON import restores them on the new board, applying the same rules as a `PATCH` (names are trimmed, at most 24 characters, and refused with `400` if they contain control, zero-width or bidi characters; `cards_can_have_children` must be a boolean). A file without the keys imports with the defaults (empty names, flag off). Links are not exported, so an imported board with the flag on starts with no links. CSV import and export carry no board settings and are unchanged.
+Since 1.3 (#2454), the payload also carries the board's `parent_name_singular`, `parent_name_plural` and `cards_can_have_children`. Additive: `schema_version` stays `2`. JSON import restores them on the new board, applying the same rules as a `PATCH` (names are trimmed, at most 24 characters, and refused with `400` if they contain control, zero-width or bidi characters; `cards_can_have_children` must be a boolean). A file without the keys imports with the defaults (empty names, flag off). Parent/child links, planned children (`needed_at_column`, `planned_released_at`), the removed-link record and `default_child_board` are not exported or imported, so an imported board with the flag on starts with no links. See [Export & import](../features/board.md#export-import). CSV import and export carry no board settings and are unchanged.
+
+Since 1.3 (#2761), the payload also carries these board settings, all additive (`schema_version` stays `2`; a file without the keys imports with the defaults):
+
+| Key | Carried as | On import |
+|---|---|---|
+| `time_zone` | IANA name or `null` | Must be a tz database name, as on `PATCH`; `""` or `null` is UTC. Otherwise `400`. |
+| `default_preset` | `"classic"`, `"default"` or `null` | Anything else is `400`. |
+| `commitment_column` | the column's **name** or `null` | Re-keyed to the new column's uid. A name that is not one of the file's columns, or names a done column (the `PATCH` refuses it), is left unset and counted in `import_summary.skipped.board_settings`. |
+| `swimlane_rollup_field` | the custom field's **name** or `null` | Re-keyed to the new field. A name that is not a number field of the file's `custom_fields` is left unset and counted in `skipped.board_settings`. |
+| `health_status`, `health_status_note` | the manual pin and its note | Same rules as `POST health-status/`: the note is whitespace-flattened and at most 280 characters (`400` otherwise), and is dropped when `health_status` is `null`. The pin is attributed to the importing user and time; no health history is imported. |
+| `health_review_days` | `1` to `365` or `null` | Otherwise `400`. |
+| `health_auto_enabled`, `health_off_track_cards` | boolean, `1` to `1000` | Otherwise `400`. With auto health on, the computed status is calculated once the cards exist. |
+
+Each swimlane also carries `default_team`, the usernames of its [default team](../features/board.md#export-import) in team order, limited to people still listed as active, non-viewer members of the board. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since readers that act on the team (pre-assignment, the chooser, the Edit swimlane warning) filter it by the board's member list. The swimlane's `default_team` field still lists the stored person, as it does for a member who was later demoted.
+
+Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
 Since 1.3, each swimlane object also carries its [limits](#swimlane-limits-since-13): `wip_limit`, `weight_limit`, `limit_enforcement`, and `limit_columns`, the names of the columns that count (or `null` for the default, every column not marked done). Names, not ids, because the file keys columns by name and an import creates new ids. All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
 
@@ -1088,7 +1336,8 @@ Since 1.3 (#1102, #1921), the export carries [gated stages](cards.md#gated-stage
 
 - Each column carries `sub_columns` (the ordered sub-column names; `[]` for a plain column) and `tracks` (the names of the dimension fields bound to the stage, in order). Each swimlane carries `not_applicable_tracks`, the names of the dimension fields the lane is exempt from. Each `custom_fields` entry carries `is_dimension` and `choice_resolutions` (choice name to `satisfied` or `not_applicable`).
 - Each card carries `gates_passed` (its sub-column index, `0` to the column's sub-column count minus one; larger or non-integer values are a `400`) and `gate_transitions`, its gate history oldest first (`{kind, from_index, to_index, column, sub_column, reason, cause, actor, created_at, imported_from_username, movement_index}`). `movement_index` is the position of the movement that caused the transition in the same card's `movements` array, or `null`.
-- Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a gated stage; anything else is a `400`).
+- Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a gated stage; anything else is a `400`). A card creation in a gated stage counts as touching it and carries `to_gates_passed: 0` (since 1.3, #2822); creations recorded before that change export `null`.
+- Since #2655, each movement also carries `entry_unmet`, the [Warn record](cards.md#entry-requirements-since-13-1923) of a move into a Warn column with unmet entry requirements (`null` otherwise). It is informational: its uids name the source board's requirements, so import ignores the key.
 
 On import, `gates_passed` is restored whatever the `history` option. `gate_transitions` are restored only with `history` on, attributed to the importing user with the file's `actor` kept in `imported_from_username`; an unknown `kind` is skipped and an unknown `cause` becomes `import`. A transition is re-linked to its movement through `movement_index`; a `null`, absent or out-of-range index leaves the link empty, because the file has no other safe key.
 
@@ -1099,6 +1348,15 @@ Since 1.3 (#2243), each swimlane object also carries its [lane health status](..
   "schema_version": 2,
   "name": "Sales Pipeline",
   "description": "",
+  "time_zone": "America/Los_Angeles",
+  "commitment_column": "Backlog",
+  "swimlane_rollup_field": null,
+  "default_preset": null,
+  "health_status": null,
+  "health_status_note": null,
+  "health_review_days": null,
+  "health_auto_enabled": false,
+  "health_off_track_cards": 3,
   "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
@@ -1112,6 +1370,7 @@ Since 1.3 (#2243), each swimlane object also carries its [lane health status](..
       "weight_limit": null,
       "limit_enforcement": null,
       "limit_columns": null,
+      "default_team": ["alice"],
       "not_applicable_tracks": []
     }
   ],
@@ -1142,7 +1401,7 @@ Since 1.3 (#2243), each swimlane object also carries its [lane health status](..
       "comments": [{ "author": "bob", "body": "On it.", "created_at": "2026-03-02T09:00:00Z", "imported_from_username": null }],
       "checklist": [{ "text": "Write tests", "is_checked": false, "assignee": "bob", "due_date": "2026-04-02" }],
       "movements": [
-        { "from_column": null, "to_column": "Backlog", "from_swimlane": null, "to_swimlane": "Acme Corp", "moved_by": "alice", "moved_at": "2026-03-01T10:00:00Z", "notes": "", "movement_type": "move", "imported_from_username": null, "from_gates_passed": null, "from_gates_open": null, "to_gates_passed": null }
+        { "from_column": null, "to_column": "Backlog", "from_swimlane": null, "to_swimlane": "Acme Corp", "moved_by": "alice", "moved_at": "2026-03-01T10:00:00Z", "notes": "", "movement_type": "move", "imported_from_username": null, "from_gates_passed": null, "from_gates_open": null, "to_gates_passed": null, "entry_unmet": null }
       ],
       "gates_passed": 0,
       "gate_transitions": [],
@@ -1156,6 +1415,8 @@ Since 1.3 (#2243), each swimlane object also carries its [lane health status](..
 
 ### `GET /api/v1/boards/{id}/export-history/`
 Return recent successful board exports for audit (#842). Requires board `admin` or `site_admin`; the owner always resolves to `admin`. A `member`, `collaborator`, or `viewer` gets `403 Forbidden` with body `{"detail": "Export history is restricted to board admins."}`. Failed exports (permission denied, rate limited) are not logged.
+
+A CSV export is recorded before its first byte is sent (since 1.3, #2585), because a download that is cut off has still delivered data: its `row_count` is the board's card count until the download completes, then the number of rows sent. So an interrupted CSV download appears in this list.
 
 **Query parameters:** `offset` (default `0`) and `page_size` (default `50`, max `200`).
 
@@ -1265,7 +1526,7 @@ Three more options are not include flags. They move the file's dates (see [Date 
 
 | Key | Type | Effect |
 |---|---|---|
-| `shift_dates_from` | `YYYY-MM-DD` string, JSON only, optional | The day to move dates *from*. Moves every date in the file by the whole days between this date and the target day (`shift_dates_to`, default today): card due dates, checklist item due dates (since 1.3, #445), `date` custom field values on cards and swimlanes, the timestamps on cards (including a blocked card's `blocked_at`), comments, movements, activities and, since 1.3 (#1149), block history entries (`blocks[].blocked_at` / `unblocked_at`, so block durations are unchanged), and the old and new values of due-date-change history entries (card and checklist item). Spacing between dates is preserved. When absent, a file's own top-level `date_anchor` is used in its place; a file without one is not shifted. Must not be in the future or more than 10 years ago. Used by the sample gallery with a sample's `date_anchor`. When given, it is echoed in `import_summary.options_applied` and the `board.created` event's `import_options`. |
+| `shift_dates_from` | `YYYY-MM-DD` string, JSON only, optional | The day to move dates *from*. Moves every date in the file by the whole days between this date and the target day (`shift_dates_to`, default today): card due dates, checklist item due dates (since 1.3, #445), `date` custom field values on cards and swimlanes, the timestamps on cards (including a blocked card's `blocked_at`), comments, movements, activities and, since 1.3 (#1149), block history entries (`blocks[].blocked_at` / `unblocked_at`, so block durations are unchanged), and the old and new values of due-date-change history entries (card and checklist item) and of `date` custom field changes, and the due date a `planned_released` entry records. Since 1.3 (#2580) the history of deleted cards (`deleted_card_history`: movements, activities, blocks and gate transitions) moves by the same offset. Since 1.3 (#2651, #2704) so do each card's dimension plan target dates (`dimension_plans[*].target_date`), its per-field value change times (`custom_field_values_changed_at`) and the old and new values of dimension target date history entries (#2703). Spacing between dates is preserved. When absent, a file's own top-level `date_anchor` is used in its place; a file without one is not shifted. Must not be in the future or more than 10 years ago. Used by the sample gallery with a sample's `date_anchor`. When given, it is echoed in `import_summary.options_applied` and the `board.created` event's `import_options`. |
 | `shift_dates` | boolean, JSON only, optional, default `true` | `false` turns all shifting off: the file's dates are imported exactly as written, its `date_anchor` is not read, and `shift_dates_to` is ignored. Sending it with `shift_dates_from` is a contradiction and is rejected. Added in 1.2 (#1949). Echoed in `options_applied` when sent. |
 | `shift_dates_to` | `YYYY-MM-DD` string, JSON only, optional, default today (UTC) | The day to move dates *to*: the shifted board is dated around this day instead of today. Used only when dates shift (an explicit `shift_dates_from` or the file's `date_anchor`); otherwise ignored. It may be earlier than the source date, which moves dates back. Must not be in the future (UTC) or more than 10 years ago, so imported history never lands after the moment of import. Added in 1.2 (#1949). Echoed in `options_applied` and `import_options` when sent and applied. |
 
@@ -1410,7 +1671,9 @@ Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `impor
       "movements": 12,
       "activities": 30,
       "colors": 0,
-      "assignees": 0
+      "assignees": 0,
+      "team_members": 0,
+      "board_settings": 0
     }
   },
   "board": { "id": 512, "uid": "bd_1a2b3c4d5e6f7890", "name": "Imported: Roadmap", "...": "same fields as above" },
@@ -1425,7 +1688,7 @@ Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `impor
 | Field | Description |
 |---|---|
 | `import_summary.options_applied` | All five options as resolved, including dependents that followed `cards`, plus `shift_dates_from` (a `YYYY-MM-DD` string) when it was sent or the file's `date_anchor` was used in its place, `shift_dates` when it was sent, and `shift_dates_to` when it was sent and dates moved. A CSV import reports `comments`, `checklist`, and `history` equal to `cards`. |
-| `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
+| `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. Since 1.3 (#2761) `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column` or `swimlane_rollup_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
 
 The `board.created` event for the new board carries the resolved options as an additional `import_options` field.
 
@@ -1666,7 +1929,7 @@ In `mapping.columns`, `position` is `null` for a list that will not be imported 
 
 The board comes back as `board`, with a `summary`. `board` has the shape of `GET /api/v1/boards/{id}/`; `summary` repeats the preview's `counts`, `result`, `warnings`, and `unmappable`. The OpenAPI document names these `TrelloImportPreview` (the `dry_run=true` 200) and `TrelloImportConfirm` (this 201).
 
-*Changed in 1.3 (#1903):* the body also carries the native import's envelope: the board's fields at the top level and the summary again as `import_summary`, so both imports return the same four keys (`board`, `summary`, `import_summary`, and the board's fields). Nothing was removed. The summary's contents still differ by source: a Trello summary has `counts`, `result`, `warnings` (objects) and `unmappable`; a native one has `options_applied`, `skipped` and, for CSV, `warnings` (strings). Error bodies carry a `code` (see [Import error codes](#import-error-codes)).
+*Changed in 1.3 (#1903):* the body also carries the native import's envelope: the board's fields at the top level and the summary again as `import_summary`, so both imports return the same four keys (`board`, `summary`, `import_summary`, and the board's fields). Nothing was removed. The summary's contents still differ by source: a Trello summary has `counts`, `result`, `warnings` (objects) and `unmappable`; a native one has `options_applied`, `skipped` and `warnings` (strings; always for CSV, and for JSON only when an entry requirement was skipped, since 1.3). Error bodies carry a `code` (see [Import error codes](#import-error-codes)).
 
 ```json
 {
@@ -1728,6 +1991,8 @@ Creating the board broadcasts `board.created` on the same channels as the native
 Add or update a board member. Requires board admin: a caller with no access gets `404`, a member below admin gets `403`. Cannot modify a site admin's existing board membership (the same restriction as `DELETE` below); a site admin with no membership on the board is added like any other active user.
 
 For a caller who is not a site admin, the response (and the `member.added` / `member.updated` event) omits `is_site_admin` for every target. When the target is a site admin with no direct membership, the stored role is the higher of the requested role and the role the user already holds through a group, so the new membership never lowers it (any other user's new direct membership keeps its ordinary precedence over a group-inherited role). `is_site_admin` is therefore optional here (not in the OpenAPI `required` list): a site-admin caller gets it, others do not.
+
+*(1.3+, #1942)* A request that would store a role below `admin` for a user who is already an admin of the board through its group (or a parent group) returns `400 Bad Request` with `"code": "group_admin_role_floor"` and writes nothing. Branch on `code`. Raising the stored role to `admin`, or a request that leaves the stored role as it is, is accepted, and removing a direct membership returns the user to their group role.
 
 *(1.3+, #1828)* A request that would give the board owner a stored role below `admin` returns `400 Bad Request` and writes nothing, for every caller including site admins:
 
@@ -2107,9 +2372,49 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 **Request** `{ "order": [3, 1, 4, 2] }`. `order` must be **exactly** this board's current column IDs: every column once, no duplicates, no ID from another board. A partial list, a duplicate, a foreign ID, or (on a board that has columns) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, #1302 — same
 rule as checklist-item reorder, #1292.)*
 
+*(1.3+, #2553)* A reorder also releases each [planned child](../features/board.md#planned-child) whose Needed column now sits at or before its parent's current column, as if the parent had reached it, and sends `card.parent_changed` (card ids only) to each affected child board.
+
 *(1.3+, #2500)* A reorder that changes which column is first sends the same `card.children_bulk_changed` to each parent board whose cards have live children in the old or new first column; a reorder that keeps the first column sends none. See [WebSockets](websockets.md).
 
 ---
+
+### `PUT /api/v1/boards/{id}/columns/{col_id}/entry-requirements/` (since 1.3, #1923)
+
+Replace a column's entry requirements. **Board admin or site admin only**
+(`403` otherwise). Replace-all: the `requirements` list becomes the column's
+whole list, in order (at most 10). Emits `column.updated`.
+
+```json
+{
+  "entry_enforcement": "block",
+  "requirements": [
+    {"field_uid": "a1b2c3", "operator": "gt", "operand": "50000"},
+    {"field_set_uid": "d4e5f6", "operator": "set_complete"}
+  ]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `entry_enforcement` | Optional. `warn`, `block`, `hard` or `null`. When omitted, a column's first requirements start in `warn` and a column that already has requirements keeps its current mode (including `null`); `null` keeps the rows but stops evaluating them. An empty list always sets `null`. |
+| `requirements[].field_uid` / `field_set_uid` | Exactly one, on this board. A set takes only `set_complete`. |
+| `requirements[].operator` | `filled` (any type but checkbox), `gt` / `gte` / `lt` / `lte` (number: is more than, is at least, is less than, is at most the operand; `lt` and `lte` are the upper bounds, #2718), `min_count` (multi-select, whole number of at least 1), `satisfied` (dimension), `set_complete` (field set). Checkbox fields can't be required. |
+| `requirements[].operand` | Required for `gt`, `gte`, `lt`, `lte`, `min_count`; refused otherwise. |
+
+Returns the column. `ColumnSerializer` gains two read-only fields:
+`entry_enforcement` and `entry_requirements` (`[{uid, field_uid, field_set_uid,
+operator, operand, position}]`; `operand` is a decimal string or `null`). A
+column `PATCH` cannot write them. The public share endpoint omits both.
+
+**Field sets, dry run.** `DELETE .../field-sets/{id}/?dry_run=true`
+and `PATCH .../field-sets/{id}/?dry_run=true` validate, write nothing, and
+return `{"affected_requirements": [{requirement_uid, column_uid, column_name,
+operator, field_uid, field_name, field_set_name}]}`: the requirements whose
+lane scope would widen to every lane. A `PATCH` reports them for a membership
+change and for a `scope` change from `swimlanes` to `all`; a scope change also
+lists the set's own `set_complete` requirements (`field_uid` and `field_name`
+`null`, `field_set_name` set), because the set survives it. A delete does not
+list them, since they are deleted with the set.
 
 ## Swimlanes
 
@@ -2686,6 +2991,24 @@ the API does (cap, names, one set per field) and returns `400` naming the bad en
 lane-scoped set whose lane list is empty (its last swimlane was deleted) stays
 `scope: "swimlanes"` with no lanes, so a round-trip does not change where it shows.
 
+**Entry requirements (since 1.3, #1923).** Each column in the JSON export also carries
+`entry_enforcement` (`null`, `"warn"`, `"block"` or `"hard"`) and `entry_requirements`, an
+array in position order of `{field, field_set, operator, operand}`. A requirement names its
+target by custom field name (`field`) or field set name (`field_set`), never both, so the
+file carries no ids. `operand` is a decimal string, or `null` for the operators that take
+none. The top level gains `allow_assignee_override` (the board's "let a card's assignee move
+it anyway" switch). All three keys are additive: `schema_version` stays `2`, an older
+importer ignores them, and a file without them imports with enforcement off and the switch
+off.
+
+On import, a malformed entry (an unknown `operator`, both or neither target, an operand the
+operator ignores or lacks, more than 10 entries, an unknown mode, a non-boolean switch) is a
+`400` naming the column. A `field` or `field_set` that matches nothing in the same file is
+skipped, and `import_summary.warnings` lists each skip (the key is present only when
+something was skipped). A column left with no requirement imports with `entry_enforcement`
+`null`. Imports are exempt from enforcement, so a card that sits past an unmet Block column
+imports where it was. The override log (`CardOverride`) is not exported or imported.
+
 ---
 
 ## Swimlane custom fields (since 1.2)
@@ -2732,16 +3055,18 @@ model docstring for the reasoning; do not assume they track each other.
 
 `band_visibility` says where a swimlane field shows on each lane band (#2439):
 
-- `"band"`: always visible on the band. **At most 2** per board.
+- `"band"`: on the band. **At most 6** per board (2 before #2663). A client may show fewer when the screen is narrow; that never changes the stored value. The web app shows 2 to 6 by board width, and 2 on a phone.
 - `"details"`: behind the band's **Show N more** toggle. At most the board's [`lane_details_cap`](#get-apiv1boardsid) (4, 6, 9, 12 or 16; default 6).
 - `"hidden"`: off the band and out of the details count; listed last in the lane details under **Hidden on band**. Still filterable and exported.
-- `null`: derived from position. Every field created before 1.3 is `null`, and a board whose fields are all `null` renders as before 1.3: the first two non-empty values on the band. PATCHing `band_visibility: null` is allowed, including on a board that already has tiers: it means "derive from position", and on such a board the resolver treats a `null` field as `"details"` while there is room, else `"hidden"`, never `"band"`. Send an explicit tier to put a field on the band.
+- `null`: derived from position. Every field created before 1.3 is `null` until the board's first tier write. A board whose fields are all `null` resolves at read time (#2658): the first two by position are `"band"`, the rest `"details"`, and its effective `lane_details_cap` is the smallest of 4, 6, 9, 12 and 16 that holds every field past the first two, never below the stored value; only fields past 2 + 16 are `"hidden"`. The stored `lane_details_cap` keeps its value until that first write, so a client resolves the effective cap itself (`effectiveLaneDetailsCap` in the web app). PATCHing `band_visibility: null` is allowed, including on a board that already has tiers: it means "derive from position", and on such a board the resolver treats a `null` field as `"details"` while there is room, else `"hidden"`, never `"band"`. Send an explicit tier to put a field on the band.
 
-**Materialization.** The first write that affects tiers (a `band_visibility` PATCH or create, or a `lane_details_cap` change on the board) writes an explicit tier to every `null` field on the board, in one transaction under the board row lock: the first two by position become `"band"`, the next ones up to the cap `"details"`, and the rest `"hidden"`. Each changed field is announced with its own `swimlane_custom_field.updated` event. After that, `reorder/` changes positions only and never moves a field between tiers; deleting a field does not refill its slot. A `null` field on a board that already has tiers (one created by an older server during an upgrade) is never `"band"`: it counts as `"details"` while there is room, else `"hidden"`.
+**Materialization.** The first write that affects tiers (a `band_visibility` PATCH or create, or a `lane_details_cap` change on the board) writes an explicit tier to every `null` field on the board, in one transaction under the board row lock: the tiers it resolved to at read time (above): the first two by position become `"band"`, the next ones up to the grown cap `"details"`, and the rest `"hidden"`. When the grown cap is above the stored one it is saved too and sent as `board.updated` after commit (#2658); a cap only grows this way, never shrinks. The changed fields are announced, after that `board.updated`, as one `swimlane_custom_field.bulk_updated` event carrying all of them *(1.3+, #2712)*, then each with its own `swimlane_custom_field.updated` event. Apply the bulk event in one step: a client that applies the per-row events one at a time resolves a board with tiers on some fields and `null` on others after each, and where the grown cap only just holds the Details fields that can show the last field as `"hidden"` until its own event arrives. See [WebSocket events](websockets.md#swimlane-field-events-since-12). A `lane_details_cap` PATCH below the number of fields that resolve to Details is a `400`, on a board without tiers too. After that, `reorder/` changes positions only and never moves a field between tiers; deleting a field does not refill its slot. A `null` field on a board that already has tiers (one created by an older server during an upgrade) is never `"band"`: it counts as `"details"` while there is room, else `"hidden"`.
 
-A create that sends no `band_visibility` stays `null` on a board without tiers, and gets `"details"` (or `"hidden"` when the details are full) on a board with tiers, so an older client never gets a `400` for leaving it out.
+A create is a tier write: it materializes a board without tiers first (#2658), and the new field always gets an explicit tier. One that sends no `band_visibility` gets `"band"` while the board has fewer than two fields and all of them are `"band"` (an empty board's first two fields), else `"details"`, or `"hidden"` when the details are full, so an older client never gets a `400` for leaving it out. A board import keeps `null` fields `null`; they resolve as above.
 
-**Errors** (`400`, keyed `band_visibility`): `"The band holds 2 fields. Move one to Details first."` for a third band field, and `"Lane details hold N fields. Move one to Hidden first, or raise the limit."` past the cap.
+**Errors** (`400`, keyed `band_visibility`): `"The band holds 6 fields. Move one to Details first."` for a seventh band field, and `"Lane details hold N fields. Move one to Hidden first, or raise the limit."` past the cap.
+
+**Mixed versions:** a server without #2663 rejects a JSON import with 3 or more `"band"` fields, and during a rolling deploy its pods answer `400` to a tier PATCH on a board that already has 3 or more. A browser tab loaded before the upgrade shows two Band fields until it is reloaded.
 
 **Stability:** `band_visibility` and `lane_details_cap` follow the 1.0 API rules: the values are only ever added to, `null` stays a valid value, and the field is never required on write.
 
@@ -2851,6 +3176,8 @@ cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](#public-share-endpoint), which carry none of
 this.
 
+`in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column (#2551) are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3, #2370), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
+
 **Query parameters** (all optional)
 
 | Name | Meaning |
@@ -2858,30 +3185,37 @@ this.
 | `lane` | A lane id of this board. Only that lane's parent rows are returned; `lanes` still covers every lane. A lane of another board, or an unknown id, is `404`. |
 | `cursor` | The previous page's `next_cursor`. |
 | `done` | `true` (or `1`) also lists done children in `rows[].children`; `false` (or `0`) is the default. Counts always include done children. |
+| `counts_only` | Since 1.3 (#2370). `true` (or `1`) returns only the counts: `board_total` and `lanes` as usual, with `rows` and `child_boards` empty and `next_cursor` `null`, and `cursor` ignored. It skips the page's reads; the Board tab's Children lane action uses it. `false` (or `0`) is the default. |
 
-A malformed `lane`, `cursor` or `done` is `400` with `code: "invalid_query_param"`.
+A malformed `lane`, `cursor`, `done` or `counts_only` is `400` with `code: "invalid_query_param"`.
 
 ```json
-{"board_total": {"in_progress": 4, "total": 5, "blocked": 2, "hidden": 4},
+{"board_total": {"in_progress": 4, "total": 5, "blocked": 2, "hidden": 4,
+                 "planned": 0},
  "lanes": [{"id": 3, "name": "Acme Corp", "position": 0, "parents": 2,
             "child_boards": 1, "total": 5, "in_progress": 4, "done": 1,
             "doing": 1, "todo": 1, "blocked": 2, "hidden": 4, "folded": 0,
+            "planned": 0, "planned_only": 0,
             "last_moved_at": "2026-11-20T10:00:00Z"}],
  "rows": [{"id": 40, "title": "Analytics module", "swimlane_id": 3,
            "column_id": 9, "column_name": "Proposal", "assignee": null,
            "rollup": {"visible": true, "total": 5, "done": 1, "doing": 1,
                       "todo": 1, "blocked": 2,
                       "last_moved_at": "2026-11-20T10:00:00Z"},
-           "in_progress": 4, "folded": false, "child_board_id": 7,
+           "in_progress": 4, "folded": false, "planned": 0,
+           "planned_only": false, "child_board_id": 7,
            "children": [{"id": 51, "title": "Pen-test scoping call",
                          "column_id": 30, "swimlane_id": 12, "position": 3,
                          "state": "blocked", "assignee": null,
                          "blocked": true,
-                         "blocked_at": "2026-11-14T09:00:00Z"}]},
+                         "blocked_at": "2026-11-14T09:00:00Z",
+                         "blocked_reason": "IdP access",
+                         "planned": false}]},
           {"id": 41, "title": "Data migration", "swimlane_id": 3,
            "column_id": 9, "column_name": "Proposal", "assignee": null,
            "rollup": {"visible": false, "total": 4},
-           "in_progress": null, "folded": false, "child_board_id": null,
+           "in_progress": null, "folded": false, "planned": null,
+           "planned_only": false, "child_board_id": null,
            "children": []}],
  "child_boards": [{"id": 7, "name": "Delivery", "role": "member",
                    "enforce_wip_limits": false, "enforce_wip_hard": false,
@@ -2895,10 +3229,10 @@ The example lists one of row 40's four not-done children, for brevity.
 
 | Field | Meaning |
 |---|---|
-| `board_total` | `in_progress`, `total`, `blocked` and `hidden` summed over every lane. |
-| `lanes[]` | Every lane of the board, in lane order: `id`, `name`, `position`; `parents` (parent rows, locked rows included); `child_boards` (distinct child boards you can open); `total` (live children you can open); `in_progress` (`total` minus `done`); `done`, `doing`, `todo`, `blocked`; `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress); `last_moved_at` (the most recent move of any child you can open under the lane, `null` when none; a hidden child's move never changes it). |
-| `rows[]` | `id`, `title`, `swimlane_id`, `column_id`, `column_name` (the parent's own), `assignee` (or `null`), `rollup` (the card's `children_rollup` shape), `in_progress` (`null` on a locked row), `folded` (always `false` on a locked row), `child_board_id` (`null` on a locked row), `children[]`. |
-| `rows[].children[]` | `id`, `title`, `column_id`, `swimlane_id`, `position`, `state` (`todo`, `doing`, `blocked` or `done`), `assignee` (or `null`), `blocked`, `blocked_at` (the manual block's start, else `null`). Not-done children, plus done ones with `done=true`, ordered by column then position. |
+| `board_total` | `in_progress`, `total`, `blocked`, `hidden` and `planned` summed over every lane. |
+| `lanes[]` | Every lane of the board, in lane order: `id`, `name`, `position`; `parents` (parent rows, locked rows included); `child_boards` (distinct child boards you can open); `total` (live children you can open); `in_progress` (`todo + doing + blocked`); `done`, `doing`, `todo`, `blocked`; `hidden` (live children on boards you can't open); `folded` (parents you can open with nothing in progress); `planned` (children planned for a later parent stage, #2371: a bucket of its own, so `total` is `done + doing + todo + blocked + planned` and `planned` is never in `in_progress`); `planned_only` (of `folded`, parents with nothing in progress and at least one planned child); `last_moved_at` (the most recent move of any child you can open under the lane, `null` when none; a hidden child's move never changes it). |
+| `rows[]` | `id`, `title`, `swimlane_id`, `column_id`, `column_name` (the parent's own), `assignee` (or `null`), `rollup` (the card's `children_rollup` shape), `in_progress` (`null` on a locked row), `folded` (always `false` on a locked row), `planned` (planned children, never in `in_progress`; `null` on a locked row), `planned_only` (nothing in progress and at least one planned child, so also `folded`; always `false` on a locked row), `child_board_id` (`null` on a locked row), `children[]`. |
+| `rows[].children[]` | `id`, `title`, `column_id`, `swimlane_id`, `position`, `state` (`todo`, `doing`, `blocked` or `done`), `assignee` (or `null`), `blocked`, `blocked_at` (the manual block's start, else `null`), `blocked_reason` (since 1.3, #2370: the manual block's reason; `null` without a manual block, or when it has no reason; a block by relation has none), `planned` (planned for a later parent stage; never `true` for a done or blocked child, which beat planned; `state` is still the column state, `todo` or `doing`). Not-done children, plus done ones with `done=true`, ordered by column then position. |
 | `child_boards[]` | `id`, `name`, `role` (your role there: `admin`, `member`, `collaborator`, `viewer` or `site_admin`), `enforce_wip_limits`, `enforce_wip_hard`, `columns[]` (`id`, `name`, `color`, `wip_limit` or `null`, `is_done`, `card_count`). |
 | `next_cursor` | Opaque: send it back as `cursor` for the next page; `null` on the last page. Don't parse it; its format may change. |
 
@@ -2906,20 +3240,24 @@ The example lists one of row 40's four not-done children, for brevity.
 
 | Status | Body | Condition |
 |---|---|---|
-| `400 Bad Request` | `{"detail": "...", "code": "invalid_query_param"}` | `lane` is not a numeric id, `done` is not `true`, `false`, `1` or `0`, or `cursor` is not a cursor this endpoint issued |
+| `400 Bad Request` | `{"detail": "...", "code": "invalid_query_param"}` | `lane` is not a numeric id, `done` or `counts_only` is not `true`, `false`, `1` or `0`, or `cursor` is not a cursor this endpoint issued |
 | `400 Bad Request` | `{"detail": "...", "code": "children_not_enabled"}` | This board's `cards_can_have_children` is `false` |
 | `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
 | `404 Not Found` | `{"detail": "..."}` | No such board, no access, or `lane` is not a lane of this board |
 
 - **Rows.** One per live parent card with at least one live child, 20 per
   page. Rows with blocked children come first, then the most recent child
-  move; parents with nothing in progress (`folded`) come last in their lane.
+  move; parents with nothing in progress (`folded`, which includes the
+  parents with only planned work, `planned_only`) come last in their lane.
   Without `lane`, rows run lane by lane, in lane order.
 - **States.** The same partition as a card's
   [`children_rollup`](cards.md#parent-and-children-since-13): blocked (a
   manual block or an open blocking relation, in any column) overrides the
-  column, then done (a done column), to do (the child board's first column),
-  else doing. "In progress" is everything but done. Archived parents and
+  column, then done (a done column), then planned (Needed set and not
+  released), then to do (the child board's first column), else doing. A
+  planned child is counted in `total` but not in `todo`, and its moves do not
+  set `last_moved_at`; the row rollup does not carry the `planned` keys (the
+  row's own `planned` does). "In progress" is to do, doing and blocked. Archived parents and
   children are not counted.
 - **Children you can't open.** A parent whose child board you can't open is a
   locked row: `rollup` is `{"visible": false, "total"}`, `in_progress` and
@@ -2934,6 +3272,126 @@ The example lists one of row 40's four not-done children, for brevity.
 - **Cost.** The number of queries does not grow with lanes, parents or
   children.
 
+### `GET /api/v1/boards/{id}/dimension-matrix/`
+
+!!! info "Since 1.3 (#2652)"
+
+The dimension matrix read: one row per live card on the board, one cell per
+[dimension field](../features/custom-fields.md#dimension-fields-13). Sorting, filtering, the
+header counts and the group totals are all computed on the server, over every
+card that matches the filters, so the order on page 1 and page 11 agrees and a
+count never covers only the loaded page.
+
+**Minimum role:** any role on the board, viewer included. Not available on
+share links. Read-only: it adds no event type, since `card.updated` carries
+everything a loaded row needs to be patched.
+
+**Query parameters** (all optional). A parameter that is present must be valid:
+an empty or malformed value is a `400`, never "no filter".
+
+| Name | Meaning |
+|---|---|
+| `dims` | Comma list of dimension field ids: the cells in `rows[].dimensions` and the keys of `counts`, in this order. Default: every dimension field of the board, in field order. |
+| `sort` | `<field_id>:age` (oldest in its state first; a card with no evidence of age last), `<field_id>:state` (not set, open, done, not applicable), `attention` (most dimensions needing attention first) or `sitting` (longest since the card's most recent dimension change first; no evidence of age last). Default: board order. Every sort breaks ties on board order (column, lane, card position, id), so the cursor never skips or repeats a card. |
+| `group` | `none` (default), `column` or `lane`. With a group, rows are ordered by group first and `groups` is filled. |
+| `seg` | Repeatable, one per field: `<field_id>:<resolution>[,<resolution>]`, with resolutions from `open`, `not_set`, `done`, `not_applicable`. Keeps cards whose cell has one of them. This is the [#2653 Resolution filter](../features/custom-fields.md#dimension-filters), so a link means the same in Cards and Matrix. The same field twice is a `400`. |
+| `unassigned` | Comma list of dimension field ids: keep cards whose dimension is open or not set and whose plan has no owner. |
+| `stale` | Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` (a set value ages from its `changed_at`; an unknown `changed_at` or an unset value ages from `column_entered_at`). |
+| `column`, `lane`, `label` | Comma lists of ids. `label` keeps a card with any of the labels. |
+| `assignee` | Comma list of user ids; `none` matches unassigned cards. |
+| `priority` | Comma list of `low`, `medium`, `high`, `urgent`. |
+| `search` | Title or description contains this text (case-insensitive). |
+| `cursor` | The previous page's `next_cursor`, sent with the same other parameters. |
+| `page_size` | Rows per page, `1` to `200` (default `50`). |
+
+Every field id in `dims`, `sort`, `seg`, `unassigned` and `stale` must be a
+dimension field of this board: an unknown id, a non-dimension field or another
+board's field is a `400`, not ignored. `seg`, `unassigned` and `stale` may name
+a field that is not in `dims`: it still filters the cards, but gets no cell and
+no `counts` entry. A `cursor` longer than 512 characters is a `400`.
+
+**Response `200 OK`**
+
+```json
+{
+  "dims": [12, 13],
+  "rows": [
+    {
+      "id": 501,
+      "title": "Acme rollout",
+      "column": 3,
+      "swimlane": 7,
+      "assignee": 42,
+      "priority": "high",
+      "due_date": "2026-12-15",
+      "is_blocked": false,
+      "column_entered_at": "2026-11-20T09:00:00Z",
+      "needs_attention": 1,
+      "sitting_days": 8,
+      "child_count": null,
+      "dimensions": {
+        "12": {
+          "value": "Pending",
+          "resolution": "open",
+          "changed_at": "2026-11-20T09:00:00Z",
+          "owner_id": 42,
+          "target_date": "2026-11-25",
+          "needs_attention": true,
+          "lane_rule": false,
+          "blocks_column_id": 4
+        },
+        "13": {
+          "value": "Approved",
+          "resolution": "not_applicable",
+          "changed_at": null,
+          "owner_id": null,
+          "target_date": null,
+          "needs_attention": false,
+          "lane_rule": true,
+          "blocks_column_id": null
+        }
+      }
+    }
+  ],
+  "counts": {
+    "12": {"open": 12, "done": 20, "na": 5, "unset": 3},
+    "13": {"open": 4, "done": 30, "na": 6, "unset": 0}
+  },
+  "groups": [],
+  "total": 40,
+  "next_cursor": "WzMsMyw..."
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `dims` | The field ids the cells and counts cover, in order. |
+| `rows[]` | The page: `id`, `title`, `column`, `swimlane`, `assignee` (a user id or `null`), `priority`, `due_date`, `is_blocked` (a manual block), `column_entered_at` (`null` in a done column or with no recorded visit), `needs_attention` (how many of the board's dimension fields need attention), `sitting_days` (whole days since the most recent dimension change, else since `column_entered_at`; `null` with neither), `child_count` (live children; `null` unless the board's cards can have children), `dimensions` (keyed by field id). |
+| `rows[].dimensions[id]` | `value` (the card's own choice, `null` when unset; kept under a lane exception), `resolution` (`open`, `not_set`, `done` or `not_applicable`), `changed_at` (when the value last changed, #2651; `null` when unknown or unset), `owner_id` and `target_date` (the [dimension plan](cards.md#dimension-plans-since-13), #1922), `needs_attention` (open or not set, and the plan's target date has passed), `lane_rule` (the card's lane marks this dimension not applicable, so `resolution` is `not_applicable`), `blocks_column_id` (when open or not set: the nearest later column whose [entry requirements](cards.md#entry-requirements-since-13-1923) this cell does not meet in the card's lane, else `null`). |
+| `counts[id]` | `open`, `done`, `na`, `unset` over every card that matches the filters, not just the page. It ignores that field's own `seg` filter (so the header can show every segment), but applies every other filter. |
+| `groups[]` | Empty with `group=none`. Otherwise every column (or lane) in board order: `key` (its id), `total` (matching cards in it), `not_ready` (matching cards that do not meet a dimension entry requirement of the next column). Column groups add `next_column_id` (`null` for the last column); lane groups add `not_applicable_field_ids` (the dimensions the lane marks not applicable). |
+| `total` | Cards matching the filters. |
+| `next_cursor` | Opaque: send it back as `cursor` for the next page; `null` on the last page. A cursor from a request with a different `sort` or `group` is a `400` or reads from a different position. |
+
+A swimlane's not-applicable exception wins over the card's value: the cell
+reads `not_applicable` with `lane_rule: true` and counts as `na`. A value whose
+choice has no mapped resolution, or a choice since removed, is `open`.
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"detail": "...", "code": "invalid_query_param"}` | A malformed or empty parameter, an unknown `sort`, `group` or resolution, the same field twice in `seg`, a field id that is not a dimension field of this board, `page_size` outside 1 to 200, a `search` with a NUL character, or a `cursor` this endpoint did not issue |
+| `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
+| `404 Not Found` | `{"detail": "..."}` | No such board, or no access |
+
+**Cost.** A fixed number of queries whatever the page size or card count: the
+board and your role, the dimension fields, columns, lanes, lane exceptions,
+entry requirements, cards, dimension values and plans (plus one child count
+query on a board whose cards can have children). The whole filtered set is
+ordered and counted in memory, so the work grows with the board's live cards
+times its dimension fields.
+
 ## Public share endpoint
 
 ### `GET /api/share/{token}/`
@@ -2944,6 +3402,8 @@ Returns a read-only board payload identified by its UUID share token. No authent
 **Rate limiting:** 120 requests/hour per IP, plus a 240 requests/hour per-token limit as defense in depth against CGNAT/proxy-pool abuse of a single link. Exceeding either returns `429 Too Many Requests`.
 
 **Caching** *(1.3+, #1965)*: the response body is cached for up to 15 seconds (`SHARE_BOARD_CACHE_TTL_SECONDS`; `0` disables it), so a write that does not broadcast a board event, and time-based fields such as `is_stale`, can lag by up to that window. Revocation, rotation, expiry and enabler deactivation are checked on every request, before the cache, and are never delayed. Suited to read-heavy boards that are shared widely.
+
+**Planned children:** the payload carries no planned field. The share page shows a card's plain `due_date` and never works out Overdue, so a planned child cannot look overdue there.
 
 **Errors:**
 - `404 Not Found` if the token is invalid, has been revoked, or does not exist. *(1.2+, #1865)* Also when the admin who enabled the link is no longer active or no longer an admin of the board; the link is cleared on that read and does not come back if the account regains admin. This is checked before the expiry, so such a link answers `404` even after its expiry has passed. *(1.2+, #1939)* Also when the link has no recorded enabler (enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier)), with the same response; the link is cleared on that read.
@@ -3059,10 +3519,12 @@ The child boards are the boards this lane's parent cards already have children o
 `GET /api/v1/boards/{id}/default-child-board-options/` — the boards you may pick as this board's `default_child_board`, for the Board settings Rules select (#2208). **Minimum role:** board admin (or site admin); a member gets `403`, a user who cannot open the board `404`.
 
 ```json
-{"boards": [{"id": 7, "name": "Delivery"}], "boards_total": 1}
+{"boards": [{"id": 7, "name": "Delivery"}], "boards_total": 1,
+ "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}],
+ "unavailable_total": 1}
 ```
 
-Only boards where you are admin, whose cards cannot have children and whose first column allows card creation are listed: the same rule the `PATCH` applies, so the select never offers a board the write would refuse. At most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3, #2449); `boards_total` counts every qualifying board. This board's current `default_child_board`, when it qualifies for you, is always listed: past the first 100 it takes the last slot. The read costs the same number of queries however many boards qualify (pinned in `boards/tests/test_query_counts.py`).
+Only boards where you are admin, whose cards cannot have children, that have a swimlane, and whose first column allows card creation are listed: the same rule the `PATCH` applies, so the select never offers a board the write would refuse. At most **100** boards are listed, by name (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3, #2449); `boards_total` counts every qualifying board. `unavailable` (since 1.3, #2719) lists the boards you administer whose cards cannot have children but that cannot be a default child board yet, as `{"id", "name", "reason"}`, by name, at most 100. `reason` is `no_column` (no columns), `no_swimlane` (no swimlanes) or `first_column_closed` (its first column does not allow card creation). `unavailable_total` (since 1.3, #2720) counts every such board; when it is greater than the length of `unavailable` the list was cut. Boards whose cards can have children and this board itself are never listed. This board's current `default_child_board`, when it qualifies for you, is always listed: past the first 100 it takes the last slot. The read costs the same number of queries however many boards qualify (pinned in `boards/tests/test_query_counts.py`).
 
 ### Delete impact (since 1.3)
 

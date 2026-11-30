@@ -1,5 +1,6 @@
+import HelpLink from "../Common/HelpLink";
 import type { SocketStatus } from "../../hooks/useBoardSocket";
-import { useState, useEffect, useRef, useCallback, Fragment } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -29,13 +30,15 @@ import { applyHealthRecompute, pickBoardHealth } from "../../utils/healthStatus"
 import RoleInfoTooltip from "../Common/RoleInfoTooltip";
 import type { BoardFull, BoardPresetId, CardDensity, CustomFieldDefinition, CustomFieldSet, EffectiveBoardMember, LensConnection, Swimlane, SwimlaneCustomFieldDefinition, User } from "../../types";
 import BoardSettingsFieldsTab from "./BoardSettingsFieldsTab";
+import { ExportIcon } from "./toolbarIcons";
 import BoardSettingsFieldSetsSection, { type FieldSetCloseGuard } from "./BoardSettingsFieldSetsSection";
 import BoardSettingsSwimlaneFieldsTab from "./BoardSettingsSwimlaneFieldsTab";
 import BoardSettingsWebhooksTab, { type WebhookCloseGuard } from "./BoardSettingsWebhooksTab";
 import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
-import { exportBoardCsv, exportBoardJson, patchColumn, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
+import BoardSettingsEntryRequirementsSection from "./BoardSettingsEntryRequirementsSection";
+import { exportBoardCsv, exportBoardJson, patchColumn, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
 import type { BoardExportLogEntry, BoardExportMinRole, BoardMembership, WebhookChangedPayload } from "../../types";
 import type { BoardRole } from "../../api/boards";
 import { searchUsers } from "../../api/auth";
@@ -77,8 +80,12 @@ const ROLE_OPTIONS = ROLES.map((r) => ({
 interface Props {
   board: BoardFull;
   isAdmin: boolean;
+  /** #2663 — Band fields this screen shows, passed to the Swimlane fields tab. */
+  bandSlots?: number;
   onClose: () => void;
   initialTab?: SettingsInitialSection;
+  /** #1923: the column ⋮ "Entry requirements…" deep link selects this column (with `initialTab="rules"`). */
+  initialEntryColumnId?: number;
   /** #863 — opened from a `webhook_disabled` notification: the Webhooks tab focuses the first webhook that was turned off automatically. */
   focusFirstStoppedWebhook?: boolean;
   /** #2057 — the latest `webhook.changed` frame; the Webhooks tab refetches on each. */
@@ -215,6 +222,15 @@ function isOwnerProtectedError(err: unknown): boolean {
   return data?.code === OWNER_PROTECTED_CODE;
 }
 
+const GROUP_ADMIN_FLOOR_CODE = "group_admin_role_floor";
+
+/** The server's `detail` for a refused role change that carries the group-admin code, else null. */
+function groupAdminFloorDetail(err: unknown): string | null {
+  const data = (err as { response?: { data?: { code?: unknown; detail?: unknown } } })?.response?.data;
+  if (data?.code !== GROUP_ADMIN_FLOOR_CODE) return null;
+  return typeof data.detail === "string" && data.detail ? data.detail : null;
+}
+
 /** One line of copy for a refused add: the server's `detail` when it sent one. */
 function addMemberErrorMessage(err: unknown): string {
   const data = (err as { response?: { data?: { detail?: unknown } } })?.response?.data;
@@ -243,7 +259,7 @@ function RoleTooltip() {
   );
 }
 
-export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated }: Props) {
+export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab, onBoardDeleted, onBoardDeleting, onBoardDeleteFailed, currentUserId, onDeleteForbidden, viewPrefs, onToggleHiddenColumn, onToggleHiddenSwimlane, onUpdateBoardSettings, onShowChildCards, onMergeBoardFields, cardDensityOverride = null, onSetCardDensityOverride, densityPresetSource = null, effectiveCardDensity, gitLensEnabled = false, lensConnection = null, onManageLens, onFieldsUpdated, onFieldSetsUpdated, onSwimlaneFieldsUpdated, bandSlots, onUpdateSwimlane, demoMode = false, currentUserIsSiteAdmin = false, inviteReloadSignal, onMembersAdded, onShareChanged, shareLinkIssuedAt = null, focusFirstStoppedWebhook = false, webhookChange = null, webhookReconnectSignal = 0, webhookSocketStatus, currentUserHasPassword = true, onColumnUpdated, initialEntryColumnId }: Props) {
   // The Child cards switch (#1104): the server refuses a flip while card links
   // depend on the flag (400). Say why, instead of the silent revert the
   // sibling switches do.
@@ -584,6 +600,21 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   const commitmentOptions = [...board.columns].filter((c) => !c.is_done).sort((a, b) => a.position - b.position);
   const commitmentColumn = commitmentOptions.find((c) => c.uid === board.commitment_column_uid) ?? null;
   const commitmentIsStale = !!board.commitment_column_uid && commitmentColumn === null;
+  // #2051 — the board's flow-metric time zone. The browser's IANA list; a stored
+  // name it lacks is still offered so the current value always shows.
+  // Guarded: a browser without Intl.supportedValuesOf (pre-2022) still opens the modal.
+  const timeZoneOptions = useMemo(() => {
+    const names = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [])
+      .filter((n) => n !== "UTC");
+    if (board.time_zone && board.time_zone !== "UTC" && !names.includes(board.time_zone)) {
+      names.unshift(board.time_zone);
+    }
+    return [
+      { value: "none", label: "UTC (default)" },
+      ...names.map((n) => ({ value: n, label: n.replace(/_/g, " ") })),
+    ];
+  }, [board.time_zone]);
+  const timeZoneValue = board.time_zone && board.time_zone !== "UTC" ? board.time_zone : "none";
   const rollupField = resolveRollupField(board.swimlane_rollup_field, board.custom_field_definitions);
   const rollupFieldIsStale = board.swimlane_rollup_field != null && rollupField === null;
   const shareExpired = shareExpiresAt !== null && new Date(shareExpiresAt).getTime() <= Date.now();
@@ -799,7 +830,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
       });
     } catch (err) {
       // Defensive: the owner row is locked, so this is a stale client or a race (#1828).
-      setMemberActionError(isOwnerProtectedError(err) ? `Failed to update role. ${OWNER_MEMBERSHIP_NOTE}` : "Failed to update role. Please try again.");
+      const floorDetail = groupAdminFloorDetail(err);
+      setMemberActionError(
+        isOwnerProtectedError(err)
+          ? `Failed to update role. ${OWNER_MEMBERSHIP_NOTE}`
+          : floorDetail ?? "Failed to update role. Please try again.",
+      );
     } finally {
       setSaving(null);
     }
@@ -1124,6 +1160,12 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   // Sections are hidden exactly as the old tabs were: Sharing and Webhooks for admins
   // (Webhooks never in demo mode, #863), Issue lens for admins when the instance flag is on,
   // Danger zone for admins who can reach the delete flow.
+  /** Count shown as a muted badge after the sidebar name (#2713); undefined for sections without one. */
+  const sectionCount = (t: Tab): number | undefined =>
+    t === "members" ? members.length
+    : t === "fields" ? (board.custom_field_definitions?.length ?? 0)
+    : t === "swimlane-fields" ? (board.swimlane_custom_field_definitions?.length ?? 0)
+    : undefined;
   const sectionLabel = (t: Tab): string =>
     t === "members" ? `Members (${members.length})`
     : t === "fields" ? `Card fields (${board.custom_field_definitions?.length ?? 0})`
@@ -1264,7 +1306,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
         <div className="flex flex-1 min-h-0">
         {!isPhone && (
         <div className="w-[232px] shrink-0 border-r border-line overflow-y-auto py-3 px-3">
-          <div role="tablist" aria-orientation="vertical" aria-label="Board settings sections" onKeyDown={onSidebarKeyDown} className="flex flex-col gap-0.5">
+          <div role="tablist" aria-orientation="vertical" aria-label="Settings sections" onKeyDown={onSidebarKeyDown} className="flex flex-col gap-0.5">
             {/* #863: Webhooks is omitted from the DOM in demo mode and for non-admins, never DemoInert. */}
             {SECTION_GROUPS.map((g) => {
               const sections = g.sections.filter((t) => availableSections.has(t));
@@ -1283,11 +1325,19 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       tabIndex={tab === t ? 0 : -1}
                       ref={tab === t ? activeTabRef : undefined}
                       onClick={() => selectTab(t)}
-                      className={`text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+                      className={`flex items-center gap-2 text-left px-2 py-1.5 text-sm font-medium rounded border-l-2 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                         tab === t ? "border-primary-emphasis bg-primary-emphasis/15 text-fg" : `border-transparent hover:bg-surface-hover ${t === "danger" ? "text-danger" : "text-fg-tertiary hover:text-fg"}`
                       }`}
                     >
-                      {sectionLabel(t)}
+                      {/* Named from content, never aria-label, so the name always contains the visible text
+                          (axe label-content-name-mismatch): "Card fields 7". A hidden comma cannot be added — an
+                          sr-only span is blockified and Chrome reads "Card fields , 7". */}
+                      {sectionCount(t) !== undefined ? (
+                        <>
+                          <span>{SECTION_LABELS[t]}</span>
+                          <span data-testid={`section-count-${t}`} className="ml-auto text-xs font-normal text-fg-secondary">{sectionCount(t)}</span>
+                        </>
+                      ) : sectionLabel(t)}
                     </button>
                   ))}
                 </Fragment>
@@ -1370,6 +1420,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               isAdmin={isAdmin}
               onFieldsUpdated={(definitions) => onSwimlaneFieldsUpdated?.(definitions)}
               onUpdateBoardSettings={onUpdateBoardSettings}
+              bandSlots={bandSlots}
             />
             </DemoInert>
           )}
@@ -1605,6 +1656,10 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 {memberActionError && <span className="text-danger">{memberActionError}</span>}
               </p>
 
+              <p className="text-xs mt-2">
+                <HelpLink topic="permissions" variant="text" />
+              </p>
+
               {isAdmin && (
                 <div className="border-t border-line pt-4 mt-2">
                   <p className="text-sm font-medium text-fg-tertiary uppercase tracking-wide mb-3">Add member</p>
@@ -1778,7 +1833,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               {/* WIP and weight limit enforcement */}
               {isAdmin && onUpdateBoardSettings ? (
                 <section>
-                  <h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Limit enforcement</h3>
+                  <div className="flex items-center gap-2 mb-2 min-w-0"><h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Limit enforcement</h3><HelpLink topic="wip-limit" /></div>
                   <div className="flex items-center justify-between py-2 border-b border-line/60">
                     <div className="min-w-0 pr-4">
                       <span className="text-sm text-fg">Enforce WIP limits</span>
@@ -1933,7 +1988,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 </section>
               ) : (
                 <section>
-                  <h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Limit enforcement</h3>
+                  <div className="flex items-center gap-2 mb-2 min-w-0"><h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Limit enforcement</h3><HelpLink topic="wip-limit" /></div>
                   <div className="flex flex-col gap-1 py-1">
                     <p className="text-sm text-fg-secondary">
                       WIP limits:{" "}
@@ -1962,9 +2017,24 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 }}
               />
 
+              {/* #1923 — entry requirements, after column policies; its own replace-all save */}
+              <BoardSettingsEntryRequirementsSection
+                columns={board.columns}
+                fields={board.custom_field_definitions ?? []}
+                sets={board.custom_field_sets ?? []}
+                swimlanes={board.swimlanes}
+                isAdmin={isAdmin}
+                initialColumnId={initialEntryColumnId}
+                onOpenFieldSets={() => selectTab("field-sets")}
+                onSave={async (columnId, body) => {
+                  const updated = await saveEntryRequirements(board.id, columnId, body);
+                  onColumnUpdated?.(updated);
+                }}
+              />
+
               {/* Card aging settings */}
               <section aria-labelledby="card-aging-heading">
-                <h3 id="card-aging-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Card aging settings</h3>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="card-aging-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Card aging settings</h3><HelpLink topic="board.stale" /></div>
                 {isAdmin ? (
                   <div className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1.5">
@@ -2013,7 +2083,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
               {/* #2050 — flow metrics: where cycle time starts */}
               <section aria-labelledby="flow-metrics-heading">
-                <h3 id="flow-metrics-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Flow metrics</h3>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="flow-metrics-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Flow metrics</h3><HelpLink topic="analytics.definitions" /></div>
                 <div className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0 pr-4">
                     {isAdmin
@@ -2043,11 +2113,38 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     </p>
                   )}
                 </div>
+                {/* #2051 — the zone flow-metric days and weeks are dated in */}
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0 pr-4">
+                    {isAdmin
+                      ? <label htmlFor="flow-time-zone-select" className="text-sm text-fg">Time zone for days and weeks</label>
+                      : <span className="text-sm text-fg">Time zone for days and weeks</span>}
+                    <p id="flow-time-zone-help" className="text-xs text-fg-muted mt-0.5">
+                      Throughput, cumulative flow and date ranges count calendar days in this zone, for everyone on the board. Durations do not change.
+                    </p>
+                    <p className="text-xs text-fg-muted mt-0.5">Changing it re-counts past days too; no card data changes.</p>
+                  </div>
+                  {isAdmin ? (
+                    <SelectDropdown
+                      id="flow-time-zone-select"
+                      ariaDescribedBy="flow-time-zone-help"
+                      value={timeZoneValue}
+                      onChange={(v) => onUpdateBoardSettings?.({ time_zone: v === "none" ? null : v })}
+                      options={timeZoneOptions}
+                      className="shrink-0 max-w-[14rem]"
+                    />
+                  ) : (
+                    <p className="text-sm text-fg-secondary shrink-0" aria-describedby="flow-time-zone-help">
+                      <span className="sr-only">Time zone for days and weeks: </span>
+                      {timeZoneValue === "none" ? "UTC (default)" : timeZoneValue.replace(/_/g, " ")}
+                    </p>
+                  )}
+                </div>
               </section>
 
               {/* #2208 — two-tier card links: whether this board's cards can have child cards on another board */}
               <section aria-labelledby="child-cards-heading">
-                <h3 id="child-cards-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Child cards</h3>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="child-cards-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Child cards</h3><HelpLink topic="child-cards" /></div>
                 {isAdmin ? (
                   <ChildCardsSettings board={board} error={childCardsError} onShowChildCards={onShowChildCards} onUpdate={async (patch) => { if (typeof patch.cards_can_have_children === "boolean") { /* awaited so the turn-off confirm (#2446) stays open, Escape swallowed, until the save settles */ await flipChildCards(patch.cards_can_have_children); return null; } /* ParentNameSettings awaits this result to roll back and show the error */ return await onUpdateBoardSettings?.(patch); }} />
                 ) : (
@@ -2059,7 +2156,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
               {/* #2244 — health review cue, beside the stale-card threshold; #2245 — auto health */}
               <section aria-labelledby="health-review-heading">
-                <h3 id="health-review-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Health status</h3>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="health-review-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Health status</h3><HelpLink topic="health.review" /></div>
                 {isAdmin ? (
                   <div className="flex flex-col gap-2 mb-3">
                     <ToggleField
@@ -2114,7 +2211,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
             <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
             <div className="flex flex-col gap-5">
               <section>
-                <h3 ref={shareHeadingRef} tabIndex={-1} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2 focus:outline-none">Public sharing</h3>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 ref={shareHeadingRef} tabIndex={-1} className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide focus:outline-none">Public sharing</h3><HelpLink topic="board.sharing" /></div>
                 <p className="text-xs text-fg-muted mb-4">
                   Anyone with this link can view this board without signing in. They cannot edit, comment, or see member details.
                 </p>
@@ -2269,10 +2366,15 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
           {/* ── Export section ── */}
           {tab === "export" && (
             <div className="flex flex-col gap-6">
+              <header>
+                <h2 className="text-base font-semibold text-fg">Export</h2>
+                <p className="text-sm text-fg-muted mt-0.5">Download this board, choose who may export it, and see past exports.</p>
+              </header>
               {canExport && (
               <section>
-                <h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Export</h3>
-                <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Export board</h3><HelpLink topic="board.export" /></div>
+                <fieldset className="flex flex-col gap-2 min-w-0 border-0 p-0 m-0">
+                  <legend className="sr-only">Export format</legend>
                   {(["json", "csv"] as const).map((fmt) => (
                     <label
                       key={fmt}
@@ -2300,11 +2402,13 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       </div>
                     </label>
                   ))}
-                </div>
+                </fieldset>
                 <button
                   onClick={() => { if (exportFormat === "json") { exportBoardJson(board.id); } else { exportBoardCsv(board.id); } onClose(); }}
-                  className="w-full mt-3 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  className="w-full mt-3 inline-flex items-center justify-center gap-2 bg-button-primary hover:bg-button-primary-hover text-on-primary text-sm font-medium py-2 px-4 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
+                  {/* The toolbar's Export glyph, shared from ./toolbarIcons (#2713); aria-hidden, so the name stays "Export JSON". */}
+                  {ExportIcon}
                   Export {exportFormat.toUpperCase()}
                 </button>
                 <p className="text-xs text-fg-muted mt-2">Also on the board toolbar · {formatShortcut({ mod: true, shift: true, key: "E" })}</p>
@@ -2319,6 +2423,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       Choose who can use the export action and download export files. This does not change what members can view on the board. Owners and site admins always bypass this threshold.
                     </p>
                     <SelectDropdown
+                      ariaLabel="Who can export"
                       value={exportMinRole}
                       onChange={(v) => handleExportMinRoleChange(v as BoardExportMinRole)}
                       options={[
@@ -2388,7 +2493,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               {isAdmin && gitLensEnabled && (
                 <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
                 <section>
-                  <h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Issue board lens</h3>
+                  <div className="flex items-center gap-2 mb-2 min-w-0"><h3 className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Issue board lens</h3><HelpLink topic="lens.configure" /></div>
                   <p className="text-xs text-fg-muted mb-2">
                     Mirror a public GitHub or GitLab repository's issues as a read-only board.
                   </p>
@@ -2431,7 +2536,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
               {(
                 <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
                 <section className="border-t border-line pt-5">
-                  <h3 className="text-xs font-semibold text-danger uppercase tracking-wide mb-3">Danger Zone</h3>
+                  <h3 className="text-xs font-semibold text-danger uppercase tracking-wide mb-3">Danger zone</h3>
                   {deleteError && (
                     <p role="alert" className="text-xs text-danger mb-2">{deleteError}</p>
                   )}
@@ -2502,7 +2607,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   per-user override (comfortable/standard/dense/follow-default)
                   on top of this board default — see the toggle below. */}
               <section aria-labelledby="card-density-heading">
-                <h3 id="card-density-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide mb-2">Card density</h3>
+                <div className="flex items-center gap-2 mb-2 min-w-0"><h3 id="card-density-heading" className="text-xs font-semibold text-fg-tertiary uppercase tracking-wide">Card density</h3><HelpLink topic="board.display" /></div>
                 {isAdmin && onUpdateBoardSettings ? (
                   <DemoInert active={settingsInert} describedBy={DEMO_SETTINGS_NOTICE_ID}>
                   <fieldset
@@ -2774,7 +2879,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
         {tab === "members" && (
           <div className="px-6 py-3 border-t border-line text-xs text-fg-muted">
-            Members inherited from group membership are shown here. Assigning a direct role overrides group access.
+            Members inherited from group membership are shown here. A direct role can raise group access; it cannot lower a group admin's role.
           </div>
         )}
         </div>

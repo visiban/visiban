@@ -20,7 +20,7 @@ from boards.services import flow_metrics as fm
 from boards.tests.test_flow_metrics import EndpointFixture
 from boards.tests.test_flow_range_narrowing_2425 import AgedBoardMixin
 
-NEW_KEYS = {"sampled", "samples_total", "items_total", "past_p85_count", "sample_count", "stalled_cards_total"}
+NEW_KEYS = {"sampled", "samples_total", "items_total", "past_p85_count", "sample_count", "stalled_cards_total", "swimlanes_total"}
 
 
 def _keys(value):
@@ -126,7 +126,11 @@ class ResponseLimitTests(AgedBoardMixin, EndpointFixture):
                 longest = max(full["samples"], key=lambda s: s["value_days"])
                 self.assertNotIn(full["samples"].index(longest), self.stride_picks(full["samples"]))
                 self.assertIn(longest, capped["samples"])
-                self.assertEqual({c["uid"] for c in capped["cards"]}, {s["card_uid"] for s in capped["samples"]})
+                # `cards` names the kept cycle-time AND lead-time samples (#2756), so it is
+                # bounded by the cap on both lists, never the full sample set.
+                kept = {s["card_uid"] for s in capped["samples"]} | {s["card_uid"] for s in capped["lead_time"]["samples"]}
+                self.assertLessEqual(len(capped["lead_time"]["samples"]), self.LIMIT)
+                self.assertEqual({c["uid"] for c in capped["cards"]}, kept)
 
     def test_a_limit_above_the_sample_count_says_nothing_was_cut(self):
         full = self.get("cycle-time")

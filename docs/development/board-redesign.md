@@ -16,8 +16,8 @@ The owner ruled on 2026-11-14 that this design is the standard for the Board vie
 1. This page.
 2. The screenshots in `docs/development/board-redesign/`.
 3. The artboard sources in `docs/development/board-redesign/artboards/`, for exact copy, order and spacing.
-   Note: the swimlane band's `+N`/`Less` expansion in these artboards is superseded by #2354 (the "N fields" toggle and aligned grid).
-4. `frontend/CLAUDE.md`. Its token, contrast, focus, motion and accessibility rules still apply in full. Its board layout sections listed under [Rules to rewrite](#rules-to-rewrite) describe the board being replaced; each child issue rewrites its section in the same MR.
+   Note: the swimlane band's `+N`/`Less` expansion in these artboards is superseded by #2354 (the aligned grid, behind "Show N more" since #2439 / #2658).
+4. `frontend/CLAUDE.md` and the `frontend/ui-conventions/` topic files it indexes. Their token, contrast, focus, motion and accessibility rules still apply in full. Their board layout sections listed under [Rules to rewrite](#rules-to-rewrite) describe the board being replaced; each child issue rewrites its section in the same MR.
 
 An older board issue that describes a different look, including #871, follows this page.
 
@@ -42,14 +42,14 @@ All are 1440px wide unless noted, dark theme unless noted.
 
 Top to bottom:
 
-1. App header (Row 1): the menu button (opens the navigation drawer, `[`), the breadcrumb rooted at "Home" whose last crumb is the page's only `h1` (on a board, a button with the board name and a chevron that opens the board switcher), star, board status pill, board search, notifications, account. There is no sidebar (#2473): navigation is the on-demand drawer described in `frontend/CLAUDE.md` § App shell.
+1. App header (Row 1): the menu button (opens the navigation drawer, `[`), the breadcrumb rooted at "Home" whose last crumb is the page's only `h1` (on a board, a button with the board name and a chevron that opens the board switcher), star, board status pill, board search, notifications, account. There is no sidebar (#2473): navigation is the on-demand drawer described in `frontend/ui-conventions/shell-and-navigation.md` § App shell.
 2. Board toolbar (Row 2): view tabs on the left; Filter, View, Activity, overflow menu and the connection status on the right.
 3. Filter chip row: only when a filter is active.
 4. Show chips, with the board totals and "Collapse all lanes" on the right.
 5. Column headers, one grid row.
 6. One section per swimlane: a header band, then one cell per column.
 
-The landmarks in `frontend/CLAUDE.md` § Top chrome do not change: `banner`, `navigation: Breadcrumb`, `navigation: Board toolbar`, `search: Board filters`, `main`.
+The landmarks in `frontend/ui-conventions/shell-and-navigation.md` § Top chrome do not change: `banner`, `navigation: Breadcrumb`, `navigation: Board toolbar`, `search: Board filters`, `main`.
 
 The column grid is one CSS grid template shared by the header row, every lane's cells and every collapsed strip: one `minmax(0, 1fr)` track per column and one column's width per sub-column for a split stage (`minmax(0, 2fr)` for two, `3fr` for three, `4fr` for four; #2531). Gap 8px. Below 1240px of board width the grid scrolls sideways inside its own box; the page does not.
 
@@ -58,10 +58,10 @@ The column grid is one CSS grid template shared by the header row, every lane's 
 Screenshots: `board-dark.png`, `menus.png`.
 
 - **Tabs:** Board, Summary, History, Analytics. History stays a full view and keeps its URL. The active tab is bold with a 2px `primary` underline.
-- **Buttons, right-aligned:** Filter, View, Activity, Export (download icon), Settings (gear icon), then the `⋯` kebab. No divider: Row 2 has none. Bordered, 36px tall, icon plus label. Export shows when the viewer can export and Settings for admins; tooltips read "Export board ⌘ ⇧ E" and "Board settings ⌘ ," (#2435). A button whose panel is open, or Filter while any filter is active, takes the selected treatment (see [Design tokens](#design-tokens)); Filter also shows the count of active filters.
-- **Overflow menu:** Keyboard shortcuts only (#2435). Export and Board settings are toolbar buttons.
+- **Buttons, right-aligned:** Filter, View, Activity, Export (download icon), Settings (gear icon), then the `⋯` kebab. No divider: Row 2 has none. Bordered, 36px tall, icon plus label. Export shows when the viewer can export and Settings for admins; tooltips read "Export board ⌘⇧E" and "Board settings ⌘," (#2435). A button whose panel is open, or Filter while any filter is active, takes the selected treatment (see [Design tokens](#design-tokens)); Filter also shows the count of active filters.
+- **Overflow menu:** Export board (when the viewer can export), Board settings (admins) and Keyboard shortcuts, as the reference draws it (#2450). Export and Settings also stay as toolbar buttons (#2435), so the menu repeats them.
 - **Connection status:** the existing `ConnectionStatus` component, last in the row.
-- **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "<board>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
+- **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "\<board\>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
 - **Board status pill:** beside the star in Row 1. Same data and menu as today.
 - **Board search:** in Row 1, centered, a 38px field with placeholder "Search cards, people, labels, fields" and the ⌘K keycap. Off a board the same field reads "Jump to a board or action" (#2473).
 - **Keyboard shortcuts:** the overflow menu's item and `?` open the same help, which leads with the global keys (⌘K, `[`, `g` `u`, `?`) and then lists the board's own (#2473).
@@ -74,7 +74,7 @@ Screenshot: `menus.png`.
 
 - **Filter panel:** a "Search fields and values to filter" input, then one row per filterable field showing its current value or "Any" (Assignee, Label, Swimlane, Due date, Last moved, Track state, then each custom field). An active row is tinted and bold. Saved filters are listed at the bottom.
 - **Filter chip row:** "Filtered by", one removable chip per active filter, "Clear all", and "Save filter" at the right.
-- **View menu:** Preset (select), Card density (segmented: Comfortable, Standard, Dense, active member marked with `ActiveMark`), Overlay (select), Swimlanes (Collapse all, Expand all), "Show sub-columns" (checkbox, as the reference draws it; #2388), and an "On the card: <fields> Change" line naming the fields pinned to the card, where Change opens Board settings on Card fields. The Overlay select shows its value ("None"), not its name.
+- **View menu** (in Children mode, #2370, only the Children options render): Preset (select), Card density (segmented: Comfortable, Standard, Dense, active member marked with `ActiveMark`), Overlay (select), Swimlanes (Collapse all, Expand all), "Show sub-columns" (checkbox, as the reference draws it; #2388), and an "On the card: \<fields\> Change" line naming the fields pinned to the card, where Change opens Board settings on Card fields. The Overlay select shows its value ("None"), not its name.
 
 All three use the existing dropdown primitives and focus containment rules.
 
@@ -93,7 +93,7 @@ All cards, Overdue, Stale, Due soon. Each shows a color swatch, a label and a co
 
 Screenshot: `components.png`.
 
-Each header is a panel tinted with the column color: color dot, name (wraps, never truncates), an add-card button, a 3px meter, then the count line.
+Each header is a panel tinted with the column color: color dot, name (one line, truncated with an ellipsis and the full name as its title, #2389), an add-card button, the collapse chevron (hidden until hover or focus; always shown on a device with no hover), a 3px meter, then the count line.
 
 | State | Count line | Meter |
 |---|---|---|
@@ -113,27 +113,27 @@ A full-width band replaces the left label panel. Left to right:
 
 - collapse toggle (chevron, turns 90° when collapsed, `aria-expanded`);
 - lane color square and lane name (17px, semibold);
-- the lane's health status (the pill when set, the unset icon when not: one slot), then the lane actions beside the name (#2353): **Focus** (everyone) and a `⋮` menu (admins) holding "Edit swimlane…" and "Change field order…". There is no action cluster at the far right;
-- the first two lane fields as "Label value";
-- on a legacy board (#2439), an "N fields" toggle (rotating chevron) that opens an aligned definition grid of every field on its own line in the band (#2354);
-  on a board whose fields have a Show tier (#2439), the band shows its **Band** fields (at most 2) and the toggle reads "Show N more" / "Hide details" (N = Details + Hidden the viewer may see); open, it shows the Details grid (`LaneFieldGrid`, capped by `Board.lane_details_cap`), a muted "Hidden on band" group labeled with `aria-labelledby`, and the footer "N in details · N hidden on band · Manage swimlane fields" (the link is admin-only). A board whose tiers are all null keeps the #2354 band unchanged. Tiers resolve through `resolveLaneTiers` (`utils/laneBand.ts`), pinned to the backend by `backend/boards/tests/fixtures/lane_field_tiers.json`;
+- the lane's health status (the pill when set, the unset icon when not: one slot), then the lane actions beside the name (#2353): **Focus** (everyone) and a `⋮` menu (admins) holding "Edit swimlane…" and "Change field order…". Two additions (#2370): **Children** (everyone, on every band of a board where cards can have children, with the lane's in-progress count, "Children 12 in progress"; it opens Children mode at that lane) and **Copy link** (Children mode only; copies `?show=children&lane=<lane id>`). The Children-mode band keeps Focus (it shows only that lane) and the admin `⋮`, in the order Focus, Copy link, `⋮`. There is no action cluster at the far right;
+- lane fields as "Label value": the Band fields (below; a board with no tiers set derives them by position, #2658);
+- a "Show N more" toggle that opens the lane details on their own line in the band (#2354, #2439; the pre-1.3 "N fields" toggle is gone since #2658);
+  on a board whose fields have a Show tier (#2439), the band shows its **Band** fields (up to 6, as many as the screen fits, #2663) and the toggle reads "Show N more" / "Hide details" (N = Band fields that did not fit + Details + Hidden the viewer may see); open, it shows the Details grid (`LaneFieldGrid`, capped by `Board.lane_details_cap`), a muted "Hidden on band" group labeled with `aria-labelledby`, and the footer "N in details · N hidden on band" then "Manage swimlane fields" with no separator, a zero count left out (#2662; the link is admin-only). A board whose tiers are all null keeps the #2354 band unchanged. Tiers resolve through `resolveLaneTiers` (`utils/laneBand.ts`), pinned to the backend by `backend/boards/tests/fixtures/lane_field_tiers.json`;
   - Until #2356 ships, the toggle sits after the name and health pill and renders only when eligible fields exceed the two inline ones. The truncated-slot rule and the fixed-x-on-every-lane rule arrive with #2356 (fixed left zone, K slots, toggle track).
 - at the right: overdue count (danger text), stale count (warning text), lane WIP "WIP 9 / 10" (warning text and the word "over" when over), and the number rollup "$413k open".
 
-The band is tinted with the lane color and wraps to a second line when it runs out of room. Overdue and stale counts are omitted when zero. Lane WIP and the rollup shipped with #2275: the lane WIP line uses the existing swimlane `wip_limit` (#1150), and the rollup sums the card number field chosen in `Board.swimlane_rollup_field` (Board settings → Rules & limits → Swimlane rollup); each is omitted when unset. The band ends at the rollup, as in `board-dark.png`: the card count was removed in #2328 (owner ruling 2026-11-16).
+The band is tinted with the lane color and wraps to a second line when it runs out of room, except on a lane showing more than two Band fields (#2663), which keeps to one line. Overdue and stale counts are omitted when zero. Lane WIP and the rollup shipped with #2275: the lane WIP line uses the existing swimlane `wip_limit` (#1150), and the rollup sums the card number field chosen in `Board.swimlane_rollup_field` (Board settings → Rules & limits → Swimlane rollup); each is omitted when unset. The band ends at the rollup, as in `board-dark.png`: the card count was removed in #2328 (owner ruling 2026-11-16).
 
 **Information hierarchy (#2335).** What wins when the band runs out of room, for every band at every width. The phone band follows the same tiers (§ Phone width).
 
 | Tier | Content | Behavior |
 |---|---|---|
-| Primary | Lane name, health pill | Always visible, including collapsed. The name is truncated only when it alone is wider than the band; everything else wraps first. |
+| Primary | Lane name, health pill | Always visible, including collapsed. The name is truncated only when it alone is wider than the band; everything else wraps first. On a lane showing more than two Band fields the band is one line instead: fields truncate and the name stops at 24rem (#2663). |
 | Secondary | Overdue, stale (and blocked, if a blocked count ever joins the band) | Shown only when nonzero; danger and warning text; survive collapse. |
-| Tertiary | First two lane fields, lane WIP or weight line, number rollup; the card count only as part of a violated limit | Quiet: neutral text, no hue or glyph. A calm limit line folds away when the lane collapses. A violated limit turns to warning text with the word "over" and survives collapse; `WIP 5 / 4 over` already carries the count, so the count never returns on its own. |
-| On demand | The full lane field grid, drag handle, Focus, the `⋮` lane menu (Edit swimlane…, Change field order…), unset-health icon | On a legacy board (every field `band_visibility` null, #2439) the grid is behind the "N fields" toggle (admins also get "Change field order" after the open grid); a board with tiers uses "Show N more" and its own manage link instead. The controls are revealed on hover and focus, and are always shown on a device with no hover (touch), since there is no hover to reveal them. They keep their space while hidden, so nothing shifts. |
+| Tertiary | Band fields, lane WIP or weight line, number rollup; the card count only as part of a violated limit | Quiet: neutral text, no hue or glyph. A calm limit line folds away when the lane collapses. A violated limit turns to warning text with the word "over" and survives collapse; `WIP 5 / 4 over` already carries the count, so the count never returns on its own. |
+| On demand | The full lane field grid, drag handle, Focus, the `⋮` lane menu (Edit swimlane…, Change field order…), unset-health icon | The details are behind the "Show N more" toggle, with the admin-only "Manage swimlane fields" link in their footer, on every board (#2658). The controls are revealed on hover and focus, and are always shown on a device with no hover (touch), since there is no hover to reveal them. They keep their space while hidden, so nothing shifts. |
 
 "Quiet" matches `board-dark.png` as drawn: the calm `WIP 9 / 10` and `$413k open` are neutral text, and only `WIP 10 / 8 over` is colored. Band content states its tier in its issue: #2275 (WIP, rollup) and #2328 (card count) are tertiary; #1851 (computed aggregates) sits with the rollup in the tertiary tier; #2217/#2219 (threshold marks) ride on the lane field they mark and take its tier, so a mark on a field only in the "N fields" grid stays there. Whether a crossed threshold should promote its field out of the grid is left open for #2217.
 
-**30 to 50 lanes, long names, several fields (#2335).** Each band stays one line when its name, two fields and stats fit, and wraps when they do not. On a legacy board (pre-1.3, every field `band_visibility` null, #2439) it never grows past two inline fields: the "N fields" toggle holds the rest. A board with explicit tiers shows its Band fields (at most two) plus "Show N more". A long name wraps the fields and stats onto the next line before it is truncated. For a board this tall, Collapse all lanes (#2308) is the overview: a collapsed band keeps the primary and secondary tiers and any violated limit, so 50 collapsed lanes scan by health and overdue. No usability evidence backs this yet (#1590 has not been run); revisit it when it is.
+**30 to 50 lanes, long names, several fields (#2335).** A band stays one line when its name, fields and stats fit, and wraps when they do not, unless the lane shows more than two Band fields. Every board shows its Band fields plus "Show N more"; a board with no tiers set (pre-1.3, every field `band_visibility` null) derives them by position, the first two Band (#2658). An admin may mark up to six Band fields (#2663, replacing the maximum of two drawn on the #2439 canvas; the default stays two), and each screen shows K of them: `clamp(2 + floor((viewW - 1320) / 160), 2, 6)` of the board view width, so 2 below 1480px, 3 from 1480, 4 from 1640, 5 from 1800 and 6 from 1960; a phone always shows 2. The rest come first in the lane details. A lane showing more than two Band fields switches to a one-line layout: the fields truncate to stay on one line with the stats, and the name stops at 24rem. With two or fewer shown the band wraps as before: a long name wraps the fields and stats onto the next line before it is truncated. For a board this tall, Collapse all lanes (#2308) is the overview: a collapsed band keeps the primary and secondary tiers and any violated limit, so 50 collapsed lanes scan by health and overdue. No usability evidence backs this yet (#1590 has not been run); revisit it when it is.
 
 **Collapsed:** the cells are replaced by one strip aligned to the column grid. Each strip cell shows the card count (an en dash when zero) and one 10px square per card: danger for overdue, warning for stale, primary tint otherwise. A split column shows two counts with the dashed divider.
 
@@ -213,7 +213,7 @@ Opens from the column menu. Three groups:
 
 - **Sub-columns, in order:** numbered name inputs, ↑ / ↓ reorder buttons (#2368; not in the image, a card follows its sub-column), remove buttons, "Add sub-column". Note: one WIP limit covers the whole stage; time in the last sub-column is recorded as waiting.
 - **Tracks, any order:** name inputs (a rename PATCHes the dimension field before the stage save, #2382), remove buttons, "Add track". Note: each track is open, done or not applicable and shows as a chip on the card.
-- **Rules and exceptions:** "Every track must be done to reach <last sub-column>" (checkbox; not built yet, #1920), a list of swimlane exceptions ("APAC: Business is not applicable") with remove buttons, "Add swimlane exception".
+- **Rules and exceptions:** "Every track must be done to reach \<last sub-column\>" (checkbox; not built yet, #1920), a list of swimlane exceptions ("APAC: Business is not applicable") with remove buttons, "Add swimlane exception".
 
 Save stage (primary) and Cancel. Composite editor rules in § Composite inline editors apply.
 
@@ -245,7 +245,7 @@ Screenshot: `components.png`, "Cells and drag and drop".
 ## Keyboard
 
 - No new shortcut keys. Existing board shortcuts and the command palette keep working.
-- Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "N fields", cards in column order and, inside a split stage, sub-column order.
+- Tab order: toolbar, filter chip row, Show chips, column header add buttons, then per lane: collapse toggle, "Show N more", cards in column order and, inside a split stage, sub-column order.
 - Enter or Space on a card opens the detail panel, Shift+Enter opens the peek; Escape closes it and returns focus to the card.
 - The existing keyboard move path gains sub-columns as stops between columns.
 - Every click target here has keyboard parity (§ Click handlers need keyboard parity).
@@ -256,7 +256,7 @@ Screenshot: `board-phone.png`.
 
 - One column at a time. A horizontally scrolling row of column buttons (color dot, name, count) selects it; under it, the column's limit line and meter.
 - A split stage adds a segmented control with one segment per sub-column; each name truncates, the count never does, and the full name is the button's accessible name. With "Show sub-columns" off there is no switcher: the stage shows all its cards in one list, as the grid's unsplit cell does (#2531). Each card then shows the same segmented gate progress bar as on the grid (#2535).
-- Lanes stack. Each lane band shows the name, "2 here", then lane fields and counts on a second line: the "N fields" toggle on a legacy board (every field `band_visibility` null, #2439; a board with tiers uses "Show N more") (then the first two lane fields while it is closed), overdue, stale, the lane WIP line and the rollup, in the desktop band's order and tiers (#2329). The first line is the one collapse target (44px); the second line sits outside it, because a URL field is a link and the "N fields" toggle is a button. Tapping an item on the second line, such as "4 overdue", does nothing; only line one collapses the lane. On a legacy board, admins get the same "Change field order" link after the open field grid as on the grid. "2 here" is the selected column's cell count, not the lane card count #2328 removed from the desktop band. Lane health, Add card and Lane actions are the band's last line, inside the tinted box behind a divider (#2277, #2498), and lanes sit further apart than a lane's own contents so each action row reads as its lane's. The second line uses the desktop band's tones (`board-dark.png`), not the dimmer `board-phone.png` draft, so a lane reads the same at every width.
+- Lanes stack. Each lane band shows the name, "2 here", then lane fields and counts on a second line: the Band fields, the "Show N more" toggle, overdue, stale, the lane WIP line and the rollup, in the desktop band's order and tiers (#2329). The first line is the one collapse target (44px); the second line sits outside it, because a URL field is a link and the "Show N more" toggle is a button. Tapping an item on the second line, such as "4 overdue", does nothing; only line one collapses the lane. Admins get the same "Manage swimlane fields" link under the open details as on the grid. "2 here" is the selected column's cell count, not the lane card count #2328 removed from the desktop band. Lane health, Add card and Lane actions are the band's last line, inside the tinted box behind a divider (#2277, #2498), and lanes sit further apart than a lane's own contents so each action row reads as its lane's. The second line uses the desktop band's tones (`board-dark.png`), not the dimmer `board-phone.png` draft, so a lane reads the same at every width.
 - Cards show title, subtitle, track chips with their state in words ("Technical: done"), label, status and pinned fields.
 - The same four tabs as desktop: Board, Summary, History, Analytics. Search is an icon button in the header; Filter, Activity, Export (when the viewer can export) and Settings (admins), then More, are icon buttons at the end of the tab strip, which is the second and last chrome row (#2348, about 92px at 390px against the png's 105). The Filters button also opens the View options. Star, Health, Notifications and the account menu stay in the header beside the board name; the png leaves them out, and this layout is an implementer proposal awaiting owner ratification in #2348, not an owner decision (the issue's ux-review proposed it, minus moving Search and folding Activity away). The board name gets about 82px at 390px beside six 44px header controls, under the 120px rule; moving Star and Health into More is the open follow-up. The tab strip scrolls (the active tab is scrolled into view and the right edge fades). With all five buttons it is 122px wide for 356px of tabs at 390px (#2435), so about one and a half tabs show at once; the toolbar stays one row (owner decision 2026-11-20). The connection status shows only when it is not healthy.
 - Every target is at least 44px. No sideways page scroll at 390px.
@@ -310,7 +310,7 @@ All additive.
 
 ## Rules to rewrite
 
-Each child issue rewrites the `frontend/CLAUDE.md` section it replaces, in the same MR as the code:
+Each child issue rewrites the frontend UI conventions section it replaces (in `frontend/CLAUDE.md` or the `frontend/ui-conventions/` topic file its index line names), in the same MR as the code:
 
 | Section | Issue |
 |---|---|
@@ -358,7 +358,7 @@ For `ux-review` and `completeness-check` on the implementing MRs:
 
 - [ ] Toolbar holds only the four tabs, Filter, View, Activity, Export, Settings, the overflow menu and the connection status
 - [ ] One grid template drives headers, cells and collapsed strips; a split stage takes one column's width per sub-column
-- [ ] Column names wrap and never truncate; the count line matches [Column headers](#column-headers)
+- [ ] Column names stay on one line and truncate with an ellipsis (#2389); the count line matches [Column headers](#column-headers)
 - [ ] The lane band replaces the label panel and wraps without sideways scroll
 - [ ] Only overdue cards have a colored border; stale is warning text with a clock icon
 - [ ] Card rows appear in the order in [Cards](#cards); on-track cards have no status line
@@ -370,10 +370,10 @@ For `ux-review` and `completeness-check` on the implementing MRs:
 - [ ] Every drag state renders as in `components.png`
 - [ ] No sideways page scroll at 390px; targets are at least 44px there
 - [ ] Light and dark themes pass the contrast rules in `frontend/CLAUDE.md`
-- [ ] The replaced `frontend/CLAUDE.md` section is rewritten in the same MR
+- [ ] The replaced frontend UI conventions section (`frontend/CLAUDE.md` or its topic file) is rewritten in the same MR
 
 ## Artboard sources
 
 `docs/development/board-redesign/artboards/` holds the design canvas files as published. `Main.dc.html` is the board; `Peek`, `Light`, `Overview` and `Activity` load it with different settings. `Mobile`, `Components`, `Menus`, `BoardStates` and `Stages` stand alone. They are reference material for copy, order and spacing, not code to port: they are excluded from the docs site and need the canvas runtime to render.
 
-Note: the swimlane band's `+N`/`Less` expansion in these artboards is superseded by #2354 (the "N fields" toggle and aligned grid).
+Note: the swimlane band's `+N`/`Less` expansion in these artboards is superseded by #2354 (the aligned grid, behind "Show N more" since #2439 / #2658).

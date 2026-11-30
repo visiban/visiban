@@ -242,11 +242,11 @@ SH
   out="$(verify_latest "v1.1.0" 2>&1)" || rc=$?
   check "exits 1 when one registry's :latest has drifted" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports the specific drifted ref as MISMATCH" \
-    "$(echo "$out" | grep -q 'MISMATCH registry.example.com/visiban/visiban/backend:latest' && echo 0 || echo 1)"
+    "$(grep -q 'MISMATCH registry.example.com/visiban/visiban/backend:latest' <<<"$out" && echo 0 || echo 1)"
   check "does not report the healthy GHCR backend ref" \
-    "$(echo "$out" | grep -q 'MISMATCH ghcr.io/visiban/visiban/backend:latest' && echo 1 || echo 0)"
+    "$(grep -q 'MISMATCH ghcr.io/visiban/visiban/backend:latest' <<<"$out" && echo 1 || echo 0)"
   check "suggests the manual imagetools-create fix" \
-    "$(echo "$out" | grep -q 'docker buildx imagetools create' && echo 0 || echo 1)"
+    "$(grep -q 'docker buildx imagetools create' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: the stable tag's own digest can't be read (transient registry error)"
   digests  # empty map — every probe misses
@@ -254,7 +254,7 @@ SH
   out="$(verify_latest "v1.1.0" 2>&1)" || rc=$?
   check "exits 1 (not a false pass) when the stable ref itself can't be probed" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
   check "reports PROBE-ERROR, not a silent pass" \
-    "$(echo "$out" | grep -q 'PROBE-ERROR' && echo 0 || echo 1)"
+    "$(grep -q 'PROBE-ERROR' <<<"$out" && echo 0 || echo 1)"
 
   echo "case: no registry configured (explicit empty override)"
   RELEASE_REGISTRIES=""

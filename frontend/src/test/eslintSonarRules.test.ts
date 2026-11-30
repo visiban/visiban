@@ -28,9 +28,27 @@ const typeAwareLint = new ESLint({
 // A message with no ruleId is a parse failure ('parse-error') or an unused
 // disable directive ('unused-directive'), so a fixed-shape snippet that fails
 // to parse fails toEqual([]) instead of passing it vacuously.
-async function rulesFired(eslint: ESLint, code: string): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath: FILE })
-  return result.messages.map((m) => m.ruleId ?? (m.fatal ? 'parse-error' : 'unused-directive'))
+//
+// #2679: every call goes through one queue, as defensive serialization. All
+// lints share the one virtual FILE (and the type-aware instance one
+// projectService), so overlapping calls could in principle swap each other's
+// snippet. That cross-talk was hypothesized in #2679 and not reproduced: in 12
+// forced-timeout runs (limits 20 ms-1 s, retry: 1; in 5 of them the timed-out
+// attempt's second lint ran after the retry had started) every retry got the
+// right result, as did 200 overlapping unserialized lints of alternating
+// snippets. The real fix there was widening the timeouts for loaded runners.
+// Vitest does not cancel a timed-out body, so a straggler can still overlap its
+// CI retry; the queue guarantees only that no two lintText calls ever run at
+// the same time (a straggler's later lint waits behind the retry's).
+let lintQueue: Promise<unknown> = Promise.resolve()
+function rulesFired(eslint: Pick<ESLint, 'lintText'>, code: string): Promise<string[]> {
+  const run = async () => {
+    const [result] = await eslint.lintText(code, { filePath: FILE })
+    return result.messages.map((m) => m.ruleId ?? (m.fatal ? 'parse-error' : 'unused-directive'))
+  }
+  const next = lintQueue.then(run, run)
+  lintQueue = next.catch(() => undefined)
+  return next
 }
 
 const PRELUDE = `export const load = async (): Promise<number> => 1\n`
@@ -41,7 +59,31 @@ describe('Sonar-mirroring ESLint rules', () => {
     const good = PRELUDE + `export async function a() { await load(); void load() }\n`
     expect(await rulesFired(typeAwareLint, bad)).toContain('@typescript-eslint/no-floating-promises')
     expect(await rulesFired(typeAwareLint, good)).toEqual([])
-  }, 60_000)
+    // #2679: 16-35s on a healthy runner, but it timed out at 60s (and its retry with it) on a loaded one.
+    // The first lint builds the whole TypeScript program; 180s leaves >5x headroom over the slowest pass.
+  }, 180_000)
+
+  it('rulesFired runs overlapping lints one at a time, each caller getting its own result (#2679)', async () => {
+    // A stub whose lintText is slow and records how many calls are in flight. Without the queue
+    // all five start together (max concurrency 5); with it they run strictly one after another.
+    let inFlight = 0
+    let maxInFlight = 0
+    const stub = {
+      lintText: async (code: string) => {
+        inFlight += 1
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        await new Promise((resolve) => setTimeout(resolve, 15))
+        inFlight -= 1
+        return [{ messages: [{ ruleId: `rule-for-${code}` }] }]
+      },
+    } as unknown as Pick<ESLint, 'lintText'>
+
+    const codes = ['a', 'b', 'c', 'd', 'e']
+    const results = await Promise.all(codes.map((code) => rulesFired(stub, code)))
+
+    expect(maxInFlight).toBe(1)
+    expect(results).toEqual(codes.map((code) => [`rule-for-${code}`]))
+  })
 
   it('S9383 stays out of the main config, and its disable comments are not reported unused there', async () => {
     const bad = PRELUDE + `export async function a() { load() }\n`

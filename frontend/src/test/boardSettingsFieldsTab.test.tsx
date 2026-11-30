@@ -36,6 +36,7 @@ function makeBoard(fields: CustomFieldDefinition[] = []): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -84,6 +85,8 @@ describe("BoardSettingsFieldsTab (#371)", () => {
     expect(handle).toHaveAttribute("aria-roledescription", "sortable");
     expect(handle).toHaveClass("focus:opacity-100", "focus:ring-2", "focus:ring-primary-emphasis");
     // Reachable by Tab, and the KeyboardSensor picks it up on Space.
+    await user.tab(); // the tab's docs link is the first stop (#2593)
+    expect(screen.getByRole("link", { name: /Learn more about card fields/ })).toHaveFocus();
     await user.tab();
     expect(handle).toHaveFocus();
     await user.keyboard(" ");

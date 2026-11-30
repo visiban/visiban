@@ -10,17 +10,25 @@ interface Props {
   data: FlowCycleTime;
   cards: Map<string, FlowCard>;
   days: number;
+  /** When the data arrived: the right end of the date axis (#2786). Render time only when a caller has none. */
+  fetchedAt?: number;
   labelledBy: string;
   onSelect: (sample: FlowCycleTimeSample) => void;
   /** The isolated group's index under a breakdown (#2268); the rest drop to 20%. */
   isolated?: number | null;
+  /** The board zone the axis dates are read in (#2051): the ticks are instants. Defaults to UTC. */
+  timeZone?: string;
+  /** What `value_days` measures, for each point's label (#2756). */
+  measure?: string;
 }
 
-/** One point per completed card, x its completion, y its cycle time. */
-export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect, isolated = null }: Props) {
+/** One point per completed card, x its completion, y its cycle time (or lead time, #2756). */
+export default function CycleTimeChart({ data, cards, days, fetchedAt, labelledBy, onSelect, isolated = null, timeZone = "UTC", measure = "cycle time" }: Props) {
   const groups = data.grouping?.groups ?? [];
-  const now = Date.now();
-  const domain: [number, number] = [now - days * DAY_MS, now];
+  // The window the server computed ends when it answered. `Date.now()` here would slide the
+  // axis on every re-render of a long-open tab and push old dots left of the plot (#2786).
+  const end = fetchedAt ?? Date.now();
+  const domain: [number, number] = [end - days * DAY_MS, end];
   const top = niceCeil(
     Math.max(1, ...data.samples.map((s) => s.value_days), data.percentiles.p95 ?? 0),
   );
@@ -32,7 +40,7 @@ export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect
         const x = linearScale(domain, [x0, x1]);
         return [0.1, 0.5, 0.9].map((share) => {
           const at = domain[0] + (domain[1] - domain[0]) * share;
-          return { at: x(at), label: formatDate(at) };
+          return { at: x(at), label: formatDate(at, timeZone) };
         });
       }}
       yTicks={({ y0, y1 }) => {
@@ -77,7 +85,7 @@ export default function CycleTimeChart({ data, cards, days, labelledBy, onSelect
             x={x(new Date(sample.end).getTime())}
             y={y(sample.value_days)}
             color={(groups.length > 0 ? cardGroupColor(groups, sample.group_keys, isolated) : null) ?? undefined}
-            label={`${cards.get(sample.card_uid)?.title ?? sample.card_uid}, ${formatDays(sample.value_days)} cycle time`}
+            label={`${cards.get(sample.card_uid)?.title ?? sample.card_uid}, ${formatDays(sample.value_days)} ${measure}`}
             onSelect={() => onSelect(sample)}
           />
         ));

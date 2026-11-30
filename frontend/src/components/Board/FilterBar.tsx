@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { dueRangeLabel, isDueRangeActive, type DueRange } from "../../utils/dueRangeFilter";
 import type { TrackState } from "../../utils/stages";
 import type { ParentFilter } from "../../utils/parentFilter";
 import type { PlannedFilter } from "../../utils/plannedFilter";
+import type { EntryFilter } from "../../utils/entryFilter";
 import type { BoardFull, BoardUser, CustomFieldDefinition, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
@@ -9,12 +11,16 @@ import CheckboxDropdown from "../Common/CheckboxDropdown";
 import Avatar from "../Common/Avatar";
 import ActiveMark from "../Common/ActiveMark";
 import FilterChip from "./FilterChip";
-import { buildFilterChips, makeLaneValueFormatter } from "./filterChips";
+import { buildFilterChips, chipFieldName, chipRowId, makeLaneValueFormatter } from "./filterChips";
+import { fitCount } from "../../utils/chipOverflow";
+import type { DimensionFilterKeys } from "../../utils/dimensionFilter";
+import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { DUE_DATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
 import { choiceColor, explicitChoiceColor, formatCustomFieldValue } from "../../utils/customFieldValue";
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isCardBlocked } from "../../utils/blockedState";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { LaneFilterControl } from "./LaneFilterPopover";
 import {
   isLaneFilterActive,
@@ -26,6 +32,7 @@ import {
   removeLaneItem,
   summarizeLaneFilter,
   type LaneFilter,
+  type LaneFieldKey,
   type LaneValueFormatter,
 } from "../../utils/laneFilter";
 import { isNumberFilterActive, numberFilterDisplay, numberInputStep, type NumberFilterValue } from "../../utils/numberFilter";
@@ -48,7 +55,9 @@ export type CustomFieldFilterValue =
   | { kind: "text"; query: string }
   | NumberFilterValue
   | { kind: "date"; equals: string }
-  | { kind: "choice"; values: string[] }
+  // #2653 — a dimension field's Resolution / Unassigned / Stale filters ride on
+  // its choice entry (DimensionFilterKeys), optional so every older entry loads.
+  | ({ kind: "choice"; values: string[] } & DimensionFilterKeys)
   | { kind: "multi_choice"; values: string[] };
 
 // eslint-disable-next-line react-refresh/only-export-components -- re-export keeps the existing import path
@@ -100,10 +109,22 @@ export interface FilterState {
    */
   parentFilter?: ParentFilter;
   /**
+   * #2370 — the Parent lane filter on a child board: one parent-board lane id. Optional and absent from
+   * EMPTY_FILTER (absent = Any), like `parentFilter`. Matched on `Card.parent.swimlane_id`.
+   */
+  parentLaneFilter?: number;
+  /**
    * #2550 — the Planned filter on a child board: "hide" or "only" planned children. Optional and absent
    * from EMPTY_FILTER (absent = Any), like `parentFilter`. Matched on the card's own `planned` field.
    */
   plannedFilter?: PlannedFilter;
+  /** #2656 — the Entry requirements facet; optional and absent from EMPTY_FILTER (absent = Any), like `plannedFilter`. */
+  entryFilter?: EntryFilter;
+  /**
+   * #2742 — the Due date Custom range (inclusive YYYY-MM-DD bounds, either optional). Optional and absent
+   * from EMPTY_FILTER, like `plannedFilter`; the panel keeps it and a `dueDate` preset mutually exclusive.
+   */
+  dueRange?: DueRange;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- intentional utility export, co-located with the component for cohesion
@@ -131,7 +152,10 @@ export function countActiveFilters(f: FilterState): number {
     (f.subColumnIds?.length ?? 0) > 0,
     (f.trackStates?.length ?? 0) > 0,
     f.parentFilter !== undefined,
+    f.parentLaneFilter !== undefined,
     f.plannedFilter !== undefined,
+    f.entryFilter !== undefined,
+    isDueRangeActive(f.dueRange),
     // #2205 — all lane rules count as one dimension; the per-rule count is on the Lanes trigger.
     isLaneFilterActive(f.laneFilter),
   ].filter(Boolean).length;
@@ -163,6 +187,18 @@ interface Props {
   ignoredLaneRuleCount?: number;
   /** #2205 — the Lanes trigger, so BoardView can open the popover from its notices. */
   lanesTriggerRef?: RefObject<HTMLButtonElement | null>;
+  /** #2660 — open the Lanes popover on this field's rule (added when none exists). */
+  lanePreselectField?: LaneFieldKey | null;
+  onLanePreselectConsumed?: () => void;
+  /**
+   * #2696 — a removal or Clear all that raises the shared "Undo" toast. Without it the bar applies the
+   * change through `onChange` alone (no toast), as isolated tests and the Lens do.
+   */
+  onChangeUndoable?: (next: FilterState, message: string) => void;
+  /** #2696 — click or Enter on a chip: open the Filter panel on that field's editor; Esc returns focus to `from`. */
+  onEditChip?: (rowId: string, from: HTMLElement) => void;
+  /** #2696 — "+N more": open the Filter panel on the Active section, focusing the first row the bar does not show. */
+  onShowMoreChips?: (rowId: string, from: HTMLElement) => void;
 }
 
 interface MyCardsButtonProps {
@@ -194,13 +230,13 @@ function BlockedOnlyButton({ filters, onChange, blockedCount }: BlockedOnlyButto
       aria-pressed={isActive}
       aria-label={name}
       title={isActive ? "Remove Blocked only filter" : "Show only blocked cards"}
-      className={`bg-surface border rounded px-2 py-1 text-sm focus:outline-none flex items-center gap-1.5 transition shrink-0 focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
+      className={`bg-surface border rounded py-1 text-sm focus:outline-none flex items-center gap-1.5 transition shrink-0 focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
         isActive
-          ? "border-primary-soft text-info"
-          : "border-line-strong text-fg-secondary hover:border-line-emphasis"
+          ? "px-2 border-primary-soft text-info"
+          : "px-[1.0625rem] border-line-strong text-fg-secondary hover:border-line-emphasis"
       }`}
     >
-      <ActiveMark active={isActive} />
+      {isActive && <ActiveMark active />}
       <svg className="w-3 h-3 shrink-0 text-danger" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
       </svg>
@@ -219,13 +255,13 @@ function MyCardsButton({ currentUser, filters, onChange }: MyCardsButtonProps) {
       onClick={() => onChange({ ...filters, assigneeIds: isActive ? [] : [currentUser.id] })}
       aria-pressed={isActive}
       title={isActive ? "Remove My cards filter" : "Show only cards assigned to me"}
-      className={`bg-surface border rounded px-2 py-1 text-sm focus:outline-none flex items-center gap-1.5 transition shrink-0 focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
+      className={`bg-surface border rounded py-1 text-sm focus:outline-none flex items-center gap-1.5 transition shrink-0 focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-sunken ${
         isActive
-          ? "border-primary-soft text-info"
-          : "border-line-strong text-fg-secondary hover:border-line-emphasis"
+          ? "px-2 border-primary-soft text-info"
+          : "px-[1.0625rem] border-line-strong text-fg-secondary hover:border-line-emphasis"
       }`}
     >
-      <ActiveMark active={isActive} />
+      {isActive && <ActiveMark active />}
       <Avatar user={currentUser} size="xs" />
       My cards
     </button>
@@ -240,6 +276,9 @@ function MyCardsButton({ currentUser, filters, onChange }: MyCardsButtonProps) {
 // #1149 adds "blocked": the same filter as the Blocked only toggle, offered
 // here too so every built-in facet is reachable from one menu (UI spec).
 type FacetId = "assignee" | "label" | "priority" | "dueDate" | "blocked";
+/** #2696 — the chip row's `gap-1.5`, and the room "+N more" needs, for the one-line fit. */
+const MEASURE_GAP_PX = 6;
+const MORE_BUTTON_WIDTH_PX = 84;
 const FACET_ORDER: FacetId[] = ["assignee", "label", "priority", "dueDate", "blocked"];
 const FACET_OPTIONS: { value: FacetId; label: string }[] = [
   { value: "assignee", label: "Assignee" },
@@ -249,7 +288,7 @@ const FACET_OPTIONS: { value: FacetId; label: string }[] = [
   { value: "blocked", label: "Blocked" },
 ];
 
-export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0 }: Props) {
+export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips }: Props) {
   const activeCount = countActiveFilters(filters);
   // #2205 — the swimlane fields this viewer may rule on. Admin-only fields are
   // offered to admins only: their values are never sent to other roles.
@@ -290,7 +329,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
     filters.assigneeIds.length > 0,
     filters.labelIds.length > 0,
     filters.priorities.length > 0,
-    filters.dueDate !== null,
+    filters.dueDate !== null || isDueRangeActive(filters.dueRange),
     !!filters.blockedOnly,
   ].filter(Boolean).length;
 
@@ -365,7 +404,15 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
   // Derive chips from active filter state (search is excluded — the input
   // already communicates state)
-  const chips = buildFilterChips(board, filters, onChange, userDateFormat);
+  // A chip's dismissal calls its `onChange` synchronously; `dismissCapture` routes that one call through the
+  // undo toast (#2696) without teaching every chip builder about it.
+  const dismissCapture = useRef<((next: FilterState) => void) | null>(null);
+  const chips = buildFilterChips(board, filters, (next) => (dismissCapture.current ?? onChange)(next), userDateFormat);
+  const dismissWithUndo = (message: string, run: () => void) => {
+    if (!onChangeUndoable) return run();
+    dismissCapture.current = (next) => onChangeUndoable(next, message);
+    try { run(); } finally { dismissCapture.current = null; }
+  };
 
   // Assignee choices: the board's members, then any assignee on a card who is
   // not in the member list. The list omits users with all-content access for
@@ -375,15 +422,100 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
     if (card.assignee && !assigneeUsers.has(card.assignee.id)) assigneeUsers.set(card.assignee.id, card.assignee);
   }
 
-  const statusText = [
-    hiddenLaneCount > 0 ? `${hiddenLaneCount} lane${hiddenLaneCount !== 1 ? "s" : ""} hidden` : "",
-    hiddenCount > 0 ? `${hiddenCount} card${hiddenCount !== 1 ? "s" : ""} hidden` : "",
-  ].filter(Boolean).join(" · ");
+  // #2696 — the Filters button owns the visible card count ("N of M cards"), so "N cards hidden" is
+  // spoken only (sr-only); "N lanes hidden" stays visible because no other surface shows it.
+  const laneStatusText = hiddenLaneCount > 0 ? `${hiddenLaneCount} lane${hiddenLaneCount !== 1 ? "s" : ""} hidden` : "";
+  const cardStatusText = hiddenCount > 0 ? `${hiddenCount} card${hiddenCount !== 1 ? "s" : ""} hidden` : "";
+
+  // #2696 — every chip (built-in, then lane) as one list, so the bar can show a prefix of it on one line and
+  // collapse the rest into "+N more". A lane chip carries its "and" / "or" join in its own item.
+  const chipItems: { key: string; sig: string; rowId: string; node: ReactNode }[] = [
+    ...chips.map((chip) => ({
+      key: chip.key,
+      sig: `${chip.key}=${chip.label}`,
+      rowId: chipRowId(chip.key),
+      node: (
+        <FilterChip
+          label={chip.label}
+          colorDot={chip.colorDot}
+          avatarUser={chip.avatarUser}
+          field={chipFieldName(chip.key)}
+          onEdit={onEditChip ? (el) => onEditChip(chipRowId(chip.key), el) : undefined}
+          onDismiss={() => dismissWithUndo(`${chip.label} removed`, chip.onDismiss)}
+        />
+      ),
+    })),
+    ...laneChips.map((chip, i) => ({
+      key: `lane:${chip.id}`,
+      sig: `lane:${chip.id}=${chip.label}`,
+      rowId: "lanes",
+      node: (
+        <>
+          {i > 0 && <span className="text-xs text-fg-tertiary">{chip.join}</span>}
+          <FilterChip
+            tag="Lanes"
+            label={chip.label}
+            dataLaneChip
+            field={onEditChip ? "Lanes" : undefined}
+            onEdit={onEditChip ? (el) => onEditChip("lanes", el) : undefined}
+            onDismiss={() => {
+              if (!filters.laneFilter) return;
+              const laneFilter = removeLaneItem(filters.laneFilter, chip.id);
+              const next = { ...filters, laneFilter };
+              if (!laneFilter) delete next.laneFilter;
+              if (onChangeUndoable) onChangeUndoable(next, `Lanes: ${chip.label} removed`);
+              else onChange(next);
+              // Focus the chip that takes this one's place, else the Lanes trigger.
+              setTimeout(() => {
+                const remaining = chipGroupRef.current?.querySelectorAll<HTMLElement>("[data-lane-chip]");
+                const target = remaining?.[i] ?? remaining?.[i - 1];
+                (target ?? lanesTrigger.current)?.focus();
+              }, 0);
+            }}
+          />
+        </>
+      ),
+    })),
+  ];
+  const chipKeys = chipItems.map((c) => c.sig).join("|");
+  // How many chips the one line holds. Null (a new set of chips, or a resize) renders all of them so their
+  // widths can be measured before paint; the layout effect then settles on the count that fits.
+  const [fit, setFit] = useState<{ keys: string; count: number } | null>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const settled = fit !== null && fit.keys === chipKeys;
+  // #2697 — on a phone the whole bar scrolls sideways as one line, so every chip shows and none folds into "+N more".
+  const isPhone = useIsPhoneViewport();
+  const shownCount = settled && !isPhone ? Math.min(fit.count, chipItems.length) : chipItems.length;
+  const hiddenChipCount = chipItems.length - shownCount;
+  // The first Active row the bar does not show; falls back to the first hidden chip's row when every row has a chip shown.
+  const shownRows = new Set(chipItems.slice(0, shownCount).map((c) => c.rowId));
+  const hiddenItems = chipItems.slice(shownCount);
+  const firstHiddenRowId = (hiddenItems.find((c) => !shownRows.has(c.rowId)) ?? hiddenItems[0])?.rowId ?? "";
+  useLayoutEffect(() => {
+    const group = chipGroupRef.current;
+    if (!group || settled) return;
+    const widths = Array.from(group.querySelectorAll<HTMLElement>("[data-chip-item]")).map((el) => el.offsetWidth);
+    setFit({ keys: chipKeys, count: fitCount(widths, group.clientWidth, MEASURE_GAP_PX, MORE_BUTTON_WIDTH_PX) });
+  }, [settled, chipKeys]);
+  const hasChipItems = chipItems.length > 0;
+  useLayoutEffect(() => {
+    const group = chipGroupRef.current;
+    if (!group || typeof ResizeObserver === "undefined") return;
+    let last = group.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (group.clientWidth === last) return;
+      last = group.clientWidth;
+      setFit(null);
+    });
+    ro.observe(group);
+    return () => ro.disconnect();
+  }, [hasChipItems]);
 
   return (
-    <div className="flex flex-col w-full">
+    // #2697 — on a phone the two rows become one line (controls, then chips) inside the bar's sideways scroller.
+    <div className="flex flex-col w-full max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:w-max">
       {/* Row 1: filter controls */}
-      <div className="flex items-center gap-2 flex-wrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
+      <div className="flex items-center gap-2 flex-wrap max-sm:flex-nowrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
         <span className="w-px h-4 bg-surface-active shrink-0" />
 
         {currentUser && (
@@ -399,6 +531,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             back to "This board" restores the user's search. */}
         {onScopeChange && (
           <SingleSelectDropdown
+            portalMenu
             label="This board"
             triggerPrefix={<span>🔍</span>}
             options={[
@@ -521,21 +654,32 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
                   onOpenChange={(open) => handleFacetOpenChange("priority", open)}
                 />
               );
-            case "dueDate":
+            case "dueDate": {
+              // #2742 — a Custom range (set in the Filter panel) has no option here: the trigger names it and reads as active.
+              const rangeLabel = filters.dueDate === null ? dueRangeLabel(filters.dueRange) : null;
               return (
                 <SingleSelectDropdown
                   key="dueDate"
+                  portalMenu
                   label="Due date"
                   options={DUE_DATE_OPTIONS}
                   selected={filters.dueDate}
-                  onChange={(dueDate) => onChange({ ...filters, dueDate: dueDate as FilterState["dueDate"] })}
+                  unselectedLabel={rangeLabel !== null ? `Due date: ${rangeLabel}` : undefined}
+                  active={rangeLabel !== null || filters.dueDate !== null}
+                  onChange={(dueDate) => {
+                    // #2742 — a preset replaces a Custom range; the two never apply together.
+                    const { dueRange: _range, ...rest } = filters;
+                    onChange({ ...rest, dueDate: dueDate as FilterState["dueDate"] });
+                  }}
                   onOpenChange={(open) => handleFacetOpenChange("dueDate", open)}
                 />
               );
+            }
             case "blocked":
               return (
                 <SingleSelectDropdown
                   key="blocked"
+                  portalMenu
                   label="Blocked"
                   options={[{ value: "blocked" as const, label: `Blocked only (${blockedCount})` }]}
                   selected={filters.blockedOnly ? "blocked" : null}
@@ -600,12 +744,14 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             textChoices={laneTextChoices}
             cardFilterActive={cardFilterActive}
             ignoredCount={ignoredLaneRuleCount}
+            preselectField={lanePreselectField}
+            onPreselectConsumed={onLanePreselectConsumed}
           />
         )}
 
         {activeCount > 0 && (
           <button
-            onClick={() => onChange(EMPTY_FILTER)}
+            onClick={() => (onChangeUndoable ? onChangeUndoable(EMPTY_FILTER, `${activeCount} filter${activeCount === 1 ? "" : "s"} cleared`) : onChange(EMPTY_FILTER))}
             className="text-xs text-fg-tertiary hover:text-fg hover:bg-surface-hover border border-line hover:border-line-emphasis rounded px-2 py-0.5 shrink-0 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
           >
             Clear all
@@ -615,39 +761,31 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
       {/* Row 2: active filter chips (only when at least one chip exists). The
           status beside them is always mounted so its text is announced (#2205). */}
-      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || statusText ? "mt-1.5" : ""}`}>
-        {chips.length + laneChips.length > 0 && (
-          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-wrap min-w-0">
-            {chips.map((chip) => (
-              <FilterChip key={chip.key} label={chip.label} colorDot={chip.colorDot} avatarUser={chip.avatarUser} onDismiss={chip.onDismiss} />
+      <div className={`flex items-center gap-1.5 ${chips.length + laneChips.length > 0 || laneStatusText || cardStatusText ? "mt-1.5 max-sm:mt-0" : ""}`} data-testid="filter-chip-row">
+        {chipItems.length > 0 && (
+          <div ref={chipGroupRef} role="group" aria-label="Active filters" className="flex items-center gap-1.5 flex-nowrap overflow-hidden flex-1 min-w-0 max-sm:overflow-visible max-sm:flex-none">
+            {chipItems.slice(0, shownCount).map((item) => (
+              <span key={item.key} data-chip-item className="inline-flex items-center gap-1.5 shrink-0">{item.node}</span>
             ))}
-            {laneChips.map((chip, i) => (
-              <span key={`lane:${chip.id}`} className="contents">
-                {i > 0 && <span className="text-xs text-fg-tertiary">{chip.join}</span>}
-                <FilterChip
-                  tag="Lanes"
-                  label={chip.label}
-                  dataLaneChip
-                  onDismiss={() => {
-                    if (!filters.laneFilter) return;
-                    const laneFilter = removeLaneItem(filters.laneFilter, chip.id);
-                    const next = { ...filters, laneFilter };
-                    if (!laneFilter) delete next.laneFilter;
-                    onChange(next);
-                    // Focus the chip that takes this one's place, else the Lanes trigger.
-                    setTimeout(() => {
-                      const remaining = chipGroupRef.current?.querySelectorAll<HTMLElement>("[data-lane-chip]");
-                      const target = remaining?.[i] ?? remaining?.[i - 1];
-                      (target ?? lanesTrigger.current)?.focus();
-                    }, 0);
-                  }}
-                />
-              </span>
-            ))}
+            {hiddenChipCount > 0 && (
+              <button
+                type="button"
+                ref={moreRef}
+                data-chip-more
+                aria-label={`${hiddenChipCount} more active filter${hiddenChipCount === 1 ? "" : "s"}. Open the filter panel.`}
+                onClick={(e) => onShowMoreChips?.(firstHiddenRowId, e.currentTarget)}
+                className="shrink-0 whitespace-nowrap text-xs font-medium text-info hover:bg-surface-hover border border-line rounded-full px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface"
+              >
+                +{hiddenChipCount} more
+              </button>
+            )}
           </div>
         )}
         <span role="status" aria-live="polite" aria-atomic="true" className="ml-auto text-xs text-fg-tertiary shrink-0 whitespace-nowrap">
-          {statusText}
+          {laneStatusText}
+          {cardStatusText && (
+            <span className="sr-only" data-testid="bar-cards-hidden">{laneStatusText ? " · " : ""}{cardStatusText}</span>
+          )}
         </span>
       </div>
     </div>
@@ -735,6 +873,26 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
     );
   }
 
+  // #2653 — a dimension's Resolution / Unassigned / Stale filters live in the
+  // Filter panel. While one is active the toolbar shows it read-only, as for a
+  // number operator: the plain dropdown would hide it, and picking there would
+  // still keep the keys but read as if only exact states were set.
+  if (value.kind === "choice" && isDimensionFilterActive(value)) {
+    const text = dimensionFilterSummary(value);
+    return (
+      <input
+        type="text"
+        readOnly
+        aria-label={`${definition.name} filter`}
+        value={text}
+        // The summary can be long; the box caps at 24ch and the title carries the full text.
+        title={`${definition.name}: ${text}. Change this filter in the Filter panel`}
+        className="bg-surface-hover border border-line rounded px-2 py-1 text-sm text-fg-secondary min-w-24 max-w-[24ch] text-ellipsis cursor-default focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent shrink-0"
+        style={{ width: `${Math.max(6, text.length + 2)}ch` }}
+      />
+    );
+  }
+
   // dropdown / checkbox — both use the "choice" multi-select shape.
   const options =
     definition.field_type === "checkbox"
@@ -750,7 +908,8 @@ function CustomFieldFilterControl({ definition, value, onChange }: CustomFieldFi
       label={definition.name}
       options={options}
       selected={selected}
-      onChange={(values) => onChange({ kind: "choice", values })}
+      // Spread keeps any inactive dimension keys (#2653) rather than dropping them.
+      onChange={(values) => onChange({ ...(value.kind === "choice" ? value : {}), kind: "choice", values })}
     />
   );
 }

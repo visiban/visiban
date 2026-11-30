@@ -402,9 +402,10 @@ so apply the confirmed value and drop the other two in the same command:
 
 ```bash
 apply_release() {  # apply_release <iid> <committed|reserve|stretch>
-  local keep="release::$2" drop=()
-  for v in committed reserve stretch; do [ "$v" != "$2" ] && drop+=("release::$v"); done
-  glab issue update "$1" --label "$keep" --unlabel "$(IFS=,; echo "${drop[*]}")"
+  local iid value drop=()   # no numbered positionals in skill text (check-skill-positionals.sh)
+  read -r iid value <<<"$*"
+  for v in committed reserve stretch; do [ "$v" != "$value" ] && drop+=("release::$v"); done
+  glab issue update "$iid" --label "release::$value" --unlabel "$(IFS=,; echo "${drop[*]}")"
 }
 ```
 

@@ -122,6 +122,10 @@ class ExportLinkParityTests(_LinkedBoards, TestCase):
     def _export(self, board, fmt):
         with CaptureQueriesContext(connection) as ctx:
             res = self.client.get(f"/api/v1/boards/{board.pk}/export/?format={fmt}")
+            # The CSV is streamed (#2585), so its queries run as the body is
+            # read: read it here, then hand the same bytes back to the caller.
+            if res.streaming:
+                res.streaming_content = [_body(res)]
         self.assertEqual(res.status_code, 200)
         self.assertEqual(_link_queries(ctx), [], f"{fmt} export of {board.name} read the link table")
         return res
@@ -253,3 +257,6 @@ class McpLinkParityTests(_LinkedBoards, TestCase):
             self._assert_no_link_keys(snapshot, "MCP board_snapshot")
             aging = self._call(tools.aging_cards, board_id=board.pk)
             self._assert_no_link_keys(aging, "MCP aging_cards")
+            # #2789: the attention tool's card directory is an MCP card shape too.
+            attention = self._call(tools.needs_attention, board_id=board.pk)
+            self._assert_no_link_keys(attention, "MCP needs_attention")

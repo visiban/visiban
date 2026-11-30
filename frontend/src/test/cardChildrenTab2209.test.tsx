@@ -22,6 +22,7 @@ vi.mock('../api/cards', () => ({
   moveCard: vi.fn(),
   unlinkCardChild: vi.fn(),
   addChild: vi.fn(),
+  getChildrenView: vi.fn(),
 }))
 vi.mock('../api/boards', () => ({ patchBoard: vi.fn() }))
 
@@ -136,38 +137,65 @@ describe('CardChildrenTab scoped board (#2209)', () => {
   it("draws the summary and the child board's columns, counts, limits and links", () => {
     renderTab(state({ data: read(kids) }))
     expect(screen.getByText('1 of 3 done')).toBeInTheDocument()
-    expect(screen.getByText(/1 blocked/)).toBeInTheDocument()
+    expect(screen.getByText(/1 blocked/, { selector: '.text-danger' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '1 done, 0 doing, 1 blocked, 1 to do' })).toBeInTheDocument()
     expect(screen.getByText('2 of 9 on Delivery')).toBeInTheDocument()
     expect(screen.getByText('0 of 5 on Delivery · limit 5, at limit')).toBeInTheDocument()
     expect(screen.getByText('15 other cards on Delivery are hidden by this view.')).toBeInTheDocument()
     expect(screen.getByText('New children go to Delivery · To do')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open on Delivery' })).toHaveAttribute('href', '/boards/7?f_parent=5')
-    const card = screen.getByRole('link', { name: /^Kickoff, To do, blocked, 2 of 2/ })
-    expect(card).toHaveAttribute('href', '/boards/7?card=11&from_parent=5')
-    expect(screen.getByRole('link', { name: /^Contract, Done, Sam/ })).toBeInTheDocument()
+    const card = screen.getByRole('button', { name: /^Kickoff, To do, blocked, 2 of 2/ })
+    // #2737: a child row opens its board's preview; it is not a link.
+    expect(card).not.toHaveAttribute('href')
+    expect(screen.getByRole('button', { name: /^Contract, Done, Sam/ })).toBeInTheDocument()
     // One roving stop: only the first card is in the Tab order.
-    expect(screen.getByRole('link', { name: /^Pen-test scoping call/ })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByRole('button', { name: /^Pen-test scoping call/ })).toHaveAttribute('tabindex', '0')
     expect(card).toHaveAttribute('tabindex', '-1')
   })
 
   it('arrows move between cards, skip empty columns, and Escape leaves to the tab list', async () => {
     const onExit = vi.fn()
     renderTab(state({ data: read(kids) }), onExit)
-    const first = screen.getByRole('link', { name: /^Pen-test/ })
+    const first = screen.getByRole('button', { name: /^Pen-test/ })
     act(() => first.focus())
     await userEvent.keyboard('{ArrowDown}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus())
-    await userEvent.keyboard('{ArrowRight}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Contract/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus())
+    // Right walks through the card's own Move and Unlink first (#2370 roving fix), then to the next column.
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toHaveFocus())
     await userEvent.keyboard('{ArrowLeft}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Pen-test/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pen-test/ })).toHaveFocus())
     await userEvent.keyboard('{End}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus())
     await userEvent.keyboard('{Home}')
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Pen-test/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pen-test/ })).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps each card's Move and Unlink inside its one roving stop: arrows reach them, Tab does not (#2370)", async () => {
+    renderTab(state({ data: read(kids) }))
+    const link = screen.getByRole('button', { name: /^Pen-test/ })
+    const move = screen.getByRole('button', { name: 'Move Pen-test scoping call' })
+    const unlink = screen.getByRole('button', { name: 'Unlink child Pen-test scoping call' })
+    for (const b of screen.getAllByRole('button', { name: /^(Move|Unlink child) / })) expect(b).toHaveAttribute('tabindex', '-1')
+    act(() => link.focus())
+    await userEvent.keyboard('{ArrowRight}')
+    expect(move).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(unlink).toHaveFocus()
+    // The card stays the roving stop while one of its buttons holds focus.
+    expect(link).toHaveAttribute('tabindex', '0')
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(link).toHaveFocus()
+    // Down from a button acts as from the card link.
+    act(() => move.focus())
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus())
+    // Tab leaves the card: it never stops on the focused card's Move or Unlink.
+    await userEvent.tab()
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Move Kickoff' }))
+    expect(document.activeElement?.getAttribute('data-child-action')).toBeNull()
   })
 
   it("moves through the child board's move endpoint; an at-limit column is disabled with its reason", async () => {
@@ -183,7 +211,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     expect(within(group).getByText('At its limit of 5')).toBeInTheDocument()
     await userEvent.click(within(group).getByRole('radio', { name: 'Done' }))
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
-    expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 102, swimlane_id: 50, position: 4 }, false)
+    expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 102, position: 4 }, false)
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(screen.getByText('Pen-test scoping call moved to Done. 2 of 3 done.')).toBeInTheDocument()
   })
@@ -197,7 +225,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
     await waitFor(() => expect(within(screen.getByRole('dialog', { name: 'Move Contract' })).getByText('Doing is at its WIP limit.')).toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Close move' }))
-    await waitFor(() => expect(screen.getByRole('link', { name: /^Contract/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toHaveFocus())
   })
 
   it('a child-board member who only views the parent board can Move but not Unlink or add', () => {
@@ -233,7 +261,7 @@ describe('CardChildrenTab scoped board (#2209)', () => {
     expect(screen.getByRole('button', { name: 'Unlink child Kickoff' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Link existing' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add child' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveAttribute('href', '/boards/7?card=11&from_parent=5')
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).not.toHaveAttribute('href')
   })
 
   it('offers Undo on the unlink toast to a member of the child board, but not to a viewer there', async () => {
@@ -284,11 +312,11 @@ describe('CardChildrenTab scoped board (#2209)', () => {
       expect(screen.getByRole('button', { name: 'Add child to Delivery' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Link existing card' })).toBeInTheDocument()
       const todo = screen.getByRole('button', { name: /To do/, pressed: true })
-      expect(screen.queryByRole('link', { name: /^Contract/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Contract/ })).not.toBeInTheDocument()
       act(() => todo.focus())
       await userEvent.keyboard('{ArrowRight}')
       await userEvent.keyboard('{ArrowRight}')
-      await waitFor(() => expect(screen.getByRole('link', { name: /^Contract/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Contract/ })).toBeInTheDocument())
       expect(screen.getByRole('button', { name: /Done/, pressed: true })).toHaveFocus()
     })
 
@@ -332,6 +360,31 @@ describe('Add child from the Children tab (#2208, #2209)', () => {
     const note = screen.getByRole('status')
     expect(note).toHaveTextContent('Added "Task" to Delivery; the default was not changed.')
     expect(note).not.toHaveClass('sr-only')
+  })
+})
+
+describe('Add child focus after the list fills (#2627)', () => {
+  it('keeps focus on the remounted Add child button when the first child lands', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValue({
+      fixed_board: null, default: null, can_set_default: false,
+      boards: [{ id: 7, name: 'Delivery', can_set_default: false }],
+    })
+    vi.mocked(addChild).mockResolvedValue({} as never)
+    const user = userEvent.setup()
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    let rerenderTab: (s: ChildrenState) => void = () => {}
+    // The re-read answers after the dialog's own microtask focus, as a network read does.
+    const reload = vi.fn(() => { setTimeout(() => act(() => rerenderTab(state({ data: read(kids), reload }))), 20) })
+    const view = renderTab(state({ data: empty, reload }))
+    rerenderTab = (s) => view.rerender(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="Initech: security review" state={s} onExitToTabs={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Add child' }))
+    await user.click(await screen.findByRole('combobox', { name: /Child board/ }))
+    await user.click(await screen.findByRole('option', { name: 'Delivery' }))
+    await user.type(screen.getByLabelText('Title'), 'Task')
+    await user.click(screen.getByRole('button', { name: 'Add to Delivery' }))
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByTestId('children-empty')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Add child' })).toHaveFocus()
   })
 })
 
@@ -404,6 +457,79 @@ describe('Link existing (#2209)', () => {
     renderTab(state({ data: empty }))
     await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
     expect(await screen.findByText('There is no board you can link children from.')).toBeInTheDocument()
+  })
+
+  it('offers a child board whose first column is closed: linking creates nothing (#2721)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false, boards: [],
+      unavailable: [
+        { id: 9, name: 'Archive', reason: 'first_column_closed' },
+        { id: 10, name: 'Blank', reason: 'no_column' },
+      ],
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(screen.queryByText('There is no board you can link children from.')).toBeNull()
+    expect(within(dialog).getByText('Archive')).toBeInTheDocument()
+    // No column means no card on it to link: not offered.
+    expect(within(dialog).queryByText('Blank')).toBeNull()
+  })
+
+  it('says the board list may be incomplete when the server cut it, tied to the select (#2724)', async () => {
+    const boards = Array.from({ length: 100 }, (_, i) => ({ id: 100 + i, name: `Board ${String(i).padStart(3, '0')}`, can_set_default: false }))
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false, boards, boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    const cap = within(dialog).getByTestId('link-existing-boards-cap')
+    expect(cap).toHaveTextContent('This list may be incomplete. Boards you can link from may be missing.')
+    expect(within(dialog).getByRole('combobox', { name: /Board/ })).toHaveAttribute('aria-describedby', cap.id)
+  })
+
+  it('shows no cap line when the default or the fixed board is the only choice (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: { id: 7, name: 'Delivery' }, can_set_default: false, boards: [], boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).queryByTestId('link-existing-boards-cap')).toBeNull()
+  })
+
+  it('shows no cap line for a fixed board even when the server cut the board list (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: { hidden: false, id: 7, name: 'Delivery', can_add: true }, default: null, can_set_default: false,
+      boards: [{ id: 8, name: 'Ops', can_set_default: false }], boards_total: 150,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).queryByTestId('link-existing-boards-cap')).toBeNull()
+  })
+
+  it('says the list may be incomplete when only the unavailable list was cut (#2724)', async () => {
+    vi.mocked(getChildBoardOptions).mockResolvedValueOnce({
+      fixed_board: null, default: null, can_set_default: false,
+      boards: [{ id: 8, name: 'Ops', can_set_default: false }], boards_total: 1,
+      unavailable: [{ id: 9, name: 'Archive', reason: 'first_column_closed' }], unavailable_total: 120,
+    })
+    vi.mocked(getChildCandidates).mockResolvedValue([])
+    const empty = { count: 0, visible: true, offset: 0, limit: 50, results: [] }
+    renderTab(state({ data: empty }))
+    await userEvent.click(screen.getByRole('button', { name: 'Link existing' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Link existing card' })
+    expect(within(dialog).getByTestId('link-existing-boards-cap')).toHaveTextContent('This list may be incomplete.')
   })
 
   it('picker: no matching cards, a failed search, and a refused link', async () => {
@@ -582,7 +708,7 @@ describe('Children tab review fixes (#2209)', () => {
     } as never
     try {
       renderTab(state({ data: read(kids) }), vi.fn(), { ...parentBoard, current_user_role: 'admin' as never })
-      expect(screen.getByRole('link', { name: /^Pen-test/ })).toHaveClass('min-h-11')
+      expect(screen.getByRole('button', { name: /^Pen-test/ })).toHaveClass('min-h-11')
       for (const name of ['Move Pen-test scoping call', 'Unlink child Pen-test scoping call']) {
         expect(screen.getByRole('button', { name })).toHaveClass('min-h-11', 'min-w-11')
       }
@@ -591,7 +717,7 @@ describe('Children tab review fixes (#2209)', () => {
     }
   })
 
-  it.each([[840, true], [800, true], [799, false], [500, false]])('lays the columns side by side from a measured 800px container (%ipx: %s)', (px, wide) => {
+  it.each([[1000, true], [880, true], [879, false], [800, false], [500, false]])('lays the columns side by side from a measured 880px container (%ipx: %s)', (px, wide) => {
     const RO = globalThis.ResizeObserver
     globalThis.ResizeObserver = class {
       cb: ResizeObserverCallback
@@ -744,7 +870,7 @@ describe('Children tab remainder (#2209 slice 3)', () => {
     await userEvent.click(screen.getByRole('radio', { name: /^Doing 5 of 5/ }))
     expect(screen.getByText('At its limit of 5 · admin override')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Move' }))
-    expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 101, swimlane_id: 50, position: 5 }, true)
+    expect(moveCard).toHaveBeenCalledWith(7, 10, { column_id: 101, position: 5 }, true)
   })
 
   it('shows "Work moved" from the rollup, and nothing without one', () => {
@@ -755,13 +881,27 @@ describe('Children tab remainder (#2209 slice 3)', () => {
     expect(screen.queryByTestId('children-work-moved')).not.toBeInTheDocument()
   })
 
+  it('"Work moved" uses the footer short form: hours, and days rather than a date (#2549)', () => {
+    const at = (ms: number) => new Date(Date.now() - ms).toISOString()
+    const props = { board: parentBoard, cardId: 5, cardTitle: 'P', state: state({ data: read(kids) }), onExitToTabs: vi.fn() }
+    const { rerender } = render(<CardChildrenTab {...props} lastMovedAt={at(5 * 3600_000 + 60_000)} />)
+    expect(screen.getByTestId('children-work-moved')).toHaveTextContent('Work moved 5h ago')
+    rerender(<CardChildrenTab {...props} lastMovedAt={at(9 * 24 * 3600_000 + 60_000)} />)
+    expect(screen.getByTestId('children-work-moved')).toHaveTextContent('Work moved 9d ago')
+  })
+
+  it('"Work moved" renders nothing for an invalid date (#2549)', () => {
+    render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} lastMovedAt="not-a-date" />)
+    expect(screen.queryByTestId('children-work-moved')).not.toBeInTheDocument()
+  })
+
   it('"Work moved" ticks forward while the tab stays open', () => {
     vi.useFakeTimers()
     try {
       vi.setSystemTime(new Date('2026-11-22T12:00:00Z'))
       const moved = new Date('2026-11-22T11:01:00Z').toISOString() // 59m before "now"
       const { unmount } = render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} lastMovedAt={moved} />)
-      expect(screen.getByTestId('children-work-moved')).toHaveTextContent('Work moved 59m ago')
+      expect(screen.getByTestId('children-work-moved')).toHaveTextContent('Work moved just now')
       act(() => { vi.advanceTimersByTime(2 * 60_000) })
       expect(screen.getByTestId('children-work-moved')).toHaveTextContent('Work moved 1h ago')
       unmount()
@@ -795,7 +935,7 @@ describe('Children tab remainder (#2209 slice 3)', () => {
 
   it('focuses the child a Back link returns to', async () => {
     render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} focusChildId={12} />)
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Contract/ })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Contract/ })))
   })
 
   it('Unlink acts at once and offers Undo, which links the child again; a failed Undo says so', async () => {
@@ -866,7 +1006,7 @@ describe('Children tab assignee override (#1923)', () => {
     expect(await screen.findByText("Couldn't move Mine. Try again.")).toBeInTheDocument()
     expect(screen.getByLabelText('Reason (required)')).toHaveValue('urgent')
     await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
-    expect(moveCard).toHaveBeenLastCalledWith(7, 10, { column_id: 101, swimlane_id: 50, position: 5, override_reason: 'urgent' }, true)
+    expect(moveCard).toHaveBeenLastCalledWith(7, 10, { column_id: 101, position: 5, override_reason: 'urgent' }, true)
   })
 
   it('Escape closes the reason box only and returns focus to its trigger', async () => {
@@ -904,7 +1044,7 @@ describe('Unlink child focus (#2608)', () => {
     await waitFor(() => expect(reload).toHaveBeenCalled())
     rerender(tab(state({ data: read(kids.slice(1)), reload })))
     // No waitFor: a deferred focus move leaves focus on <body> here.
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus()
   })
 
   it('moves focus when the row goes before the unlink request answers', async () => {
@@ -912,7 +1052,7 @@ describe('Unlink child focus (#2608)', () => {
     const { rerender } = render(tab(state({ data: read(kids) })))
     await userEvent.click(unlinkButton())
     rerender(tab(state({ data: read(kids.slice(1)) })))
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).toHaveFocus()
   })
 
   it('moves focus to Add child in the same update when the last child goes', async () => {
@@ -929,7 +1069,7 @@ describe('Unlink child focus (#2608)', () => {
     await userEvent.click(unlinkButton())
     await screen.findByText("Couldn't unlink Pen-test scoping call. Try again.")
     rerender(tab(state({ data: read(kids.slice(1)) })))
-    expect(screen.getByRole('link', { name: /^Kickoff/ })).not.toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Kickoff/ })).not.toHaveFocus()
   })
 })
 
@@ -938,7 +1078,7 @@ describe('Move and Undo child focus (#2611)', () => {
     <CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={st} onExitToTabs={vi.fn()} />
   )
   const moved = () => read([{ ...kids[0], column_id: 102, column_name: 'Done' }, ...kids.slice(1)])
-  const link = () => screen.getByRole('link', { name: /^Pen-test scoping call/ })
+  const link = () => screen.getByRole('button', { name: /^Pen-test scoping call/ })
   const moveToDone = async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move Pen-test scoping call' }))
     await userEvent.click(screen.getByRole('radio', { name: /^Done/ }))
@@ -1041,5 +1181,30 @@ describe('Children tab Try again focus (#2575)', () => {
     renderTab(st)
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(screen.getByTestId('card-children-tab')).toHaveFocus()
+  })
+})
+
+describe('CardChildrenTab: All children in the lane (#2370 way in 2)', () => {
+  it('is Tab stop 8, after Movement history, and opens Children mode at the parent lane with its count', async () => {
+    const { getChildrenView } = await import('../api/cards')
+    vi.mocked(getChildrenView).mockResolvedValue({ lanes: [{ id: 3, in_progress: 12, planned: 2 }] } as never)
+    render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} lane={{ id: 3, name: 'Acme Corp' }} />)
+    const link = await screen.findByRole('link', { name: 'All children in Acme Corp (12 in progress)' })
+    expect(link).toHaveAttribute('href', '/boards/1?show=children&lane=3')
+    expect(getChildrenView).toHaveBeenCalledWith(1, { lane: 3, countsOnly: true }, expect.anything())
+    const history = screen.getByRole('link', { name: 'Movement history of these children' })
+    expect(history.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps the link without a count when the read fails, and has no link without a lane or children', async () => {
+    const { getChildrenView } = await import('../api/cards')
+    vi.mocked(getChildrenView).mockRejectedValue(new Error('nope'))
+    const { unmount } = render(<CardChildrenTab board={parentBoard} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} lane={{ id: 3, name: 'Acme Corp' }} />)
+    expect(await screen.findByRole('link', { name: 'All children in Acme Corp' })).toBeInTheDocument()
+    unmount()
+    vi.mocked(getChildrenView).mockClear()
+    render(<CardChildrenTab board={{ ...parentBoard, cards_can_have_children: false }} cardId={5} cardTitle="P" state={state({ data: read(kids) })} onExitToTabs={vi.fn()} lane={{ id: 3, name: 'Acme Corp' }} />)
+    expect(screen.queryByTestId('all-children-in-lane')).toBeNull()
+    expect(getChildrenView).not.toHaveBeenCalled()
   })
 })

@@ -1,0 +1,271 @@
+{
+  "sidebar": [
+    {
+      "label": "Home",
+      "link": "/"
+    },
+    {
+      "label": "Getting Started",
+      "items": [
+        {
+          "slug": "getting-started",
+          "label": "Overview"
+        },
+        {
+          "slug": "getting-started/installation",
+          "label": "Installation"
+        },
+        {
+          "slug": "getting-started/kubernetes",
+          "label": "Kubernetes (Helm)"
+        },
+        {
+          "slug": "getting-started/first-boot",
+          "label": "First Boot"
+        },
+        {
+          "slug": "getting-started/oauth",
+          "label": "OAuth Setup"
+        },
+        {
+          "slug": "getting-started/board-setup",
+          "label": "Board Setup"
+        },
+        {
+          "slug": "getting-started/sample-boards",
+          "label": "Sample Boards"
+        },
+        {
+          "slug": "getting-started/onboarding-tour",
+          "label": "Onboarding Tour"
+        }
+      ]
+    },
+    {
+      "label": "Features",
+      "items": [
+        {
+          "slug": "features",
+          "label": "Overview"
+        },
+        {
+          "slug": "features/board",
+          "label": "Board & Cards"
+        },
+        {
+          "slug": "features/card-archiving",
+          "label": "Card Archiving"
+        },
+        {
+          "slug": "features/card-descriptions",
+          "label": "Card Descriptions"
+        },
+        {
+          "slug": "features/saved-filters",
+          "label": "Saved Filters"
+        },
+        {
+          "slug": "features/analytics",
+          "label": "Analytics"
+        },
+        {
+          "slug": "features/notifications",
+          "label": "Notifications"
+        },
+        {
+          "slug": "features/realtime",
+          "label": "Real-time Updates"
+        },
+        {
+          "slug": "features/card-history",
+          "label": "Card History"
+        },
+        {
+          "slug": "features/stable-uids",
+          "label": "Stable UIDs"
+        },
+        {
+          "slug": "features/groups",
+          "label": "Groups"
+        },
+        {
+          "slug": "features/navigation",
+          "label": "Navigation"
+        },
+        {
+          "slug": "features/personal-access-tokens",
+          "label": "Personal Access Tokens"
+        },
+        {
+          "slug": "features/permissions",
+          "label": "Board Permissions"
+        },
+        {
+          "slug": "features/feature-toggles",
+          "label": "Feature Toggles"
+        },
+        {
+          "label": "Roles & Permissions",
+          "items": [
+            {
+              "slug": "features/rbac",
+              "label": "Overview"
+            },
+            {
+              "slug": "features/rbac/roles",
+              "label": "Overview"
+            },
+            {
+              "slug": "features/rbac/inheritance",
+              "label": "Group Inheritance"
+            },
+            {
+              "slug": "features/rbac/managing",
+              "label": "Managing Roles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "API Reference",
+      "items": [
+        {
+          "slug": "api",
+          "label": "Overview"
+        },
+        {
+          "slug": "api/authentication",
+          "label": "Authentication"
+        },
+        {
+          "slug": "api/boards",
+          "label": "Boards"
+        },
+        {
+          "slug": "api/cards",
+          "label": "Cards"
+        },
+        {
+          "slug": "api/groups",
+          "label": "Groups"
+        },
+        {
+          "slug": "api/notifications",
+          "label": "Notifications"
+        },
+        {
+          "slug": "api/admin",
+          "label": "Admin"
+        },
+        {
+          "slug": "api/websockets",
+          "label": "WebSockets"
+        },
+        {
+          "slug": "api/health",
+          "label": "Health Checks"
+        },
+        {
+          "slug": "api/openapi",
+          "label": "OpenAPI Spec"
+        }
+      ]
+    },
+    {
+      "label": "Architecture",
+      "items": [
+        {
+          "slug": "architecture",
+          "label": "Overview"
+        },
+        {
+          "slug": "architecture/overview",
+          "label": "Overview"
+        },
+        {
+          "slug": "architecture/data-model",
+          "label": "Data Model"
+        },
+        {
+          "slug": "architecture/deployment",
+          "label": "Deployment"
+        },
+        {
+          "slug": "architecture/scaling",
+          "label": "Scaling"
+        },
+        {
+          "slug": "architecture/open-core-boundary",
+          "label": "Open-Core Boundary"
+        },
+        {
+          "slug": "architecture/api-versioning",
+          "label": "API Versioning"
+        },
+        {
+          "slug": "architecture/decisions",
+          "label": "Technology Decisions"
+        }
+      ]
+    },
+    {
+      "label": "Administration",
+      "items": [
+        {
+          "slug": "administration",
+          "label": "Overview"
+        },
+        {
+          "slug": "administration/configuration",
+          "label": "Configuration"
+        },
+        {
+          "slug": "administration/site-admins",
+          "label": "Site Admins"
+        },
+        {
+          "slug": "administration/admin-panel",
+          "label": "Admin Panel"
+        },
+        {
+          "slug": "administration/authentication",
+          "label": "Authentication"
+        },
+        {
+          "slug": "administration/demo-data",
+          "label": "Demo Data"
+        },
+        {
+          "slug": "administration/django-admin",
+          "label": "Django Admin"
+        },
+        {
+          "slug": "administration/media-security",
+          "label": "Media Storage Security"
+        },
+        {
+          "slug": "administration/secret-rotation",
+          "label": "Secret Rotation"
+        },
+        {
+          "slug": "administration/upgrade",
+          "label": "Upgrading"
+        }
+      ]
+    },
+    {
+      "label": "Security",
+      "items": [
+        {
+          "slug": "security/audit-370-headless-allauth",
+          "label": "Security Audit"
+        }
+      ]
+    },
+    {
+      "slug": "changelog",
+      "label": "Changelog"
+    }
+  ]
+}

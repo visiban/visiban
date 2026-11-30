@@ -9,23 +9,38 @@ import type {
   FlowDwell,
   FlowGroupBy,
   FlowOverview,
+  FlowParents,
   FlowSwimlaneComparison,
   FlowThroughput,
   FlowWipAge,
 } from "../types";
+
+/**
+ * Cancels a request the page no longer wants (#2776): a newer filter, a retry or leaving
+ * the tab supersedes it, so it stops holding a connection and its late answer never lands.
+ */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
 
 /** The filters every `metrics/*` endpoint accepts (#448). */
 export interface FlowFilters {
   days: number;
   swimlaneId: number | null;
   labelId: number | null;
+  /**
+   * #2754 — only one parent's children. Optional so a caller that never filters by parent
+   * (the heatmap's `analytics`, which takes no `parent_id`) need not name it.
+   */
+  parentId?: number | null;
 }
 
-function flowParams({ days, swimlaneId, labelId }: FlowFilters) {
+function flowParams({ days, swimlaneId, labelId, parentId }: FlowFilters) {
   return {
     days,
     ...(swimlaneId !== null && { swimlane_id: swimlaneId }),
     ...(labelId !== null && { label_id: labelId }),
+    ...(parentId != null && { parent_id: parentId }),
   };
 }
 
@@ -48,6 +63,10 @@ function groupedParams(filters: FlowFilters, grouping?: FlowGroupingParams) {
   };
 }
 
+/** The parents the viewer can open (#2754): what "Break down by" > Parent groups by. */
+export const getFlowParents = (boardId: number, { signal }: RequestOptions = {}) =>
+  client.get<FlowParents>(`/api/v1/boards/${boardId}/metrics/parents/`, { signal }).then((r) => r.data);
+
 export const getFlowCycleTime = (boardId: number, filters: FlowFilters, grouping?: FlowGroupingParams) =>
   client
     .get<FlowCycleTime>(`/api/v1/boards/${boardId}/metrics/cycle-time/`, {
@@ -67,10 +86,22 @@ export const getFlowCumulativeFlow = (boardId: number, filters: FlowFilters) =>
     .get<FlowCumulativeFlow>(`/api/v1/boards/${boardId}/metrics/cumulative-flow/`, { params: flowParams(filters) })
     .then((r) => r.data);
 
-export const getFlowCumulativeDay = (boardId: number, filters: FlowFilters, date: string) =>
+/**
+ * The cards behind one day. `limit` caps each band's list (#2779): one day names every card
+ * resting in each band, finished work from any year included, and each band keeps its full
+ * size in `card_uids_total`. Left out, every card is listed, as before.
+ */
+export const getFlowCumulativeDay = (
+  boardId: number,
+  filters: FlowFilters,
+  date: string,
+  limit?: number,
+  { signal }: RequestOptions = {},
+) =>
   client
     .get<FlowCumulativeDayCards>(`/api/v1/boards/${boardId}/metrics/cumulative-flow/`, {
-      params: { ...flowParams(filters), date },
+      params: { ...flowParams(filters), date, ...(limit !== undefined && { limit }) },
+      signal,
     })
     .then((r) => r.data);
 
@@ -104,10 +135,12 @@ export const getFlowOverview = (
   filters: FlowFilters,
   grouping?: FlowGroupingParams,
   limit: number = OVERVIEW_LIST_LIMIT,
+  { signal }: RequestOptions = {},
 ) =>
   client
     .get<FlowOverview>(`/api/v1/boards/${boardId}/metrics/overview/`, {
       params: { ...groupedParams(filters, grouping), limit },
+      signal,
     })
     .then((r) => r.data);
 
@@ -119,13 +152,16 @@ export const getFlowSwimlanes = (
   boardId: number,
   filters: Omit<FlowFilters, 'swimlaneId'>,
   groupByFieldId?: number,
+  { signal }: RequestOptions = {},
 ) =>
   client
     .get<FlowSwimlaneComparison>(`/api/v1/boards/${boardId}/metrics/swimlanes/`, {
       params: {
         days: filters.days,
         ...(filters.labelId !== null && { label_id: filters.labelId }),
+        ...(filters.parentId != null && { parent_id: filters.parentId }),
         ...(groupByFieldId !== undefined && { group_by_field_id: groupByFieldId }),
       },
+      signal,
     })
     .then((r) => r.data)

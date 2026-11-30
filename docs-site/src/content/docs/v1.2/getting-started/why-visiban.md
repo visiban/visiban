@@ -1,5 +1,6 @@
 ---
 title: "Why Visiban"
+lastUpdated: false
 ---
 
 > **Reflects 1.2**
@@ -38,7 +39,7 @@ usually exists because the board can hold *cards* but not *the thing the cards a
 date, an account tier, a contract value, a region — that data belongs to the row, not to any single
 card in it.
 
-See [Custom Fields](https://docs.visiban.com/v1.2/features/custom-fields/).
+See [Custom Fields](/v1.2/features/custom-fields/).
 
 ### 2. Movement history is not an activity log
 
@@ -50,15 +51,15 @@ The practical difference shows up in an incident retrospective: you can ask *"ho
 actually sit in Review, and how does that compare to the last thirty cards?"* and get an answer, not
 a scroll-back.
 
-See [Card History](https://docs.visiban.com/v1.2/features/card-history/) and [Analytics](https://docs.visiban.com/v1.2/features/analytics/).
+See [Card History](/v1.2/features/card-history/) and [Analytics](/v1.2/features/analytics/).
 
 <a id="3-bring-your-own-agent-nothing-leaves-your-install"></a>
 
 ### 3. Bring your own agent — nothing leaves your install
 
-Visiban ships a first-class [MCP server](https://docs.visiban.com/v1.2/features/mcp-server/). Any MCP-capable assistant you
+Visiban ships a first-class [MCP server](/v1.2/features/mcp-server/). Any MCP-capable assistant you
 already run can list boards, query cards, and make changes, authenticated with a
-[scoped personal access token](https://docs.visiban.com/v1.2/features/personal-access-tokens/) you issue and can revoke.
+[scoped personal access token](/v1.2/features/personal-access-tokens/) you issue and can revoke.
 
 The distinction worth being precise about: **Visiban does not ship AI features.** There is no bundled
 model, no vendor relationship, no telemetry, and no data egress. What Visiban ships is the
@@ -95,7 +96,7 @@ cards in columns. Trello's power-up ecosystem is enormous and Visiban has nothin
 trail. Trello's swimlanes are a view option rather than a data model, and its activity log is not
 built for cycle-time analysis.
 
-Visiban imports Trello JSON exports directly — see [Import from Trello](https://docs.visiban.com/v1.2/features/trello-import/).
+Visiban imports Trello JSON exports directly — see [Import from Trello](/v1.2/features/trello-import/).
 
 ### vs. Linear
 
@@ -122,7 +123,7 @@ the right call more often than vendors like us admit.
 need per-account swimlanes; or if you need cycle-time data the native boards do not compute.
 
 Visiban can also *mirror* a repository's issues as a read-only board — see
-[Issue Board Lens](https://docs.visiban.com/v1.2/features/issue-board-lens/) — which is often the better first step than
+[Issue Board Lens](/v1.2/features/issue-board-lens/) — which is often the better first step than
 migrating anything.
 
 <a id="vs-monday-clickup-asana"></a>
@@ -159,7 +160,7 @@ overloading a column.
 views. They cover more surface than Visiban does.
 
 **Pick Visiban if** you want Kanban specifically and want it to go deeper rather than wider. Visiban
-[deliberately does not ship Gantt, sprints, or capacity planning](https://docs.visiban.com/v1.2/architecture/overview/) and
+[deliberately does not ship Gantt, sprints, or capacity planning](/v1.2/architecture/overview/) and
 is not planning to. If those are on your list, one of these is a better fit and we would rather you
 knew now.
 
@@ -209,6 +210,6 @@ contact history. It is the wrong tool the moment you need to know who you emaile
 
 - [Installation](/v1.2/getting-started/installation/) — get it running
 - [Board Setup](/v1.2/getting-started/board-setup/) — swimlanes and columns
-- [Custom Fields](https://docs.visiban.com/v1.2/features/custom-fields/) — typed data on cards and rows
-- [MCP Server](https://docs.visiban.com/v1.2/features/mcp-server/) — connect an agent
-- [Analytics](https://docs.visiban.com/v1.2/features/analytics/) — what the movement history buys you
+- [Custom Fields](/v1.2/features/custom-fields/) — typed data on cards and rows
+- [MCP Server](/v1.2/features/mcp-server/) — connect an agent
+- [Analytics](/v1.2/features/analytics/) — what the movement history buys you

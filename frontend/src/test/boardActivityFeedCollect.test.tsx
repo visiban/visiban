@@ -155,6 +155,7 @@ function makeBoard(): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -399,8 +400,9 @@ describe('BoardView.collectActivityEvent', () => {
       const [boardId, params] = getBoardMovements.mock.calls[0]
       expect(boardId).toBe(1)
       expect(params.exclude_type).toBe('archived,unarchived')
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-      expect(params.moved_after).toBe(sevenDaysAgo)
+      // #2788: one day past the 7-day window, since the server reads the date in the board's zone.
+      const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      expect(params.moved_after).toBe(eightDaysAgo)
       const entries = screen.getAllByTestId('activity-entry')
       expect(entries).toHaveLength(2)
       expect(entries[0]).toHaveAttribute('data-kind', 'move')

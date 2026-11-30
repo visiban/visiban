@@ -1,9 +1,10 @@
 ---
 title: "Visiban"
+lastUpdated: false
 ---
 
-:::caution[Release candidate]
-**1.1.0-rc.3** is the current stable release candidate for the upcoming 1.1 release. Help test it and [report issues](https://gitlab.com/visiban/visiban/-/issues) before the stable release. See the [installation guide](/v1.1/getting-started/installation/) to get started.
+:::note[Latest release]
+**1.1.0** is the current stable release. See the [release notes](https://gitlab.com/visiban/visiban/-/releases/v1.1.0) for what's new, and the [installation guide](/v1.1/getting-started/installation/) to get started.
 :::
 
 A self-hosted Kanban board with swimlane rows and automatic card movement tracking. A lightweight alternative to Trello/Smartsheet focused on pipeline visibility per customer or project, with a full audit trail of every card movement between stages.
@@ -30,11 +31,11 @@ A self-hosted Kanban board with swimlane rows and automatic card movement tracki
 |---|---|
 | [Installation](/v1.1/getting-started/installation/) | Get up and running with Docker or locally |
 | [First Boot](/v1.1/getting-started/first-boot/) | Bootstrap your first site admin |
-| [Roles & Permissions](https://docs.visiban.com/v1.1/features/rbac/roles/) | Understand who can do what |
-| [Analytics](https://docs.visiban.com/v1.1/features/analytics/) | Summary, velocity, and bottleneck views |
-| [Notifications](https://docs.visiban.com/v1.1/features/notifications/) | Assignment and staleness alerts |
-| [Real-time Updates](https://docs.visiban.com/v1.1/features/realtime/) | WebSocket live sync |
-| [CI/CD Pipeline](https://docs.visiban.com/v1.1/architecture/overview/#cicd-pipeline) | Build verification and testing in GitLab CI |
-| [Board Sharing](https://docs.visiban.com/v1.1/features/board/#board-sharing) | Public read-only share links |
-| [Personal Access Tokens](https://docs.visiban.com/v1.1/features/personal-access-tokens/) | Token-based API access |
-| [API Reference](https://docs.visiban.com/v1.1/api/boards/) | Full endpoint documentation |
+| [Roles & Permissions](/v1.1/features/rbac/roles/) | Understand who can do what |
+| [Analytics](/v1.1/features/analytics/) | Summary, velocity, and bottleneck views |
+| [Notifications](/v1.1/features/notifications/) | Assignment and staleness alerts |
+| [Real-time Updates](/v1.1/features/realtime/) | WebSocket live sync |
+| [CI/CD Pipeline](/v1.1/architecture/overview/#cicd-pipeline) | Build verification and testing in GitLab CI |
+| [Board Sharing](/v1.1/features/board/#board-sharing) | Public read-only share links |
+| [Personal Access Tokens](/v1.1/features/personal-access-tokens/) | Token-based API access |
+| [API Reference](/v1.1/api/boards/) | Full endpoint documentation |

@@ -46,7 +46,7 @@ Copy `.env.example` to `.env` in the repository root and fill in the values belo
 | `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` | GitLab OAuth — leave blank to disable | *optional* |
 | `ALLOWED_HOSTS` | Comma-separated list of hostnames the backend will accept. Defaults to `localhost,127.0.0.1`. Must include your LAN IP or hostname if you access Visiban from another machine or a non-localhost address. | `localhost,127.0.0.1` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to make API requests. Must match the exact origin your browser uses (scheme + host + port). Defaults to `http://localhost:5173`. Also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately. | `http://localhost:5173` |
-| `SILENCED_SYSTEM_CHECKS` | Comma-separated Django system-check IDs to silence, for warnings you have reviewed and accepted (for example `accounts.W001,accounts.W002`, the IDs named in `manage.py check` hints). Empty by default, so nothing is silenced. Helm: `backend.settings.silencedSystemChecks` (with `--set`, escape commas as `\,` or use a values file). | *empty* |
+| `SILENCED_SYSTEM_CHECKS` | *(1.3+)* Comma-separated Django system-check IDs to silence, for warnings you have reviewed and accepted (for example `accounts.W001,accounts.W002`, the IDs named in `manage.py check` hints). Empty by default, so nothing is silenced. Helm: `backend.settings.silencedSystemChecks` (with `--set`, escape commas as `\,` or use a values file). | *empty* |
 | `VITE_API_URL` | Frontend env var for `npm run dev` — create `frontend/.env.local` (gitignored) and set to `http://localhost:8000`. Leave empty for Docker builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`. | `http://localhost:8000` |
 
 Valkey has no authentication in development, so no variable is needed.
@@ -78,7 +78,7 @@ Add these in **Settings → CI/CD → Variables**. **Watch out:** the pipeline f
 | `GHCR_TOKEN` | `backend-docker-push`, `frontend-docker-push` | Yes | GitHub PAT, `write:packages` scope |
 | `GHCR_USER` | Same | No | `visiban` |
 | `GITHUB_TOKEN` | `github-release` | Yes | GitHub PAT, `repo` scope |
-| `DOCS_DEPLOY_TOKEN` | `docs-deploy` | Yes | GitLab project access token, `write_repository` scope |
+| `DOCS_DEPLOY_TOKEN` | `cleanup-merged-branches` | Yes | GitLab token, `write_repository` scope (the docs deploy needs none since #2019) |
 | `GITLAB_API_TOKEN` | `release-main-pipeline-guard` (release tags; **required**, every `v*` tag pipeline refuses to publish without it), `schedule-config-check`, `suppressions-check` | Yes | GitLab personal access token, `read_api` scope, owner Reporter or higher (Maintainer for `schedule-config-check`). Mark it **protected**. See [Tokens and Rotation](../maintainers/tokens-and-rotation.md#gitlab_api_token-and-the-release-guard) |
 | `MINIO_ENDPOINT` | Cache warm jobs | No | MinIO S3-compatible cache endpoint |
 | `MINIO_ACCESS_KEY` | Cache warm jobs | Yes | |
@@ -112,7 +112,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 | `DATABASE_URL_PASSWORD` | Optional (#1910). Not set under Compose, or by default under Helm. The Helm chart sets it from the `password` key of the Secret named by `postgresql.auth.existingSecret`, and renders `DATABASE_URL` without a password. The backend percent-encodes it into `DATABASE_URL`, so any character is safe. The chart does not set it when `secret.existingSecret` supplies a complete `database-url`. It refuses to start if `DATABASE_URL` already carries a password too, because the two would compete. |
 | `DJANGO_SECRET_KEY` | Production Django signing key — must be unique and kept secret |
 | `DOMAIN` | Your domain name for Nginx and Certbot, e.g. `app.visiban.com` |
-| `SILENCED_SYSTEM_CHECKS` | Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W001,accounts.W002`. Empty by default. |
+| `SILENCED_SYSTEM_CHECKS` | *(1.3+)* Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W001,accounts.W002`. Empty by default. |
 | `CERTBOT_EMAIL` | Email address for Let's Encrypt expiry notifications |
 | OAuth variables | As in the local dev table above — only needed for providers you enable |
 
@@ -131,7 +131,7 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 | `postgresql.auth.existingSecret` | Name of a pre-existing K8s Secret for the PG password (key: `password`). The bundled PostgreSQL and the backend (via `DATABASE_URL_PASSWORD`) both read the password from it, so `postgresql.auth.password` is unused (#1910) |
 | `postgresql.auth.password` | PostgreSQL password, used to build the chart-managed `database-url`. An empty or placeholder (`visiban`) value fails the render; set your own password. Not used, and not checked, when `postgresql.auth.existingSecret` is set |
 | `backend.settings.frontendUrl` | Full URL of the SPA — allauth redirects here after OAuth login/logout |
-| `backend.settings.silencedSystemChecks` | Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W002` (becomes `SILENCED_SYSTEM_CHECKS`). With `--set`, escape commas (`a\,b`) or use a values file; otherwise Helm splits on the comma and fails with `key "W001" has no value` |
+| `backend.settings.silencedSystemChecks` | *(1.3+)* Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W002` (becomes `SILENCED_SYSTEM_CHECKS`). With `--set`, escape commas (`a\,b`) or use a values file; otherwise Helm splits on the comma and fails with `key "W001" has no value` |
 | `backend.settings.siteDomain` | Public hostname for OAuth callback URLs |
 | `backend.oauth.google.*` | Google OAuth credentials |
 | `backend.oauth.github.*` | GitHub OAuth credentials |
@@ -200,7 +200,7 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 | `MCP_SERVER_ENABLED` | `false` | Mounts the [MCP server](../features/mcp-server.md) at `/mcp` so AI agents can reach boards with a personal access token. While off, `/mcp` returns `404 Not Found` and the MCP SDK is never imported. *(new in 1.2)* |
 | `MCP_ALLOWED_HOSTS` | empty (falls back to `ALLOWED_HOSTS`) | Comma-separated hostnames clients use to reach `/mcp`, checked against the `Host` header as DNS-rebinding protection. Set it explicitly when `ALLOWED_HOSTS` is `*`, because a wildcard cannot serve as the allowlist. When set, it takes precedence over `ALLOWED_HOSTS`. See [MCP Server API](../api/mcp.md). |
 | `MCP_THROTTLE_READ_RATE` | `300/min` | Baseline per-token limit applied to every MCP tool call and resource read. |
-| `MCP_THROTTLE_COMPUTE_RATE` | `30/min` | Additional, tighter per-token limit for expensive reads (`list_cards`, `board_flow_metrics`, `aging_cards` and `board://{board_id}`), spent on top of the baseline. |
+| `MCP_THROTTLE_COMPUTE_RATE` | `30/min` | Additional, tighter per-token limit for expensive reads (`list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` and `board://{board_id}`), spent on top of the baseline. |
 | `MCP_THROTTLE_PREAUTH_RATE` | `30/min` | Per-client-IP limit on failed MCP authentication attempts. Once an IP is over budget, all of its requests (valid ones too) are refused until the window slides. See [Failed authentication limit](../api/mcp.md#failed-authentication-limit-per-ip). |
 | `WEBHOOKS_ENABLED` | `false` | Lets board admins register [outbound webhooks](../features/webhooks.md). The dispatcher must also run. Tuning is in [Webhooks](#webhooks) below. *(new in 1.3)* |
 
@@ -238,26 +238,26 @@ An ordinary write uses one or two entries. The largest case in the product is de
 
 The Helm defaults fit a small team, not a large board with long history. Opening Analytics on a big board can push the backend past the default memory limit and get the pod OOM-killed, which drops every WebSocket.
 
-**Why it matters:** The chart sets `backend.resources` to `requests: 100m / 256Mi` and `limits: 500m / 512Mi`. One Analytics overview on a 12k-card board peaked at 551 MB of process memory, and on a 2.4k-card board with three years of history it peaked at 1.1 GB. Idle, the backend uses about 115 MB.
+**Why it matters:** The chart sets `backend.resources` to `requests: 100m / 256Mi` and `limits: 500m / 1Gi`. Before 1.3 the memory limit was `512Mi`. One Analytics overview on a 12k-card board peaked at 551 MB of process memory, and on a 2.4k-card board with three years of history it peaked at 1.1 GB. Idle, the backend uses about 115 MB.
 
-**The headline:** A 512 MB backend limit is too small for a board with about three years of history and 12k active cards. On such a board, one cumulative-flow day drill-down (`?date=`) peaked at 678-720 MB of process memory. Until that is fixed ([#2559](https://gitlab.com/visiban/visiban/-/issues/2559)), give the backend more than 512 MB; the tiers below suggest `2Gi` for a board of that size and age.
+**The headline:** A 512 MB backend limit is too small for a board with about three years of history and 12k active cards. On such a board, one cumulative-flow day drill-down (`?date=`) peaked at 676-720 MB of process memory. That is why the chart's default `limits.memory` is now `1Gi`. The drill-down peak is accepted for 1.3 and tracked in [#2559](https://gitlab.com/visiban/visiban/-/issues/2559).
 
-**Measured since:** The 1.3 beta-exit stress run ([#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2595](https://gitlab.com/visiban/visiban/-/issues/2595)) measured the current code (results reported 2026-11-25):
+**Measured since:** The 1.3 beta-exit stress run ([#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2595](https://gitlab.com/visiban/visiban/-/issues/2595)) measured the current code (results: runs 1-2 reported 2026-11-25, run 3 on 2026-11-25 (job 18367981631)):
 
 - **Fixture:** `seed_demo_data --scale 100 --aged-generations 12`, which gave 11,990 active and 143,880 archived cards (12 generations, about 3 years).
-- **Setup:** a CI runner, `daphne`, `DEBUG=False`, `ANALYTICS_MAX_CONCURRENT=1`, two runs.
+- **Setup:** the NUC runner, `daphne`, `DEBUG=False`, `ANALYTICS_MAX_CONCURRENT=1`, three runs.
 
 | Request | Result |
 |---|---|
-| `metrics/cumulative-flow/?date=` drill-down | Peak process memory 720 MB (first run) and 678 MB (second run: 10 requests, about 5.1-5.8 s each, 218,843 streamed rows) |
+| `metrics/cumulative-flow/?date=` drill-down | Peak process memory 720 MB (first run), 678 MB (second run: 10 requests, about 5.1-5.8 s each, 218,843 streamed rows) and 676 MB (third run) |
 | `metrics/cumulative-flow/` (no `date`) | Refused with `422 analytics_too_large`: 150,001 held movements, over `ANALYTICS_MAX_MOVEMENTS=150000` |
 | `metrics/overview/?days=90` | Refused with `422`, same count |
-| `analytics/?days=365` | No response within 30 s (first run) or 90 s (second run), and no completion logged within about 6.5 minutes |
+| Concurrent Analytics opens | Peak process memory 572 MB (third run, at `ANALYTICS_MAX_CONCURRENT=1`) |
 
 - **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.
-- **Not yet measured:** the concurrency figures (memory and responsiveness while several overviews are opened at once) are still pending a third run.
+- **Known limits on a board that old:** see [Known limits on old boards](../features/analytics.md#known-limits-on-old-boards).
 
-**By the numbers:** The figures below were measured on 2026-11-20, before #2426 and #2427 shipped. They are per Analytics overview open as it was then (`analytics/?days=90`, `analytics/?days=365`, the `metrics/*` endpoints and `summary`). The overview now sends two requests, `metrics/overview/?days=90` and `analytics/?days=90`, so treat them as upper-bound, pre-fix figures:
+**By the numbers:** The figures below were measured on 2026-11-20, before #2426 and #2427 shipped. They are per Analytics overview open as it was then (`analytics/?days=90`, `analytics/?days=365`, the `metrics/*` endpoints and `summary`). Opening the overview now sends only `metrics/overview/?days=90` (`analytics/?days=90` is sent when the Table view opens or Export CSV is clicked), so treat them as upper-bound, pre-fix figures:
 
 | Largest board | Cards / movements | Largest single request (peak Python allocation) | Overview, 8 requests serial (measured 2026-11-20, before #2426 and #2427) |
 |---|---|---|---|
@@ -267,13 +267,13 @@ The Helm defaults fit a small team, not a large board with long history. Opening
 | 12k active, 80 days of history | 12,058 / 124,374 | `analytics/?days=365`: 2.26 s, 144 MB | 7.4 s |
 | 12k active, plus 1 year archived | 60,262 / 621,534 | `analytics/?days=365`: 9.58 s, 691 MB | 22.9 s |
 
-Process memory is higher than the Python allocation in the table (about 115 MB idle, plus the request, plus memory the process keeps). Use these as a starting point for `backend.resources.limits.memory`, and raise it if the pod restarts with `OOMKilled`. The tiers are interpolated from the peaks above, not measured per tier. Process memory for 12k cards with a year of history was never measured:
+The 3-year, 12k-card board is now measured (the table above). The 2026-11-20 rows are pre-fix. Process memory is higher than the Python allocation in the table (about 115 MB idle, plus the request, plus memory the process keeps). Use these as a starting point for `backend.resources.limits.memory`, and raise it if the pod restarts with `OOMKilled`. Apart from the 3-year, 12k-card board (peak 720 MB, which fits `1Gi`), the tiers are interpolated from the 2026-11-20 peaks, not measured per tier. Process memory for 12k cards with a year of history was never measured:
 
 | Largest board | Suggested `limits.memory` | Suggested `requests.memory` |
 |---|---|---|
-| Up to about 2.4k active cards and under a year of history | `512Mi` (the default) | `256Mi` (the default) |
-| Up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history | `1Gi` | `512Mi` |
-| Large boards: 12k or more active cards with a year or more of history, or 2 or more years of history | `2Gi` (the highest process peak measured was 1,956 MB, so this tier leaves only about 190 MB over that burst peak) | `1Gi` |
+| Up to about 2.4k active cards and under a year of history | `512Mi` (the pre-1.3 default; `1Gi` also works) | `256Mi` (the default) |
+| Up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history, or about 12k active with 3 years of history at `ANALYTICS_MAX_CONCURRENT=1` | `1Gi` (the default) | `512Mi` |
+| Larger than the rows above, or `ANALYTICS_MAX_MOVEMENTS` raised or `ANALYTICS_MAX_CONCURRENT` above 1 | `2Gi` (the highest process peak measured was 1,956 MB, so this tier leaves only about 190 MB over that burst peak) | `1Gi` |
 
 ```yaml
 backend:
@@ -292,7 +292,7 @@ The 2026-11-20 latencies above are from a laptop on a full core. The default `cp
 
 **Watch out:**
 
-- The Helm chart's default limits are **not** raised yet. Raising a default changes behavior for existing installs, so that decision waits on #2425 (still open) and the rest of the re-measure (#2430). #2426 and #2427 have shipped and should shrink most of the 2026-11-20 numbers.
+- The chart's default `limits.memory` rose from `512Mi` to `1Gi` in 1.3. Requests and scheduling are unchanged; the pod may now use up to 1 GiB before it is OOM-killed. If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it. To keep the old value, set `backend.resources.limits.memory: 512Mi`. See [Upgrading to 1.3.x](upgrade.md#upgrading-to-13x). #2426 and #2427 have shipped and should shrink most of the 2026-11-20 numbers.
 - The 2026-11-20 numbers are pre-fix numbers from a local run (Apple Silicon laptop, PostgreSQL 17, `DEBUG=False`, an aged copy of the demo seed). Treat them as a floor for sizing, not a guarantee. Re-measure on your own data.
 - The 2026-11-20 numbers were also measured before the [Analytics limits](#analytics-limits) existed. Since 1.3 a request that would hold more than `ANALYTICS_MAX_MOVEMENTS` movement rows is refused with `analytics_too_large`, and each process computes at most `ANALYTICS_MAX_CONCURRENT` Analytics requests at once. If you raise `limits.memory` for a large board, raise `ANALYTICS_MAX_MOVEMENTS` with it, or that board's Analytics stays refused.
 - `daphne` has no `--max-requests`. If memory keeps climbing between Analytics bursts, restart the backend pods on a schedule (for example `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend`; in-flight requests can be cut and WebSocket clients reconnect). Tuning `MALLOC_ARENA_MAX` or `PYTHONMALLOC` is untested for Visiban, so measure before and after if you try it.
@@ -373,7 +373,7 @@ Two API throttle scopes bound the endpoints that resolve or contact a destinatio
 |---|---|---|
 | `INSTANCE_TIMEZONE` | IANA time zone name (for example `America/Los_Angeles` or `Asia/Tokyo`) that decides what "today" is for the date-based card signals: **overdue** everywhere it shows: the card list filter, the auto health count, and the card face's overdue badge, border, status line and Show chips (the web app reads the zone from `GET /api/v1/auth/site-config/`, so both sides turn a card overdue at the same midnight, *changed in 1.3*, #2313; see [Overdue](../features/board.md#overdue)), the `notify_due_soon` job's due-soon window, and [auto health status](../features/health-status.md). Due dates are plain dates, so without a zone a card turns overdue at midnight UTC. An unknown name stops the server at startup with a clear error rather than falling back to UTC. Does not change timestamps, the scheduler's clock (see [Scheduled jobs](scheduled-jobs.md)) or Django's `TIME_ZONE`. Helm: `backend.settings.instanceTimezone`. *(new in 1.3)* | `UTC` |
 
-Existing installs are unaffected until you set it, with one exception: the card list's `?overdue=` filter used the host's local date (`date.today()`) and now uses the instance zone, so on a host whose own zone is not UTC its day boundary moves to UTC until you set this. After changing it, the next auto health run
+Left unset, it is `UTC`, and the card list's `?overdue=` filter is unchanged: it already used the UTC date. What the board shows does change on upgrade, even on `UTC` (*changed in 1.3*, #2313): card faces, lane counts and Show chips call a card overdue only once its due day has ended, not from the midnight that starts it, and no longer do so for cards in done columns. See the [1.3 upgrade notes](upgrade.md#upgrading-to-13x). After changing it, the next auto health run
 (or a board admin's **Recompute now**) applies the new day boundary. Changing it does not move the scheduled jobs: auto health runs at 02:00 UTC by default, which is 18:00 or 19:00 the previous day in Los Angeles and about 11 hours after local midnight in Tokyo, so a card that turns overdue at local midnight is not counted until the next auto run. Also set Helm `scheduledJobs.timeZone` to the same zone, or on Compose move `SCHEDULE_COMPUTE_HEALTH` and `SCHEDULE_NOTIFY_DUE_SOON` to the UTC times just after local midnight and in the local morning. See [Scheduled jobs](scheduled-jobs.md).
 
 ## Import limits
@@ -444,7 +444,7 @@ the instance by uploading in a loop.
 
 Every Analytics request (the Summary tab, the dwell time heatmap, each `metrics/*`
 chart and the MCP flow tools) replays the board's card history in the server
-process. Two settings bound that work. Both are per server process, so with
+process. Three settings bound that work. All are per server process, so with
 several pods or worker processes the instance-wide figure is that many times
 larger. These codes and settings follow the 1.0+ compatibility rules.
 
@@ -452,14 +452,15 @@ larger. These codes and settings follow the 1.0+ compatibility rules.
 |---|---|---|
 | `ANALYTICS_MAX_CONCURRENT` | Analytics requests one server process computes at once. A request that finds every slot taken waits up to 8 seconds for one (REST) or is refused at once (MCP) with `503` `analytics_busy` and `Retry-After: 10`. Helm: `backend.settings.analyticsMaxConcurrent`. | `1` |
 | `ANALYTICS_MAX_MOVEMENTS` | Card movement rows one Analytics request may hold in memory. A pass that reads rows one card at a time and drops them (the cumulative flow diagram's cards that rest outside the range, and its day drill-down) has a fixed ceiling of four times this instead. A request that needs more is refused with `422` `analytics_too_large`; it is never answered from part of the history. Helm: `backend.settings.analyticsMaxMovements`. | `150000` |
+| `ANALYTICS_MAX_SECONDS` | Wall-clock seconds one admitted Analytics request may run, counted from when it gets its slot. Each query the request starts checks the time left first and, on PostgreSQL, runs under a `statement_timeout` of that time (never looser than one you set yourself), and the row loops check it as they read. A request that runs past it is stopped and refused with `503` `analytics_timeout` (no `Retry-After`), and its slot is freed for the next request. Keep the slot wait (8 seconds) plus this under your proxy's read timeout, so a slow request gets this refusal rather than a proxy `504`: the default gives 53 seconds, under both bundled proxies (the Compose stack's nginx allows 90 seconds for `/api/`; the Helm chart's frontend nginx sets no read timeout for `/api/`, so nginx's own 60-second default applies, and a value above 51 there lets a slow request reach the proxy limit first). A client that disconnects does not stop its request at once (the server notices a disconnect only when it writes the response), so this bound is also how long an abandoned request can keep its slot. The `statement_timeout` is a per-session setting, so behind a connection pooler use session pooling (PgBouncer `pool_mode = session`), not transaction pooling; the deadline checks between queries and row reads apply either way. Helm: `backend.settings.analyticsMaxSeconds`. *Added in 1.3.* | `45` |
 
-Both must be a whole number of at least 1; blank keeps the default. Unlike the
+Each must be a whole number of at least 1; blank keeps the default. Unlike the
 attachment and comment quotas, `0` does **not** mean "no limit": there is no
 off switch, and `0`, a negative number or a non-integer stops the server at
 startup with a configuration error.
 
 No account is exempt, site admins included. Each user may also have at most two
-Analytics requests running or waiting at once (the Analytics page sends two, one after the other), and
+Analytics requests running or waiting at once (the Analytics page sends one, and a second, after it, only for the heatmap's Table view or Export), and
 at most four requests wait for a slot per process. In
 [demo mode](demo-data.md) every visitor shares one login, so the per-user limit
 there is effectively the process-wide one.
@@ -481,21 +482,21 @@ limit, and holds its slot until then. Size a pod so that:
 baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_MAX_MOVEMENTS) < the pod's memory limit
 ```
 
-The defaults are a starting point for the chart's default `512Mi` memory and
+The defaults are a starting point for the chart's default `1Gi` memory and
 `500m` CPU limits, to be tuned for each deployment. As a rough estimate (an
 illustration, not a measured figure for your data), a request holding close to
 the default 150000 rows needs on the order of 150-190 MB above the server's
 idle baseline of about 115 MB, more for a longer range and less for a single chart;
 at that size `ANALYTICS_MAX_CONCURRENT=1` leaves headroom for the rest of the
-process's work under `512Mi`. Measure your
+process's work under the memory limit. Measure your
 own peak (the `analytics.replay` log line reports each request's `movements`
 held and `streamed`) before raising either setting.
 
 **Yes, but:** that estimate does not hold for a board with years of history. On a
 board with 11,990 active and 143,880 archived cards (about 3 years), one
-cumulative-flow `?date=` drill-down (218,843 streamed rows) peaked at 678-720 MB
+cumulative-flow `?date=` drill-down (218,843 streamed rows) peaked at 676-720 MB
 of process memory, with `ANALYTICS_MAX_CONCURRENT=1` and the default
-`ANALYTICS_MAX_MOVEMENTS`. A `512Mi` limit is too small for a board of that age.
+`ANALYTICS_MAX_MOVEMENTS`. The pre-1.3 default of `512Mi` is too small for a board of that age.
 See [Backend memory and CPU sizing](#backend-memory-and-cpu-sizing).
 
 The baseline in the formula is not only idle memory: `daphne` keeps its
@@ -520,15 +521,38 @@ each. A request waiting for a slot uses a database connection, so with
 connection pooling on keep `ANALYTICS_MAX_CONCURRENT` + 4 (the waiting
 requests) well under `DATABASE_POOL_MAX_SIZE`.
 
-One open of the Analytics page sends its two requests one after the other
-(the overview first, then the heatmap), so the second waits for the first to
-finish and the page's two requests never compete for the same slot. A request
-that waits more than 8 seconds for a slot is refused and retried once by the web
-app after `Retry-After`. A "busy" message therefore means another request,
-yours in another tab or another user's, held the slot beyond that wait. On boards
-whose Analytics takes longer than that, or when several people or tabs open
-Analytics at once, expect a "busy" message, and raise `ANALYTICS_MAX_CONCURRENT`
+Opening the Analytics page sends one request, `metrics/overview/`. The heatmap's
+`analytics/` request is sent only when the How work flows Table view opens (after
+the overview has answered) or Export CSV is clicked. An export can overlap another
+of the page's requests, such as the Table view's, and then the later one waits for
+a slot. A request that waits more than 8 seconds for a slot is refused and retried
+once by the web app after `Retry-After`. A "busy" message therefore means something
+else held the slot beyond that wait: an export, a request of yours in another tab,
+or another user's. On boards whose Analytics takes longer than that, or when several
+people or tabs open Analytics at once, expect a "busy" message, and raise
+`ANALYTICS_MAX_CONCURRENT`
 together with the pod's CPU and memory.
+
+### The analytics log line
+
+*New in 1.3* (#2780). Each Analytics computation (REST or MCP), served or
+refused by these limits, writes one line to the server's console from the
+`boards.services.analytics_admission` logger:
+
+```
+analytics.replay user_id=7 board_id=3 endpoint=metrics_overview movements=1200 streamed=0 duration_ms=840 outcome=ok
+```
+
+A served request logs at `INFO`; every other outcome logs at `WARNING`.
+`duration_ms` includes any wait for a slot.
+
+| `outcome` | What happened | What to tune |
+|---|---|---|
+| `ok` | The request was computed. | Nothing. Use `movements` and `streamed` to [size your pod](#sizing-analytics-for-your-pod). |
+| `busy` | Refused with `503` `analytics_busy`: no slot became free, 4 requests were already waiting, or this user already had 2 running or waiting (both fixed). | `ANALYTICS_MAX_CONCURRENT`, with the CPU and memory to match. |
+| `too_large` | Refused with `422` `analytics_too_large`: the request passed the row limit. | `ANALYTICS_MAX_MOVEMENTS`, with the pod's memory limit. |
+| `timeout` | Stopped with `503` `analytics_timeout` after running too long. | `ANALYTICS_MAX_SECONDS`. |
+| `error` | Any other exception ended the request. | Not a limit: look for the matching error in the server log. |
 
 ---
 
@@ -598,6 +622,7 @@ Configure these in `.env` (Docker Compose) or as environment variables in your H
 | `EMAIL_BACKEND` | Django email backend class. Setting this explicitly pins the backend and **disables** the admin-UI configuration entirely. | *(unset — uses the source selected in the admin UI, falling back to these variables)* |
 | `EMAIL_HOST` | SMTP server hostname | `localhost` |
 | `EMAIL_PORT` | SMTP server port | `587` |
+| `SMTP_ALLOW_PRIVATE_HOSTS` | Mail host check for SMTP settings entered in the admin UI (#1878). By default a host that is, or resolves to, a loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`) or cloud-metadata address is refused when the setting is saved and again when mail is sent. Private LAN ranges (RFC 1918 and similar) stay allowed, because a LAN relay is a common setup. Set to `true` if your relay runs on this host. `EMAIL_HOST` and the other variables above are your own configuration and are never checked. *(new in 1.3)* | `false` |
 | `EMAIL_HOST_USER` | SMTP authentication username | *(empty — no auth)* |
 | `EMAIL_HOST_PASSWORD` | SMTP authentication password | *(empty)* |
 | `EMAIL_USE_TLS` | Use STARTTLS | `true` |
@@ -667,8 +692,10 @@ Changes take effect on the next email sent — there is no restart and no cache 
 
 !!! warning "The test button connects to whatever host you enter"
     **Send test email** opens an outbound SMTP connection from the Visiban backend to
-    the host and port in the form, including internal addresses the backend can reach
-    but you cannot. It is a site-admin-only capability with real network reach, so grant
+    the host and port in the form, including private network addresses the backend can
+    reach but you cannot. Loopback, link-local and cloud-metadata addresses are refused
+    unless `SMTP_ALLOW_PRIVATE_HOSTS` is set (see below). It is a site-admin-only
+    capability with real network reach, so grant
     `is_site_admin` accordingly. The action is limited to 5 attempts per hour per admin,
     always delivers to the requesting admin's own address, and every server change is
     recorded in the [admin action log](../api/admin.md#action-log).

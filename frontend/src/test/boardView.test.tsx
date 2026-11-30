@@ -11,6 +11,7 @@ import type { BoardFull, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
 import * as dndCore from '@dnd-kit/core'
+import { arrayMove } from '@dnd-kit/sortable'
 
 // Controllable search params — initial params can be set before render; the stateful mock
 // updates them on setSearchParams calls so the component re-renders with the new params.
@@ -181,10 +182,10 @@ const realCardDetail = vi.hoisted(() => ({ on: false })) // hoisted: ../api/card
 vi.mock('../components/Card/CardDetail', async () => {
   const { default: RealCardDetail } = await vi.importActual<typeof import('../components/Card/CardDetail')>('../components/Card/CardDetail')
   return {
-    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; backToParentId?: number | null; focusChildId?: number | null }) => {
-      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, backToParentId, focusChildId } = props
+    default: (props: { card: { id: number; title: string }; onClose: () => void; onDeleted?: (id: number) => void; onMoveCard?: (...a: number[]) => Promise<unknown>; onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number) => Promise<unknown>; blockFormRequest?: { mode: string } | null; tabRequest?: { tab: string; n: number }; backToParentId?: number | null; backScroll?: string | null; focusChildId?: number | null }) => {
+      const { card, onClose, onDeleted, onForceMoveCard, blockFormRequest, tabRequest, backToParentId, backScroll, focusChildId } = props
       if (realCardDetail.on) return <RealCardDetail {...(props as unknown as React.ComponentProps<typeof RealCardDetail>)} />
-      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-back-to-parent={backToParentId ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
+      return <div data-testid="card-detail" data-block-form={blockFormRequest?.mode ?? ''} data-tab-request={tabRequest ? `${tabRequest.tab}:${tabRequest.n}` : ''} data-back-to-parent={backToParentId ?? ''} data-back-scroll={backScroll ?? ''} data-focus-child={focusChildId ?? ''}>{card.title}<button onClick={onClose}>Close Detail</button><button onClick={() => onDeleted?.(card.id)}>Delete From Detail</button>{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 21, 9999) }}>Force From Detail</button>}{onForceMoveCard && <button onClick={() => { void onForceMoveCard(card.id, 11, 20, 9999, 2) }}>Force Sub-column From Detail</button>}</div>
     },
   }
 })
@@ -222,6 +223,7 @@ let capturedSettingsProps: {
   currentUserIsSiteAdmin?: boolean; currentUserId?: number | null; onDeleteForbidden?: () => void; initialTab?: string; focusFirstStoppedWebhook?: boolean
   onShareChanged?: (patch: { share_link_active: boolean | null; share_token_expires_at: string | null }) => void
   onColumnUpdated?: (column: unknown) => void
+  bandSlots?: number
 } = {}
 vi.mock('../components/Board/BoardSettingsModal', () => ({
   default: (props: { currentUserIsSiteAdmin?: boolean; initialTab?: string; focusFirstStoppedWebhook?: boolean; onClose?: () => void; onManageLens?: () => void; onShowChildCards?: () => void }) => {
@@ -243,11 +245,19 @@ let capturedFilterBarProps: { userDateFormat?: string; scope?: 'board' | 'all'; 
 vi.mock('../components/Board/FilterBar', () => ({
   default: (props: { userDateFormat?: string; scope?: 'board' | 'all'; onScopeChange?: (s: 'board' | 'all') => void; filters?: { labelIds: number[]; assigneeIds: number[]; customFields?: Record<number, unknown>; visibleCustomFieldFilterIds?: number[] } }) => {
     capturedFilterBarProps = props
-    return <div data-testid="filter-bar" data-scope={props.scope}>FilterBar</div>
+    // One stand-in chip when a label filter is on, so BoardView's "focus the first chip" lookup has a target (#2696).
+    return (
+      <div data-testid="filter-bar" data-scope={props.scope}>
+        FilterBar
+        {(props.filters?.labelIds.length ?? 0) > 0 && (
+          <div role="group" aria-label="Active filters"><span role="button" tabIndex={0} data-testid="mock-first-chip">chip</span></div>
+        )}
+      </div>
+    )
   },
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
   // Real enough for #2459: labels and assignees count, so the trigger's "N active" label tracks the filters.
-  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[] }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0),
+  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[]; laneFilter?: unknown }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0) + (f.laneFilter ? 1 : 0),
   // Real enough for the #1928 tests: only a non-empty text query counts as active.
   isCustomFieldFilterActive: (v: { kind: string; query?: string }) => v.kind === 'text' && !!v.query,
 }))
@@ -355,6 +365,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -449,7 +460,7 @@ function openOverflowMenu(): HTMLElement {
 function overflowItem(name: RegExp): HTMLElement {
   return within(openOverflowMenu()).getByRole('menuitem', { name })
 }
-// #2435: Export and Settings are toolbar buttons beside the overflow kebab.
+// #2435/#2450: Export and Settings are toolbar buttons; the overflow menu repeats them as items.
 function settingsBtn(): HTMLElement {
   return screen.getByRole('button', { name: 'Settings' })
 }
@@ -709,11 +720,13 @@ describe('BoardView', () => {
     expect(dot?.className).not.toMatch(/animate-pulse/)
   })
 
-  // #2301 — the Filter button opens the Filter panel; its footer reveals the full filter bar.
+  // #2301 — the Filter button opens the Filter panel; its header Filter bar switch (#2691) reveals the
+  // full filter bar and keeps the panel open, so Escape closes the panel before the bar is queried.
   async function showFilterBar() {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^Filters/ }))
-    await user.click(screen.getByRole('button', { name: /Show filter bar/ }))
+    await user.click(screen.getByRole('button', { name: 'Filter bar' }))
+    await user.keyboard('{Escape}')
   }
 
   it('FilterBar renders in its own row below the toolbar', async () => {
@@ -883,6 +896,14 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     await userEvent.setup().click(settingsBtn())
     expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+  })
+
+  it('hands the settings modal the band slots this screen shows (#2663)', async () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard() })
+    render(<BoardView {...defaultProps()} />)
+    await userEvent.setup().click(settingsBtn())
+    // jsdom has no width, so the screen shows the default two; a dropped prop is undefined.
+    expect(capturedSettingsProps.bandSlots).toBe(2)
   })
 
   it('hands the settings modal the signed-in user id and a role-refetching onDeleteForbidden (#2034)', async () => {
@@ -1135,14 +1156,145 @@ describe('BoardView', () => {
     it('single-key shortcuts do not fire from inside the open Filter panel (#2301)', async () => {
       render(<BoardView {...defaultProps()} />)
       fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
-      const panel = screen.getByRole('dialog', { name: 'Filter' })
+      const panel = screen.getByRole('dialog', { name: 'Filters' })
       const row = within(panel).getByRole('button', { name: /^Label/ })
       row.focus()
       fireEvent.keyDown(row, { key: 's' })
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
-      // No dialog target: the shortcut still works.
+      // The panel is modal, so a key from <body> is held back too (#2710).
+      fireEvent.keyDown(document.body, { key: 's' })
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      // Panel closed: the shortcut works.
+      fireEvent.keyDown(row, { key: 'Escape' })
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
       fireEvent.keyDown(document.body, { key: 's' })
       expect(screen.getByTestId('summary-view')).toBeInTheDocument()
+    })
+
+    it.each(['f', 'h', 'a', 's', 'b', 'y', 'c', '.', 'e'])('"%s" does not reach the board from inside the Children tab scope, but does outside it (#2738)', (key) => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'children-previews')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      // Every branch of the board's single-key handler calls preventDefault, so a returned `true` (not
+      // canceled) proves no branch ran; the outside-scope control proves the key is handled at all.
+      expect(fireEvent.keyDown(inner, { key })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+      // #2738 AC1: E in the tab leaves the board's column collapse state alone.
+      expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+      expect(screen.getByTestId('col-11')).toHaveAttribute('data-collapsed', 'false')
+      expect(fireEvent.keyDown(document.body, { key })).toBe(false)
+    })
+
+    it('the modifier chords still work from inside the Children tab scope (#2738)', () => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'children-previews')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      // ⌘⇧E is handled (preventDefault called, so keyDown returns false) even from inside the scope.
+      expect(fireEvent.keyDown(inner, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+    })
+
+    it.each(['f', 's', 'b', 'a', 'h'])('Cmd+%s from inside the Children tab scope is left to the browser (#2738)', (key) => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'children-previews')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      // Not canceled: no single-key branch ran, so the browser chord (find, save, select all) is untouched.
+      expect(fireEvent.keyDown(inner, { key, metaKey: true })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+    })
+
+    it.each(['e', 'f', 'h', 'a', 's', 'b', 'y', 'c', '.', '/'])('"%s" does not reach the board from inside the card sheet, but does outside it (#2767)', (key) => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'card-sheet')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      expect(fireEvent.keyDown(inner, { key })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+      expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+      // Positive control: the same key outside the sheet is handled (preventDefault).
+      expect(fireEvent.keyDown(document.body, { key })).toBe(false)
+    })
+
+    it('the modifier chords still work from inside the card sheet (#2767)', () => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'card-sheet')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      expect(fireEvent.keyDown(inner, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+    })
+
+    it.each(['a', 'b', 'c', 'e', 'f', 'h', 'l', 's', 'y', '.'])('leaves Ctrl/Cmd/Alt+%s on the board to the browser (#2710)', (key) => {
+      render(<BoardView {...defaultProps()} />)
+      for (const mod of ['metaKey', 'ctrlKey', 'altKey']) {
+        expect(fireEvent.keyDown(document.body, { key, [mod]: true })).toBe(true)
+      }
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+      expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+    })
+
+    it.each(['a', 'b', 'c', 'e', 'f', 'h', 's', 'y', '.', '/'])('"%s" does not act on the board while a modal dialog is open (#2710)', (key) => {
+      render(<BoardView {...defaultProps()} />)
+      const modal = document.createElement('div')
+      modal.setAttribute('aria-modal', 'true')
+      document.body.appendChild(modal)
+      try {
+        expect(fireEvent.keyDown(document.body, { key })).toBe(true)
+        expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+        expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+        // The card sheet's own dialog does not count: the board beside it stays usable (#2273).
+        modal.setAttribute('data-shortcut-scope', 'card-sheet')
+        expect(fireEvent.keyDown(document.body, { key: '.' })).toBe(false)
+        fireEvent.keyDown(document.body, { key: '.' })
+        modal.removeAttribute('data-shortcut-scope')
+      } finally {
+        modal.remove()
+      }
+      expect(fireEvent.keyDown(document.body, { key })).toBe(false)
+    })
+
+    it('the onboarding tour lets F and C through, and holds the other keys back (#2710)', () => {
+      render(<BoardView {...defaultProps()} currentUser={{ id: 7 } as never} />)
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-tour-keys')
+      expect(fireEvent.keyDown(document.body, { key: 's' })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(fireEvent.keyDown(document.body, { key: 'c' })).toBe(false)
+      expect(fireEvent.keyDown(document.body, { key: 'f' })).toBe(false)
+      expect(screen.getByRole('button', { name: 'Hide filter bar' })).toBeInTheDocument()
+      // Another dialog over the tour still holds them back.
+      const modal = document.createElement('div')
+      modal.setAttribute('aria-modal', 'true')
+      document.body.appendChild(modal)
+      try {
+        expect(fireEvent.keyDown(document.body, { key: 'f' })).toBe(true)
+        expect(fireEvent.keyDown(document.body, { key: 'c' })).toBe(true)
+      } finally {
+        modal.remove()
+      }
     })
 
     it('S switches to the Summary view', () => {
@@ -1432,6 +1584,110 @@ describe('BoardView', () => {
       expect(screen.queryByRole('search', { name: 'Board filters' })).not.toBeInTheDocument()
       await waitFor(() => expect(document.activeElement).toBe(filtersTrigger()))
       expect(filtersTrigger()).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    const card = {
+      id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Card One',
+      description: '', priority: 'medium' as const, assignee: null,
+      labels: [], due_date: null, weight: 1, position: 0, created_by: { id: 1, username: 'user1', display_name: 'User 1', avatar_url: '' },
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+      last_moved_at: null, attachment_count: 0, checklist_total: 0,
+      checklist_done: 0, is_stale: false, archived_at: null, version: 1,
+      custom_field_values: [],
+      blocker_count: 0, external_ref: null, is_blocked: false, blocked_at: null, blocked_reason: '',
+    }
+
+    // #2696
+    it('announces "Filter bar hidden. N filters still on." when the bar hides over an active filter', () => {
+      mockSearchParams = new URLSearchParams('f_labels=100')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('filter-bar-announcement')).toHaveTextContent('')
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.getByTestId('filter-bar-announcement')).toHaveTextContent('Filter bar shown.')
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.getByTestId('filter-bar-announcement')).toHaveTextContent('Filter bar hidden. 1 filter still on.')
+    })
+
+    it('the no-match state names the hidden filters, Show filter bar opens the bar on its first chip, Show all cards undoes', async () => {
+      mockSearchParams = new URLSearchParams('f_labels=100')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      render(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
+      expect(screen.getByText('1 filter on')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Show filter bar' }))
+      expect(screen.queryByText('1 filter on')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Hide filter bar' })).toBeInTheDocument()
+      // Show filter bar lands focus on the bar's first chip, not <body>.
+      await waitFor(() => expect(screen.getByTestId('mock-first-chip')).toHaveFocus())
+      fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }))
+      expect(screen.queryByText('No cards match the active filters')).not.toBeInTheDocument()
+      expect(await screen.findByText('1 filter cleared')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(await screen.findByText('Filters restored')).toBeInTheDocument()
+      expect(screen.getByText('No cards match the active filters')).toBeInTheDocument()
+    })
+
+    // #2696 — a filter write the undo hook did not make ends the run, wherever it comes from.
+    describe('undo run ends on any other filter write', () => {
+      // FilterBar is mocked here, so removing a chip is the bar's own call: onChangeUndoable (#2696).
+      const removeFirstChip = async () => {
+        const props = capturedFilterBarProps as unknown as {
+          filters: { labelIds: number[] }
+          onChangeUndoable: (next: unknown, message: string) => void
+        }
+        act(() => { props.onChangeUndoable({ ...props.filters, labelIds: [] }, '1 filter cleared') })
+        expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument()
+      }
+      const setupRun = () => {
+        mockSearchParams = new URLSearchParams('f_labels=100')
+        mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
+        mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+        mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+        render(<ToastProvider><BoardView {...defaultProps()} currentUser={{ id: 7 } as never} /></ToastProvider>)
+        fireEvent.keyDown(document, { key: 'f' })
+      }
+      afterEach(() => { mockSavedFilters = [] })
+
+      it('loading a saved filter tab removes the Undo toast, and nothing can restore the old filter', async () => {
+        setupRun()
+        await removeFirstChip()
+        fireEvent.click(screen.getByRole('button', { name: 'High only' }))
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+        expect(screen.queryByText('Filters restored')).not.toBeInTheDocument()
+      })
+
+      it('the All pill removes the Undo toast', async () => {
+        setupRun()
+        // A second filter must survive the removal, so the All pill really writes something new.
+        act(() => { (capturedFilterBarProps as unknown as { onChange: (f: unknown) => void }).onChange({ ...capturedFilterBarProps.filters, assigneeIds: [1] }) })
+        await removeFirstChip()
+        fireEvent.click(screen.getByRole('button', { name: 'All' }))
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+      })
+
+      it('the my-cards shortcut removes the Undo toast', async () => {
+        setupRun()
+        await removeFirstChip()
+        act(() => { window.dispatchEvent(new CustomEvent('visiban:filter-my-cards')) })
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument())
+        expect(screen.queryByText('Filters restored')).not.toBeInTheDocument()
+      })
+
+      it('a filter change calls setSearchParams with replace: true, so Back never undoes a filter', async () => {
+        setupRun()
+        mockSetSearchParams.mockClear()
+        await removeFirstChip()
+        expect(mockSetSearchParams).toHaveBeenCalled()
+        expect(mockSetSearchParams.mock.calls.every(([, opts]) => (opts as { replace?: boolean } | undefined)?.replace === true)).toBe(true)
+      })
+    })
+
+    it('Show all cards counts only card filters: one label plus a lane rule reads "1 filter cleared"', async () => {
+      mockSearchParams = new URLSearchParams('f_labels=100&f_hide_unmatched=1')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
+      render(<ToastProvider><BoardView {...defaultProps()} /></ToastProvider>)
+      fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }))
+      expect(await screen.findByText('1 filter cleared')).toBeInTheDocument()
     })
 
     it('F and the button stay in sync: F hides, then the button reappears on the next F', async () => {
@@ -1935,6 +2191,42 @@ describe('BoardView', () => {
       expect(next.has('focus_child')).toBe(false)
     })
 
+    it('from_scroll reaches CardDetail for the back link and leaves the URL; a malformed one is dropped (#2740)', () => {
+      mockSearchParams = new URLSearchParams('card=1&from_parent=900&from_scroll=120x340')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
+      const { unmount } = render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-back-scroll', '120x340')
+      const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('card=1&from_parent=900&from_scroll=120x340')) : arg)).pop() as URLSearchParams
+      expect(next.has('from_scroll')).toBe(false)
+      unmount()
+      mockSearchParams = new URLSearchParams('card=1&from_parent=900&from_scroll=evil')
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.getByTestId('card-detail')).toHaveAttribute('data-back-scroll', '')
+    })
+
+    it('restore_scroll scrolls the board back and is stripped on arrival (#2740)', async () => {
+      mockSearchParams = new URLSearchParams('restore_scroll=120x340')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
+      const scrollTo = vi.fn()
+      const orig = HTMLElement.prototype.scrollTo
+      HTMLElement.prototype.scrollTo = scrollTo as never
+      try {
+        render(<BoardView {...defaultProps()} />)
+        await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ left: 120, top: 340 }))
+        const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('restore_scroll=120x340&f_search=x')) : arg)).pop() as URLSearchParams
+        expect(next.has('restore_scroll')).toBe(false)
+        expect(next.get('f_search')).toBe('x')
+      } finally { HTMLElement.prototype.scrollTo = orig }
+    })
+
+    it('a malformed restore_scroll is stripped without scrolling (#2740)', () => {
+      mockSearchParams = new URLSearchParams('restore_scroll=bogus')
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [deepCard] }) })
+      render(<BoardView {...defaultProps()} />)
+      const next = mockSetSearchParams.mock.calls.map(([arg]) => (typeof arg === 'function' ? arg(new URLSearchParams('restore_scroll=bogus')) : arg)).pop() as URLSearchParams
+      expect(next.has('restore_scroll')).toBe(false)
+    })
+
     it('an unknown tab keeps the remembered card tab', () => {
       rememberCardDetailTab('history')
       mockSearchParams = new URLSearchParams('card=1&tab=bogus')
@@ -2263,6 +2555,34 @@ describe('BoardView', () => {
       expect(screen.getByText(/Over column 'Review', swimlane 'Customer A'\. /)).toBeInTheDocument()
     })
 
+    it('a predicted Block entry refusal suppresses the policy pill text and the confirm modal (#2656, #1101)', async () => {
+      const amount = { id: 1, uid: 'amt', name: 'Amount', field_type: 'number', field_set: null }
+      const base = policyBoard('confirm')
+      const board = makeBoard({
+        columns: [
+          base.columns[0],
+          {
+            ...base.columns[1], entry_enforcement: 'block',
+            entry_requirements: [{ uid: 'r1', field_uid: 'amt', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 }],
+          } as never,
+        ],
+        cards: base.cards,
+        custom_field_definitions: [amount] as never,
+        custom_field_sets: [] as never,
+      })
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      mockBoardContextValue = defaultContext({ board, moveCard })
+      render(<BoardView {...defaultProps()} />)
+      // The live region reads the entry verdict and never the policy's criteria.
+      hover(1, 'cell:11:20')
+      expect(screen.queryByText(/Entry criteria for/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Over column 'Review', swimlane 'Customer A'\. /)).toBeInTheDocument()
+      // The drop goes straight to the server (which refuses it); no checklist dialog opens first.
+      await drop(1, 'cell:11:20')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(moveCard).toHaveBeenCalledWith(1, 11, 20, 0)
+    })
+
     it('a drop on a sub-column sends gates_passed; leaving a stage with gates open warns, never blocks (#2278)', async () => {
       const moveCard = vi.fn().mockResolvedValue({ ok: true })
       const subs = [{ id: 1, uid: 's1', position: 0, name: 'Doing' }, { id: 2, uid: 's2', position: 1, name: 'Ready' }]
@@ -2343,6 +2663,33 @@ describe('BoardView', () => {
         await new Promise((r) => requestAnimationFrame(() => r(null)))
         document.body.appendChild(cardEl)
         await waitFor(() => expect(cardEl).toHaveFocus())
+      } finally {
+        cardEl.remove()
+      }
+    })
+
+    it('focuses the moved card in the same commit as Keep in and as Move, with no frame wait (#2632)', async () => {
+      const user = userEvent.setup()
+      const moveCard = vi.fn().mockResolvedValue({ ok: true })
+      mockBoardContextValue = defaultContext({ board: policyBoard('confirm'), moveCard })
+      render(<BoardView {...defaultProps()} />)
+      const cardEl = document.createElement('div')
+      cardEl.tabIndex = 0
+      cardEl.dataset.cardId = '1'
+      document.body.appendChild(cardEl)
+      try {
+        await drop(1, 'cell:11:20')
+        await user.click(screen.getByRole('button', { name: 'Keep in To Do' }))
+        // No waitFor: a requestAnimationFrame restore would not have run yet.
+        expect(cardEl).toHaveFocus()
+
+        cardEl.blur()
+        await drop(1, 'cell:11:20')
+        await user.click(screen.getByRole('checkbox', { name: 'Has an owner' }))
+        await user.click(screen.getByRole('checkbox', { name: 'Tests pass' }))
+        await user.click(screen.getByRole('button', { name: 'Move to Review' }))
+        expect(moveCard).toHaveBeenCalledTimes(1)
+        expect(cardEl).toHaveFocus()
       } finally {
         cardEl.remove()
       }
@@ -2793,12 +3140,13 @@ describe('BoardView', () => {
       expect(screen.queryByText(/Space.*drag to pan/)).not.toBeInTheDocument()
     })
 
-    it('the overflow menu advertises the shortcuts overlay key only', () => {
+    it('the overflow menu advertises the shortcuts overlay key only (Export and Board settings carry no hint, #2450)', () => {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
       expect(overflowItem(/^Keyboard shortcuts/)).toHaveTextContent('?')
-      expect(screen.queryByRole('menuitem', { name: /Board settings|Export board/ })).not.toBeInTheDocument()
+      expect(overflowItem(/^Export board/)).not.toHaveTextContent('⌘')
+      expect(overflowItem(/^Board settings/)).not.toHaveTextContent('⌘')
     })
 
     it('Filters and Activity drawer tooltips name the control; the drawer advertises its shortcut', () => {
@@ -2806,7 +3154,7 @@ describe('BoardView', () => {
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
       // The Filter panel wraps its button in the tooltip's span so it can keep its own trigger ref.
-      expect(screen.getByLabelText('Filters').parentElement?.getAttribute('data-tooltip')).toBe('Filters')
+      expect(screen.getByLabelText('Filters').parentElement?.getAttribute('data-tooltip')).toBe('Filters (F shows the filter bar)')
       expect(screen.getByLabelText('Open activity drawer').getAttribute('data-tooltip')).toBe('Open activity drawer (⌘\\)')
     })
 
@@ -3090,15 +3438,44 @@ describe('BoardView', () => {
       expect(screen.getByRole('button', { name: 'More board actions' })).toBeInTheDocument()
     })
 
-    it('overflow menu holds only Keyboard shortcuts (#2435)', async () => {
+    it('overflow menu lists Export board, Board settings and Keyboard shortcuts for an admin (#2450)', async () => {
       render(<BoardView currentUser={fakeUser} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
-      expect(screen.queryByRole('menuitem', { name: /Export board|Board settings/ })).not.toBeInTheDocument()
-      expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toBeInTheDocument()
+      // The reference menu order; the toolbar buttons stay (#2435).
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace(/\?$/, ''))).toEqual(['Export board', 'Board settings', 'Keyboard shortcuts'])
       expect(screen.queryByRole('menuitem', { name: /Replay onboarding tour/ })).not.toBeInTheDocument()
       // Layout, archived and drawer actions live in the View menu / Activity drawer, not here.
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
+    })
+
+    it('overflow Export board and Board settings open the same surfaces as the toolbar buttons (#2450)', async () => {
+      const user = userEvent.setup()
+      render(<BoardView currentUser={fakeUser} />)
+      await user.click(screen.getByRole('button', { name: 'More board actions' }))
+      await user.click(screen.getByRole('menuitem', { name: 'Export board' }))
+      expect(await screen.findByRole('dialog', { name: /Export board/i })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /Export board/i })).not.toBeInTheDocument())
+      await user.click(screen.getByRole('button', { name: 'More board actions' }))
+      await user.click(screen.getByRole('menuitem', { name: 'Board settings' }))
+      expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+    })
+
+    it('overflow menu drops Board settings for a non-admin and Export when the viewer cannot export (#2450)', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'member' }) })
+      render(<BoardView currentUser={fakeUser} />)
+      await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
+      expect(screen.queryByRole('menuitem', { name: /Export board|Board settings/ })).not.toBeInTheDocument()
       expect(screen.getAllByRole('menuitem')).toHaveLength(1)
+      expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toBeInTheDocument()
+    })
+
+    it('overflow menu keeps Export for a viewer who may export, without Board settings (#2450)', async () => {
+      mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer' }) })
+      render(<BoardView currentUser={fakeUser} />)
+      await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
+      expect(screen.getByRole('menuitem', { name: 'Export board' })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: 'Board settings' })).not.toBeInTheDocument()
     })
 
     it('overflow menuitems carry a visible keyboard-focus ring (#1234)', async () => {
@@ -3463,6 +3840,28 @@ describe('BoardView', () => {
       expect(screen.getByText('Delete column?')).toBeInTheDocument()
       expect(screen.queryByLabelText(/Type .* to confirm deletion/i)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+      // Not a done column: no analytics warning (#2788).
+      expect(screen.queryByTestId('delete-done-column-analytics-warning')).not.toBeInTheDocument()
+    })
+
+    it('warns that deleting a done column changes past analytics, without refusing (#2788)', () => {
+      const base = makeBoard()
+      const board = makeBoard({ columns: base.columns.map((c) => (c.id === 10 ? { ...c, is_done: true } : c)) })
+      mockBoardContextValue = defaultContext({ board })
+      render(<BoardView {...defaultProps()} />)
+      act(() => {
+        capturedOnDragStart!({ active: { id: 'col:10' } } as unknown as DragStartEvent)
+      })
+      act(() => {
+        capturedOnDragEnd!({
+          active: { id: 'col:10' },
+          over: { id: 'trash:column' },
+        } as unknown as DragEndEvent)
+      })
+      expect(screen.getByTestId('delete-done-column-analytics-warning')).toHaveTextContent(
+        'Analytics will stop counting the cards finished here, so past throughput, cycle time, velocity and cumulative flow will change.',
+      )
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
     })
   })
 
@@ -3498,6 +3897,40 @@ describe('BoardView', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer' }) })
       render(<BoardView currentUser={fakeUser} />)
       expect(screen.getByTestId('swim-20')).toHaveAttribute('data-can-edit', 'false')
+    })
+  })
+
+  describe('`l` is scoped like the other single keys (#2767, #2710)', () => {
+    const lensUser = { ...fakeUser, git_lens_enabled: true } as User
+
+    async function onBoardTabWithLens() {
+      vi.mocked(getLensConnection).mockResolvedValueOnce({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
+      const utils = render(<BoardView currentUser={lensUser} />)
+      await screen.findByTestId('lens-view')
+      fireEvent.keyDown(document.body, { key: 'b' })
+      expect(screen.queryByTestId('lens-view')).not.toBeInTheDocument()
+      return utils
+    }
+
+    it('does not reach the board from inside the card sheet, but does outside it', async () => {
+      const { container } = await onBoardTabWithLens()
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'card-sheet')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      expect(fireEvent.keyDown(inner, { key: 'l' })).toBe(true)
+      expect(screen.queryByTestId('lens-view')).not.toBeInTheDocument()
+      expect(fireEvent.keyDown(document.body, { key: 'l' })).toBe(false)
+      expect(screen.getByTestId('lens-view')).toBeInTheDocument()
+    })
+
+    it('leaves Ctrl/Cmd/Alt+L to the browser when a lens tab exists', async () => {
+      await onBoardTabWithLens()
+      for (const mod of ['metaKey', 'ctrlKey', 'altKey']) {
+        expect(fireEvent.keyDown(document.body, { key: 'l', [mod]: true })).toBe(true)
+      }
+      expect(screen.queryByTestId('lens-view')).not.toBeInTheDocument()
     })
   })
 
@@ -4480,7 +4913,7 @@ describe('BoardView lane filters (#2205)', () => {
     const preset = { id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }
     const openPanel = async (user: ReturnType<typeof userEvent.setup>) => {
       await user.click(screen.getByRole('button', { name: /^Filters/ }))
-      return screen.getByRole('dialog', { name: 'Filter' })
+      return screen.getByRole('dialog', { name: 'Filters' })
     }
     beforeEach(() => {
       mockSavedFilters = [preset]
@@ -4497,7 +4930,7 @@ describe('BoardView lane filters (#2205)', () => {
       let panel = await openPanel(user)
       await user.click(within(panel).getByRole('button', { name: 'High only' }))
       expect(mockHydrateFilter).toHaveBeenCalledWith(preset)
-      expect(screen.queryByRole('dialog', { name: 'Filter' })).toBeNull()
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull()
       panel = await openPanel(user)
       expect(within(panel).getByRole('button', { name: 'High only' })).toHaveAttribute('aria-pressed', 'true')
       expect(within(panel).getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
@@ -4526,8 +4959,8 @@ describe('BoardView lane filters (#2205)', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('filter-bar')).not.toBeInTheDocument()
       const panel = await openPanel(user)
-      await user.click(within(panel).getByRole('button', { name: /^Lanes/ }))
-      expect(screen.queryByRole('dialog', { name: 'Filter' })).toBeNull()
+      await user.click(within(panel).getByRole('button', { name: /^Lane filters/ }))
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull()
       expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
     })
   })
@@ -4865,5 +5298,68 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
     render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Force Sub-column From Detail' }))
     expect(forceMoveCardTo).toHaveBeenCalledWith(1, 11, 20, 9999, 2)
+  })
+
+  describe('lane sort wiring (#2698)', () => {
+    const sortLane = (id: number, name: string) => ({
+      id, uid: `sortlane000${id}`, name, contact_email: '', notes: '', position: id, color: '#6B7280', is_collapsed: false,
+      created_at: '2026-01-01', wip_limit: null, weight_limit: null, limit_enforcement: null, limit_column_ids: null, health_status: null, effective_health_status: null, health_status_origin: null, computed_health_status: null, health_computed_at: null, health_computed_counts: null,
+      custom_field_values: [],
+    })
+    // Board order Zed(20), Alpha(21), Mid(22); sorted by name the screen reads Alpha, Mid, Zed.
+    const setup = (search: string) => {
+      mockSearchParams = new URLSearchParams(search)
+      const reorderSwimlanes = vi.fn().mockResolvedValue(undefined)
+      // The file-wide sortable mock leaves arrayMove returning undefined; a real move so a write is observable.
+      vi.mocked(arrayMove).mockImplementation((arr, from, to) => { const c = [...arr]; c.splice(to, 0, c.splice(from, 1)[0]); return c })
+      mockBoardContextValue = defaultContext({
+        board: makeBoard({ swimlanes: [sortLane(20, 'Zed'), sortLane(21, 'Alpha'), sortLane(22, 'Mid')] as never }),
+        reorderSwimlanes,
+      })
+      render(<BoardView {...defaultProps()} />)
+      return reorderSwimlanes
+    }
+    const dragLane = (active: number, over: number) => ({
+      active: { id: `swim:${active}`, data: { current: {} }, rect: { current: { translated: null, initial: null } } },
+      over: { id: `swim:${over}`, data: { current: {} }, rect: { top: 0, left: 0, bottom: 10, right: 10, width: 10, height: 10 } },
+      delta: { x: 0, y: 0 },
+      activatorEvent: new MouseEvent('mousedown'),
+    } as unknown as DragEndEvent)
+
+    it('Open history keeps the lane sort params and only switches the view', () => {
+      setup('view=board&lsort=name&lsort_dir=r')
+      fireEvent.click(screen.getByRole('button', { name: 'Open activity drawer' }))
+      mockSetSearchParams.mockClear()
+      fireEvent.click(screen.getByRole('button', { name: /open the full history view/i }))
+      const write = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
+      const next = write(new URLSearchParams('view=board&lsort=name&lsort_dir=r'))
+      expect(next.get('view')).toBe('history')
+      expect(next.get('lsort')).toBe('name')
+      expect(next.get('lsort_dir')).toBe('r')
+    })
+
+    it('a lane drag-end writes the new order when no sort is on (control)', () => {
+      const reorderSwimlanes = setup('')
+      act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
+      expect(reorderSwimlanes).toHaveBeenCalledWith([21, 22, 20])
+    })
+
+    it('a lane drag-end while a sort is on sends no reorder write', () => {
+      const reorderSwimlanes = setup('lsort=name')
+      expect(screen.getAllByTestId(/^swim-\d+$/).map((el) => el.getAttribute('data-swimlane-id'))).toEqual(['21', '22', '20'])
+      act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
+      expect(reorderSwimlanes).not.toHaveBeenCalled()
+    })
+
+    it('a separator above a sorted lane inserts at that lane\'s board-order index', async () => {
+      mockCreatedLane = sortLane(30, 'Fresh') as never
+      const reorderSwimlanes = setup('lsort=name')
+      const user = userEvent.setup()
+      // First separator sits above Alpha (sorted index 0), which is board index 1.
+      await user.click(screen.getAllByTestId('row-sep-insert')[0])
+      await user.click(screen.getByTestId('confirm-add-swimlane'))
+      expect(reorderSwimlanes).toHaveBeenCalledWith([20, 30, 21, 22])
+      mockCreatedLane = null
+    })
   })
 })

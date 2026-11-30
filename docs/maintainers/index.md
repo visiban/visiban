@@ -73,8 +73,9 @@ release. That job refuses unless every check in the tagged commit's own `main` p
 green, including `allow_failure: true` jobs (#1154).
 
 That includes the versioned docs:
-`main`'s `docs-deploy` skips a version whose tag does not exist yet, so the tag pipeline's
-`docs-deploy` publishes them after the guard (#1997).
+`main`'s `docs-build` leaves out a version whose tag does not exist yet, and `main` publishes
+nothing while `.env.example` names an unpublished release (a patch or pre-release merge), so the
+tag pipeline's `pages` publishes a release's docs after the guard (#1997, #2019).
 
 A refused tag stays on origin, but
 `main` also requires the tag pipeline's `release-main-pipeline-guard` job to be `success`

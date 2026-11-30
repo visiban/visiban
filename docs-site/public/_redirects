@@ -1,27 +1,21 @@
-# GitLab Pages redirects from mike's published URLs (#1271 spike). Not deployed.
+# GitLab Pages redirects for docs.visiban.com (#2019). Every URL mike
+# published keeps working.
 #
-# mike published 22 version directories on gh-pages (see its versions.json)
-# plus four aliases. mkdocs-material's version dropdown links to the
-# full-version directories (/v1.2.0/, /v1.1.0/, ...), so those are the URLs
-# people bookmarked, not just the aliases.
-#
-# Covered without a rule (same path on both sites):
-#   /v1.2/, /v1.1/          mike's minor aliases = the starlight-versions slugs
-#   /v1.2.0-alpha.1/        kept as an archived version in this prototype
+#   /          the newest GA release (docs-versions.mjs: its first GA entry)
+#   /vX.Y/     that release, at a stable address; mike's minor aliases, so no
+#              rule is needed for /v1.2/, /v1.1/ and /v1.0/
+#   /next/     unreleased docs from main: a real build, never redirected
 #
 # Splat rules keep the rest of the path, so a deep link lands on the same page
-# in the matching version.
-#   301  the target is the permanent home of that release's docs
-#   302  the target is a stand-in that is expected to change: the two
-#        floating aliases, and v1.0, which this prototype does not backfill
-#
-# Aliases. Today `latest` is mike's default and means the newest GA release,
-# not main; keep that meaning by pointing it at the newest GA version (move it
-# when a new minor is cut; npm run test:versions fails until you do). `next` is mike's newest pre-release; this prototype
-# serves main at the root, so `next` goes there. What the root itself should
-# serve (newest GA, or main) is an open decision; see SPIKE-FINDINGS.md and #2019.
-/latest/*            /v1.2/:splat    302
-/next/*              /:splat         302
+# in the matching version. npm run test:versions checks this file.
+
+# `latest` was mike's default alias for the newest GA release, which is what
+# the root serves now. Permanent: it no longer moves at a release.
+/latest/*            /:splat         301
+
+# mike's full-version directories (gh-pages versions.json, 22 in all). The
+# version dropdown linked to these, so they are what people bookmarked. Only GA
+# minors are versions now; each pre-release redirects to its GA minor.
 
 # 1.2 line -> /v1.2/
 /v1.2.0/*            /v1.2/:splat    301
@@ -32,6 +26,7 @@
 /v1.2.0-alpha.4/*    /v1.2/:splat    301
 /v1.2.0-alpha.3/*    /v1.2/:splat    301
 /v1.2.0-alpha.2/*    /v1.2/:splat    301
+/v1.2.0-alpha.1/*    /v1.2/:splat    301
 
 # 1.1 line -> /v1.1/
 /v1.1.0/*            /v1.1/:splat    301
@@ -39,15 +34,165 @@
 /v1.1.0-rc.2/*       /v1.1/:splat    301
 /v1.1.0-rc.1/*       /v1.1/:splat    301
 
-# 1.0 line: no v1.0 snapshot in this prototype, so send it to the current
-# docs for now. Backfill v1.0 (npm run snapshot -- v1.0.0 v1.0) and point
-# these at /v1.0/:splat with 301 if 1.0 docs should stay reachable (#2019).
-/v1.0.0/*            /:splat         302
-/v1.0.0-rc.11/*      /:splat         302
-/v1.0.0-rc.10/*      /:splat         302
-/v1.0.0-rc.9/*       /:splat         302
-/v1.0.0-rc.8/*       /:splat         302
-/v1.0.0-rc.6/*       /:splat         302
-/v1.0.0-rc.5/*       /:splat         302
-/v1.0.0-rc.4/*       /:splat         302
-/v1.0.0-rc.3/*       /:splat         302
+# 1.0 line -> /v1.0/
+/v1.0.0/*            /v1.0/:splat    301
+/v1.0.0-rc.11/*      /v1.0/:splat    301
+/v1.0.0-rc.10/*      /v1.0/:splat    301
+/v1.0.0-rc.9/*       /v1.0/:splat    301
+/v1.0.0-rc.8/*       /v1.0/:splat    301
+/v1.0.0-rc.6/*       /v1.0/:splat    301
+/v1.0.0-rc.5/*       /v1.0/:splat    301
+/v1.0.0-rc.4/*       /v1.0/:splat    301
+/v1.0.0-rc.3/*       /v1.0/:splat    301
+
+# Pages that an archived snapshot carried before it was rebuilt from its release
+# tag (#2791), because they were written after that release. Each goes to the
+# newest docs that have the page. Temporary (302): a file at the path overrides
+# its rule, so a later release that ships the page serves it.
+# v1.2
+/v1.2/administration/backup-and-restore/ /next/administration/backup-and-restore/ 302
+/v1.2/api/webhooks/ /next/api/webhooks/ 302
+/v1.2/development/a11y-axe/ /next/development/a11y-axe/ 302
+/v1.2/development/card-detail-extensions/ /next/development/card-detail-extensions/ 302
+/v1.2/development/upgrade-drills/ /next/development/upgrade-drills/ 302
+/v1.2/features/blocked-cards/ /next/features/blocked-cards/ 302
+/v1.2/features/breaking-work-down/ /next/features/breaking-work-down/ 302
+/v1.2/features/column-policies/ /next/features/column-policies/ 302
+/v1.2/features/concepts/ /next/features/concepts/ 302
+/v1.2/features/entry-requirements/ /next/features/entry-requirements/ 302
+/v1.2/features/health-status/ /next/features/health-status/ 302
+/v1.2/features/webhooks/ /next/features/webhooks/ 302
+# the same pages at the root, which serves v1.2
+/administration/backup-and-restore/ /next/administration/backup-and-restore/ 302
+/api/webhooks/ /next/api/webhooks/ 302
+/development/a11y-axe/ /next/development/a11y-axe/ 302
+/development/card-detail-extensions/ /next/development/card-detail-extensions/ 302
+/development/upgrade-drills/ /next/development/upgrade-drills/ 302
+/features/blocked-cards/ /next/features/blocked-cards/ 302
+/features/breaking-work-down/ /next/features/breaking-work-down/ 302
+/features/column-policies/ /next/features/column-policies/ 302
+/features/concepts/ /next/features/concepts/ 302
+/features/entry-requirements/ /next/features/entry-requirements/ 302
+/features/health-status/ /next/features/health-status/ 302
+/features/webhooks/ /next/features/webhooks/ 302
+# v1.1
+/v1.1/administration/issue-board-lens-usage/ /v1.2/administration/issue-board-lens-usage/ 302
+/v1.1/administration/maintenance-mode/ /v1.2/administration/maintenance-mode/ 302
+/v1.1/administration/scheduled-jobs/ /v1.2/administration/scheduled-jobs/ 302
+/v1.1/administration/zero-downtime-upgrade/ /v1.2/administration/zero-downtime-upgrade/ 302
+/v1.1/api/events/ /v1.2/api/events/ 302
+/v1.1/api/git-lens/ /v1.2/api/git-lens/ 302
+/v1.1/api/mcp/ /v1.2/api/mcp/ 302
+/v1.1/architecture/service-layer/ /v1.2/architecture/service-layer/ 302
+/v1.1/development/database-migrations/ /v1.2/development/database-migrations/ 302
+/v1.1/development/load-test-version-benchmarks/ /v1.2/development/load-test-version-benchmarks/ 302
+/v1.1/development/nightly-load-test/ /v1.2/development/nightly-load-test/ 302
+/v1.1/development/websocket-event-contract/ /v1.2/development/websocket-event-contract/ 302
+/v1.1/features/card-links/ /v1.2/features/card-links/ 302
+/v1.1/features/card-relations/ /v1.2/features/card-relations/ 302
+/v1.1/features/custom-fields/ /v1.2/features/custom-fields/ 302
+/v1.1/features/issue-board-lens/ /v1.2/features/issue-board-lens/ 302
+/v1.1/features/mcp-server/ /v1.2/features/mcp-server/ 302
+/v1.1/features/trello-import/ /v1.2/features/trello-import/ 302
+/v1.1/getting-started/why-visiban/ /v1.2/getting-started/why-visiban/ 302
+# v1.0
+/v1.0/development/testing/ /v1.2/development/testing/ 302
+/v1.0/features/appearance/ /v1.2/features/appearance/ 302
+/v1.0/features/keyboard-shortcuts/ /v1.2/features/keyboard-shortcuts/ 302
+
+# Unpublished pages (sidebar.mjs `unpublished`, #2797): each URL goes to the
+# file on GitLab. /next/ reads main; the root and /v1.2/ read the v1.2.0 tag,
+# or main for a page written after it. v1.0 and v1.1 keep their pages.
+/next/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/container-image-retention.md 302
+/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
+/v1.2/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
+/next/development/analytics-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/analytics-redesign.md 302
+/development/analytics-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/analytics-redesign.md 302
+/v1.2/development/analytics-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/analytics-redesign.md 302
+/next/development/api-compat-gate/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/api-compat-gate.md 302
+/development/api-compat-gate/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/api-compat-gate.md 302
+/v1.2/development/api-compat-gate/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/api-compat-gate.md 302
+/next/development/board-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/board-redesign.md 302
+/development/board-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/board-redesign.md 302
+/v1.2/development/board-redesign/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/board-redesign.md 302
+/next/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/ci-gates.md 302
+/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
+/v1.2/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
+/next/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
+/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
+/v1.2/development/cost-ledger/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/cost-ledger.md 302
+/next/development/dependency-lock/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/dependency-lock.md 302
+/development/dependency-lock/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/dependency-lock.md 302
+/v1.2/development/dependency-lock/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/dependency-lock.md 302
+/next/development/docs-style-smart-brevity/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/docs-style-smart-brevity.md 302
+/development/docs-style-smart-brevity/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/docs-style-smart-brevity.md 302
+/v1.2/development/docs-style-smart-brevity/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/docs-style-smart-brevity.md 302
+/next/development/help-link-anchors/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/help-link-anchors.md 302
+/development/help-link-anchors/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/help-link-anchors.md 302
+/v1.2/development/help-link-anchors/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/help-link-anchors.md 302
+/next/development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/kaizen-fastpath-proposal.md 302
+/development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-fastpath-proposal.md 302
+/v1.2/development/kaizen-fastpath-proposal/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-fastpath-proposal.md 302
+/next/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/kaizen-yield-watch.md 302
+/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-yield-watch.md 302
+/v1.2/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-yield-watch.md 302
+/next/development/mutation-testing/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/mutation-testing.md 302
+/development/mutation-testing/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/mutation-testing.md 302
+/v1.2/development/mutation-testing/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/mutation-testing.md 302
+/next/development/rbac-and-broadcast-gates/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/rbac-and-broadcast-gates.md 302
+/development/rbac-and-broadcast-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/rbac-and-broadcast-gates.md 302
+/v1.2/development/rbac-and-broadcast-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/rbac-and-broadcast-gates.md 302
+/next/development/serializer-ts-parity/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/serializer-ts-parity.md 302
+/development/serializer-ts-parity/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/serializer-ts-parity.md 302
+/v1.2/development/serializer-ts-parity/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/serializer-ts-parity.md 302
+/next/development/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/sonarcloud.md 302
+/development/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/sonarcloud.md 302
+/v1.2/development/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/sonarcloud.md 302
+/next/development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/suppressions.md 302
+/development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/suppressions.md 302
+/v1.2/development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/suppressions.md 302
+/next/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
+/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
+/v1.2/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
+/next/maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/ci-runners.md 302
+/maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md 302
+/v1.2/maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md 302
+/next/maintainers/demo-deploy/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/demo-deploy.md 302
+/maintainers/demo-deploy/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md 302
+/v1.2/maintainers/demo-deploy/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md 302
+/next/maintainers/docs-site/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/docs-site.md 302
+/maintainers/docs-site/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/docs-site.md 302
+/v1.2/maintainers/docs-site/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/docs-site.md 302
+/next/maintainers/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/index.md 302
+/maintainers/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/index.md 302
+/v1.2/maintainers/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/index.md 302
+/next/maintainers/known-ci-failures/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/known-ci-failures.md 302
+/maintainers/known-ci-failures/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/known-ci-failures.md 302
+/v1.2/maintainers/known-ci-failures/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/known-ci-failures.md 302
+/next/maintainers/renovate/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/renovate.md 302
+/maintainers/renovate/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/renovate.md 302
+/v1.2/maintainers/renovate/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/renovate.md 302
+/next/maintainers/security-deferred-label/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/security-deferred-label.md 302
+/maintainers/security-deferred-label/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-deferred-label.md 302
+/v1.2/maintainers/security-deferred-label/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-deferred-label.md 302
+/next/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/security-scanners.md 302
+/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md 302
+/v1.2/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md 302
+/next/maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/sonarcloud.md 302
+/maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/sonarcloud.md 302
+/v1.2/maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/sonarcloud.md 302
+/next/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/tokens-and-rotation.md 302
+/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/tokens-and-rotation.md 302
+/v1.2/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/tokens-and-rotation.md 302
+# v1.1 URLs of pages it never had, whose newer copy is unpublished
+/v1.1/administration/container-image-retention/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md 302
+/v1.1/development/ci-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md 302
+/v1.1/development/kaizen-yield-watch/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/kaizen-yield-watch.md 302
+/v1.1/development/rbac-and-broadcast-gates/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/rbac-and-broadcast-gates.md 302
+/v1.1/development/serializer-ts-parity/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/serializer-ts-parity.md 302
+/v1.1/development/suppressions/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/suppressions.md 302
+/v1.1/maintainers/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/index.md 302
+/v1.1/maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md 302
+/v1.1/maintainers/demo-deploy/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md 302
+/v1.1/maintainers/known-ci-failures/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/known-ci-failures.md 302
+/v1.1/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/tokens-and-rotation.md 302

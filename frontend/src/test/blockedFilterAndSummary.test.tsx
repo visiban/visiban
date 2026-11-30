@@ -57,6 +57,7 @@ function makeBoard(cards: Card[] = CARDS): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -152,6 +153,10 @@ describe('Blocked only filter (#1149)', () => {
     expect(result.current.hydrateFilter(saved({ blockedOnly: true })).blockedOnly).toBe(true)
     expect(result.current.hydrateFilter(saved({})).blockedOnly).toBe(false)
     expect(result.current.hydrateFilter(saved({ blockedOnly: 'yes' })).blockedOnly).toBe(false)
+    // #2656 — the Entry requirements facet round-trips; an unknown value is dropped (Any).
+    expect(result.current.hydrateFilter(saved({ entryFilter: 'unmet' })).entryFilter).toBe('unmet')
+    expect(result.current.hydrateFilter(saved({ entryFilter: 'overridden' })).entryFilter).toBe('overridden')
+    expect(result.current.hydrateFilter(saved({ entryFilter: 'bogus' }))).not.toHaveProperty('entryFilter')
   })
 })
 

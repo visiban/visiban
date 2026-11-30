@@ -6,7 +6,8 @@ import type { ChildBoardOptions, EffectiveBoardMember } from "../../types";
 import LaneTeamAssignee from "../Board/LaneTeamAssignee";
 import { assignableMembers, childCaption, memberName } from "../../utils/swimlaneDefaultTeam";
 import { linkErrorCopy } from "./cardParent";
-import { boardsCapLine } from "./childBoardOptionsCap";
+import { boardsCapLine, unavailableCapLine, unavailableOption, unavailableReasonCopy } from "./childBoardOptionsCap";
+import UnavailableChildBoards from "./UnavailableChildBoards";
 import ModalWrapper from "../shared/ModalWrapper";
 import SelectDropdown from "../Common/SelectDropdown";
 import HelpLink from "../Common/HelpLink";
@@ -70,6 +71,7 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   const titleId = `${uid}-title`;
   const selectId = `${uid}-board`;
   const capId = `${uid}-cap`;
+  const unavailableId = `${uid}-unavailable`;
   const archivedReasonId = `${uid}-archived`;
   const titleFieldId = `${uid}-card-title`;
   const titleHintId = `${uid}-title-hint`;
@@ -88,6 +90,16 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   const neededId = `${uid}-needed`;
   const neededHelpId = `${uid}-needed-help`;
   const neededHintId = `${uid}-needed-hint`;
+  // #2549: optional stored due date; inactive while the child is planned.
+  const [dueDate, setDueDate] = useState("");
+  const dueId = `${uid}-due`;
+  const dueHelpId = `${uid}-due-help`;
+  const neededColumn = needed !== "now" ? laterColumns?.find((c) => String(c.id) === needed) ?? null : null;
+  // The worked example names the chosen column and the later column before it, the canvas's
+  // "Book Proposal workshop" at Qualify / "Proposal workshop" at Proposal. With no later column
+  // before it (the first one is chosen) only the rule shows.
+  const neededIndex = neededColumn && laterColumns ? laterColumns.indexOf(neededColumn) : -1;
+  const earlierColumn = neededIndex > 0 && laterColumns ? laterColumns[neededIndex - 1] : null;
 
   useEffect(() => {
     let live = true;
@@ -111,6 +123,8 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
   const chosenBoard = options?.boards.find((b) => String(b.id) === chosen) ?? null;
   const targetName = fixedVisible?.name ?? chosenBoard?.name ?? null;
   const fixedBlocked = fixedVisible?.can_add === false;
+  const fixedUnavailable = fixedBlocked ? options?.unavailable?.find((u) => u.id === fixedVisible?.id) : undefined;
+  const fixedReason = fixedUnavailable ? unavailableReasonCopy(fixedUnavailable.reason) : null;
   // #2447: the server refuses a new child under an archived parent; say so before the write does.
   const parentArchived = options?.disabled_reason === "parent_archived";
   const canPick = !parentArchived && !fixedHidden && !fixedBlocked && (fixedVisible != null || chosenBoard != null);
@@ -128,6 +142,13 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
     ? team.member_ids.filter((id) => id !== assigneeId && byId.has(id)).map((id) => memberName(byId.get(id)!))
     : [];
   const capLine = options ? boardsCapLine(options.boards.length, options.boards_total) : null;
+  // #2719: boards the viewer can add cards to that fail the child-board rule stay in the chooser as disabled
+  // options, after the ones that can be picked, each with what to fix; never dropped silently.
+  const unavailable = options?.unavailable ?? [];
+  // #2720: that list is capped too; say so rather than cut it silently.
+  const unavailableCap = unavailableCapLine(unavailable.length, options?.unavailable_total);
+  const unavailableCapId = `${uid}-unavailable-cap`;
+  const selectDescribedBy = [capLine ? capId : null, unavailableCap ? unavailableCapId : null].filter(Boolean).join(" ") || undefined;
   const hasTitle = title.trim().length > 0;
   const ready = canPick && hasTitle && !submitting;
 
@@ -147,6 +168,8 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
         ...(!teamAssignee || unassigned ? { apply_default_team: false } : { expected_assignee_id: assigneeId }),
         // #2371: omitted is Needed: Now, exactly as before the field existed.
         ...(needed !== "now" && { needed_at_column: Number(needed) }),
+        // #2549: omitted is no date, as before the field existed.
+        ...(dueDate && { due_date: dueDate }),
       });
     } catch (err) {
       const r = refusal(err);
@@ -213,15 +236,25 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
             </p>
           ) : fixedBlocked ? (
             <p role="alert" className="text-sm text-fg-secondary">
-              This card's children are on <span className="font-medium text-fg">{fixedVisible?.name}</span>, and you can't add cards there (you need member access, and its first column must allow new cards). Ask a board admin there.
+              This card's children are on <span className="font-medium text-fg">{fixedVisible?.name}</span>, and you can't add cards there. {fixedReason ? `It can't take children yet: ${fixedReason}.` : "You need member access, and it needs a swimlane and a first column that allows new cards."} Ask a board admin there.
             </p>
           ) : fixedVisible ? (
             <p className="text-sm text-fg-secondary">
               This card's children are on <span className="font-medium text-fg">{fixedVisible.name}</span>. New children go there too.
             </p>
+          ) : options.boards.length === 0 && unavailable.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm text-fg-secondary">
+                No board can take new children from {boardName} yet. Fix one of these first, or ask a board admin to.
+              </p>
+              <UnavailableChildBoards id={unavailableId} boards={unavailable} />
+              {unavailableCap && (
+                <p className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap-empty">{unavailableCap}</p>
+              )}
+            </div>
           ) : options.boards.length === 0 ? (
             <p className="text-sm text-fg-secondary">
-              No board can take new children from {boardName}. A child board needs a first column that allows card creation, and you need member access to it.
+              No board can take new children from {boardName}. A child board needs a swimlane and a first column that allows card creation, and you need member access to it.
             </p>
           ) : (
             <div className="flex flex-col gap-1">
@@ -229,15 +262,21 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               <label htmlFor={selectId} className="text-sm text-fg-secondary">Child board</label>
               <SelectDropdown
                 id={selectId}
-                ariaDescribedBy={capLine ? capId : undefined}
+                ariaDescribedBy={selectDescribedBy}
                 value={chosen}
                 onChange={(v) => { setChosen(v); setMakeDefault(false); setUnassigned(false); }}
                 placeholder="Choose a board"
-                options={options.boards.map((b) => ({ value: String(b.id), label: b.name }))}
+                options={[
+                  ...options.boards.map((b) => ({ value: String(b.id), label: b.name })),
+                  ...unavailable.map((u) => unavailableOption(u)),
+                ]}
               />
               <p className="text-xs text-fg-muted">Only boards you can add cards to are listed.</p>
               {capLine && (
                 <p id={capId} className="text-xs text-fg-muted" data-testid="child-board-options-cap">{capLine}</p>
+              )}
+              {unavailableCap && (
+                <p id={unavailableCapId} className="text-xs text-fg-muted" data-testid="unavailable-child-boards-cap-populated">{unavailableCap}</p>
               )}
             </div>
           )}
@@ -278,6 +317,9 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               <label htmlFor={neededId} className="text-sm text-fg-secondary">Needed</label>
               <SelectDropdown
                 id={neededId}
+                // #2552: on a phone the Needed choices open as the bottom sheet (canvas § 9).
+                phoneSheet
+                sheetLabel="Needed"
                 // The lead-time hint appears with a planned choice; describedby carries it to assistive tech.
                 ariaDescribedBy={needed !== "now" ? `${neededHelpId} ${neededHintId}` : neededHelpId}
                 value={needed}
@@ -290,7 +332,40 @@ export default function AddChildDialog({ boardId, boardName, cardId, parentTitle
               <p id={neededHelpId} className="text-xs text-fg-muted">Options: Now, then each later column on {boardName}.</p>
               <HelpLink topic="planned-children" variant="text" className="self-start" />
               {needed !== "now" && (
-                <p id={neededHintId} className="text-xs text-fg-muted" data-testid="needed-lead-time-hint">Lead time without dates: split the work.</p>
+                <div id={neededHintId} className="text-xs text-fg-muted" data-testid="needed-lead-time-hint">
+                  <p>Lead time without dates: split the work.</p>
+                  {neededColumn && earlierColumn && (
+                    <>
+                      <p>The workshop needs booking two weeks ahead, so the booking is its own task, needed one column earlier:</p>
+                      <ul className="list-disc pl-4" data-testid="needed-lead-time-examples">
+                        <li>“Book {neededColumn.name} workshop”: needed at {earlierColumn.name}</li>
+                        <li>“{neededColumn.name} workshop”: needed at {neededColumn.name}</li>
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {!fixedHidden && !fixedBlocked && !parentArchived && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={dueId} className="text-sm text-fg-secondary">Due date (optional)</label>
+              <input
+                id={dueId}
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                readOnly={submitting}
+                aria-describedby={neededColumn ? dueHelpId : undefined}
+                className="w-full max-sm:min-h-11 bg-surface border border-line text-fg text-sm rounded px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
+              />
+              {neededColumn && (
+                <p id={dueHelpId} className="text-xs text-fg-muted" data-testid="due-inactive-help">
+                  <strong className="font-semibold text-fg-secondary">Inactive while planned.</strong>{" "}
+                  <span className="max-sm:hidden">Saved now; it counts once the work is pulled or the parent reaches {neededColumn.name}, so a fixed date never sits in Due soon for weeks.</span>
+                  <span className="sm:hidden">Counts once needed.</span>
+                </p>
               )}
             </div>
           )}

@@ -108,6 +108,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
             role="dialog"
             aria-label="Switch board"
             aria-modal={isPhone ? true : undefined}
+            data-shortcut-scope="popover"
             data-variant={isPhone ? "sheet" : "popover"}
             style={isPhone || !anchor ? undefined : { top: anchor.top, left: anchor.left }}
             className={`z-50 bg-surface border border-line-strong shadow-xl flex flex-col font-normal ${

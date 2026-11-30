@@ -107,6 +107,31 @@ if python3 "$SCRIPT" --test-report "$WORK/report2.json" --collected "$WORK/colle
      --output "$WORK/out2.json" 2>/dev/null \
    && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d=={'boards/tests/test_a.py::ATests::test_one':1.0,'boards/tests/test_s.py::SlowTests::test_slow':40.0}, d" "$WORK/out2.json"; then
   ok "default reads both backend-test and backend-test-slow"; else bad "default reads both suites"; fi
+# #2816: backend-test-slow is `parallel: 2`. GitLab reports one suite under the
+# base name; should it ever report one suite per shard under that name, every
+# shard's rows must still be kept.
+cat > "$WORK/collected4.txt" <<'EOF'
+boards/tests/test_a.py::ATests::test_one
+boards/tests/test_s.py::SlowTests::test_slow
+boards/tests/test_s.py::SlowTests::test_slower
+
+3 tests collected in 0.10s
+EOF
+cat > "$WORK/report4.json" <<'EOF'
+{"test_suites": [
+  {"name": "backend-test", "test_cases": [
+    {"classname": "boards.tests.test_a.ATests", "name": "test_one", "execution_time": 1.0}]},
+  {"name": "backend-test-slow", "test_cases": [
+    {"classname": "boards.tests.test_s.SlowTests", "name": "test_slow", "execution_time": 40.0}]},
+  {"name": "backend-test-slow", "test_cases": [
+    {"classname": "boards.tests.test_s.SlowTests", "name": "test_slower", "execution_time": 50.0}]}
+]}
+EOF
+if python3 "$SCRIPT" --test-report "$WORK/report4.json" --collected "$WORK/collected4.txt" \
+     --output "$WORK/out4.json" 2>/dev/null \
+   && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['boards/tests/test_s.py::SlowTests::test_slow']==40.0 and d['boards/tests/test_s.py::SlowTests::test_slower']==50.0, d" "$WORK/out4.json"; then
+  ok "both slow shards' rows are kept"; else bad "both slow shards' rows are kept"; fi
+
 if python3 "$SCRIPT" --test-report "$WORK/report2.json" --suite backend-test --collected "$WORK/collected2.txt" \
      --output "$WORK/out3.json" 2>/dev/null \
    && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert list(d)==['boards/tests/test_a.py::ATests::test_one'], d" "$WORK/out3.json"; then

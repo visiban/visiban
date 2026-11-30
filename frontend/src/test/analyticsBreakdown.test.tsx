@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { useRef } from 'react'
 import type { ComponentProps } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnalyticsOverview from '../components/Board/flowMetrics/AnalyticsOverview'
 import { useAnalyticsFilters } from '../components/Board/flowMetrics/useAnalyticsFilters'
@@ -29,13 +29,13 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).w
   getFlowBlocked: vi.fn(),
   getFlowAttention: vi.fn(),
 }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn() }))
+vi.mock('../api/cards', () => ({ getCardTimeline: vi.fn() }))
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 
 import {
   getFlowAttention, getFlowBlocked, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell, getFlowThroughput, getFlowWipAge,
 } from '../api/flowMetrics'
-import { getCardMovements } from '../api/cards'
+import { getCardTimeline } from '../api/cards'
 import { getBoardAnalytics } from '../api/boards'
 
 const cycleMock = vi.mocked(getFlowCycleTime)
@@ -147,7 +147,7 @@ const pick = (name: string) => userEvent.click(screen.getByRole('button', { name
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(getCardMovements).mockResolvedValue([])
+  vi.mocked(getCardTimeline).mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
   mockEndpoints()
 })
 
@@ -214,7 +214,7 @@ describe('Break down by control (#2268)', () => {
     await pick('swimlane')
     const chips = await screen.findAllByTestId('group-chip')
     expect(chips.map((c) => c.textContent)).toEqual(['Platform', 'Growth', 'Support', 'Mobile', 'Web', 'Other'])
-    const dot = (chip: HTMLElement) => (chip.querySelectorAll('span[aria-hidden]')[1] as HTMLElement).style.backgroundColor
+    const dot = (chip: HTMLElement) => (chip.querySelector('span[aria-hidden][style]') as HTMLElement).style.backgroundColor
     expect(dot(chips[5])).toBe('rgb(var(--fg-tertiary))')
     expect(dot(chips[0])).toBe('rgb(var(--chart-cat-1))')
   })
@@ -474,7 +474,8 @@ describe('isolation follows the groups on screen (#2268)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Date range/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
     await screen.findByRole('button', { name: 'Other team' })
-    expect(screen.getAllByTestId('group-chip').every((c) => c.getAttribute('aria-pressed') === 'false')).toBe(true)
+    // The refetch lands after the filter debounce (#2776), outside act, so the reset effect may follow the paint.
+    await waitFor(() => expect(screen.getAllByTestId('group-chip').every((c) => c.getAttribute('aria-pressed') === 'false')).toBe(true))
   })
 })
 

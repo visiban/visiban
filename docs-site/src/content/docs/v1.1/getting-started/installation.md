@@ -1,5 +1,6 @@
 ---
 title: "Installation"
+lastUpdated: false
 ---
 
 ## Hardware requirements
@@ -198,7 +199,7 @@ A template with comments is at `frontend/.env.local.example`.
 | `DJANGO_SUPERUSER_EMAIL` | No | Override bootstrap admin email (default: `admin@localhost`) |
 | `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default — sends verification email but allows login without it), `none` (no verification required, works without SMTP), or `mandatory` (blocks login until email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1 — use `EMAIL_VERIFICATION` only. |
 | `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development, `31536000` — 1 year — in production when `DEBUG=false`). **Warning:** setting this incorrectly locks browsers into HTTPS for the full duration with no easy rollback. Set to a small value (e.g. `300`) when first enabling HTTPS, then increase once you confirm everything works. |
-| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses (or CIDR blocks) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Set this to your management network range if you need non-loopback access. Also documented in [Secret Rotation](https://docs.visiban.com/v1.1/administration/secret-rotation/). |
+| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses (or CIDR blocks) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Set this to your management network range if you need non-loopback access. Also documented in [Secret Rotation](/v1.1/administration/secret-rotation/). |
 | `OIDC_CLIENT_ID` | No | OIDC provider client ID — required when using generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth Setup](/v1.1/getting-started/oauth/). |
 | `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1 — only `OIDC_CLIENT_SECRET` is read. |
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root — allauth appends `.well-known/openid-configuration` to discover endpoints. |
@@ -215,7 +216,7 @@ OAuth variables are documented in [OAuth Setup](/v1.1/getting-started/oauth/).
 
 > **Tested:** The Helm chart has been deployed and verified on a live Kubernetes cluster.
 
-A Helm chart is included for Kubernetes deployments. See [Deployment — Kubernetes / Helm](https://docs.visiban.com/v1.1/architecture/deployment/#kubernetes-helm) for install instructions, configuration values, and upgrade steps.
+A Helm chart is included for Kubernetes deployments. See [Deployment — Kubernetes / Helm](/v1.1/architecture/deployment/#kubernetes--helm) for install instructions, configuration values, and upgrade steps.
 
 ## Production Deployment
 
@@ -334,7 +335,7 @@ DOMAIN=yourdomain.com                   # required — must match your DNS A rec
 CERTBOT_EMAIL=admin@yourdomain.com     # required — used for cert expiry alerts
 
 # App version — set to the version you are deploying (see CHANGELOG.md)
-APP_VERSION=1.1.0
+APP_VERSION=v1.1.0
 ```
 
 :::tip[Using `TLS_MODE=none` behind an external load balancer]

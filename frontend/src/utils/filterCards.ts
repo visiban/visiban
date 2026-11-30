@@ -7,9 +7,12 @@ import { isOverdue } from "./cardUrgency";
 import { isCardBlocked } from "./blockedState";
 import { matchesStageFilters, type StageFilterContext } from "./stageFilter";
 import { isNumberFilterActive, matchesNumberFilter } from "./numberFilter";
-import { matchesParentFilter } from "./parentFilter";
+import { matchesParentFilter, matchesParentLaneFilter } from "./parentFilter";
 import { activeDueDate } from "./plannedFields";
 import { matchesPlannedFilter } from "./plannedFilter";
+import { matchesEntryFilter } from "./entryFilter";
+import { isDueRangeActive, matchesDueRange } from "./dueRangeFilter";
+import { isDimensionFilterActive, matchesDimensionFilter, type DimensionFilterContext } from "./dimensionFilter";
 
 /**
  * Whether any *client-side* filter dimension is active — everything
@@ -37,7 +40,10 @@ export function hasActiveClientFilters(filters: FilterState): boolean {
     (filters.subColumnIds?.length ?? 0) > 0 ||
     (filters.trackStates?.length ?? 0) > 0 ||
     filters.parentFilter !== undefined ||
-    filters.plannedFilter !== undefined
+    filters.parentLaneFilter !== undefined ||
+    filters.plannedFilter !== undefined ||
+    filters.entryFilter !== undefined ||
+    isDueRangeActive(filters.dueRange)
   );
 }
 
@@ -110,6 +116,21 @@ export function pruneStaleFilters(
 }
 
 /**
+ * The client-side search predicate: title, description, assignee name and label
+ * names, used by `filterCards`. The Filter panel's "Title contains" count does
+ * not use it: it counts title and description, like the server search.
+ */
+export function cardMatchesSearch(card: Card, search: string): boolean {
+  const q = search.toLowerCase();
+  return (
+    card.title.toLowerCase().includes(q) ||
+    card.description.toLowerCase().includes(q) ||
+    (card.assignee !== null && userDisplayName(card.assignee).toLowerCase().includes(q)) ||
+    card.labels.some((l) => l.name.toLowerCase().includes(q))
+  );
+}
+
+/**
  * Pure client-side card filter. Applies assignee, label, priority, due-date,
  * and optional full-text search filters to a list of cards.
  *
@@ -136,7 +157,14 @@ export function filterCards(
   doneColumnIds?: ReadonlySet<number>,
   // #2367 — stage structure for the sub-column and track-state filters. Omitted
   // means neither filter can resolve a card, so an active one matches nothing.
-  stageContext?: StageFilterContext
+  stageContext?: StageFilterContext,
+  // #2653 — the board's staleness threshold and "now" for a dimension's Stale
+  // filter; with stageContext it resolves the Resolution and Unassigned filters
+  // too. Omitted means an active dimension key matches nothing.
+  dimensionClock?: { stalenessThresholdDays: number; now: number },
+  // #2656 — unmet entry-requirement counts per card id (BoardView computes them
+  // once per board revision). Omitted means an active Entry filter matches nothing.
+  entryUnmetByCard?: ReadonlyMap<number, number>,
 ): number[] {
   const todayStr = todayOverride ?? getTodayStr();
   const nextWeekStr = getNextWeekStr(todayStr);
@@ -147,6 +175,9 @@ export function filterCards(
 
   const searchResultSet = searchResults != null ? new Set(searchResults) : null;
 
+  const dimensionContext: DimensionFilterContext | undefined =
+    stageContext && dimensionClock ? { definitions: stageContext.definitions, swimlanes: stageContext.swimlanes, ...dimensionClock } : undefined;
+
   return cards
     .filter((card) => {
       // Server-side search intersection
@@ -154,13 +185,7 @@ export function filterCards(
 
       // Client-side full-text search (only when no server search is active)
       if (searchResultSet === null && filters.search) {
-        const q = filters.search.toLowerCase();
-        const matches =
-          card.title.toLowerCase().includes(q) ||
-          card.description.toLowerCase().includes(q) ||
-          (card.assignee !== null && userDisplayName(card.assignee).toLowerCase().includes(q)) ||
-          card.labels.some((l) => l.name.toLowerCase().includes(q));
-        if (!matches) return false;
+        if (!cardMatchesSearch(card, filters.search)) return false;
       }
 
       if (filters.assigneeIds.length > 0) {
@@ -182,6 +207,8 @@ export function filterCards(
       if (filters.blockedOnly && !isCardBlocked(card)) return false;
       // #2550 — the Planned filter, on the card's own planned state.
       if (!matchesPlannedFilter(card, filters.plannedFilter)) return false;
+      // #2656 — the Entry requirements facet.
+      if (!matchesEntryFilter(card, filters.entryFilter, entryUnmetByCard)) return false;
 
       if (filters.dueDate !== null) {
         if (filters.dueDate === "none" && card.due_date !== null) return false;
@@ -198,11 +225,16 @@ export function filterCards(
         }
       }
 
+      // #2742 — the Custom range, on the card's own due date like Today / This week.
+      if (!matchesDueRange(card.due_date, filters.dueRange)) return false;
+
       // #2367 — sub-column and track state, AND-combined like every other dimension.
       if (!matchesStageFilters(card, filters.subColumnIds, filters.trackStates, stageContext)) return false;
 
       // #2209 — the Parent filter, on the card's own `parent` (#1104).
       if (!matchesParentFilter(card, filters.parentFilter)) return false;
+      // #2370 — the Parent lane filter, on the same `parent`.
+      if (!matchesParentLaneFilter(card, filters.parentLaneFilter)) return false;
 
       // #371 — custom field filters, AND-combined with everything above like
       // every other dimension. Equality-only for date; number (#2357) also
@@ -217,7 +249,8 @@ export function filterCards(
         if (cf.kind === "text" && cf.query === "") continue;
         if (cf.kind === "number" && !isNumberFilterActive(cf)) continue;
         if (cf.kind === "date" && cf.equals === "") continue;
-        if ((cf.kind === "choice" || cf.kind === "multi_choice") && cf.values.length === 0) continue;
+        if (cf.kind === "multi_choice" && cf.values.length === 0) continue;
+        if (cf.kind === "choice" && cf.values.length === 0 && !isDimensionFilterActive(cf)) continue;
 
         const fieldId = Number(idStr);
         let cardValue = card.custom_field_values.find((v) => v.field_definition === fieldId)?.value;
@@ -235,7 +268,12 @@ export function filterCards(
         } else if (cf.kind === "date") {
           if (cardValue !== cf.equals) return false;
         } else if (cf.kind === "choice") {
-          if (cardValue === undefined || !cf.values.includes(cardValue)) return false;
+          const exactMatch = cardValue !== undefined && cf.values.includes(cardValue);
+          // #2653 — a dimension's Resolution (OR-ed with the exact choices),
+          // Unassigned and Stale filters; see matchesDimensionFilter.
+          if (isDimensionFilterActive(cf)) {
+            if (!matchesDimensionFilter(card, fieldId, cf, exactMatch, dimensionContext)) return false;
+          } else if (!exactMatch) return false;
         } else if (cf.kind === "multi_choice") {
           // #1391 — exact membership in the parsed array, never a substring
           // test on the JSON text ("web" must not match "webhooks"). OR within

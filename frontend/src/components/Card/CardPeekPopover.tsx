@@ -6,6 +6,10 @@ import { colorChipStyle } from "../../utils/colorContrast";
 import { formatCustomFieldValue, isValidForType, thresholdLevel, thresholdPhrase } from "../../utils/customFieldValue";
 import ThresholdMark from "./ThresholdMark";
 import { PROVIDER_LABELS } from "../../utils/externalRef";
+import { peekDimensions } from "../../utils/dimensionPanel";
+import { todayInTimezone } from "../../utils/date";
+import { instanceTimezone } from "../../utils/instanceTimezone";
+import PeekDimensionsRow from "./PeekDimensionsRow";
 import { getVisibleViewport, useAnchoredPlacement } from "../../hooks/useAnchoredPlacement";
 
 interface CardPeekPopoverProps {
@@ -24,12 +28,14 @@ interface CardPeekPopoverProps {
   userDateFormat?: string;
   /** The viewer's timezone, for "today" in date thresholds (#1122); blank = the browser's. */
   userTimezone?: string;
+  /** The card's swimlane marks these dimension fields not applicable (#2617); the lane rule wins in the Dimensions row. */
+  laneNotApplicableIds?: number[];
 }
 
 const POPOVER_WIDTH = 288; // w-72 = 288px
 const POPOVER_GAP = 8;
 
-export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "" }: CardPeekPopoverProps) {
+export default function CardPeekPopover({ card, anchorRect, minTop = null, onMouseEnter, onMouseLeave, customFieldDefinitions = [], userDateFormat = "MM/DD/YYYY", userTimezone = "", laneNotApplicableIds }: CardPeekPopoverProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   // Top-aligned with the card, sliding up only as far as its measured height
   // needs to stay on screen (#1457): a card near the bottom of the board would
@@ -229,6 +235,10 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
             ))}
           </p>
         );
+      })()}
+      {(() => {
+        const dims = peekDimensions(card, customFieldDefinitions, laneNotApplicableIds, todayInTimezone(instanceTimezone()));
+        return dims ? <PeekDimensionsRow data={dims} /> : null;
       })()}
       {(() => {
         const hasPinned = customFieldDefinitions.some((d) => d.show_on_card);

@@ -351,6 +351,50 @@ class SavedFilterStateVersionTests(TestCase):
         )
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
 
+    def test_due_range_valid_entries_accepted_and_round_trip(self):
+        """#2742 — every Custom range the client may save, from the shared fixture."""
+        import json
+        from pathlib import Path
+
+        fixture = json.loads((Path(__file__).parent / "fixtures" / "filter_state_keys.json").read_text())
+        from boards.serializers import SavedFilterSerializer
+
+        self.assertEqual(set(fixture["dueRangeKeys"]), SavedFilterSerializer._DUE_RANGE_KEYS)
+        for i, rng in enumerate(fixture["dueRangeValidEntries"]):
+            with self.subTest(rng=rng):
+                state = {**SIMPLE_STATE, "dueDate": None, "dueRange": rng}
+                r = self.client.post(self.url, {"name": f"Range {i}", "state_json": state}, format="json")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                self.assertEqual(r.data["state_json"]["dueRange"], rng)
+
+    def test_due_range_malformed_rejected(self):
+        """#2742 — not an object, an unknown key, a non-string, or not a real date."""
+        cases = {
+            "list": ["2026-03-01"],
+            "string": "2026-03-01..2026-03-31",
+            "null": None,
+            "unknown key": {"from": "2026-03-01", "until": "2026-03-31"},
+            "number": {"from": 20260301},
+            "not a date": {"to": "2026-02-30"},
+            "datetime": {"from": "2026-03-01T00:00:00"},
+            "short form": {"from": "20260301"},
+            "iso week": {"from": "2026-W09-1"},
+            "empty string": {"from": ""},
+        }
+        for label, rng in cases.items():
+            with self.subTest(label):
+                state = {**SIMPLE_STATE, "dueRange": rng}
+                r = self.client.post(self.url, {"name": "Bad range", "state_json": state}, format="json")
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_filter_saved_before_due_range_still_loads(self):
+        """#2742 is additive: a pre-1.3 payload without dueRange saves and reads back unchanged."""
+        r = self.client.post(self.url, {"name": "Old", "state_json": SIMPLE_STATE}, format="json")
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("dueRange", r.data["state_json"])
+        listed = self.client.get(self.url).json()
+        self.assertEqual(listed[0]["state_json"], SIMPLE_STATE)
+
     def test_partial_state_json_accepted(self):
         """All v1 keys are optional — a payload with only some keys is valid."""
         r = self.client.post(
@@ -503,6 +547,7 @@ class SavedFilterCustomFieldStateTests(TestCase):
                 "maxRules": S._LANE_MAX_RULES,
                 "maxString": S._CF_MAX_STRING,
                 "maxId": S._LANE_MAX_ID,
+                "maxValues": S._LANE_MAX_VALUES,
             },
         )
 
@@ -654,9 +699,11 @@ class SavedFilterNumberOperatorStateTests(TestCase):
             "between whitespace bounds": {**base, "op": "between", "min": " ", "max": "\t"},
             "equals missing": {"kind": "number", "op": "empty"},
         }
-        for label, entry in cases.items():
+        for i, (label, entry) in enumerate(cases.items()):
             with self.subTest(label):
-                r = self._post(entry)
+                # Unique name per case: a wrongly saved case must not mask later
+                # ones with a duplicate-name 400.
+                r = self._post(entry, name=f"Invalid{i}")
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIsInstance(r.data["detail"], str)
 
@@ -677,6 +724,89 @@ class SavedFilterNumberOperatorStateTests(TestCase):
                 self.assertIsInstance(r.data["detail"], str)
 
 
+class SavedFilterDimensionFilterStateTests(TestCase):
+    """#2653 — choice entries accept resolutions/unassigned/stale additively."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="dana", password="pass")
+        self.board = _make_board(self.user)
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.url = f"/api/v1/boards/{self.board.id}/saved-filters/"
+
+    def _post(self, entry, name="F"):
+        return self.client.post(
+            self.url,
+            {"name": name, "state_json": {**EMPTY_FILTER_STATE, "customFields": {"7": entry}}},
+            format="json",
+        )
+
+    def test_resolutions_match_shared_fixture(self):
+        from boards.serializers import SavedFilterSerializer as S
+
+        self.assertEqual(set(_filter_fixture()["dimensionFilterResolutions"]), S._CF_DIMENSION_RESOLUTIONS)
+
+    def test_valid_dimension_entries_save_and_round_trip(self):
+        """Includes the pre-1.3 {kind, values} entry, which must keep loading."""
+        for i, entry in enumerate(_filter_fixture()["dimensionFilterValidEntries"]):
+            with self.subTest(entry=entry):
+                r = self._post(entry, name=f"F{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+                listed = self.client.get(self.url)
+                self.assertEqual(listed.status_code, status.HTTP_200_OK)
+                saved = next(f for f in listed.data if f["id"] == r.data["id"])
+                self.assertEqual(saved["state_json"]["customFields"]["7"], entry)
+
+    def test_older_saved_filter_still_loads(self):
+        """A filter stored before #2653 (written straight to the row, never through
+        the new validator) lists unchanged."""
+        legacy = {**EMPTY_FILTER_STATE, "customFields": {"7": {"kind": "choice", "values": ["Approved", "Blocked"]}}}
+        row = SavedFilter.objects.create(board=self.board, user=self.user, name="Legacy", state_json=legacy)
+        listed = self.client.get(self.url)
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        saved = next(f for f in listed.data if f["id"] == row.id)
+        self.assertEqual(saved["state_json"]["customFields"], legacy["customFields"])
+
+    def test_invalid_dimension_payloads_rejected_with_string_detail(self):
+        base = {"kind": "choice", "values": []}
+        cases = {
+            "unknown resolution": {**base, "resolutions": ["satisfied"]},
+            "resolutions not list": {**base, "resolutions": "open"},
+            "resolutions null": {**base, "resolutions": None},
+            "resolution list item": {**base, "resolutions": [["open"]]},
+            "resolution dict item": {**base, "resolutions": [{}]},
+            "resolution int item": {**base, "resolutions": [1]},
+            "duplicate resolutions": {**base, "resolutions": ["open", "open"]},
+            "too many resolutions": {**base, "resolutions": ["open", "not_set", "done", "not_applicable", "open"]},
+            "unassigned not bool": {**base, "unassigned": "yes"},
+            "unassigned int": {**base, "unassigned": 1},
+            "unassigned null": {**base, "unassigned": None},
+            "stale not bool": {**base, "stale": "true"},
+            "stale list": {**base, "stale": []},
+            "values missing": {"kind": "choice", "resolutions": ["open"]},
+        }
+        for i, (label, entry) in enumerate(cases.items()):
+            with self.subTest(label):
+                # Unique name per case: a wrongly saved case must not mask later
+                # ones with a duplicate-name 400.
+                r = self._post(entry, name=f"Invalid{i}")
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIsInstance(r.data["detail"], str)
+
+    def test_unknown_and_multi_choice_dimension_keys_are_ignored(self):
+        """Pre-1.3 tolerance is kept: extra keys never 400 (saved filters are public since 1.0)."""
+        cases = {
+            "unknown key": {"kind": "choice", "values": [], "resolution": ["open"]},
+            "unknown key on multi_choice": {"kind": "multi_choice", "values": [], "extra": 1},
+            "dimension key on multi_choice": {"kind": "multi_choice", "values": [], "resolutions": ["open"]},
+            "malformed dimension key on multi_choice": {"kind": "multi_choice", "values": [], "stale": "yes"},
+        }
+        for i, (label, entry) in enumerate(cases.items()):
+            with self.subTest(label):
+                r = self._post(entry, name=f"Tolerated{i}")
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+
+
 def _lane_rule(rid=1, **kw):
     return {"kind": "rule", "id": rid, "join": "and", "field": 7, "op": "is", "value": "Priya", **kw}
 
@@ -691,11 +821,11 @@ class SavedFilterLaneFilterStateTests(TestCase):
         self.client.force_authenticate(self.user)
         self.url = f"/api/v1/boards/{self.board.id}/saved-filters/"
 
-    def _post(self, state):
-        return self.client.post(self.url, {"name": "Lanes", "state_json": state}, format="json")
+    def _post(self, state, name="Lanes"):
+        return self.client.post(self.url, {"name": name, "state_json": state}, format="json")
 
-    def _assert_400(self, lane_filter):
-        r = self._post({**EMPTY_FILTER_STATE, "laneFilter": lane_filter})
+    def _assert_400(self, lane_filter, name="Lanes"):
+        r = self._post({**EMPTY_FILTER_STATE, "laneFilter": lane_filter}, name=name)
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
         self.assertIsInstance(r.data["detail"], str)
         return r
@@ -739,6 +869,65 @@ class SavedFilterLaneFilterStateTests(TestCase):
         self.assertEqual(r.data["state_json"], state)
         self._assert_400({"items": [_lane_rule(1, field=20, op="is_set")]})
         self._assert_400({"items": [_lane_rule(1, field=21, op="is_empty")]})
+
+    def test_multi_select_several_values_round_trip(self):
+        # #2659 — a multi-select rule may name several values in ``values``
+        # beside the one-value shape, which still saves unchanged. The server
+        # checks the shape, not the field's choices (no board context).
+        lane_filter = {
+            "items": [
+                _lane_rule(1, field=21, value="EMEA"),
+                {"kind": "rule", "id": 2, "join": "or", "field": 21, "op": "is", "values": ["EMEA", "APAC"]},
+                {"kind": "rule", "id": 3, "join": "and", "field": 21, "op": "is_not", "values": ["web", "ios"]},
+                {
+                    "kind": "group", "id": 4, "join": "or",
+                    "rules": [{"kind": "rule", "id": 5, "join": "and", "field": 21, "op": "is", "values": [f"v{i}" for i in range(100)]}],
+                },
+            ]
+        }
+        state = {**EMPTY_FILTER_STATE, "laneFilter": lane_filter}
+        r = self._post(state)
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(r.data["state_json"], state)
+        listed = self.client.get(self.url)
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(next(f for f in listed.data if f["id"] == r.data["id"])["state_json"], state)
+
+    def test_multi_select_values_rejected_shapes(self):
+        # #2659 — bounded, typed, only on is / is_not over a swimlane field id,
+        # and never mixed with value, min or max. Always a 400, never a 500.
+        def vrule(**kw):
+            base = {"kind": "rule", "id": 1, "join": "and", "field": 21, "op": "is", "values": ["EMEA", "APAC"]}
+            return {"items": [{**base, **kw}]}
+
+        cases = {
+            "not a list": vrule(values="EMEA"),
+            "dict": vrule(values={"a": 1}),
+            "empty": vrule(values=[]),
+            "too many": vrule(values=[f"v{i}" for i in range(101)]),
+            "non-string entry": vrule(values=["EMEA", 5]),
+            "unhashable entry": vrule(values=[["EMEA"]]),
+            "empty entry": vrule(values=["EMEA", ""]),
+            "entry too long": vrule(values=["x" * 501]),
+            "long entries over the cap": vrule(values=["x" * 500] * 101),
+            "nul entry": vrule(values=["EM\u0000EA"]),
+            "with value": vrule(value="EMEA"),
+            "with empty value": vrule(value=""),
+            "with min": vrule(min="1"),
+            "between op": vrule(op="between"),
+            "contains op": vrule(op="contains", value="E"),
+            "presence op": vrule(op="is_set"),
+            "builtin text field": vrule(field="name"),
+            "builtin enum field": vrule(field="health_status", values=["on_track", "at_risk"]),
+            "no field": vrule(field=None),
+        }
+        # A unique name per case, and the detail must name the lane filter: a wrongly
+        # accepted case would otherwise leave every later one failing on the duplicate
+        # name and still pass a status-only check.
+        for i, (label, lane_filter) in enumerate(cases.items()):
+            with self.subTest(label):
+                r = self._assert_400(lane_filter, name=f"Lanes {i}")
+                self.assertIn("laneFilter", r.data["detail"])
 
     def test_hide_unmatched_round_trips(self):
         # #2214 — an optional bool beside items; with no rules it keeps items: [].
@@ -793,9 +982,13 @@ class SavedFilterLaneFilterStateTests(TestCase):
             "unknown group key": {"items": [{"kind": "group", "id": 1, "join": "and", "rules": [], "x": 1}]},
             "group id missing": {"items": [{"kind": "group", "join": "and", "rules": []}]},
         }
-        for label, lane_filter in cases.items():
+        # A unique name per case, and the detail must name the lane filter: a wrongly
+        # accepted case would otherwise leave every later one failing on the duplicate
+        # name and still pass a status-only check.
+        for i, (label, lane_filter) in enumerate(cases.items()):
             with self.subTest(label):
-                self._assert_400(lane_filter)
+                r = self._assert_400(lane_filter, name=f"Lanes {i}")
+                self.assertIn("laneFilter", r.data["detail"])
 
     def test_builtin_field_rules_round_trip(self):
         """#2336 — rules on the built-in "name" and "contact_email" fields save
@@ -1012,6 +1205,18 @@ class SavedFilterStageFilterStateTests(TestCase):
                 r = self._post({**EMPTY_FILTER_STATE, "parentFilter": value})
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_parent_lane_filter_round_trips_and_is_type_checked(self):
+        """#2370 — parentLaneFilter is optional: a positive lane id; absent is Any."""
+        r = self.client.post(
+            self.url, {"name": "Parent lane", "state_json": {**EMPTY_FILTER_STATE, "parentLaneFilter": 7}}, format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r.data["state_json"]["parentLaneFilter"], 7)
+        for value in (True, 0, -1, "7", "any", None, [1], 2**31):
+            with self.subTest(value):
+                r = self._post({**EMPTY_FILTER_STATE, "parentLaneFilter": value})
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_planned_filter_round_trips_and_is_type_checked(self):
         """#2550 — plannedFilter is optional: "hide" or "only"; absent is Any."""
         import json
@@ -1033,6 +1238,28 @@ class SavedFilterStageFilterStateTests(TestCase):
                 self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         fixture = json.loads((Path(__file__).parent / "fixtures" / "filter_state_keys.json").read_text())
         self.assertEqual(sorted(S._PLANNED_FILTER_VALUES), sorted(fixture["plannedFilterValues"]))
+
+    def test_entry_filter_round_trips_and_is_type_checked(self):
+        """#2656 — entryFilter is optional: "unmet" or "overridden"; absent is Any."""
+        import json
+        from pathlib import Path
+
+        from boards.serializers import SavedFilterSerializer as S
+
+        for value in ("unmet", "overridden"):
+            with self.subTest(value):
+                r = self.client.post(
+                    self.url, {"name": f"Entry {value}", "state_json": {**EMPTY_FILTER_STATE, "entryFilter": value}},
+                    format="json",
+                )
+                self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+                self.assertEqual(r.data["state_json"]["entryFilter"], value)
+        for value in ("any", "", "Unmet", True, None, 1, ["unmet"]):
+            with self.subTest(value):
+                r = self._post({**EMPTY_FILTER_STATE, "entryFilter": value})
+                self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        fixture = json.loads((Path(__file__).parent / "fixtures" / "filter_state_keys.json").read_text())
+        self.assertEqual(sorted(S._ENTRY_FILTER_VALUES), sorted(fixture["entryFilterValues"]))
 
     def test_parent_filter_bound_matches_shared_fixture(self):
         import json

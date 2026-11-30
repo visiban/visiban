@@ -114,9 +114,15 @@ export default {
           "0%": { opacity: "0", transform: "scale(0.97)" },
           "100%": { opacity: "1", transform: "scale(1)" },
         },
+        // #2696 — the Filters count badge scaling in once when the bar hides.
+        "badge-pop": {
+          "0%": { opacity: "0", transform: "scale(0.5)" },
+          "100%": { opacity: "1", transform: "scale(1)" },
+        },
       },
       animation: {
         "fade-in": "fade-in 120ms ease-out forwards",
+        "badge-pop": "badge-pop 200ms ease-out 1 both",
       },
     },
   },

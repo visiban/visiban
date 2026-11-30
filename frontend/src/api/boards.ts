@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, SwimlaneDefaultTeamAccess } from "../types";
+import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, SwimlaneDefaultTeamAccess, DimensionMatrix } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -122,6 +122,26 @@ export const createBoard = (data: { name: string; description?: string; template
 export const getBoard = (id: number) =>
   client.get<Board>(`/api/v1/boards/${id}/`).then((r) => r.data);
 
+/**
+ * A board's columns (#2549: the parent board's Needed options). The list endpoint is limit/offset paged
+ * (`{count, offset, page_size, results}`, 50 by default, no `next`), so this asks for the maximum page and
+ * advances `offset` until `count` is reached: a board with more columns must still offer every later column.
+ * A bare-list response (no pagination) is returned as is.
+ */
+export const getColumns = async (boardId: number): Promise<Column[]> => {
+  const all: Column[] = [];
+  for (let offset = 0; ; ) {
+    const { data } = await client.get<Column[] | { count: number; results: Column[] }>(
+      `/api/v1/boards/${boardId}/columns/`,
+      { params: { offset, page_size: 200 } },
+    );
+    if (Array.isArray(data)) return data;
+    all.push(...data.results);
+    offset += data.results.length;
+    if (data.results.length === 0 || offset >= data.count) return all;
+  }
+};
+
 export const getBoardFull = (id: number) =>
   client.get<BoardFull>(`/api/v1/boards/${id}/full/`).then((r) => r.data);
 
@@ -159,6 +179,20 @@ export const updateColumn = (boardId: number, colId: number, data: Partial<Colum
 export const patchColumn = (boardId: number, colId: number, data: Partial<Column>) =>
   client.patch<Column>(`/api/v1/boards/${boardId}/columns/${colId}/`, data).then((r) => r.data);
 
+/** One row of an entry-requirements save (#1923): exactly one of `field_uid` / `field_set_uid`. */
+export interface EntryRequirementWrite {
+  field_uid?: string;
+  field_set_uid?: string;
+  operator: EntryRequirementOperator;
+  operand?: string | null;
+}
+
+/** Replace a column's entry requirements and mode (#1923). Board admins only; returns the column. */
+export const saveEntryRequirements = (
+  boardId: number, colId: number,
+  data: { entry_enforcement: EntryEnforcement | null; requirements: EntryRequirementWrite[] },
+) => client.put<Column>(`/api/v1/boards/${boardId}/columns/${colId}/entry-requirements/`, data).then((r) => r.data);
+
 export const deleteColumn = (boardId: number, colId: number) =>
   client.delete(`/api/v1/boards/${boardId}/columns/${colId}/`);
 
@@ -190,8 +224,8 @@ export const reorderSwimlanes = (boardId: number, order: number[]) =>
   client.post<Swimlane[]>(`/api/v1/boards/${boardId}/swimlanes/reorder/`, { order }).then((r) => r.data);
 
 // Analytics
-export const getBoardSummary = (id: number) =>
-  client.get<BoardSummary>(`/api/v1/boards/${id}/summary/`).then((r) => r.data);
+export const getBoardSummary = (id: number, { signal }: { signal?: AbortSignal } = {}) =>
+  client.get<BoardSummary>(`/api/v1/boards/${id}/summary/`, { signal }).then((r) => r.data);
 
 /**
  * Optional flow filters for `getBoardAnalytics`, as on the `metrics/*` endpoints (#2280).
@@ -208,13 +242,17 @@ export const getBoardAnalytics = (
   stalledDays?: number,
   filters: BoardAnalyticsFilters = {},
   limit?: number,
+  // Cancels a superseded request (#2776).
+  { signal }: { signal?: AbortSignal } = {},
 ) =>
   client
     .get(`/api/v1/boards/${id}/analytics/`, {
+      signal,
       params: {
         days,
         ...(stalledDays !== undefined && { stalled_days: stalledDays }),
-        // Caps each swimlane's stalled_cards (#2429); stalled_cards_total keeps the count.
+        // Caps the stalled_cards of all swimlanes together (#2429; stalled_cards_total keeps each count)
+        // and the swimlane rows (#2548; swimlanes_total keeps the count).
         ...(limit !== undefined && { limit }),
         ...(filters.swimlaneId != null && { swimlane_id: filters.swimlaneId }),
         ...(filters.labelId != null && { label_id: filters.labelId }),
@@ -263,6 +301,13 @@ export const updateFieldSet = (boardId: number, setId: number, data: FieldSetWri
   client.patch<CustomFieldSet>(`/api/v1/boards/${boardId}/field-sets/${setId}/`, data).then((r) => r.data);
 export const deleteFieldSet = (boardId: number, setId: number) =>
   client.delete(`/api/v1/boards/${boardId}/field-sets/${setId}/`);
+/** Dry runs (#1923, owner Q3): the entry requirements a delete or an edit of a set would widen to every lane. Nothing is written. */
+export const previewDeleteFieldSet = (boardId: number, setId: number) =>
+  client.delete<{ affected_requirements?: AffectedEntryRequirement[] }>(`/api/v1/boards/${boardId}/field-sets/${setId}/?dry_run=true`)
+    .then((r) => r.data?.affected_requirements ?? []);
+export const previewUpdateFieldSet = (boardId: number, setId: number, data: FieldSetWrite) =>
+  client.patch<{ affected_requirements?: AffectedEntryRequirement[] }>(`/api/v1/boards/${boardId}/field-sets/${setId}/?dry_run=true`, data)
+    .then((r) => r.data?.affected_requirements ?? []);
 export const reorderFieldSets = (boardId: number, order: number[]) =>
   client.post<CustomFieldSet[]>(`/api/v1/boards/${boardId}/field-sets/reorder/`, { order }).then((r) => r.data);
 export const copyFieldSet = (boardId: number, data: { source_board: number; source_set: number; name?: string }) =>
@@ -299,7 +344,7 @@ export const createCustomFieldDefinition = (boardId: number, data: {
 export const updateCustomFieldDefinition = (
   boardId: number,
   fieldId: number,
-  data: Partial<Pick<CustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_card" | "number_prefix" | "number_suffix" | "number_decimals" | "choice_colors" | "choice_resolutions" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days">>
+  data: Partial<Pick<CustomFieldDefinition, "name" | "field_type" | "choices" | "help_text" | "show_on_card" | "number_prefix" | "number_suffix" | "number_decimals" | "choice_colors" | "is_dimension" | "choice_resolutions" | "threshold_direction" | "threshold_warn" | "threshold_alert" | "threshold_warn_days" | "threshold_alert_days">>
 ) =>
   client.patch<CustomFieldDefinition>(`/api/v1/boards/${boardId}/custom-fields/${fieldId}/`, data).then((r) => r.data);
 
@@ -492,3 +537,11 @@ export const getDefaultChildBoardOptions = (id: number) =>
 /** `GET /boards/{id}/delete-impact/` (board owner or site admin). */
 export const getBoardDeleteImpact = (id: number) =>
   client.get<BoardDeleteImpact>(`/api/v1/boards/${id}/delete-impact/`).then((r) => r.data);
+
+/**
+ * The dimension matrix (#1924) from `GET /boards/{id}/dimension-matrix/` (#2652): one page of rows, sorted and
+ * filtered on the server, with per-dimension counts over the whole filtered set. `params` comes from
+ * `matrixQueryParams` (utils/dimensionMatrix), which repeats `seg` once per field.
+ */
+export const getDimensionMatrix = (boardId: number, params: URLSearchParams, signal?: AbortSignal) =>
+  client.get<DimensionMatrix>(`/api/v1/boards/${boardId}/dimension-matrix/`, { params, signal }).then((r) => r.data);

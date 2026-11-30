@@ -3,7 +3,9 @@ import type { BoardColor } from "../../utils/boardColors";
 import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Card, Column, CustomFieldDefinition, Swimlane } from "../../types";
+import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../../types";
+import { columnEntryUnmetCount, entryHeaderLine } from "../../utils/entryRequirements";
+import { ENTRY_MODE_LABEL, MARKER } from "../../utils/entryRequirementsEditor";
 import EditColumnModal, { type EditColumnTab } from "./EditColumnModal";
 import { subColumnCounts } from "../../utils/stages";
 import ColumnPolicyPopover from "./ColumnPolicyPopover";
@@ -29,11 +31,17 @@ interface Props {
   /** Every board swimlane (hidden included) and field, for the Stage tab (#2278). */
   swimlanes?: Swimlane[];
   customFieldDefinitions?: CustomFieldDefinition[];
+  /** #2656: field sets, for the lane scope of the column's entry requirements. */
+  customFieldSets?: CustomFieldSet[];
+  /** Cards in this column that do not meet its entry requirements (#2656), counted once by BoardView. Omitted: the header counts `cards` itself. */
+  entryUnmet?: number;
   column: Column;
   cards: Card[];
   boardId: number;
   isAdmin: boolean;
   onColumnUpdated: (column: Column) => void;
+  /** #1923: opens Board settings › Rules & limits › Entry requirements with this column selected. Admins only. */
+  onOpenEntryRequirements?: (columnId: number) => void;
   onRequestDelete: (column: Column) => void;
   collapsed: boolean;
   hidden?: boolean;
@@ -56,7 +64,7 @@ interface Props {
   addCardLanes?: { id: number; name: string; color: string; collapsed: boolean }[];
 }
 
-export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, column, cards, boardId, isAdmin, onColumnUpdated, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
+export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
   const [editTab, setEditTab] = useState<EditColumnTab | null>(null);
@@ -71,6 +79,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   if (!hasPolicy && policyRect !== null) setPolicyRect(null);
   const closePolicy = useCallback(() => setPolicyRect(null), []);
   const [renaming, setRenaming] = useState(false);
+  // Full name shown (wrapped) while the name has keyboard focus or a tap toggled it: `title` is hover-only (#2646).
+  const [nameShown, setNameShown] = useState(false);
   const [draft, setDraft] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -93,6 +103,23 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const atWipLimit = showWipAtLimit && hasLimit && cardCount === column.wip_limit && !overWeight;
   // The button's aria-label replaces its content and `title` is not reliably announced, so the
   // limit state is part of the accessible name (#972); the glyphs stay aria-hidden.
+  // Entry requirements (#2656): the header's third line and the "N unmet"
+  // count, from the board payload. Null / 0 when the column evaluates nothing.
+  const entryCtx = useMemo(
+    () => ({ customFieldDefinitions: customFieldDefinitions ?? [], customFieldSets }),
+    [customFieldDefinitions, customFieldSets],
+  );
+  const entryLine = useMemo(() => entryHeaderLine(column, swimlanes ?? [], entryCtx), [column, swimlanes, entryCtx]);
+  // BoardView passes the count it derived once from its per-card map; the
+  // fallback evaluates the column's cards for a caller that does not.
+  const computedEntryUnmet = useMemo(
+    () => (entryLine && entryUnmetProp === undefined ? columnEntryUnmetCount(column, cards, swimlanes ?? [], entryCtx) : 0),
+    [entryLine, entryUnmetProp, column, cards, swimlanes, entryCtx],
+  );
+  const entryUnmet = entryLine ? (entryUnmetProp ?? computedEntryUnmet) : 0;
+  const entryStateLabel = entryLine
+    ? `, entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryUnmet > 0 ? `, ${entryUnmet} unmet` : ""}`
+    : "";
   const collapsedStateLabel = overWip
     ? `, over WIP limit (${cardCount}/${column.wip_limit})`
     : overWeight
@@ -106,6 +133,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
   const meterPct = hasLimit ? Math.min(100, (cardCount / column.wip_limit!) * 100) : 0;
 
   const startRenaming = () => {
+    setNameShown(false); // the rename button unmounts while focused, so its onBlur never fires
     setDraft(column.name);
     setRenaming(true);
   };
@@ -170,6 +198,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       ...(hasPolicy ? [] : [{ id: "add-policy", label: "Add policy…", onSelect: () => setEditTab("policy") }]),
       // #2278 spec § Stage settings: opens from the column menu.
       { id: "stage", label: "Stage settings…", onSelect: () => setEditTab("stage") },
+      // #1923: one editor, in Board settings (no EditColumnModal tab).
+      ...(onOpenEntryRequirements ? [{ id: "entry-requirements", label: "Entry requirements…", onSelect: () => onOpenEntryRequirements(column.id) }] : []),
       {
         id: "delete",
         label: "Delete column",
@@ -179,7 +209,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- startRenaming/setEditTab/onRequestDelete's closures are stable; only the fields read by the memoized items are listed
-    [column.id, column.name, onRequestDelete, hasPolicy],
+    [column.id, column.name, onRequestDelete, hasPolicy, onOpenEntryRequirements],
   );
 
   // Hidden by view prefs — render a narrow stub matching hidden cell width
@@ -205,7 +235,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         data-no-pan
         tabIndex={0}
         role="button"
-        aria-label={`Expand ${column.name}${collapsedStateLabel}`}
+        aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
         onClick={(e) => {
           // The color-dot drag handle must not expand the column when a click lands on it.
           if ((e.target as HTMLElement).closest("[data-column-drag-handle]")) return;
@@ -254,6 +284,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {(overWip || overWeight) && (
           <span aria-hidden="true" className="text-xs leading-none text-warning-on-tint">⚠</span>
         )}
+        {entryLine && (
+          <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
+        )}
         <span
           className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center"
           style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
@@ -272,7 +305,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         ref={setNodeRef}
         style={{ ...style, ...columnTintStyle(column.color), ...(width != null ? { width } : {}) }}
         // A tinted panel (#2270): bg-surface / border-line are the fallback when the color is not a hex.
-        className="relative min-w-0 self-start box-border px-2.5 py-2 bg-surface border border-line rounded-lg group/col transition"
+        // pl-11 under a coarse pointer: the collapse chevron's 44px touch target lives in this padding (#2713).
+        className="relative min-w-0 self-start box-border px-2.5 [@media(pointer:coarse)]:pl-11 py-2 bg-surface border border-line rounded-lg group/col transition"
         data-no-pan
         onDoubleClick={isAdmin ? () => setEditTab("settings") : undefined}
       >
@@ -280,14 +314,23 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         <div className="flex items-start gap-2">
           <button type="button"
             onClick={(e) => { e.stopPropagation(); onToggleCollapse(); }}
-            className="text-fg-secondary hover:text-fg transition text-xs shrink-0 mt-0.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
-            title="Collapse column"
-            aria-label="Collapse column"
+            // Hidden at rest like the reference (#2389): opacity, never display:none, so Tab still reaches it and it stays
+            // in the a11y tree. Hover, focus and a no-hover device reveal it (frontend/CLAUDE.md § Column headers).
+            // Absolute, in the header's left padding (#2450): it reserves no width, so the name keeps the room the
+            // reference gives it and hover does not reflow the row. Under a coarse pointer the button itself is a
+            // 44x44 box in the header's 44px left padding (#2713), the glyph kept at its fine-pointer offset from
+            // the dot. Never a pseudo-element that reaches past the header: that covered the column separator, so
+            // a tap meant to insert or resize a column collapsed the next one.
+            className="absolute left-0 top-[13px] flex [@media(pointer:coarse)]:top-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:items-start [@media(pointer:coarse)]:justify-end [@media(pointer:coarse)]:pt-[13px] [@media(pointer:coarse)]:pr-[3px] text-fg-secondary hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded opacity-0 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+            // Names the column it acts on (#2646): a screen-reader user hears one "Collapse column" per column otherwise.
+            title={`Collapse column ${column.name}`}
+            aria-label={`Collapse column ${column.name}`}
           >
-            ◀
+            {/* An SVG, not the ◀ glyph: the glyph's width depends on the font that resolves it and overlapped the dot. 7x8px, clear of the dot at 0 + 7px, 3px short of the 10px padding. */}
+            <svg aria-hidden="true" width="7" height="8" viewBox="0 0 7 8" fill="currentColor"><path d="M7 0 0 4l7 4z" /></svg>
           </button>
           <span
-            className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
+            className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 mt-1 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
             style={{ backgroundColor: column.color }}
             title={isAdmin ? "Drag to reorder" : undefined}
             {...(isAdmin ? { ...attributes, ...listeners } : {})}
@@ -311,14 +354,24 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               <button
                 type="button"
                 ref={renameTriggerRef}
-                className="flex-1 font-semibold text-fg text-[13px] leading-snug break-words min-w-0 text-left cursor-text hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                title="Click to rename"
+                className={`flex-1 font-semibold text-fg text-[13px] leading-snug min-w-0 text-left cursor-text ${nameShown ? "whitespace-normal break-words" : "truncate"}  hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+                onFocus={() => setNameShown(true)}
+                onBlur={() => setNameShown(false)}
+                title={`${column.name} (click to rename)`}
                 onClick={(e) => { e.stopPropagation(); startRenaming(); }}
               >
                 {column.name}
               </button>
             ) : (
-              <span className="flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug break-words">
+              // The `title` shows on pointer hover only, so focus (keyboard) and tap (touch, until blur) wrap the full name (#2646).
+              // tabIndex 0 on a plain name is deliberate: it is the only keyboard path to the full text for a non-admin.
+              <span
+                tabIndex={0}
+                onFocus={() => setNameShown(true)}
+                onBlur={() => setNameShown(false)}
+                className={`flex-1 min-w-0 font-semibold text-fg text-[13px] leading-snug rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${nameShown ? "whitespace-normal break-words" : "truncate"}`}
+                title={column.name}
+              >
                 {column.name}
               </span>
             )
@@ -387,15 +440,20 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               {ADD_ICON}
             </button>
           )}
+          {/* Out of the flex row (#2450): absolute, overlaying the end of the name area just left of "+", so
+              revealing it reflows nothing (width never animates under `transition`, and the portal-rendered menu
+              would otherwise drop the wrapper back to zero width mid-use). Fixed w-7 holds the 28px trigger.
+              Stays shown while its menu is open (aria-expanded), on focus, and on no-hover devices. bg-surface
+              masks the name's ellipsis beneath it. right = 10px padding + 24px "+" + 4px gap. */}
           {isAdmin && (
-            <div className="opacity-0 group-hover/col:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition">
+            <div className="absolute right-[38px] top-1.5 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
               <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
             </div>
           )}
         </div>
 
         {renameError && (
-          <p className="mt-1 pl-[26px] text-xs text-danger" role="alert">{renameError}</p>
+          <p className="mt-1 pl-[18px] text-xs text-danger" role="alert">{renameError}</p>
         )}
 
         {/* Meter (#2270): 3px, only when the column has a WIP limit. Column color while at or
@@ -420,8 +478,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         )}
 
         {/* Count line. No limit: "2 cards". Limit: "2 / 4", and "8 / 6 over" in warning text
-            when over. The word "over" (and the hard-limit glyph) keep it from being color-only. */}
-        <div className={`${hasLimit ? "mt-1.5" : "mt-1"} pl-[26px] text-xs tabular-nums text-fg-secondary`}>
+            when over. The word "over" (and the hard-limit glyph) keep it from being color-only.
+            It wraps rather than truncates in a narrow column, so "N unmet" is never cut (#2656). */}
+        <div className={`${hasLimit ? "mt-1.5" : "mt-1"} pl-[18px] flex flex-wrap items-baseline gap-x-2 text-xs tabular-nums text-fg-secondary`}>
           {overWip ? (
             <span
               data-testid="column-count"
@@ -442,11 +501,27 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             <span data-testid="column-count" title="Cards in column">{cardCountLabel}</span>
           )}
           {overWeight && (
-            <span className="ml-2 font-semibold text-warning-on-tint" title="Over weight budget">
+            <span className="font-semibold text-warning-on-tint" title="Over weight budget">
               Weight {totalWeight}/{column.weight_limit}
             </span>
           )}
+          {entryUnmet > 0 && (
+            <span data-testid="column-entry-unmet" className="whitespace-nowrap font-semibold text-warning-on-tint" title="Cards that don't meet this column's entry requirements">
+              {entryUnmet} unmet
+            </span>
+          )}
         </div>
+        {/* Entry requirements line (#2656): mode by glyph, shape and color
+            together (the settings MARKER), lanes after it. */}
+        {entryLine && (
+          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary" title={entryLine.text}>
+            <span aria-hidden="true" className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls}`}>{MARKER[entryLine.mode].glyph}</span>
+            <span aria-hidden="true" className="truncate">{entryLine.text}</span>
+            <span className="sr-only">
+              {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
+            </span>
+          </p>
+        )}
 
         {/* Split stage (#2278, #2386, #2531): its own row so the dividers line up with the lane's. Each cell shows its full name (wraps to two lines) above its count; working cells show the bare count, the last "N waiting". The "Doing: 5 working" sentence stays for assistive tech and the visual pieces are aria-hidden. */}
         {(() => {

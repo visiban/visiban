@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event'
 import CardDetail from '../components/Card/CardDetail'
 import CardKeyFacts from '../components/Card/CardKeyFacts'
 import { buildKeyFacts } from '../utils/cardKeyFacts'
+import { dimensionsNeedingAttention } from '../utils/dimensionChips'
+import { setInstanceTimezone, instanceTimezone } from '../utils/instanceTimezone'
+import { todayInTimezone } from '../utils/date'
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import type { Card, BoardFull, User, CustomFieldDefinition } from '../types'
 
@@ -75,6 +78,7 @@ function makeBoard(overrides: Partial<BoardFull> = {}): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -503,5 +507,30 @@ describe('CardDetail field set branch (#2570)', () => {
       const section = document.querySelector<HTMLElement>('[data-fact-section="field:55"]')
       expect(section?.contains(document.activeElement)).toBe(true)
     })
+  })
+})
+
+describe('one "today" for needs-attention (#2617, #2313)', () => {
+  afterEach(() => setInstanceTimezone('UTC'))
+
+  it('counts the same overdue dimension on the card face and in Readiness when the user and instance dates differ', () => {
+    // 20:00 UTC on Nov 28 is still Nov 28 in Los Angeles but already Nov 29 in Auckland.
+    const now = new Date('2026-11-28T20:00:00Z')
+    setInstanceTimezone('Pacific/Auckland')
+    const dimension = {
+      ...dealField, id: 57, name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'],
+      is_dimension: true, position: 0, choice_resolutions: { Approved: 'satisfied' },
+    } as unknown as CustomFieldDefinition
+    const card = makeCard({
+      custom_field_values: [{ field_definition: 57, value: 'Pending' }],
+      dimension_plans: [{ field_id: 57, owner: null, next_action: '', target_date: '2026-11-28', updated_at: '' }],
+    } as Partial<Card>)
+    const board = makeBoard({ custom_field_definitions: [dimension] })
+    const face = dimensionsNeedingAttention(card, board.custom_field_definitions, todayInTimezone(instanceTimezone(), now))
+    const readiness = buildKeyFacts({ card, board, userTimezone: 'America/Los_Angeles', userDateFormat: 'MM/DD/YYYY', now })
+      .find((f) => f.key === 'readiness')!
+    expect(face).toEqual(['Security'])
+    expect(readiness.tone).toBe('warning')
+    expect(readiness.label).toContain('needs attention')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSidebarTree } from '../utils/groupTree'
+import { buildGroupTree, buildSidebarTree } from '../utils/groupTree'
 import type { Group, Board, User } from '../types'
 
 const fakeUser: User = {
@@ -25,6 +25,7 @@ function makeBoard(id: number, group: number | null = null): Board {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -98,5 +99,19 @@ describe('buildSidebarTree', () => {
     // board 10 references group 99 which doesn't exist
     const tree = buildSidebarTree([makeGroup(1)], [makeBoard(10, 99)])
     expect(tree[0].boards).toHaveLength(0)
+  })
+})
+
+describe('buildGroupTree', () => {
+  it('nests children under their parent and keeps siblings as roots', () => {
+    const tree = buildGroupTree([makeGroup(1), makeGroup(2, 1), makeGroup(3)])
+    expect(tree.map((n) => n.group.id)).toEqual([1, 3])
+    expect(tree[0].children.map((n) => n.group.id)).toEqual([2])
+  })
+
+  it('treats a group whose parent is not visible as a root', () => {
+    const tree = buildGroupTree([makeGroup(2, 999)])
+    expect(tree).toHaveLength(1)
+    expect(tree[0].group.id).toBe(2)
   })
 })

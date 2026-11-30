@@ -1,4 +1,5 @@
-import { useState } from "react";
+import HelpLink from "../../Common/HelpLink";
+import { memo, useState } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
 import { dayUnit, formatDays, formatNumber } from "./flowFormat";
@@ -42,9 +43,9 @@ function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: nu
 /**
  * Region 8, right (#2263): one list of blocked, stalled and long-running cards,
  * oldest first, from `metrics/attention` so the page's filters apply. Five rows
- * show first; "All N cards" expands the list in place, 25 per page.
+ * show first; "All N cards" (or "Show first N cards" when capped) expands the list in place, 25 per page.
  */
-export default function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Props) {
+function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Props) {
   const data = attention?.data;
   if (!data) return <PanelPlaceholder title="Needs attention" failed={attention?.error !== undefined} height="h-24" />;
   return <NeedsAttention data={data} swimlanes={swimlanes} columns={columns} onOpenCard={onOpenCard} />;
@@ -71,7 +72,7 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
   return (
     <section aria-labelledby="analytics-attention-heading" className="bg-surface border border-line rounded-lg p-4 flex flex-col gap-3 min-w-0" data-testid="analytics-attention">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="analytics-attention-heading" className="text-sm font-semibold text-fg">Needs attention</h2>
+        <div className="flex items-center gap-2"><h2 id="analytics-attention-heading" className="text-sm font-semibold text-fg">Needs attention</h2><HelpLink topic="analytics.attention" /></div>
         {total > PREVIEW_ROWS && (
           <button
             type="button"
@@ -79,10 +80,14 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             onClick={() => { setExpanded((e) => !e); setPage(1); }}
             className="text-xs text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            {expanded ? "Show fewer" : `All ${overall} cards`}
+            {/* "All" only when expanding really shows them all: a capped response holds fewer (#2787). */}
+            {expanded ? "Show fewer" : overall > total ? `Show first ${total} cards` : `All ${overall} cards`}
           </button>
         )}
       </div>
+      {expanded && overall > total && (
+        <p className="text-xs text-fg-tertiary">Showing the first {total} of {overall} cards, in progress first.</p>
+      )}
       {total === 0 ? (
         <p className="text-sm text-fg-tertiary">No card is blocked, stalled or older than most finished cards.</p>
       ) : (
@@ -125,9 +130,6 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
           })}
         </ul>
       )}
-      {expanded && overall > total && (
-        <p className="text-xs text-fg-tertiary">Showing the first {total} of {overall} cards, in progress first.</p>
-      )}
       {expanded && totalPages > 1 && (
         <div className="flex items-center justify-between">
           <span className="text-xs text-fg-tertiary">
@@ -158,3 +160,6 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
     </section>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(AttentionSection);

@@ -81,7 +81,7 @@ A filter value that fails its type check (`?updated_since=x`, `?assignee=x`) ret
 `GET /api/v1/boards/{board_id}/cards/{id}/` below, plus `board` (the board's integer ID) —
 single-board endpoints omit `board` because the URL already scopes to one board; a cross-board
 list has to say which board each row belongs to. `assignee_id` and `label_ids` (the write-only
-fields used to set an assignee or labels) are not present — this endpoint is read-only. This includes `external_ref` (read-only here; `null` when unset). Since 1.3 (#1922) this includes `dimension_plans`, in the same shape (`[]` when nothing is planned).
+fields used to set an assignee or labels) are not present — this endpoint is read-only. This includes `external_ref` (read-only here; `null` when unset). Since 1.3 (#1922) this includes `dimension_plans`, in the same shape (`[]` when nothing is planned), and since 1.3 (#2651) `dimension_states`, in the same shape (`[]` when no dimension has a value).
 
 ---
 
@@ -127,7 +127,7 @@ Rows are ordered by `ordering` with the card ID as tiebreaker, so a walk over an
 | `?swimlane=<id>` | Filter by swimlane ID |
 | `?due_before=<YYYY-MM-DD>` | Cards with a due date on or before this date (ISO 8601) |
 | `?due_after=<YYYY-MM-DD>` | Cards with a due date on or after this date (ISO 8601) |
-| `?overdue=true` | Cards past their due date (due date is set and is before today in `INSTANCE_TIMEZONE`: UTC by default; before 1.3, the server host's local date). `false` returns the rest: cards with no due date or a due date of today or later |
+| `?overdue=true` | Cards past their due date (due date is set and is before today in `INSTANCE_TIMEZONE`, UTC by default). `false` returns the rest: cards with no due date or a due date of today or later |
 | `?blocked=true` | Cards that are blocked, manually or by an active `blocks` relation (the card's `is_blocked`). `false` returns the rest. *Added in 1.3* (#1149) |
 | `?ordering=<field>` | Sort results. Prefix with `-` for descending. Allowed fields: `position` (default), `due_date`, `created_at`, `priority`. Example: `?ordering=-due_date` |
 
@@ -141,6 +141,8 @@ The target column's WIP and weight limits are enforced exactly as on a [move](#w
 `notify_assignee` (optional boolean, default `false`, since 1.3, #2211): `true` sends the card's assignee the `assigned` notification ("You were assigned to ..."), the same one an assignee change sends, once the create commits. It is skipped when the assignee is the caller, is inactive, turned off `notif_card_assigned`, or is not a current member of the board. The web app sends it only for a swimlane [default team](boards.md)'s pre-assignment; without it, a create with an `assignee_id` sends no `assigned` notification, as before (the MCP `create_card` tool and board import never send it). A value that is not a JSON boolean returns `400` keyed `notify_assignee`. Ignored on update. When the `assigned` notification is sent, the card's creation does not also send the "moved to `<first column>`" one, so the assignee gets exactly one notification (*changed in 1.3*, only for creates with `notify_assignee: true`). Every other create keeps its "moved" notification: an assignee who has **Card moved** on is still told the new card "moved to" its first column.
 
 Since 1.3 (#2191), the role is checked before the body is validated: a caller below member (a viewer or collaborator) gets `403` even when the body is invalid, where they previously got `400` with field errors for an invalid body. Members still get `400` for an invalid body, and a caller with no access to the board gets `404`.
+
+*Changed in 1.3* (#2822): a create in a [gated stage](#gated-stages-and-gate-transitions-13-1102) (a column with sub-columns) records `to_gates_passed: 0`, the first sub-column, on the card's creation movement; it was `null`. In a column without sub-columns it stays `null`. Movements recorded before the change are not rewritten.
 
 Since 1.2, a create returns `404 Not Found` (nothing is written) when its target column or swimlane, or the board, was deleted while the request was in flight (#1602).
 
@@ -197,10 +199,13 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `version` | integer | yes | no | Optimistic concurrency counter; increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040), so a move sent with the `version` read before an admin save gets `409 version_conflict`. Archiving and restoring through the API or MCP, and comment, attachment, checklist or relation changes, leave it unchanged. It never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass as `version` in the [move endpoint](#move) to enable OCC. PATCH and PUT do not accept or check `version`. |
 | `custom_field_values` | array | no | no | Values for the board's [custom fields](boards.md#custom-fields-since-12) — `[{ field_definition, value }]`. Readable and writable in the same shape; see below. Empty array when the card has no values. |
 | `dimension_plans` | array | yes | no | *Added in 1.3* (#1922). One entry per planned [dimension](../features/custom-fields.md#dimension-fields-13): `[{ field_id, owner, next_action, target_date, updated_at }]`. `owner` is a user object or `null`, `target_date` is `YYYY-MM-DD` or `null`. Read-only here; written through the [dimension plan endpoint](#dimension-plans-since-13). Empty array when nothing is planned. Not part of the public share payload. |
+| `dimension_states` | array | yes | no | *Added in 1.3* (#2651). When each [dimension](../features/custom-fields.md#dimension-fields-13)'s value last changed: `[{ field_id, changed_at }]`, one entry per dimension field that has a value, in the board's field order. `changed_at` is an ISO 8601 timestamp, or `null` when the time is unknown (a value set before 1.3 with no matching history entry, or one written on 1.3 by CSV import or the seed and demo commands, which record no time). Only a real change moves it: saving the value a card already has does not. Clearing a value removes its entry; a dimension with no value is "not set", and its age is the card's `column_entered_at`. Carried by the card's existing value read, so it adds no query. Not part of the public share payload. |
 | `external_ref` | object / null | no | no | Link to the GitLab/GitHub merge request, pull request, or issue that implements this card (since 1.2) — `{ provider, ref, url }` or `null`. Always present; `null` when unset. Readable and writable in the same shape; see [External ref](#external-ref-since-12). |
 | `is_blocked` | boolean | yes | no | *Added in 1.3* (#1149). `true` when the card is blocked manually (`blocked_at` is set) or by at least one active `blocks` relation (`blocker_count` > 0). Derived; the one signal the card face and the board's **Blocked only** filter show. |
 | `blocked_at` | string / null | yes | no | *Added in 1.3* (#1149). When the card's open [manual block](#block-and-unblock-since-13) started, or `null` when it is not manually blocked. Changes only through the block and unblock endpoints; PATCH ignores it. |
 | `blocked_reason` | string | yes | no | *Added in 1.3* (#1149). The open manual block's reason; `""` when not manually blocked. Changes only through the block endpoint. |
+| `entry_override_at` | string (ISO 8601) \| null | yes | no | *Added in 1.3* (#2656). When the card was last moved (or created, or restored) past the entry requirements of its **current** column with an override (`?force=true` on a Block column, by an admin or the card's eligible assignee; a Hard column refuses every role), during the current visit to its column, or `null`. Moving to another column clears it until an override is written there, and an override from an earlier visit to the same column does not count: a card moved out and back in without an override reads `null`. `null` also for an archived card (archiving ends the visit). The board shows "Overridden · N unmet" from it. Never on share-link payloads. |
+| `entry_override_reason` | string | yes | no | *Added in 1.3* (#2656). The reason recorded with that override; `""` when `entry_override_at` is `null`. Never on share-link payloads. |
 | `blocker_count` | integer | yes | no | Number of active cards blocking this one — see [Relations](#relations-since-12). Counts only the `blocks` relation type, only where this card is the blocked end, and only where the blocking card is not archived. `relates_to` never contributes. The relation list itself is not on the card payload; fetch it from the relations endpoint. |
 
 **Example response**
@@ -245,7 +250,9 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
   "blocker_count": 1,
   "is_blocked": true,
   "blocked_at": null,
-  "blocked_reason": ""
+  "blocked_reason": "",
+  "entry_override_at": null,
+  "entry_override_reason": ""
 }
 ```
 
@@ -469,7 +476,7 @@ A full replace: an omitted key is cleared. Sending all three empty (`{}`) remove
 | `next_action` | string | no | Up to 200 characters, trimmed. Default `""` |
 | `target_date` | string / null | no | `YYYY-MM-DD`. Default `null`. An open dimension past its target date counts toward the card's "need attention" count |
 
-**Response** — `200 OK`, the full card, with the plan in `dimension_plans`.
+**Response** — `200 OK`, the full card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history (since 1.3, #2703): see [dimension plan edits](#card-activity-dimension-plan-edits-since-13).
 
 | Status | When |
 |---|---|
@@ -534,7 +541,7 @@ Since 1.3 (#2225), the role is checked before the body's shape: a caller below m
 | Field | Required | Description |
 |---|---|---|
 | `column_id` | ✓ | ID of the destination column (must belong to this board) |
-| `swimlane_id` | ✓ | ID of the destination swimlane (must belong to this board) |
+| `swimlane_id` | | ID of the destination swimlane (must belong to this board). *Optional since 1.3* (#2370): omitted or `null` keeps the card in its current swimlane, read under the move's lock, so a column-only move cannot put back a lane another user just changed. Earlier releases required it and answered `404` without it. |
 | `position` | | Target position within the destination cell (0-based, default: `0`). Out-of-range values are clamped: a negative value places the card first, a value past the last card places it last. A value that is not an integer returns `400` with body `{"detail": "position must be an integer."}` (since 1.2, #1570). |
 | `version` | | Optimistic concurrency token. When provided, the server rejects the move with `409 Conflict` (`code: "version_conflict"`) if the card has been modified since the client last fetched it. Omitting this field disables the OCC check. A move without `version` can still get `409 version_conflict` in one rare case: the card is changed by other writers between the server's read and its row lock on several consecutive attempts (the server re-reads and retries before giving up). Re-fetch and retry. |
 
@@ -584,6 +591,49 @@ Since 1.3 (#2225), the role is checked before the body's shape: a caller below m
 | `notes` | string | Optional notes recorded at move time (empty string by default) |
 
 The `movement` key is **absent** from the response when only the position changed within the same cell (no column or swimlane change) — a `CardMovement` record is created, and the `movement` key included, only when the card actually changes column or swimlane.
+
+#### Entry requirements (since 1.3, #1923)
+
+A column can require conditions on a card's custom fields before the card
+enters it ([configured per column](boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)).
+They are checked on a **forward** move into another column (target position
+greater than the source), on create and on restore, never on a backward move,
+a swimlane-only move, a sub-column move or a weight update. The column's
+`entry_enforcement` decides what happens:
+
+- `warn`: the write succeeds, and the `200`/`201` body gains an additive
+  `entry_unmet` list (the same item shape as below). The movement stores it
+  (`CardMovement.entry_unmet`), and since 1.3 (#2655) every movement read
+  returns it as `entry_unmet`: card and board movement history, the move
+  response's `movement`, a timeline `move` entry's `data`, the JSON export and
+  the MCP movement objects. It is `null` on a movement that recorded nothing.
+  The key is absent from the `200`/`201` body when everything was met.
+- `block`: `409`, unless an eligible actor (as for a soft WIP limit) retries
+  with `?force=true` **and** an `override_reason`. A missing reason is
+  `400 override_reason_required`, whoever the actor is.
+- `hard`: `409` for every role; `force` is ignored.
+
+```json
+{
+  "code": "entry_requirements_unmet",
+  "detail": "This card does not meet 1 entry requirement of \"Proposal\".",
+  "column_name": "Proposal",
+  "mode": "block",
+  "unmet": [{"requirement_uid": "r1", "operator": "gt", "operand": "50000",
+             "field_uid": "f1", "field_name": "Amount",
+             "field_set_uid": null, "field_set_name": null}],
+  "also": []
+}
+```
+
+`also` lists the bodies of the other limits the same write trips (for
+example a soft `wip_limit_exceeded`); one `force` and reason covers them all.
+When a hard WIP limit trips alongside an entry requirement, the hard body is
+returned and gains `also` naming the entry requirement. Bodies of writes that
+trip no entry requirement are unchanged. Over MCP there is no `force`, so
+`block` acts as `hard`. Clients older than 1.3 show their generic conflict
+message for this code; it can only occur on a column that opted into `block`
+or `hard`.
 
 #### WIP / weight limit enforcement
 
@@ -661,7 +711,7 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 ```
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/movements/`
-Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
+Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
 Activity log (field changes, comments, attachments, checklist events, and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
@@ -675,7 +725,7 @@ Activity log (field changes, comments, attachments, checklist events, and since 
 | `actor` | object \| `null` | User who triggered the event, or `null` if that user has since been deleted |
 | `created_at` | string | ISO 8601 timestamp |
 | `imported_from_username` | string \| `null` | *Since 1.2.* `null` unless the entry was created by a board import with history; then `actor` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
-| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). `null` on every other event type and on entries recorded before 1.3. Read-only |
+| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). On the dimension plan entries (`dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, #2703), the dimension field's name. `null` on every other event type and on entries recorded before 1.3. Read-only |
 | `assigned_by` | object \| `null` | *Since 1.3 (#2594).* On an `override_used` entry whose `from_value` is `assignee`, the user who assigned the card when the override was made, in the same shape as `actor`; a snapshot, so a later reassignment does not change it. `null` on every other entry, on admin overrides, on imported entries and once that user is deleted. Read-only |
 
 ```json
@@ -719,19 +769,19 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `move` | All `CardMovement` records |
 | `gate` | *Added in 1.3* (#2365). `CardGateTransition` records with no `movement`: `gate_passed` and `gate_reopened`. See [Gate entries](#timeline-gate-entries) |
 | `comment` | `comment_added` |
-| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `blocked`, `unblocked` (#1149) and `custom_field_changed` (#1921) |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `blocked`, `unblocked` (#1149), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
 | `attachment` | `attachment_added`, `attachment_deleted` |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371) |
 
-A `planned_released` entry (#2371) has `from_value` `parent_reached` (the parent reached or skipped past the column; no actor) or `pulled` (the child left To do early), and `to_value` the child's due date or `""`. A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` (no actor) and `to_value` `planned` or `now`. Neither names the parent, its board, its column or the person who moved the parent.
+A `planned_released` entry (#2371) has `from_value` `parent_reached` (the parent reached or skipped past the column; no actor) or `pulled` (the child left To do early), and `to_value` the child's due date or `""`. A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` (no actor; also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach) and `to_value` `planned` or `now`. Neither names the parent, its board, its column or the person who moved the parent.
 
 An `unblocked` entry's `data` also carries `block_duration_seconds` (*added in 1.3*, #1149): how long the block it closed lasted, or `null` when no closed block matches (an imported entry whose block history was not imported).
 
 <a id="timeline-gate-entries"></a>
 **Gate entries** (*added in 1.3*, #2365). A card moving between the sub-columns of a gated stage (see [Gated stages and gate transitions](#gated-stages-and-gate-transitions-13-1102)) writes a `CardGateTransition` row per gate crossed, and no movement. Those rows are `kind: "gate"` entries, with `event_type` `gate_passed` or `gate_reopened`, and `data` in the same shape as the move response's `gate_transitions` items (`id`, `card_uid`, `card_title`, `column`, `column_name`, `column_uid`, `sub_column_name`, `sub_column_uid`, `kind`, `from_index`, `to_index`, `reason`, `cause`, `movement`, `actor` as a username, `created_at`, `imported_from_username`). `sub_column_name` is the sub-column the card reached. `cause` is `move` for a move between sub-columns, `stage_edited` when a stage-settings change moved the card (its sub-column was removed), or `import`.
 
-A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column is a gated stage). So one move never shows as several entries.
+A gate crossed as part of a column or lane move is **not** a separate entry: that move's entry carries it in `data.from_gates_passed`, `data.from_gates_open` and `data.to_gates_passed` (also added in 1.3; `null` when neither column is a gated stage). A card's creation entry in a gated stage carries `to_gates_passed: 0` (*changed in 1.3*, #2822; creations recorded before the change keep `null`). So one move never shows as several entries.
 
 Gate entries are included when `event_types` is omitted, because omitting it means every event type. A client that names its groups (any list without `gate`) gets the same entries and `count` as before 1.3. A client that omits `event_types` and does not know `kind: "gate"` should skip those entries; the entry envelope is unchanged.
 
@@ -769,7 +819,8 @@ Gate entries are included when `event_types` is omitted, because omitting it mea
         "notes": "",
         "from_gates_passed": null,
         "from_gates_open": null,
-        "to_gates_passed": null
+        "to_gates_passed": null,
+        "entry_unmet": null
       }
     },
     {
@@ -850,7 +901,7 @@ One integer per `event_types` group, always every key (`gate` was added in 1.3 b
 | `actor` | object / null | User who triggered the event — `{ id, username, display_name, avatar_url }`. `null` for system-generated events |
 | `event_type` | string | Concrete event type (see group mapping table above). For `kind: "move"` entries this is the `movement_type` value (e.g. `"move"`, `"archived"`, `"unarchived"`) |
 | `imported_from_username` | string / null | *Since 1.2.* The underlying record's `imported_from_username` — `null` unless it came from a board import with history |
-| `data` | object | Raw fields from the underlying record. Shape differs by `kind` — see examples above. `move` entries include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`). `gate` entries carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)). `activity` entries include `event_type`, `from_value`, and `to_value`; since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`: the field's name on `custom_field_changed`, #1921; `null` on entries recorded before 1.3), and since 1.3 `override_used` entries carry `item_text` (the reason) and `assigned_by` (#2594: the activity's `assigned_by` user object, `null` when there is none). |
+| `data` | object | Raw fields from the underlying record. Shape differs by `kind` — see examples above. `move` entries include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`) and the Warn record `entry_unmet` (#2655, `null` when nothing was unmet). `gate` entries carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)). `activity` entries include `event_type`, `from_value`, and `to_value`; since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`: the field's name on `custom_field_changed`, #1921; `null` on entries recorded before 1.3; the dimension's name on the dimension plan entries, #2703), and since 1.3 `override_used` entries carry `item_text` (the reason) and `assigned_by` (#2594: the activity's `assigned_by` user object, `null` when there is none). |
 
 **Errors**
 
@@ -1218,7 +1269,7 @@ column is not sent here. Like the other row fields, it is not sent when
 
 **Add child** (#2208): create a new card on another board and link it under
 this card, in one request and one transaction. Body:
-`{"board_id": <int>, "title": "<text>", "apply_default_team": <bool, optional>, "expected_assignee_id": <int or null, optional>, "needed_at_column": <int or null, optional>}`. The card goes in that board's first
+`{"board_id": <int>, "title": "<text>", "apply_default_team": <bool, optional>, "expected_assignee_id": <int or null, optional>, "needed_at_column": <int or null, optional>, "due_date": "<YYYY-MM-DD> or null, optional"}`. The card goes in that board's first
 column (which must allow card creation) and first lane, and that cell's WIP
 and weight limits apply as for any create. `201` returns the new card, as
 `POST .../cards/` does.
@@ -1226,8 +1277,8 @@ and weight limits apply as for any create. `201` returns the new card, as
 - **Roles:** `member` or higher on both boards. A viewer or collaborator on
   this card's board gets `403` before the body is read.
 - **Target:** a `board_id` that does not exist, one you cannot open, one where
-  you are below `member`, one whose cards can have children, one whose first
-  column does not allow card creation, and this card's own board all answer the
+  you are below `member`, one whose cards can have children, one with no
+  swimlane or no column, one whose first column does not allow card creation, and this card's own board all answer the
   same `404`.
 - **Rules:** the same `400` codes as linking (`link_not_allowed`,
   `parent_is_child`, `parent_archived`, `children_on_other_board`, `children_limit`), decided
@@ -1310,19 +1361,22 @@ Any role on this card's board.
  "can_set_default": true,
  "boards": [{"id": 7, "name": "Delivery", "can_set_default": true}],
  "boards_total": 1,
- "disabled_reason": null}
+ "disabled_reason": null,
+ "unavailable": [{"id": 12, "name": "Backlog", "reason": "no_swimlane"}],
+ "unavailable_total": 1}
 ```
 
 - `fixed_board`: the board this card's children are already on, as
   `{"hidden": false, "id", "name", "can_add"}`, or `{"hidden": true}` when you
   cannot open it (Add child is then unavailable to you). `can_add` is false when
-  you are below `member` there or its first column no longer allows card
-  creation: Add child would be refused, so the dialog disables it. `null` when it has no children.
+  you are below `member` there, it has no swimlane or no column, or its first
+  column no longer allows card creation: Add child would be refused, so the dialog disables it. `null` when it has no children.
 - `default`: the board's [`default_child_board`](boards.md), only when you are
   `member` or higher there and it still qualifies; otherwise `null`, and the
   client asks which board to use.
 - `boards`: every board where you are `member` or higher whose cards cannot
-  have children and whose first column allows card creation, by name.
+  have children, that has a swimlane, and whose first column allows card
+  creation, by name.
   `can_set_default` is true when you administer both boards. At most **100**
   boards are listed (`CHILD_BOARD_OPTIONS_LIMIT`, since 1.3, #2449);
   `boards_total` is how many qualify in all, so a client can say "showing 100
@@ -1330,6 +1384,21 @@ Any role on this card's board.
   the listed `boards`: when it sorts past the first 100 it takes the last slot,
   so a client can preselect it.
 - `can_set_default` (top level): you administer this card's board.
+- `unavailable` (since 1.3, #2719): the boards where you are `member` or higher
+  whose cards cannot have children but that cannot take a child yet, so the
+  dialog can show them disabled instead of dropping them. Each is
+  `{"id", "name", "reason"}`, by name, at most **100**. `reason` is the first
+  failing check: `no_column` (the board has no columns), `no_swimlane` (it has
+  no swimlanes) or `first_column_closed` (its first column does not allow card
+  creation). A board whose cards can have children and this card's own board
+  are never listed; boards where you are below `member` are not named. Empty
+  when unauthenticated. Every reason is about creating a card: the link write
+  (`POST .../cards/{id}/parent/`, Link existing) checks none of them, so a client may
+  offer a `first_column_closed` board for linking (#2721).
+- `unavailable_total` (since 1.3, #2720): how many boards fail the rule in all.
+  `unavailable` holds at most 100 of them; when `unavailable_total` is greater
+  than its length the list was cut, so a client can say "Showing 100 of N".
+  `0` when unauthenticated.
 - `disabled_reason` (since 1.3, #2447): `"parent_archived"` when this card is
   archived, since Add child refuses an archived parent with that code; else `null`.
 - `default_team` (#2211, since 1.3): the default team of this card's lane, as
@@ -1346,6 +1415,10 @@ Empty lists and `null`s when this card's board cannot have children.
   reaches that column: it must be a column on this card's board after the
   one this card is in, else `400` keyed `needed_at_column` (also for a
   non-integer). See [Planned children](#planned-children-since-13).
+- **Due date** (#2549, since 1.3): `due_date` omitted or `null` stores no
+  date, as before. Otherwise a `YYYY-MM-DD` date (the same rule as a card
+  edit's `due_date`), else `400` keyed `due_date` and nothing is created. On a
+  planned child the date is stored but inactive until the child is released.
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/needed/`
 
@@ -1360,6 +1433,8 @@ plans the child again. `200` returns
   Every refusal is `400` keyed `needed_at_column` and names no column.
 - A card with no parent, or a missing key, is `400`. The card's due date is
   kept. A change records a `needed_changed` history row; a no-op records none.
+- **Events:** a change sends `card.parent_changed` `{card_ids}` on this card's board and, since #2370,
+  `card.children_changed` `{parent_id}` on the parent's board. A no-op sends neither.
 
 #### Planned children (since 1.3)
 
@@ -1438,18 +1513,31 @@ On a board with `cards_can_have_children`, each card carries `children_rollup`
 
 ```json
 {"visible": true, "total": 5, "done": 2, "doing": 1, "todo": 1, "blocked": 1,
- "last_moved_at": "2026-11-19T14:02:00Z"}
+ "last_moved_at": "2026-11-19T14:02:00Z",
+ "planned": 0, "planned_due_dates": [], "needed_not_started": []}
 ```
 
 The states partition `total`: a child that is blocked (a manual block or an
 open `blocks` relation, the same rule as `is_blocked`) counts as `blocked`
 whatever its column; otherwise `done` when its column has `is_done`, `todo`
-when it is in the child board's first column, else `doing`. Archived children
+when it is in the child board's first column, else `doing` (a planned child is
+its own bucket, below). Archived children
 are not counted. `last_moved_at` is the latest movement of any counted child,
 or `null`. A card with no children reads `total: 0`.
 
+*Since 1.3 (#2551).* A [planned child](#planned-children-since-13) that is not
+blocked or done counts in `planned`, not `todo`, and its moves never feed
+`last_moved_at`, so a parent whose remaining work is all planned does not read
+as "not started" or idle. `planned_due_dates` lists the planned children's
+stored dates (`YYYY-MM-DD`, sorted; compare with today yourself, as the board
+does for "1 planned date has passed"). `needed_not_started` is
+`[{"column_name", "count"}]`, in column order: children the parent released by
+reaching their Needed column that have not moved since. The column is on the
+parent's own board. Older clients that ignore the three keys read `todo` without
+planned children.
+
 When the caller cannot open the child board, the rollup is
-`{"visible": false, "total": N}` and nothing else: no state, time, title,
+`{"visible": false, "total": N}` and nothing else (none of the planned keys): no state, time, title,
 board or id (an accepted count-only disclosure, #1104).
 
 `children_rollup` is **present** on `GET .../full/`, the per-board card list and
@@ -1663,7 +1751,8 @@ On an in-stage move the body has no `movement` key. Leaving a stage with gates o
 - Card: `gates_passed` (integer, read-only).
 - Column: `sub_columns` (`[{id, uid, position, name}]`, `[]` on a plain column) and `tracks` (`[{id, field_id, field_uid, name, position}]`). Both are read-only on the column endpoints and are included on the public share view.
 - Swimlane: `not_applicable_field_ids` (integer list; not on the public share view).
-- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`.
+- Movement: `from_gates_passed`, `from_gates_open`, `to_gates_passed` (integer or null; null where that end's column is not a gated stage). "Left with gates open" is `from_gates_open > 0`. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822); one recorded before the change keeps `null`, as history is not rewritten.
+- Movement (#2655): `entry_unmet`, the [Warn record](#entry-requirements-since-13-1923), a list of unmet items (`requirement_uid`, `operator`, `operand`, `field_uid`, `field_name`, `field_set_uid`, `field_set_name`) or `null`. Read-only; never a card's value.
 
 ### `PUT /api/v1/boards/{board_id}/columns/{column_id}/stage/`
 
@@ -1699,6 +1788,18 @@ One entry per sub-column, in order: `cards` counts active cards and `archived_ca
 
 Every custom field value set, changed or cleared, on any transport, writes a card activity row with `event_type` `custom_field_changed`, `from_value` / `to_value` (`""` = no value), the actor, and `item_text` = the field's name at the time.
 
+### Card activity: dimension plan edits (since 1.3)
+
+*Added in 1.3* (#2703). Each [dimension plan](#dimension-plans-since-13) write records one card activity row for each part of the plan that changed, with the actor and `item_text` = the dimension field's name at the time. A write that repeats the stored plan records nothing.
+
+| `event_type` | `from_value` / `to_value` |
+|---|---|
+| `dimension_owner_changed` | The owner's username; `""` = Unassigned |
+| `dimension_next_action_changed` | The next action text in full (at most 200 characters); `""` = none |
+| `dimension_target_date_changed` | `YYYY-MM-DD`; `""` = no target date |
+
+They are in the timeline's `field` group and carry `item_text` like `custom_field_changed`. Board export and JSON import carry them with the card's other activities. `purge_card_history` removes them with the card's other activity rows.
+
 
 ## Force overrides: assignee basis, reasons and audit (since 1.3, #1923)
 
@@ -1707,7 +1808,7 @@ Every custom field value set, changed or cleared, on any transport, writes a car
 - **Who:** board admins and site admins, as before. When the board's `allow_assignee_override` is `true` (default `false`, admin-only to change), also the card's assignee with role `member`, provided someone else assigned the card to them (`assigned_by` is set and is not the caller).
 - **`override_reason`** (optional body field, string): stripped, at most 500 characters, no NUL bytes; otherwise `400 {"override_reason": ["..."]}`. **Required** for an assignee override: `400 {"code": "override_reason_required", "detail": "..."}`. Optional for an admin force (recorded as `""`), so existing clients keep working. Visible to everyone on the board.
 - **403 body** gains `code` (additive): `{"detail": "Only board admins can override a WIP limit.", "code": "force_not_permitted"}`. On a board with the switch on, `detail` reads `"Only board admins, or the card's assignee when someone else assigned it to them, can override a WIP limit."` (or `weight`). A self-assigned assignee on a board with the switch on gets `{"detail": "You assigned this card to yourself, so a board admin needs to move it anyway.", "code": "force_not_permitted", "reason": "self_assigned"}`.
-- **Response/broadcast:** when a limit was overridden, the create (`201`), move and restore bodies and the `card.moved` / `card.created` / `card.unarchived` frames carry an additive `override: {kinds: ["wip"|"weight", ...], actor_basis: "admin"|"site_admin"|"assignee", actor: {id, username}, reason}`. Absent otherwise.
+- **Response/broadcast:** when a limit was overridden, the create (`201`), move and restore bodies and the `card.moved` / `card.created` / `card.unarchived` frames carry an additive `override: {kinds: ["wip"|"weight"|"entry_requirements", ...], actor_basis: "admin"|"site_admin"|"assignee", actor: {id, username}, reason}`. Absent otherwise.
 - **Card field `assigned_by`** (read-only, user id or `null`): who set the current assignee. `null` when unassigned, imported, or the assigner was deleted; a `null` value is never eligible for the assignee basis.
-- **History:** each override writes one `CardOverride` row per kind and an `override_used` activity (`from_value` = basis, `to_value` = kinds, `item_text` = reason, `assigned_by` = who assigned the card on an `assignee` basis, #2594). The card's History reads "… (assignee override). Reason: … · Assigned by {name}"; with no assigner on the row it names no one.
+- **History:** each override writes one `CardOverride` row per kind and an `override_used` activity (`from_value` = basis, `to_value` = kinds, `item_text` = reason, `assigned_by` = who assigned the card on an `assignee` basis, #2594). The card's History reads "… (assignee override). Reason: … · Assigned by {name}"; with no assigner on the row it names no one. Since 1.3 (#2571), an `entry_requirements` kind reads "Moved this in anyway past its entry requirements (admin override). Reason: ..." and names any WIP or weight limit the same reason covered. Only the History text changed: the activity's `event_type`, `from_value`, `to_value` and `item_text` shapes are as before, and no request or response field was added or changed.
 - MCP tools take no `force`: a Block limit acts as Hard over MCP.

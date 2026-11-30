@@ -42,6 +42,17 @@ export function overrideAssignerSuffix(
     : "";
 }
 
+/**
+ * The Warn note on a history move row (#2655): "1 entry requirement not met"
+ * when the card entered a `warn` column without meeting its entry
+ * requirements (#1923), else null. The count only; the record names the
+ * requirements, never the card's values.
+ */
+export function movementEntryNote(m: Pick<CardMovement, "entry_unmet">): string | null {
+  const n = Array.isArray(m.entry_unmet) ? m.entry_unmet.length : 0;
+  return n > 0 ? `${n} entry requirement${n === 1 ? "" : "s"} not met` : null;
+}
+
 /** One-line description of a timeline activity entry (the History tab's row text). */
 export function activityLabel(
   event_type: string,
@@ -96,6 +107,15 @@ export function activityLabel(
     // Any custom field value change (#1921); item_text names the field.
     case "custom_field_changed":
       return `${d.item_text ? cappedName(d.item_text) : "Custom field"}: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
+    // #2703: dimension plan edits; item_text names the dimension.
+    case "dimension_owner_changed":
+      return `${d.item_text ? cappedName(d.item_text) : "Dimension"} owner: ${d.from_value || "Unassigned"} → ${d.to_value || "Unassigned"}`;
+    case "dimension_next_action_changed":
+      return `${d.item_text ? cappedName(d.item_text) : "Dimension"} next action: ${d.from_value || "(none)"} → ${d.to_value || "(none)"}`;
+    case "dimension_target_date_changed": {
+      const fmt = (iso: string) => (iso ? formatDateStr(iso, userDateFormat) : "(none)");
+      return `${d.item_text ? cappedName(d.item_text) : "Dimension"} target date: ${fmt(d.from_value)} → ${fmt(d.to_value)}`;
+    }
     // Cross-board links (#1104). The row names nothing about the other card,
     // not even its id (from_value and to_value are blank), because it may be on
     // a board this reader cannot open. The label ignores both values anyway.
@@ -134,11 +154,16 @@ export function activityLabel(
     // assigner (admin basis, older or imported row, deleted account) the row
     // names no one rather than guessing.
     case "override_used": {
-      const list = (d.to_value ?? "").split(",").filter(Boolean).map((k) => (k === "wip" ? "WIP" : k));
+      const raw = (d.to_value ?? "").split(",").filter(Boolean);
+      const list = raw.filter((k) => k !== "entry_requirements").map((k) => (k === "wip" ? "WIP" : k));
       const kinds = list.join(" and ");
       const noun = list.length > 1 ? "limits" : "limit";
       const basis = d.from_value === "assignee" ? "assignee override" : "admin override";
-      const head = `${kinds ? `${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}` : "Card"} ${noun} overridden (${basis})`;
+      // #2571: an entry-requirements override reads as the move it was, never
+      // as the raw kind ("Entry_requirements limit overridden").
+      const head = raw.includes("entry_requirements")
+        ? `Moved this in anyway past its entry requirements${kinds ? ` and the ${kinds} ${noun}` : ""} (${basis})`
+        : `${kinds ? `${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}` : "Card"} ${noun} overridden (${basis})`;
       const withReason = d.item_text ? `${head}. Reason: ${d.item_text}` : head;
       return `${withReason}${overrideAssignerSuffix(event_type, data)}`;
     }

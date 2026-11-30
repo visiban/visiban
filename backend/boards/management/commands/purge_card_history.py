@@ -132,7 +132,10 @@ _CARD_CONTENT_EVENTS = _CARD_PAYLOAD_EVENTS + (_broadcast.EVT_CARD_MOVED,)
 # Card keys whose values are the card's own content. ``blocked_reason`` (#1149)
 # is the free text of the block the purge deletes; ``is_blocked`` and
 # ``blocked_at`` say only that and when, like a position or a due date, and stay.
-_CARD_CONTENT_KEYS = ("title", "description", "blocked_reason")
+# ``entry_override_reason`` (#2656) is the same free text as the ``CardOverride``
+# row's ``reason`` the purge deletes and ``_redact_override`` nulls; its
+# ``entry_override_at`` is a time only, and stays.
+_CARD_CONTENT_KEYS = ("title", "description", "blocked_reason", "entry_override_reason")
 # Keys of the card's ``external_ref`` object ({provider, ref, url}) that
 # identify the linked work; ``provider`` is an enum and is kept, like a custom
 # field entry's ``field_definition``.

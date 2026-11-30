@@ -26,6 +26,14 @@ describe('the Summary tab and the analytics limits (#2428)', () => {
     expect(summaryMock).toHaveBeenCalledTimes(1)
   })
 
+  it('explains a timed-out request with no period advice and no Retry (#2645)', async () => {
+    summaryMock.mockRejectedValue({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
+    render(<SummaryView boardId={1} columns={[]} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('This took longer than the server allows. Ask your administrator.')
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(summaryMock).toHaveBeenCalledTimes(1)
+  })
+
   it('retries a busy server once, then explains it with a Retry that refetches', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     summaryMock.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy).mockRejectedValueOnce(new Error('no'))
@@ -45,6 +53,24 @@ describe('the Summary tab and the analytics limits (#2428)', () => {
     expect(await screen.findByRole('table')).toBeInTheDocument()
     expect(document.activeElement).not.toBe(document.body)
     expect(document.activeElement).toContainElement(screen.getByRole('table'))
+  })
+
+  it('aborts the running request on a board change and unmount, showing no error (#2776)', async () => {
+    const signals: AbortSignal[] = []
+    summaryMock.mockImplementation((_id, options) => new Promise((_resolve, reject) => {
+      const signal = options!.signal!
+      signals.push(signal)
+      signal.addEventListener('abort', () => reject(Object.assign(new Error('canceled'), { name: 'CanceledError' })))
+    }))
+    const { rerender, unmount } = render(<SummaryView boardId={1} columns={[]} />)
+    expect(signals[0].aborted).toBe(false)
+    rerender(<SummaryView boardId={2} columns={[]} />)
+    expect(signals[0].aborted).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText('Loading summary…')).toBeInTheDocument()
+    unmount()
+    expect(signals[1].aborted).toBe(true)
   })
 
   it('drops a pending busy retry on unmount', async () => {

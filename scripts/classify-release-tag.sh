@@ -10,7 +10,7 @@
 # (on both the GitLab registry and GHCR) at that pre-release build, from
 # v1.2.0-alpha.1 through v1.2.0-alpha.3 (about three days) before anyone
 # noticed. This is the second time this exact bug shape has hit this repo —
-# #1270 already fixed it once for docs-deploy's version resolution (see
+# #1270 already fixed it once for the docs job's version resolution (see
 # resolve-docs-version.sh). Extracting it here means the two real call sites
 # (backend-manifest/frontend-manifest, and scripts/release.sh's pre-tag
 # intent printout) share one classifier instead of two copies of the same
@@ -18,7 +18,7 @@
 # a --self-test.
 #
 # A "stable" tag matches ^v[0-9]+\.[0-9]+\.[0-9]+$ exactly (no pre-release
-# suffix) — the same classifier docs-deploy (resolve-docs-version.sh) and
+# suffix) — the same classifier resolve-docs-version.sh (used by docs-build) and
 # scripts/release.sh's own VERSION handling already use.
 #
 # Usage:
@@ -40,7 +40,7 @@ set -eu
 
 classify() {
   local tag="$1" minor
-  if echo "$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+  if grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tag"; then
     minor="$(echo "$tag" | grep -oE '^v[0-9]+\.[0-9]+' | tr -d 'v')"
     echo "STABLE=true"
     echo "ALIASES=latest,${minor}"

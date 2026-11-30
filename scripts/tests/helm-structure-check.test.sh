@@ -34,7 +34,11 @@ HOOK='templates/tests/api-connection.yaml|s/helm.sh\/hook: test/helm.sh\/hook: p
 case_ "control runs the whole check on the undamaged chart" pass "" "control: the undamaged chart passes"
 # A section that fails only when run alone (hidden dependency on another
 # section's global, an exit) must fail the control, not hide behind run_all_checks.
-case_ "control FAILS when a section fails alone on the undamaged chart" fail "" "image_pins fail ALONE" image_pins
+# The sabotage dies the way #2819 did (errexit inside a function, status 141,
+# no output of its own), and the log must still say what killed it, which needs
+# the gate's set -E (" && " separates needles).
+case_ "control FAILS when a section fails alone on the undamaged chart, and says why" fail "" \
+  "image_pins fail ALONE && output of image_pins, run alone: && image_pins: \`sabotaged= && failed with status 141 (line && image_pins ran alone and reached no pass verdict: exit status 141" image_pins
 case_ "targeted section catches its defect" pass "migrate_placement|hook|$HOOK" "is detected (migrate_placement)"
 case_ "unknown section FAILS, never skips" fail "no_such_section|hook|$HOOK" "unknown check section 'no_such_section'"
 case_ "a typo of a real section FAILS" fail "migrate_placment|hook|$HOOK" "unknown check section"
@@ -48,7 +52,7 @@ case_ "a fixture that breaks rendering still FAILS" fail "migrate_placement|nore
 
 # run_case <i>: run case i in <TMP>/r<i>; write r<i>/verdict ("ok" or a FAIL line).
 run_case() {
-  local i="$1" dir="$TMP/r$1" id want got log needle
+  local i="$1" dir="$TMP/r$1" id want got log needle one
   mkdir -p "$dir"
   want="${CASE_WANT[$i]}"; needle="${CASE_NEEDLE[$i]}"
   id="c$i"; [ -n "${CASE_SPEC[$i]}" ] || id=control   # the worker's control case is keyed by its id
@@ -58,10 +62,15 @@ run_case() {
   log="$(cat "$dir/$id.log" 2>/dev/null || true)"
   if [ "$got" != "$want" ]; then
     echo "  FAIL: ${CASE_DESC[$i]} (status=$got, want $want): $log" > "$dir/verdict"
-  elif [ -n "$needle" ] && [[ "$log" != *"$needle"* ]]; then
-    echo "  FAIL: ${CASE_DESC[$i]}: log lacks '$needle': $log" > "$dir/verdict"
   else
     echo ok > "$dir/verdict"
+    while [ -n "$needle" ]; do
+      one="${needle%% && *}"
+      if [[ "$log" != *"$one"* ]]; then
+        echo "  FAIL: ${CASE_DESC[$i]}: log lacks '$one': $log" > "$dir/verdict"; break
+      fi
+      [ "$needle" = "$one" ] && needle="" || needle="${needle#* && }"
+    done
   fi
 }
 if [ "${1:-}" = "--run-case" ]; then run_case "$2"; exit 0; fi
@@ -92,5 +101,19 @@ while IFS= read -r tags; do
     [[ " $sections_line " == *" $t "* ]] || { echo "  FAIL: table fixture names unknown section '$t'"; fail=1; }
   done
 done < <(tail -n +2 <<< "$known")
-[ "$fail" -eq 0 ] && echo "helm-structure-check.test: all $n cases + table check pass"
+# #2819: `cmd | head -1` under pipefail fails whenever cmd writes after head has
+# exited (SIGPIPE, 141), a scheduling race that killed check_spa_cache_policy
+# ~1.5% of the time. first_line reads all of its input, so it cannot. The
+# head -1 arm is the control: seq's output overfills the pipe, so head exiting
+# early SIGPIPEs it every time, proving this environment exercises the race.
+pipe_rc() { bash -c 'set -- helm/visiban; . "$0"; set +e; seq 1 300000 | '"$1"' >/dev/null; echo "$?"' "$TMP/lib.sh"; }
+[ "$(pipe_rc 'head -1')" = 141 ] || { echo "  FAIL: control: seq | head -1 did not die of SIGPIPE (got $(pipe_rc 'head -1')), so the first_line check below proves nothing"; fail=1; }
+[ "$(pipe_rc first_line)" = 0 ] || { echo "  FAIL: seq | first_line failed under pipefail (status $(pipe_rc first_line)); it must read all of its input"; fail=1; }
+[ "$(bash -c '. "$0"; printf "a\nb\n" | first_line' "$TMP/lib.sh")" = a ] || { echo "  FAIL: first_line does not print the first line"; fail=1; }
+# No early-closing reader may come back into the gate (comment lines exempt).
+if hits="$(grep -nE '\|[[:space:]]*head([^[:alnum:]_.-]|$)' "$GATE" | grep -vE '^[0-9]+:[[:space:]]*#')"; then
+  echo "  FAIL: scripts/helm-structure-check.sh pipes into head, which races SIGPIPE under pipefail (#2819); use first_line:"
+  echo "$hits"; fail=1
+fi
+[ "$fail" -eq 0 ] && echo "helm-structure-check.test: all $n cases + table, first_line and head-lint checks pass"
 exit "$fail"

@@ -39,6 +39,7 @@ function makeBoard(defs: SwimlaneCustomFieldDefinition[] = [AE, DEAL, MARGIN], r
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -58,7 +59,7 @@ function makeBoard(defs: SwimlaneCustomFieldDefinition[] = [AE, DEAL, MARGIN], r
 const rule = (id: number, field: number | null, op: 'is' | 'is_not' | 'between' | 'contains', extra: Record<string, unknown> = {}) =>
   ({ kind: 'rule' as const, id, join: 'and' as const, field, op, ...extra })
 
-function Harness({ initial, board = makeBoard(), onState }: { initial?: LaneFilter; board?: BoardFull; onState?: (f: FilterState) => void }) {
+function Harness({ initial, board = makeBoard(), onState, barProps }: { initial?: LaneFilter; board?: BoardFull; onState?: (f: FilterState) => void; barProps?: Partial<React.ComponentProps<typeof FilterBar>> }) {
   const [filters, setFilters] = useState<FilterState>(initial ? { ...EMPTY_FILTER, laneFilter: initial } : EMPTY_FILTER)
   return (
     <FilterBar
@@ -67,40 +68,41 @@ function Harness({ initial, board = makeBoard(), onState }: { initial?: LaneFilt
       onChange={(f) => { setFilters(f); onState?.(f) }}
       hiddenLaneCount={2}
       hiddenCount={3}
+      {...barProps}
     />
   )
 }
 
 const openPopover = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('button', { name: /^Lanes(, \d+ active)?$/ }))
+  await user.click(screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ }))
   return screen.findByRole('dialog', { name: 'Lane filters' })
 }
 
 describe('Lanes trigger', () => {
   it('is hidden when the viewer can rule on no swimlane field (admin-only ones hidden)', () => {
     render(<Harness board={makeBoard([MARGIN], 'member')} />)
-    expect(screen.queryByRole('button', { name: /^Lanes(, \d+ active)?$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).not.toBeInTheDocument()
   })
 
   // #2336 — the built-ins are always rulable, so the gate is laneFilterAvailable.
   it('is shown without custom fields once the board has two lanes or a lane filter', () => {
     const { unmount } = render(<Harness board={withLanes(makeBoard([], 'member'), [swimlane(1, {})])} />)
-    expect(screen.queryByRole('button', { name: /^Lanes(, \d+ active)?$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).not.toBeInTheDocument()
     unmount()
     const two = render(<Harness board={withLanes(makeBoard([], 'member'), [swimlane(1, {}), swimlane(2, {})])} />)
-    expect(screen.getByRole('button', { name: 'Lanes' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lane filters' })).toBeInTheDocument()
     two.unmount()
     const lf: LaneFilter = { items: [{ kind: 'rule', id: 1, join: 'and', field: 'name', op: 'is', value: 'Lane 1' }] }
     render(<Harness initial={lf} board={withLanes(makeBoard([], 'member'), [swimlane(1, {})])} />)
-    expect(screen.getByRole('button', { name: 'Lanes, 1 active' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lane filters, 1 active' })).toBeInTheDocument()
     // A real space before the badge keeps the visible text a whole-word match for the name (#2467).
-    expect(screen.getByRole('button', { name: 'Lanes, 1 active' }).textContent).toBe('Lanes 1')
+    expect(screen.getByRole('button', { name: 'Lane filters, 1 active' }).textContent).toBe('Lane filters 1')
   })
 
   it('names the active rule count and counts lane rules as one filter dimension', () => {
     const lf: LaneFilter = { items: [rule(1, 1, 'is', { value: 'Priya' }), rule(2, 2, 'between', { min: '5' }), rule(3, null, 'is')] }
     render(<Harness initial={lf} />)
-    const trigger = screen.getByRole('button', { name: 'Lanes, 2 active' })
+    const trigger = screen.getByRole('button', { name: 'Lane filters, 2 active' })
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(countActiveFilters({ ...EMPTY_FILTER, laneFilter: lf })).toBe(1)
@@ -123,7 +125,7 @@ describe('LaneFilterPopover', () => {
     expect(screen.getByText('Reads as: all lanes shown')).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Lanes(, \d+ active)?$/ })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).toHaveFocus()
   })
 
   it('builds a rule from the keyboard; it applies live and the Reads-as line follows', async () => {
@@ -149,7 +151,7 @@ describe('LaneFilterPopover', () => {
     expect(screen.getByText('Reads as: AE is not Priya')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Lanes, 1 active' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Lane filters, 1 active' })).toHaveFocus()
   })
 
   it('builds a checkbox rule with Yes or No and a multi-select rule with an entry (#2438)', async () => {
@@ -168,10 +170,91 @@ describe('LaneFilterPopover', () => {
     await user.click(within(dialog).getByRole('menuitem', { name: 'Pricing regions' }))
     await user.click(within(dialog).getByRole('button', { name: /^Filter 1 operator/ }))
     await user.click(within(dialog).getByRole('menuitem', { name: 'is not' }))
+    // 44px touch target on phones (#2659).
+    expect(within(dialog).getByRole('button', { name: /^Filter 1 value/ })).toHaveClass('max-sm:min-h-11')
     await user.click(within(dialog).getByRole('button', { name: /^Filter 1 value/ }))
-    await user.click(within(dialog).getByRole('menuitem', { name: 'EMEA' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'EMEA' }))
     expect(screen.getByText('Reads as: Pricing regions: not EMEA')).toBeInTheDocument()
     expect(onState.mock.calls.at(-1)![0].laneFilter.items[0]).toMatchObject({ field: 7, op: 'is_not', value: 'EMEA' })
+    // One value keeps the one-value shape (#2659).
+    expect(JSON.parse(JSON.stringify(onState.mock.calls.at(-1)![0].laneFilter.items[0]))).not.toHaveProperty('values')
+  })
+
+  it('a multi-select rule picks several values with the checklist, in choice order (#2659)', async () => {
+    const user = userEvent.setup()
+    const onState = vi.fn()
+    const MANY = def(7, 'Pricing regions', 'multi_select', { choices: ['EMEA', 'APAC', 'AMER'] })
+    render(<Harness board={makeBoard([MANY], 'member')} onState={onState} />)
+    const dialog = await openPopover(user)
+    await user.click(within(dialog).getByRole('button', { name: '+ Add filter' }))
+    await user.click(within(dialog).getByRole('button', { name: /^Filter 1 field/ }))
+    await user.click(within(dialog).getByRole('menuitem', { name: 'Pricing regions' }))
+    const trigger = within(dialog).getByRole('button', { name: 'Filter 1 value: Choose values' })
+    await user.click(trigger)
+    // The checklist stays inside the popover, so picking in it never closes the popover.
+    const menu = within(dialog).getByRole('group', { name: 'Filter 1 values' })
+    await user.click(within(menu).getByRole('checkbox', { name: 'APAC' }))
+    await user.click(within(menu).getByRole('checkbox', { name: 'EMEA' }))
+    expect(screen.getByRole('dialog', { name: 'Lane filters' })).toBeInTheDocument()
+    expect(screen.getByText('Reads as: Pricing regions: EMEA, APAC')).toBeInTheDocument()
+    const saved = onState.mock.calls.at(-1)![0].laneFilter.items[0]
+    expect(saved).toMatchObject({ field: 7, op: 'is', values: ['EMEA', 'APAC'] })
+    expect(JSON.parse(JSON.stringify(saved))).not.toHaveProperty('value')
+    expect(within(dialog).getByRole('button', { name: 'Filter 1 value: EMEA, APAC' })).toBeInTheDocument()
+    // Escape closes only the checklist.
+    await user.keyboard('{Escape}')
+    expect(within(dialog).queryByRole('group', { name: 'Filter 1 values' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Lane filters' })).toBeInTheDocument()
+    // Unticking back to one value returns to the one-value shape.
+    await user.click(within(dialog).getByRole('button', { name: /^Filter 1 value/ }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'APAC' }))
+    expect(onState.mock.calls.at(-1)![0].laneFilter.items[0]).toMatchObject({ value: 'EMEA' })
+    expect(JSON.parse(JSON.stringify(onState.mock.calls.at(-1)![0].laneFilter.items[0]))).not.toHaveProperty('values')
+    // Unticking the last one leaves a half-built rule that filters nothing.
+    await user.click(within(dialog).getByRole('checkbox', { name: 'EMEA' }))
+    expect(onState.mock.calls.at(-1)![0].laneFilter.items[0]).toMatchObject({ value: '' })
+    expect(screen.getByText(/1 incomplete filter ignored/)).toBeInTheDocument()
+  })
+
+  it('refuses a tick past the values cap and still allows unticking (#2659)', async () => {
+    const user = userEvent.setup()
+    const onState = vi.fn()
+    const choices = Array.from({ length: 101 }, (_, i) => `r${i}`)
+    const WIDE = def(7, 'Pricing regions', 'multi_select', { choices })
+    const lf: LaneFilter = { items: [rule(1, 7, 'is', { values: choices.slice(0, 100) })] }
+    render(<Harness initial={lf} board={makeBoard([WIDE], 'member')} onState={onState} />)
+    const dialog = await openPopover(user)
+    await user.click(within(dialog).getByRole('button', { name: /^Filter 1 value/ }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'r100' }))
+    expect(onState).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('checkbox', { name: 'r100' })).not.toBeChecked()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'r0' }))
+    expect(onState.mock.calls.at(-1)![0].laneFilter.items[0].values).toHaveLength(99)
+  })
+
+  it('shows a several-value lane rule as one Lanes chip, and keeps a stored value that is no longer a choice (#2659)', async () => {
+    const user = userEvent.setup()
+    const lf: LaneFilter = { items: [rule(1, 7, 'is_not', { values: ['EMEA', 'LATAM'] })] }
+    render(<Harness initial={lf} board={makeBoard([REGIONS], 'member')} />)
+    const chip = document.querySelector('[data-lane-chip]') as HTMLElement
+    expect(chip).toHaveTextContent('Pricing regions: none of EMEA, LATAM')
+    const dialog = await openPopover(user)
+    const trigger = within(dialog).getByRole('button', { name: 'Filter 1 value: EMEA, LATAM (not a choice)' })
+    // A truncated list stays readable from the trigger's title.
+    expect(trigger.querySelector('span[title]')).toHaveAttribute('title', 'EMEA, LATAM (not a choice)')
+    await user.click(trigger)
+    expect(within(dialog).getByRole('checkbox', { name: 'LATAM (not a choice)' })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: 'APAC' })).not.toBeChecked()
+    // Tab off the last checkbox closes the inline checklist; the popover stays open.
+    within(dialog).getByRole('checkbox', { name: 'LATAM (not a choice)' }).focus()
+    await user.tab()
+    expect(within(dialog).queryByRole('group', { name: 'Filter 1 values' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Lane filters' })).toBeInTheDocument()
+    // Moving between checkboxes inside it does not close it.
+    await user.click(within(dialog).getByRole('button', { name: /^Filter 1 value/ }))
+    within(dialog).getByRole('checkbox', { name: 'EMEA' }).focus()
+    await user.tab()
+    expect(within(dialog).getByRole('group', { name: 'Filter 1 values' })).toBeInTheDocument()
   })
 
   it('shows a checkbox lane rule as a Lanes chip', () => {
@@ -413,7 +496,7 @@ describe('LaneFilterPopover', () => {
     await openPopover(user)
     await user.click(screen.getByRole('button', { name: 'elsewhere' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Lanes(, \d+ active)?$/ })).not.toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).not.toHaveFocus()
   })
 })
 
@@ -436,8 +519,24 @@ describe('lane chips', () => {
     await user.keyboard('{Delete}')
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Lanes: Deal value 5 or more, remove'))
     await user.keyboard('{Delete}')
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Lanes(, \d+ active)?$/ })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Lane filters(, \d+ active)?$/ })).toHaveFocus())
     expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument()
+  })
+})
+
+describe('lane chips: edit and undo (#2696)', () => {
+  it('a lane chip opens the Lanes row on click and its removal goes through the undo callback', async () => {
+    const user = userEvent.setup()
+    const onEdit = vi.fn()
+    const undoable = vi.fn()
+    const lf: LaneFilter = { items: [rule(1, 1, 'is', { value: 'Priya' }), rule(2, 2, 'between', { min: '5' })] }
+    render(<Harness initial={lf} barProps={{ onEditChip: onEdit, onChangeUndoable: undoable }} />)
+    const chip = screen.getByRole('button', { name: 'Lanes: AE is Priya. Enter to edit, Delete to remove.' })
+    await user.click(chip)
+    expect(onEdit).toHaveBeenCalledWith('lanes', chip)
+    act(() => chip.focus())
+    await user.keyboard('{Delete}')
+    expect(undoable).toHaveBeenCalledWith(expect.objectContaining({ laneFilter: expect.anything() }), 'Lanes: AE is Priya removed')
   })
 })
 

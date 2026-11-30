@@ -20,6 +20,8 @@ interface Props {
    * #2208 chooser's boards otherwise, offered in a Board select.
    */
   boards: { id: number; name: string }[];
+  /** Says the board list may be incomplete (#2724); tied to the Board select with `aria-describedby`. */
+  capLine?: string | null;
   onLinked: (child: ChildCandidate, boardId: number) => void;
   onClose: () => void;
   /** Called before the link's await so the Children tab can mark its own write pending (rule R-C). Optional. */
@@ -43,7 +45,7 @@ function searchable(q: string): boolean {
  * and both cards log it in their history. "No matching cards" is the one answer for a missing card and a
  * card the viewer can't open.
  */
-export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, onLinked, onClose, onWriteStart, onWriteFailed }: Props) {
+export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, capLine, onLinked, onClose, onWriteStart, onWriteFailed }: Props) {
   const ids = useId();
   const listId = `${ids}-list`;
   const helperId = `${ids}-helper`;
@@ -192,12 +194,16 @@ export default function ChildCardPicker({ boardId, cardId, cardTitle, boards, on
                 }}
                 options={boards.map((b) => ({ value: String(b.id), label: b.name }))}
                 ariaLabel="Board"
+                ariaDescribedBy={capLine ? `${ids}-board-cap` : undefined}
                 disabled={submitting}
                 className="max-sm:min-h-11"
               />
             ) : (
               // Fixed: a parent's children all live on one board.
               <span className="text-sm text-fg">{boardName}</span>
+            )}
+            {capLine && (
+              <p id={`${ids}-board-cap`} className="text-xs text-fg-muted" data-testid="link-existing-boards-cap">{capLine}</p>
             )}
           </div>
 

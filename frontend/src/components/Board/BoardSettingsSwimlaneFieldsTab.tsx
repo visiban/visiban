@@ -3,11 +3,12 @@ import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { BoardFull, CustomFieldType, LaneTier, SwimlaneCustomFieldDefinition } from "../../types";
-import { DEFAULT_LANE_DETAILS_CAP, INLINE_FIELD_COUNT, LANE_DETAILS_CAP_OPTIONS, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
+import { BAND_MAX_COUNT, laneToggleState, DEFAULT_LANE_DETAILS_CAP, LANE_DETAILS_CAP_OPTIONS, effectiveLaneDetailsCap, isLegacyTiers, resolveLaneTiers } from "../../utils/laneBand";
 import ModalWrapper from "../shared/ModalWrapper";
 import { useDragSensors } from "../../hooks/useDragSensors";
 import { useSortableFieldDrag } from "../../hooks/useSortableFieldDrag";
 import { Toggle, ToggleField } from "../Common/Toggle";
+import HelpLink from "../Common/HelpLink";
 import {
   createSwimlaneCustomFieldDefinition,
   updateSwimlaneCustomFieldDefinition,
@@ -34,6 +35,8 @@ interface Props {
    * renders as a read-only line.
    */
   onUpdateBoardSettings?: (patch: Record<string, unknown>) => void;
+  /** #2663 — Band fields this screen shows. Omitted (unknown): no "fit on this screen" line. */
+  bandSlots?: number;
 }
 
 const ROW_CHIP_NAMES_HELP =
@@ -96,24 +99,19 @@ const TYPE_GLYPH: Record<CustomFieldType, string> = {
 
 /** Types whose definition carries a `choices` list (#1391: dropdown, multi-select). */
 const TIER_LABEL: Record<LaneTier, string> = { band: "Band", details: "Details", hidden: "Hidden" };
-const BAND_FULL_REASON = "The band holds 2 fields. Move one to Details first.";
+const BAND_FULL_REASON = `The band holds ${BAND_MAX_COUNT} fields. Move one to Details first.`;
 const detailsFullReason = (cap: number) => `Lane details hold ${cap} fields. Move one to Hidden first.`;
 
 /**
  * The local mirror of the server's materialization (#2439, `lane_field_tiers.materialize`):
- * the first tier write on a legacy board gives every row an explicit tier (first two Band,
- * next `cap` Details, the rest Hidden). Applied before the write so this tab shows what the
- * server will hold without waiting for the per-row `swimlane_custom_field.updated` events.
+ * the first tier write gives every null row the tier it already resolves to (on a board with
+ * no tiers set, first two Band, the rest Details with the cap grown to fit, #2658). Applied
+ * before the write so this tab shows what the server will hold without waiting for the per-row
+ * `swimlane_custom_field.updated` events.
  */
 function materializeLocal(fields: SwimlaneCustomFieldDefinition[], cap: number): SwimlaneCustomFieldDefinition[] {
-  if (!isLegacyTiers(fields)) {
-    const tiers = resolveLaneTiers(fields, cap);
-    return fields.map((f) => (f.band_visibility == null ? { ...f, band_visibility: tiers.get(f.id) } : f));
-  }
-  return fields.map((f, i) => ({
-    ...f,
-    band_visibility: i < INLINE_FIELD_COUNT ? "band" : i < INLINE_FIELD_COUNT + cap ? "details" : "hidden",
-  }));
+  const tiers = resolveLaneTiers(fields, cap);
+  return fields.map((f) => (f.band_visibility == null ? { ...f, band_visibility: tiers.get(f.id) } : f));
 }
 
 function hasChoices(t: CustomFieldType): boolean {
@@ -125,8 +123,8 @@ function hasChoices(t: CustomFieldType): boolean {
 // authoritative and will 400 regardless; this only drives the local affordance.
 //
 // #2303: no pin control. The swimlane band (#2271, docs/development/board-redesign.md
-// § Swimlane bands) shows the first two fields by position and all of them in the "N fields" grid,
-// so the `show_on_row` pin flag no longer changes anything on the board. The field
+// § Swimlane bands) shows each field by its tier (Band, Details behind "Show N more", Hidden; a
+// board with no tiers set derives them by position, #2658), so the `show_on_row` pin flag no longer changes anything on the board. The field
 // stays in the API and the TypeScript type (1.0 contract); this tab never sends it,
 // so a saved pin is left as it was.
 const FIELD_CAP = 30; // 15 until #2438
@@ -166,7 +164,7 @@ function formFromDefinition(d: SwimlaneCustomFieldDefinition): FormState {
  * control, a *hard* type lock instead of a soft warning, and different caps.
  * A shared component would carry every one of those as a conditional.
  */
-export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onFieldsUpdated, onUpdateBoardSettings }: Props) {
+export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onFieldsUpdated, onUpdateBoardSettings, bandSlots }: Props) {
   const [fields, setFields] = useState<SwimlaneCustomFieldDefinition[]>(
     () => [...board.swimlane_custom_field_definitions].sort((a, b) => a.position - b.position)
   );
@@ -180,18 +178,23 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [tierError, setTierError] = useState<string | null>(null);
-  const cap = board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP;
+  // #2658 "Grow cap to fit": a board with no tiers set reads with its cap grown to hold every
+  // Details field, and its first tier write stores that cap (sent as `board.updated`). Until that
+  // event lands, `grownCap` keeps the grown value so the counts never read the stale stored cap.
+  const [grownCap, setGrownCap] = useState(0);
+  useEffect(() => { setGrownCap(0); }, [board.lane_details_cap]);
+  const cap = Math.max(effectiveLaneDetailsCap(fields, board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP), grownCap);
   const tiers = resolveLaneTiers(fields, cap);
   const tierOf = (f: SwimlaneCustomFieldDefinition): LaneTier => tiers.get(f.id) ?? "details";
   const bandCount = fields.filter((f) => tierOf(f) === "band").length;
   const detailsCount = fields.filter((f) => tierOf(f) === "details").length;
-  const legacy = isLegacyTiers(fields);
+  const unset = isLegacyTiers(fields);
   const q = query.trim().toLowerCase();
   const visibleFields = q ? fields.filter((f) => f.name.toLowerCase().includes(q)) : fields;
   /** Why `tier` cannot be chosen for `def`, or null when it can (the server enforces the same rule). */
   const tierBlockedReason = (def: SwimlaneCustomFieldDefinition, tier: LaneTier): string | null => {
     if (tierOf(def) === tier) return null;
-    if (tier === "band" && bandCount >= INLINE_FIELD_COUNT) return BAND_FULL_REASON;
+    if (tier === "band" && bandCount >= BAND_MAX_COUNT) return BAND_FULL_REASON;
     if (tier === "details" && detailsCount >= cap) return detailsFullReason(cap);
     return null;
   };
@@ -200,12 +203,14 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     if (tierBlockedReason(def, tier)) return;
     const prev = fields;
     setTierError(null);
+    if (unset && cap > (board.lane_details_cap ?? DEFAULT_LANE_DETAILS_CAP)) setGrownCap(cap);
     commit(materializeLocal(fields, cap).map((f) => (f.id === def.id ? { ...f, band_visibility: tier } : f)));
     try {
       const updated = await updateSwimlaneCustomFieldDefinition(board.id, def.id, { band_visibility: tier });
       commit(materializeLocal(prev, cap).map((f) => (f.id === def.id ? updated : f)));
     } catch (err: unknown) {
       commit(prev);
+      setGrownCap(0);
       const detail = (err as { response?: { data?: { band_visibility?: unknown } } })?.response?.data?.band_visibility;
       setTierError(Array.isArray(detail) ? String(detail[0]) : typeof detail === "string" ? detail : "Couldn't change where this field shows. Try again.");
     }
@@ -213,8 +218,8 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
   const setCap = (next: number) => {
     if (!onUpdateBoardSettings || next === cap) return;
     setTierError(null);
-    // A cap change materializes a legacy board on the server too, so mirror it here.
-    if (legacy) commit(materializeLocal(fields, next));
+    // A cap change materializes a board with no tiers set on the server too, so mirror it here.
+    if (unset) commit(materializeLocal(fields, next));
     onUpdateBoardSettings({ lane_details_cap: next });
   };
   // Keeps DndContext's default keyboard reordering; adds touch press-and-hold (#1287).
@@ -409,6 +414,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
     // `!onUpdateBoardSettings` fallback.
     return (
       <div>
+        <p className="mb-2"><HelpLink topic="swimlane-fields" variant="text" /></p>
         <RowChipNamesSetting board={board} isAdmin={false} />
         <p className="text-sm text-fg-secondary mb-3">Only board admins can add or edit swimlane fields.</p>
         {fields.some((f) => f.is_admin_only) && (
@@ -421,7 +427,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
             {fields.map((f) => (
               <div key={f.id} className="flex items-center gap-3 py-2.5 border-b border-line/60 last:border-0">
                 <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[f.field_type]}</span>
-                <span className="flex-1 min-w-0 truncate text-sm text-fg" title={f.name}>{f.name}</span>
+                <span className="flex-1 min-w-0 break-words text-sm text-fg" title={f.name}>{f.name}</span>
                 <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[f.field_type]}</span>
                 {f.is_admin_only && <AdminOnlyFieldGlyph />}
               </div>
@@ -434,6 +440,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
 
   return (
     <div ref={tabRef}>
+      <p className="mb-2"><HelpLink topic="swimlane-fields" variant="text" /></p>
       {/* Artboard "4 · Swimlane fields" (#2439), top to bottom: header, row chip names toggle,
           summary bar, field list, the filters line, the help line, the preview. */}
       <div className="flex items-start justify-between gap-3 mb-3">
@@ -460,33 +467,39 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
       <RowChipNamesSetting board={board} isAdmin onUpdateBoardSettings={onUpdateBoardSettings} />
 
       {fields.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-end mb-3 p-3 rounded-lg border border-line bg-sunken" data-testid="swimlane-tier-summary">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start mb-3 p-3 rounded-lg border border-line bg-sunken" data-testid="swimlane-tier-summary">
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">On the band</p>
-            <p className="text-xs text-fg-muted">Always visible · max {INLINE_FIELD_COUNT}</p>
-            <p className="text-xs font-semibold text-fg mt-1" data-testid="swimlane-band-counter">{bandCount} / {INLINE_FIELD_COUNT}</p>
+            <p className="text-xs text-fg-muted">Beside the lane name · up to {BAND_MAX_COUNT}</p>
+            <p className="text-xs font-semibold text-fg mt-1" data-testid="swimlane-band-counter">
+              {bandCount} / {BAND_MAX_COUNT}
+              {bandSlots !== undefined && bandCount > bandSlots && <span className="font-normal text-fg-muted"> · {bandSlots} fit on this screen</span>}
+            </p>
+            {bandSlots !== undefined && bandCount > bandSlots && (
+              <p className="text-xs text-fg-muted mt-1">Narrower screens show the first fields and move the rest behind “Show N more”.</p>
+            )}
           </div>
           <div className="min-w-0">
             <p className="text-sm font-medium text-fg">In lane details</p>
             <p className="text-xs text-fg-muted">Behind “Show N more”</p>
-            <div className="flex items-center gap-2 mt-1">
-              <label htmlFor="lane-details-cap" className="text-xs text-fg-muted">up to</label>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+              <label htmlFor="lane-details-cap" className="text-xs text-fg-muted whitespace-nowrap"><span className="sr-only">In lane details </span>up to</label>
               <select
                 id="lane-details-cap"
                 value={cap}
                 disabled={!onUpdateBoardSettings}
                 onChange={(e) => setCap(Number(e.target.value))}
-                className="bg-surface border border-line rounded px-2 py-1 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="shrink-0 w-16 bg-surface border border-line rounded px-2 py-1 text-xs text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >
                 {LANE_DETAILS_CAP_OPTIONS.map((n) => (
-                  // A cap below the Details count would 400; a legacy board materializes into the new cap instead.
-                  <option key={n} value={n} disabled={!legacy && n < detailsCount}>{!legacy && n < detailsCount ? `${n} (below the ${detailsCount} in Details)` : n}</option>
+                  // A cap below the Details count would 400, on a board with no tiers set too (#2658: its cap grew to fit).
+                  <option key={n} value={n} disabled={n < detailsCount}>{n < detailsCount ? `${n} (below the ${detailsCount} in Details)` : n}</option>
                 ))}
               </select>
-              <span className={`text-xs font-semibold ${detailsCount > cap ? "text-warning" : "text-fg"}`} data-testid="swimlane-details-counter">{detailsCount} / {cap}</span>
+              <span className={`text-xs font-semibold whitespace-nowrap ${detailsCount > cap ? "text-warning" : "text-fg"}`} data-testid="swimlane-details-counter">{detailsCount} / {cap}</span>
             </div>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 sm:self-end">
             <label htmlFor="swimlane-field-find" className="sr-only">Find a field</label>
             <input
               id="swimlane-field-find"
@@ -610,7 +623,7 @@ export default function BoardSettingsSwimlaneFieldsTab({ board, isAdmin, onField
           <p className="mt-1 text-xs text-fg-muted">
             Hidden fields are left off the band and out of the details count. They are listed last in the lane details, under Hidden on band, and stay in filters and exports. Admin-only fields stay visible to admins only.
           </p>
-          <TierPreview board={board} fields={fields} tierOf={tierOf} />
+          <TierPreview board={board} fields={fields} tierOf={tierOf} bandSlots={bandSlots} />
         </>
       )}
 
@@ -738,15 +751,19 @@ function TierControl({ def, tier, blockedReason, onChange }: {
 }
 
 /** A live band built from the current settings (#2439): the name, the Band fields and "Show N more". */
-function TierPreview({ board, fields, tierOf }: {
-  board: BoardFull; fields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier;
+function TierPreview({ board, fields, tierOf, bandSlots = BAND_MAX_COUNT }: {
+  board: BoardFull; fields: SwimlaneCustomFieldDefinition[]; tierOf: (f: SwimlaneCustomFieldDefinition) => LaneTier; bandSlots?: number;
 }) {
   const lane = board.swimlanes?.[0];
   const values = new Map((lane?.custom_field_values ?? []).map((v) => [v.field_definition, v.value]));
-  const band = fields.filter((f) => tierOf(f) === "band");
+  const onBand = fields.filter((f) => tierOf(f) === "band");
+  // #2663: as on the lane, fields past this screen's slots count in "Show N more".
+  const band = onBand.slice(0, bandSlots);
   const details = fields.filter((f) => tierOf(f) === "details");
   const hidden = fields.filter((f) => tierOf(f) === "hidden");
-  const more = details.length + hidden.length;
+  const more = onBand.length - band.length + details.length + hidden.length;
+  // The lane's rule (#2723): no default-team row in a preview.
+  const toggle = laneToggleState(more, 0, band.length);
   return (
     <div className="mt-3" data-testid="swimlane-tier-preview">
       <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1">Preview</p>
@@ -756,12 +773,18 @@ function TierPreview({ board, fields, tierOf }: {
           const v = values.get(f.id);
           // The band's own renderer, so a multi-select, date or number shows as it will on the lane.
           return v
-            ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} />
+            ? <CustomFieldValueDisplay key={f.id} definition={f} value={v} variant="band" adminOnly={f.is_admin_only} singleLine />
             : <span key={f.id} className="text-fg-secondary">{f.name} <span className="text-fg font-medium">—</span></span>;
         })}
-        {more > 0 && <span className="text-xs text-fg-secondary">Show {more} more</span>}
+        {toggle.show && (
+          // The lane's toggle, drawn inert (#2723): after the Band fields, text-link color, chevron.
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-info-on-tint" data-testid="swimlane-tier-preview-toggle">
+            {toggle.text}
+            <svg aria-hidden="true" className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6l4 4 4-4" /></svg>
+          </span>
+        )}
       </div>
-      <p className="mt-1 text-xs text-fg-muted">Details: {details.length ? details.map((f) => f.name).join(", ") : "none"}</p>
+      <p className="mt-1 text-xs text-fg-muted">Details: {more > hidden.length ? [...onBand.slice(band.length), ...details].map((f) => f.name).join(", ") : "none"}</p>
       <p className="text-xs text-fg-muted">Hidden on band: {hidden.length ? hidden.map((f) => f.name).join(", ") : "none"}</p>
     </div>
   );
@@ -804,15 +827,15 @@ function FieldRow({ def, editing, dragDisabled, show, onEdit, onDelete, children
           <span aria-hidden="true">⋮⋮</span>
         </button>
         <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[def.field_type]}</span>
-        <span className="flex-1 min-w-0 truncate text-sm text-fg" title={def.name}>{def.name}</span>
-        <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
-        {/* Only the exception is marked. Admin-only is the default, so marking
+        {/* Before the name (#2713), the canvas's place for it. Only the exception is marked. Admin-only is the default, so marking
             it everywhere would be noise; a public field is the surprise. */}
         {def.is_admin_only && (
           <span title="Admin only — members and viewers can't see this field's values" className="shrink-0 flex items-center">
             <AdminOnlyFieldGlyph />
           </span>
         )}
+        <span className="flex-1 min-w-0 break-words text-sm text-fg" title={def.name}>{def.name}</span>
+        <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
         {show}
         <span className="flex items-center gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition shrink-0">
           <button type="button" onClick={onEdit} className="text-xs text-fg-tertiary hover:text-fg focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded" title={`Edit ${def.name}`} aria-label={`Edit ${def.name}`}>✎</button>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 /** The heatmap is the flow panel's Table view since #2262. */
 async function showTable() {
@@ -505,8 +505,13 @@ describe('AnalyticsView', () => {
           stalled_threshold_days: 0, staleness_threshold_days: 0, stale_warning_pct: pct,
         })
         renderTable(<AnalyticsView boardId={1} currentUserRole="admin" />)
-        // "1d" also appears outside the grid, so take the one inside a table cell.
-        return (await screen.findAllByText(`${avg}d`)).map((el) => el.closest('td')).find(Boolean) as HTMLElement
+        // "1d" also appears outside the grid, so take the one inside a table cell; the
+        // grid loads after the Overview, on demand (#2778).
+        return waitFor(() => {
+          const cell = screen.getAllByText(`${avg}d`).map((el) => el.closest('td')).find(Boolean)
+          if (!cell) throw new Error('no table cell yet')
+          return cell as HTMLElement
+        })
       }
       it('threshold 0, warning 0%, raw mean 0.96 (served 1.0) renders green', async () => {
         const cell = await leveled(1, 'ok')

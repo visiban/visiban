@@ -1154,7 +1154,7 @@ class ImportJsonDefaultsTests(ImportBase):
                     "checklist_items": 1,
                     "label_refs": 1,
                     "movements": 1,
-                    "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0,
+                    "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
                 },
             },
         )
@@ -1191,7 +1191,7 @@ class ImportJsonDefaultsTests(ImportBase):
                 "checklist_items": 1,
                 "label_refs": 1,
                 "movements": 2,
-                "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0,
+                "activities": 1, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
             },
         )
         self.assertEqual(Card.objects.count(), 0)
@@ -1220,7 +1220,7 @@ class ImportJsonDefaultsTests(ImportBase):
                     "checklist_items": 0,
                     "label_refs": 0,
                     "movements": 0,
-                    "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0,
+                    "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
                 }
                 base.update(expected)
                 self.assertEqual(skipped, base)
@@ -1613,7 +1613,7 @@ class ImportCsvTests(ImportBase):
                 "checklist_items": 0,
                 "label_refs": 3,
                 "movements": 0,
-                "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0,
+                "activities": 0, "colors": 0, "assignees": 0, "blocks": 0, "gate_transitions": 0, "relations": 0, "team_members": 0, "board_settings": 0,
             },
         )
         self.assertEqual(Card.objects.count(), 0)
@@ -1749,6 +1749,11 @@ class ExportJsonShapeTests(ExportBase):
                 "parent_name_singular",  # #2454
                 "parent_name_plural",
                 "cards_can_have_children",
+                "allow_assignee_override",  # #1923, additive
+                # #2761, additive
+                "time_zone", "commitment_column", "swimlane_rollup_field", "default_preset",
+                "health_status", "health_status_note", "health_review_days", "health_auto_enabled",
+                "health_off_track_cards",
                 "columns",
                 "swimlanes",
                 "labels",
@@ -1783,6 +1788,8 @@ class ExportJsonShapeTests(ExportBase):
                 "policy",  # #1101
                 "sub_columns",  # #1102, additive
                 "tracks",  # #1921, additive
+                "entry_enforcement",  # #1923, additive
+                "entry_requirements",
             ],
         )
         self.assertEqual(
@@ -1798,6 +1805,8 @@ class ExportJsonShapeTests(ExportBase):
                 "policy": None,
                 "sub_columns": [],
                 "tracks": [],
+                "entry_enforcement": None,
+                "entry_requirements": [],
             },
         )
         self.assertEqual(data["columns"][1]["is_done"], True)
@@ -1818,6 +1827,7 @@ class ExportJsonShapeTests(ExportBase):
                 "limit_columns",
                 # Lane health status (#2243), additive.
                 "health_status",
+                "default_team",  # #2761
                 # #1921, additive.
                 "not_applicable_tracks",
             ],
@@ -1836,6 +1846,7 @@ class ExportJsonShapeTests(ExportBase):
                 "limit_enforcement": None,
                 "limit_columns": None,
                 "health_status": None,
+                "default_team": [],
                 "not_applicable_tracks": [],
             },
         )
@@ -1888,6 +1899,8 @@ class ExportJsonShapeTests(ExportBase):
                 "created_by",
                 "archived_at",
                 "custom_field_values",
+                "custom_field_values_changed_at",
+                "dimension_plans",
                 "external_ref",
                 "comments",
                 "checklist",
@@ -2064,6 +2077,7 @@ class ExportJsonShapeTests(ExportBase):
                     "from_gates_passed": None,
                     "from_gates_open": None,
                     "to_gates_passed": None,
+                    "entry_unmet": None,
                 },
                 {
                     "from_column": "Todo",
@@ -2078,6 +2092,7 @@ class ExportJsonShapeTests(ExportBase):
                     "from_gates_passed": None,
                     "from_gates_open": None,
                     "to_gates_passed": None,
+                    "entry_unmet": None,
                 },
             ],
         )
@@ -2096,6 +2111,7 @@ class ExportJsonShapeTests(ExportBase):
                 "from_gates_passed",
                 "from_gates_open",
                 "to_gates_passed",
+                "entry_unmet",
             ],
         )
         self.assertEqual(
@@ -2456,7 +2472,7 @@ class ExportCsvShapeTests(ExportBase):
     ]
 
     def rows(self, **kw):
-        return list(csv.reader(io.StringIO(self.export("csv", **kw).content.decode())))
+        return list(csv.reader(io.StringIO(self.export("csv", **kw).getvalue().decode())))
 
     def test_header_row_without_cards(self):
         self.assertEqual(self.rows(), [self.HEADER])
@@ -3163,7 +3179,7 @@ class ExportGapTests(ExportBase):
         )
         CardMovement.objects.filter(pk=mv.pk).update(moved_at=when)
         rows = list(
-            csv.reader(io.StringIO(self.export("csv").content.decode()))
+            csv.reader(io.StringIO(self.export("csv").getvalue().decode()))
         )
         history_idx = rows[0].index("Movement History")
         self.assertEqual(rows[1][history_idx], f"{when.isoformat()}|Todo||owner")

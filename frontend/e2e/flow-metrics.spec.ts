@@ -1,198 +1,20 @@
 import { test, expect, type Page } from '@playwright/test'
-import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
+import {
+  BREAKDOWN_GROUPS, answerMetric, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, throughput, wipAge,
+} from './fixtures/analytics'
 
 // The Analytics Overview against mocked `metrics/*` and `analytics/` responses (#448, #2261, #2426). jsdom cannot
 // lay out SVG or resolve the color tokens, so this is what checks that the
 // charts actually draw, that the marks stay clickable through the stacked
 // layers, and that the drawer opens over the page.
 
-const DAY_MS = 86_400_000
-const isoDaysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString()
-const dateDaysAgo = (days: number) => isoDaysAgo(days).slice(0, 10)
-
-const owner = { id: 7, username: 'pat', display_name: 'Pat Lee', avatar_url: '' }
-const flowCard = (n: number) => ({
-  uid: `flowcard${String(n).padStart(8, '0')}`, id: n === 0 ? CARD.id : 1000 + n, title: n === 0 ? CARD.title : `Flow card ${n}`, archived: false, assignee: n % 2 ? owner : null,
-  swimlane: { id: BOARD_FULL.swimlanes[0].id, name: BOARD_FULL.swimlanes[0].name },
-})
-const cards = Array.from({ length: 24 }, (_, n) => flowCard(n))
-const columnUids = ['col-backlog', 'col-doing', 'col-review', 'col-done']
-
-const cycleTime = {
-  definition: 'the time from a first pull until the first done entry.',
-  sample_size: 24,
-  excluded_incomplete_history: 1,
-  percentiles: { p50: 4.2, p85: 8.1, p95: 12.6 },
-  samples: cards.map((card, n) => ({
-    card_uid: card.uid, value_days: 1 + (n * 13) / 24, start: isoDaysAgo(70 - n), end: isoDaysAgo(60 - 2 * n), reopened: n === 3,
-  })),
-  cards,
-}
-const throughput = {
-  definition: 'the number of cards whose first entry into a done column falls in a period.',
-  period: 'week',
-  total: 24,
-  // Differs from `total` on purpose: the Done box must show this one (#2288).
-  completed_in_range: 31,
-  median: 2,
-  samples: Array.from({ length: 12 }, (_, n) => ({
-    start: dateDaysAgo(84 - 7 * n), count: n % 4, card_uids: cards.slice(n, n + n % 4).map((c) => c.uid), started: n % 3,
-  })),
-  cards,
-}
-// The #2260 column-flow fields: a net change only, so entered - left matches the counts below.
-const columnFlow = (start: number, end: number) => ({
-  start_count: start, end_count: end,
-  entered: Math.max(end - start, 0), left: Math.max(start - end, 0),
-  entered_per_week: (Math.max(end - start, 0) * 7) / 89, left_per_week: (Math.max(start - end, 0) * 7) / 89,
-})
-const cumulativeFlow = {
-  definition: 'for each day, the number of cards in each column at the end of that day.',
-  // 20 first completions (not the done band's 22 entries): 20 * 7 / 89 = 1.6 avg / wk, where the old summed rate read 1.7 (#2307).
-  completed: 20,
-  completed_per_week: (20 * 7) / 89,
-  columns: [
-    { column_uid: 'col-backlog', column_name: 'Backlog', is_done: false, ...columnFlow(8, 8) },
-    { column_uid: 'col-doing', column_name: 'Doing', is_done: false, ...columnFlow(2, 9) },
-    { column_uid: 'col-review', column_name: 'Review', is_done: false, ...columnFlow(3, 3) },
-    { column_uid: 'col-done', column_name: 'Done', is_done: true, ...columnFlow(0, 22) },
-    { column_uid: null, column_name: null, is_done: false, ...columnFlow(0, 0) },
-  ],
-  days: Array.from({ length: 90 }, (_, n) => ({
-    date: dateDaysAgo(90 - n),
-    counts: { 'col-backlog': 8, 'col-doing': 2 + Math.floor(n / 12), 'col-review': 3, 'col-done': Math.floor(n / 4), null: 0 },
-  })),
-  bottleneck_column_uid: 'col-doing',
-}
-const wipAge = {
-  definition: 'how long an in-progress card has been in progress.',
-  sample_size: 12,
-  excluded_incomplete_history: 0,
-  cycle_time_percentiles: { p50: 4.2, p85: 8.1, p95: 12.6 },
-  columns: columnUids.slice(0, 3).map((uid, n) => ({ column_uid: uid, column_name: ['Backlog', 'Doing', 'Review'][n], wip_count: [5, 11, 3][n] })),
-  samples: cards.slice(0, 12).map((card, n) => ({
-    card_uid: card.uid,
-    column_uid: columnUids[n % 3],
-    value_days: 1 + n * 1.3,
-    start: isoDaysAgo(1 + n),
-    dwell_by_column: [{ column_uid: 'col-backlog', value_days: 1 }, { column_uid: 'col-doing', value_days: n * 1.3 }],
-    is_blocked: n % 5 === 0,
-    blocked_days: n % 5 === 0 ? 1.5 : 0,
-  })),
-  cards,
-}
-
-const dwell = {
-  definition: 'completed time in each column.',
-  sample_size: 24,
-  excluded_incomplete_history: 0,
-  columns: [
-    { column_uid: 'col-backlog', column_name: 'Backlog', sample_size: 24, percentiles: { p50: 1.1, p85: 2, p95: 3 } },
-    { column_uid: 'col-doing', column_name: 'Doing', sample_size: 24, percentiles: { p50: 2.1, p85: 4, p95: 6 } },
-    { column_uid: 'col-review', column_name: 'Review', sample_size: 24, percentiles: { p50: 0.8, p85: 1.5, p95: 2 } },
-  ],
-}
-const blocked = {
-  definition: 'manual blocks that overlapped the period.',
-  total: { days: 14.5, blocks: 10 },
-  blocked_now: 3,
-  columns: [{ column_uid: 'col-doing', column_name: 'Doing', days: 14.5, blocks: 10 }],
-  reasons: [{ reason: 'Waiting on security review', days: 6.5, blocks: 5 }],
-  reason_count: 1,
-}
-const attention = {
-  definition: 'blocked, past the 85th percentile, or stalled.',
-  stalled_threshold_days: 7,
-  cycle_time_percentiles: { p50: 4.2, p85: 8.1, p95: 12.6 },
-  items: [{ card_uid: cards[5].uid, column_uid: 'col-doing', swimlane_id: BOARD_FULL.swimlanes[0].id, age_days: 12, unmoved_days: 9, reasons: ['stalled'], block_reason: null }],
-  cards: [cards[5]],
-}
-
-// The Overview asks for its charts in one `metrics/overview` request (#2426). Each test answers a chart
-// by its endpoint's name, as before; the overview route builds its body from those answers, the
-// last one registered first (as page.route itself does), and an answer that returns undefined
-// falls through to the one before.
-type MetricAnswer = (url: URL) => unknown
-const metricAnswers = new WeakMap<Page, Array<[string, MetricAnswer]>>()
-const OVERVIEW_SECTIONS: Record<string, string> = {
-  'cycle-time': 'cycle_time', throughput: 'throughput', 'cumulative-flow': 'cumulative_flow',
-  'wip-age': 'wip_age', dwell: 'dwell', blocked: 'blocked', attention: 'attention',
-}
-const answerMetric = (page: Page, name: string, answer: MetricAnswer) => { metricAnswers.get(page)!.push([name, answer]) }
-
-async function routeOverview(page: Page) {
-  metricAnswers.set(page, [])
-  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/overview/**`, (route) => {
-    const url = new URL(route.request().url())
-    const answers = metricAnswers.get(page)!
-    const section = (name: string) => {
-      for (let i = answers.length - 1; i >= 0; i--) {
-        const [answered, answer] = answers[i]
-        if (answered !== name) continue
-        const body = answer(url)
-        if (body !== undefined) return body
-      }
-      throw new Error(`no answer for ${name}`)
-    }
-    const body = Object.fromEntries(Object.entries(OVERVIEW_SECTIONS).map(([name, key]) => [key, section(name)]))
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-  })
-}
-
-async function openAnalytics(page: Page) {
-  await routeAuth(page)
-  await routeBoard(page)
-  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/analytics/**`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        days: 90, columns: ['Doing'], done_columns: [], board_medians: {},
-        swimlanes: [{
-          id: BOARD_FULL.swimlanes[0].id, name: 'A very long swimlane name that must not widen the page',
-          avg_days_per_column: { Doing: 3 }, is_outlier: {}, age_avg_days_per_column: { Doing: 3 },
-          deal_velocity_days: 5, stalled_cards: [],
-        }],
-        stalled_threshold_days: 7, staleness_threshold_days: 7, stale_warning_pct: 50,
-      }),
-    }),
-  )
-  await routeOverview(page)
-  // Each chart's own endpoint still answers too: the cumulative-flow day drill-down calls it.
-  const metric = (name: string, body: unknown) => {
-    answerMetric(page, name, () => body)
-    return page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/${name}/**`, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
-    )
-  }
-  await metric('cycle-time', cycleTime)
-  await metric('throughput', throughput)
-  await metric('cumulative-flow', cumulativeFlow)
-  await metric('wip-age', wipAge)
-  await metric('dwell', dwell)
-  await metric('blocked', blocked)
-  await metric('attention', attention)
-  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/*/movements/`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([{
-        id: 1, card_uid: cards[0].uid, card_title: cards[0].title, from_column_name: '', to_column_name: 'Backlog',
-        movement_type: 'move', moved_at: isoDaysAgo(9), moved_by: owner,
-      }]),
-    }),
-  )
-  await page.goto(`/boards/${BOARD_FULL.id}?view=analytics`)
-  await expect(page.getByTestId('flow-wip-age')).toBeVisible({ timeout: 10_000 })
-}
-
 test.describe('flow metrics dashboard', () => {
-  test('names the bottleneck, states the headline numbers, and one filter refetches every panel in two requests', async ({ page }) => {
+  test('names the bottleneck, states the headline numbers, and one filter refetches every panel in one request', async ({ page }) => {
     await openAnalytics(page)
     const bottleneck = page.getByTestId('analytics-bottleneck')
     await expect(bottleneck.getByRole('heading', { name: 'Doing' })).toBeVisible()
-    await expect(bottleneck).toContainText('Cards wait 2.1 days here, about half of the whole cycle.')
+    await expect(bottleneck).toContainText('Cards spend 2.1 days here, about half of the whole cycle.')
     await expect(page.getByTestId('analytics-tiles')).toContainText('14.5days')
     await expect(page.getByTestId('analytics-attention')).toContainText(cards[5].title)
     await expect(page.getByTestId('analytics-blocked')).toContainText('Waiting on security review')
@@ -204,9 +26,11 @@ test.describe('flow metrics dashboard', () => {
     })
     await page.getByRole('button', { name: /^Date range/ }).click()
     await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
-    // Every chart comes from one `metrics/overview` request (#2426), not one request per chart.
-    await expect.poll(() => [...requested].sort()).toEqual(['analytics', 'overview'])
+    // Every chart comes from one `metrics/overview` request (#2426), not one request per chart, and the
+    // heatmap's `analytics/` waits for its Table view (#2778).
+    await expect.poll(() => [...requested].sort()).toEqual(['overview'])
     await expect(page.getByTestId('flow-wip-age')).toBeVisible()
+    expect(requested).toEqual(['overview'])
   })
 
   test('keeps Period in the URL (replace) and restores it on reload and from a copied link (#2318)', async ({ page }) => {
@@ -281,7 +105,7 @@ test.describe('flow metrics dashboard', () => {
     await box.click()
     const drawer = page.getByRole('dialog', { name: 'Doing' })
     await expect(drawer).toBeVisible()
-    await expect(drawer.getByText('Median wait')).toBeVisible()
+    await expect(drawer.getByText('Median time')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(drawer).toBeHidden()
     await expect(box).toBeFocused()
@@ -331,11 +155,22 @@ test.describe('flow metrics dashboard', () => {
     await expect(drawer).toBeHidden()
   })
 
-  test('aging dots are the only chart tab stops and Enter opens the drawer', async ({ page }) => {
+  test('the aging dots are one tab stop, the arrow keys move between them, and Enter opens the drawer (#2787)', async ({ page }) => {
     await openAnalytics(page)
-    const dot = page.getByTestId('flow-wip-age').getByRole('button', { name: /days in progress/ }).first()
-    await dot.focus()
-    await expect(dot).toBeFocused()
+    const panel = page.getByTestId('flow-wip-age')
+    const stop = panel.locator('[role="button"][tabindex="0"]')
+    await expect(stop).toHaveCount(1)
+    await stop.focus()
+    const first = await stop.getAttribute('data-mark')
+    await page.keyboard.press('ArrowRight')
+    const next = panel.locator('[data-mark]:focus')
+    await expect(next).toHaveCount(1)
+    expect(await next.getAttribute('data-mark')).not.toBe(first)
+    // The stop moved with focus, and Tab leaves the chart instead of visiting the next dot.
+    await expect(next).toHaveAttribute('tabindex', '0')
+    await page.keyboard.press('Tab')
+    await expect(panel.locator('[data-mark]:focus')).toHaveCount(0)
+    await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog')).toBeVisible()
   })
@@ -358,20 +193,6 @@ test.describe('flow metrics dashboard', () => {
 })
 
 test.describe('analytics swimlanes view (#2267)', () => {
-  const lane = (id: number, name: string, over: Record<string, unknown> = {}) => ({
-    id, name, position: id, group: null, finished: 20, in_progress: 2, median_days: 11, p85_days: 15, blocked_share: 0.1,
-    rolling_median: Array.from({ length: 8 }, (_, i) => ({ at: `2026-10-0${i + 1}`, median_days: 11, sample_size: 6 })),
-    status: 'in_line', trend: { direction: 'steady', first_days: 11, last_days: 11 }, ...over,
-  })
-  const comparison = {
-    definition: 'd', board: { finished: 60, median_days: 11, p85_days: 20 }, status_threshold_pct: 20, status_min_finished: 10,
-    grouping: null,
-    swimlanes: [
-      lane(1, 'A very long swimlane name that must not widen the page', { status: 'slower', median_days: 14.5, p85_days: 24, trend: { direction: 'slower', first_days: 10, last_days: 16 } }),
-      lane(2, 'Support', { status: 'faster', median_days: 7.5, p85_days: 12 }),
-      lane(3, 'Design', { finished: 4, median_days: null, p85_days: null, status: null, trend: null, blocked_share: null }),
-    ],
-  }
 
   async function openSwimlanes(page: Page) {
     await openAnalytics(page)
@@ -404,13 +225,6 @@ test.describe('analytics swimlanes view (#2267)', () => {
     expect(await page.getByTestId('analytics-page').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 })
-
-// Breakdowns (#2268): the grouped responses are answered only when the request carries `group_by`.
-const BREAKDOWN_GROUPS = [
-  { key: '1', name: 'Platform', member_keys: ['1'] },
-  { key: '2', name: 'Growth', member_keys: ['2'] },
-]
-const groupKeysOf = (n: number) => [String((n % 2) + 1)]
 
 test.describe('flow metrics breakdown (#2268)', () => {
   test('breaking down by swimlane colors the charts, and the legend isolates one group', async ({ page }) => {
@@ -478,3 +292,101 @@ test.describe('flow metrics breakdown (#2268)', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 })
+
+// The server's analytics limits (#2428, #2645), as the browser receives them on a filter change.
+test.describe('analytics refusals (#2787)', () => {
+  async function refuse(page: Page, status: number, code: string) {
+    await openAnalytics(page)
+    const seen = { requests: 0 }
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/overview/**`, (route) => {
+      seen.requests += 1
+      return route.fulfill({ status, headers: { 'Retry-After': '1' }, contentType: 'application/json', body: JSON.stringify({ code }) })
+    })
+    await page.getByRole('button', { name: /^Date range/ }).click()
+    await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
+    return seen
+  }
+  // The page keeps the last load under the failure line (#2786).
+  const expectKept = async (page: Page) => {
+    await expect(page.getByTestId('flow-metrics').getByRole('alert')).toContainText('The numbers below are from the last load.')
+    await expect(page.getByTestId('flow-wip-age').locator('[data-mark]').first()).toBeVisible()
+  }
+
+  test('busy: retries once on its own, then offers Retry', async ({ page }) => {
+    const seen = await refuse(page, 503, 'analytics_busy')
+    // The mocked API is cross-origin, so Retry-After is not readable and the 10 s default applies.
+    await expect(page.getByTestId('flow-metrics').getByRole('alert')).toContainText('Analytics is busy right now.', { timeout: 20_000 })
+    await expectKept(page)
+    expect(seen.requests).toBe(2)
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
+  })
+
+  for (const [name, status, code, copy] of [
+    ['too large', 422, 'analytics_too_large', 'This board has more history than this server is set up to analyze.'],
+    ['timed out', 503, 'analytics_timeout', 'This took longer than the server allows.'],
+  ] as const) {
+    test(`${name}: says what to do, is not retried and offers no Retry`, async ({ page }) => {
+      const seen = await refuse(page, status, code)
+      await expect(page.getByTestId('flow-metrics').getByRole('alert')).toContainText(copy)
+      await expectKept(page)
+      expect(seen.requests).toBe(1)
+      await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+    })
+  }
+})
+
+test.describe('analytics URL state (#2787)', () => {
+  const lane = BOARD_FULL.swimlanes[0]
+  const label = BOARD_FULL.labels[0]
+
+  test('Swimlane, Label and Break down by are restored from the URL, survive a reload and leave it when cleared', async ({ page }) => {
+    const sent: URLSearchParams[] = []
+    page.on('request', (request) => {
+      const url = new URL(request.url())
+      if (url.pathname.endsWith('/metrics/overview/')) sent.push(url.searchParams)
+    })
+    await openAnalytics(page, { query: `&a_swimlane=${lane.id}&a_label=${label.id}&a_by=swimlane` })
+    for (const reload of [false, true]) {
+      if (reload) await page.reload()
+      await expect(page.getByRole('button', { name: /^Swimlane/ })).toContainText(lane.name)
+      await expect(page.getByRole('button', { name: /^Label/ })).toContainText(label.name)
+      await expect(page.getByRole('button', { name: 'Break down by swimlane' })).toHaveAttribute('aria-pressed', 'true')
+      expect(sent.at(-1)?.get('swimlane_id')).toBe(String(lane.id))
+      expect(sent.at(-1)?.get('label_id')).toBe(String(label.id))
+      expect(sent.at(-1)?.get('group_by')).toBe('swimlane')
+    }
+    await page.getByRole('button', { name: 'Break down by none' }).click()
+    await expect(page).not.toHaveURL(/a_by=/)
+    await expect(page).toHaveURL(new RegExp(`a_swimlane=${lane.id}`))
+  })
+
+  test('the view, Group lanes by and Sort round-trip, and the view links carry real addresses', async ({ page }) => {
+    const board = {
+      ...BOARD_FULL,
+      swimlane_custom_field_definitions: [{ id: 5, name: 'Region', field_type: 'dropdown', options: ['North'], position: 0 }],
+    } as unknown as typeof BOARD_FULL
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/swimlanes/**`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(comparison) }))
+    await openAnalytics(page, { board })
+    const views = page.getByRole('navigation', { name: 'Analytics views' })
+    const link = views.getByRole('link', { name: 'Swimlanes' })
+    // What a modifier-click or "Copy link" would open (#2787).
+    const href = await link.getAttribute('href')
+    expect(href).toBe('?view=analytics&a_tab=swimlanes')
+    await link.click()
+    await expect(page).toHaveURL(/a_tab=swimlanes/)
+    await page.getByRole('button', { name: 'Group lanes by' }).click()
+    await page.getByRole('menuitem', { name: 'Region' }).click()
+    await page.getByRole('button', { name: 'Sort' }).click()
+    await page.getByRole('menuitem', { name: 'Fastest first' }).click()
+    await expect(page).toHaveURL(/a_group=5/)
+    await expect(page).toHaveURL(/a_sort=fastest/)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Group lanes by' })).toContainText('Region')
+    await expect(page.getByRole('button', { name: 'Sort' })).toContainText('Fastest first')
+    // The link's address, opened cold, lands on the view it names.
+    await page.goto(`/boards/${BOARD_FULL.id}${href}`)
+    await expect(page.getByTestId('swimlanes-finding')).toBeVisible()
+  })
+})
+

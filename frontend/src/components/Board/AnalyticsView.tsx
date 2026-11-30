@@ -1,15 +1,19 @@
+import HelpLink from "../Common/HelpLink";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { FlowFilters } from "../../api/flowMetrics";
 import type { Column, CustomFieldDefinition } from "../../types";
 import AnalyticsOverview from "./flowMetrics/AnalyticsOverview";
 import AnalyticsSwimlanes from "./flowMetrics/AnalyticsSwimlanes";
-import { ANALYTICS_PARAM, parseAnalyticsFilters, parseAnalyticsTab, useAnalyticsUrlParams, writeAnalyticsFilters, writeAnalyticsTab } from "./flowMetrics/analyticsUrlState";
+import type { SwimlaneSort } from "./flowMetrics/swimlanesFormat";
+import { ANALYTICS_PARAM, parseAnalyticsFilters, parseAnalyticsTab, parseSwimlaneGroup, parseSwimlaneSort, useAnalyticsUrlParams, writeAnalyticsFilters, writeAnalyticsTab, writeSwimlaneGroup, writeSwimlaneSort } from "./flowMetrics/analyticsUrlState";
 import type { AnalyticsUrlSource } from "./flowMetrics/analyticsUrlState";
 import { breakdownFields, breakdownFromParam, breakdownToParam } from "./flowMetrics/breakdown";
 import type { Breakdown } from "./flowMetrics/breakdown";
-import { formatDate } from "./flowMetrics/flowFormat";
-import { useAnalyticsFilters } from "./flowMetrics/useAnalyticsFilters";
+import { formatDate, resolveZone } from "./flowMetrics/flowFormat";
+import { DEFAULT_DAYS, useAnalyticsFilters } from "./flowMetrics/useAnalyticsFilters";
+import { ParentUnavailableState } from "./flowMetrics/FlowEmptyStates";
+import { parentPluralOf, useFlowParents } from "./flowMetrics/useFlowParents";
 
 const DAY_MS = 86_400_000;
 
@@ -27,6 +31,8 @@ interface Props {
   customFields?: Pick<CustomFieldDefinition, "id" | "name" | "field_type" | "position">[];
   /** Shown in the title row. */
   boardName?: string;
+  /** #2051 — the board's flow-metric time zone; null or omitted is UTC. */
+  timeZone?: string | null;
   /** Swimlane custom fields, for the Swimlanes view's "Group lanes by" (#2267). */
   swimlaneFields?: { id: number; name: string }[];
   /** "Go to board" and "Open on board" switch back to the board. */
@@ -39,19 +45,34 @@ interface Props {
   urlSource?: AnalyticsUrlSource;
 }
 
-/** The period in words, in UTC like every bucket: "Aug 16 – Nov 14". */
-function periodText({ days }: FlowFilters) {
-  const end = Date.now();
-  return `${formatDate(end - days * DAY_MS)} – ${formatDate(end)}`;
+/**
+ * A view link's real address (#2787): a modifier-click, a middle-click or "Copy link" must open
+ * that view, and the view is read from `a_tab`, beside `?view=analytics`.
+ */
+function viewHref(current: URLSearchParams, view: "overview" | "swimlanes"): string {
+  const params = new URLSearchParams(current);
+  params.set("view", "analytics");
+  writeAnalyticsTab(params, view);
+  return `?${params.toString()}`;
+}
+
+/** The period in words, in the board's zone like every bucket (UTC by default): "Aug 16 – Nov 14". */
+function periodText({ days }: FlowFilters, timeZone: string, fetchedAt: number | null) {
+  // Ends when the numbers arrived, as the cycle chart's axis does (#2786); now, only before the first answer.
+  const end = fetchedAt ?? Date.now();
+  return `${formatDate(end - days * DAY_MS, timeZone)} – ${formatDate(end, timeZone)}`;
 }
 
 /** Region 1 (#2261): the page title, the Beta badge, the board and the period. */
-function AnalyticsTitleRow({ boardName, filters, headingRef }: {
-  boardName?: string; filters: FlowFilters; headingRef: RefObject<HTMLHeadingElement | null>;
+function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone }: {
+  boardName?: string; filters: FlowFilters; fetchedAt: number | null; headingRef: RefObject<HTMLHeadingElement | null>; timeZone: string;
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
-      <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-fg focus:outline-none">Analytics</h2>
+      <div className="flex items-center gap-2">
+        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-fg focus:outline-none">Analytics</h2>
+        <HelpLink topic="analytics.definitions" />
+      </div>
       <span className="text-xs font-medium rounded px-1.5 py-0.5 bg-surface text-warning-on-tint ring-1 ring-inset ring-warning/40">
         Beta
       </span>
@@ -63,7 +84,7 @@ function AnalyticsTitleRow({ boardName, filters, headingRef }: {
             <span className="sr-only">, </span>
           </>
         )}
-        {periodText(filters)}
+        {periodText(filters, timeZone, fetchedAt)}
       </p>
     </div>
   );
@@ -82,21 +103,58 @@ function AnalyticsTitleRow({ boardName, filters, headingRef }: {
  */
 export default function AnalyticsView({
   boardId, currentUserRole, onOpenCard, swimlanes = [], labels = [], columns = [], boardName, onGoToBoard, swimlaneFields = [], customFields, urlSource,
+  timeZone,
 }: Props) {
+  const zone = resolveZone(timeZone || "UTC");
   const url = useAnalyticsUrlParams(urlSource);
   const { params: urlParams, update: updateUrl } = url;
   const { filters: urlFilters, setFilters } = useAnalyticsFilters(url);
   // An id the board does not have (a deleted lane, a link from another board) is dropped, and an
   // empty list has no ids, so it drops every id: the server 400s on a label_id the board lacks.
   // BoardView mounts this only once the board (and so its lists) has loaded, so empty never means "loading".
-  const filters = useMemo<FlowFilters>(() => ({
-    ...urlFilters,
-    swimlaneId: swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null,
-    labelId: labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null,
-  }), [urlFilters, swimlanes, labels]);
+  // Keyed on the validated ids, not the lists (#2777): every full-board reload (a tab refocus, a
+  // socket reconnect) hands down new swimlane and label arrays with the same ids, and a new
+  // `filters` would refetch every chart and close an open drill-down.
+  const swimlaneId = swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null;
+  const labelId = labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null;
+  const { days } = urlFilters;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
+  const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
+  const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
+  // The Parent filter (#2754). A parent the list does not hold, or that the server refused after the
+  // list was read, is not sent: the page shows its one "isn't on this board" state instead. While the
+  // list loads (or if it failed) the id is sent, and the server's one 400 decides.
+  const parents = useFlowParents(boardId);
+  const urlParentId = urlFilters.parentId ?? null;
+  const [rejectedParent, setRejectedParent] = useState<number | null>(null);
+  // The refused request's period is on no numbers now: the title row goes back to the selection.
+  const rejectParent = useCallback((id: number) => { setFetched(null); setRejectedParent(id); }, []);
+  const parentUnavailable = urlParentId !== null && (
+    rejectedParent === urlParentId
+    || (parents.status === "ready" && !parents.data.parents.some((p) => p.id === urlParentId))
+  );
+  const parentId = parentUnavailable ? null : urlParentId;
+  const filters = useMemo<FlowFilters>(
+    () => ({ days, swimlaneId, labelId, ...(parentId !== null && { parentId }) }), [days, swimlaneId, labelId, parentId],
+  );
+  // Both unmount the state whose button was pressed: focus moves to the page heading first.
+  const dropParent = useCallback(() => {
+    headingRef.current?.focus();
+    setFetched(null);
+    setFilters((current) => ({ ...current, parentId: null }));
+  }, [setFilters]);
+  const clearAll = useCallback(() => {
+    headingRef.current?.focus();
+    setFetched(null);
+    setFilters({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null });
+  }, [setFilters]);
   const view = parseAnalyticsTab(urlParams);
   const setView = useCallback((next: "overview" | "swimlanes") => updateUrl((p) => writeAnalyticsTab(p, next)), [updateUrl]);
+  const swimlaneSort = parseSwimlaneSort(urlParams);
+  const setSwimlaneSort = useCallback((next: SwimlaneSort) => updateUrl((p) => writeSwimlaneSort(p, next)), [updateUrl]);
+  const groupId = parseSwimlaneGroup(urlParams, swimlaneFields);
+  const setGroupId = useCallback((next: number | null) => updateUrl((p) => writeSwimlaneGroup(p, next)), [updateUrl]);
   const eligibleFields = useMemo(() => breakdownFields(customFields ?? []), [customFields]);
   const breakdownRaw = urlParams.get(ANALYTICS_PARAM.by);
   const breakdown = useMemo(() => breakdownFromParam(breakdownRaw, eligibleFields), [breakdownRaw, eligibleFields]);
@@ -104,8 +162,6 @@ export default function AnalyticsView({
     const value = breakdownToParam(next);
     if (value === null) p.delete(ANALYTICS_PARAM.by); else p.set(ANALYTICS_PARAM.by, value);
   }), [updateUrl]);
-  // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
-  const [fetchedFilters, setFetchedFilters] = useState<FlowFilters | null>(null);
   // One update: the Overview mounts already filtered to the lane, never unfiltered first.
   const openSwimlane = useCallback((swimlaneId: number) => {
     // One URL write for both, so the Overview never mounts unfiltered.
@@ -113,22 +169,22 @@ export default function AnalyticsView({
       writeAnalyticsFilters(p, { ...parseAnalyticsFilters(p), swimlaneId });
       writeAnalyticsTab(p, "overview");
     });
-    setFetchedFilters(null);
+    setFetched(null);
   }, [updateUrl]);
   return (
     <div className="flex-1 overflow-y-auto bg-page" data-testid="analytics-page">
       <div className="flex flex-col gap-4 p-4 min-w-0">
-        <AnalyticsTitleRow boardName={boardName} filters={fetchedFilters ?? filters} headingRef={headingRef} />
+        <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone} />
         <nav aria-label="Analytics views" className="flex gap-6 border-b border-line">
           {([["overview", "Overview"], ["swimlanes", "Swimlanes"]] as const).map(([id, text]) => (
             <a
               key={id}
-              href={`#analytics-${id}`}
+              href={viewHref(urlParams, id)}
               aria-current={view === id ? "page" : undefined}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault(); // the choice is written to ?a_tab= (replace), not followed as a hash link
-                if (view !== id) { setFetchedFilters(null); setView(id); }
+                event.preventDefault(); // the choice is written to ?a_tab= (replace), not followed as a navigation
+                if (view !== id) { setFetched(null); setView(id); }
               }}
               className={`px-1 py-2 -mb-px text-sm border-b-2 min-h-6 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded-t ${
                 view === id ? "font-semibold text-fg border-primary-emphasis underline underline-offset-4" : "text-fg-secondary border-transparent hover:text-fg"
@@ -138,15 +194,29 @@ export default function AnalyticsView({
             </a>
           ))}
         </nav>
-        {view === "swimlanes" ? (
+        {parentUnavailable ? (
+          <ParentUnavailableState
+            term={parents.status === "ready" ? parents.data.term ?? "Parent" : "Parent"}
+            plural={parentPluralOf(parents)}
+            onShowAll={dropParent}
+            onClearAll={clearAll}
+          />
+        ) : view === "swimlanes" ? (
           <AnalyticsSwimlanes
             boardId={boardId}
             filters={filters}
             onFiltersChange={setFilters}
             labels={labels}
             swimlaneFields={swimlaneFields}
+            sort={swimlaneSort}
+            onSortChange={setSwimlaneSort}
+            groupId={groupId}
+            onGroupChange={setGroupId}
             onOpenSwimlane={openSwimlane}
-            onFetchedFilters={setFetchedFilters}
+            onFetchedFilters={reportFetched}
+            timeZone={timeZone}
+            parents={parents.status === "ready" ? parents.data : undefined}
+            onParentRejected={rejectParent}
           />
         ) : (
         <AnalyticsOverview
@@ -163,11 +233,14 @@ export default function AnalyticsView({
           onOpenCard={onOpenCard}
           onGoToBoard={onGoToBoard}
           headingRef={headingRef}
-          onFetchedFilters={setFetchedFilters}
+          onFetchedFilters={reportFetched}
+          timeZone={timeZone}
+          parents={parents}
+          onParentRejected={rejectParent}
         />
         )}
         <p className="text-xs text-fg-tertiary">
-          Calendar days in UTC, from each card&apos;s movement history. Filters use each card&apos;s current swimlane
+          Calendar days in {zone === "UTC" ? "UTC" : zone.replace(/_/g, " ")}, from each card&apos;s movement history. Filters use each card&apos;s current swimlane
           and labels. Analytics is in beta: data may be incomplete in some configurations, so results are best used as
           directional guidance.
         </p>

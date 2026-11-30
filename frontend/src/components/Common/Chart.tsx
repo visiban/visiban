@@ -1,3 +1,5 @@
+import HelpLink from "./HelpLink";
+import type { HelpTopicKey } from "../../help/topics";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { CHART_COLORS, CHART_HUE, spreadLabels } from "../../utils/chartScale";
@@ -77,10 +79,12 @@ interface ChartFrameProps {
    * nested in it (#2028).
    */
   hits?: (geometry: ChartGeometry) => ReactNode;
+  /** The interactive layer's name; say there how to move through it when it is one tab stop. */
+  hitsLabel?: string;
 }
 
 /** Scales, axes and the two stacked layers. Marks come from the caller. */
-export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yTicks, marks, hits }: ChartFrameProps) {
+export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yTicks, marks, hits, hitsLabel = "Chart marks" }: ChartFrameProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useChartWidth(ref);
   const m: ChartMargin = { top: 16, right: 16, bottom: 28, left: 40, ...margin };
@@ -99,8 +103,9 @@ export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yT
         height={height}
         className="block"
       >
-        {yTicks(geometry).map((tick) => (
-          <g key={tick.label}>
+        {yTicks(geometry).map((tick, index) => (
+          // Keyed by position: two ticks may share a label (two truncated column names, #2787).
+          <g key={index}>
             <line
               x1={geometry.x0} x2={geometry.x1} y1={tick.at} y2={tick.at}
               className="stroke-line-subtle" strokeWidth={1}
@@ -110,8 +115,8 @@ export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yT
             </text>
           </g>
         ))}
-        {xTicks(geometry).map((tick) => (
-          <text key={tick.label} x={tick.at} y={geometry.y1 + 18} textAnchor="middle" className="fill-fg-tertiary text-xs">
+        {xTicks(geometry).map((tick, index) => (
+          <text key={index} x={tick.at} y={geometry.y1 + 18} textAnchor="middle" className="fill-fg-tertiary text-xs">
             {tick.label}
           </text>
         ))}
@@ -124,7 +129,7 @@ export function ChartFrame({ labelledBy, label, height = 260, margin, xTicks, yT
       {hits && (
         <svg
           role="group"
-          aria-label="Chart marks"
+          aria-label={hitsLabel}
           viewBox={viewBox}
           width={width}
           height={height}
@@ -195,14 +200,22 @@ interface ChartHitProps {
 }
 
 /** A point's interactive target: 24px whatever the mark's size, ringed on hover and focus. */
-export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color = "hue" }: ChartHitProps & { x: number; y: number }) {
+export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color = "hue", markId, onKeyDown, onFocus }: ChartHitProps & {
+  x: number; y: number;
+  /** For a roving tab stop (#2787): the mark's id, and the caller's arrow keys and focus tracking. */
+  markId?: string;
+  onKeyDown?: (event: KeyboardEvent<SVGGElement>) => void;
+  onFocus?: () => void;
+}) {
   return (
     <g
+      data-mark={markId}
+      onFocus={onFocus}
       role="button"
       aria-label={label}
       tabIndex={tabbable ? 0 : -1}
       onClick={onSelect}
-      onKeyDown={(event) => activateOnKey(event, onSelect)}
+      onKeyDown={(event) => { activateOnKey(event, onSelect); onKeyDown?.(event); }}
       className="group cursor-pointer outline-none"
     >
       <title>{label}</title>
@@ -211,6 +224,13 @@ export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color =
         cx={x} cy={y} r={8} fill="none" stroke={CHART_COLORS[color as ChartColor] ?? color} strokeWidth={2}
         className="opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity motion-reduce:transition-none"
       />
+      {markId !== undefined && (
+        // A roving stop's focus must show on a mark that already wears a ring this size (past P85, #2787).
+        <circle
+          data-focus-ring cx={x} cy={y} r={11} fill="none" stroke="rgb(var(--fg))" strokeWidth={2}
+          className="opacity-0 group-focus:opacity-100"
+        />
+      )}
     </g>
   );
 }
@@ -324,11 +344,46 @@ interface ChartPanelProps {
    */
   view?: ChartPanelView;
   onViewChange?: (view: ChartPanelView) => void;
+  /** Registry topic (#2593): one "?" help link beside the heading. */
+  help?: HelpTopicKey;
+  /** Extra header controls before Chart | Table, such as the Cycle time | Lead time switch (#2756). */
+  controls?: ReactNode;
+}
+
+/**
+ * A two-way pressed-button switch in a chart header: Chart | Table, and the
+ * Cycle time | Lead time measure (#2756), so both read and behave the same.
+ */
+export function ChartSwitch<T extends string>({ label, options, value, onChange, capitalize = false }: {
+  label: string; options: [T, string][]; value: T; onChange: (value: T) => void; capitalize?: boolean;
+}) {
+  return (
+    <div className="flex rounded overflow-hidden border border-line-strong shrink-0" role="group" aria-label={label}>
+      {options.map(([option, text], index) => (
+        <button
+          key={option}
+          type="button"
+          onClick={() => onChange(option)}
+          aria-pressed={value === option}
+          className={`inline-flex items-center gap-1 px-3 py-1 text-xs ${capitalize ? "capitalize " : ""}transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
+            index < options.length - 1 ? "border-r border-line-strong" : ""
+          } ${
+            value === option
+              ? "bg-primary text-on-primary"
+              : "text-fg-tertiary hover:text-fg-secondary hover:bg-surface-hover"
+          }`}
+        >
+          <ActiveMark active={value === option} />
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** One chart with its heading, Chart | Table toggle and finding sentence. */
 export function ChartPanel({
-  title, summary, notes = [], definition, table, children, testId, view: controlledView, onViewChange,
+  title, summary, notes = [], definition, table, children, testId, view: controlledView, onViewChange, help, controls,
 }: ChartPanelProps) {
   const [localView, setLocalView] = useState<ChartPanelView>("chart");
   const view = controlledView ?? localView;
@@ -346,26 +401,20 @@ export function ChartPanel({
       className="bg-surface border border-line rounded-lg p-4 flex flex-col gap-2 min-w-0"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id={headingId} className="text-sm font-semibold text-fg">{title}</h2>
-        <div className="flex rounded overflow-hidden border border-line-strong shrink-0" role="group" aria-label={`${title} view`}>
-          {(["chart", "table"] as ChartPanelView[]).map((option, index) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => setView(option)}
-              aria-pressed={view === option}
-              className={`inline-flex items-center gap-1 px-3 py-1 text-xs capitalize transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
-                index === 0 ? "border-r border-line-strong" : ""
-              } ${
-                view === option
-                  ? "bg-primary text-on-primary"
-                  : "text-fg-tertiary hover:text-fg-secondary hover:bg-surface-hover"
-              }`}
-            >
-              <ActiveMark active={view === option} />
-              {option}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 id={headingId} className="text-sm font-semibold text-fg">{title}</h2>
+          {help && <HelpLink topic={help} />}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {controls}
+          <ChartSwitch
+            label={`${title} view`}
+            // Lower-case text shown capitalized: the accessible names stay "chart" and "table".
+            options={[["chart", "chart"], ["table", "table"]] as [ChartPanelView, string][]}
+            capitalize
+            value={view}
+            onChange={setView}
+          />
         </div>
       </div>
       <p id={summaryId} className="text-sm text-fg-secondary">{summary}</p>

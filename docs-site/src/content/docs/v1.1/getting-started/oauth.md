@@ -1,5 +1,6 @@
 ---
 title: "OAuth Setup"
+lastUpdated: false
 ---
 
 Visiban supports Google, GitHub, and GitLab OAuth login. All three are optional — username/email + password login always works.

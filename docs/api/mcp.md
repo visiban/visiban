@@ -140,7 +140,7 @@ A token intended for both an agent and a script needs both sets of scopes, e.g. 
 
 > **Added in 1.2**
 
-`mcp:read` opens a session and is enough for every read tool below. Any **write** tool (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`) additionally requires **`mcp:write`** on the same token. Scopes are non-hierarchical: `mcp:read` does not grant `mcp:write`, and `mcp:write` alone does not even open a session (a token needs `mcp:read` to reach `/mcp` at all). A write-capable agent credential therefore needs **both**: `["mcp:read", "mcp:write"]`.
+`mcp:read` opens a session and is enough for every read tool below. Any **write** tool (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) additionally requires **`mcp:write`** on the same token. Scopes are non-hierarchical: `mcp:read` does not grant `mcp:write`, and `mcp:write` alone does not even open a session (a token needs `mcp:read` to reach `/mcp` at all). A write-capable agent credential therefore needs **both**: `["mcp:read", "mcp:write"]`.
 
 **Watch out:** Unlike a missing `mcp:read` (rejected at the transport, before any tool runs), a missing `mcp:write` is reported by the tool as a [tool error](#tool-errors): an `isError: true` result carrying `{"error": {"code": "missing_scope", "detail": "..."}}`, not a `401`. The session is valid; only that call was declined.
 
@@ -188,9 +188,9 @@ These responses come from the MCP SDK rather than from a Visiban tool, so a clie
 | Bucket | Applies to | Default | Setting |
 |---|---|---|---|
 | Baseline (read) | Every tool call and every resource read | `300/min` per token | `MCP_THROTTLE_READ_RATE` |
-| Compute | `list_cards`, `board_flow_metrics`, `aging_cards` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
+| Compute | `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
 
-A call to `list_cards`, `board_flow_metrics`, `aging_cards` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
+A call to `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
 
 **Watch out:** There is no `DEBUG`-time bypass: unlike the REST throttle rates, these apply in local development too, since a runaway agent loop is exactly what the compute bucket exists to catch.
 
@@ -390,15 +390,16 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 | `column_not_found` | `move_card` and `create_card`. The column id does not exist, or belongs to a different board than the one you named. Identical either way. At create time an unresolvable column id is normally a `validation_error` (`errors.column`) from input validation; this code occurs there only when the column, or its board, is deleted while the request is in flight. |
 | `swimlane_not_found` | `move_card` and `create_card`. Same, for a swimlane id (`errors.swimlane` at create time; this code only when the swimlane is deleted mid-request). |
 | `object_not_found` | Reserved generic not-found code for a lookup with no more specific code above. |
-| `permission_denied` | Your board role is `collaborator` or `viewer`; card writes require `admin` or `member`. Also returned by `update_card`, `archive_card`, `block_card` and `unblock_card` when your role only allows changing cards you created, and by `move_card` when the card is assigned to someone else and your role is below moderator. |
+| `permission_denied` | Your board role is `collaborator` or `viewer`; card writes require `admin` or `member`. Also returned by `update_card`, `archive_card`, `block_card`, `unblock_card` and `set_dimension_plan` when your role only allows changing cards you created, and by `move_card` when the card is assigned to someone else and your role is below moderator. |
 | `force_not_permitted` | Reserved: no tool currently exposes `force`. A `force` override of a WIP or weight limit was requested by someone who is not a board admin. |
 | `override_reason_required` | Reserved: no tool currently exposes `force`. An assignee override (#1923) was requested without a reason. |
 | `invalid_override_reason` | Reserved: no tool currently exposes `force`. The override reason was not a string, was over 500 characters, or held a NUL byte. |
 | `invalid_version` | Reserved: `version` (on `move_card` and `update_card` since 1.3) is schema-typed as an integer, so this is not currently reachable. The supplied `version` is not an integer. |
 | `invalid_position` | Reserved: `position` is schema-typed as an integer, so this is not currently reachable. The supplied move `position` is not an integer. |
 | `invalid_gates_passed` | `move_card`: `gates_passed` (since 1.3) is not an integer, is negative, or is past the target stage's last sub-column. |
-| `analytics_busy` | `board_flow_metrics` and `aging_cards`. *Added in 1.3* (#2428). No analytics slot is free on this server right now (`ANALYTICS_MAX_CONCURRENT`). The tools never wait for one: call again in a few seconds. `{"code": "analytics_busy", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
-| `analytics_too_large` | `board_flow_metrics` and `aging_cards`. *Added in 1.3* (#2428). The request needs more of the board's movement history than one analytics request may hold (`ANALYTICS_MAX_MOVEMENTS`). Calling again does not help; an administrator raises the limit. `{"code": "analytics_too_large", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
+| `analytics_busy` | `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3* (#2428). No analytics slot is free on this server right now (`ANALYTICS_MAX_CONCURRENT`). The tools never wait for one: call again in a few seconds. `{"code": "analytics_busy", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
+| `analytics_timeout` | `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3*. The call ran longer than one analytics request may on this server (`ANALYTICS_MAX_SECONDS`) and was stopped. Calling again with the same arguments most likely takes as long; an administrator raises the limit. `{"code": "analytics_timeout", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
+| `analytics_too_large` | `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3* (#2428). The request needs more of the board's movement history than one analytics request may hold (`ANALYTICS_MAX_MOVEMENTS`). Calling again does not help; an administrator raises the limit. `{"code": "analytics_too_large", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
 | `card_creation_not_allowed` | `create_card` targeted a column that has card creation turned off. Carries a `column` message instead of `detail`: `{"column": "Card creation is not allowed in this column.", "code": "card_creation_not_allowed"}`. |
 | `container_changed` | Reserved: no MCP tool deletes containers. A column, swimlane, or board kept gaining cards while it was being locked for deletion; nothing was deleted. Retry. |
 | `links_changed` | Reserved: no MCP tool deletes cards. A card's parent/child links kept changing while it was being locked; nothing was written. Retry. Added in 1.3 (#2409). |
@@ -408,10 +409,11 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 | `internal_error` | A tool error with no registered code. Should not occur; report it as a bug. |
 | `demo_read_only` | The instance is a shared demo (`DEMO_MODE`) and every MCP write is refused. |
 | `missing_scope` | Your token lacks the `mcp:write` scope required for this tool — see above. |
-| `maintenance_mode` | The instance is in [maintenance mode](admin.md#maintenance-mode) and your token does not belong to a site admin. Only ever returned by the write tools below (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`) — the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`) keep working regardless. Added in 1.2. |
+| `maintenance_mode` | The instance is in [maintenance mode](admin.md#maintenance-mode) and your token does not belong to a site admin. Only ever returned by the write tools below (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) — the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`) keep working regardless. Added in 1.2. |
 | `throttled` | Your token has exceeded its per-token rate limit. Carries a `retry_after` (seconds) — see [Rate limiting](#rate-limiting). Added in 1.2. |
 | `validation_error` | A field failed validation — includes an `errors` object keyed by field name, e.g. an `assignee` username or label name that does not resolve to an assignable board member/label, or an `assignee`, `labels`, `label` or `priority` argument that contains a NUL (0x00) character (refused before any lookup, #2033), or any string argument of any tool that contains an unpaired UTF-16 surrogate such as `"\ud800"` (valid JSON that PostgreSQL cannot store; refused before the tool runs, with `errors` keyed by the argument, #2085). On the legacy transport a surrogate escape written directly in the request body is refused earlier by the MCP SDK, as a JSON-RPC parse error (`-32700`, HTTP 400). Every unresolved `assignee` returns the same message, whether the username does not exist, belongs to someone with no role on the board, or belongs to a `viewer` (who cannot be assigned). |
 | `wip_limit_exceeded` / `wip_hard_blocked` | The target column is at its WIP limit. Returned by `move_card` and, since 1.2 (#1428), `create_card`. Neither tool overrides either — there is no `force` option over MCP. |
+| `entry_requirements_unmet` | A forward `move_card`, or a `create_card`, into a column whose entry requirements are unmet, in Block or Hard mode. Carries `column_name`, `mode`, `unmet` and `also`, as on REST. There is no `force` option over MCP, so Block acts as Hard here: a board admin overrides it in the web app. In Warn mode the move or create succeeds and the unmet list is recorded on the movement; since #2655 the result's `movement`, and each movement in the `card://` resource, carries it as `entry_unmet` (`null` when nothing was unmet). *Added in 1.3 (#1923).* |
 | `weight_limit_exceeded` | The target column is at its weight limit (`move_card`, and `create_card` since 1.2). |
 | `swimlane_wip_limit_exceeded` / `swimlane_wip_hard_blocked` | The target swimlane is at its own WIP limit (`move_card`, `create_card`). Same fields as the column codes plus `swimlane_name`; `column_name` names the target cell's column and the counters are the swimlane's. A move between two columns that both count toward the swimlane's limit never returns it. When a column and a swimlane limit both trip, the stricter one is returned (hard before soft, the column first when equal). *Added in 1.3 (#1150).* |
 | `swimlane_weight_limit_exceeded` | The target swimlane is at its own weight limit (`move_card`, `create_card`; `update_card` takes no `weight`, so it never returns this). Same fields as `weight_limit_exceeded` plus `swimlane_name`. *Added in 1.3 (#1150).* |
@@ -453,11 +455,13 @@ Lists a board's columns, ordered by position. All board roles may call it.
 
 **Arguments:** `board_id` (integer, required).
 
-**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns}` — `card_count` excludes archived cards; `sub_columns` (since 1.3, #1102) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index); `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
+**Returns:** an array of `{id, uid, name, position, color, wip_limit, policy, card_count, sub_columns, entry_enforcement, entry_requirements}` — `card_count` excludes archived cards; `sub_columns` (since 1.3, #1102) is the stage's ordered `[{id, uid, position, name}]`, `[]` on a plain column, and bounds a card's `gates_passed` (0 to the last sub-column's index); `uid` is new in 1.3 (see [Stable identifiers](#stable-identifiers-uid)).
 
 **Watch out:** `wip_limit` is checked by both `move_card` and `create_card` (since 1.2, #1428); only a board import can leave `card_count` above it (see [Field Enforcement](../architecture/field-enforcement.md)).
 
 `policy` (since 1.3, #1101) is the column's written entry criteria and definition of done, `{"v": 1, "entry": [...], "done": [...], "mode": "advisory" | "confirm"}`, or `null`; it is [advisory](../features/column-policies.md), so `move_card` never refuses a move because of it — read it before moving a card if you want to follow the team's policy.
+
+`entry_enforcement` (`warn`, `block` or `hard`) and `entry_requirements` (since 1.3, #1923) are the column's [entry requirements](../features/entry-requirements.md), in the same shape as REST's column. Unlike `policy` they are enforced: `move_card` and `create_card` into a column whose requirements the card does not meet return `entry_requirements_unmet` in `block` and `hard` mode, so read them first.
 
 ### `list_swimlanes`
 
@@ -487,7 +491,7 @@ Lists a board's cards, ordered by column position, then swimlane position, then 
 
 *Changed in 1.2: `limit`, `offset` and `include_meta` are new and optional, and the card fields are unchanged. A call that omits them returns the same array as before; the only difference is the in-band notice and `_meta` on a call that was truncated (#1762).*
 
-**Returns:** by default, an array of `{id, uid, version, title, description, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, gates_passed}`. `gates_passed` (*added in 1.3*, #1102) is how many sub-columns of its gated stage the card has passed, `0` outside a stage. `assignee` is a `{username, display_name}` object or `null` (see [User fields](#user-fields)); `labels` is an array of names; `column`/`swimlane` are `{id, uid, name}` objects so a result can be fed straight into `move_card`. `uid`, `version`, and the `uid` inside `column`/`swimlane` are new in 1.3 (#1974; see [Stable identifiers](#stable-identifiers-uid) and [Optimistic concurrency](#optimistic-concurrency)).
+**Returns:** by default, an array of `{id, uid, version, title, description, priority, assignee, labels, column, swimlane, due_date, position, created_at, updated_at, blocked_at, blocked_reason, gates_passed, dimension_plans}`. `gates_passed` (*added in 1.3*, #1102) is how many sub-columns of its gated stage the card has passed, `0` outside a stage. `dimension_plans` (*added in 1.3*, #2704) has one `{field, owner, next_action, target_date, updated_at}` entry per planned [dimension](../features/custom-fields.md#dimension-plans-owner-next-action-target-date), `[]` when none is planned: `field` is a `{id, uid, name}` object (its `name` is what `set_dimension_plan` takes), `owner` a `{username, display_name}` object or `null`, `target_date` a `YYYY-MM-DD` string or `null`. Every card in tool and resource output (`board://`, `card://`) carries it; the compact `aging_cards` rows do not. `assignee` is a `{username, display_name}` object or `null` (see [User fields](#user-fields)); `labels` is an array of names; `column`/`swimlane` are `{id, uid, name}` objects so a result can be fed straight into `move_card`. `uid`, `version`, and the `uid` inside `column`/`swimlane` are new in 1.3 (#1974; see [Stable identifiers](#stable-identifiers-uid) and [Optimistic concurrency](#optimistic-concurrency)).
 
 `blocked_at` (ISO 8601, or `null`) and `blocked_reason` (`""` when not blocked) are the card's manual blocked state, *added in 1.3* (#1149; see [`block_card`](#block_card)).
 
@@ -497,31 +501,33 @@ With `include_meta: true`, an object instead (and no in-band notice, since the d
 
 > **Added in 1.3** (#1151)
 
-Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](../features/analytics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days` and `swimlane_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
+Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](../features/analytics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
 
 **Yes, but:** WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 
-The `blocked` block follows the window and `swimlane_id` (since #2280), but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
+The `blocked` block follows the window, `swimlane_id` (since #2280) and `label_id` (#2789), but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](#rate-limiting).
 
-**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`, the REST `days` default); `swimlane_id` (integer, optional, must belong to the board).
+**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`, the REST `days` default); `swimlane_id` (integer, optional, must belong to the board); `label_id` (integer, optional, must belong to the board; *new in 1.3*, #2789): only cards now carrying that label, the REST `label_id` filter.
 
-**Watch out:** A value that reaches the tool out of range, or a swimlane that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane of another board and a nonexistent swimlane get the same message.
+**Watch out:** A value that reaches the tool out of range, or a swimlane or label that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane or label of another board and a nonexistent one get the same message.
 
-**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
+**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
 **Returns:**
 
 | Key | Shape |
 |---|---|
-| `window_days`, `swimlane_id` | The arguments applied. |
-| `window` | `{start, end}`, ISO 8601. |
+| `window_days`, `swimlane_id`, `label_id` | The arguments applied (`label_id` *new in 1.3*, #2789; `null` when not given). |
+| `window` | `{start, end}`, ISO 8601 UTC timestamps: `[now − window_days × 24h, now)`, elapsed time, the same in every board time zone. |
 | `cycle_time` | `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`. Days; cards that completed in the window. Each percentile is `null` below its sample-size floor (5, 7, 20). |
-| `throughput` | `{definition, period: "week", total, median, weeks: [{start, count}]}`. Whole Monday-to-Sunday weeks inside the window, so the partial week at each end is left out and the default 90-day window holds twelve whole weeks (84 days). `median` needs five whole weeks and is `null` below that (always under 35 days, possibly up to 41); raise `window_days` for a median. `total` counts the completions in those weeks. |
+| `lead_time` | *New in 1.3* (#2756). `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`: from when a card was created to its first entry into a done column, for the cards whose first completion falls in the window, with the same sample-size floors as `cycle_time`. The per-card `samples` are left out. |
+| `split_work_days`, `split_wait_days`, `split_finished` | *New in 1.3* (#2751). The board-level work/wait split of In-period visits to gated stages, as on the `board` row of REST `metrics/swimlanes/`. `split_work_days` and `split_wait_days` are `null` on a board with no gated stage or with fewer than 5 cards; `split_finished` is `null` with no gated stage. |
+| `throughput` | `{definition, period: "week", total, median, weeks: [{start, count}]}`. Whole Monday-to-Sunday weeks inside the window, so the partial week at each end is left out and the default 90-day window holds twelve whole weeks (84 days). `median` needs five whole weeks and is `null` below that (always under 35 days, possibly up to 41); raise `window_days` for a median. `total` counts the completions in those weeks. *(1.3+, #2051)* The weeks run Monday to Sunday in the board's [`time_zone`](boards.md#boards) (UTC when it is `null`), the same dating as `GET /boards/{id}/metrics/throughput/`. |
 | `wip` | `{definition, columns: [{column_id, column_uid, column_name, count}]}`: cards, not archived, currently in each not-done column. |
-| `blocked` | `{total: {days, seconds, blocks}, days_per_column, seconds_per_column, blocks_per_column, top_reasons: [{reason, count, total_days, total_seconds}]}`, keyed by column name; the same object as the `/analytics/` blocked-time block (#1149), cut by `swimlane_id` when one is given. `days` and `total_days` are rounded to 0.1; `top_reasons` is ordered by block count, then by time. |
-| `blocked_summary` | *New in 1.3.* The same payload as the REST `metrics/blocked` endpoint for the same window and `swimlane_id`, with reasons ranked by blocked time (not block count, as in `blocked`). |
+| `blocked` | `{total: {days, seconds, blocks}, days_per_column, seconds_per_column, blocks_per_column, top_reasons: [{reason, count, total_days, total_seconds}], reason_count}`, keyed by column name; the same object as the `/analytics/` blocked-time block (#1149), cut by `swimlane_id` when one is given. `days` and `total_days` are rounded to 0.1; `top_reasons` is ordered by block count, then by time, and holds at most 10; `reason_count` *(added in 1.3, #2788)* is the number of distinct reasons before that cut. |
+| `blocked_summary` | *New in 1.3.* The same payload as the REST `metrics/blocked` endpoint for the same window, `swimlane_id` and `label_id`, with reasons ranked by blocked time (not block count, as in `blocked`). |
 
 **Yes, but:** The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts); use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
 
@@ -529,19 +535,36 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 > **Added in 1.3** (#1151)
 
-Cards that have been in their current column longer than the given percentile of how long cards stayed in that column. The history is the stays that ended in the last 90 days (`history_days`, REST's default dwell range), board-wide. Done columns and archived cards never appear. All board roles; `mcp:read`; compute bucket.
+Cards that have been in their current column longer than the given percentile of how long cards stayed in that column. The history is the stays that ended in the last 90 days (`history_days`, REST's default dwell range), over the same cards the list is drawn from: board-wide, or only the cards now in `swimlane_id` or carrying `label_id` when either is given (*new in 1.3*, #2789), as the REST heatmap cuts both its history and its current stays. The 90-day history is elapsed time, `[now − 90 × 24h, now)`, the same in every board time zone, like the REST sample window for completed dwell. Done columns and archived cards never appear. All board roles; `mcp:read`; compute bucket.
 
-**Arguments:** `board_id` (integer, required); `percentile` (integer 1 to 99, default `85`). A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
+**Arguments:** `board_id` (integer, required); `percentile` (integer 1 to 99, default `85`); `swimlane_id` and `label_id` (integers, optional, each must belong to the board; *new in 1.3*, #2789). A swimlane or label of another board and a nonexistent one get the same `validation_error` message. A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
 
-**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
+**Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
-**Returns:** `{percentile, history_days, columns, total, truncated, limit, cards}`.
+**Returns:** `{percentile, swimlane_id, label_id, history_days, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
 
 - `columns`: one row per not-done column, `{column_id, column_uid, column_name, sample_size, threshold_days}`. `threshold_days` is `null` when the column has too few finished stays (fewer than 5, or too few for that percentile), and such a column flags nothing. An empty `cards` array therefore does not prove nothing is aging; read `columns`.
-- `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked}`. `value_days` is the time in the card's current column, in days (ADR #1532 current dwell). `blocked` is the card's current blocked state, manual or by relation.
+- `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked, sub_column}`. `sub_column` (*new in 1.3*, #2751) is `{uid, name, is_wait}` for the card's sub-column in a gated stage, `null` outside one. `value_days` is the time in the card's current column, in days (ADR #1532 current dwell). `blocked` is the card's current blocked state, manual or by relation.
+- A planned child is never aging, and a released child is measured from its release (*1.3*, #2755).
 - `total` is the number flagged before the cap; `truncated` is `true` when `total` exceeds `limit`.
 
-Both flow tools follow the [stability rules](#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
+### `needs_attention`
+
+> **Added in 1.3** (#2789)
+
+The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (not moved for longer than the board's staleness threshold). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
+
+**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
+
+**Errors:** `board_not_found`, `validation_error`, and `analytics_busy`, `analytics_timeout`, `analytics_too_large` (see [Tool errors](#tool-errors)). It never waits for an analytics slot.
+
+**Returns:** `{window_days, swimlane_id, label_id, window, definition, stalled_threshold_days, cycle_time_percentiles, items, items_total, sampled, cards}`.
+
+- `items`: `{card_uid, column_uid, swimlane_id, age_days, unmoved_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
+- `items_total` is the number listed before the cut; `sampled` is `true` when it exceeds `limit`.
+- `cards`: one `{uid, id, title, archived, assignee, swimlane: {id, name}}` per listed item. `assignee` is the MCP user shape `{username, display_name}` or `null`, never REST's user id and avatar.
+
+The three flow tools follow the [stability rules](#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
 
 ### `create_card`
 
@@ -561,11 +584,11 @@ With `position`, the create and the reorder are one transaction: if the call ret
 
 Moves a card to a new column and/or swimlane and/or position. Requires `admin` or `member` board role and the `mcp:write` scope.
 
-**Arguments:** `card_id` (required); `to_column_id`, `to_swimlane_id` — at least one required, the other defaults to the card's current value; `position` (default `0`); `version` (integer, optional, *added in 1.3*): the card's `version` from a prior read, which makes the move fail with `version_conflict` if the card changed since (see [Optimistic concurrency](#optimistic-concurrency)).
+**Arguments:** `card_id` (required); `to_column_id`, `to_swimlane_id` — at least one required, the other keeps the card's value at the time of the move (*changed in 1.3*: a column or swimlane another user changed in the meantime is no longer written back); `position` (default `0`); `version` (integer, optional, *added in 1.3*): the card's `version` from a prior read, which makes the move fail with `version_conflict` if the card changed since (see [Optimistic concurrency](#optimistic-concurrency)).
 
 **Returns:** `{"card": <card>, "movement": <movement-or-null>}`. `movement` is `null` for a pure position reorder within the same cell (no column/swimlane change); otherwise it carries `{id, from_column, to_column, from_swimlane, to_swimlane, from_column_uid, to_column_uid, from_swimlane_uid, to_swimlane_uid, moved_at, moved_by, imported_from_username}`. The four `*_uid` keys (*added in 1.3*) are the column and swimlane UIDs captured when the movement was written, `null` where the matching name is `null` (no "from" cell on a creation row) or where an old row predates UID capture. `imported_from_username` is `null` except on a row created by a board import with history (since 1.2), where it holds the username the import file named and `moved_by` is the user who imported it.
 
-**Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does, with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card.
+**Watch out:** Enforces the board's WIP/weight limits exactly as the REST move endpoint does, with no override — a blocked move returns `wip_limit_exceeded`/`wip_hard_blocked`/`weight_limit_exceeded` rather than moving the card. A forward move that leaves a Block or Hard column's entry requirements unmet returns `entry_requirements_unmet` the same way (Block acts as Hard over MCP).
 
 Broadcasts `card.moved` with the same payload as the REST move endpoint (`{card, movement}`, full card and movement objects, `movement` omitted for a same-cell reorder), plus since 1.3 the [`sibling_positions`](websockets.md#sibling-positions-on-cardmoved-since-13) of the cards the move renumbered, not the tool's return shape. *Fixed in 1.2 (#1926).*
 
@@ -596,6 +619,16 @@ Clears a card's manual block. Same roles and scope as `block_card`.
 **Arguments:** `card_id` (required); `resolution` (optional, up to 500 characters): how the block was resolved.
 
 **Returns:** the updated card with `blocked_at: null` and `blocked_reason: ""`. Closes the block record (keeping its reason and duration), writes an `unblocked` activity, and broadcasts `card.updated`. Returns `card_not_blocked` if the card has no open block. A `blocks` relation to another card is a separate signal (`blocker_count`) and is not cleared.
+
+### `set_dimension_plan`
+
+> **Added in 1.3** (#2704)
+
+Replaces a card's plan for one [dimension field](../features/custom-fields.md#dimension-plans-owner-next-action-target-date), the same write as `PUT /api/v1/boards/{board_id}/cards/{id}/dimension-plans/{field_id}/`. Requires `admin` or `member` board role (a member may plan only cards they created) and the `mcp:write` scope.
+
+**Arguments:** `card_id` and `field` (required): the dimension field's name on the card's board, matched exactly (field names are unique per board; a card's planned dimensions are listed by name in its `dimension_plans`); `owner` (optional): the username of an assignable board member, matched case-insensitively like `assignee` (see [User fields](#user-fields)); `next_action` (optional, up to 200 characters); `target_date` (optional, `YYYY-MM-DD`). A full replace: an omitted argument is cleared (an omitted or empty `owner` leaves the plan without an owner), and all three empty removes the plan. Like every MCP tool, it never takes an internal user or field id.
+
+**Returns:** the updated card, with the plan in `dimension_plans`. Each changed part of the plan is recorded in the card's history ([dimension plan edits](cards.md#card-activity-dimension-plan-edits-since-13)), `version` is bumped and `card.updated` is broadcast. Returns `object_not_found` when `field` names no dimension field on the card's board, and `validation_error` (naming `field`, `owner`, `next_action` or `target_date`) for an owner who is not an assignable member (`No assignable board member has this username.`, the same message for every reason), a NUL character in `field` or `owner`, an over-long next action or a malformed date.
 
 ### `archive_card`
 
@@ -678,7 +711,7 @@ The same "raise, don't return" rule applies to a throttled resource read — see
 
 The MCP surface is a public contract from 1.2 and follows the same compatibility rules as the REST API from 1.0 onward. It is **not** experimental.
 
-- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `board_flow_metrics`, `aging_cards`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
+- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`, `needs_attention`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
 - **Argument schemas** change additively only: new arguments are optional with a sensible default, and an existing argument is never removed, renamed, made required, or given a different type.
 - **Results and error payloads** only gain fields; existing fields keep their name and type. The error `code` values listed under [Tool errors](#tool-errors) are never removed.
 - A tool or resource that must go away is marked deprecated here for at least one minor release, and removal needs a major version bump.
@@ -690,4 +723,4 @@ The MCP surface is a public contract from 1.2 and follows the same compatibility
 
 ## Roadmap
 
-Phase 1 covers connectivity, authentication, board discovery, full card CRUD, and the `board://`/`card://` resources (this release). A full setup guide is tracked separately. The read-only flow-metrics tools (`board_flow_metrics`, `aging_cards`) are part of the OSS core since 1.3; OAuth 2.1 is planned for the Enterprise edition.
+Phase 1 covers connectivity, authentication, board discovery, full card CRUD, and the `board://`/`card://` resources (this release). A full setup guide is tracked separately. The read-only flow-metrics tools (`board_flow_metrics`, `aging_cards`, `needs_attention`) are part of the OSS core since 1.3; OAuth 2.1 is planned for the Enterprise edition.

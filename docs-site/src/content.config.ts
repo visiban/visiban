@@ -29,7 +29,8 @@ function generateId({ entry, data }: { entry: string; data: Record<string, unkno
 
 export const collections = {
   docs: defineCollection({ loader: docsLoader({ generateId }), schema: docsSchema() }),
-  // One JSON file per archived version (src/content/versions/<slug>.json),
-  // holding that version's sidebar as it was when the version was cut.
-  versions: defineCollection({ loader: docsVersionsLoader() }),
+  // One JSON file per archived version (content/versions/<slug>.json), holding
+  // that version's sidebar as it was when the version was cut. Only the GA
+  // build (scripts/build-site.mjs, DOCS_TARGET=ga) has archived versions.
+  ...(process.env.DOCS_TARGET === 'ga' ? { versions: defineCollection({ loader: docsVersionsLoader() }) } : {}),
 }

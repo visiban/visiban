@@ -1,8 +1,9 @@
+import { memo } from "react";
 import type { ReactNode } from "react";
 import type { Column, FlowBlocked, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
 import { wipCount } from "./flowRowData";
 import { blockedTimeText } from "./BlockedSection";
-import { PERCENTILE_APPEARS_AT, cardsPastP85, columnsOverLimit, dayUnit, formatNumber, isTinyDays, pluralize } from "./flowFormat";
+import { PERCENTILE_APPEARS_AT, cardsPastP85, columnsOverLimit, dayUnit, formatDays, formatNumber, isTinyDays, pluralize } from "./flowFormat";
 
 interface Props {
   cycle: FlowCycleTime | undefined;
@@ -78,6 +79,10 @@ function CycleTile({ cycle }: { cycle: FlowCycleTime }) {
       {p85 === null
         ? `Median of ${pluralize(n, "card")}. The 85% figure appears at ${PERCENTILE_APPEARS_AT.p85}.`
         : `Half finish within this. 85% within ${formatNumber(p85)} ${days(p85)}. Based on ${pluralize(n, "card")}.`}
+      {/* #2750: only on a board with split columns; the server withholds it with the median. */}
+      {cycle.wait_part_days != null && (
+        <span className="block" data-testid="cycle-waiting">{` Of a typical card's time, ${formatDays(cycle.wait_part_days)} is waiting.`}</span>
+      )}
     </Tile>
   );
 }
@@ -151,7 +156,7 @@ function BlockedTile({ blocked }: { blocked: FlowBlocked }) {
  * Region 5, right (#2261): four headline numbers. The server's nulls decide
  * what is withheld (ADR #1532); the tiles only say so, and when a value appears.
  */
-export default function HeadlineTiles({ cycle, throughput, wipAge, blocked, columns, filtered, settled = false }: Props) {
+function HeadlineTiles({ cycle, throughput, wipAge, blocked, columns, filtered, settled = false }: Props) {
   return (
     <section aria-labelledby="analytics-tiles-heading" className="grid grid-cols-2 lg:grid-cols-4 gap-4 min-w-0" data-testid="analytics-tiles">
       {/* The tiles' own h2, so their h3s do not nest under the bottleneck's heading. */}
@@ -163,3 +168,6 @@ export default function HeadlineTiles({ cycle, throughput, wipAge, blocked, colu
     </section>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(HeadlineTiles);

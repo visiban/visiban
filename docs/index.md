@@ -1,61 +1,30 @@
 # Visiban
 
-!!! note "Latest release"
-    **1.2.0** is the current stable release. See the [release notes](https://gitlab.com/visiban/visiban/-/releases/v1.2.0) for what's new, and the [installation guide](getting-started/installation.md) to get started.
+!!! warning "Pre-release"
+    **1.3.0-alpha.1** is a pre-release development build of the upcoming release — expect bugs and breaking changes. [Report issues](https://gitlab.com/visiban/visiban/-/issues) or see the [installation guide](getting-started/installation.md) if you want to try it early.
 
 **See how work flows. Know what needs attention.**
 
-Visiban is a Kanban board with a swimlane for every customer, project or workstream. Every card move is recorded with who made it and when, and Visiban turns that history into cycle time, throughput, aging work in progress, bottlenecks, and blocked work (Analytics is in beta). It is open source, self-hosted, and Apache 2.0.
-
-Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel and the Swimlanes view are new in 1.3; 1.2 does not have them.
+Visiban is a Kanban board with a swimlane for every customer, project or workstream. Every card move is recorded with who made it and when, so you can see where work is slow or stuck. It is open source, self-hosted, and Apache 2.0.
 
 **Why it matters:** The data that used to live in a spreadsheet beside the board lives on the board. The movement history lets you measure how work moves instead of guessing.
 
+<a id="highlights"></a>
+<a id="what-you-get"></a>
+
 **The big picture:**
 
-- **Flow intelligence.** [Analytics](features/analytics.md) *(beta)* answers four questions from your movement history: what is happening, how fast work moves, where it is stuck, and why. It also compares swimlanes by how long work takes and how long it sits blocked.
-- **Rows are entities.** Each swimlane is a customer, account, or project, with typed fields of its own, WIP limits, and card aging.
+- **Rows are entities.** Each swimlane is a customer, account, or project, with card aging.
+- **Per-swimlane limits <span class="vb-version" title="Added in 1.3">1.3+</span>.** Give a swimlane its own [WIP and weight limits](features/board.md#swimlane-limits).
+- **Typed row fields <span class="vb-version" title="Added in 1.2">1.2+</span>.** Keep what you know about each customer or project on its swimlane.
 - **Every move is on the record.** Visiban keeps a permanent audit trail of every card movement.
-- **Open source, self-hosted, bring your own AI.** An API and a first-class [MCP server](features/mcp-server.md) let you connect your own tools. Any AI agent you already run can query and update the board through a token you issue. Visiban ships the interface, not a model, so nothing leaves your install.
+- **[Analytics](features/analytics.md)** *(beta)*. Card counts, velocity, average cycle time, a dwell-time heatmap, and stalled cards, all from the movement history.
+- **Flow charts and bottlenecks <span class="vb-version" title="Added in 1.3">1.3+</span>.** Analytics *(beta)* adds charts for cycle time, throughput, cumulative flow and WIP age, a bottleneck panel, and a [Swimlanes view](features/analytics.md#swimlanes-view) that compares lanes.
+- **Blocked cards <span class="vb-version" title="Added in 1.3">1.3+</span>.** [Mark what is stuck](features/blocked-cards.md), so blockers show on the board.
+- **Open source and self-hosted.** Apache 2.0, running on your own infrastructure.
+- **Bring your own AI with the MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>.** Any AI agent you already run can query and update the board through a token you issue. Visiban ships the [interface](features/mcp-server.md), not a model, so nothing leaves your install.
 
 **Comparing options?** [Why Visiban](getting-started/why-visiban.md) covers what makes it different and, honestly, when to pick something else.
-
-<a id="highlights"></a>
-
-## What you get
-
-**The board:**
-
-- **Swimlanes.** Rows represent entities (customers, projects, teams); columns are pipeline stages.
-- **Custom fields <span class="vb-version" title="Added in 1.2">1.2+</span>.** Typed fields on cards and on swimlane rows (text, number, date, dropdown, checkbox, URL, multi-select), pinned to the card face or lane label.
-- **WIP limits.** Soft or hard limits per column, enforced on move, create, and restore.
-- **Card aging.** Cards tint as they sit; per-board staleness thresholds and stale-card notifications.
-- **Saved filters.** Save and restore filter presets per board, private to each user.
-- **Trello import <span class="vb-version" title="Added in 1.2">1.2+</span>.** Create a board from a Trello JSON export.
-
-**The record:**
-
-- **Movement history.** Every drag logs from/to column, from/to swimlane, who moved it, and when. A board-level History tab has search and filters.
-- **Analytics** *(beta)*. A summary view (card counts, velocity, average cycle time) and an analytics view (per-lane dwell-time heatmap, stalled cards, and flow charts for cycle time, throughput, cumulative flow and WIP age).
-
-**The team:**
-
-- **Real-time updates.** Board state syncs live across all open tabs over WebSocket (Django Channels + Valkey).
-- **Notifications.** Assignee alerts on card assignment, @mention alerts, and staleness alerts when cards haven't moved in N days.
-- **Board sharing.** Generate a read-only public link; anyone with the URL can view the board without logging in.
-- **Groups.** Organize boards into groups and sub-groups with inherited membership.
-- **RBAC.** Five roles with fine-grained per-board and per-group permissions, plus a moderator entitlement for content moderation.
-- **Invite links.** Shareable URLs with configurable role, expiry, and single-use options.
-
-**Identity and integrations:**
-
-- **OAuth and OIDC.** Google, GitHub, and GitLab login out of the box; connect any OIDC provider through environment variables.
-- **Personal access tokens.** Token-based API access for scripts and integrations; scopes are new in 1.2.
-- **MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>.** Off by default. Let an AI agent you already run query and update boards with a scoped token.
-
-**Running it:**
-
-- **Production-ready.** An nginx reverse proxy with flexible TLS (`letsencrypt`, `selfsigned`, or `none`) through `docker-compose.prod.yml` and `init-prod.sh`.
 
 <a id="quick-links"></a>
 
@@ -63,13 +32,17 @@ Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age
 
 | | |
 |---|---|
+| [Feature overview](features/index.md) | Everything the board does, with a link for each feature |
+| [Concepts at a Glance](features/concepts.md) | One definition per term |
 | [Installation](getting-started/installation.md) | Get up and running with Docker or locally |
 | [First boot](getting-started/first-boot.md) | Bootstrap your first site admin |
 | [Roles & Permissions](features/rbac/roles.md) | Understand who can do what |
-| [Analytics](features/analytics.md) | Summary, flow metrics, and bottleneck views |
+| [Analytics](features/analytics.md) | Summary and analytics views (beta) |
 | [Notifications](features/notifications.md) | Assignment and staleness alerts |
 | [Real-time Updates](features/realtime.md) | WebSocket live sync |
-| [CI/CD Pipeline](architecture/overview.md#cicd-pipeline) | Build verification and testing in GitLab CI |
 | [Board Sharing](features/board.md#board-sharing) | Public read-only share links |
+| Deployment: [Docker Compose](getting-started/installation.md#production-deployment), [Helm](getting-started/kubernetes.md) | Run Visiban in production |
+| [Upgrading](administration/upgrade.md) | Move to a new release |
+| [Administration](administration/index.md) | Users, authentication, and instance settings |
 | [Personal Access Tokens](features/personal-access-tokens.md) | Token-based API access |
 | [API Reference](api/boards.md) | Full endpoint documentation |

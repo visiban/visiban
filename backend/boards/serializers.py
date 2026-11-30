@@ -1,12 +1,14 @@
 import datetime
 import decimal
+import functools
 import json
 import math
 import re
+import zoneinfo
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models as _db_models
-from django.db.models import F, Prefetch, Q
+from django.db.models import Count, F, Manager, Prefetch, Q
 from django.db.models.functions import Coalesce, Concat, NullIf
 from django.utils.dateparse import parse_date
 from django.utils import timezone
@@ -53,7 +55,8 @@ from .permissions import (
 )
 
 from .models import (
-    Board, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column, Swimlane, Label, Card,
+    Board, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
+    ColumnEntryRequirement, Swimlane, Label, Card,
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
@@ -180,6 +183,19 @@ class BoardMembershipSerializer(serializers.ModelSerializer):
 SWIMLANE_VALUE_BEARING_EVENTS = frozenset({
     EVT_SWIMLANE_CREATED, EVT_SWIMLANE_UPDATED, EVT_SWIMLANE_REORDERED,
 })
+
+
+@functools.cache
+def _available_time_zones():
+    """The tz database's zone keys, read once per process (#2051): the call scans the filesystem.
+
+    ``localtime`` and ``posixrules`` are subtracted because the scan returns
+    whatever files sit under the system zoneinfo directory: Debian-based images
+    ship ``/usr/share/zoneinfo/localtime`` (a link to the host zone), which a
+    macOS dev box lacks, so the bare set accepted ``localtime`` only in CI. They
+    are not IANA zone names and would silently mean "the server's zone".
+    """
+    return zoneinfo.available_timezones() - {"localtime", "posixrules"}
 
 
 def _is_allowed_definition_id(value, allowed):
@@ -508,6 +524,42 @@ class StageTrackSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+def entry_requirements_prefetch(prefix=""):
+    """One query for every column's entry requirements and their targets
+    (#1923); a fresh ``Prefetch`` per call, since ``add_prefix`` mutates."""
+    from django.db.models import Prefetch
+
+    return Prefetch(
+        f"{prefix}entry_requirements",
+        queryset=ColumnEntryRequirement.objects.select_related("field_definition", "field_set"),
+    )
+
+
+class ColumnEntryRequirementSerializer(serializers.ModelSerializer):
+    """Read shape of one entry requirement (#1923). Written only through the
+    replace-all ``PUT .../columns/{id}/entry-requirements/``."""
+
+    field_uid = serializers.SerializerMethodField()
+    field_set_uid = serializers.SerializerMethodField()
+    operand = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ColumnEntryRequirement
+        fields = ["uid", "field_uid", "field_set_uid", "operator", "operand", "position"]
+        read_only_fields = fields
+
+    def get_field_uid(self, obj) -> str | None:
+        return obj.field_definition.uid if obj.field_definition_id else None
+
+    def get_field_set_uid(self, obj) -> str | None:
+        return obj.field_set.uid if obj.field_set_id else None
+
+    def get_operand(self, obj) -> str | None:
+        from .services.entry_requirements import format_operand
+
+        return format_operand(obj.operand)
+
+
 class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
     policy = ColumnPolicyField(
         required=False, allow_null=True, help_text=field_enforcement.COLUMN_POLICY,
@@ -517,18 +569,24 @@ class ColumnSerializer(ColorValidationMixin, serializers.ModelSerializer):
     # its 1.x shape. Empty on a column that is not a gated stage.
     sub_columns = SubColumnSerializer(many=True, read_only=True)
     tracks = StageTrackSerializer(source="stage_tracks", many=True, read_only=True)
+    # Additive (#1923). Read-only here: the replace-all
+    # PUT .../columns/{id}/entry-requirements/ is the only writer, so a column
+    # PATCH keeps its 1.x shape.
+    entry_requirements = ColumnEntryRequirementSerializer(many=True, read_only=True)
 
     class Meta:
         model = Column
         fields = [
             "id", "uid", "name", "position", "color", "wip_limit", "weight_limit",
             "allow_card_creation", "is_done", "policy", "sub_columns", "tracks",
+            "entry_enforcement", "entry_requirements",
         ]
-        read_only_fields = ["uid"]
+        read_only_fields = ["uid", "entry_enforcement"]
         # Schema-only (#1077): say which write paths the limits actually bind on.
         extra_kwargs = {
             "wip_limit": {"help_text": field_enforcement.COLUMN_WIP_LIMIT},
             "weight_limit": {"help_text": field_enforcement.COLUMN_WEIGHT_LIMIT},
+            "entry_enforcement": {"help_text": field_enforcement.COLUMN_ENTRY_ENFORCEMENT},
         }
 
     def validate(self, attrs):
@@ -585,7 +643,13 @@ class PublicColumnSerializer(ColumnSerializer):
     # board's structure, not team-written card content. Pinned in
     # ``test_stages.py``.
     class Meta(ColumnSerializer.Meta):
-        fields = [f for f in ColumnSerializer.Meta.fields if f != "policy"]
+        # Entry requirements (#1923) are the team's rules, not structure a
+        # share-link visitor needs; excluded by name like ``policy`` (pinned
+        # in test_entry_requirements_1923.py).
+        fields = [
+            f for f in ColumnSerializer.Meta.fields
+            if f not in ("policy", "entry_enforcement", "entry_requirements")
+        ]
 
 
 def _parent_instance(field, model):
@@ -2752,7 +2816,7 @@ class SwimlaneCustomFieldDefinitionSerializer(serializers.ModelSerializer):
         required=False,
         help_text=(
             "Where the field shows on a lane band: 'band' (always visible, at "
-            "most 2), 'details' (behind Show N more, at most the board's "
+            "most 6), 'details' (behind Show N more, at most the board's "
             "lane_details_cap) or 'hidden' (listed last in lane details). "
             "null = derived from position; the first write that sets a tier "
             "materializes every null row on the board."
@@ -2884,6 +2948,35 @@ class _MovementCardField(serializers.CharField):
         return getattr(movement, f"card_{self._card_attr}")
 
 
+class EntryUnmetItemSerializer(serializers.Serializer):
+    """One unmet entry requirement (#1923): ids, operator, operand and names,
+    never a card's value. The shape of a 409's ``unmet``, a Warn write's
+    ``entry_unmet`` and a movement's stored Warn record (#2655). Read-only."""
+
+    requirement_uid = serializers.CharField(read_only=True)
+    operator = serializers.CharField(read_only=True)
+    operand = serializers.CharField(read_only=True, allow_null=True)
+    field_uid = serializers.CharField(read_only=True, allow_null=True)
+    field_name = serializers.CharField(read_only=True, allow_null=True)
+    field_set_uid = serializers.CharField(read_only=True, allow_null=True)
+    field_set_name = serializers.CharField(read_only=True, allow_null=True)
+
+
+@extend_schema_field(EntryUnmetItemSerializer(many=True, allow_null=True))
+class _MovementEntryUnmetField(serializers.Field):
+    """``CardMovement.entry_unmet`` through ``warn_record_items`` (#2655), so
+    the REST read serves exactly the documented keys. DRF skips
+    ``to_representation`` for a NULL column, which reads as null."""
+
+    def __init__(self, **kwargs):
+        super().__init__(read_only=True, allow_null=True, **kwargs)
+
+    def to_representation(self, value):
+        from .services.entry_requirements import warn_record_items
+
+        return warn_record_items(value)
+
+
 class CardMovementSerializer(serializers.ModelSerializer):
     # allow_null=True (#1108): moved_by is a SET_NULL FK — a movement made by
     # a since-deleted user must still serialize, and the schema must document
@@ -2902,6 +2995,7 @@ class CardMovementSerializer(serializers.ModelSerializer):
     # unchanged.
     card_uid = _MovementCardField("uid")
     card_title = _MovementCardField("title")
+    entry_unmet = _MovementEntryUnmetField()
 
     class Meta:
         model = CardMovement
@@ -2919,9 +3013,14 @@ class CardMovementSerializer(serializers.ModelSerializer):
             # Additive (#1102): gate position at each end, null where that
             # column is not a gated stage. Left with gates open = from_gates_open > 0.
             "from_gates_passed", "from_gates_open", "to_gates_passed",
+            # Additive (#2655): the Warn record of a move, create or restore
+            # into a ``warn`` column with unmet entry requirements (#1923);
+            # null on every other row. Ids, operators and names, never values.
+            "entry_unmet",
         ]
         read_only_fields = [
             "imported_from_username", "from_gates_passed", "from_gates_open", "to_gates_passed",
+            "entry_unmet",
         ]
 
 
@@ -3355,6 +3454,24 @@ def _annotate_column_entered_at(qs):
     """
     if "_column_entered_at" in qs.query.annotations:
         return qs
+    return qs.annotate(
+        _column_entered_at=_db_models.Case(
+            _db_models.When(archived_at__isnull=False, then=_db_models.Value(None)),
+            _db_models.When(column__is_done=True, then=_db_models.Value(None)),
+            default=_open_visit_start(),
+            output_field=_db_models.DateTimeField(),
+        )
+    )
+
+
+def _open_visit_start():
+    """The correlated subquery behind ``_column_entered_at``, without its
+    archived / done-column short-circuit: the ``moved_at`` of the movement
+    that opened the card's visit to its current column, or NULL when no visit
+    is open there. ``_annotate_entry_override`` bounds the override to the same
+    visit (#2656), and needs it for done columns too, so both read this one
+    definition of a visit.
+    """
     from .models import CardMovement as _CM
     types = _CM.MovementType
     earlier = _CM.objects.filter(card=_db_models.OuterRef("card_id")).filter(
@@ -3387,13 +3504,8 @@ def _annotate_column_entered_at(qs):
             )
         )
     )
-    return qs.annotate(
-        _column_entered_at=_db_models.Case(
-            _db_models.When(archived_at__isnull=False, then=_db_models.Value(None)),
-            _db_models.When(column__is_done=True, then=_db_models.Value(None)),
-            default=_db_models.Subquery(visit_events.values("_visit_start")[:1]),
-            output_field=_db_models.DateTimeField(),
-        )
+    return _db_models.Subquery(
+        visit_events.values("_visit_start")[:1], output_field=_db_models.DateTimeField(),
     )
 
 
@@ -3695,6 +3807,62 @@ def _last_moved_at(card):
     return last[0] if last else None
 
 
+def _annotate_entry_override(qs):
+    """Annotate the card's latest entry-requirements override (#2656).
+
+    ``_entry_override_at`` / ``_entry_override_reason`` come from the newest
+    ``CardOverride`` of kind ``entry_requirements`` written during the card's
+    *current visit* to its column, so the card face can say "Overridden · N
+    unmet" without a request. A correlated subquery in the main SELECT, like
+    ``_annotate_last_move`` (#1883): no per-card query, and the
+    ``override_card_created_idx`` (card, -created_at) index serves it. A card
+    moved on to another column has no override there until one is written.
+    Idempotent like its neighbors.
+
+    Why the visit bound: matching on the column alone let a card that was
+    forced into a column, moved out, and moved back in without force show the
+    old visit's "Overridden". The bound is ``_open_visit_start`` (the start of
+    ``column_entered_at``'s visit, without its done-column short-circuit):
+    every override is written after the movement that opened its visit (create,
+    move and restore save the movement first), so ``created_at >=`` the visit
+    start keeps this visit's override and drops an earlier one. No open visit
+    (archived, or a column changed with no movement) means no override.
+    """
+    if "_entry_override_at" in qs.query.annotations:
+        return qs
+    from .models import CardOverride as _CO
+    # ``alias`` keeps the visit start out of the SELECT; the override subquery
+    # inlines it through ``OuterRef``, so it costs no query of its own.
+    qs = qs.alias(_entry_visit_start=_open_visit_start())
+    latest = _CO.objects.filter(
+        card=_db_models.OuterRef("pk"),
+        column=_db_models.OuterRef("column_id"),
+        kind=_CO.Kind.ENTRY_REQUIREMENTS,
+        created_at__gte=_db_models.OuterRef("_entry_visit_start"),
+    ).order_by("-created_at", "-id")
+    return qs.annotate(
+        _entry_override_at=_db_models.Subquery(latest.values("created_at")[:1]),
+        _entry_override_reason=_db_models.Subquery(latest.values("reason")[:1]),
+    )
+
+
+def _entry_override(card):
+    """``(created_at, reason)`` of the card's current-visit entry override, or
+    ``(None, "")`` (#2656). Reads the ``_annotate_entry_override`` annotation;
+    a card from a hand-built queryset runs the same expression for itself, so
+    a missed queryset is slow, never wrong (the ``_column_entered_at`` contract).
+    """
+    if not hasattr(card, "_entry_override_at"):
+        row = (
+            _annotate_entry_override(Card.objects.filter(pk=card.pk))
+            .values_list("_entry_override_at", "_entry_override_reason")
+            .first()
+        ) or (None, None)
+        card._entry_override_at, card._entry_override_reason = row
+    at = card._entry_override_at
+    return at, (card._entry_override_reason or "") if at is not None else ""
+
+
 def _column_entered_at(card):
     """Start of the card's open visit to its column, or ``None`` (#459).
 
@@ -3789,6 +3957,38 @@ class CardDimensionPlanSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class DimensionStateSerializer(serializers.Serializer):
+    """When one dimension's value last really changed on a card (#2651).
+
+    Read from the card's ``CustomFieldValue`` row, so it rides the
+    ``custom_field_values`` prefetch the card read already runs.
+    ``changed_at`` is null when the time is unknown (a value older than the
+    column with no matching history).
+    """
+
+    field_id = serializers.IntegerField(source="field_definition_id", read_only=True)
+    changed_at = serializers.DateTimeField(source="value_changed_at", read_only=True, allow_null=True)
+
+
+class ParkedDimensionStateListSerializer(serializers.ListSerializer):
+    """The card's dimension value rows (#2651), from the parked value prefetch.
+
+    Only dimension fields (``is_dimension``), in the board's field order. A
+    cleared dimension has no value row and so no entry; its "not set" age is
+    the card's ``column_entered_at``. ``_card_queryset`` joins the definition
+    into the parked rows; a card read without that prefetch joins it here so
+    reading ``is_dimension`` never costs a query per row.
+    """
+
+    def get_attribute(self, instance):
+        rows = getattr(instance, _PARKED_CUSTOM_FIELD_VALUES, None)
+        if rows is None:
+            rows = instance.custom_field_values.select_related("field_definition").order_by(
+                "field_definition__position", "field_definition_id",
+            )
+        return [row for row in rows if row.field_definition.is_dimension]
+
+
 class ParkedDimensionPlanListSerializer(serializers.ListSerializer):
     """Reads the parked ``dimension_plans`` prefetch (#1922, pattern of #1212)."""
 
@@ -3845,6 +4045,23 @@ class ParkedLabelListSerializer(serializers.ListSerializer):
 
 #: Sentinel for "key not supplied" — distinct from an explicit ``null``.
 _OMITTED = object()
+
+
+def dimension_plans_prefetch():
+    """The card's dimension plans, parked for :func:`_card_dimension_plans` (#1922).
+
+    One query for the page; rows exist only for planned dimensions, so it is
+    usually tiny. Owner and definition are joined: REST renders the owner and
+    MCP's card shape (#2704) names the field, so neither costs a query per
+    plan. Shared by ``_card_queryset`` and MCP's ``list_cards`` page.
+    """
+    return Prefetch(
+        "dimension_plans",
+        queryset=CardDimensionPlan.objects.select_related(
+            "owner", "field_definition",
+        ).order_by("field_definition_id"),
+        to_attr=_PARKED_DIMENSION_PLANS,
+    )
 
 
 def _card_queryset(qs, stale_cutoff=None):
@@ -3918,20 +4135,14 @@ def _card_queryset(qs, stale_cutoff=None):
             # the board payload, so there is deliberately no
             # `outgoing_relations` prefetch here.
             _active_blockers_prefetch(),
-            # Dimension plans (#1922): one query for the page, owner joined.
-            # Rows exist only for planned dimensions, so this is usually tiny.
-            Prefetch(
-                "dimension_plans",
-                queryset=CardDimensionPlan.objects.select_related("owner").order_by(
-                    "field_definition_id"
-                ),
-                to_attr=_PARKED_DIMENSION_PLANS,
-            ),
+            dimension_plans_prefetch(),
         )
     )
     # The planned clock (#2371) is annotated on every card read, not only with
     # a stale_cutoff, so the per-row fallbacks need no query of their own.
     qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
+    # The entry override (#2656) rides the main SELECT too: 0 extra queries.
+    qs = _annotate_entry_override(qs)
     if stale_cutoff is not None:
         qs = _annotate_is_stale(qs, stale_cutoff)
     return qs
@@ -4174,8 +4385,10 @@ CARD_CHILDREN_ROLLUP_CONTEXT_KEY = "card_children_rollups"
         "the card list and retrieve; absent from write responses, every event payload, "
         "feed row and webhook, and share links. `visible: false` when the caller cannot "
         "open the child board: then only `total` is sent. States partition `total`: "
-        "blocked overrides the column, then done (`is_done` column), to do (first "
-        "column), else doing. Archived children are not counted. Refetch on "
+        "blocked overrides the column, then done (`is_done` column), then planned "
+        "(Needed set and not released; optional `planned`, `planned_due_dates`, "
+        "`needed_not_started`), then to do (first column), else doing. A planned child "
+        "is not to do and its moves do not feed `last_moved_at`. Archived children are not counted. Refetch on "
         "`card.children_changed` or `card.children_bulk_changed` (#2500)."
     ),
     "oneOf": [
@@ -4189,6 +4402,16 @@ CARD_CHILDREN_ROLLUP_CONTEXT_KEY = "card_children_rollups"
                 "todo": {"type": "integer"},
                 "blocked": {"type": "integer"},
                 "last_moved_at": {"type": "string", "format": "date-time", "nullable": True},
+                # Optional: ChildrenViewRowSerializer reuses this schema and its rows do not carry them.
+                "planned": {"type": "integer"},
+                "planned_due_dates": {"type": "array", "items": {"type": "string", "format": "date"}},
+                "needed_not_started": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"column_name": {"type": "string"}, "count": {"type": "integer"}},
+                    },
+                },
             },
             "required": ["visible", "total", "done", "doing", "todo", "blocked", "last_moved_at"],
         },
@@ -4234,10 +4457,14 @@ class CardChildrenRollupField(serializers.Field):
 class _ChildrenViewTotalsSerializer(serializers.Serializer):
     """Schema only (#2370): ``board_total`` of ``GET /boards/{id}/children-view/``."""
 
-    in_progress = serializers.IntegerField(help_text="Children you can open that are not done: to do, doing and blocked.")
+    in_progress = serializers.IntegerField(help_text="Children you can open that are in progress: to do, doing and blocked. Children planned for a later parent column are not counted (#2551).")
     total = serializers.IntegerField(help_text="Live children you can open.")
     blocked = serializers.IntegerField(help_text="Of `total`, blocked (the #449 predicate), in any column.")
     hidden = serializers.IntegerField(help_text="Live children on boards you can't open: a count only.")
+    planned = serializers.IntegerField(
+        help_text="Of `total`, children planned for a later parent stage (#2371): a bucket of their own, never in "
+                  "`in_progress`, `todo`, `doing` or `blocked` (#2551). Children you can open only.",
+    )
 
 
 class ChildrenViewLaneSerializer(_ChildrenViewTotalsSerializer):
@@ -4252,6 +4479,9 @@ class ChildrenViewLaneSerializer(_ChildrenViewTotalsSerializer):
     doing = serializers.IntegerField()
     todo = serializers.IntegerField()
     folded = serializers.IntegerField(help_text="Parents you can open with nothing in progress.")
+    planned_only = serializers.IntegerField(
+        help_text="Of `folded`, parents you can open with nothing in progress and at least one planned child (#2550).",
+    )
     last_moved_at = serializers.DateTimeField(
         allow_null=True,
         help_text="Most recent move of any child you can open under this lane; null when none. Never reflects hidden children.",
@@ -4270,6 +4500,13 @@ class ChildrenViewChildSerializer(serializers.Serializer):
     assignee = BoardUserSerializer(allow_null=True)
     blocked = serializers.BooleanField()
     blocked_at = serializers.DateTimeField(allow_null=True)
+    blocked_reason = serializers.CharField(
+        allow_null=True,
+        help_text="Since 1.3 (#2370): the manual block's reason; null without a manual block or reason.",
+    )
+    planned = serializers.BooleanField(
+        help_text="Planned for a later parent stage (#2371); never true for a done or blocked child, which beat planned.",
+    )
 
 
 class ChildrenViewRowSerializer(serializers.Serializer):
@@ -4282,8 +4519,14 @@ class ChildrenViewRowSerializer(serializers.Serializer):
     column_name = serializers.CharField()
     assignee = BoardUserSerializer(allow_null=True)
     rollup = CardChildrenRollupField()
-    in_progress = serializers.IntegerField(allow_null=True, help_text="Null when the child board is one you can't open.")
+    in_progress = serializers.IntegerField(allow_null=True, help_text="`todo + doing + blocked`: not done and not planned for a later parent column (#2551). Null when the child board is one you can't open.")
     folded = serializers.BooleanField(help_text="Nothing in progress; always false for a locked row.")
+    planned = serializers.IntegerField(
+        allow_null=True, help_text="Planned children (#2371), never counted in `in_progress`. Null for a locked row.",
+    )
+    planned_only = serializers.BooleanField(
+        help_text="Nothing in progress and at least one planned child; such a row is also `folded`. Always false for a locked row.",
+    )
     child_board_id = serializers.IntegerField(allow_null=True, help_text="Null when the child board is one you can't open.")
     children = ChildrenViewChildSerializer(many=True, help_text="Not-done children, plus done ones with `done=true`; empty for a locked row.")
 
@@ -4325,6 +4568,67 @@ class ChildrenViewSerializer(serializers.Serializer):
     child_boards = ChildrenViewBoardSerializer(many=True)
     next_cursor = serializers.CharField(allow_null=True)
 
+
+
+class _DimensionMatrixCellSerializer(serializers.Serializer):
+    """Schema only (#2652): one card's cell for one dimension field."""
+
+    value = serializers.CharField(allow_null=True, help_text="The card's own choice; kept under a lane exception.")
+    resolution = serializers.ChoiceField(choices=["open", "not_set", "done", "not_applicable"])
+    changed_at = serializers.DateTimeField(allow_null=True)
+    owner_id = serializers.IntegerField(allow_null=True)
+    target_date = serializers.DateField(allow_null=True)
+    needs_attention = serializers.BooleanField()
+    lane_rule = serializers.BooleanField(help_text="The card's lane marks this dimension not applicable.")
+    blocks_column_id = serializers.IntegerField(allow_null=True)
+
+
+class _DimensionMatrixRowSerializer(serializers.Serializer):
+    """Schema only (#2652): one card row of the dimension matrix."""
+
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    column = serializers.IntegerField()
+    swimlane = serializers.IntegerField()
+    assignee = serializers.IntegerField(allow_null=True)
+    priority = serializers.CharField()
+    due_date = serializers.DateField(allow_null=True)
+    is_blocked = serializers.BooleanField()
+    column_entered_at = serializers.DateTimeField(allow_null=True)
+    needs_attention = serializers.IntegerField()
+    sitting_days = serializers.IntegerField(allow_null=True)
+    child_count = serializers.IntegerField(allow_null=True)
+    dimensions = serializers.DictField(child=_DimensionMatrixCellSerializer(), help_text="Keyed by field id.")
+
+
+class _DimensionMatrixCountsSerializer(serializers.Serializer):
+    open = serializers.IntegerField()
+    done = serializers.IntegerField()
+    na = serializers.IntegerField()
+    unset = serializers.IntegerField()
+
+
+class _DimensionMatrixGroupSerializer(serializers.Serializer):
+    key = serializers.IntegerField(help_text="A column id (`group=column`) or a lane id (`group=lane`).")
+    total = serializers.IntegerField()
+    not_ready = serializers.IntegerField()
+    next_column_id = serializers.IntegerField(allow_null=True, required=False)
+    not_applicable_field_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+
+
+class DimensionMatrixSerializer(serializers.Serializer):
+    """Schema only (#2652): ``GET /boards/{id}/dimension-matrix/``.
+
+    ``boards.services.dimension_matrix`` returns dicts; a test validates a live
+    response against this shape.
+    """
+
+    dims = serializers.ListField(child=serializers.IntegerField())
+    rows = _DimensionMatrixRowSerializer(many=True)
+    counts = serializers.DictField(child=_DimensionMatrixCountsSerializer(), help_text="Keyed by field id.")
+    groups = _DimensionMatrixGroupSerializer(many=True)
+    total = serializers.IntegerField()
+    next_cursor = serializers.CharField(allow_null=True)
 
 class ParentBoardOptionSerializer(serializers.Serializer):
     """Schema only (#1104): a row of ``GET /boards/{id}/parent-boards/``.
@@ -4456,11 +4760,36 @@ class ChildrenSettingBlockersSerializer(serializers.Serializer):
     default_of = DefaultOfEntrySerializer(many=True)
 
 
+class UnavailableChildBoardSerializer(serializers.Serializer):
+    """A board the caller may add cards to that cannot take a child yet (#2719)."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    # A plain string, like ``disabled_reason``: a choice set would add an enum
+    # component to the generated schema.
+    reason = serializers.CharField(help_text='"no_column", "no_swimlane" or "first_column_closed".')
+
+
+_UNAVAILABLE_HELP = (
+    "Since 1.3 (#2719): boards the caller holds the needed role on that cannot take a child, "
+    "by name, at most 100, each with why: `no_column` (no columns), `no_swimlane` (no swimlanes) "
+    "or `first_column_closed` (its first column does not allow card creation). Never a board "
+    "whose cards can have children."
+)
+
+_UNAVAILABLE_TOTAL_HELP = (
+    "Since 1.3 (#2720): how many boards fail the rule in all; `unavailable` holds at most 100 "
+    "of them. Greater than the length of `unavailable` when the list was cut."
+)
+
+
 class DefaultChildBoardOptionsSerializer(serializers.Serializer):
     """``GET /boards/{id}/default-child-board-options/``."""
 
     boards = ChildBoardRefSerializer(many=True)
     boards_total = serializers.IntegerField()
+    unavailable = UnavailableChildBoardSerializer(many=True, help_text=_UNAVAILABLE_HELP)
+    unavailable_total = serializers.IntegerField(help_text=_UNAVAILABLE_TOTAL_HELP)
 
 
 class BoardDeleteImpactSerializer(serializers.Serializer):
@@ -4508,6 +4837,8 @@ class ChildBoardOptionsSerializer(serializers.Serializer):
     # ``ChildCandidateDisabledReasonEnum``.
     disabled_reason = serializers.CharField(allow_null=True, help_text='"parent_archived" or null.')
     default_team = ChildDefaultTeamSerializer(allow_null=True)
+    unavailable = UnavailableChildBoardSerializer(many=True, help_text=_UNAVAILABLE_HELP)
+    unavailable_total = serializers.IntegerField(help_text=_UNAVAILABLE_TOTAL_HELP)
 
 
 class CardChildLabelSerializer(serializers.Serializer):
@@ -4620,6 +4951,11 @@ class CardSerializer(serializers.ModelSerializer):
     dimension_plans = ParkedDimensionPlanListSerializer(
         child=CardDimensionPlanSerializer(read_only=True), read_only=True,
     )
+    # #2651: when each dimension's value last changed. Read-only, no query of
+    # its own (reads the custom_field_values prefetch).
+    dimension_states = ParkedDimensionStateListSerializer(
+        child=DimensionStateSerializer(), read_only=True,
+    )
     # MR/PR link (#352). Omitted = untouched, null = cleared, object = full
     # replace. Stored in its own table (CardExternalRef) and applied after the
     # row exists — see _apply_external_ref.
@@ -4680,6 +5016,18 @@ class CardSerializer(serializers.ModelSerializer):
     )
     is_stale = serializers.SerializerMethodField()
     blocker_count = serializers.SerializerMethodField()
+    entry_override_at = serializers.SerializerMethodField(
+        help_text=(
+            "When the card was last moved past the entry requirements of its current "
+            "column with an override (Block column, `force=true`: an admin, or the card's eligible assignee), or null. Read-only (#2656)."
+        ),
+    )
+    entry_override_reason = serializers.SerializerMethodField(
+        help_text=(
+            "The reason recorded with that override; `\"\"` when `entry_override_at` is null. "
+            "Read-only (#2656)."
+        ),
+    )
     is_blocked = serializers.SerializerMethodField(
         help_text=(
             "True when the card is blocked manually (`blocked_at` is set) or by at "
@@ -4699,6 +5047,8 @@ class CardSerializer(serializers.ModelSerializer):
             "is_stale", "archived_at", "version", "custom_field_values",
             # #1922: additive, read-only.
             "dimension_plans",
+            # #2651: additive, read-only.
+            "dimension_states",
             "blocker_count", "external_ref", "notify_assignee",
             # Who set the current assignee (#1923). Read-only; null when
             # unassigned, imported, or the assigner was deleted.
@@ -4707,6 +5057,10 @@ class CardSerializer(serializers.ModelSerializer):
             # change only through POST .../block/ and .../unblock/, which
             # record the CardBlock row and activity a PATCH would skip.
             "is_blocked", "blocked_at", "blocked_reason",
+            # Entry override (#2656). Additive, read-only: the latest
+            # entry-requirements CardOverride for the card's current column.
+            # Never on PublicCardSerializer (an allow-list).
+            "entry_override_at", "entry_override_reason",
             # Gated stages (#1102). Additive; read-only here — it changes only
             # through the move endpoint, which records each gate crossed.
             "gates_passed",
@@ -4902,6 +5256,12 @@ class CardSerializer(serializers.ModelSerializer):
 
     def get_is_blocked(self, obj) -> bool:
         return _is_blocked(obj)
+
+    def get_entry_override_at(self, obj) -> datetime.datetime | None:
+        return _entry_override(obj)[0]
+
+    def get_entry_override_reason(self, obj) -> str:
+        return _entry_override(obj)[1]
 
     def get_checklist_total(self, obj) -> int:
         return len(_card_checklist_items(obj))
@@ -5164,6 +5524,61 @@ def _clean_parent_name(value):
     return value
 
 
+STAGE_COUNTS_HELP = (
+    "Live cards per stage (column) of this board, in board order, for the home stage bar "
+    "(#2483, since 1.3). One entry per column, including columns with no cards, so the first "
+    "and last entries name the board's ends. A stage is a column: cards in a column's "
+    "sub-columns count toward that column. Archived cards are left out, so the counts sum "
+    "to card_count. Columns have no archived state, so every column is listed."
+)
+
+
+class BoardStageCountSerializer(serializers.Serializer):
+    """One stage of ``BoardSerializer.stage_counts`` (#2483)."""
+
+    uid = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+    color = serializers.CharField(read_only=True)
+    card_count = serializers.IntegerField(read_only=True, min_value=0)
+
+
+def stage_counts_for_boards(board_ids):
+    """``{board_id: [stage, ...]}`` for every board in ``board_ids``, in ONE query (#2483).
+
+    A stage is a ``Column``: sub-columns (#1102) are not Column rows and a
+    card's ``column`` still points at its stage, so they need no handling. One
+    aggregate over ``columns LEFT JOIN cards`` (a single multi-valued join, so
+    nothing multiplies, unlike #1723): live cards only, so each board's sum
+    equals its ``card_count`` annotation. Every card on a board is visible to
+    every viewer who can list the board (there is no per-viewer card filter),
+    so the counts are the same for all of them and safe in a broadcast payload
+    that goes to the board's members. A board with no columns maps to [].
+    """
+    ids = list(dict.fromkeys(board_ids))
+    out = {pk: [] for pk in ids}
+    if not ids:
+        return out
+    rows = (
+        Column.objects.filter(board_id__in=ids)
+        .order_by("board_id", "position", "id")
+        .values("board_id", "uid", "name", "color")
+        .annotate(card_count=Count("cards", filter=Q(cards__archived_at__isnull=True)))
+    )
+    for row in rows:
+        board_id = row.pop("board_id")
+        out[board_id].append(row)
+    return out
+
+
+class BoardListSerializer(HealthStatusListSerializer):
+    """Board lists: one health map (#1133) and one stage-count query (#2483) per list."""
+
+    def to_representation(self, data):
+        items = list(data.all() if isinstance(data, Manager) else data)
+        self.child.prime_stage_counts(items)
+        return super().to_representation(items)
+
+
 @extend_schema_serializer(deprecate_fields=["allowed_priorities"])
 class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, serializers.ModelSerializer):
     owner = BoardUserSerializer(read_only=True)
@@ -5186,6 +5601,9 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
     group_name = serializers.SerializerMethodField(allow_null=True)
     group_detail = serializers.SerializerMethodField()
     is_starred = serializers.SerializerMethodField()
+    # #2483: additive, read-only. Lists prime one query for the whole page
+    # (BoardListSerializer); see get_stage_counts.
+    stage_counts = serializers.SerializerMethodField(help_text=STAGE_COUNTS_HELP)
     # Not the model help_text (#1077): that one describes the intent, and the
     # schema has to describe what the server does — which is nothing yet.
     allowed_priorities = AllowedPrioritiesField(
@@ -5250,7 +5668,7 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             "Id of the board where Add child on this board's cards creates the new "
             "child, or null to ask each time (#2208, since 1.3). Setting it needs "
             "admin on both boards; the target must be a board whose cards cannot "
-            "have children and whose first column allows card creation. Clearing "
+            "have children, that has a swimlane, and whose first column allows card creation. Clearing "
             "it needs admin on this board only."
         ),
         error_messages={
@@ -5261,10 +5679,11 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
 
     class Meta:
         model = Board
-        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural"]
+        fields = ["id", "uid", "name", "description", "owner", "group", "group_name", "group_detail", "member_count", "card_count", "archived_card_count", "stage_counts", "staleness_threshold_days", "stale_warning_pct", "allowed_priorities", "enforce_wip_limits", "enforce_wip_hard", "enforce_weight_limits", "allow_assignee_override", "export_min_role", "card_density", "show_wip_at_limit", "show_row_chip_field_names", "lane_details_cap", "created_at", "updated_at", "is_starred", "template", "health_status", "effective_health_status", "health_status_source", *HEALTH_HISTORY_FIELDS, "default_preset", *HEALTH_REVIEW_FIELDS, *AUTO_HEALTH_BOARD_FIELDS, "swimlane_rollup_field", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural"]
         read_only_fields = ["uid", "created_at", "updated_at"]
-        # Resolves every row's effective health from one ancestor map (#1133).
-        list_serializer_class = HealthStatusListSerializer
+        # Resolves every row's effective health from one ancestor map (#1133)
+        # and every row's stage counts from one query (#2483).
+        list_serializer_class = BoardListSerializer
         # `group` keeps its auto-generated field (same schema type, nullable,
         # optional); only the unknown-id message is replaced, so that an
         # unknown id and a group the caller may not use answer with the same
@@ -5293,6 +5712,26 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         ).exists():
             raise serializers.ValidationError(
                 "commitment_column_uid must be the uid of a column on this board that is not a done column, or null."
+            )
+        return value
+
+    def validate_time_zone(self, value):
+        """An IANA zone name from the tz database, or null (#2051).
+
+        Membership in ``available_timezones()`` rather than a bare
+        ``ZoneInfo(value)``: the set holds only real zone keys, so it refuses
+        ``localtime``, ``posixrules``, a directory such as ``America``, a path,
+        and a case variant that a case-insensitive filesystem would otherwise
+        resolve (``europe/london`` on a macOS dev box, a 500 on Linux later).
+        Empty or null means UTC, the ADR's rule, and is stored as null. The
+        name is stored as sent, so ``UTC`` stays ``UTC``: it buckets exactly
+        as null does.
+        """
+        if not value:
+            return None
+        if value not in _available_time_zones():
+            raise serializers.ValidationError(
+                "time_zone must be an IANA time zone name such as America/Los_Angeles, or null for UTC."
             )
         return value
 
@@ -5480,7 +5919,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
     def recheck_lane_details_cap_under_lock(self, board):
         """Apply a ``lane_details_cap`` change under the board row lock (#2439).
 
-        Materializes a legacy board's tiers with the new cap, then refuses a cap
+        Materializes an unset board's tiers (its cap grown to fit, #2658, but
+        never past the new cap without a 400), then refuses a cap
         below the Details count. Under the lock because a definition PATCH
         moving a field into Details takes the same board row first, so the
         count read here cannot change before ``save()``. A failure is a 400 and
@@ -5670,7 +6110,9 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         if hasattr(obj, "_card_count"):
             return obj._card_count
         note_fallback(self, "get_card_count")
-        return obj.cards.count()
+        # Live cards only, matching annotate_board_counts and stage_counts, so
+        # card_count == sum(stage_counts) on an unannotated render too (#2483).
+        return obj.cards.filter(archived_at__isnull=True).count()
 
     def get_archived_card_count(self, obj) -> int:
         # Annotated alongside _card_count by every queryset that feeds this
@@ -5680,6 +6122,20 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             return obj._archived_card_count
         note_fallback(self, "get_archived_card_count")
         return obj.cards.filter(archived_at__isnull=False).count()
+
+    def prime_stage_counts(self, items):
+        """Load every listed board's stage counts in one query (BoardListSerializer)."""
+        self._stage_counts_map = stage_counts_for_boards(obj.pk for obj in items)
+
+    @extend_schema_field(BoardStageCountSerializer(many=True))
+    def get_stage_counts(self, obj):
+        primed = getattr(self, "_stage_counts_map", None)
+        if primed is not None and obj.pk in primed:
+            return primed[obj.pk]
+        # A single board (retrieve, a write's response or broadcast) pays one
+        # query; a list that reaches here skipped BoardListSerializer.
+        note_fallback(self, "get_stage_counts")
+        return stage_counts_for_boards([obj.pk])[obj.pk]
 
     def get_group_name(self, obj) -> str | None:
         return _group_name_for_board(obj)
@@ -5865,6 +6321,8 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
             "swimlane_rollup_field",
             # Additive (#2050): where cycle time starts; written via PATCH /boards/{id}/.
             "commitment_column_uid",
+            # Additive (#2051): the zone flow-metric days are dated in; written via PATCH /boards/{id}/.
+            "time_zone",
             # Additive (#2208): two-tier card links; written via PATCH /boards/{id}/.
             "cards_can_have_children",
             # Additive (#2208 part 2): id only; written via PATCH /boards/{id}/.
@@ -5877,7 +6335,7 @@ class BoardFullSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, s
         ]
         # `group` is read-only here: this serializer only renders /full/, and a
         # group change goes through BoardSerializer.validate_group or move-group.
-        read_only_fields = ["uid", "group", "commitment_column_uid", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural"]
+        read_only_fields = ["uid", "group", "commitment_column_uid", "time_zone", "cards_can_have_children", "default_child_board", "parent_name_singular", "parent_name_plural"]
         extra_kwargs = _BOARD_ENFORCEMENT_EXTRA_KWARGS
 
     def get_archived_card_count(self, obj) -> int:
@@ -6437,7 +6895,18 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         "search", "assigneeIds", "labelIds", "priorities", "dueDate", "blockedOnly",
         "customFields", "visibleCustomFieldFilterIds", "laneFilter",
         "subColumnIds", "trackStates", "parentFilter", "plannedFilter",
+        "parentLaneFilter", "entryFilter", "dueRange",
     }
+    # dueRange (#2742) is additive and optional: the Due date Custom range,
+    # {from?, to?} inclusive YYYY-MM-DD bounds, matched client-side on
+    # Card.due_date. A separate key rather than a new dueDate value, so an
+    # older client reads a saved range as "no due-date filter". Mirrored in
+    # frontend/src/utils/dueRangeFilter.ts (pinned by filter_state_keys.json).
+    _DUE_RANGE_KEYS = {"from", "to"}
+    # entryFilter (#2656) is additive and optional: "unmet" or "overridden",
+    # the board's Entry requirements facet, matched client-side. Mirrored in
+    # frontend/src/utils/entryFilter.ts (pinned by filter_state_keys.json).
+    _ENTRY_FILTER_VALUES = {"unmet", "overridden"}
     # plannedFilter (#2550) is additive and optional: "hide" or "only" planned
     # children, matched client-side on the card's own planned state. Mirrored
     # in frontend/src/utils/plannedFilter.ts (pinned by filter_state_keys.json).
@@ -6448,6 +6917,9 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     # saved id that names any other card matches nothing on the board. The
     # bound is mirrored in frontend/src/utils/parentFilter.ts.
     _PARENT_FILTER_WORDS = {"any", "none"}
+    # parentLaneFilter (#2370) is additive and optional: one lane id on a
+    # parent board, matched client-side on Card.parent.swimlane_id. Never
+    # resolved here, for the same reason as parentFilter; same id bound.
     _PARENT_FILTER_MAX_ID = 2**31 - 1
     # subColumnIds / trackStates (#2367) are additive and optional: show only
     # cards in those sub-columns / with a track in one of those states. A
@@ -6467,6 +6939,11 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     # "between" with one bound left empty.
     _CF_NUMBER_OPS = {"eq", "between", "empty", "not_empty"}
     _CF_KINDS_VALUES = {"choice", "multi_choice"}
+    # #2653 — dimension filter keys a "choice" entry may carry, additive-only and
+    # mirrored in frontend/src/utils/dimensionFilter.ts (pinned by
+    # filter_state_keys.json). "not_set" is its own resolution here, unlike the
+    # track-state filter, which counts an unset dimension as open.
+    _CF_DIMENSION_RESOLUTIONS = {"open", "not_set", "done", "not_applicable"}
     _STATE_V1_DUE_DATE = {"overdue", "today", "this_week", "none"}
     # laneFilter bounds, mirrored in frontend/src/utils/laneFilter.ts. The op
     # enum is additive-only: a new operator is added here and in the client.
@@ -6488,7 +6965,14 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     _LANE_ENUM_BUILTINS = {"health_status": frozenset(HealthStatus.values)}
     _LANE_ENUM_OPS = {"is", "is_not", "is_set", "is_empty"}
     _LANE_JOINS = {"and", "or"}
-    _LANE_RULE_KEYS = {"kind", "id", "join", "field", "op", "value", "min", "max"}
+    _LANE_RULE_KEYS = {"kind", "id", "join", "field", "op", "value", "values", "min", "max"}
+    # #2659: a multi-select ``is`` / ``is_not`` rule may name several values in
+    # an optional ``values`` list (any-of / none-of). Additive: a one-value rule
+    # keeps ``value``. Capped at the most choices a multi-select field may have
+    # (100, validate_definition_choices), so ticking every choice always saves; the
+    # 64 KB state_json cap bounds the total. Mirrored in laneFilter.ts.
+    _LANE_MAX_VALUES = 100
+    _LANE_VALUES_OPS = {"is", "is_not"}
     _LANE_GROUP_KEYS = {"kind", "id", "join", "rules"}
     _STATE_V1_PRIORITIES = {"low", "medium", "high", "urgent"}
 
@@ -6501,7 +6985,7 @@ class SavedFilterSerializer(serializers.ModelSerializer):
     state_json = serializers.DictField(
         help_text=(
             "Serialized FilterState: {search, assigneeIds, labelIds, priorities, dueDate, "
-            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter}."
+            "blockedOnly, customFields, visibleCustomFieldFilterIds, laneFilter, subColumnIds, trackStates, parentFilter, plannedFilter, parentLaneFilter, entryFilter, dueRange}."
         ),
     )
 
@@ -6553,6 +7037,8 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     f"state_json.dueDate must be null or one of {sorted(self._STATE_V1_DUE_DATE)}."
                 )
+        if "dueRange" in value:
+            self._validate_due_range(value["dueRange"])
         if "blockedOnly" in value and not isinstance(value["blockedOnly"], bool):
             raise serializers.ValidationError("state_json.blockedOnly must be true or false.")
         if "subColumnIds" in value:
@@ -6582,10 +7068,18 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     'state_json.parentFilter must be "any", "none" or a card id.'
                 )
+        if "parentLaneFilter" in value:
+            pl = value["parentLaneFilter"]
+            if not (isinstance(pl, int) and not isinstance(pl, bool) and 0 < pl <= self._PARENT_FILTER_MAX_ID):
+                raise serializers.ValidationError("state_json.parentLaneFilter must be a lane id.")
         if "plannedFilter" in value:
             pl = value["plannedFilter"]
             if not (isinstance(pl, str) and pl in self._PLANNED_FILTER_VALUES):
                 raise serializers.ValidationError('state_json.plannedFilter must be "hide" or "only".')
+        if "entryFilter" in value:
+            ef = value["entryFilter"]
+            if not (isinstance(ef, str) and ef in self._ENTRY_FILTER_VALUES):
+                raise serializers.ValidationError('state_json.entryFilter must be "unmet" or "overridden".')
         if "customFields" in value:
             self._validate_custom_fields(value["customFields"])
         if "laneFilter" in value:
@@ -6610,6 +7104,24 @@ class SavedFilterSerializer(serializers.ModelSerializer):
         it as a 400. Reuses ``reject_nul_byte``; its ValidationError carries a
         plain string message, which the view flattens to the string ``detail``."""
         reject_nul_byte(value, field_label=label)
+
+    def _validate_due_range(self, rng):
+        """#2742 — {from?, to?}, each a real YYYY-MM-DD date. No other key,
+        and no ordering rule: a From after To is saved as typed (it matches
+        nothing, and the editor says so), like a number "between" whose min
+        exceeds its max."""
+        err = 'state_json.dueRange must be an object with optional "from" and "to" dates (YYYY-MM-DD).'
+        if not isinstance(rng, dict) or set(rng) - self._DUE_RANGE_KEYS:
+            raise serializers.ValidationError(err)
+        for bound in rng.values():
+            # The pattern first: date.fromisoformat also takes "20260301" and
+            # ISO week dates ("2026-W09-1"), which the client never writes.
+            if not isinstance(bound, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", bound):
+                raise serializers.ValidationError(err)
+            try:
+                datetime.date.fromisoformat(bound)
+            except ValueError:
+                raise serializers.ValidationError(err) from None
 
     def _validate_custom_fields(self, cf):
         """Shape check for ``customFields``: {"<field id>": {kind, ...}}.
@@ -6655,11 +7167,45 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                     )
                 for v in vals:
                     self._reject_nul(v, f"state_json.customFields {kind} values")
+                self._validate_dimension_keys(kind, entry)
             else:
                 raise err(
                     "state_json.customFields kind must be one of "
                     "['choice', 'date', 'multi_choice', 'number', 'text']."
                 )
+
+    def _validate_dimension_keys(self, kind, entry):
+        """#2653 — optional ``resolutions``/``unassigned``/``stale`` on a choice
+        entry (a dimension field's Resolution, Unassigned and Stale filters).
+
+        Additive: an entry saved before 1.3 is ``{kind, values}`` and still
+        passes. Unknown keys on a choice or multi-select entry are ignored, as
+        they were before 1.3 (saved filters are a 1.0 public contract, and the
+        SPA can re-save a stored entry that carries an extra key). Only a
+        malformed value of the three new keys is a 400, and only on ``choice``
+        entries; a ``multi_choice`` entry's dimension keys are ignored. The keys
+        are not checked against the field: this validator has no board context,
+        and the client applies them to dimension fields only.
+        """
+        err = serializers.ValidationError
+        if kind != "choice":
+            return
+        if "resolutions" in entry:
+            res = entry["resolutions"]
+            # isinstance before the set lookup: a list or dict item is a 400, not a 500.
+            if (
+                not isinstance(res, list)
+                or len(res) > len(self._CF_DIMENSION_RESOLUTIONS)
+                or not all(isinstance(r, str) and r in self._CF_DIMENSION_RESOLUTIONS for r in res)
+                or len(set(res)) != len(res)
+            ):
+                raise err(
+                    "state_json.customFields choice resolutions must be a list of distinct values from "
+                    f"{sorted(self._CF_DIMENSION_RESOLUTIONS)}."
+                )
+        for flag in ("unassigned", "stale"):
+            if flag in entry and not isinstance(entry[flag], bool):
+                raise err(f"state_json.customFields choice {flag} must be true or false.")
 
     def _validate_number_operator(self, entry):
         """#2357 — optional ``op``/``min``/``max`` on a number entry, on top of the
@@ -6750,6 +7296,8 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 if not isinstance(v, str) or len(v) > cap:
                     raise err(f"state_json.laneFilter rule {key} must be a string of at most {cap} characters.")
                 self._reject_nul(v, f"state_json.laneFilter rule {key}")
+        if "values" in rule:
+            self._validate_lane_rule_values(rule, field, op)
         if op in self._LANE_TEXT_OPS:
             # #2226/#2227: a text match has one operand, the value string (the
             # cap above bounds it); range bounds would be silently ignored.
@@ -6757,6 +7305,28 @@ class SavedFilterSerializer(serializers.ModelSerializer):
                 raise err(f"state_json.laneFilter {op} rule needs a string value.")
             if "min" in rule or "max" in rule:
                 raise err(f"state_json.laneFilter {op} rule takes a value, not min or max.")
+
+    def _validate_lane_rule_values(self, rule, field, op):
+        """#2659 — ``values`` on a multi-select rule: 1 to _LANE_MAX_VALUES
+        non-empty strings, each bounded like ``value``. The validator has no
+        board context, so like ``value`` on a custom field it checks the
+        shape, not that each entry is one of the field's choices; the client
+        matches whole entries, so an unknown one simply matches no lane. It
+        only fits ``is`` / ``is_not`` on a custom field id and is never mixed
+        with ``value``, ``min`` or ``max``, so a rule has one reading."""
+        err = serializers.ValidationError
+        cap = self._CF_MAX_STRING
+        values = rule["values"]
+        if not isinstance(values, list) or not 1 <= len(values) <= self._LANE_MAX_VALUES:
+            raise err(f"state_json.laneFilter rule values must be a list of 1 to {self._LANE_MAX_VALUES} strings.")
+        for v in values:
+            if not isinstance(v, str) or v == "" or len(v) > cap:
+                raise err(f"state_json.laneFilter rule values must be non-empty strings of at most {cap} characters.")
+            self._reject_nul(v, "state_json.laneFilter rule values")
+        if not self._is_lane_id(field) or op not in self._LANE_VALUES_OPS:
+            raise err("state_json.laneFilter rule values is only valid with is or is_not on a swimlane field id.")
+        if "value" in rule or "min" in rule or "max" in rule:
+            raise err("state_json.laneFilter rule values cannot be combined with value, min or max.")
 
     def _validate_lane_filter(self, lf):
         """Shape check for ``laneFilter`` (#2205): {"items": [rule | group],

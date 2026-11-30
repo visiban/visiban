@@ -5,8 +5,11 @@ at list prices from a dated table (macrodream/blueprint#364, part C of macrodrea
 What it prices: the same two figures as the measured token lines, per response, each with
 its own model and its four usage classes: the orchestrating session over --since/--until
 (scripts/orchestrator-tokens.py's window) plus the named subagents, their descendants, up to
---until (scripts/subagent-tokens.py's set). The line is omitted when any piece is missing: a
-partial price would read as a whole one.
+--until (scripts/subagent-tokens.py's set). The line is omitted when a piece is missing (an agent
+transcript, the session), except the orchestrator side (#2810): an orchestrator window that was read
+and holds no usage adds 0 and the total is whole; one whose transcript could not be read is left
+out and the total printed as a lower bound, `<N.NN>+ (prices <date>)`. The subagents are always
+priced when they were measured.
 
 It is a LIST-PRICE EQUIVALENT: what the same tokens would cost at the public API rates in
 .claude/model-prices.json, not what a subscription charged. `cost: usd` stays reserved for a
@@ -59,12 +62,13 @@ Usage:
   prints nothing and opens no transcript.
 
 Output: `est-cost-usd: <N.NN> (prices <checked date>)` on stdout and nothing else (`<N.NN>+ (prices
-        <date>, excludes <model>[, <model>])` when a model had no price row); the pieces
+        <date>, excludes <model>[, <model>])` when a model had no price row, `<N.NN>+ (prices <date>)`
+        when the orchestrator transcript could not be read); the pieces
         and per-model figures, or the reason for an omission as a `note:` line (the text for
         the MR's `## Notes`), on stderr.
 Exit:   0 priced (possibly partial) - 1 omitted (stale or bad table, no model with a row, a response in fast
         mode or with a non-global inference_geo or non-standard service_tier, a missing agent or
-        session, no usage) - 2 usage error - 3 the cost ledger is off or unreadable
+        session, no subagent usage, --no-agents with no orchestrator usage) - 2 usage error - 3 the cost ledger is off or unreadable
 """
 import datetime
 import decimal
@@ -188,6 +192,7 @@ class Estimate(decimal.Decimal):
     total is a lower bound and the ledger line says so."""
 
     excluded = ()
+    partial = False  # #2810: the orchestrator transcript could not be read; the total is the subagents' alone
 
 
 def estimate(sid, ids, since, until, projects_dir, table, err, orchestrator_only=False, since_by_id=None, also=()):
@@ -202,17 +207,31 @@ def estimate(sid, ids, since, until, projects_dir, table, err, orchestrator_only
         raise Omit("%s" % e)
 
     try:
-        with open(main_path, encoding="utf-8", errors="replace") as f:
-            orows, ostats = tu.measure_rows(f, since, until, side="main")
         # Each agent is cut at its own lower bound (`--agent <id>@<since>`), else its first entry.
         srows, sstats = ([], {"messages": 0}) if orchestrator_only else \
             tu.measure_rows_sources(tu.agent_sources(files, agents, since_by_id or {}), until, side="sidechain")
     except OSError:
         raise Omit("a transcript could not be read")
-    if not ostats["messages"]:
+    # #2810: the subagents are priced on their own, whatever the orchestrator window holds. A window that
+    # was READ and holds no usage (one session opening two MRs seconds apart gives the second MR's record 1
+    # exactly that window) is a measured nothing: the orchestrator adds 0 and the total is whole. A window
+    # that could NOT be read prices nothing for the orchestrator and marks the total partial (`+`), so the
+    # subagent figure is never mistaken for the whole and no guess stands in for the orchestrator.
+    orows, ostats, unread = [], {"messages": 0}, False
+    try:
+        with open(main_path, encoding="utf-8", errors="replace") as f:
+            orows, ostats = tu.measure_rows(f, since, until, side="main")
+            # #2810: a zero-byte, blank or damaged transcript opens fine and yields nothing; that is not "empty".
+            unread = not orchestrator_only and tu.unmeasured(ostats)
+    except OSError:
+        if orchestrator_only:
+            raise Omit("a transcript could not be read")
+        unread = True
+    if orchestrator_only and not ostats["messages"]:
         raise Omit("no orchestrator usage in the window")
-    if not sstats["messages"] and not orchestrator_only:
-        raise Omit("no subagent usage found for the named agents")
+    if not orchestrator_only and not sstats["messages"]:
+        raise Omit("no subagent usage found for the named agents%s"
+                   % ("" if ostats["messages"] else " and no orchestrator usage in the window"))
     unpriced = set()
     otot, oper = price_rows(table, orows, unpriced)
     stot, sper = price_rows(table, srows, unpriced)
@@ -222,9 +241,15 @@ def estimate(sid, ids, since, until, projects_dir, table, err, orchestrator_only
         print("est-cost: orchestrator-only (--no-agents): orchestrator %d messages %s USD; no subagent"
               % (ostats["messages"], cents(otot)), file=err)
     else:
-        print("est-cost: orchestrator %d messages %s USD; %d agents (%d named, %d descendants) %d messages %s USD"
-              % (ostats["messages"], cents(otot), len(agents), sum(1 for _, n in agents if n),
+        print("est-cost: orchestrator %s; %d agents (%d named, %d descendants) %d messages %s USD"
+              % ("transcript could not be read, not priced" if unread else
+                 "none in the window (0 messages, 0.00 USD)" if not ostats["messages"] else
+                 "%d messages %s USD" % (ostats["messages"], cents(otot)),
+                 len(agents), sum(1 for _, n in agents if n),
                  sum(1 for _, n in agents if not n), sstats["messages"], cents(stot)), file=err)
+    if unread:
+        print("note: est-cost-usd is a lower bound (`+`): the orchestrator transcript could not be read, so only "
+              "the subagents are priced", file=err)
     for model in sorted(set(oper) | set(sper)):
         print("est-cost: model %s %s USD" % (model, cents(oper.get(model, D(0)) + sper.get(model, D(0)))), file=err)
     # Per side, so scripts/cost-table.py can split the comment's rows (macrodream/blueprint#383).
@@ -235,6 +260,7 @@ def estimate(sid, ids, since, until, projects_dir, table, err, orchestrator_only
         print("est-cost: model %s has no row in the price table; excluded from the estimate" % model, file=err)
     total = Estimate(otot + stot)
     total.excluded = tuple(sorted(unpriced)[:5])
+    total.partial = unread
     return total
 
 
@@ -332,6 +358,8 @@ def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled, today=None
         return 1
     if total.excluded:
         print("est-cost-usd: %s+ (prices %s, excludes %s)" % (cents(total), checked, ", ".join(total.excluded)), file=out)
+    elif total.partial:
+        print("est-cost-usd: %s+ (prices %s)" % (cents(total), checked), file=out)
     else:
         print("est-cost-usd: %s (prices %s)" % (cents(total), checked), file=out)
     return 0
@@ -522,15 +550,82 @@ def _cases(tmp, check):
     for state, word in ((1, "off"), (2, "unreadable")):
         rc, out, err = call("--agent", a1, enabled=lambda s=state: s)
         check("ledger %s: exit 3, empty stdout, nothing read" % word, rc == 3 and out == "" and "nothing read" in err, repr((rc, out, err)))
-    # Windows: nothing in the orchestrator window, or nothing from the agents, omits the line.
+    # Windows. #2810 changed the first case on purpose: it used to omit the line ("an empty orchestrator
+    # window omits the line"), which left a record 1 posted seconds after another MR with every USD cell n/a.
+    # A measured, empty orchestrator window now adds 0, and the subagents (30.0024 + 0.012006) are priced whole.
     o, e = io.StringIO(), io.StringIO()
     rc = run(["--agent", a1, "--prices", good, "--projects-dir", projects, "--session", sid, "--since",
               "2027-01-01T00:00:00Z", "--until", "2027-01-02T00:00:00Z"], o, e, enabled=lambda: 0, today=TODAY)
-    check("an empty orchestrator window omits the line", rc == 1 and o.getvalue() == "" and "no orchestrator usage" in e.getvalue(), e.getvalue())
+    check("#2810: an empty orchestrator window still prices the subagents, as a whole (no `+`) figure",
+          rc == 0 and o.getvalue() == "est-cost-usd: 30.01 (prices 2026-11-03)\n", repr((rc, o.getvalue(), e.getvalue())))
+    check("#2810: the empty window prints the subagent split lines and no orchestrator model line",
+          "est-cost: subagent model m-b 30.01 USD\n" in e.getvalue() and "est-cost: orchestrator model" not in e.getvalue()
+          and "orchestrator none in the window" in e.getvalue(), e.getvalue())
+    # Nothing on either side (both before the agents' first entry and an empty orchestrator window): still no line.
     o, e = io.StringIO(), io.StringIO()
     rc = run(["--agent", a1, "--prices", good, "--projects-dir", projects, "--session", sid, "--since",
               "2026-11-01T09:00:00Z", "--until", "2026-11-01T09:30:00Z"], o, e, enabled=lambda: 0, today=TODAY)
-    check("no usage before --until omits the line", rc == 1 and o.getvalue() == "", e.getvalue())
+    check("no usage on either side before --until omits the line",
+          rc == 1 and o.getvalue() == "" and "no subagent usage" in e.getvalue() and "no orchestrator usage" in e.getvalue(),
+          e.getvalue())
+    # #2810: an orchestrator transcript that cannot be read (a directory where the file should be: unreadable even
+    # as root) prices nothing for it; the subagents are priced and the total is a lower bound, never a whole figure.
+    sid5, a5 = "5a5b5c5d-1111-2222-3333-444455556666", "a5555555555555555"
+    os.makedirs(os.path.join(base, sid5 + ".jsonl"))
+    write(os.path.join(base, sid5, "subagents", "agent-%s.jsonl" % a5), [entry("s5", ts, u(0, 0, 0, 1000000), True, "m-b")])
+    with open(os.path.join(base, sid5, "subagents", "agent-%s.meta.json" % a5), "w") as f:
+        json.dump({}, f)
+    for label, extra in (("", []), (" (and a model with no price row)", ["norow-5.json"])):
+        o, e = io.StringIO(), io.StringIO()
+        pr = prices_file(extra[0], models={"m-b": table["m-b"]}) if extra else good
+        if extra:  # a second, unpriced subagent model on top of the unreadable orchestrator
+            write(os.path.join(base, sid5, "subagents", "agent-%s.jsonl" % a5),
+                  [entry("s5", ts, u(0, 0, 0, 1000000), True, "m-b"), entry("s6", ts, u(1, 0, 0, 0), True, "m-q")])
+        rc = run(["--agent", a5, "--prices", pr, "--projects-dir", projects, "--session", sid5, "--since",
+                  "2026-11-01T09:00:00Z", "--until", "2026-11-01T11:00:00Z"], o, e, enabled=lambda: 0, today=TODAY)
+        want = "est-cost-usd: 30.00+ (prices 2026-11-03, excludes m-q)\n" if extra else "est-cost-usd: 30.00+ (prices 2026-11-03)\n"
+        check("#2810: an unreadable orchestrator transcript prices the subagents as a lower bound (`+`)%s" % label,
+              rc == 0 and o.getvalue() == want and "orchestrator transcript could not be read" in e.getvalue()
+              and "est-cost: orchestrator model" not in e.getvalue() and "est-cost: subagent model m-b 30.00 USD" in e.getvalue(),
+              repr((rc, o.getvalue(), e.getvalue())))
+    # A transcript that opens but cannot be measured (only a truncated line, zero bytes or whitespace) is the same lower
+    # bound, and the whole chain agrees: no statement, a `+` line, an `n/a` Orchestrator row.
+    import importlib.util as _ilu
+    mods = []
+    for name, fname in (("orch_tokens_est_2810", "orchestrator-tokens.py"), ("cost_table_est_2810", "cost-table.py")):
+        spec = _ilu.spec_from_file_location(name, os.path.join(HERE, fname))
+        mods.append(_ilu.module_from_spec(spec))
+        spec.loader.exec_module(mods[-1])
+    sid6, a6 = "6a6b6c6d-1111-2222-3333-444455556666", "a6666666666666666"
+    write(os.path.join(base, sid6, "subagents", "agent-%s.jsonl" % a6), [entry("s7", ts, u(0, 0, 0, 1000000), True, "m-b")])
+    with open(os.path.join(base, sid6, "subagents", "agent-%s.meta.json" % a6), "w") as f:
+        json.dump({}, f)
+    win6 = ["--since", "2026-11-01T09:00:00Z", "--until", "2026-11-01T11:00:00Z", "--projects-dir", projects]
+    for label, text in (("only a truncated line", '{"type": "assistant", "timest'), ("zero bytes", ""), ("whitespace only", " \n\n\t\n")):
+        with open(os.path.join(base, sid6 + ".jsonl"), "w", encoding="utf-8") as f:
+            f.write(text)
+        o, e = io.StringIO(), io.StringIO()
+        rc = run(["--agent", a6, "--prices", good, "--session", sid6] + win6, o, e, enabled=lambda: 0, today=TODAY)
+        oo, oe = io.StringIO(), io.StringIO()
+        mods[0].run([sid6] + win6, oo, oe, enabled=lambda: 0)
+        body = "## Gates\n\nsubagent-tokens: 1000000\n%s%s" % (oo.getvalue(), o.getvalue())
+        table_ = "\n".join(mods[1].comment_lines(body, 2810, None, oe.getvalue() + e.getvalue()))
+        row = next((r for r in table_.split("\n") if r.startswith("| Orchestrator")), "")
+        check("#2810: an orchestrator transcript of %s gives a `+` line, no statement and an n/a Orchestrator row" % label,
+              rc == 0 and o.getvalue() == "est-cost-usd: 30.00+ (prices 2026-11-03)\n" and oo.getvalue() == ""
+              and mods[0].NONE_IN_WINDOW not in oe.getvalue() and "none in the window" not in e.getvalue()
+              and "n/a" in row and "none in the window" not in table_ and "30.00+ USD" in table_,
+              repr((rc, o.getvalue(), e.getvalue(), oe.getvalue(), table_)))
+    _sp = _ilu.spec_from_file_location("cost_ledger_lines_2810", os.path.join(HERE, "cost_ledger_lines.py"))
+    _cl = _ilu.module_from_spec(_sp)
+    _sp.loader.exec_module(_cl)
+    check("#2810: the lower-bound line is a valid `est-cost-usd:` ledger line",
+          _cl.EST_COST_RE.match("est-cost-usd: 30.00+ (prices 2026-11-03)") is not None)
+    o, e = io.StringIO(), io.StringIO()
+    rc = run(["--no-agents", "--prices", good, "--projects-dir", projects, "--session", sid5, "--since",
+              "2026-11-01T09:00:00Z", "--until", "2026-11-01T11:00:00Z"], o, e, enabled=lambda: 0, today=TODAY)
+    check("#2810: --no-agents with an unreadable orchestrator transcript prints no line (nothing else to price)",
+          rc == 1 and o.getvalue() == "" and "could not be read" in e.getvalue(), repr((rc, o.getvalue(), e.getvalue())))
     # Orchestrator-only (macrodream/blueprint#386): 5.80 USD, no subagent lines.
     rc, out, err = call("--no-agents")
     check("--no-agents prices the orchestrator alone", rc == 0 and out == "est-cost-usd: 5.80 (prices 2026-11-03)\n", repr((rc, out, err)))

@@ -111,6 +111,23 @@ class LoadTestFixtureTests(TestCase):
             )
             self.assertEqual([m - shift for m in src_moves], copy_moves)
 
+    def test_archived_copies_carry_block_history_and_live_cards_none(self):
+        """The block reads must face rows that grow with the board's age (#2783)."""
+        from boards.management.commands._load_test_fixtures import copy_archived_generations
+        from boards.models import CardBlock
+
+        live = CardBlock.objects.filter(board=self.aged, card__archived_at__isnull=True)
+        before = live.count()
+        existing = set(CardBlock.objects.values_list("pk", flat=True))
+        copy_archived_generations(self.aged, 1, datetime.datetime(2020, 1, 1, tzinfo=datetime.timezone.utc))
+        added = list(CardBlock.objects.exclude(pk__in=existing).select_related("card"))
+        self.assertTrue(added)
+        self.assertEqual(live.count(), before)
+        for block in added:
+            self.assertEqual(block.board_id, self.aged.pk)
+            self.assertEqual(block.blocked_at, block.card.created_at)
+            self.assertLessEqual(block.unblocked_at, block.card.archived_at)
+
     def test_copying_never_shifts_the_live_cards_history(self):
         """The live half is the unmodified seed: another copy pass must leave it byte for byte alone."""
         from boards.management.commands._load_test_fixtures import copy_archived_generations

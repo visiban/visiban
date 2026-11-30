@@ -173,7 +173,7 @@ check_candidate() {
   # either would swallow list_versions' exit 2, and an unreadable registry would
   # read as "no stable version to shadow" — the gate failing open.
   versions="$(list_versions)"
-  if printf '%s\n' "$versions" | grep -Fxq -- "$cand"; then
+  if grep -Fxq -- "$cand" <<<"$versions"; then
     echo "check-chart-registry: FAIL  refusing to publish $cand: it is already in ${GHCR_HOST}/${CHART_REPO}." >&2
     echo "\`helm push\` would overwrite it, silently changing what \`--version $cand\` installs for" >&2
     echo "everyone who pinned it. Bump \`version:\` in helm/visiban/Chart.yaml and re-run the job." >&2

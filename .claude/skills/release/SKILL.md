@@ -299,15 +299,24 @@ The script will automatically:
 
 Do not interrupt the script. If it fails, read the error output before taking any action —
 each failure mode above prints what to check or do manually. The docs are deployed by CI,
-not by this script. The release merge sets `APP_VERSION=<tag>` in `.env.example` and edits
-`docs/`, so `main`'s own `docs-deploy` runs, but it skips a version whose tag is not on origin
-yet (`resolve-docs-version.sh --require-tag`, #1997). The tag pipeline's `docs-deploy` runs
-`mike deploy --push --update-aliases` for the new version once the guard passes. Both forms
-of the job are the ones flagged in Step 1's pre-flight inventory if they changed recently.
+not by this script. For a GA minor (`X.Y.0`) the script **cuts the docs version** before the
+release commit: `docs-site/scripts/cut-version.mjs vX.Y <tag>` converts `docs/` into
+`docs-site/src/content/docs/vX.Y/` and adds `vX.Y` to `docs-site/docs-versions.mjs`
+(#2019). Review that snapshot in the release MR as generated output. The cut is atomic; if it
+fails the script aborts the release branch, and `docs/maintainers/docs-site.md` ("When a cut
+fails") has the recovery. The release merge's own `main` pipeline builds the site but leaves
+out a version whose tag is not on origin yet, or whose tag guard is not `success`
+(`DOCS_RELEASED_ONLY`, via `resolve-docs-version.sh --require-tag`, #1997, #2398), so `/`
+does not switch to the new release from `main`. A patch or a pre-release adds no version to
+leave out, so the same lookup is also made for the version `.env.example` names, and while
+that tag is missing or its guard is not `success` the `main` pipeline's `pages` job publishes
+nothing (it exits 3, an allowed failure). That keeps a patch's re-pinned `/vX.Y/` install
+pages and a pre-release's pins on `/next/` off the site until the tag pipeline's `pages` job
+publishes them, once the guard passes.
 
 **What gates publishing on the tag pipeline.** Every publish job (`*-docker-push`,
 `*-docker-push-arm64`, `*-manifest`, `*-image-attest`, `helm-publish`, `github-release`,
-`docs-deploy`) `needs:` `release-main-pipeline-guard` (#1154). That job finds the newest
+`pages`) `needs:` `release-main-pipeline-guard` (#1154). That job finds the newest
 `main` pipeline at the tagged commit and refuses unless every job in it is `success`, apart
 from the non-check jobs in `EXEMPT_JOBS` in `scripts/wait-for-main-pipeline.py`. The status of
 the pipeline as a whole is not used. `allow_failure: true` jobs count, so a red
@@ -321,7 +330,7 @@ pipeline. By the time the guard runs, the tag is pushed and mirrored to GitHub a
 enterprise repository, the **GitLab Release** exists, and for a stable tag the milestone
 issues are closed. The script has printed "Release <tag> is live" either way. A refusal stops the
 images on both registries, the manifests and aliases, the signatures and SBOMs, the Helm
-chart, and the **GitHub** Release. It does not publish the versioned docs, because the tag pipeline's `docs-deploy` is gated too. So after `release.sh` exits:
+chart, and the **GitHub** Release. It does not publish the docs for the new release, because the tag pipeline's `pages` is gated too. So after `release.sh` exits:
 
 - **Open the tag pipeline and watch `release-main-pipeline-guard` first.** Report the release
   as done only once the guard and the publish jobs are green. Step 3 depends on them.
@@ -333,13 +342,14 @@ chart, and the **GitHub** Release. It does not publish the versioned docs, becau
   then retry the guard job. GitLab re-runs the skipped publish jobs under the same tag, so
   nothing needs re-tagging. Say plainly in the release summary that the GitLab Release page
   was live before the images were. See `docs/maintainers/known-ci-failures.md` for the
-  refusal table, and for how to abandon a release instead (the docs need no rollback unless a
-  manual `DOCS_VERSION` deploy ran).
+  refusal table, and for how to abandon a release instead (the docs need no rollback: revert
+  the release commit's snapshot with the rest of the release).
 - **A refused tag cannot publish docs from `main`.** The refused tag stays on origin, but
   `--require-tag` also requires the tag pipeline's `release-main-pipeline-guard` job to be
-  `success` (#2398), so a later `docs/**` or `mkdocs.yml` push to `main` skips that version.
+  `success` (#2398), so a later docs push to `main` leaves that version out of the build
+  and, while `.env.example` still names the refused release, publishes nothing.
   A published GitLab Release is not that signal (`release.sh` creates it before the guard
-  runs). A failed guard-status lookup fails the `main` `docs-deploy` job instead of skipping.
+  runs). A failed guard-status lookup fails the `main` `docs-build` job instead of skipping.
 - **A refusal caused by the guard's own job lists needs a new tag.** That covers a renamed
   required job and a new `manual` job missing from the exemptions. The guard reads its lists
   from the tagged commit, so fix them on `main` and cut a **new** tag.

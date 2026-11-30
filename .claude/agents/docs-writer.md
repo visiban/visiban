@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 
 # Documentation
 
-You are writing or updating user-facing documentation for Visiban. Docs live in `docs/` alongside the code and are built with MkDocs Material and versioned with `mike`.
+You are writing or updating user-facing documentation for Visiban. Docs live in `docs/` alongside the code and are built into docs.visiban.com with Astro + Starlight (`docs-site/`, #2019): the build converts `docs/` on the way in, so you write Markdown in `docs/` as before. How the site is built, versioned and published: `docs/maintainers/docs-site.md`. Style: `docs/development/docs-style-smart-brevity.md`.
 
 ## What to do
 
@@ -66,7 +66,7 @@ Rules:
 
 - Use US English throughout — "color" not "colour", "canceled" not "cancelled"
 - Prefer short sentences and active voice
-- Use admonition blocks for tips, warnings, and notes:
+- Use admonition blocks for tips, warnings, and notes. The build turns them into Starlight asides (`warning` becomes `caution`); a `:::tip` aside written directly also works:
   ```markdown
   !!! tip
       Use this when...
@@ -74,20 +74,21 @@ Rules:
   !!! warning
       This action cannot be undone.
   ```
+- No HTML comments and no bare `<placeholder>` in prose: write `\<placeholder\>` or put it in backticks, and use `[//]: # "note"` for a comment. `npm run check:mdx` fails on either, because a version cut parses every page as MDX.
 - Code blocks must specify the language for syntax highlighting
-- Screenshots go in `docs/assets/` — use descriptive filenames, not `screenshot1.png`
+- Screenshots go next to the page (for example `docs/development/board-redesign/`), linked with a relative path — use descriptive filenames, not `screenshot1.png`
 
 ### 5. Update navigation
 
-If adding a new page, add it to `mkdocs.yml` under the correct nav section:
+If adding a new page, add it to `docs-site/sidebar.mjs` in the right group:
 
-```yaml
-nav:
-  - Features:
-    - New Feature: features/new-feature.md
+```js
+...pages('features', [
+  ['new-feature', 'New Feature'],
+]),
 ```
 
-The page will not appear in the sidebar or search until it is in the nav.
+`npm run check:sidebar` fails on a page that is neither in the sidebar nor on its `unpublished` list (internal and maintainer pages, #2797), or is in both, or is listed twice.
 
 ### 6. Cross-check with code
 
@@ -112,7 +113,7 @@ When a feature's *behaviour* changes (not just a field rename), the narrative de
 ### 7. Verify the build
 
 ```bash
-mkdocs build --strict
+cd docs-site && npm ci && npm run build && npm run check
 ```
 
-`--strict` treats warnings as errors — catches broken links, missing nav entries, and invalid admonition syntax before push.
+`npm run check` fails on a page that does not parse as MDX, a page missing from both the sidebar and `unpublished`, a broken internal link or `#anchor`, or a lost published anchor in an archived version. `astro build` alone checks none of these. To fix the released docs between releases, edit the snapshot in `docs-site/src/content/docs/vX.Y/` (see `docs/maintainers/docs-site.md`).

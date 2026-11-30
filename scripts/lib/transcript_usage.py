@@ -144,7 +144,18 @@ def modifier_of(entry):
 
 
 def _new_stats():
-    return {"messages": 0, "malformed": 0, "sidechain": 0, "duplicate": 0, "outside": 0, "empty": 0}
+    return {"parsed": 0, "messages": 0, "malformed": 0, "sidechain": 0, "duplicate": 0, "outside": 0, "empty": 0}
+
+
+def unmeasured(stats):
+    """True when a transcript that opened must still count as NOT read (#2810): it holds no line that parses
+    as a JSON object (zero bytes, whitespace only, damaged), or it yielded no usage while holding malformed
+    lines. Either way "no usage" is not a measurement, so it is never reported as an empty window.
+
+    Limits: a file cut cleanly at a line boundary before `--since` cannot be told apart from a real empty
+    window. A partly damaged transcript (good and bad lines, with usage in the window) and a damaged
+    subagent transcript can still price as whole (#2811)."""
+    return stats["parsed"] == 0 or (stats["messages"] == 0 and stats["malformed"] > 0)
 
 
 def _collect(lines, since, until, side, stats, by_id, anon):
@@ -157,7 +168,10 @@ def _collect(lines, since, until, side, stats, by_id, anon):
         except (ValueError, RecursionError):  # deep nesting raises RecursionError, not ValueError
             stats["malformed"] += 1
             continue
-        if not isinstance(entry, dict) or entry.get("type") != "assistant":
+        if not isinstance(entry, dict):
+            continue
+        stats["parsed"] += 1
+        if entry.get("type") != "assistant":
             continue
         got = usage_of(entry)
         if got is None:

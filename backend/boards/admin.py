@@ -4,6 +4,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponseRedirect
 
 from rest_framework.exceptions import NotFound
@@ -19,7 +20,7 @@ from .serializers import (
     BROADCAST_PAYLOAD_CONTEXT_KEY, BoardMembershipSerializer, BoardSerializer, ColumnSerializer, LabelSerializer,
     SwimlaneSerializer,
 )
-from .permissions import SITE_ADMIN
+from .permissions import SITE_ADMIN, group_derived_board_role
 from .admin_mixins import ContainerChangedAdminMixin
 from .services import setting_changes
 from visiban.colors import ColorAdminFormMixin
@@ -39,13 +40,13 @@ from .services.share_links import record_share_link_updated, revoke_lapsed_share
 from .services.swimlane_team import remove_from_board_teams
 from .services.errors import (
     LinksChanged,
-    LIMIT_ERRORS, CardNotFound, SwimlaneNotFound, SwimlaneWeightLimitExceeded,
+    LIMIT_ERRORS, CardNotFound, EntryRequirementsUnmet, SwimlaneNotFound, SwimlaneWeightLimitExceeded,
     SwimlaneWipHardBlocked, SwimlaneWipLimitExceeded, WipHardBlocked, WipLimitExceeded,
 )
 from .views._helpers import (
     _refetched_card_data, blocked_peers_of, missing_limit_columns, publish_blocked_peers,
 )
-from .views.boards import _broadcast_board_group_change
+from .views.boards import GROUP_ADMIN_FLOOR_MESSAGE, _broadcast_board_group_change
 
 
 def _record_board_and_group_event(board_id, group_id, event_type, payload, *, actor_id):
@@ -97,6 +98,15 @@ def _record_board_update_event(board_id, old_group_id, new_group_id, payload, *,
 
 def _limit_error_message(exc):
     """A sentence for the admin form from a card-service limit error."""
+    if isinstance(exc, EntryRequirementsUnmet):
+        # #1923: the admin form has no override; it names what is missing.
+        names = ", ".join(
+            u["field_name"] or u["field_set_name"] or u["requirement_uid"] for u in exc.unmet
+        )
+        return (
+            f'Column "{exc.column_name}" has entry requirements this card does not '
+            f"meet: {names}. Fill them in on the card first, or move it through the board."
+        )
     if isinstance(exc, SwimlaneWipHardBlocked):
         return (
             f'Swimlane "{exc.swimlane_name}" is at its WIP limit ({exc.current_count}/'
@@ -132,6 +142,17 @@ def _limit_error_message(exc):
         f"({exc.current_weight} + {exc.card_weight} > {exc.weight_limit}). Raise the "
         "limit, or override it as a board admin through the API with ?force=true."
     )
+
+
+def _is_forward(source_column_id, target_column):
+    """Whether moving from ``source_column_id`` into ``target_column`` is a
+    forward entry (#1923): a different column further right."""
+    if source_column_id is None or source_column_id == target_column.pk:
+        return False
+    source_position = (
+        Column.objects.filter(pk=source_column_id).values_list("position", flat=True).first()
+    )
+    return source_position is not None and target_column.position > source_position
 
 
 def _require_present_for_admin(*querysets):
@@ -337,6 +358,11 @@ class CardAdminForm(forms.ModelForm):
                 source=None if (creating or restoring) else (current.column_id, current.swimlane_id),
                 # Locked above, after the card row.
                 lock=False,
+                # Entry requirements (#1923): a create, a restore, or a
+                # forward move into another column, as on the REST paths.
+                check_entry=entering_row and (
+                    creating or restoring or _is_forward(current.column_id, column)
+                ),
             )
         except LIMIT_ERRORS as exc:
             raise ValidationError(_limit_error_message(exc)) from None
@@ -663,7 +689,35 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         # re-pointed at it by an edit of its ``board`` — after the delete has
         # snapshotted the columns a card could enter through.
         # changeform_view's transaction holds the lock until the save commits.
-        _lock_board_for_admin_save(obj.board_id, Column, obj.pk if change else None)
+        _lock_board_for_admin_save(obj.board_id)
+        # Planned children (#2637): a ``position`` or ``board`` change is a
+        # reorder of the target board, and the REST reorder's release
+        # (release_on_reorder) is correct only because it holds every column
+        # of the board ``FOR UPDATE``: a parent move holds its source and
+        # target columns, so it either commits before the new order is
+        # written (and the reorder's scan sees the parent's new column) or
+        # waits for it (and release_on_move reads the new order, #2635).
+        # Holding this one column would not order it against a move between
+        # two other columns, and each side could miss the other's write. So
+        # the same locks, in the same order: board row, then the columns in
+        # pk order in one statement (this column too: on a re-point it is
+        # not yet one of the board's). Decided from a read under the board
+        # lock, which a second admin save or REST reorder of this board also
+        # takes. Any other edit keeps the single-column lock.
+        stored = (
+            Column.objects.filter(pk=obj.pk).values_list("board_id", "position").first()
+            if change else None
+        )
+        reorders = stored is not None and stored != (obj.board_id, obj.position)
+        if reorders:
+            locked = set(
+                Column.objects.filter(Q(board_id=obj.board_id) | Q(pk=obj.pk))
+                .order_by("pk").select_for_update().values_list("pk", flat=True)
+            )
+            if obj.pk not in locked:
+                raise Http404("This object was deleted.")
+        elif change and Column.objects.select_for_update(no_key=True).filter(pk=obj.pk).first() is None:
+            raise Http404("This object was deleted.")
         # The name before this write, read under the column lock (as
         # ColumnViewSet.perform_update reads it), not from ``obj``.
         old_name, old_board_id = (
@@ -685,7 +739,25 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             if old_board_id not in (None, obj.board_id) else None
         )
         old_board_before = column_rollup_state(old_board) if old_board is not None else None
+        from .services import planned_children
+
+        if old_board is not None:
+            # Re-pointed at another board (#2637): its planned children's
+            # parents are on the old board and can never reach it, since
+            # release_on_move only reaches a Needed column on the parent's
+            # board. Called off as a delete calls them off (released, so
+            # the Stale clock restarts, with an actorless "Needed: Now"
+            # row), under this column's lock and before the write, like the
+            # REST delete. Routed through the helper rather than making
+            # ``board`` read-only because the re-point is an existing admin
+            # path (#2500 diffs both boards' rollups for it).
+            planned_children.clear_for_deleted_column(obj, actor=request.user, detach=True)
         super().save_model(request, obj, form, change)
+        if reorders:
+            # A child whose Needed column now sits at or before its parent's
+            # is released, as by the REST reorder (#2637); after the write,
+            # under the column locks taken above.
+            planned_children.release_on_reorder(obj.board, actor=request.user)
         announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
         if old_board is not None:
             announce_column_rollup_changed(old_board, old_board_before, actor_id=request.user.pk)
@@ -728,6 +800,13 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             from .services.card_links import announce_column_rollup_changed, column_rollup_state
 
             rollup_before = column_rollup_state(obj.board)
+            # Planned children needed at this column become "Needed: Now"
+            # (#2637), as on the REST delete (#2371): released and recorded
+            # before the FK's SET_NULL clears the field, which on its own
+            # would restart nothing and write no history.
+            from .services.planned_children import clear_for_deleted_column
+
+            clear_for_deleted_column(obj, actor=request.user)
             super().delete_model(request, obj)
             announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
             _broadcast.record_board_event(
@@ -756,6 +835,12 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
             rollup_boards = list(Board.objects.filter(pk__in={b for b, _uid in deleted}).order_by("pk"))
             rollup_before = {b.pk: column_rollup_state(b) for b in rollup_boards}
+            # Planned children needed at any selected column (#2637), as on
+            # the single delete; one call, so the link rows lock in one
+            # pk-ordered statement (see clear_for_deleted_columns).
+            from .services.planned_children import clear_for_deleted_columns
+
+            clear_for_deleted_columns(list(queryset.values_list("pk", flat=True)), actor=request.user)
             super().delete_queryset(request, queryset)
             for b in rollup_boards:
                 announce_column_rollup_changed(b, rollup_before[b.pk], actor_id=request.user.pk)
@@ -1543,6 +1628,32 @@ class BoardMembershipAdminForm(RowVersionFormMixin, forms.ModelForm):
         model = BoardMembership
         fields = "__all__"
 
+    def clean(self):
+        """Apply the board membership role floor (#1942), as the REST endpoint does.
+
+        A stored role below ``admin`` is refused for a user whose group already
+        makes them admin of the board. Saving a row with its role, user and
+        board unchanged is not a change, so a row stored before this rule can
+        still have other fields edited. A blank role, user or board is left to
+        the field's own required error.
+        """
+        cleaned = super().clean()
+        role = cleaned.get("role")
+        user = cleaned.get("user")
+        board = cleaned.get("board")
+        if not (role and user and board) or role == BoardMembership.Role.ADMIN:
+            return cleaned
+        instance = self.instance
+        unchanged = (
+            instance.pk is not None
+            and instance.role == role
+            and instance.user_id == user.pk
+            and instance.board_id == board.pk
+        )
+        if not unchanged and group_derived_board_role(user, board) == BoardMembership.Role.ADMIN:
+            raise ValidationError({"role": GROUP_ADMIN_FLOOR_MESSAGE})
+        return cleaned
+
 
 @admin.register(BoardMembership)
 class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.ModelAdmin):
@@ -1593,8 +1704,8 @@ class BoardMembershipAdmin(RowVersionAdminMixin, _BoardEventAdminMixin, admin.Mo
             self.keep_unchanged_fields(obj, form, stored)
         super().save_model(request, obj, form, change)
         # A role change (or a membership moved to another user or board) can
-        # end the standing a share link's enabler held (#1865). So can an add:
-        # a direct membership outranks a group-derived admin role.
+        # end the standing a share link's enabler held (#1865). An add is
+        # checked the same way.
         revoke_lapsed_share_links(board_ids={stored_board_id, obj.board_id})
 
     def delete_model(self, request, obj):

@@ -94,22 +94,22 @@ rename to `valkey:`; see [Bundled Valkey](#bundled-valkey).
 
 ## Backend sizing
 
-The default `backend.resources` (`requests: 100m / 256Mi`, `limits: 500m / 512Mi`) fit a small team. **A 512 MB limit is too small for a board with about three years of history and 12k active cards.** One Analytics overview peaked at 551 MB of process memory on a 12k-card board, and at 1.1 GB on a 2.4k-card board with three years of history. Idle, the backend uses about 115 MB. A pod over its limit is `OOMKilled`, which drops every WebSocket.
+The default `backend.resources` are `requests: 100m / 256Mi` and `limits: 500m / 1Gi`. Before 1.3 the memory limit was `512Mi`; **a 512 MB limit is too small for a board with about three years of history and 12k active cards**, so the default is now `1Gi`. One Analytics overview peaked at 551 MB of process memory on a 12k-card board, and at 1.1 GB on a 2.4k-card board with three years of history. Idle, the backend uses about 115 MB. A pod over its limit is `OOMKilled`, which drops every WebSocket.
 
-**Measured on the current code:** the 1.3 beta-exit stress run ([#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2595](https://gitlab.com/visiban/visiban/-/issues/2595), reported 2026-11-25) used a board with 11,990 active and 143,880 archived cards (12 generations, about 3 years), `daphne`, `DEBUG=False` and `analyticsMaxConcurrent: 1`:
+**Measured on the current code:** the 1.3 beta-exit stress run ([#2588](https://gitlab.com/visiban/visiban/-/issues/2588), [#2595](https://gitlab.com/visiban/visiban/-/issues/2595), runs 1-2 reported 2026-11-25, run 3 on 2026-11-25 (job 18367981631)) used a board with 11,990 active and 143,880 archived cards (12 generations, about 3 years), `daphne`, `DEBUG=False` and `analyticsMaxConcurrent: 1`:
 
-- **Drill-down:** one `metrics/cumulative-flow/?date=` request peaked at 678-720 MB of process memory.
+- **Drill-down:** one `metrics/cumulative-flow/?date=` request peaked at 676-720 MB of process memory.
 - **Refused:** the cumulative-flow chart and the Analytics overview returned `422 analytics_too_large` at the default `analyticsMaxMovements` of 150000.
-- **Timed out:** `analytics/?days=365` did not answer within 90 s, and no completion was logged within about 6.5 minutes.
-- **Pending:** concurrency figures await a third run.
+- **Concurrent opens:** peak process memory was 572 MB (third run, at `ANALYTICS_MAX_CONCURRENT=1`).
 
 | Largest board | Suggested `backend.resources.limits.memory` |
 |---|---|
-| Up to about 2.4k active cards, under a year of history | `512Mi` (the default) |
-| Up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history | `1Gi` |
-| 12k or more active cards with a year or more of history, or 2 or more years of history | `2Gi` (leaves only about 190 MB over the 1,956 MB burst peak) |
+| Up to about 2.4k active cards, under a year of history | `512Mi` (the pre-1.3 default; `1Gi` also works) |
+| Up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history | `1Gi` (the default) |
+| About 12k active cards with 3 years of history, with `analyticsMaxConcurrent: 1` | `1Gi` (measured peak 720 MB; see the known limits in [Analytics](https://gitlab.com/visiban/visiban/-/blob/main/docs/features/analytics.md)) |
+| Larger than the rows above, or `analyticsMaxMovements` raised or `analyticsMaxConcurrent` above 1 | `2Gi` (leaves only about 190 MB over the 1,956 MB burst peak) |
 
-The tiers are interpolated from the peaks above, not measured per tier. The peaks in the first paragraph and the table were measured on 2026-11-20, before #2426 and #2427 shipped. Process memory for 12k cards with a year of history was never measured.
+The 3-year row is measured (NUC runner, 2026-11-25). The other tiers are interpolated from peaks measured on 2026-11-20, before #2426 and #2427 shipped. Process memory for 12k cards with a year of history was never measured.
 
 ```yaml
 backend:
@@ -122,9 +122,9 @@ backend:
       memory: 2Gi
 ```
 
-`daphne` keeps its high-water mark after an Analytics burst (CPython allocator behavior, not a proven leak), so leave headroom above the peak. The chart's defaults are unchanged: raising them alters behavior for existing installs, and waits on #2425 (still open) and the rest of the re-measure (#2430). The measurements, the CPU note and the restart options are in "Backend memory and CPU sizing" in `docs/administration/configuration.md`.
+`daphne` keeps its high-water mark after an Analytics burst (CPython allocator behavior, not a proven leak), so leave headroom above the peak. **Upgrading:** the default `limits.memory` rose from `512Mi` to `1Gi` in 1.3, so a pod may now use up to 1 GiB before it is OOM-killed (requests and scheduling are unchanged). If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it. To keep the old value, set `backend.resources.limits.memory: 512Mi`. See [Upgrade](https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/upgrade.md). The measurements, the CPU note and the restart options are in "Backend memory and CPU sizing" in `docs/administration/configuration.md`.
 
-Analytics also has its own per-process limits, `backend.settings.analyticsMaxConcurrent` and `backend.settings.analyticsMaxMovements` (#2428). If you raise `limits.memory` for a large board, raise `analyticsMaxMovements` with it, or that board's Analytics stays refused with `analytics_too_large`. See "Analytics limits" in `docs/administration/configuration.md`.
+Analytics also has its own per-process limits, `backend.settings.analyticsMaxConcurrent` and `backend.settings.analyticsMaxMovements` (#2428), and a per-request time limit, `backend.settings.analyticsMaxSeconds` (default 45): a request still running past it is answered `503 analytics_timeout`. Keep the slot wait (8 s) plus `analyticsMaxSeconds` under the proxy read timeout in front of the backend (the chart's frontend nginx sets none for `/api/`, so nginx's 60 s default applies; the Compose stack's nginx allows 90 s). If you raise `limits.memory` for a large board, raise `analyticsMaxMovements` with it, or that board's Analytics stays refused with `analytics_too_large`. See "Analytics limits" in `docs/administration/configuration.md`.
 
 ## Bundled Valkey
 
@@ -204,6 +204,14 @@ As a non-root user, the frontend container cannot bind a port below 1024
 listens on 8080 internally; the frontend **Service** still fronts port 80 by
 default (`frontend.service.port`), unaffected.
 
+**Ubuntu 26.04:** AppArmor can stop the bundled PostgreSQL from starting. See
+[PostgreSQL restart loop on Ubuntu 26.04](../../docs/getting-started/kubernetes.md#apparmor-ubuntu-2604)
+for how to confirm it and for a workaround override. The override was confirmed
+on one setup (2026-11-30: Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart
+`0.8.0-alpha.1`, `values-demo.yaml`), not with persistence on or on an upgrade of
+an existing release. Other Linux distributions, for example RHEL, may exhibit
+similar issues; they are untested.
+
 ## Scheduled jobs
 
 `scheduledJobs.enabled=true` renders Kubernetes CronJobs for the daily
@@ -213,6 +221,16 @@ within the switch), plus the `board_events` and `notifications` retention prunes
 **off by default**, so upgrading the chart creates nothing. With it off, no
 due-date or staleness notification is ever sent. See `scheduledJobs` in
 `values.yaml`, and <https://visiban.gitlab.io/visiban/administration/scheduled-jobs/>.
+
+## Backups
+
+`backup.enabled=true` renders a CronJob that runs the repository's
+`scripts/backup.sh` (shipped as `files/backup.sh`) every day: a plain-SQL
+`pg_dump` plus a media archive, written to the `<release>-backup` PVC, with
+retention. **Off by default.** The media PVC and the backup PVC are annotated
+`helm.sh/resource-policy: keep`, so `helm uninstall` deletes neither. See
+`backup` in `values.yaml`, and
+<https://visiban.gitlab.io/visiban/administration/backup-and-restore/>.
 
 ## NetworkPolicies
 

@@ -1,3 +1,4 @@
+import { docsUrl } from '../help/docsUrl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OVERVIEW_LIST_LIMIT } from '../api/analyticsLimits'
 import { chartTint } from '../utils/chartScale'
@@ -9,6 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { REFERENCE_LABEL_MARGIN } from '../components/Common/Chart'
 import WipAgeChart from '../components/Board/flowMetrics/WipAgeChart'
+import CycleTimeChart from '../components/Board/flowMetrics/CycleTimeChart'
 import AnalyticsOverview from '../components/Board/flowMetrics/AnalyticsOverview'
 import { useAnalyticsFilters } from '../components/Board/flowMetrics/useAnalyticsFilters'
 import {
@@ -29,14 +31,14 @@ vi.mock('../api/flowMetrics', async () => (await import('./flowMetricsStubs')).w
   getFlowBlocked: vi.fn(),
   getFlowAttention: vi.fn(),
 }))
-vi.mock('../api/cards', () => ({ getCardMovements: vi.fn() }))
+vi.mock('../api/cards', () => ({ getCardTimeline: vi.fn() }))
 vi.mock('../api/boards', () => ({ getBoardAnalytics: vi.fn() }))
 
 import {
   getFlowAttention, getFlowBlocked, getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowDwell,
   getFlowThroughput, getFlowWipAge,
 } from '../api/flowMetrics'
-import { getCardMovements } from '../api/cards'
+import { getCardTimeline } from '../api/cards'
 import { getBoardAnalytics } from '../api/boards'
 
 /** The Overview under the page's filter state, as AnalyticsView hosts it (#2261). */
@@ -56,7 +58,19 @@ const throughputMock = vi.mocked(getFlowThroughput)
 const cumulativeMock = vi.mocked(getFlowCumulativeFlow)
 const dayMock = vi.mocked(getFlowCumulativeDay)
 const ageMock = vi.mocked(getFlowWipAge)
-const movementsMock = vi.mocked(getCardMovements)
+const timelineMock = vi.mocked(getCardTimeline)
+// The drawer reads the card timeline's moves (#2753); these tests state them as movement rows, newest first.
+const movesPage = (rows: { id: number; moved_at: string; moved_by?: unknown; movement_type?: string }[]) => ({
+  count: rows.length, next: null, previous: null,
+  results: rows.map((m) => ({
+    id: m.id, kind: 'move' as const, ts: m.moved_at, actor: (m.moved_by ?? null) as never,
+    event_type: m.movement_type ?? 'move', data: m as unknown as Record<string, unknown>, imported_from_username: null,
+  })),
+})
+const movementsMock = {
+  mockResolvedValue: (rows: unknown) => timelineMock.mockResolvedValue(movesPage(rows as Parameters<typeof movesPage>[0])),
+  mockRejectedValueOnce: (error: unknown) => timelineMock.mockRejectedValueOnce(error),
+}
 const dwellMock = vi.mocked(getFlowDwell)
 const blockedMock = vi.mocked(getFlowBlocked)
 const attentionMock = vi.mocked(getFlowAttention)
@@ -222,6 +236,16 @@ describe('FlowMetricsDashboard states', () => {
       'This board has more history than this server is set up to analyze. Try a shorter period, or ask your administrator.',
     )
     expect(screen.queryByText('Some panels failed to load.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('explains a timed-out request and hides Retry (#2645)', async () => {
+    mockAll()
+    cycleMock.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
+    render(<FlowMetricsDashboard {...props} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This took longer than the server allows. Try a shorter period, or ask your administrator.',
+    )
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
@@ -670,7 +694,7 @@ describe('the drill-down drawer', () => {
     expect(rows[0]).toHaveTextContent('Created in Doing')
     expect(rows[1]).toHaveTextContent('Doing → Review')
     expect(rows[1]).toHaveTextContent('Pat Lee')
-    expect(movementsMock).toHaveBeenCalledWith(9, cardA.id)
+    expect(timelineMock).toHaveBeenCalledWith(9, cardA.id, { event_types: 'move,gate', limit: 100 })
     await userEvent.click(body.getByRole('button', { name: 'Open card' }))
     expect(onOpenCard).toHaveBeenCalledWith(cardA.id)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -724,9 +748,38 @@ describe('the drill-down drawer', () => {
     await userEvent.click(panel.getAllByRole('button', { name: /5 cards$/ })[0])
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
     await dialog.findByRole('region', { name: 'Doing' })
-    expect(dayMock).toHaveBeenCalledWith(9, { days: 90, swimlaneId: null, labelId: null }, '2026-06-02')
+    // Capped per band (#2779) and abortable (#2776).
+    expect(dayMock).toHaveBeenCalledWith(9, { days: 90, swimlaneId: null, labelId: null }, '2026-06-02', OVERVIEW_LIST_LIMIT, { signal: expect.any(AbortSignal) })
     expect(dialog.getByRole('region', { name: 'Deleted columns' })).toHaveTextContent('Old archived job')
     expect(dialog.queryByRole('region', { name: 'Done' })).not.toBeInTheDocument()
+  })
+
+  it('lists the first cards of a capped day band, with Show N more and the unlisted count (#2779)', async () => {
+    const many: FlowCard[] = Array.from({ length: 25 }, (_, i) => ({ ...cardA, uid: `c${String(i).padStart(15, '0')}`, id: 100 + i, title: `Card ${i}` }))
+    dayMock.mockResolvedValue({
+      definition: 'd',
+      date: '2026-06-02',
+      columns: [
+        { column_uid: 'col-doing', card_uids: many.map((c) => c.uid), card_uids_total: 400 },
+        { column_uid: 'col-done', card_uids: [], card_uids_total: 0 },
+        { column_uid: null, card_uids: [], card_uids_total: 0 },
+      ],
+      cards: many,
+      sampled: true,
+    })
+    await renderLoaded()
+    await userEvent.click(within(screen.getByTestId('flow-cumulative')).getAllByRole('button', { name: /5 cards$/ })[0])
+    const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
+    const doing = within(await dialog.findByRole('region', { name: 'Doing' }))
+    // The heading counts the whole band; 20 rows show, then Show 5 more, and the rest are counted.
+    expect(doing.getByRole('heading')).toHaveTextContent('Doing (400)')
+    expect(doing.getAllByRole('listitem')).toHaveLength(20)
+    expect(doing.getByText('375 other cards not listed.')).toBeInTheDocument()
+    await userEvent.click(doing.getByRole('button', { name: 'Show 5 more in Doing' }))
+    expect(doing.getAllByRole('listitem')).toHaveLength(25)
+    expect(doing.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
+    // Focus moves to the first revealed row, inside the drawer.
+    expect(doing.getByRole('button', { name: /Card 20/ })).toHaveFocus()
   })
 
   it('does not reopen the drawer when a closed day list answers late', async () => {
@@ -777,6 +830,15 @@ describe('the drill-down drawer', () => {
 
   it('explains a day list over the size limit without a Retry (#2428)', async () => {
     dayMock.mockRejectedValueOnce({ response: { status: 422, data: { code: 'analytics_too_large', detail: 'x' } } })
+    await renderLoaded()
+    await userEvent.click(within(screen.getByTestId('flow-cumulative')).getByRole('button', { name: /1 card$/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent("so these cards can't be listed here. Ask your administrator.")
+    expect(dialog.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('explains a timed-out day list without a Retry (#2645)', async () => {
+    dayMock.mockRejectedValueOnce({ response: { status: 503, data: { code: 'analytics_timeout', detail: 'x' } } })
     await renderLoaded()
     await userEvent.click(within(screen.getByTestId('flow-cumulative')).getByRole('button', { name: /1 card$/ }))
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
@@ -911,7 +973,7 @@ describe('the bottleneck panel (#2261)', () => {
     const panel = within(screen.getByTestId('analytics-bottleneck'))
     expect(panel.getByRole('heading', { name: 'Doing' })).toBeInTheDocument()
     expect(panel.getByText(
-      'Cards wait 2.1 days here, about half of the whole cycle. The queue grew from 2 to 5 cards against a limit of 3, '
+      'Cards spend 2.1 days here, about half of the whole cycle. The queue grew from 2 to 5 cards against a limit of 3, '
       + 'because 3.5 cards arrive each week and 2 cards leave.',
     )).toBeInTheDocument()
     expect(screen.getByTestId('analytics-bottleneck').className).toContain('border-warning')
@@ -960,10 +1022,10 @@ describe('the bottleneck panel (#2261)', () => {
       columns: cumulative.columns.map((c) => ({ ...c, start_count: 1, end_count: 4, entered_per_week: null, left_per_week: null })),
     }
     expect(bottleneckSentence('col-doing', { cumulative: bare, dwell: undefined, cycle, columns: [] }))
-      .toBe('The median wait here is not available yet. The queue grew from 1 to 4 cards.')
+      .toBe('The median time here is not available yet. The queue grew from 1 to 4 cards.')
     const noCycleMedian = { ...cycle, percentiles: { p50: null, p85: null, p95: null } }
     expect(bottleneckSentence('col-doing', { cumulative: bare, dwell, cycle: noCycleMedian, columns: [] }))
-      .toBe('Cards wait 2.1 days here. The queue grew from 1 to 4 cards.')
+      .toBe('Cards spend 2.1 days here. The queue grew from 1 to 4 cards.')
   })
 })
 
@@ -1143,6 +1205,19 @@ describe('board-wide WIP-limit wording during a refetch (#2264)', () => {
     release()
     await waitFor(() => expect(screen.queryByText(/columns over their limit/)).not.toBeInTheDocument())
   })
+
+  it('drops the board-wide clause under a Parent filter too (#2754)', async () => {
+    mockAll()
+    await renderLoaded({
+      columns: [{ uid: 'col-doing', wip_limit: 0 }],
+      parents: { status: 'ready', data: { term: 'Initiative', term_plural: 'Initiatives', parents: [{ id: 1, title: 'Billing v2', archived: false, card_count: 3 }] } },
+    })
+    expect(screen.getByText(/columns over their limit/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Initiative/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Billing v2' }))
+    await waitFor(() => expect(ageMock).toHaveBeenLastCalledWith(9, { days: 90, swimlaneId: null, labelId: null, parentId: 1 }))
+    await waitFor(() => expect(screen.queryByText(/columns over their limit/)).not.toBeInTheDocument())
+  })
 })
 
 describe('one filter selection for the whole Overview (#2261)', () => {
@@ -1158,7 +1233,8 @@ describe('one filter selection for the whole Overview (#2261)', () => {
     for (const mock of [cycleMock, throughputMock, cumulativeMock, ageMock, dwellMock, blockedMock]) {
       expect(mock).toHaveBeenLastCalledWith(9, filters)
     }
-    expect(analyticsMock).toHaveBeenLastCalledWith(9, 90, undefined, { swimlaneId: null, labelId: 4 }, OVERVIEW_LIST_LIMIT)
+    // The heatmap loads only with its Table view open (#2778).
+    expect(analyticsMock).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
@@ -1490,7 +1566,7 @@ describe('rounding and wording edge cases (#2297)', () => {
       columns: cumulative.columns.map((c) => ({ ...c, start_count: 1, end_count: 4, entered_per_week: 1, left_per_week: 2 })),
     }
     expect(bottleneckSentence('col-doing', { cumulative: one, dwell: undefined, cycle, columns: [] }))
-      .toBe('The median wait here is not available yet. The queue grew from 1 to 4 cards, because 1 card arrives each week and 2 cards leave.')
+      .toBe('The median time here is not available yet. The queue grew from 1 to 4 cards, because 1 card arrives each week and 2 cards leave.')
   })
 
   it('says "1 card leaves" for a departure rate of one', () => {
@@ -1499,7 +1575,7 @@ describe('rounding and wording edge cases (#2297)', () => {
       columns: cumulative.columns.map((c) => ({ ...c, start_count: 1, end_count: 4, entered_per_week: 2, left_per_week: 1 })),
     }
     expect(bottleneckSentence('col-doing', { cumulative: one, dwell: undefined, cycle, columns: [] }))
-      .toBe('The median wait here is not available yet. The queue grew from 1 to 4 cards, because 2 cards arrive each week and 1 card leaves.')
+      .toBe('The median time here is not available yet. The queue grew from 1 to 4 cards, because 2 cards arrive each week and 1 card leaves.')
   })
 
   it('shows blocked time under a day in hours on the tile, as the section does', async () => {
@@ -1531,5 +1607,93 @@ describe('rounding and wording edge cases (#2297)', () => {
     plain.unmount()
     const withGone = render1([base, { ...base, card_uid: 'gone', column_uid: 'col-deleted', value_days: 400 }])
     expect(withGone.container.textContent).toBe(axisPlain)
+  })
+})
+
+describe('FlowMetricsDashboard docs links (#2593)', () => {
+  it('links a registry topic beside each chart, the bottleneck, blocked and attention headings', async () => {
+    await renderLoaded()
+    const names = ['the cycle time chart', 'the throughput chart', 'the cumulative flow chart', 'the WIP age chart']
+    for (const n of names) {
+      expect(screen.getByRole('link', { name: `Learn more about ${n}, opens docs` })).toHaveAttribute('href', docsUrl('analytics.flow-metrics'))
+    }
+    expect(screen.queryByRole('link', { name: 'Learn more about the flow metric charts, opens docs' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Learn more about bottleneck detection, opens docs' })).toHaveAttribute('href', docsUrl('analytics.bottleneck'))
+    expect(screen.getByRole('link', { name: 'Learn more about block reasons, opens docs' })).toHaveAttribute('href', docsUrl('analytics.blocked'))
+    expect(screen.getByRole('link', { name: 'Learn more about needs attention, opens docs' })).toHaveAttribute('href', docsUrl('analytics.attention'))
+  })
+
+  it('keeps the help link on the empty Why cards get blocked panel', async () => {
+    blockedMock.mockResolvedValue({ ...blocked, total: { days: 0, blocks: 0 }, blocked_now: 0, columns: [], reasons: [], reason_count: 0 })
+    await renderLoaded()
+    const panel = await screen.findByTestId('analytics-blocked')
+    expect(within(panel).getByTestId('analytics-blocked-empty')).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Learn more about block reasons, opens docs' })).toHaveAttribute('href', docsUrl('analytics.blocked'))
+  })
+})
+
+// #2051: an instant (a completion, a start, a transition, an axis tick) reads in
+// the board zone. 2026-11-20T01:30Z is still Nov 19 in Los Angeles (UTC-8).
+describe('instants read in the board time zone (#2051)', () => {
+  const LA = 'America/Los_Angeles'
+  const lateUtc = '2026-11-20T01:30:00Z'
+  const zoned: FlowCycleTime = {
+    ...cycle,
+    samples: [{ card_uid: cardA.uid, value_days: 3, start: '2026-11-17T02:00:00Z', end: lateUtc, reopened: false }],
+    cards: [cardA],
+  }
+
+  it('dates the drill-down Started, Finished and transitions in the board zone', async () => {
+    mockAll({ cycle: zoned })
+    movementsMock.mockResolvedValue([
+      { id: 1, from_column_name: 'Doing', to_column_name: 'Done', movement_type: 'move', moved_at: lateUtc, moved_by: null },
+    ] as never)
+    await renderLoaded({ timeZone: LA })
+    await userEvent.click(within(screen.getByTestId('flow-cycle-time')).getByRole('button', { name: /^Fix the login/ }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Fix the login' }))
+    expect(dialog.getByText('Finished').nextElementSibling).toHaveTextContent('Nov 19')
+    expect(dialog.getByText('Started').nextElementSibling).toHaveTextContent('Nov 16')
+    const transitions = await dialog.findByRole('list', { name: 'Transitions' })
+    expect(within(transitions).getByRole('listitem')).toHaveTextContent('Nov 19')
+    expect(transitions).not.toHaveTextContent('Nov 20')
+  })
+
+  it('dates the cycle-time table Finished column in the board zone', async () => {
+    mockAll({ cycle: zoned })
+    await renderLoaded({ timeZone: LA })
+    const panel = within(screen.getByTestId('flow-cycle-time'))
+    await userEvent.click(panel.getByRole('button', { name: 'table' }))
+    expect(panel.getByRole('cell', { name: 'Nov 19' })).toBeInTheDocument()
+    expect(panel.queryByRole('cell', { name: 'Nov 20' })).not.toBeInTheDocument()
+  })
+
+  it('keeps UTC for a board with no zone', async () => {
+    mockAll({ cycle: zoned })
+    await renderLoaded()
+    const panel = within(screen.getByTestId('flow-cycle-time'))
+    await userEvent.click(panel.getByRole('button', { name: 'table' }))
+    expect(panel.getByRole('cell', { name: 'Nov 20' })).toBeInTheDocument()
+  })
+
+  it('dates the cycle-time x-axis ticks in the board zone', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // Ticks sit at 10%, 50% and 90% of a 10-day domain ending now: the middle one is 2026-11-20T01:30Z.
+      vi.setSystemTime(new Date('2026-11-25T01:30:00Z'))
+      const axis = (timeZone?: string) => {
+        const { container, unmount } = render(
+          <CycleTimeChart data={zoned} cards={new Map()} days={10} labelledBy="x" onSelect={() => {}} timeZone={timeZone} />,
+        )
+        const labels = [...container.querySelectorAll('text')].map((t) => t.textContent)
+        unmount()
+        return labels
+      }
+      const la = axis(LA)
+      expect(la).toEqual(expect.arrayContaining(['Nov 15', 'Nov 19', 'Nov 23']))
+      expect(la).not.toContain('Nov 20')
+      expect(axis()).toEqual(expect.arrayContaining(['Nov 16', 'Nov 20', 'Nov 24']))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

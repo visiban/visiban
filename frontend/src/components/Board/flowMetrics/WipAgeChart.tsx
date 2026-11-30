@@ -1,4 +1,7 @@
+import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import { ChartFrame, ChartPointHit, ChartReferenceLines, REFERENCE_LABEL_MARGIN } from "../../Common/Chart";
+import type { ChartGeometry } from "../../Common/Chart";
 import { CHART_COLORS, axisTicks, linearScale, neutralTint, niceCeil } from "../../../utils/chartScale";
 import type { FlowAgeSample, FlowCard, FlowWipAge } from "../../../types";
 import { cardGroupColor, markOpacityAttr } from "./breakdown";
@@ -9,10 +12,21 @@ import { ageMarkColor, ageMarkLabel, percentileLines } from "./flowFormat";
 const COLUMN_LABEL_CHARS = 12;
 const RING_LABEL_CHARS = 10;
 const RING_LABEL_WIDTH = 80;
+// Room one truncated column label needs; narrower bands label every nth column (#2787). The table names them all.
+const COLUMN_LABEL_WIDTH = 88;
 // Oldest first. A wall of ring labels would overprint; the table lists every card.
 const MAX_RING_LABELS = 8;
 
 const shorten = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit - 1)}…` : text);
+
+/** `compute`, run once for each geometry object it is asked about. */
+function oncePerGeometry<T>(compute: (geometry: ChartGeometry) => T) {
+  const seen = new WeakMap<ChartGeometry, T>();
+  return (geometry: ChartGeometry) => {
+    if (!seen.has(geometry)) seen.set(geometry, compute(geometry));
+    return seen.get(geometry) as T;
+  };
+}
 
 interface Placed {
   sample: FlowAgeSample;
@@ -53,8 +67,29 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
   };
   const columnIndex = new Map(data.columns.map((column, index) => [column.column_uid, index]));
   const bandwidth = (x0: number, x1: number) => (x1 - x0) / Math.max(1, data.columns.length);
+  // The dots are one tab stop (a roving tabindex, #2787): up to 300 of them would otherwise be 300.
+  // Arrow keys walk them column by column, oldest first.
+  const order = [...plotted]
+    .sort((a, b) => (columnIndex.get(a.column_uid) as number) - (columnIndex.get(b.column_uid) as number) || b.value_days - a.value_days)
+    .map((sample) => sample.card_uid);
+  const [activeUid, setActiveUid] = useState<string | null>(null);
+  // A refetch may drop the remembered card: the stop falls back to the first dot.
+  const tabStop = activeUid !== null && order.includes(activeUid) ? activeUid : order[0];
+  const move = (uid: string) => (event: KeyboardEvent<SVGGElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const at = order.indexOf(uid);
+    const to = event.key === "ArrowRight" || event.key === "ArrowDown" ? at + 1
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? at - 1
+        : event.key === "Home" ? 0 : event.key === "End" ? order.length - 1 : null;
+    if (to === null) return;
+    event.preventDefault(); // the page must not scroll under the chart
+    const next = order[Math.min(order.length - 1, Math.max(0, to))];
+    Array.from(event.currentTarget.parentElement?.querySelectorAll<SVGGElement>("[data-mark]") ?? [])
+      .find((mark) => mark.getAttribute("data-mark") === next)
+      ?.focus();
+  };
 
-  const place = (x0: number, x1: number, y0: number, y1: number): Placed[] => {
+  const place = ({ x0, x1, y0, y1 }: ChartGeometry): Placed[] => {
     const width = bandwidth(x0, x1);
     const y = linearScale([0, top], [y1, y0]);
     const seen = new Map<string, number>();
@@ -75,6 +110,9 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
     });
   };
 
+  // `marks` and `hits` are drawn from the same geometry object: place the dots once for both (#2786).
+  const placeOnce = oncePerGeometry(place);
+
   // Tier swatches only for tiers with a mark on screen, and none under a breakdown (marks then take group colors).
   const drawn = new Set(plotted.map((sample) => ageMarkColor(sample, zones)));
   const tiers = groups.length > 0 ? [] : (["neutral", "warning", "danger"] as AgeTier[]).filter((tier) => drawn.has(tier));
@@ -82,13 +120,15 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
     <>
     <ChartFrame
       labelledBy={labelledBy}
+      hitsLabel="Chart marks, use the arrow keys, Home and End to move between cards"
       margin={{ right: REFERENCE_LABEL_MARGIN }}
       xTicks={({ x0, x1 }) => {
         const width = bandwidth(x0, x1);
-        return data.columns.map((column, index) => ({
+        const stride = Math.max(1, Math.ceil(COLUMN_LABEL_WIDTH / width));
+        return data.columns.flatMap((column, index) => (index % stride === 0 ? [{
           at: x0 + width * (index + 0.5),
           label: shorten(column.column_name, COLUMN_LABEL_CHARS),
-        }));
+        }] : []));
       }}
       yTicks={({ y0, y1 }) => {
         const y = linearScale([0, top], [y1, y0]);
@@ -96,7 +136,7 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
       }}
       marks={(geometry) => {
         const y = linearScale([0, top], [geometry.y1, geometry.y0]);
-        const placed = place(geometry.x0, geometry.x1, geometry.y0, geometry.y1);
+        const placed = placeOnce(geometry);
         const named = new Set(
           placed.filter((p) => p.pastP85).sort((a, b) => a.y - b.y).slice(0, MAX_RING_LABELS).map((p) => p.sample.card_uid),
         );
@@ -146,12 +186,15 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
         );
       }}
       hits={(geometry) =>
-        place(geometry.x0, geometry.x1, geometry.y0, geometry.y1).map(({ sample, x, y }) => (
+        placeOnce(geometry).map(({ sample, x, y }) => (
           <ChartPointHit
             key={sample.card_uid}
             x={x}
             y={y}
-            tabbable
+            tabbable={sample.card_uid === tabStop}
+            markId={sample.card_uid}
+            onFocus={() => setActiveUid(sample.card_uid)}
+            onKeyDown={move(sample.card_uid)}
             color={markColor(sample, ageMarkColor(sample, zones))}
             label={ageMarkLabel(sample, cards.get(sample.card_uid)?.title ?? sample.card_uid, zones)}
             onSelect={() => onSelect(sample)}

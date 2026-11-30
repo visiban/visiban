@@ -83,7 +83,8 @@ TURNS_RE = re.compile(r"^\s*(?:[-*]\s*)?turns:\s*(\d+)\s*$", re.I)
 SUBAGENT_TOKENS_RE = re.compile(r"^\s*(?:[-*]\s*)?subagent-tokens:\s*(\d+)\s*$", re.I)
 # est-cost-usd (macrodream/blueprint#364): a list-price ESTIMATE, its own line, never mixed with `cost: usd`.
 # A `+` after the figure and an `excludes <model>[, <model>]` tail mark a partial total: a model with no
-# price row was left out (trueppm#5059).
+# price row was left out (trueppm#5059). A `+` with no `excludes` tail is the same lower bound for the
+# orchestrator side: its transcript could not be read, so only the subagents are priced (#2810).
 EST_COST_RE = re.compile(
     r"^\s*(?:[-*]\s*)?est-cost-usd:\s*(\d+(?:\.\d+)?)(\+)?"
     r"(?:\s*\(prices\s+\d{4}-\d{2}-\d{2}(?:,\s*excludes\s+[0-9A-Za-z][0-9A-Za-z._:-]{0,63}"
@@ -347,6 +348,8 @@ def self_test():
               "budget-exceeded: 1 (implementer 1)")),
         ("/wave's full Gates tail with zero agents over budget (#2157)",
          wrap("subagent-tokens: 5", "orchestrator-tokens: 6", "est-cost-usd: 0.42 (prices 2026-11-03)", "budget-exceeded: 0")),
+        ("a gate line carrying `blocking <k>` is accepted beside the cost lines (#2680)",
+         wrap("- gate: security-review \u2014 3 findings (model: sonnet; blocking 1)", "subagent-tokens: 5")),
         ("a budget-stopped gate line beside budget-exceeded (#2157)",
          wrap("- gate: security-review — 1 findings (sonnet; medium; budget-stopped)",
               "budget-exceeded: 1 (gate 1)")),

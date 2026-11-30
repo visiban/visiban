@@ -1,8 +1,3 @@
----
-hide:
-  - navigation
----
+# Changelog
 
-{%
-  include-markdown "../CHANGELOG.md"
-%}
+[//]: # "include-markdown ../CHANGELOG.md"

@@ -1,5 +1,6 @@
 ---
 title: "Board Setup"
+lastUpdated: false
 ---
 
 Complete these steps after [First Boot](/v1.2/getting-started/first-boot/) and before inviting your team — they're what make analytics accurate from day one.
@@ -8,7 +9,7 @@ Complete these steps after [First Boot](/v1.2/getting-started/first-boot/) and b
 
 When you click **+ New board**, the Create Board modal offers 11 templates: 10 pre-built pipelines (Sales Pipeline, Customer Support, Product Roadmap, and more), each with columns and a first swimlane tailored to that workflow, plus **Blank Board** for the 11th. Blank Board starts with no columns or swimlanes at all — add your own from scratch.
 
-Templates are applied once at creation time — you can freely rename, reorder, add, or remove columns afterward. For the full list of available templates, see [Board & Cards — Board creation](https://docs.visiban.com/v1.2/features/board/#board-creation).
+Templates are applied once at creation time — you can freely rename, reorder, add, or remove columns afterward. For the full list of available templates, see [Board & Cards — Board creation](/v1.2/features/board/#board-creation).
 
 ## Customizing columns
 
@@ -18,7 +19,7 @@ To add a column, hover over the vertical separator between any two columns on th
 
 To rename a column, click its name in the column header (Enter to confirm, Escape to cancel). For full column settings, open the column header overflow menu and choose **Edit**.
 
-See [Board & Cards — Columns](https://docs.visiban.com/v1.2/features/board/#columns) for the full list of column options including WIP limits and weight limits.
+See [Board & Cards — Columns](/v1.2/features/board/#columns) for the full list of column options including WIP limits and weight limits.
 
 ## Marking the Done column
 
@@ -65,4 +66,4 @@ If you seeded the instance with demo data (`python manage.py seed_demo_data`), t
 ## Next steps
 
 - [Invite your team](/v1.2/getting-started/first-boot/#inviting-your-team) — generate invite links or set the registration mode
-- [Analytics](https://docs.visiban.com/v1.2/features/analytics/) — full reference for the dwell-time heatmap, stalled cards, and CSV export
+- [Analytics](/v1.2/features/analytics/) — full reference for the dwell-time heatmap, stalled cards, and CSV export

@@ -1,8 +1,10 @@
 """Planned children (#2371, epic #2206): child work known for a later parent stage.
 
 A child whose ``CardParentLink.needed_at_column`` is set is *planned* until
-the parent reaches (or skips past) that column on its own board, or someone
-pulls the child out of To do. While planned, the child's due date is stored
+the parent reaches (or skips past) that column on its own board (a parent
+move, or a column reorder that puts the Needed column at or before the
+parent's, #2553), or someone pulls the child out of To do. Deleting the
+Needed column resets the child to Needed: Now (``clear_for_deleted_column``). While planned, the child's due date is stored
 but inactive: it is left out of Overdue, Due soon and Stale wherever the
 server computes them (REST, card query, share-link Stale, notifications,
 health; export and MCP emit no such value) through the one
@@ -152,15 +154,28 @@ def release_on_move(card, *, to_column, actor, may_be_parent=True, may_be_child=
     Clients refresh the children through the ``card.parent_changed`` frame the
     parent move already sends (``announce_parent_changed``); the pulled child's
     own ``card.moved`` frame carries its new column.
+
+    The target column's position and board are read in this statement, from
+    the column row, never from ``to_column`` (#2635). The caller loaded that
+    object before it took the column lock (``move_card`` reads it, then waits
+    in ``_lock_move_columns``), and a column reorder holds every column of the
+    board ``FOR UPDATE`` until it commits. A move that queued behind one would
+    judge "reached or skipped past" against the order the reorder replaced,
+    wrongly releasing a child or missing one, and the reorder's own
+    ``release_on_reorder`` cannot catch the miss: it ran while the parent was
+    still in its old column. The caller holds the target column's lock, so the
+    order read here is final until the move commits. Same live comparison as
+    ``release_on_reorder``'s ``F("parent__column__position")``.
     """
     sides = Q()
     if may_be_child:
         sides |= Q(child_id=card.pk)
     if may_be_parent:
+        live_target = Column.objects.filter(pk=to_column.pk)
         sides |= Q(
             parent_id=card.pk,
-            needed_at_column__board_id=to_column.board_id,
-            needed_at_column__position__lte=to_column.position,
+            needed_at_column__board_id=Subquery(live_target.values("board_id")[:1]),
+            needed_at_column__position__lte=Subquery(live_target.values("position")[:1]),
         )
     if not sides:
         return
@@ -184,11 +199,30 @@ def release_on_move(card, *, to_column, actor, may_be_parent=True, may_be_child=
             _record(child_id, CardActivity.EventType.PLANNED_RELEASED, None, "parent_reached", _due_iso(due_date))
 
 
-def clear_for_deleted_column(column, *, actor):
+def clear_for_deleted_column(column, *, actor, detach=False):
+    """:func:`clear_for_deleted_columns` for one column (the REST and admin single delete)."""
+    clear_for_deleted_columns([column.pk], actor=actor, detach=detach)
+
+
+def clear_for_deleted_columns(column_ids, *, actor, detach=False):
     """Record "Needed: Now" on each planned child whose column is being deleted.
 
     Called by the column delete under its cascade locks, before the delete;
-    the FK's ``SET_NULL`` then clears the field. A released child is already
+    the FK's ``SET_NULL`` then clears the field. ``detach=True`` clears the
+    field here instead, for a column that is not deleted but leaves the
+    parent's board (a Django admin ``board`` edit, #2637): to the parent it
+    is gone the same way (``release_on_move`` only reaches a Needed column on
+    the parent's board), so the plan is called off the same way, with the same
+    ``column_deleted`` cause. A distinct cause would tell the child board's
+    readers that the parent's column went to another board (Rule 19).
+
+    Several columns (the admin bulk delete, #2637) are one call, not one per
+    column: their link rows are then locked in one pk-ordered statement, the
+    order ``release_on_move``'s per-row claims take them in, where a lock per
+    column could hold a higher pk of one column while a parent move holds a
+    lower pk of another, and each wait on the other. No ids, no query.
+
+    A released child is already
     an ordinary card and gets no row and keeps its release time. Pings each
     child board so open clients re-read the children (ids only).
 
@@ -201,14 +235,20 @@ def clear_for_deleted_column(column, *, actor):
     move releasing the same link either commits first and the row is skipped
     here, or waits and then finds it released: one history row either way.
     """
+    column_ids = sorted({pk for pk in column_ids if pk is not None})
+    if not column_ids:
+        return
     rows = list(
         CardParentLink.objects.select_for_update(of=("self",))
-        .filter(needed_at_column=column, planned_released_at__isnull=True)
+        .filter(needed_at_column__in=column_ids, planned_released_at__isnull=True)
         .values_list("pk", "child_id", "child__board_id")
         .order_by("pk")
     )
     if rows:
-        CardParentLink.objects.filter(pk__in=[r[0] for r in rows]).update(planned_released_at=timezone.now())
+        cleared = {"needed_at_column": None} if detach else {}
+        CardParentLink.objects.filter(pk__in=[r[0] for r in rows]).update(
+            planned_released_at=timezone.now(), **cleared,
+        )
     by_board = {}
     for _link_pk, child_id, child_board_id in rows:
         # No actor (Rule 19): the column's deleter is a PARENT-board admin who
@@ -216,6 +256,49 @@ def clear_for_deleted_column(column, *, actor):
         # by the child board's members. Naming them would disclose who changed
         # a board the reader may be unable to open.
         _record(child_id, CardActivity.EventType.NEEDED_CHANGED, None, "column_deleted", "now")
+        by_board.setdefault(child_board_id, []).append(child_id)
+    for child_board_id in sorted(by_board):
+        _broadcast.record_board_event(
+            child_board_id, _broadcast.EVT_CARD_PARENT_CHANGED,
+            {"card_ids": sorted(by_board[child_board_id])}, actor_id=getattr(actor, "id", None),
+        )
+
+
+def release_on_reorder(board, *, actor):
+    """Release planned children whose Needed column now sits at or before the parent's (#2553).
+
+    Called by the column reorder under its column locks, after the new
+    positions are written, so the comparison sees the final order. Release
+    otherwise happens only when the parent moves (``release_on_move``); a
+    reorder that puts a child's Needed column at or before the parent's current
+    column would leave it planned until the parent next moved. Same release as
+    a parent reaching the column: a system write caused by the link (Rule 19),
+    no actor in the child's history, the Stale clock restarting at the release,
+    and the child boards pinged with ids only (like ``clear_for_deleted_column``).
+
+    The Needed column is always on the parent's board (``resolve_needed_column``),
+    so the scan is the links whose Needed column is on ``board``. The rows are
+    locked in pk order and claimed by a conditional update, so a parent move
+    releasing the same link writes one history row, not two. With no ``board``
+    there is nothing to scope the scan to, so nothing is released.
+    """
+    if board is None:
+        return
+    rows = list(
+        CardParentLink.objects.select_for_update(of=("self",))
+        .filter(LINK_PLANNED_Q, needed_at_column__board_id=board.pk)
+        .filter(needed_at_column__position__lte=F("parent__column__position"))
+        .values_list("pk", "child_id", "child__board_id", "child__due_date")
+        .order_by("pk")
+    )
+    now = timezone.now()
+    by_board = {}
+    for link_pk, child_id, child_board_id, due_date in rows:
+        if not CardParentLink.objects.filter(pk=link_pk).filter(LINK_PLANNED_Q).update(planned_released_at=now):
+            continue
+        # No actor: the reorderer is a PARENT-board admin who may hold no role
+        # on the child board (Rule 19).
+        _record(child_id, CardActivity.EventType.PLANNED_RELEASED, None, "parent_reached", _due_iso(due_date))
         by_board.setdefault(child_board_id, []).append(child_id)
     for child_board_id in sorted(by_board):
         _broadcast.record_board_event(
@@ -317,6 +400,16 @@ def set_needed(card, *, user, child_role, value):
         )
         _broadcast.record_board_event(
             card.board_id, _broadcast.EVT_CARD_PARENT_CHANGED, {"card_ids": [card.pk]}, actor_id=user.id,
+        )
+        # The parent's board shows this child's planned flag and counts it in
+        # its Children mode lane (#2370), so it is pinged too, ids only, as
+        # every other child-side state write does. Not through
+        # ``announce_children_changed``: Needed moves no sibling count, so its
+        # siblings frame would only make every sibling re-read for nothing.
+        # Published on commit by ``record_board_event``; a rollback sends nothing.
+        _broadcast.record_board_event(
+            link.parent.board_id, _broadcast.EVT_CARD_CHILDREN_CHANGED, {"parent_id": link.parent_id},
+            actor_id=user.id,
         )
     return link
 

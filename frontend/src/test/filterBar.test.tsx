@@ -18,6 +18,7 @@ function makeBoard(): BoardFull {
     health_status: null, effective_health_status: null, health_status_source: null, health_status_changed_at: null, health_status_changed_by: null, health_status_note: null, health_review_days: null, health_review_due_at: null, health_auto_enabled: false, health_off_track_cards: 3, computed_health_status: null, health_computed_at: null, health_computed_counts: null, health_status_origin: null, default_preset: null,
     swimlane_rollup_field: null,
     commitment_column_uid: null,
+    time_zone: null,
     cards_can_have_children: false,
     default_child_board: null,
     parent_name_singular: "",
@@ -148,7 +149,7 @@ describe('FilterBar', () => {
     render(<FilterBar board={makeBoard()} filters={filters} onChange={vi.fn()} />)
     // Control is collapsed (not in openFacetIds) — only the chip is visible
     expect(screen.queryByRole('button', { name: /^Label/ })).not.toBeInTheDocument()
-    expect(screen.getByTitle('Bug')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Active filters' })).getByText('Bug')).toBeInTheDocument()
   })
 
   it('"+ Filter" shows an active-count badge reflecting facets with a value, not open facets', () => {
@@ -348,7 +349,7 @@ describe('FilterBar — chip row', () => {
     render(<FilterBar board={makeBoard()} filters={filters} onChange={vi.fn()} />)
     expect(screen.getByRole('group', { name: 'Active filters' })).toBeInTheDocument()
     // The chip label 'Bug' should appear (not inside the dropdown)
-    expect(screen.getByTitle('Bug')).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Active filters' })).getByText('Bug')).toBeInTheDocument()
   })
 
   it('does not show chip row when no filters active', () => {
@@ -633,6 +634,23 @@ describe('FilterBar — MyCardsButton', () => {
     rerender(<FilterBar board={makeBoard()} filters={{ ...EMPTY_FILTER, assigneeIds: [fakeUser.id] }} onChange={vi.fn()} currentUser={fakeUser} />)
     expect(within(btn).getByTestId('active-mark')).toBeInTheDocument()
     expect(btn).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('My cards and Blocked only hold the check\'s room as symmetric idle padding (#2673)', () => {
+    const idle = render(<FilterBar board={makeBoard()} filters={EMPTY_FILTER} onChange={vi.fn()} currentUser={fakeUser} />)
+    const my = screen.getByText('My cards').closest('button') as HTMLElement
+    const blocked = screen.getByRole('button', { name: /^Blocked only/ })
+    for (const b of [my, blocked]) {
+      expect(within(b).queryByTestId('active-mark')).toBeNull()
+      expect(b.className).toContain('px-[1.0625rem]')
+      expect(b.className).not.toMatch(/\bpx-2\b/)
+    }
+    idle.rerender(<FilterBar board={makeBoard()} filters={{ ...EMPTY_FILTER, assigneeIds: [fakeUser.id], blockedOnly: true }} onChange={vi.fn()} currentUser={fakeUser} />)
+    for (const b of [my, screen.getByRole('button', { name: /^Blocked only/ })]) {
+      expect(within(b).getByTestId('active-mark')).toBeInTheDocument()
+      expect(b.className).toMatch(/\bpx-2\b/)
+      expect(b.className).not.toContain('px-[1.0625rem]')
+    }
   })
 
   it('My cards button has aria-pressed=false when filter is not active', () => {

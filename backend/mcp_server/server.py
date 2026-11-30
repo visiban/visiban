@@ -36,7 +36,6 @@ from collections.abc import Mapping
 from typing import Annotated
 
 import pydantic_core
-from asgiref.sync import sync_to_async
 from django.conf import settings
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ResourceError
@@ -47,6 +46,7 @@ from accounts.models import SCOPE_MCP_WRITE, get_maintenance_message, get_mainte
 from visiban.demo import DEMO_READ_ONLY_CODE, DEMO_READ_ONLY_DETAIL
 
 from . import throttling, tools
+from .asgi_mount import request_sync_to_async
 from .context import get_current_scopes, get_current_user
 
 logger = logging.getLogger(__name__)
@@ -202,13 +202,13 @@ async def _deny_write():
     Every gate runs through this one helper so a future write tool cannot
     accidentally pick up the scope check and miss the demo fence (#1179) or
     the maintenance check. The
-    maintenance check is wrapped in ``sync_to_async`` because it reads the
+    maintenance check is wrapped in ``request_sync_to_async`` because it reads the
     Django cache (and, on a cold cache, the database), which is blocking.
     """
     denial = _require_write_scope() or _require_demo_off()
     if denial is not None:
         return denial
-    return await sync_to_async(_require_maintenance_off, thread_sensitive=True)()
+    return await request_sync_to_async(_require_maintenance_off)()
 
 
 def _sent_arguments(ctx):
@@ -248,7 +248,7 @@ def _throttled(*, compute=False, as_resource=False):
     every wrapped call; the compute bucket (``throttling.check_compute``) is
     ADDITIONAL and only checked when ``compute=True``, for the calls #1177
     names as expensive (``list_cards``, ``board_snapshot``, ``board_flow_metrics``,
-    ``aging_cards``). A compute-bucket
+    ``aging_cards``, and ``needs_attention`` from #2789). A compute-bucket
     call spends a unit from both buckets, never one or the other.
 
     For a tool, the wrapper also passes every result (the denial included)
@@ -364,11 +364,11 @@ def build_mcp_server():
     @_throttled()
     async def list_boards() -> _TOOL_RESULT:
         # The tool surface is async (the MCP server runs on the event loop),
-        # but the implementation is sync ORM code. thread_sensitive=True keeps
-        # it on the sync worker thread that owns Django's DB connection, and
-        # sync_to_async propagates the contextvars the auth middleware set, so
+        # but the implementation is sync ORM code. request_sync_to_async runs
+        # it on the request's own sync thread, which owns its DB connection
+        # (#2586), and propagates the contextvars the auth middleware set, so
         # get_current_user() still resolves inside the thread.
-        return await sync_to_async(tools.list_boards, thread_sensitive=True)()
+        return await request_sync_to_async(tools.list_boards)()
 
     # ── Read tools (#512) — all board roles, no extra scope beyond mcp:read ──
 
@@ -383,7 +383,7 @@ def build_mcp_server():
     )
     @_throttled()
     async def list_columns(board_id: int) -> _TOOL_RESULT:
-        return await sync_to_async(tools.list_columns, thread_sensitive=True)(board_id=board_id)
+        return await request_sync_to_async(tools.list_columns)(board_id=board_id)
 
     @mcp.tool(
         name="list_swimlanes",
@@ -401,7 +401,7 @@ def build_mcp_server():
     )
     @_throttled()
     async def list_swimlanes(board_id: int) -> _TOOL_RESULT:
-        return await sync_to_async(tools.list_swimlanes, thread_sensitive=True)(board_id=board_id)
+        return await request_sync_to_async(tools.list_swimlanes)(board_id=board_id)
 
     @mcp.tool(
         name="list_cards",
@@ -435,7 +435,7 @@ def build_mcp_server():
         # structuredContent stays the unchanged {"result": [...]} (#1762).
         # An untruncated call returns the plain list, which the SDK renders
         # byte-identically to before.
-        out = await sync_to_async(tools.list_cards, thread_sensitive=True)(
+        out = await request_sync_to_async(tools.list_cards)(
             board_id=board_id, column_id=column_id, swimlane_id=swimlane_id,
             assignee=assignee, priority=priority, label=label,
             include_archived=include_archived, limit=limit, offset=offset,
@@ -471,38 +471,65 @@ def build_mcp_server():
         name="board_flow_metrics",
         description=(
             "Flow metrics for a board over the last window_days (1-365, default 90, the REST default), optionally cut "
-            "to one swimlane_id: cycle_time (sample_size, percentiles p50/p85/p95 in days), "
+            "to one swimlane_id and/or one label_id (cards now in that swimlane / carrying that label): cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
             "blocked (blocked days in total, per column, and top reasons). A percentile is null "
             "below the sample-size rule (p50 needs 5 samples, p85 7, p95 20) and throughput counts "
             "whole Mon-Sun weeks only, so a short window can have a null median or no weeks: null "
-            "means too little data, not zero. Cycle time and throughput equal the REST metrics endpoints for the same days and swimlane; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
+            "means too little data, not zero. For a board with a gated stage it also returns split_work_days, "
+            "split_wait_days (the stage's last sub-column) and split_finished, null with no gated stage or under 5 cards. "
+            "A planned child's planned time is not counted in cycle or lead time, and it stays in wip. Cycle time and throughput equal the REST metrics endpoints for the same days, swimlane and label; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
             "Any board role; requires mcp:read."
         ),
     )
     @_throttled(compute=True)
     async def board_flow_metrics(
-        board_id: int, window_days: int = 90, swimlane_id: int | None = None,
+        board_id: int, window_days: int = 90, swimlane_id: int | None = None, label_id: int | None = None,
     ) -> _TOOL_RESULT:
-        return await sync_to_async(tools.board_flow_metrics, thread_sensitive=True)(
-            board_id=board_id, window_days=window_days, swimlane_id=swimlane_id,
+        return await request_sync_to_async(tools.board_flow_metrics)(
+            board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id,
         )
 
     @mcp.tool(
         name="aging_cards",
         description=(
             "Cards whose time in their current column exceeds the given percentile (1-99, default "
-            "85) of that column's dwell time over the last 90 days, worst first, at most 100 "
+            "85) of that column's dwell time over the last 90 days, optionally cut to one swimlane_id and/or one label_id "
+            "(threshold and list both read the same cards), worst first, at most 100 "
             "(total/truncated say if more). Each card has value_days (time in its column), threshold_days, column, "
-            "swimlane, assignee (username) and blocked. A column with too few finished stays has "
+            "swimlane, assignee (username), blocked and sub_column (uid, name, is_wait; null outside a gated stage). "
+            "A planned child is never listed, and a released one is measured from its release. A column with too few finished stays has "
             "threshold_days null and flags nothing, so an empty list does not prove nothing is "
             "aging: check columns. Any board role; requires mcp:read."
         ),
     )
     @_throttled(compute=True)
-    async def aging_cards(board_id: int, percentile: int = 85) -> _TOOL_RESULT:
-        return await sync_to_async(tools.aging_cards, thread_sensitive=True)(
-            board_id=board_id, percentile=percentile,
+    async def aging_cards(
+        board_id: int, percentile: int = 85, swimlane_id: int | None = None, label_id: int | None = None,
+    ) -> _TOOL_RESULT:
+        return await request_sync_to_async(tools.aging_cards)(
+            board_id=board_id, percentile=percentile, swimlane_id=swimlane_id, label_id=label_id,
+        )
+
+    @mcp.tool(
+        name="needs_attention",
+        description=(
+            "The Analytics page's Needs attention list for a board: live cards outside done that are blocked, "
+            "in progress longer than the cycle-time p85 of the last window_days (1-365, default 90), or stalled "
+            "(not moved for longer than the board's staleness threshold). Optionally cut to one swimlane_id and/or "
+            "one label_id. items carry card_uid, column_uid, age_days, unmoved_days, reasons and block_reason, "
+            "in progress first by age; cards names each listed card (id, title, swimlane, assignee username). "
+            "At most limit items (1-100, default 100); items_total and sampled say if more. Equals the REST "
+            "metrics/attention response for the same days and filters. Any board role; requires mcp:read."
+        ),
+    )
+    @_throttled(compute=True)
+    async def needs_attention(
+        board_id: int, window_days: int = 90, swimlane_id: int | None = None, label_id: int | None = None,
+        limit: int = 100,
+    ) -> _TOOL_RESULT:
+        return await request_sync_to_async(tools.needs_attention)(
+            board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
         )
 
     # ── Resources (#513) — board:// and card://, all board roles ──
@@ -532,7 +559,7 @@ def build_mcp_server():
     @_throttled(compute=True, as_resource=True)
     async def board_resource(board_id: int) -> dict:
         try:
-            return await sync_to_async(tools.board_snapshot, thread_sensitive=True)(board_id=board_id)
+            return await request_sync_to_async(tools.board_snapshot)(board_id=board_id)
         except ValueError as exc:
             # tools.py stays SDK-free and raises ValueError; MCP 2.x only
             # preserves the message for ResourceError.
@@ -552,7 +579,7 @@ def build_mcp_server():
     @_throttled(as_resource=True)
     async def card_resource(card_id: int) -> dict:
         try:
-            return await sync_to_async(tools.card_detail, thread_sensitive=True)(card_id=card_id)
+            return await request_sync_to_async(tools.card_detail)(card_id=card_id)
         except ValueError as exc:
             raise ResourceError(str(exc)) from None
 
@@ -569,7 +596,9 @@ def build_mcp_server():
             "move_card does, with no override: a create into a full column or swimlane "
             "returns a structured wip_limit_exceeded/wip_hard_blocked/weight_limit_exceeded "
             "(or swimlane_wip_limit_exceeded/swimlane_wip_hard_blocked/"
-            "swimlane_weight_limit_exceeded) error. "
+            "swimlane_weight_limit_exceeded) error, or an entry_requirements_unmet error "
+            "when the column's Warn/Block/Hard entry requirements are not met (Block acts as "
+            "Hard here: no override argument exists). "
             "assignee is the username of an assignable board member."
         ),
     )
@@ -592,7 +621,7 @@ def build_mcp_server():
         denial = await _deny_write() or tools.reject_removed_arguments(_sent_arguments(ctx))
         if denial is not None:
             return denial
-        return await sync_to_async(tools.create_card, thread_sensitive=True)(
+        return await request_sync_to_async(tools.create_card)(
             board_id=board_id, column_id=column_id, swimlane_id=swimlane_id, title=title,
             description=description, priority=priority, assignee=assignee,
             labels=labels, due_date=due_date, position=position,
@@ -602,8 +631,12 @@ def build_mcp_server():
         name="move_card",
         description=(
             "Move a card to a new column and/or swimlane and/or position. At least one of "
-            "to_column_id/to_swimlane_id is required. Enforces column and swimlane "
-            "WIP/weight limits with no override. Optional version (the card's version from a prior read) rejects the "
+            "to_column_id/to_swimlane_id is required; an omitted one means keep the card's current "
+            "column/lane as of the move itself (resolved under the move lock, so a concurrent change is "
+            "never written back). Enforces column and swimlane "
+            "WIP/weight limits with no override, and a column's entry requirements: a forward move that "
+            "leaves Block or Hard requirements unmet returns entry_requirements_unmet (Block acts as Hard "
+            "over MCP). Optional version (the card's version from a prior read) rejects the "
             "move with version_conflict if the card changed since. Optional gates_passed sets the "
             "sub-column on a gated stage (omitted: kept within the column, 0 in a new one). "
             "Requires admin or member "
@@ -622,7 +655,7 @@ def build_mcp_server():
         denial = await _deny_write()
         if denial is not None:
             return denial
-        return await sync_to_async(tools.move_card, thread_sensitive=True)(
+        return await request_sync_to_async(tools.move_card)(
             card_id=card_id, to_column_id=to_column_id, to_swimlane_id=to_swimlane_id,
             position=position, version=version, gates_passed=gates_passed,
         )
@@ -653,7 +686,7 @@ def build_mcp_server():
         denial = await _deny_write() or tools.reject_removed_arguments(_sent_arguments(ctx))
         if denial is not None:
             return denial
-        return await sync_to_async(tools.update_card, thread_sensitive=True)(
+        return await request_sync_to_async(tools.update_card)(
             card_id=card_id, title=title, description=description, priority=priority,
             assignee=assignee, labels=labels, due_date=due_date, version=version,
         )
@@ -672,8 +705,35 @@ def build_mcp_server():
         denial = await _deny_write()
         if denial is not None:
             return denial
-        return await sync_to_async(tools.block_card, thread_sensitive=True)(
+        return await request_sync_to_async(tools.block_card)(
             card_id=card_id, reason=reason,
+        )
+
+    @mcp.tool(
+        name="set_dimension_plan",
+        description=(
+            "Set a card's plan for one dimension field, named by `field` (the field's "
+            "name on the card's board; a card's planned dimensions are listed in its "
+            "dimension_plans): owner (an assignable board member's username), "
+            "next_action (up to 200 characters) and target_date (YYYY-MM-DD). A full "
+            "replace: an omitted argument is cleared, owner omitted or empty leaves the "
+            "plan without an owner, and all three empty removes the plan. Each changed "
+            "part is recorded in the card's history. Returns the updated card, with the "
+            "plan in dimension_plans. Requires admin or member board role (members: own "
+            "cards only) and the mcp:write scope."
+        ),
+    )
+    @_throttled()
+    async def set_dimension_plan(
+        card_id: int, field: str, owner: str | None = None,
+        next_action: str = "", target_date: str | None = None,
+    ) -> _TOOL_RESULT:
+        denial = await _deny_write()
+        if denial is not None:
+            return denial
+        return await request_sync_to_async(tools.set_dimension_plan)(
+            card_id=card_id, field=field, owner=owner,
+            next_action=next_action, target_date=target_date,
         )
 
     @mcp.tool(
@@ -690,7 +750,7 @@ def build_mcp_server():
         denial = await _deny_write()
         if denial is not None:
             return denial
-        return await sync_to_async(tools.unblock_card, thread_sensitive=True)(
+        return await request_sync_to_async(tools.unblock_card)(
             card_id=card_id, resolution=resolution,
         )
 
@@ -706,6 +766,6 @@ def build_mcp_server():
         denial = await _deny_write()
         if denial is not None:
             return denial
-        return await sync_to_async(tools.archive_card, thread_sensitive=True)(card_id=card_id)
+        return await request_sync_to_async(tools.archive_card)(card_id=card_id)
 
     return mcp

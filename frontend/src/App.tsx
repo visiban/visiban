@@ -22,6 +22,10 @@ import { MenuIcon, PencilIcon } from "./components/Layout/shellIcons";
 import InlineBoardName from "./components/Board/InlineBoardName";
 import BoardView from "./components/Board/BoardView";
 import MoveBlockedToast from "./components/Board/MoveBlockedToast";
+import EntryWarnToast from "./components/Board/EntryWarnToast";
+import EntryResolveDialog from "./components/Board/EntryResolveDialog";
+import { updateCard as apiUpdateCard } from "./api/cards";
+import type { EntryUnmetItem } from "./types";
 import { overrideEligibility } from "./utils/forceOverride";
 import { BoardSkeleton, BoardLoadError } from "./components/Board/BoardStates";
 import ImportSkippedToast from "./components/Board/ImportSkippedToast";
@@ -329,7 +333,15 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const navigate = useNavigate();
   const location = useLocation();
   const { id: routeBoardId } = useParams<{ id: string }>();
-  const { board, loading, error, unavailable, forceMoveCard, pendingMoveCardId, moveError, clearMoveError, updateBoardSettings, mergeBoardState, reload, updateSwimlane } = useBoardContext();
+  const { board, loading, error, unavailable, forceMoveCard, retryMoveCard, pendingMoveCardId, moveError, clearMoveError, entryWarning, clearEntryWarning, updateBoardSettings, mergeBoardState, reload, updateSwimlane, updateCard: applyCard } = useBoardContext();
+  // "Fill in and move" and the Warn toast's "Fill in" (#2571).
+  const [entryResolve, setEntryResolve] = useState<{ mode: "move" | "warn"; cardId: number; columnName: string; unmet: EntryUnmetItem[] } | null>(null);
+  // The refusal toast that follows a save whose retry another limit refused.
+  const [valuesSaved, setValuesSaved] = useState(false);
+  useEffect(() => { if (!moveError) setValuesSaved(false); }, [moveError]);
+  // Viewers and collaborators cannot edit a card's fields, so they get no Fill in action.
+  const canFillIn = board?.current_user_role === "member" || board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
+  const resolveCard = entryResolve ? board?.cards.find((c) => c.id === entryResolve.cardId) : undefined;
 
   // Skipped-counts notice after a selective import (#119), handed over in the
   // navigation state by the import modal's caller. Captured once on mount and
@@ -426,7 +438,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
       onClick={handleStarToggle}
       disabled={!demoMode && starLoading}
       aria-disabled={demoMode ? true : undefined}
-      className={`text-sm max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`text-sm ${isAdmin ? "" : "ml-1.5"} max-sm:inline-flex max-sm:items-center max-sm:justify-center max-sm:min-h-11 max-sm:min-w-11 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
         demoMode
           ? "text-fg-muted opacity-40 cursor-not-allowed"
           : isStarred ? "text-warning hover:text-warning" : "text-fg-muted hover:text-warning"
@@ -486,6 +498,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
                 <HealthStatusControl
                   className="ml-2 max-sm:ml-0 max-sm:!min-h-11 max-sm:!min-w-11 max-sm:justify-center"
                   collapseLabel
+                  showUnsetToReaders
                   entityKind="board"
                   entityName={board.name}
                   parentName={board.group_name}
@@ -537,6 +550,35 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             cardId={pendingMoveCardId}
             onForce={forceMoveCard}
             onDismiss={clearMoveError}
+            fields={board?.custom_field_definitions}
+            valuesSaved={valuesSaved}
+            onFillIn={canFillIn && retryMoveCard && moveError.code === "entry_requirements_unmet" && pendingMoveCardId != null
+              ? () => setEntryResolve({ mode: "move", cardId: pendingMoveCardId, columnName: moveError.column_name, unmet: moveError.unmet })
+              : undefined}
+          />
+        )}
+        {entryWarning && clearEntryWarning && (
+          <EntryWarnToast
+            key={entryWarning.seq}
+            warning={entryWarning}
+            onDismiss={clearEntryWarning}
+            fields={board?.custom_field_definitions}
+            onFillIn={canFillIn ? (w) => setEntryResolve({ mode: "warn", cardId: w.cardId, columnName: w.columnName, unmet: w.unmet }) : undefined}
+          />
+        )}
+        {entryResolve && resolveCard && board && (
+          <EntryResolveDialog
+            open
+            card={resolveCard}
+            columnName={entryResolve.columnName}
+            unmet={entryResolve.unmet}
+            definitions={board.custom_field_definitions}
+            sets={board.custom_field_sets}
+            mode={entryResolve.mode}
+            save={async (values) => applyCard(await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values }))}
+            retry={retryMoveCard}
+            onSurfaced={() => setValuesSaved(true)}
+            onClose={() => setEntryResolve(null)}
           />
         )}
         {importSummary && board && (

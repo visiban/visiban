@@ -1,0 +1,85 @@
+// The version dropdown's entries, for both builds (#2019).
+//
+// Why this exists: starlight-versions' own dropdown lists only the versions
+// inside its build. /next/ is a separate Astro build (see astro.config.mjs), so
+// the plugin cannot list it, and the /next/ build has no dropdown at all. This
+// module computes one menu for both builds, so a reader can move between the
+// development docs and every release, landing on the same page path in each.
+//
+// Pure functions of (pathname, target, versions): src/components/VersionSelect.astro
+// renders them, and scripts/test-version-slugs.mjs tests them.
+
+import { isUnpublished } from '../sidebar.mjs'
+
+export const NEXT_LABEL = 'next (development)'
+
+/**
+ * The page path below its version prefix, so the same page can be linked in
+ * another version. `/next/a/b/` -> `a/b/`, `/v1.1/a/` -> `a/`, `/a/` -> `a/`.
+ * A path in a version that is not in `versions` is treated as a root page.
+ */
+export function pagePath(pathname, versions) {
+  const path = pathname.replace(/^\/+/, '')
+  const [first, ...rest] = path.split('/')
+  if (first === 'next' || versions.some(({ slug }) => slug === first)) return rest.join('/')
+  return path
+}
+
+/** Which menu entry the page is in: 'next', a version slug, or 'latest'. */
+export function currentEntry(pathname, target, versions) {
+  if (target === 'next') return 'next'
+  const first = pathname.replace(/^\/+/, '').split('/')[0]
+  return versions.some(({ slug }) => slug === first) ? first : 'latest'
+}
+
+/**
+ * The dropdown entries, top to bottom: the development docs, the newest GA
+ * release at the root, then every archived version in docs-versions.mjs order.
+ * `latest` is the newest GA entry ({slug, label}), as newestGA() returns it.
+ *
+ * Each entry links the same page in that version, or that version's home page
+ * when it has no such page (a page added after the release, or the 404 page).
+ * `has(source, page)` answers that, where source is 'next' or a version slug;
+ * omitted, every page is assumed to exist.
+ */
+export function versionMenu(pathname, target, versions, latest, has = () => true) {
+  const page = pagePath(pathname, versions)
+  const selected = currentEntry(pathname, target, versions)
+  const link = (prefix, source) => (has(source, page) ? `${prefix}${page}` : prefix)
+  return [
+    { id: 'next', label: NEXT_LABEL, href: link('/next/', 'next') },
+    { id: 'latest', label: `${latest.label} (latest)`, href: link('/', latest.slug) },
+    ...versions.map(({ slug, label }) => ({ id: slug, label: label ?? slug, href: link(`/${slug}/`, slug) })),
+  ].map((entry) => ({ ...entry, selected: entry.id === selected }))
+}
+
+/**
+ * Whether a content directory has a source file for a page path: `a/b/` is
+ * `a/b.md`, `a/b.mdx`, `a/b/index.md` or `a/b/index.mdx`; `` is `index.md(x)`.
+ * `exists` is injected so the tests need no files.
+ */
+export function hasSource(dir, page, exists) {
+  const stem = page.replace(/\/+$/, '')
+  const candidates = stem ? [`${stem}.md`, `${stem}.mdx`, `${stem}/index.md`, `${stem}/index.mdx`] : ['index.md', 'index.mdx']
+  return candidates.some((file) => exists(`${dir}/${file}`))
+}
+
+/**
+ * has() for versionMenu, from the source trees the builds convert: /next/ from
+ * the repo's docs/, each version from its snapshot. `site` is docs-site/.
+ * An unpublished page is in docs/ but not in the /next/ build (#2797).
+ */
+export function pageSources(site, exists) {
+  return (source, page) =>
+    !(source === 'next' && isUnpublished(page)) && hasSource(source === 'next' ? `${site}/../docs` : `${site}/src/content/docs/${source}`, page, exists)
+}
+
+/**
+ * The versions this build includes: scripts/build-site.mjs passes DOCS_VERSIONS
+ * on main to leave out a release whose tag is not published yet (#1997). Both
+ * astro.config.mjs and the dropdown read it here, so they agree.
+ */
+export function builtVersions(versions, env = process.env) {
+  const only = env.DOCS_VERSIONS?.split(',')
+  return only ? versions.filter(({ slug }) => only.includes(slug)) : versions
+}

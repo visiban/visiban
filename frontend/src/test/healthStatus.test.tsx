@@ -1,3 +1,4 @@
+import { docsUrl } from '../help/docsUrl'
 import { describe, it, expect, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -123,6 +124,17 @@ describe('HealthStatusControl (#1133)', () => {
   it('renders nothing for a non-admin when no status applies', () => {
     renderControl({ canEdit: false })
     expect(screen.queryByText(NO_STATUS_LABEL)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Health status/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the No status pill to a non-admin when the header opts in (#2450)', () => {
+    renderControl({ canEdit: false, showUnsetToReaders: true })
+    expect(screen.getByText(NO_STATUS_LABEL)).toBeInTheDocument()
+  })
+
+  it('keeps the reader No status pill static even with a history loader (#2450)', () => {
+    renderControl({ canEdit: false, showUnsetToReaders: true, fetchHistory: vi.fn().mockResolvedValue({ results: [] }) })
+    expect(screen.getByText(NO_STATUS_LABEL)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Health status/ })).not.toBeInTheDocument()
   })
 
@@ -442,5 +454,16 @@ describe('health review cue (#2244)', () => {
     })
     await user.click(trigger())
     expect(screen.queryByTestId('health-review-cue-text')).not.toBeInTheDocument()
+  })
+})
+
+describe('HealthStatusPopover docs link (#2593)', () => {
+  it('links the health status docs inside the popover, not on the header pill', async () => {
+    const user = userEvent.setup()
+    renderControl(own('on_track'))
+    expect(screen.queryByRole('link', { name: /health status/i })).not.toBeInTheDocument()
+    await user.click(trigger())
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('link', { name: 'Learn more about health status, opens docs' })).toHaveAttribute('href', docsUrl('health.status'))
   })
 })

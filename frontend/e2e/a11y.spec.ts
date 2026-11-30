@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, BOARD_LIST_ITEM, CARD, USER } from './fixtures/board'
+import { BREAKDOWN_GROUPS, answerMetric, comparison, cycleTime, groupKeysOf, openAnalytics } from './fixtures/analytics'
 
 // #1423 — axe-core scans of the states users actually live in, at WCAG 2.1 AA.
 // A new violation fails the job. Violations that already existed when the gate
@@ -25,6 +26,10 @@ type StateName =
   | 'mobile navigation'
   | 'group tree'
   | 'group detail page'
+  | 'analytics overview'
+  | 'analytics breakdown'
+  | 'analytics drill drawer'
+  | 'analytics swimlanes'
 
 // state -> axe rule id -> { affected nodes }, with the tracking issue as a
 // SUPPRESSED-UNTIL(#N) marker on the same line. The marker is the only place the
@@ -221,6 +226,47 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
     await page.keyboard.press('Control+,')
     await expect(page.getByRole('tab', { name: /^Members/ })).toHaveAttribute('aria-selected', 'true')
     await scan(page, 'member management modal')
+  })
+
+  // The Analytics tab (#2787): the Overview, a breakdown's colors and legend, the drawer and the Swimlanes view.
+  test.describe('analytics', () => {
+    // Tall enough that the whole page is on screen: axe skips the visible-text rules for clipped content.
+    test.use({ viewport: { width: 1280, height: 2600 } })
+
+    test('analytics overview', async ({ page }) => {
+      await openAnalytics(page)
+      await expect(page.getByTestId('analytics-attention')).toBeVisible()
+      await scan(page, 'analytics overview')
+    })
+
+    test('analytics breakdown', async ({ page }) => {
+      await openAnalytics(page)
+      answerMetric(page, 'cycle-time', (url) => url.searchParams.get('group_by') === 'swimlane'
+        ? {
+            ...cycleTime,
+            samples: cycleTime.samples.map((s, n) => ({ ...s, group_keys: groupKeysOf(n) })),
+            grouping: { by: 'swimlane', field_id: null, excluded: 0, groups: BREAKDOWN_GROUPS.map((g) => ({ ...g, sample_size: 12, percentiles: cycleTime.percentiles })) },
+          }
+        : undefined)
+      await page.getByRole('button', { name: 'Break down by swimlane' }).click()
+      await expect(page.getByTestId('group-legend')).toBeVisible()
+      await scan(page, 'analytics breakdown')
+    })
+
+    test('analytics drill drawer', async ({ page }) => {
+      await openAnalytics(page)
+      await page.getByTestId('flow-wip-age').locator('[role="button"][tabindex="0"]').press('Enter')
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await scan(page, 'analytics drill drawer')
+    })
+
+    test('analytics swimlanes', async ({ page }) => {
+      await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/swimlanes/**`, (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(comparison) }))
+      await openAnalytics(page, { query: '&a_tab=swimlanes' })
+      await expect(page.getByTestId('swimlane-row').first()).toBeVisible()
+      await scan(page, 'analytics swimlanes')
+    })
   })
 
   test.describe('narrow viewport', () => {

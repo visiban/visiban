@@ -71,7 +71,7 @@ else:
 for m in ms:
     print("  - " + str(m.get("title")))
 ' "$MILESTONE") || die "could not parse milestones response from glab"
-case "$(printf '%s\n' "$ms_check" | head -n1)" in
+case "$(printf '%s\n' "$ms_check" | sed -n '1p')" in
   FOUND) ;;
   MISSING)
     echo "ERROR: No milestone titled '${MILESTONE}' found in ${REPO}." >&2

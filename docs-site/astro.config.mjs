@@ -1,16 +1,28 @@
-// Visiban docs on Astro + Starlight: a #1271 SPIKE, not the live site.
+// docs.visiban.com: Astro + Starlight (#2019; spike #1271, findings in SPIKE-FINDINGS.md).
 //
-// docs.visiban.com is still built by mkdocs-material + mike from docs/ (see
-// mkdocs.yml and the docs-deploy job). Nothing here is deployed. This
-// prototype ports docs/getting-started/ (rewritten in Smart Brevity style, see
-// docs/development/docs-style-smart-brevity.md) and backfills three released
-// versions from their git tags to prove starlight-versions side by side with
-// mike. Findings and the go/no-go are in SPIKE-FINDINGS.md.
+// docs/ at the repo root is the authoring source. Nothing in src/content/docs/
+// is the current tree: scripts/build-site.mjs converts docs/ into a staging
+// srcDir and builds this config twice (DOCS_TARGET):
+//
+//   ga    served at /        the newest GA release: its archived snapshot
+//                            (src/content/docs/<slug>/) becomes the root, and
+//                            every archived version is in the version dropdown
+//   next  served at /next/   unreleased docs, converted from main's docs/
+//
+// Both builds show one version dropdown listing /next/ and every release
+// (scripts/version-menu.mjs), so a reader can move between them.
+//
+// A docs fix between releases is a commit to the snapshot under
+// src/content/docs/<slug>/ (the GA docs) or to docs/ (main); every main
+// pipeline republishes both builds. See docs/maintainers/docs-site.md.
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
 import starlightVersions from 'starlight-versions'
-import { assertVersions } from './scripts/version-slugs.mjs'
+import { readFileSync } from 'node:fs'
+import { assertVersions, newestGA } from './scripts/version-slugs.mjs'
 import { versions } from './docs-versions.mjs'
+import { builtVersions } from './scripts/version-menu.mjs'
+import { sidebar as currentSidebar } from './sidebar.mjs'
 
 // Archived versions live in docs-versions.mjs (newest first, with the tag
 // each was cut from). The dropdown shows them in exactly that order: nothing
@@ -22,45 +34,61 @@ import { versions } from './docs-versions.mjs'
 // Tested, with negative controls, by `npm run test:versions`.
 assertVersions(versions)
 
+// scripts/build-site.mjs passes the versions it built (DOCS_VERSIONS): on main
+// it leaves out a release whose tag has not been published yet (#1997).
+const built = builtVersions(versions)
+
+const target = process.env.DOCS_TARGET === 'ga' ? 'ga' : 'next'
+const srcDir = process.env.DOCS_SRC_DIR ?? `./.stage/${target}/src`
+const ga = newestGA(built)
+// The GA build's root is the newest GA snapshot, so its sidebar is the one
+// recorded when that version was cut.
+const sidebar =
+  target === 'ga' ? JSON.parse(readFileSync(new URL(`./src/content/versions/${ga.slug}.json`, import.meta.url), 'utf8')).sidebar : currentSidebar
+
 export default defineConfig({
   site: 'https://docs.visiban.com',
+  base: target === 'ga' ? '/' : '/next/',
+  srcDir,
+  outDir: `./dist-${target}`,
+  trailingSlash: 'always',
   integrations: [
     starlight({
       title: 'Visiban',
+      tagline: 'Self-hosted Kanban with swimlanes and a full movement history.',
       description:
         'Open-source Kanban board with a swimlane for every customer, project or workstream, and every move on record.',
+      logo: { src: './src/assets/visiban-icon.png', alt: 'Visiban' },
+      favicon: '/favicon.ico',
       social: [{ icon: 'gitlab', label: 'GitLab', href: 'https://gitlab.com/visiban/visiban' }],
+      // Every page carries its own editUrl (its docs/ source, or its snapshot
+      // file), written by scripts/build-site.mjs; this is the fallback.
       editLink: { baseUrl: 'https://gitlab.com/visiban/visiban/-/edit/main/docs-site/' },
-      // .vb-version: the inline "added in" badge (a plain <span>, so pages can
-      // stay .md, and it parses as MDX when starlight-versions cuts a version).
-      customCss: ['./src/styles/version-badge.css'],
-      plugins: [starlightVersions({ versions: versions.map(({ slug, label }) => ({ slug, label })), current: { label: 'Latest (main)' } })],
-      // The getting-started path reads top to bottom: decide, install, first
-      // boot, set up a board, then branch to what your install needs.
-      sidebar: [
-        { label: 'Home', link: '/' },
-        {
-          label: 'Getting Started',
-          items: [
-            { slug: 'getting-started', label: 'Start here' },
-            { slug: 'getting-started/why-visiban' },
-            { slug: 'getting-started/installation' },
-            { slug: 'getting-started/first-boot' },
-            { slug: 'getting-started/board-setup' },
-            { slug: 'getting-started/sample-boards' },
-            {
-              label: 'Branch to what you need',
-              items: [
-                { slug: 'getting-started/kubernetes' },
-                { slug: 'getting-started/oauth' },
-                // Version badges mark what a page or option was added in; see
-                // docs/development/docs-style-smart-brevity.md ("Version badges").
-                { slug: 'getting-started/onboarding-tour', badge: { text: '1.1+', variant: 'note' } },
-              ],
-            },
-          ],
-        },
-      ],
+      // Dates come from each page's front matter (the docs/ source's last
+      // commit), because the staged copies are not tracked by git.
+      lastUpdated: true,
+      tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
+      // custom.css: the Visiban accent on Starlight's tokens. .vb-version: the
+      // inline "added in" badge (a plain <span>, so pages stay .md).
+      customCss: ['./src/styles/custom.css', './src/styles/version-badge.css'],
+      // The version dropdown (src/components/VersionSelect.astro) lists /next/
+      // and every release in both builds; starlight-versions' own dropdown can
+      // list only the versions inside its build. /next/ also gets a banner
+      // saying its pages document unreleased changes.
+      components: {
+        ThemeSelect: './src/overrides/ThemeSelect.astro',
+        ...(target === 'next' ? { Banner: './src/overrides/NextBanner.astro' } : {}),
+      },
+      plugins:
+        target === 'ga'
+          ? [
+              starlightVersions({
+                versions: built.map(({ slug, label }) => ({ slug, label })),
+                current: { label: `${ga.label} (latest)` },
+              }),
+            ]
+          : [],
+      sidebar,
     }),
   ],
 })

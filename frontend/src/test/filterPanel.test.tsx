@@ -63,7 +63,15 @@ function setup(over: { activeCount?: number; filters?: FilterState; board?: Boar
   return { onChange, onLoadSaved, onToggleFilterBar, onOpenLaneFilters }
 }
 
-const open = async (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole('button', { name: /^Filters/ }))
+// Opens the panel only; the sections (#2692) start with Card fields open and the rest collapsed.
+const openOnly = async (u: ReturnType<typeof userEvent.setup>) => u.click(screen.getByRole('button', { name: /^Filters/ }))
+// Opens the panel and every group and "Show N more" so the older assertions see every row (#2692).
+const open = async (u: ReturnType<typeof userEvent.setup>) => {
+  await openOnly(u)
+  for (const g of screen.queryAllByRole('button', { expanded: false, name: /^(Card|Swimlane|Custom) fields/ })) await u.click(g)
+  for (const m of screen.queryAllByRole('button', { name: /^Show \d+ more/ })) await u.click(m)
+  screen.getByRole('textbox', { name: 'Search fields and values to filter' }).focus()
+}
 
 describe('FilterPanel (#2301)', () => {
   it('opens with the search input focused, one row per field showing Any, and saved filters', async () => {
@@ -71,14 +79,15 @@ describe('FilterPanel (#2301)', () => {
     setup()
     expect(screen.queryByRole('dialog')).toBeNull()
     await open(u)
-    expect(screen.getByRole('dialog', { name: 'Filter' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
-    const rows = within(screen.getByRole('list', { name: 'Filterable fields' })).getAllByRole('button')
+    // Blocked is a switch (#2694), so rows are found by their marker, not their role.
+    const rows = Array.from(screen.getByTestId('filter-panel-body').querySelectorAll('[data-fp-row]')).filter((r) => r.textContent?.endsWith('Any'))
     expect(rows.map((r) => r.textContent)).toEqual([
       'SearchAny', 'AssigneeAny', 'LabelAny', 'PriorityAny', 'Due dateAny', 'BlockedAny',
       'RegionAny', 'NotesAny', 'BudgetAny', 'Go liveAny', 'ApprovedAny',
     ])
-    expect(screen.getByText('Saved filters')).toBeInTheDocument()
+    expect(within(screen.getByTestId('filter-panel-header')).getByRole('list', { name: 'Saved filters' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'My open work' })).toBeInTheDocument()
   })
 
@@ -89,10 +98,13 @@ describe('FilterPanel (#2301)', () => {
     await u.type(screen.getByRole('textbox', { name: 'Search fields and values to filter' }), 'reg')
     const rows = screen.getAllByRole('button', { name: /Any$/ })
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toHaveAccessibleName('Card Region dropdown Any')
+    expect(rows[0]).toHaveAccessibleName('Card Region Dropdown Any')
     await u.clear(screen.getByRole('textbox', { name: 'Search fields and values to filter' }))
     await u.type(screen.getByRole('textbox', { name: 'Search fields and values to filter' }), 'zzz')
-    expect(screen.getByRole('status')).toHaveTextContent('No field matches "zzz"')
+    // Typed text always offers the Title row, so no empty-state status renders, and never two of them (#2696).
+    expect(screen.getByRole('button', { name: /Title contains/ })).toBeInTheDocument()
+    expect(screen.queryAllByRole('status').filter((n) => /matches/.test(n.textContent ?? ''))).toHaveLength(0)
+    expect(screen.queryByText(/No field matches/)).toBeNull()
   })
 
   it('tints an active row and shows its value', async () => {
@@ -104,7 +116,7 @@ describe('FilterPanel (#2301)', () => {
     expect(screen.getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
     expect(screen.getByRole('button', { name: /^Due date/ })).toHaveTextContent('Overdue')
     expect(screen.getByRole('button', { name: /^Assignee/ })).toHaveTextContent('Unassigned, Jane Doe')
-    expect(screen.getByRole('button', { name: /^Blocked/ })).toHaveTextContent('Blocked only')
+    expect(screen.getByRole('switch', { name: /^Blocked/ })).toHaveTextContent('Blocked only')
   })
 
   it('edits assignee, label, priority, due date and blocked through the same FilterState', async () => {
@@ -129,8 +141,7 @@ describe('FilterPanel (#2301)', () => {
     await u.click(screen.getByRole('radio', { name: 'Overdue' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, dueDate: 'overdue' })
 
-    await u.click(screen.getByRole('button', { name: /^Blocked/ }))
-    await u.click(screen.getByRole('checkbox', { name: /Blocked only/ }))
+    await u.click(screen.getByRole('switch', { name: /^Blocked/ }))
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, blockedOnly: true })
   })
 
@@ -206,7 +217,7 @@ describe('FilterPanel (#2301)', () => {
     })
     const { onOpenLaneFilters } = setup({ board })
     await open(u)
-    await u.click(screen.getByRole('button', { name: /^Lanes/ }))
+    await u.click(screen.getByRole('button', { name: /^Lane filters/ }))
     expect(onOpenLaneFilters).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -215,7 +226,7 @@ describe('FilterPanel (#2301)', () => {
     const u = userEvent.setup()
     setup()
     await open(u)
-    expect(screen.queryByRole('button', { name: /^Lanes/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Lane filters/ })).toBeNull()
   })
 
   // #2336 — the same laneFilterAvailable gate as the filter bar's Lanes trigger.
@@ -224,16 +235,16 @@ describe('FilterPanel (#2301)', () => {
     const lane = (id: number) => ({ id, name: `L${id}`, custom_field_values: [] })
     setup({ board: makeBoard({ swimlanes: [lane(1)] as never }) })
     await open(u)
-    expect(screen.queryByRole('button', { name: /^Lanes/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Lane filters/ })).toBeNull()
     cleanup()
     setup({ board: makeBoard({ swimlanes: [lane(1), lane(2)] as never }) })
     await open(u)
-    expect(screen.getByRole('button', { name: /^Lanes/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Lane filters/ })).toBeInTheDocument()
     cleanup()
     const lf = { items: [{ kind: 'rule' as const, id: 1, join: 'and' as const, field: 'name' as const, op: 'is' as const, value: 'L1' }] }
     setup({ board: makeBoard({ swimlanes: [lane(1)] as never }), filters: { ...EMPTY_FILTER, laneFilter: lf } })
     await open(u)
-    expect(screen.getByRole('button', { name: /^Lanes(?!:)/ })).toHaveTextContent('1 rule')
+    expect(screen.getByRole('button', { name: /^Lane filters/ })).toHaveTextContent('1 rule')
   })
 
   it('loads a saved filter and closes, marking the active one', async () => {
@@ -252,20 +263,31 @@ describe('FilterPanel (#2301)', () => {
     expect(screen.getByRole('button', { name: 'My open work' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('says so when there are no saved filters', async () => {
+  it('with nothing saved, teaches Save filter only while something is active, else hides the row (#2695)', async () => {
     const u = userEvent.setup()
     setup({ savedFilters: [] })
     await open(u)
-    expect(screen.getByText(/No saved filters yet\./)).toBeInTheDocument()
+    expect(screen.queryByTestId('filter-panel-saved')).toBeNull()
+    expect(screen.queryByText(/None yet/)).toBeNull()
+    cleanup()
+    setup({ savedFilters: [], filters: { ...EMPTY_FILTER, blockedOnly: true } })
+    await open(u)
+    expect(within(screen.getByTestId('filter-panel-saved')).getByText('None yet. Save this view to reuse it in one click.')).toBeInTheDocument()
   })
 
-  it('footer toggles the full filter bar and closes the panel', async () => {
+  it('the header Filter bar switch toggles the bar and keeps the panel open with focus on the switch (#2691)', async () => {
     const u = userEvent.setup()
     const { onToggleFilterBar } = setup()
     await open(u)
-    await u.click(screen.getByRole('button', { name: /Show filter bar/ }))
-    expect(onToggleFilterBar).toHaveBeenCalled()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    const sw = within(screen.getByTestId('filter-panel-header')).getByRole('button', { name: 'Filter bar' })
+    expect(sw).toHaveAttribute('aria-pressed', 'false')
+    expect(sw).toHaveAttribute('aria-keyshortcuts', 'f')
+    await u.click(sw)
+    expect(onToggleFilterBar).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+    expect(sw).toHaveFocus()
+    // The old footer action is gone: the switch replaces it.
+    expect(screen.queryByRole('button', { name: /Show filter bar|Hide filter bar/ })).toBeNull()
   })
 
   it('Escape closes and returns focus to the trigger; outside click closes', async () => {
@@ -280,7 +302,7 @@ describe('FilterPanel (#2301)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('Tab from the trigger enters the panel; Tab off the last control closes the panel', async () => {
+  it('Tab from the trigger enters the panel at the Filter bar switch (#2691)', async () => {
     const u = userEvent.setup()
     setup()
     const trigger = screen.getByRole('button', { name: /^Filters/ })
@@ -289,30 +311,34 @@ describe('FilterPanel (#2301)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     trigger.focus()
     await u.tab()
-    expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
-    screen.getByRole('button', { name: /Show filter bar/ }).focus()
-    await u.tab()
-    // Focus goes to the trigger and the native Tab then moves on to the next toolbar control.
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter bar' })).toHaveFocus()
   })
 
-  it('Tab off the last control hands focus to the trigger, so the native Tab continues to the next toolbar control', async () => {
+  it('contains focus: Tab order is switch, search, scope chips, one stop for the list, Clear all, Save filter, then wraps (#2691)', async () => {
     const u = userEvent.setup()
-    setup()
-    const trigger = screen.getByRole('button', { name: /^Filters/ })
-    await u.click(trigger)
-    const last = screen.getByRole('button', { name: /Show filter bar/ })
-    last.focus()
-    fireEvent.keyDown(last, { key: 'Tab' })
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(trigger).toHaveFocus()
+    setup({ filters: { ...EMPTY_FILTER, priorities: ['high'] }, onSaveFilter: vi.fn(), savedFilters: [] })
+    await open(u)
+    const dialog = screen.getByRole('dialog', { name: 'Filters' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    screen.getByRole('button', { name: 'Filter bar' }).focus()
+    const seen: string[] = []
+    for (let i = 0; i < 9; i++) {
+      await u.tab()
+      const el = document.activeElement as HTMLElement
+      seen.push(el.getAttribute('aria-label') ?? el.textContent ?? '')
+    }
+    expect(seen).toEqual([
+      'Search fields and values to filter', 'All fields', 'Card fields', 'Swimlane fields',
+      'PriorityHigh', 'Clear all', 'Save filter', 'Filter barF', 'Search fields and values to filter',
+    ])
+    expect(dialog).toBeInTheDocument()
   })
 
   it('a scroll outside the panel closes it; a scroll inside it does not', async () => {
     const u = userEvent.setup()
     setup()
     await open(u)
-    fireEvent.scroll(screen.getByRole('list', { name: 'Filterable fields' }))
+    fireEvent.scroll(screen.getByTestId('filter-panel-body'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.scroll(screen.getByRole('dialog'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -350,15 +376,35 @@ describe('FilterPanel (#2301)', () => {
     )
     await u.click(screen.getByRole('button', { name: /^Filters/ }))
     expect(screen.getByText('Loading…')).toBeInTheDocument()
-    expect(screen.queryByText(/No saved filters yet/)).toBeNull()
+    expect(screen.queryByText(/None yet/)).toBeNull()
   })
 
-  it('Shift+Tab off the search input closes the panel', async () => {
+  it('Shift+Tab off the search input reaches the switch, and Shift+Tab off the switch wraps inside the panel (#2691)', async () => {
     const u = userEvent.setup()
     setup()
     await open(u)
     await u.tab({ shift: true })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter bar' })).toHaveFocus()
+    await u.tab({ shift: true })
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('with no active filters Tab wraps from the roving list stop to the first control, and Shift+Tab from the first to the last (#2691)', async () => {
+    const u = userEvent.setup()
+    setup({ savedFilters: [] })
+    await open(u)
+    const dialog = screen.getByRole('dialog', { name: 'Filters' })
+    const inPanel = () => dialog.contains(document.activeElement)
+    const sw = screen.getByRole('button', { name: 'Filter bar' })
+    const stop = within(screen.getByTestId('filter-panel-body')).getAllByRole('button').find((b) => b.getAttribute('tabindex') === '0') as HTMLElement
+    stop.focus()
+    await u.tab()
+    expect(sw).toHaveFocus()
+    expect(inPanel()).toBe(true)
+    await u.tab({ shift: true })
+    expect(stop).toHaveFocus()
+    expect(inPanel()).toBe(true)
   })
 
   it('the trigger reports its count and expanded state', async () => {
@@ -373,7 +419,7 @@ describe('FilterPanel (#2301)', () => {
     expect(trigger.textContent).toBe('Filters 2')
     await u.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('button', { name: 'Hide filter bar (F)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter bar' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('an active row and the active saved filter use the persistent-active fill, never bg-info (#2301)', async () => {
@@ -394,7 +440,7 @@ describe('FilterPanel (#2301)', () => {
     await open(u)
     expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
     act(() => { window.dispatchEvent(new Event('resize')) })
-    expect(screen.getByRole('dialog', { name: 'Filter' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
     // Width change closes even with focus inside.
     const w = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: w + 100 })
@@ -420,7 +466,7 @@ describe('FilterPanel (#2301)', () => {
     await open(u)
     await u.click(screen.getByRole('button', { name: /^Region/ }))
     const region = screen.getByRole('group', { name: 'Region' })
-    const dots = region.querySelectorAll('span[aria-hidden="true"]')
+    const dots = region.querySelectorAll('span[aria-hidden="true"][style]')
     expect(dots).toHaveLength(2)
     dots.forEach((d) => expect((d as HTMLElement).style.backgroundColor).not.toBe(''))
     await u.click(screen.getByRole('button', { name: /^Tags/ }))
@@ -428,30 +474,32 @@ describe('FilterPanel (#2301)', () => {
   })
 })
 
-describe('FilterPanel Filtered by row (#2315)', () => {
+describe('FilterPanel Active rows (#2315, #2692)', () => {
   const active: FilterState = { ...EMPTY_FILTER, labelIds: [100], priorities: ['high'], blockedOnly: true }
 
   it('shows no row when nothing is filtered', async () => {
     const u = userEvent.setup()
     setup({ onSaveFilter: vi.fn() })
     await open(u)
-    expect(screen.queryByTestId('filter-panel-chips')).toBeNull()
+    expect(screen.queryByTestId('filter-panel-active')).toBeNull()
   })
 
-  it('lists one removable chip per active filter, and dismisses like the filter bar', async () => {
+  it('lists one Active row per active field, its value a removable chip, and dismisses like the filter bar', async () => {
     const u = userEvent.setup()
     const { onChange } = setup({ filters: active, onSaveFilter: vi.fn() })
     await open(u)
-    const group = screen.getByRole('group', { name: 'Filtered by' })
-    // Each chip is a role=button span holding a (tab-skipped) × button with the same name.
-    const names = new Set(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
-    expect([...names]).toEqual(['Remove Bug filter', 'Remove High filter', 'Remove Blocked only filter'])
-    await u.click(within(group).getAllByRole('button', { name: 'Remove Bug filter' })[1])
+    const group = screen.getByTestId('filter-panel-active')
+    expect(within(group).getAllByRole('button', { name: /^Remove / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Remove Label filter', 'Remove Priority filter', 'Remove Blocked filter'])
+    expect(within(group).getByRole('button', { name: /^Label/ })).toHaveTextContent('Bug')
+    await u.click(within(group).getByRole('button', { name: 'Remove Label filter' }))
     expect(onChange).toHaveBeenLastCalledWith({ ...active, labelIds: [] })
-    // Keyboard: Delete on the focused chip dismisses it
-    within(group).getAllByRole('button', { name: 'Remove High filter' })[0].focus()
+    // Keyboard: Delete and Backspace on a focused Active row dismiss it
+    within(group).getByRole('button', { name: /^Priority/ }).focus()
     await u.keyboard('{Delete}')
     expect(onChange).toHaveBeenLastCalledWith({ ...active, priorities: [] })
+    within(group).getByRole('switch', { name: /^Blocked/ }).focus()
+    await u.keyboard('{Backspace}')
+    expect(onChange).toHaveBeenLastCalledWith({ ...active, blockedOnly: false })
   })
 
   it('Clear all resets to the empty filter', async () => {
@@ -486,11 +534,11 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     render(<Wrapper />)
     await open(u)
     await u.click(screen.getByRole('button', { name: 'Clear all' }))
-    expect(screen.queryByTestId('filter-panel-chips')).toBeNull()
+    expect(screen.queryByTestId('filter-panel-active')).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
   })
 
-  it('keeps focus in the panel when a chip is removed: the neighbor chip, then Clear all', async () => {
+  it('moves focus to the next Active row, else the previous, else search, when a row is removed', async () => {
     const u = userEvent.setup()
     function Wrapper() {
       const [f, setF] = useState<FilterState>(active)
@@ -504,18 +552,20 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     }
     render(<Wrapper />)
     await open(u)
-    const group = () => screen.getByRole('group', { name: 'Filtered by' })
-    // Bug, High, Blocked: remove the first; the chip that takes its place (High) gets focus.
-    await u.click(within(group()).getAllByRole('button', { name: 'Remove Bug filter' })[1])
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    expect(within(group()).getAllByRole('button', { name: 'Remove High filter' })[0]).toHaveFocus()
-    // Remove the last (Blocked): the previous chip (High) gets focus.
-    await u.click(within(group()).getAllByRole('button', { name: 'Remove Blocked only filter' })[1])
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    expect(within(group()).getAllByRole('button', { name: 'Remove High filter' })[0]).toHaveFocus()
+    const group = () => screen.getByTestId('filter-panel-active')
+    // Label, Priority, Blocked: remove the first; the row that takes its place (Priority) gets focus.
+    await u.click(within(group()).getByRole('button', { name: 'Remove Label filter' }))
+    expect(within(group()).getByRole('button', { name: /^Priority/ })).toHaveFocus()
+    // Remove the last (Blocked): the previous row (Priority) gets focus.
+    await u.click(within(group()).getByRole('button', { name: 'Remove Blocked filter' }))
+    expect(within(group()).getByRole('button', { name: /^Priority/ })).toHaveFocus()
+    // Remove the only row left: no neighbor in the Active list, so focus lands on search.
+    await u.click(within(group()).getByRole('button', { name: 'Remove Priority filter' }))
+    expect(screen.queryByTestId('filter-panel-active')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
   })
 
-  it('keeps focus in the panel when a lane chip is removed, falling back to Clear all', async () => {
+  it('a lane filter is one Active row; removing it clears the whole lane filter and keeps focus inside', async () => {
     const u = userEvent.setup()
     const laneBoard = makeBoard({
       swimlane_custom_field_definitions: [{
@@ -535,20 +585,19 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     }
     render(<Wrapper />)
     await open(u)
-    const group = screen.getByRole('group', { name: 'Filtered by' })
-    const btns = within(group).getAllByRole('button', { name: 'Lanes: Team is Red, remove' })
-    await u.click(btns[btns.length - 1])
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    // The lane chip was last; the Blocked chip before it takes focus.
-    expect(within(screen.getByRole('group', { name: 'Filtered by' })).getAllByRole('button', { name: 'Remove Blocked only filter' })[0]).toHaveFocus()
+    const group = screen.getByTestId('filter-panel-active')
+    expect(within(group).getByRole('button', { name: /^Lane filters/ })).toHaveTextContent('1 rule')
+    await u.click(within(group).getByRole('button', { name: 'Remove Lane filters filter' }))
+    // The lane row was last; the Blocked row before it takes focus.
+    expect(within(screen.getByTestId('filter-panel-active')).getByRole('switch', { name: /^Blocked/ })).toHaveFocus()
   })
 
-  it('offers Clear all and Save filter when an unresolved assignee counts but has no chip', async () => {
+  it('offers Clear all and Save filter when an unresolved assignee counts but has no value to name', async () => {
     const u = userEvent.setup()
     const { onChange } = setup({ filters: { ...EMPTY_FILTER, assigneeIds: [9999] }, onSaveFilter: vi.fn() })
     await open(u)
     expect(screen.getByRole('button', { name: 'Save filter' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Filtered by' })).toBeNull()
+    expect(screen.queryByTestId('filter-panel-active')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onChange).toHaveBeenCalledWith(EMPTY_FILTER)
   })
@@ -579,7 +628,7 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Name already taken.')
     await u.keyboard('{Escape}')
     expect(screen.queryByRole('textbox', { name: 'Save current filters as:' })).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'Filter' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
   })
 
   it('caps the save name at 100 characters, like the Saved dropdown', async () => {
@@ -590,7 +639,7 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     expect(screen.getByRole('textbox', { name: 'Save current filters as:' })).toHaveAttribute('maxlength', '100')
   })
 
-  it('dismisses a lane chip through onChange', async () => {
+  it('removing the Lane filters Active row drops laneFilter through onChange', async () => {
     const u = userEvent.setup()
     const laneBoard = makeBoard({
       swimlane_custom_field_definitions: [{
@@ -600,19 +649,17 @@ describe('FilterPanel Filtered by row (#2315)', () => {
     const laneFilter = { items: [{ kind: 'rule', id: 1, join: 'and', field: 21, op: 'is', value: 'Red' }] }
     const { onChange } = setup({ board: laneBoard, filters: { ...EMPTY_FILTER, laneFilter } as unknown as FilterState, onSaveFilter: vi.fn() })
     await open(u)
-    const group = screen.getByRole('group', { name: 'Filtered by' })
-    const btns = within(group).getAllByRole('button', { name: 'Lanes: Team is Red, remove' })
-    await u.click(btns[btns.length - 1])
+    await u.click(screen.getByRole('button', { name: 'Remove Lane filters filter' }))
     expect(onChange).toHaveBeenCalledTimes(1)
     const next = onChange.mock.calls[0][0] as FilterState
     expect(next.laneFilter).toBeUndefined()
   })
 
-  it('shows Clear all and Save filter, with no chips, for a search-only filter', async () => {
+  it('shows Clear all and Save filter, for a search-only filter', async () => {
     const u = userEvent.setup()
     const { onChange } = setup({ filters: { ...EMPTY_FILTER, search: 'crash' }, onSaveFilter: vi.fn() })
     await open(u)
-    expect(screen.queryByRole('group', { name: 'Filtered by' })).toBeNull()
+    expect(screen.queryByTestId('filter-panel-active')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save filter' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onChange).toHaveBeenCalledWith(EMPTY_FILTER)
@@ -669,9 +716,9 @@ describe('FilterPanel search (#2437)', () => {
   const searchBoard = (role: string | null = 'admin') => makeBoard({
     current_user_role: (role ?? undefined) as never,
     cards: [
-      { id: 1, custom_field_values: [cv(7, 'EMEA')] },
-      { id: 2, custom_field_values: [cv(7, 'EMEA')] },
-      { id: 3, custom_field_values: [cv(7, 'APAC')] },
+      { id: 1, title: '', description: '', assignee: null, labels: [], custom_field_values: [cv(7, 'EMEA')] },
+      { id: 2, title: '', description: '', assignee: null, labels: [], custom_field_values: [cv(7, 'EMEA')] },
+      { id: 3, title: '', description: '', assignee: null, labels: [], custom_field_values: [cv(7, 'APAC')] },
     ] as never,
     swimlanes: [
       { id: 1, name: 'Acme', custom_field_values: [cv(50, 'gold'), cv(51, 'hunter2')] },
@@ -694,7 +741,7 @@ describe('FilterPanel search (#2437)', () => {
     expect(screen.getByRole('button', { name: 'Card fields' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'All fields' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Esc')).toBeInTheDocument()
-    expect(screen.getByText(/to jump/)).toBeInTheDocument()
+    expect(screen.getByText(/field:value$/)).toBeInTheDocument()
   })
 
   it('lists matching values with counts and adds the filter on click', async () => {
@@ -725,6 +772,42 @@ describe('FilterPanel search (#2437)', () => {
     expect(onOpenLaneFilters).toHaveBeenCalled()
   })
 
+  it('a lane field with several values lists them and counts as active (#2659)', async () => {
+    const u = userEvent.setup()
+    const laneFilter = { items: [{ kind: 'rule', id: 1, join: 'and', field: 52, op: 'is', values: ['gold', 'silver'] }] }
+    // Several values are a multi-select shape (a dropdown rule with `values` is unusable), so use a multi-select field.
+    const base = searchBoard()
+    const board = { ...base, swimlane_custom_field_definitions: [
+      { ...(base.swimlane_custom_field_definitions as never[])[0] as object, id: 52, name: 'Tier', field_type: 'multi_select' },
+    ] } as never
+    setup({ board, filters: { ...EMPTY_FILTER, laneFilter } as unknown as FilterState })
+    await open(u)
+    await u.type(box(), 'tier')
+    const row = screen.getByRole('button', { name: /Swimlane.*Tier/ })
+    expect(row).toHaveTextContent('gold, silver')
+    expect(row).not.toHaveTextContent('Any')
+    expect(within(row).getByTestId('filter-row-mark')).toBeInTheDocument()
+  })
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ['is, one value', { op: 'is', value: 'gold' }, 'gold'],
+    ['is not, one value', { op: 'is_not', value: 'gold' }, 'not gold'],
+    ['is not, several values', { op: 'is_not', values: ['gold', 'silver'] }, 'none of gold, silver'],
+  ])('the lane row keeps the operator: %s (#2708)', async (_name, rule, text) => {
+    const u = userEvent.setup()
+    const base = searchBoard()
+    const board = { ...base, swimlane_custom_field_definitions: [
+      { ...(base.swimlane_custom_field_definitions as never[])[0] as object, id: 52, name: 'Tier', field_type: 'multi_select' },
+    ] } as never
+    const laneFilter = { items: [{ kind: 'rule', id: 1, join: 'and', field: 52, ...rule }] }
+    setup({ board, filters: { ...EMPTY_FILTER, laneFilter } as unknown as FilterState })
+    await open(u)
+    await u.type(box(), 'tier')
+    const row = screen.getByRole('button', { name: /Swimlane.*Tier/ })
+    expect(row.textContent).toContain(text)
+    if (rule.op === 'is') expect(row.textContent).not.toContain('not ')
+  })
+
   it('field:value applies with Enter', async () => {
     const u = userEvent.setup()
     const { onChange } = setup({ board: searchBoard() })
@@ -748,6 +831,130 @@ describe('FilterPanel search (#2437)', () => {
     await u.type(box(), 'tier{Enter}')
     expect(onOpenLaneFilters).toHaveBeenCalledTimes(1)
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  describe('#2660 design fidelity', () => {
+    const boardWith = () => {
+      const b = searchBoard() as unknown as { swimlane_custom_field_definitions: unknown[]; cards: Record<string, unknown>[] }
+      return {
+        ...b,
+        cards: [{ ...b.cards[0], title: 'Pricing page' }, { ...b.cards[1], title: 'Priority fix' }, { ...b.cards[2], title: 'Other' }],
+        swimlane_custom_field_definitions: [
+          ...b.swimlane_custom_field_definitions,
+          { id: 52, uid: 'c', name: 'Approved lane', field_type: 'checkbox', choices: [], position: 2, show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band' },
+          { id: 53, uid: 'd', name: 'Regions', field_type: 'multi_select', choices: ['X'], position: 3, show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band' },
+          { id: 54, uid: 'e', name: 'Renewal', field_type: 'date', choices: [], position: 4, show_on_row: false, is_admin_only: false, is_required: false, help_text: '', band_visibility: 'band' },
+        ],
+      } as never
+    }
+
+    it('footer reads Enter to add and the scope group is labeled Search in', async () => {
+      const u = userEvent.setup()
+      setup({ board: boardWith() })
+      await open(u)
+      expect(screen.getByText(/move ·/)).toHaveTextContent('↑↓ move · ↵ add · field:value')
+      expect(screen.getByRole('group', { name: 'Search in' })).toBeInTheDocument()
+    })
+
+    it('a checkbox lane field row shows Yes or No and capitalized type names', async () => {
+      const u = userEvent.setup()
+      const filters = { ...EMPTY_FILTER, laneFilter: { items: [{ kind: 'rule', id: 1, join: 'and', field: 52, op: 'is', value: 'false' }] } } as unknown as FilterState
+      setup({ board: boardWith(), filters })
+      await open(u)
+      await u.type(box(), 'approved')
+      const row = screen.getByRole('button', { name: /Swimlane.*Approved lane/ })
+      expect(row).toHaveTextContent('Checkbox')
+      expect(row).toHaveTextContent('No')
+      expect(row).not.toHaveTextContent('false')
+      await u.clear(box())
+      await u.type(box(), 'regions')
+      expect(screen.getByRole('button', { name: /Swimlane.*Regions/ })).toHaveTextContent('Multi-select')
+      await u.clear(box())
+      await u.type(box(), 'region')
+      expect(screen.getByText('Dropdown')).toBeInTheDocument()
+    })
+
+    it('a checked checkbox lane rule reads Yes', async () => {
+      const u = userEvent.setup()
+      const filters = { ...EMPTY_FILTER, laneFilter: { items: [{ kind: 'rule', id: 1, join: 'and', field: 52, op: 'is', value: 'true' }] } } as unknown as FilterState
+      setup({ board: boardWith(), filters })
+      await open(u)
+      await u.type(box(), 'approved')
+      const row = screen.getByRole('button', { name: /Swimlane.*Approved lane/ })
+      expect(row).toHaveTextContent('Yes')
+      expect(row).not.toHaveTextContent('true')
+    })
+
+    it('the Title contains count includes description matches', async () => {
+      const u = userEvent.setup()
+      const b = boardWith() as unknown as { cards: Record<string, unknown>[] }
+      const board = { ...b, cards: [b.cards[0], b.cards[1], { ...b.cards[2], title: 'Other', description: 'about pricing' }] } as never
+      setup({ board })
+      await open(u)
+      await u.type(box(), 'pri')
+      expect(screen.getByRole('button', { name: /Title contains/ })).toHaveTextContent('3 cards')
+    })
+
+    it('the Title contains count does not count a card matched only by a label name', async () => {
+      const u = userEvent.setup()
+      const b = boardWith() as unknown as { cards: Record<string, unknown>[] }
+      const board = { ...b, cards: [b.cards[0], { ...b.cards[1], title: 'Other', labels: [{ id: 9, name: 'pricing', color: '#000' }] }, b.cards[2]] } as never
+      setup({ board })
+      await open(u)
+      await u.type(box(), 'pric')
+      expect(screen.getByRole('button', { name: /Title contains/ })).toHaveTextContent('1 card')
+      expect(screen.getByRole('button', { name: /Title contains/ })).not.toHaveTextContent('2 cards')
+    })
+
+    it('a date between lane rule row shows the formatted dates, as its chip does', async () => {
+      const u = userEvent.setup()
+      const filters = { ...EMPTY_FILTER, laneFilter: { items: [{ kind: 'rule', id: 1, join: 'and', field: 54, op: 'between', min: '2026-01-02', max: '2026-02-03' }] } } as unknown as FilterState
+      setup({ board: boardWith(), filters })
+      await open(u)
+      await u.type(box(), 'renewal')
+      const row = screen.getByRole('button', { name: /Swimlane.*Renewal/ })
+      expect(row).toHaveTextContent('01/02/2026 to 02/03/2026')
+      expect(row).not.toHaveTextContent('2026-01-02')
+    })
+
+    it('an incomplete lane rule leaves its field row reading Any', async () => {
+      const u = userEvent.setup()
+      const filters = { ...EMPTY_FILTER, laneFilter: { items: [{ kind: 'rule', id: 1, join: 'and', field: 54, op: 'between' }, { kind: 'rule', id: 2, join: 'and', field: 50, op: 'is', value: '' }] } } as unknown as FilterState
+      setup({ board: boardWith(), filters })
+      await open(u)
+      await u.type(box(), 'renewal')
+      expect(screen.getByRole('button', { name: /Swimlane.*Renewal/ })).toHaveTextContent('Any')
+      await u.clear(box())
+      await u.type(box(), 'tier')
+      expect(screen.getByRole('button', { name: /Swimlane.*Tier/ })).toHaveTextContent('Any')
+    })
+
+    it('selecting a lane field row opens that field and Enter on a name hit passes it too', async () => {
+      const u = userEvent.setup()
+      const { onOpenLaneFilters } = setup({ board: boardWith() })
+      await open(u)
+      await u.type(box(), 'tier')
+      await u.click(screen.getByRole('button', { name: /Swimlane.*Tier/ }))
+      expect(onOpenLaneFilters).toHaveBeenLastCalledWith(50)
+    })
+
+    it('Enter on a lane name hit passes the field id', async () => {
+      const u = userEvent.setup()
+      const { onOpenLaneFilters } = setup({ board: boardWith() })
+      await open(u)
+      await u.type(box(), 'tier{Enter}')
+      expect(onOpenLaneFilters).toHaveBeenLastCalledWith(50)
+    })
+
+    it('the Title contains row uses curly quotes and counts matching cards', async () => {
+      const u = userEvent.setup()
+      setup({ board: boardWith() })
+      await open(u)
+      await u.type(box(), 'pri')
+      const row = screen.getByRole('button', { name: /Title contains/ })
+      expect(row).toHaveTextContent('Title contains \u201cpri\u201d')
+      expect(row).toHaveTextContent('2 cards')
+    })
   })
 
   it('Enter on a card-field name with no value hit opens that field\'s editor, not a title search (#2437)', async () => {
@@ -887,5 +1094,157 @@ describe('FilterPanel trigger and the hidden filter bar (#2459)', () => {
     renderPanel({ activeCount: 3, filterBarShown: false })
     await u.hover(screen.getByRole('button', { name: 'Filters, 3 active' }))
     expect(await screen.findByText('3 filters active (bar hidden)')).toBeInTheDocument()
+  })
+})
+
+describe('FilterPanel pinned shell and Filter bar switch (#2691)', () => {
+  const manyFields = () => makeBoard({
+    custom_field_definitions: Array.from({ length: 42 }, (_, i) => cf({ id: 100 + i, name: `Field ${i}`, field_type: 'text', position: i })) as never,
+  })
+
+  it('pins the header (title, count, switch, search) and the footer; only the body scrolls, capped at min(600px, 80vh)', async () => {
+    const u = userEvent.setup()
+    setup({ board: manyFields(), filters: { ...EMPTY_FILTER, blockedOnly: true }, onSaveFilter: vi.fn() })
+    await open(u)
+    const panel = screen.getByTestId('filter-panel')
+    expect(panel.style.maxHeight).toMatch(/^min\(600px, 80vh, /)
+    expect(panel.className).toContain('overflow-hidden')
+    const header = screen.getByTestId('filter-panel-header')
+    const body = screen.getByTestId('filter-panel-body')
+    const footer = screen.getByTestId('filter-panel-footer')
+    expect(body.className).toContain('overflow-y-auto')
+    expect(header.className).toContain('shrink-0')
+    expect(footer.className).toContain('shrink-0')
+    // With 40+ fields the switch, search, Clear all and Save filter stay outside the scrolling body.
+    expect(within(header).getByRole('heading', { name: 'Filters' })).toBeInTheDocument()
+    expect(within(header).getByTestId('filter-panel-active-count')).toHaveTextContent('1 active')
+    expect(within(header).getByRole('button', { name: 'Filter bar' })).toBeInTheDocument()
+    expect(within(header).getByRole('textbox', { name: 'Search fields and values to filter' })).toBeInTheDocument()
+    expect(within(footer).getByRole('button', { name: 'Clear all' })).toBeInTheDocument()
+    expect(within(footer).getByRole('button', { name: 'Save filter' })).toBeInTheDocument()
+    expect(within(body).getByRole('button', { name: /^Field 41/ })).toBeInTheDocument()
+    expect(within(body).queryByRole('button', { name: 'Filter bar' })).toBeNull()
+  })
+
+  it('hides the active count at 0 and keeps the Esc keycap on search', async () => {
+    const u = userEvent.setup()
+    setup()
+    await open(u)
+    expect(screen.queryByTestId('filter-panel-active-count')).toBeNull()
+    expect(within(screen.getByTestId('filter-panel-header')).getByText('Esc')).toBeInTheDocument()
+  })
+
+  it('the switch tooltip names the filter bar both ways', async () => {
+    const u = userEvent.setup()
+    setup()
+    await open(u)
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Filter bar' }).parentElement as HTMLElement)
+    expect(await screen.findByText('Show the filter bar (F)')).toBeInTheDocument()
+    cleanup()
+    render(
+      <FilterPanel board={makeBoard()} filters={EMPTY_FILTER} onChange={vi.fn()} activeCount={0} icon={null}
+        savedFilters={[]} activeFilterId={null} onLoadSaved={vi.fn()} filterBarShown onToggleFilterBar={vi.fn()} onOpenLaneFilters={vi.fn()} />,
+    )
+    await u.click(screen.getByRole('button', { name: /^Filters/ }))
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Filter bar' }).parentElement as HTMLElement)
+    expect(await screen.findByText('Hide the filter bar (F)')).toBeInTheDocument()
+  })
+
+  it('F types in search and never toggles the bar there; on the switch or a row F toggles it', async () => {
+    const u = userEvent.setup()
+    const { onToggleFilterBar } = setup()
+    await open(u)
+    const search = screen.getByRole('textbox', { name: 'Search fields and values to filter' })
+    await u.keyboard('f')
+    expect(search).toHaveValue('f')
+    expect(onToggleFilterBar).not.toHaveBeenCalled()
+    await u.clear(search)
+    screen.getByRole('button', { name: 'Filter bar' }).focus()
+    await u.keyboard('f')
+    expect(onToggleFilterBar).toHaveBeenCalledTimes(1)
+    screen.getByRole('button', { name: /^Assignee/ }).focus()
+    await u.keyboard('f')
+    expect(onToggleFilterBar).toHaveBeenCalledTimes(2)
+    // A modifier chord is not the shortcut, nor is a key repeat.
+    await u.keyboard('{Control>}f{/Control}')
+    expect(onToggleFilterBar).toHaveBeenCalledTimes(2)
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Assignee/ }), { key: 'f', repeat: true })
+    expect(onToggleFilterBar).toHaveBeenCalledTimes(2)
+    // Text inside an open editor types too.
+    await u.click(screen.getByRole('button', { name: /^Notes/ }))
+    await u.type(screen.getByRole('textbox', { name: 'Notes' }), 'f')
+    expect(onToggleFilterBar).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+  })
+
+  it('the field list is one Tab stop with arrows inside; the last row focused keeps the stop', async () => {
+    const u = userEvent.setup()
+    setup()
+    await open(u)
+    const list = screen.getByTestId('filter-panel-body')
+    const rows = within(list).getAllByRole('button')
+    expect(rows.filter((r) => r.tabIndex === 0)).toEqual([rows[0]])
+    await u.keyboard('{ArrowDown}')
+    expect(rows[0]).toHaveFocus()
+    await u.keyboard('{ArrowDown}{ArrowDown}')
+    expect(rows[2]).toHaveFocus()
+    expect(rows[2].tabIndex).toBe(0)
+    expect(rows[0].tabIndex).toBe(-1)
+    await u.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}')
+    expect(screen.getByRole('textbox', { name: 'Search fields and values to filter' })).toHaveFocus()
+  })
+
+  it('arrows inside an open editor stay native and do not jump rows', async () => {
+    const u = userEvent.setup()
+    setup()
+    await open(u)
+    await u.click(screen.getByRole('button', { name: /^Due date/ }))
+    const radio = screen.getByRole('radio', { name: 'Any' })
+    radio.focus()
+    fireEvent.keyDown(radio, { key: 'ArrowDown' })
+    expect(screen.getByRole('switch', { name: /^Blocked/ })).not.toHaveFocus()
+  })
+})
+
+describe('FilterPanel saved presets (#2695)', () => {
+  const two: SavedFilter[] = [
+    { id: 5, name: 'My open work', state_json: {}, state_version: 1, created_at: '' },
+    { id: 6, name: 'Shared triage', state_json: {}, state_version: 1, created_at: '' },
+  ]
+
+  it('pins the presets under search and scope, before the field list in Tab order, and applies one in one click', async () => {
+    const u = userEvent.setup()
+    const { onLoadSaved } = setup({ savedFilters: two, activeFilterId: 6 })
+    await open(u)
+    const row = screen.getByTestId('filter-panel-saved')
+    expect(screen.getByTestId('filter-panel-header')).toContainElement(row)
+    const pills = within(row).getAllByRole('button')
+    expect(pills.map((p) => p.textContent)).toEqual(['My open work', 'Shared triage'])
+    // The applied preset is a checked info-tint pill; tint is not the only cue (ActiveMark).
+    expect(pills[1]).toHaveAttribute('aria-pressed', 'true')
+    expect(pills[1].className).toContain('text-info-on-tint')
+    expect(within(pills[1]).getByTestId('saved-filter-mark')).toBeInTheDocument()
+    expect(pills[0]).toHaveAttribute('aria-pressed', 'false')
+    // Truncated at 210px, so the full name is in the title.
+    expect(pills[0]).toHaveAttribute('title', 'My open work')
+    expect(within(row).getByRole('list', { name: 'Saved filters' }).className).toContain('overflow-x-auto')
+    // Tab from the Swimlane fields scope chip reaches the first pill, then the list.
+    screen.getByRole('button', { name: 'Swimlane fields' }).focus()
+    await u.tab()
+    expect(pills[0]).toHaveFocus()
+    await u.click(pills[0])
+    expect(onLoadSaved).toHaveBeenCalledWith(two[0])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveFocus()
+  })
+
+  it('hides the row while a query is typed', async () => {
+    const u = userEvent.setup()
+    setup({ savedFilters: two })
+    await open(u)
+    await u.keyboard('re')
+    expect(screen.queryByTestId('filter-panel-saved')).toBeNull()
+    await u.clear(screen.getByRole('textbox', { name: 'Search fields and values to filter' }))
+    expect(screen.getByTestId('filter-panel-saved')).toBeInTheDocument()
   })
 })

@@ -1,6 +1,22 @@
-import type { Column, FlowCumulativeFlow, FlowDwell, FlowWipAge } from "../../../types";
-import { effectiveLimit, wipCount } from "./flowRowData";
+import type { Column, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
+import { effectiveLimit, subColumnsOf, wipCount } from "./flowRowData";
 import type { DrillSelection } from "./FlowDrillDrawer";
+
+/**
+ * A gated stage's blocked days split into work and wait (#2757), or nothing when it had none.
+ * Owner decision: blocked time is never subtracted; it counts in the sub-column where it
+ * happened, so the last sub-column's is wait and the others' is work. `blocked_days` is absent
+ * from a server that predates it, which reads as no blocked time.
+ */
+function blockedSplit(column: Pick<FlowDwellColumn, "sub_columns"> | undefined): { blocked?: { work: number; wait: number } } {
+  let work = 0;
+  let wait = 0;
+  for (const sub of column?.sub_columns ?? []) {
+    if (sub.is_wait) wait += sub.blocked_days ?? 0;
+    else work += sub.blocked_days ?? 0;
+  }
+  return work + wait > 0 ? { blocked: { work, wait } } : {};
+}
 
 /**
  * The column drawer's contents (#2262), from the responses already on screen.
@@ -30,13 +46,21 @@ export function buildColumnSelection(
   // A capped response (#2429) downsamples the samples and states the column's counts from the whole set.
   const column = wipAge?.columns.find((c) => c.column_uid === uid);
   const aged = column?.sample_count ?? samples.length;
+  const dwellColumn = dwell?.columns.find((c) => c.column_uid === uid);
   return {
     kind: "column",
     uid,
     name,
     limit: effectiveLimit(columns.find((c) => c.uid === uid)?.wip_limit, filtered),
     count: wipCount(wipAge, uid),
-    medianWait: dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null,
+    medianTime: dwellColumn?.percentiles.p50 ?? null,
+    // Gated stages (#2752, #2753): the work and wait medians, over visits with a gate record only, so
+    // not parts of `medianTime` (every visit), and each sub-column's figures.
+    ...(dwellColumn?.work_percentiles && dwellColumn.wait_percentiles && {
+      split: { work: dwellColumn.work_percentiles.p50, wait: dwellColumn.wait_percentiles.p50 },
+    }),
+    ...(subColumnsOf(dwellColumn) && { subColumns: subColumnsOf(dwellColumn) }),
+    ...blockedSplit(dwellColumn),
     pastP85: p85 === null ? null : (column?.past_p85_count ?? samples.filter((s) => s.value_days > p85).length),
     notSampled: Math.max(0, aged - samples.length),
     cards: samples.map((s) => ({

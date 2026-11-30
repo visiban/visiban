@@ -616,10 +616,14 @@ if ATTACHMENT_MAX_PER_CARD < 0 or ATTACHMENT_MAX_BYTES_PER_CARD < 0:
 # x one request's peak at ANALYTICS_MAX_MOVEMENTS < the pod's memory limit
 # (docs/administration/configuration.md). Unlike the ATTACHMENT_MAX_* quotas,
 # 0 is not "no limit": there is no off switch, and 0, a negative number or a
-# non-integer stops startup. Blank keeps the default.
+# non-integer stops startup. Blank keeps the default. ANALYTICS_MAX_SECONDS
+# bounds how long one admitted request runs (deadline checks between queries
+# and row chunks, and a PostgreSQL statement_timeout of the time left); past
+# it the request is refused with `analytics_timeout` and its slot freed.
 from visiban.analytics_limits import (  # noqa: E402
     DEFAULT_ANALYTICS_MAX_CONCURRENT as _DEFAULT_ANALYTICS_MAX_CONCURRENT,
     DEFAULT_ANALYTICS_MAX_MOVEMENTS as _DEFAULT_ANALYTICS_MAX_MOVEMENTS,
+    DEFAULT_ANALYTICS_MAX_SECONDS as _DEFAULT_ANALYTICS_MAX_SECONDS,
     parse_positive_int as _parse_positive_int,
 )
 
@@ -630,6 +634,10 @@ ANALYTICS_MAX_CONCURRENT = _parse_positive_int(
 ANALYTICS_MAX_MOVEMENTS = _parse_positive_int(
     os.environ.get("ANALYTICS_MAX_MOVEMENTS"), name="ANALYTICS_MAX_MOVEMENTS",
     default=_DEFAULT_ANALYTICS_MAX_MOVEMENTS,
+)
+ANALYTICS_MAX_SECONDS = _parse_positive_int(
+    os.environ.get("ANALYTICS_MAX_SECONDS"), name="ANALYTICS_MAX_SECONDS",
+    default=_DEFAULT_ANALYTICS_MAX_SECONDS,
 )
 
 # Per-card caps on comments and checklist items (#2376), the follow-up to the
@@ -708,6 +716,12 @@ SHARE_BOARD_CACHE_TTL_SECONDS = env.int("SHARE_BOARD_CACHE_TTL_SECONDS", default
 # their board's change feed; `manage.py dispatch_webhooks` delivers them.
 # Refused while DEMO_MODE is on (system check webhooks.E001).
 WEBHOOKS_ENABLED = env.bool("WEBHOOKS_ENABLED", default=False)
+# Operator opt-out for the mail host check on the admin-UI SMTP settings (#1878).
+# False refuses a host that is or resolves to loopback, link-local or metadata
+# addresses. Set true if the relay runs on this host. The environment-configured
+# EMAIL_HOST is never checked.
+SMTP_ALLOW_PRIVATE_HOSTS = env.bool("SMTP_ALLOW_PRIVATE_HOSTS", default=False)
+
 # Private/LAN destinations a webhook may target, comma-separated exact
 # hostnames, IPs or CIDRs. Empty (default) admits public addresses only.
 # Hostname and CIDR entries admit RFC 1918 / CGNAT / ULA addresses; loopback,
@@ -882,6 +896,8 @@ REST_FRAMEWORK = {
         "board_export": "9999/hour" if DEBUG else "20/hour",
         # Auto health "Recompute now" (#2245): reads every open card of a board.
         "board_health_recompute": "9999/hour" if DEBUG else "30/hour",
+        # Dimension matrix read (#2652): reads every live card of a board per call.
+        "dimension_matrix": "9999/min" if DEBUG else "60/min",
         # Email verification: HMAC keys are not brute-forceable; scope exists for
         # operator-level observability and consistency with the rest of the auth surface.
         "verify_email": "9999/hour" if DEBUG else "20/hour",
@@ -969,7 +985,7 @@ REST_FRAMEWORK = {
 #   - MCP_THROTTLE_READ_RATE: the baseline applied to EVERY tool/resource call.
 #   - MCP_THROTTLE_COMPUTE_RATE: an ADDITIONAL, tighter cap opted into per-tool
 #     for expensive reads (list_cards, board_snapshot, board_flow_metrics,
-#     aging_cards) — a call to one of
+#     aging_cards, needs_attention) — a call to one of
 #     those spends a unit from both buckets, not one or the other.
 # Deliberately no DEBUG-time bypass (unlike DEFAULT_THROTTLE_RATES above): a
 # runaway loop in an agent under local development is exactly the case the
@@ -1623,6 +1639,15 @@ LOGGING = {
         "webhooks": {
             "handlers": ["console"],
             "level": env("WEBHOOK_LOG_LEVEL", default="INFO"),
+            "propagate": False,
+        },
+        # Analytics admission (#2428): one line per request with its outcome,
+        # INFO when served and WARNING when refused or failed (#2780). Ids,
+        # counts and fixed codes only. Configured explicitly for the same reason
+        # as git_lens.outbound.
+        "boards.services.analytics_admission": {
+            "handlers": ["console"],
+            "level": "INFO",
             "propagate": False,
         },
         # urllib3's connection logs print the request URL, at DEBUG and at

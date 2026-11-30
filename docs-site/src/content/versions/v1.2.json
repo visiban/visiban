@@ -44,6 +44,335 @@
           "label": "Onboarding Tour"
         }
       ]
+    },
+    {
+      "label": "Features",
+      "items": [
+        {
+          "slug": "features",
+          "label": "Overview"
+        },
+        {
+          "slug": "features/board",
+          "label": "Board & Cards"
+        },
+        {
+          "slug": "features/trello-import",
+          "label": "Import from Trello"
+        },
+        {
+          "slug": "features/card-archiving",
+          "label": "Card Archiving"
+        },
+        {
+          "slug": "features/card-descriptions",
+          "label": "Card Descriptions"
+        },
+        {
+          "slug": "features/saved-filters",
+          "label": "Saved Filters"
+        },
+        {
+          "slug": "features/custom-fields",
+          "label": "Custom Fields"
+        },
+        {
+          "slug": "features/card-relations",
+          "label": "Card Relations"
+        },
+        {
+          "slug": "features/card-links",
+          "label": "Pull & Merge Request Links"
+        },
+        {
+          "slug": "features/analytics",
+          "label": "Analytics"
+        },
+        {
+          "slug": "features/notifications",
+          "label": "Notifications"
+        },
+        {
+          "slug": "features/realtime",
+          "label": "Real-time Updates"
+        },
+        {
+          "slug": "features/card-history",
+          "label": "Card History"
+        },
+        {
+          "slug": "features/stable-uids",
+          "label": "Stable UIDs"
+        },
+        {
+          "slug": "features/groups",
+          "label": "Groups"
+        },
+        {
+          "slug": "features/navigation",
+          "label": "Navigation"
+        },
+        {
+          "slug": "features/keyboard-shortcuts",
+          "label": "Keyboard Shortcuts"
+        },
+        {
+          "slug": "features/appearance",
+          "label": "Appearance"
+        },
+        {
+          "slug": "features/personal-access-tokens",
+          "label": "Personal Access Tokens"
+        },
+        {
+          "slug": "features/mcp-server",
+          "label": "MCP Server"
+        },
+        {
+          "slug": "features/mcp-demo-walkthrough",
+          "label": "Ask Your Agent About the Demo"
+        },
+        {
+          "slug": "features/permissions",
+          "label": "Board Permissions"
+        },
+        {
+          "slug": "features/feature-toggles",
+          "label": "Feature Toggles"
+        },
+        {
+          "slug": "features/issue-board-lens",
+          "label": "Issue Board Lens"
+        },
+        {
+          "label": "Roles & Permissions",
+          "items": [
+            {
+              "slug": "features/rbac",
+              "label": "Overview"
+            },
+            {
+              "slug": "features/rbac/roles",
+              "label": "Overview"
+            },
+            {
+              "slug": "features/rbac/inheritance",
+              "label": "Group Inheritance"
+            },
+            {
+              "slug": "features/rbac/managing",
+              "label": "Managing Roles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "API Reference",
+      "items": [
+        {
+          "slug": "api",
+          "label": "Overview"
+        },
+        {
+          "slug": "api/authentication",
+          "label": "Authentication"
+        },
+        {
+          "slug": "api/boards",
+          "label": "Boards"
+        },
+        {
+          "slug": "api/cards",
+          "label": "Cards"
+        },
+        {
+          "slug": "api/groups",
+          "label": "Groups"
+        },
+        {
+          "slug": "api/notifications",
+          "label": "Notifications"
+        },
+        {
+          "slug": "api/admin",
+          "label": "Admin"
+        },
+        {
+          "slug": "api/git-lens",
+          "label": "Issue Board Lens"
+        },
+        {
+          "slug": "api/mcp",
+          "label": "MCP Server"
+        },
+        {
+          "slug": "api/websockets",
+          "label": "WebSockets"
+        },
+        {
+          "slug": "api/events",
+          "label": "Change Feed"
+        },
+        {
+          "slug": "api/health",
+          "label": "Health Checks"
+        },
+        {
+          "slug": "api/version",
+          "label": "Version"
+        },
+        {
+          "slug": "api/openapi",
+          "label": "OpenAPI Spec"
+        }
+      ]
+    },
+    {
+      "label": "Architecture",
+      "items": [
+        {
+          "slug": "architecture",
+          "label": "Overview"
+        },
+        {
+          "slug": "architecture/overview",
+          "label": "Overview"
+        },
+        {
+          "slug": "architecture/data-model",
+          "label": "Data Model"
+        },
+        {
+          "slug": "architecture/deployment",
+          "label": "Deployment"
+        },
+        {
+          "slug": "architecture/scaling",
+          "label": "Scaling"
+        },
+        {
+          "slug": "architecture/service-layer",
+          "label": "Service Layer"
+        },
+        {
+          "slug": "architecture/open-core-boundary",
+          "label": "Open-Core Boundary"
+        },
+        {
+          "slug": "architecture/api-versioning",
+          "label": "API Versioning"
+        },
+        {
+          "slug": "architecture/field-enforcement",
+          "label": "Field Enforcement"
+        },
+        {
+          "slug": "architecture/decisions",
+          "label": "Technology Decisions"
+        },
+        {
+          "slug": "development/testing",
+          "label": "Testing"
+        },
+        {
+          "slug": "development/database-migrations",
+          "label": "Database Migrations"
+        },
+        {
+          "slug": "development/security-invariants",
+          "label": "Security Invariants"
+        },
+        {
+          "slug": "development/authorization-entry-points",
+          "label": "Authorization Entry Points"
+        },
+        {
+          "slug": "development/websocket-event-contract",
+          "label": "WebSocket Event Contract"
+        },
+        {
+          "slug": "development/nightly-load-test",
+          "label": "Nightly Load Test"
+        },
+        {
+          "slug": "development/load-test-version-benchmarks",
+          "label": "Load Test Version Benchmarks"
+        }
+      ]
+    },
+    {
+      "label": "Administration",
+      "items": [
+        {
+          "slug": "administration",
+          "label": "Overview"
+        },
+        {
+          "slug": "administration/configuration",
+          "label": "Configuration"
+        },
+        {
+          "slug": "administration/site-admins",
+          "label": "Site Admins"
+        },
+        {
+          "slug": "administration/admin-panel",
+          "label": "Admin Panel"
+        },
+        {
+          "slug": "administration/maintenance-mode",
+          "label": "Maintenance Mode"
+        },
+        {
+          "slug": "administration/issue-board-lens-usage",
+          "label": "Issue Board Lens Usage"
+        },
+        {
+          "slug": "administration/scheduled-jobs",
+          "label": "Scheduled Jobs"
+        },
+        {
+          "slug": "administration/authentication",
+          "label": "Authentication"
+        },
+        {
+          "slug": "administration/demo-data",
+          "label": "Demo Data"
+        },
+        {
+          "slug": "administration/card-history-retention",
+          "label": "Card History Retention"
+        },
+        {
+          "slug": "administration/django-admin",
+          "label": "Django Admin"
+        },
+        {
+          "slug": "administration/media-security",
+          "label": "Media Storage Security"
+        },
+        {
+          "slug": "administration/image-verification",
+          "label": "Verifying Release Images"
+        },
+        {
+          "slug": "administration/secret-rotation",
+          "label": "Secret Rotation"
+        },
+        {
+          "slug": "administration/upgrade",
+          "label": "Upgrading"
+        },
+        {
+          "slug": "administration/zero-downtime-upgrade",
+          "label": "Zero-Downtime Upgrade Playbook"
+        }
+      ]
+    },
+    {
+      "slug": "changelog",
+      "label": "Changelog"
     }
   ]
 }

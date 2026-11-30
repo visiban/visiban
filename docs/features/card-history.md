@@ -18,7 +18,7 @@ Open a card and click **History** in its detail panel. The timeline lists moveme
 - who made the change
 - when it happened (relative time, for example "3 days ago")
 
-*Since 1.3 (#1923, #2594).* A card placed past a WIP or weight limit with an override shows an entry such as "WIP limit overridden (assignee override). Reason: Customer escalation · Assigned by Avery Admin". The " · Assigned by" part appears only on an assignee override, and names the person who had assigned the card at that moment, even if the card is reassigned later. It is left out on admin overrides, on entries recorded before it existed, on entries brought in by an import, and once that person's account is deleted.
+*Since 1.3 (#1923, #2594).* A card placed past a WIP or weight limit with an override shows an entry such as "WIP limit overridden (assignee override). Reason: Customer escalation · Assigned by Avery Admin". The " · Assigned by" part appears only on an assignee override, and names the person who had assigned the card at that moment, even if the card is reassigned later. It is left out on admin overrides, on entries recorded before it existed, on entries brought in by an import, and once that person's account is deleted. A card moved past a column's [entry requirements](entry-requirements.md#when-a-move-is-refused) reads "Moved this in anyway past its entry requirements (admin override). Reason: ...", and names any WIP or weight limit the same reason covered (*since 1.3, #2571*).
 
 *Since 1.3 (#2365).* On a board with gated stages, History also lists a card's moves between the sub-columns of a stage, for example "Moved to Review in Build" or "Moved back to Doing in Build". A move that only changes the sub-column is not a column move, so it has no "Spent … here" line. When a stage's settings change and a card's sub-column is removed, the entry that puts the card in another sub-column reads "Now in Review in Build (stage edited)", because a settings change, not a person, moved it. A move into a stage that starts the card past its first sub-column shows that on the column move entry ("entered at sub-column 3"), not as separate entries. The [card peek sheet](board.md#card-peek-sheet) lists the same sub-column moves in its History section.
 
@@ -207,9 +207,9 @@ GET /api/v1/boards/{id}/movements/
 | `swimlane_id` | integer | Filter by the card's current swimlane |
 | `to_column_id` | integer | Filter by destination column |
 | `moved_by_id` | integer | Filter by the user who performed the move |
-| `parent_id` | integer | *(new in 1.3, #2209)* Only movements of cards currently linked as children of this parent card. A value that is not a positive integer is a `400` with `code: "invalid_query_param"` |
-| `moved_after` | ISO date | Lower bound (inclusive) |
-| `moved_before` | ISO date | Upper bound (inclusive) |
+| `parent_id` | integer | *(new in 1.3, #2209)* Only movements of cards currently linked as children of this parent card. A value that is not an integer is a `400` with `code: "invalid_query_param"` |
+| `moved_after` | ISO date | Lower bound (inclusive), a day in the board's time zone (UTC when the board sets none; *changed in 1.3*, #2788: always UTC before) |
+| `moved_before` | ISO date | Upper bound (inclusive), a day in the board's time zone, like `moved_after` |
 | `exclude_type` | comma-separated string | Exclude movement types — e.g. `archived,unarchived` |
 | `offset` | integer | Pagination offset (default `0`) |
 

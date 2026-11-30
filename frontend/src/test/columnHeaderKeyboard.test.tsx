@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { updateColumn } from '../api/boards'
 import ColumnHeader from '../components/Board/ColumnHeader'
@@ -158,6 +158,93 @@ describe('ColumnHeader — kebab touch reveal (#2343)', () => {
     expect(cls).toContain('group-hover/col:opacity-100')
     expect(cls).toContain('focus-within:opacity-100')
     expect(cls).toContain('[@media(hover:none)]:opacity-100')
+    expect(cls).toContain('absolute') // out of the flex row: hover reflows nothing (#2450)
+    expect(cls).toContain('w-7') // fixed width, opacity-only reveal
+    expect(cls).not.toMatch(/(^|\s)w-0(\s|$)|group-hover\/col:w-/)
+    expect(cls).toContain('has-[[aria-expanded=true]]:opacity-100') // stays while its portal menu is open
+  })
+})
+
+// #2389 — the collapse chevron is hidden at rest like the reference, but stays reachable
+describe('ColumnHeader — collapse chevron reveal and name truncation (#2389)', () => {
+  it('the chevron is opacity-hidden at rest, not display:none, and revealed by hover, focus and no-hover', () => {
+    renderHeader()
+    const chevron = screen.getByRole('button', { name: 'Collapse column Backlog' })
+    const cls = chevron.className
+    expect(cls).toContain('opacity-0')
+    expect(cls).toContain('group-hover/col:opacity-100')
+    expect(cls).toContain('focus:opacity-100')
+    expect(cls).toContain('group-focus-within/col:opacity-100') // focus anywhere in the header (#2450)
+    expect(cls).toContain('[@media(hover:none)]:opacity-100')
+    expect(cls).not.toMatch(/\bhidden\b|invisible/)
+    expect(cls).toContain('absolute') // out of the flex row: reserves no width (#2450)
+  })
+
+  it('the count line shares the name x: both start 18px in, past the dot (#2450)', () => {
+    renderHeader()
+    expect(screen.getByTestId('column-count').parentElement?.className).toContain('pl-[18px]')
+    expect(screen.getByTestId('column-count').parentElement?.className).not.toContain('26px')
+  })
+
+  it('Tab reaches the chevron and Enter collapses', async () => {
+    const user = userEvent.setup()
+    const props = renderHeader()
+    const chevron = screen.getByRole('button', { name: 'Collapse column Backlog' })
+    chevron.focus()
+    expect(chevron).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(props.onToggleCollapse).toHaveBeenCalledTimes(1)
+  })
+
+  it('the name stays on one line and never breaks mid-word; the full name is the accessible name and the title', () => {
+    const long = { ...column, name: 'Prospecting and qualification' }
+    renderHeader({ column: long })
+    const nameBtn = screen.getByRole('button', { name: 'Prospecting and qualification' })
+    expect(nameBtn.className).toContain('truncate')
+    expect(nameBtn.className).not.toContain('break-words')
+    expect(nameBtn).toHaveAttribute('title', 'Prospecting and qualification (click to rename)')
+  })
+
+  it('focus wraps the full name so a keyboard user can read it, and blur restores the ellipsis (#2646)', async () => {
+    const user = userEvent.setup()
+    renderHeader({ column: { ...column, name: 'Prospecting and qualification' } })
+    const nameBtn = screen.getByRole('button', { name: 'Prospecting and qualification' })
+    expect(nameBtn.className).toContain('truncate')
+    act(() => nameBtn.focus())
+    expect(nameBtn.className).not.toContain('truncate')
+    expect(nameBtn.className).toContain('whitespace-normal')
+    // Word boundaries first, never mid-word ("Prosp/ect", #2389): break-words, not overflow-wrap:anywhere (#2713).
+    expect(nameBtn.className).toContain('break-words')
+    expect(nameBtn.className).not.toContain('overflow-wrap:anywhere')
+    await user.tab()
+    expect(nameBtn.className).toContain('truncate')
+  })
+
+  it('a non-admin name is focusable and a tap toggles the full name (#2646)', async () => {
+    const user = userEvent.setup()
+    renderHeader({ isAdmin: false })
+    const name = screen.getByText('Backlog')
+    expect(name).toHaveAttribute('tabindex', '0')
+    await user.click(name)
+    expect(name.className).not.toContain('truncate')
+    await user.tab()
+    expect(name.className).toContain('truncate')
+  })
+
+  // jsdom evaluates no media query, so the geometry (44x44, never over the column separator) is proven in
+  // e2e/column-header-touch-target-2713.spec.ts. This only pins the shape: a real box, no escaping pseudo-element.
+  it('the chevron is a 44px box under a coarse pointer, with no pseudo-element hit area (#2646, #2713)', () => {
+    renderHeader()
+    const chevron = screen.getByRole('button', { name: 'Collapse column Backlog' })
+    expect(chevron.className).toContain('[@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11')
+    expect(chevron.className).not.toContain('before:')
+  })
+
+  it('a non-admin name truncates too and carries the full name as its title', () => {
+    renderHeader({ isAdmin: false })
+    const name = screen.getByText('Backlog')
+    expect(name.className).toContain('truncate')
+    expect(name).toHaveAttribute('title', 'Backlog')
   })
 })
 
@@ -304,5 +391,40 @@ describe('ColumnHeader — collapsed at-limit cue (#972)', () => {
     expect(name({ column: { ...column, weight_limit: 1 }, cards: cardsOf(2) })).toBe('Expand Backlog, over weight limit (2/1)')
     expect(name({ column: limited, cards: cardsOf(2) })).toBe('Expand Backlog')
     expect(name({ column: limited, cards: cardsOf(1), showWipAtLimit: true })).toBe('Expand Backlog')
+  })
+})
+
+describe('ColumnHeader entry requirements menu item (#1923)', () => {
+  it('offers "Entry requirements…" when wired, and it opens settings for this column', async () => {
+    const onOpen = vi.fn()
+    renderHeader({ isAdmin: true, onOpenEntryRequirements: onOpen })
+    fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Entry requirements…' }))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('omits it when not wired (non-admin or demo)', () => {
+    renderHeader({ isAdmin: true })
+    fireEvent.click(screen.getByRole('button', { name: /^Actions for column/ }))
+    expect(screen.queryByRole('menuitem', { name: 'Entry requirements…' })).toBeNull()
+  })
+})
+
+describe('ColumnHeader name wrap state on the admin rename path (#2646)', () => {
+  it('a rename that ends by input blur leaves the name truncated, not stuck in the focused/wrapped state', async () => {
+    vi.mocked(updateColumn).mockResolvedValue({ ...column, name: 'Backlog' })
+    const user = userEvent.setup()
+    renderHeader()
+    const nameBtn = screen.getByRole('button', { name: /^Backlog/ })
+    act(() => nameBtn.focus())
+    expect(nameBtn.className).toContain('whitespace-normal')
+    await user.keyboard('{Enter}')
+    const input = screen.getByDisplayValue('Backlog')
+    // The button unmounted while focused, so its onBlur never fired; the input's blur commits.
+    fireEvent.blur(input)
+    await waitFor(() => expect(screen.queryByDisplayValue('Backlog')).toBeNull())
+    const after = screen.getByRole('button', { name: /^Backlog/ })
+    expect(after.className).toContain('truncate')
+    expect(after.className).not.toContain('whitespace-normal')
   })
 })

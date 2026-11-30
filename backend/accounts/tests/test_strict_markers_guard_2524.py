@@ -16,6 +16,7 @@ import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 CI_FILE = BACKEND_DIR.parent / ".gitlab-ci.yml"
+PG_MATRIX_SCRIPT = BACKEND_DIR.parent / "scripts" / "pg-matrix-check.sh"
 
 
 def _pytest(*args):
@@ -50,3 +51,64 @@ def test_ci_backend_pytest_commands_pass_strict_markers():
         body = re.search(rf"^{job}:\n(.*?)(?=^\S)", text, re.M | re.S)
         assert body, job
         assert "--strict-markers" in body.group(1), f"{job} must pass --strict-markers explicitly"
+
+
+def _ci_job(name):
+    body = re.search(rf"^{name}:\n(.*?)(?=^\S)", CI_FILE.read_text(), re.M | re.S)
+    assert body, name
+    return body.group(1)
+
+
+@pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
+def test_ci_slow_job_is_split_into_two_shards_with_distinct_outputs():
+    """#2816: every shard runs its own slice and writes its own files."""
+    job = _ci_job("backend-test-slow")
+    assert re.search(r"^  parallel: 2$", job, re.M)
+    for flag in (
+        "--splitting-algorithm least_duration",
+        "--durations-path .test_durations",
+        "--group $CI_NODE_INDEX",
+        "--splits $CI_NODE_TOTAL",
+        '-m "slow and not migrations"',
+        "--strict-markers --nomigrations",
+        "-o faulthandler_timeout=300",
+        "--data-file=.coverage.slow-${CI_NODE_INDEX} ",
+        "--junitxml=test-results/junit-slow-${CI_NODE_INDEX}.xml",
+        "junit: backend/test-results/junit-slow-*.xml",
+        "- backend/.coverage.*",
+    ):
+        assert flag in job, f"backend-test-slow must keep {flag!r}"
+    assert "--store-durations" not in job
+
+
+@pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
+def test_ci_backend_test_shards_keep_each_class_on_one_shard():
+    """#2818: least_duration spread a setUpTestData class over up to eight shards.
+
+    Each shard that ran any of the class's tests re-ran its setUpTestData, so
+    the demo-site seed classes paid one 15-60 s seed per shard. Contiguous
+    chunks keep a class (and so its seed) on one shard, or two when a
+    chunk boundary falls inside it.
+    """
+    job = _ci_job("backend-test")
+    assert "--splitting-algorithm duration_based_chunks" in job
+    assert "least_duration" not in job.split("script:", 1)[1]
+    assert "--store-durations" not in job
+
+
+@pytest.mark.skipif(not PG_MATRIX_SCRIPT.exists(), reason="scripts/ is not in the backend build context")
+def test_pg_matrix_groups_stay_a_mix_of_the_suite():
+    """#2818: the matrix deliberately does not follow backend-test's algorithm.
+
+    A pipeline runs only one of its groups. Contiguous chunks make some groups
+    almost all seed command tests, so those pipelines would check a PostgreSQL
+    major against little else.
+    """
+    script = PG_MATRIX_SCRIPT.read_text()
+    assert re.findall(r"--splitting-algorithm[ =](\S+)", script) == ["least_duration"]
+
+
+@pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
+def test_ci_coverage_job_still_optionally_needs_the_slow_job():
+    needs = _ci_job("backend-test-coverage")
+    assert re.search(r"^    - job: backend-test-slow\n      optional: true$", needs, re.M)

@@ -350,6 +350,56 @@ export interface Column {
   sub_columns?: SubColumn[];
   /** Dimension fields shown as tracks on this stage (#1921), in order. */
   tracks?: StageTrack[];
+  /** Entry requirements mode (#1923): `null` = not evaluated (no requirements, or
+   *  turned off with the rows kept). Always sent by the server since 1.3; optional
+   *  here, like `sub_columns`, so pre-1.3 fixtures and cached payloads type-check.
+   *  Written only by `PUT .../columns/{id}/entry-requirements/`. */
+  entry_enforcement?: EntryEnforcement | null;
+  /** The column's entry requirements, AND-ed, in order (#1923). */
+  entry_requirements?: ColumnEntryRequirement[];
+}
+
+/** How a column treats a card that does not meet its entry requirements (#1923). */
+export type EntryEnforcement = "warn" | "block" | "hard";
+
+/** Entry requirement operators (#1923). `set_complete` takes a field set; the rest a field.
+ *  `lt` ("is less than") and `lte` ("is at most") are the number upper bounds (#2718). */
+export type EntryRequirementOperator = "filled" | "min_count" | "gt" | "gte" | "lt" | "lte" | "satisfied" | "set_complete";
+
+/** One entry requirement, as `ColumnSerializer` sends it (#1923). Exactly one of
+ *  `field_uid` / `field_set_uid` is set. `operand` is a decimal string for
+ *  `gt`, `gte`, `lt`, `lte` and `min_count`, else `null`. */
+export interface ColumnEntryRequirement {
+  uid: string;
+  field_uid: string | null;
+  field_set_uid: string | null;
+  operator: EntryRequirementOperator;
+  operand: string | null;
+  position: number;
+}
+
+/** One unmet requirement, in a 409 `unmet` list and a Warn write's `entry_unmet` (#1923).
+ *  Names and ids only, never a card's field value. */
+export interface EntryUnmetItem {
+  requirement_uid: string;
+  operator: EntryRequirementOperator;
+  operand: string | null;
+  field_uid: string | null;
+  field_name: string | null;
+  field_set_uid: string | null;
+  field_set_name: string | null;
+}
+
+/** A requirement whose lane scope a field-set delete or field move would widen (#1923, owner Q3). */
+export interface AffectedEntryRequirement {
+  requirement_uid: string;
+  column_uid: string;
+  column_name: string;
+  operator: EntryRequirementOperator;
+  /** Null on a set_complete row, which has no field; `field_set_name` names its set. */
+  field_uid: string | null;
+  field_name: string | null;
+  field_set_name?: string | null;
 }
 
 /** One sub-column of a gated stage (#1102). */
@@ -869,6 +919,14 @@ export interface CardDimensionPlan {
   updated_at: string;
 }
 
+/** #2651 — mirrors `DimensionStateSerializer`: when a dimension's value last
+ *  really changed. One entry per dimension field with a value. */
+export interface CardDimensionState {
+  field_id: number;
+  /** ISO 8601, or `null` when unknown (a pre-1.3 value with no history). */
+  changed_at: string | null;
+}
+
 export interface Card {
   id: number;
   uid: string;
@@ -916,6 +974,12 @@ export interface Card {
    */
   dimension_plans?: CardDimensionPlan[];
   /**
+   * #2651 — when each dimension's value last changed (age in state). A cleared
+   * dimension has no entry; its "not set" age is `column_entered_at`. Optional
+   * because a payload from a server before 1.3 does not carry it.
+   */
+  dimension_states?: CardDimensionState[];
+  /**
    * Number of active (non-archived) cards blocking this one (#449). Drives the
    * card-face blocked indicator. Only the `blocks` relation type counts, and
    * only in the direction where this card is the blocked end — `relates_to`
@@ -941,6 +1005,12 @@ export interface Card {
   blocked_at: string | null;
   /** The open manual block's reason; `""` when not manually blocked (#1149). */
   blocked_reason: string;
+  /** #2656: when the card was overridden past its current column's entry
+   *  requirements (Block column, `force`: an admin or the eligible assignee) during its current visit there, or null. Read-only; drives the face's
+   *  "Overridden · N unmet". Optional so pre-1.3 fixtures type-check; never on the share payload. */
+  entry_override_at?: string | null;
+  /** #2656: the reason recorded with that override; `""` when `entry_override_at` is null. */
+  entry_override_reason?: string;
   /** #1923: id of the user who set the current assignee; null when unassigned, imported, or the assigner was deleted. Read-only. */
   assigned_by?: number | null;
   /** Gated stages (#1102): index of the card's sub-column in `column.sub_columns`; 0 on a plain column. */
@@ -988,6 +1058,15 @@ export interface CardChildrenRollupVisible {
   todo: number;
   blocked: number;
   last_moved_at: string | null;
+  /**
+   * Since 1.3 (#2551): children planned for a later parent column, their own bucket (out of `todo`, and their moves
+   * out of `last_moved_at`). Optional: Children mode rows (#2370) do not carry the planned keys yet.
+   */
+  planned?: number;
+  /** Stored dates of the planned children, sorted YYYY-MM-DD; the client compares them with its own today. */
+  planned_due_dates?: string[];
+  /** Children released by the parent reaching their Needed column that have not started, per column in order. */
+  needed_not_started?: { column_name: string; count: number }[];
 }
 
 /** Children on a board the viewer cannot open: the count only (#2210). */
@@ -1153,6 +1232,8 @@ export interface ChildrenViewTotals {
   blocked: number;
   /** Live children on boards you can't open: a count only. */
   hidden: number;
+  /** Of `total`, children planned for a later parent stage (#2371): their own bucket, never in `in_progress` (#2551). */
+  planned: number;
 }
 
 /** One lane's rollup in Children mode (#2370). States count only children you can open. */
@@ -1169,6 +1250,8 @@ export interface ChildrenViewLane extends ChildrenViewTotals {
   todo: number;
   /** Parents you can open with nothing in progress. */
   folded: number;
+  /** Of `folded`, parents you can open with nothing in progress and at least one planned child (#2550). */
+  planned_only: number;
   /** Most recent move of a child you can open under the lane; null when none. Never reflects hidden children. */
   last_moved_at: string | null;
 }
@@ -1184,6 +1267,10 @@ export interface ChildrenViewChild {
   assignee: BoardUser | null;
   blocked: boolean;
   blocked_at: string | null;
+  /** Since 1.3 (#2370): the manual block's reason; null without a manual block or reason. */
+  blocked_reason: string | null;
+  /** Planned for a later parent stage (#2371); never true for a done or blocked child. */
+  planned: boolean;
 }
 
 /** One parent row in Children mode (#2370). A locked row has a hidden rollup and no children. */
@@ -1199,6 +1286,10 @@ export interface ChildrenViewRow {
   in_progress: number | null;
   /** Nothing in progress; always false for a locked row. */
   folded: boolean;
+  /** Planned children (#2371), never counted in `in_progress`. Null for a locked row. */
+  planned: number | null;
+  /** Nothing in progress and at least one planned child; such a row is also `folded`. Always false for a locked row. */
+  planned_only: boolean;
   /** Null for a locked row. */
   child_board_id: number | null;
   children: ChildrenViewChild[];
@@ -1220,6 +1311,71 @@ export interface ChildrenView {
   lanes: ChildrenViewLane[];
   rows: ChildrenViewRow[];
   child_boards: ChildrenViewBoard[];
+  next_cursor: string | null;
+}
+
+/** A dimension cell's resolution: the #2653 Resolution filter's vocabulary. */
+export type DimensionMatrixResolution = "open" | "not_set" | "done" | "not_applicable";
+
+/** One card's cell for one dimension field in `GET /boards/{id}/dimension-matrix/` (#2652). */
+export interface DimensionMatrixCell {
+  /** The card's own choice; kept under a lane exception. `null` when unset. */
+  value: string | null;
+  resolution: DimensionMatrixResolution;
+  changed_at: string | null;
+  owner_id: number | null;
+  target_date: string | null;
+  needs_attention: boolean;
+  /** The card's lane marks this dimension not applicable. */
+  lane_rule: boolean;
+  /** When open or not set: the nearest later column whose entry requirements this cell fails. */
+  blocks_column_id: number | null;
+}
+
+export interface DimensionMatrixRow {
+  id: number;
+  title: string;
+  column: number;
+  swimlane: number;
+  assignee: number | null;
+  priority: Card["priority"];
+  due_date: string | null;
+  is_blocked: boolean;
+  column_entered_at: string | null;
+  needs_attention: number;
+  sitting_days: number | null;
+  /** `null` unless the board's cards can have children. */
+  child_count: number | null;
+  /** Keyed by field id. */
+  dimensions: Record<string, DimensionMatrixCell>;
+}
+
+export interface DimensionMatrixCounts {
+  open: number;
+  done: number;
+  na: number;
+  unset: number;
+}
+
+export interface DimensionMatrixGroup {
+  /** A column id (`group=column`) or a lane id (`group=lane`). */
+  key: number;
+  total: number;
+  not_ready: number;
+  /** `group=column` only. */
+  next_column_id?: number | null;
+  /** `group=lane` only. */
+  not_applicable_field_ids?: number[];
+}
+
+/** `GET /boards/{id}/dimension-matrix/` (#2652, since 1.3). */
+export interface DimensionMatrix {
+  dims: number[];
+  rows: DimensionMatrixRow[];
+  /** Keyed by field id; over the whole filtered set, ignoring that field's own `seg`. */
+  counts: Record<string, DimensionMatrixCounts>;
+  groups: DimensionMatrixGroup[];
+  total: number;
   next_cursor: string | null;
 }
 
@@ -1265,6 +1421,13 @@ export interface Notification {
   mention_source: NotificationMentionSource | null;
   read: boolean;
   created_at: string;
+  /**
+   * Since 1.3 (#2081): whether you can still open this notification's link.
+   * The server marks a notification read once its board is unavailable to
+   * you, so the list normally carries `true` only; a row with `false` is
+   * hidden from the bell. Deleted and revoked targets read the same.
+   */
+  target_available: boolean;
 }
 
 export type NotificationMentionSource = 'comment' | 'description';
@@ -1394,6 +1557,13 @@ export interface CardMovement {
   from_gates_passed?: number | null;
   from_gates_open?: number | null;
   to_gates_passed?: number | null;
+  /**
+   * #2655 — the Warn record: the entry requirements (#1923) the card did not
+   * meet when it entered a `warn` column on this move, create or restore.
+   * Ids, operators and names only, never a card's value. `null` on every
+   * other row; absent from servers older than 1.3.
+   */
+  entry_unmet?: EntryUnmetItem[] | null;
 }
 
 export type CardActivityEventType =
@@ -1435,7 +1605,12 @@ export type CardActivityEventType =
   | "needed_changed"
   // #1923: a Block limit overridden with force. from_value is the actor basis,
   // to_value the overridden kinds, item_text the reason ("" when none).
-  | "override_used";
+  | "override_used"
+  // #2703: dimension plan edits. item_text is the dimension's name; from/to are
+  // usernames (owner, blank = Unassigned), the next action text, or ISO dates.
+  | "dimension_owner_changed"
+  | "dimension_next_action_changed"
+  | "dimension_target_date_changed";
 
 export interface CardActivity {
   id: number;
@@ -1503,6 +1678,14 @@ export interface GroupBrief {
   ancestors?: { id: number; name: string }[];
 }
 
+/** One entry of `Board.stage_counts` (#2483): a column and its live card count. */
+export interface BoardStageCount {
+  uid: string;
+  name: string;
+  color: string;
+  card_count: number;
+}
+
 export interface Board {
   id: number;
   uid: string;
@@ -1521,6 +1704,12 @@ export interface Board {
    * card_count + archived_card_count, not card_count alone.
    */
   archived_card_count: number;
+  /**
+   * Live cards per stage (column), in board order, for the home stage bar (#2483, since 1.3).
+   * Every column is listed, zero-card ones included; the counts sum to card_count. Optional
+   * because an older server does not send it: the bar is then left out.
+   */
+  stage_counts?: BoardStageCount[];
   staleness_threshold_days: number;
   stale_warning_pct: number;
   /** @deprecated No effect (#1429); stored and returned for API compatibility, card priorities are not restricted by it. */
@@ -1604,6 +1793,11 @@ export interface Board {
    * column of the board reads as unset.
    */
   commitment_column_uid: string | null;
+  /**
+   * #2051 — IANA time zone the board's flow metrics date their days and ISO
+   * weeks in, or null for UTC (the flow-metric ADR's default). Admin-only write.
+   */
+  time_zone: string | null;
   /**
    * #2208 — true when cards on this board can have child cards on another
    * board (a parent-tier board); false (the default) means a child-tier board.
@@ -1820,6 +2014,11 @@ export interface BoardFull {
    * column of the board reads as unset.
    */
   commitment_column_uid: string | null;
+  /**
+   * #2051 — IANA time zone the board's flow metrics date their days and ISO
+   * weeks in, or null for UTC (the flow-metric ADR's default). Admin-only write.
+   */
+  time_zone: string | null;
   /**
    * #2208 — true when cards on this board can have child cards on another
    * board (a parent-tier board); false (the default) means a child-tier board.
@@ -2564,6 +2763,10 @@ export interface ImportSkippedCounts {
   gate_transitions?: number;
   /** Card relations left out with `cards` off (#1448); absent from older servers. */
   relations?: number;
+  /** Swimlane default-team usernames that matched no user (#2761); absent from older servers. */
+  team_members?: number;
+  /** Board settings naming a column or field the file lacks, left unset (#2761); absent from older servers. */
+  board_settings?: number;
 }
 
 export interface ImportSummary {
@@ -2656,12 +2859,22 @@ export interface FlowSwimlaneRow {
   rolling_median: FlowSwimlaneRollingPoint[];
   status: 'slower' | 'in_line' | 'faster' | null;
   trend: FlowSwimlaneTrend | null;
+  /** Work days in sub-columns (#2751); null on a board with no gated stage or under 5 cards. Absent from older servers. */
+  split_work_days?: number | null;
+  /** Wait days (a stage's last sub-column, #2751); null like `split_work_days`. */
+  split_wait_days?: number | null;
+  /** Cards behind the split (#2751); null on a board with no gated stage. */
+  split_finished?: number | null;
 }
 
 /** `GET /boards/{id}/metrics/swimlanes/` (#2266). Status and trend come from the server. */
 export interface FlowSwimlaneComparison {
   definition: string;
-  board: { finished: number; median_days: number | null; p85_days: number | null };
+  board: {
+    finished: number; median_days: number | null; p85_days: number | null;
+    /** The board's split (#2751), as on each row. Absent from older servers. */
+    split_work_days?: number | null; split_wait_days?: number | null; split_finished?: number | null;
+  };
   status_threshold_pct: number;
   status_min_finished: number;
   swimlanes: FlowSwimlaneRow[];
@@ -2689,7 +2902,20 @@ export interface FlowCard {
  * Present only when the request sent `group_by`. Keys are strings: a swimlane or
  * label id, the dropdown choice, or "true"/"false" for a checkbox.
  */
-export type FlowGroupBy = "swimlane" | "label" | "custom_field";
+export type FlowGroupBy = "swimlane" | "label" | "custom_field" | "parent";
+
+/**
+ * `GET metrics/parents/` (#2754): the parents of this board's cards that the viewer
+ * can open, unarchived first. `term` is the parent boards' shared name for a parent
+ * ("Initiative"), or null when they differ or set none: say "Parent".
+ */
+export interface FlowParents {
+  term: string | null;
+  /** The plural ("Initiatives"), or null when the boards differ or set none: say "Parents". */
+  term_plural: string | null;
+  /** `card_count`: the parent's live children on this board. */
+  parents: { id: number; title: string; archived: boolean; card_count: number }[];
+}
 
 /**
  * One group. At most five named groups, ranked by cards active in the range;
@@ -2702,6 +2928,8 @@ export interface FlowGroupBase {
   name: string | null;
   /** The card keys in the group: `[key]`, or every collapsed key for Other. */
   member_keys: string[];
+  /** `group_by=parent` only (#2754): the parent card is archived. Absent on every other breakdown. */
+  archived?: boolean;
 }
 
 export interface FlowGrouping<G extends FlowGroupBase> {
@@ -2717,6 +2945,8 @@ export interface FlowGrouping<G extends FlowGroupBase> {
 export interface FlowCycleTimeGroup extends FlowGroupBase {
   sample_size: number;
   percentiles: FlowPercentiles;
+  /** The group's lead time under the same rules (#2756). Absent from older servers. */
+  lead_time?: { sample_size: number; percentiles: FlowPercentiles };
 }
 
 export interface FlowThroughputGroup extends FlowGroupBase {
@@ -2761,6 +2991,12 @@ export interface FlowCycleTime {
   sample_size: number;
   excluded_incomplete_history: number;
   percentiles: FlowPercentiles;
+  /**
+   * #2750: Σwait / Σtime over the samples with a sub-column record, and p50 times it ("3.1d is waiting"). Null on a board
+   * with no sub-columns, while p50 is withheld or under 5 samples; absent from a server older than 1.3.
+   */
+  wait_share?: number | null;
+  wait_part_days?: number | null;
   samples: FlowCycleTimeSample[];
   cards: FlowCard[];
   grouping?: FlowGrouping<FlowCycleTimeGroup>;
@@ -2771,10 +3007,39 @@ export interface FlowCycleTime {
    * Every count and percentile is still computed from the whole set.
    */
   sampled?: boolean;
+  /**
+   * Lead time (#2756): creation to first done, for the same range, filters,
+   * sample-size rule, grouping and `limit`. `cards` names its cards too.
+   * Absent from older servers.
+   */
+  lead_time?: FlowLeadTime;
+}
+
+export interface FlowLeadTimeSample {
+  card_uid: string;
+  value_days: number;
+  start: string;
+  end: string;
+  reopened: boolean;
+  /** With `group_by` only. */
+  group_keys?: string[];
+}
+
+/** `lead_time` on `metrics/cycle-time` (#2756): the cycle-time shape without the work/wait split. */
+export interface FlowLeadTime {
+  definition: string;
+  sample_size: number;
+  excluded_incomplete_history: number;
+  percentiles: FlowPercentiles;
+  samples: FlowLeadTimeSample[];
+  /** Only with `limit`. */
+  samples_total?: number;
+  /** Only with `limit`. */
+  sampled?: boolean;
 }
 
 export interface FlowThroughputSample {
-  /** First UTC day of the period (`YYYY-MM-DD`). */
+  /** First day of the period (`YYYY-MM-DD`), dated in the board's `time_zone` (UTC when unset, #2051). */
   start: string;
   count: number;
   card_uids: string[];
@@ -2836,8 +3101,11 @@ export interface FlowCumulativeFlow {
 export interface FlowCumulativeDayCards {
   definition: string;
   date: string;
-  columns: { column_uid: string | null; card_uids: string[] }[];
+  /** `card_uids_total` only with `limit` (#2779): the band's size before `card_uids` was cut to it. */
+  columns: { column_uid: string | null; card_uids: string[]; card_uids_total?: number }[];
   cards: FlowCard[];
+  /** Only with `limit` (#2779): a band's list was cut to it. */
+  sampled?: boolean;
 }
 
 export interface FlowAgeSample {
@@ -2895,6 +3163,43 @@ export interface FlowDwellColumn {
   /** Gated stages only (#2360): work and wait percentiles; null for a stage with no sub-columns. */
   work_percentiles?: FlowPercentiles | null;
   wait_percentiles?: FlowPercentiles | null;
+  /**
+   * Gated stages only (#2750): Σwait / Σtime over the visits with a sub-column record, and the
+   * median (`percentiles.p50`) split by it, so work + wait = p50. Null for a stage with no
+   * sub-columns, while p50 is withheld or fewer than 5 visits have a sub-column record; absent from
+   * a server older than 1.3.
+   */
+  wait_share?: number | null;
+  work_part_days?: number | null;
+  wait_part_days?: number | null;
+  /** Gated stages only (#2750): visits with a sub-column record, the split's sample. Null otherwise. */
+  split_sample_size?: number | null;
+  /**
+   * Gated stages only (#2752): one entry per current sub-column, in board order; absent for a
+   * stage with no sub-columns and from a server older than 1.3.
+   */
+  sub_columns?: FlowDwellSubColumn[];
+}
+
+/** One sub-column of a gated stage in `FlowDwellColumn.sub_columns` (#2752). */
+export interface FlowDwellSubColumn {
+  sub_column_uid: string;
+  name: string;
+  /** The stage's last sub-column, counted as wait time (#1102). */
+  is_wait: boolean;
+  /** Cards not archived in it now. */
+  current_count: number;
+  /** Cards in it at cumulative flow's first and last count; null when the range has no whole day. */
+  start_count: number | null;
+  end_count: number | null;
+  sample_size: number;
+  /** Its own percentiles of closed visits' time there: they need not add up to the stage's. */
+  percentiles: FlowPercentiles;
+  /**
+   * Blocked time in it inside the range, in days (#2757): never subtracted, counted in the
+   * sub-column the card was in while blocked, so wait in the last one and work before it.
+   */
+  blocked_days: number;
 }
 
 export interface FlowDwell {
@@ -3089,6 +3394,16 @@ export interface BoardDeleteImpact {
   parent_cards: number;
 }
 
+/** Why a board cannot take a child yet (#2719, since 1.3). */
+export type UnavailableChildBoardReason = "no_column" | "no_swimlane" | "first_column_closed";
+
+/** A board the viewer may add cards to (or, on the Rules page, administers) that fails the child-board rule (#2719). */
+export interface UnavailableChildBoard {
+  id: number;
+  name: string;
+  reason: UnavailableChildBoardReason;
+}
+
 /** `GET /boards/{b}/cards/{id}/child-board-options/`. */
 export interface ChildBoardOptions {
   /** `default_assignee_id` is present only when the parent's lane has a team (#2211). */
@@ -3102,6 +3417,10 @@ export interface ChildBoardOptions {
   boards_total?: number;
   /** `"parent_archived"` when this card is archived: Add child refuses it (#2447, since 1.3). */
   disabled_reason?: "parent_archived" | null;
+  /** Boards the viewer may add cards to that can't take a child yet, by name, at most 100 (#2719, since 1.3). */
+  unavailable?: UnavailableChildBoard[];
+  /** How many boards fail the rule in all; `unavailable` holds at most 100 of them (#2720, since 1.3). */
+  unavailable_total?: number;
 }
 
 /** `GET /boards/{id}/default-child-board-options/` (#2208): the Rules page's default child board select. */
@@ -3110,7 +3429,14 @@ export interface DefaultChildBoardOptions {
   boards: { id: number; name: string }[];
   /** How many boards qualify in all (#2449, since 1.3); absent from older servers. */
   boards_total?: number;
+  /** Boards the viewer administers that can't be a child board yet, by name, at most 100 (#2719, since 1.3). */
+  unavailable?: UnavailableChildBoard[];
+  /** How many boards fail the rule in all; `unavailable` holds at most 100 of them (#2720, since 1.3). */
+  unavailable_total?: number;
 }
 
-/** The analytics limits' refusal codes (#2428): 503 `analytics_busy`, 422 `analytics_too_large`. */
-export type AnalyticsErrorCode = "analytics_busy" | "analytics_too_large";
+/**
+ * The analytics limits' refusal codes: 503 `analytics_busy` and 422 `analytics_too_large` (#2428),
+ * and 503 `analytics_timeout` for a request that ran past the server's time limit (#2645).
+ */
+export type AnalyticsErrorCode = "analytics_busy" | "analytics_timeout" | "analytics_too_large";

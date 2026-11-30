@@ -66,7 +66,7 @@ copy_tree() {
 run_gate --self-test
 check "--self-test exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "--self-test reports every case passing" \
-  "$(echo "$OUT" | grep -q "all .* cases passed" && echo 0 || echo 1)"
+  "$(grep -q "all .* cases passed" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- the real repository is clean ------------------------------------------
 run_gate --root "$REPO_ROOT"
@@ -75,9 +75,9 @@ run_gate --root "$REPO_ROOT"
 [ "$RC" -eq 0 ] || echo "$OUT"
 check "this checkout carries its RBAC gates (exit 0)" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "clean run says so" \
-  "$(echo "$OUT" | grep -q "carry their RBAC gates" && echo 0 || echo 1)"
+  "$(grep -q "carry their RBAC gates" <<<"$OUT" && echo 0 || echo 1)"
 check "clean run prints a tally" \
-  "$(echo "$OUT" | grep -q "view class(es)" && echo 0 || echo 1)"
+  "$(grep -q "view class(es)" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- fail closed: --root pointing at a tree with no backend ---------------
 # Exit 2, NOT 0. "I could not look" must never read as "I looked and it was
@@ -86,7 +86,7 @@ mkdir -p "$TMP/empty"
 run_gate --root "$TMP/empty"
 check "missing backend tree fails closed (exit 2)" "$([ "$RC" -eq 2 ] && echo 0 || echo 1)"
 check "missing backend tree says why" \
-  "$(echo "$OUT" | grep -q "cannot run" && echo 0 || echo 1)"
+  "$(grep -q "cannot run" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- fail closed: a source file that does not parse -----------------------
 copy_tree "$TMP/broken"
@@ -116,9 +116,9 @@ run_gate --root "$TMP/drift"
 check "a write action with no role gate is a finding (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "the finding names the handler" \
-  "$(echo "$OUT" | grep -q "LabelViewSet::destroy" && echo 0 || echo 1)"
+  "$(grep -q "LabelViewSet::destroy" <<<"$OUT" && echo 0 || echo 1)"
 check "the finding names the missing check" \
-  "$(echo "$OUT" | grep -q "no minimum-role check" && echo 0 || echo 1)"
+  "$(grep -q "no minimum-role check" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- a non-role require_* helper is not a gate (#2069) ---------------------
 # Strip the role gate from ColumnViewSet.reorder and leave its body parse alone.
@@ -141,9 +141,9 @@ run_gate --root "$TMP/nonrole"
 check "a write whose only require_* call is a body parse is a finding (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "that finding names the handler" \
-  "$(echo "$OUT" | grep -q "ColumnViewSet::@action reorder" && echo 0 || echo 1)"
+  "$(grep -q "ColumnViewSet::@action reorder" <<<"$OUT" && echo 0 || echo 1)"
 check "that finding names the missing check" \
-  "$(echo "$OUT" | grep -q "no minimum-role check" && echo 0 || echo 1)"
+  "$(grep -q "no minimum-role check" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- gates the old checker read past on real handlers (#2069) -------------
 # strip_gate <file> <anchor> <line>: drop the first copy of <line> after <anchor>.
@@ -175,7 +175,7 @@ run_gate --root "$TMP/member"
 check "group membership alone does not satisfy the role check (exit 3)" \
   "$([ "$RC" -eq 3 ] && echo 0 || echo 1)"
 check "that defer names the handler" \
-  "$(echo "$OUT" | grep -q "GroupViewSet::@action boards \[post\]: no role gate found" && echo 0 || echo 1)"
+  "$(grep -q "GroupViewSet::@action boards \[post\]: no role gate found" <<<"$OUT" && echo 0 || echo 1)"
 
 # group_labels has no such call, so the same strip is a plain finding.
 copy_tree "$TMP/labels"
@@ -184,7 +184,7 @@ run_gate --root "$TMP/labels"
 check "group membership alone fails group_labels too (not exit 0)" \
   "$([ "$RC" -ne 0 ] && echo 0 || echo 1)"
 check "that result names the handler" \
-  "$(echo "$OUT" | grep -q "GroupViewSet::@action group_labels" && echo 0 || echo 1)"
+  "$(grep -q "GroupViewSet::@action group_labels" <<<"$OUT" && echo 0 || echo 1)"
 
 # GroupInviteLink.generate(role=...) stores the link's role; it checks nobody.
 copy_tree "$TMP/mint"
@@ -193,7 +193,7 @@ run_gate --root "$TMP/mint"
 check "role= on an invite-link mint is not a hand-off (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "that finding names the handler" \
-  "$(echo "$OUT" | grep -q "GroupViewSet::@action invite_links \[post\]: no minimum-role check" && echo 0 || echo 1)"
+  "$(grep -q "GroupViewSet::@action invite_links \[post\]: no minimum-role check" <<<"$OUT" && echo 0 || echo 1)"
 
 # An emptied helper is judged on its body, and BoardInviteLinksMixin is scanned.
 copy_tree "$TMP/mixin"
@@ -205,7 +205,7 @@ run_gate --root "$TMP/mixin"
 check "an emptied role helper fails a mixin's write (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "that finding names the mixin" \
-  "$(echo "$OUT" | grep -q "BoardInviteLinksMixin::@action invite_links" && echo 0 || echo 1)"
+  "$(grep -q "BoardInviteLinksMixin::@action invite_links" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- #2116: a comparison on someone else's role is not the caller's gate ---
 # Each case deletes only the caller's gate from a real handler. What is left
@@ -227,7 +227,7 @@ caller_gate_case() { # caller_gate_case <tag> <file> <anchor> <handler-pattern> 
   check "$tag: deleting only the caller's gate does not exit 0" \
     "$([ "$RC" -ne 0 ] && echo 0 || echo 1)"
   check "$tag: the result names the handler" \
-    "$(echo "$OUT" | grep -q -- "$handler" && echo 0 || echo 1)"
+    "$(grep -q -- "$handler" <<<"$OUT" && echo 0 || echo 1)"
 }
 BOARDS=backend/boards/views/boards.py
 CARDS=backend/boards/views/cards.py
@@ -266,7 +266,7 @@ guard_case() { # guard_case <tag> <file> <anchor> <line-to-strip> <expected-text
   check "$1: breaking a reviewed handler's guard chain is a finding (exit 1)" \
     "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
   check "$1: the finding names the broken link" \
-    "$(echo "$OUT" | grep -q -- "$5" && echo 0 || echo 1)"
+    "$(grep -q -- "$5" <<<"$OUT" && echo 0 || echo 1)"
 }
 guard_case guard_admin2125 backend/groups/views.py "def resolve_group_for_board_placement" \
   "    _require_group_admin(user, group)" "no longer calls _require_group_admin"
@@ -288,7 +288,7 @@ run_gate --root "$TMP/guard_dispatch2125"
 check "guard_dispatch2125: dropping the handler's _import_json binding is a finding (exit 1)" \
   "$([ "$RC" -eq 1 ] && echo 0 || echo 1)"
 check "guard_dispatch2125: the finding names the broken link" \
-  "$(echo "$OUT" | grep -q "no longer calls _import_json" && echo 0 || echo 1)"
+  "$(grep -q "no longer calls _import_json" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- defers exit 3, distinct from both 0 and 1 ---------------------------
 # A permission_classes value the checker cannot read must hand the view to the
@@ -313,9 +313,9 @@ run_gate --root "$TMP/defer"
 check "an unclassifiable view defers (exit 3), not passes" \
   "$([ "$RC" -eq 3 ] && echo 0 || echo 1)"
 check "the defer names the agent to run" \
-  "$(echo "$OUT" | grep -q "rbac-check" && echo 0 || echo 1)"
+  "$(grep -q "rbac-check" <<<"$OUT" && echo 0 || echo 1)"
 check "the defer says it is not a pass" \
-  "$(echo "$OUT" | grep -q "not a pass" && echo 0 || echo 1)"
+  "$(grep -q "not a pass" <<<"$OUT" && echo 0 || echo 1)"
 
 # --- unknown flag is a usage error, not a pass ----------------------------
 run_gate --no-such-flag

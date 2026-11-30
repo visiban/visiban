@@ -22,7 +22,7 @@ run_under() {
     esac
   done <<<"$out"
   [ "$n" -ge 10 ] || { echo "FAIL($shell): only $n variables poisoned"; fail=1; }
-  echo "$out" | grep -q 'real-secret' && { echo "FAIL($shell): real value leaked"; fail=1; }
+  grep -q 'real-secret' <<<"$out" && { echo "FAIL($shell): real value leaked"; fail=1; }
   echo "ok under $shell ($n poisoned)"
 }
 

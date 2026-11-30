@@ -20,6 +20,8 @@ from boards.services import flow_metrics as fm
 
 DAY = datetime.timedelta(days=1)
 
+UTC = datetime.timezone.utc
+
 
 class GatedWaitTests(TestCase):
     def setUp(self):
@@ -106,7 +108,7 @@ class GatedWaitTests(TestCase):
             fm._attach_wait([], Card.objects.filter(board=self.board), {"x": 1}, self.now)
 
     def _range(self):
-        return fm.rolling_range(30, now=self.now)
+        return fm.rolling_range(30, now=self.now, zone=UTC)
 
     def test_completed_dwell_splits_the_gated_visit(self):
         a = self._crosses_reopens_and_recrosses()
@@ -301,3 +303,111 @@ class GatedWaitThroughTheMoveApiTests(TestCase):
         # Review is now last: the entering move's own rows name it.
         sample = self._open_sample()
         self.assertAlmostEqual(sample["wait_days"], 2.0, places=3)
+
+
+class WaitShareTests(GatedWaitTests):
+    """The share split of a median (#2750): work + wait = p50, null when it cannot be told."""
+
+    def _five_visits(self):
+        # Five closed visits to Build, each 5 days with 2 days in the last sub-column.
+        for i in range(5):
+            self._crosses_reopens_and_recrosses()
+
+    def test_dwell_column_splits_the_median_by_share(self):
+        self._five_visits()
+        columns = {c["column_uid"]: c for c in fm.completed_dwell(self._flow(), self._range())["columns"]}
+        build = columns[self.build.uid]
+        self.assertEqual(build["split_sample_size"], 5)
+        self.assertAlmostEqual(build["wait_share"], 0.4)
+        self.assertAlmostEqual(build["wait_part_days"] + build["work_part_days"], build["percentiles"]["p50"], places=2)
+        self.assertAlmostEqual(build["wait_part_days"], 2.0, places=2)
+        backlog = columns[self.backlog.uid]
+        for key in ("wait_share", "work_part_days", "wait_part_days", "split_sample_size"):
+            self.assertIsNone(backlog[key], key)
+
+    def test_withheld_with_the_median(self):
+        self._crosses_reopens_and_recrosses()
+        build = next(
+            c for c in fm.completed_dwell(self._flow(), self._range())["columns"] if c["column_uid"] == self.build.uid
+        )
+        self.assertIsNone(build["percentiles"]["p50"])
+        self.assertIsNone(build["wait_share"])
+        self.assertIsNone(build["wait_part_days"])
+        self.assertEqual(build["split_sample_size"], 1)
+
+    def test_cycle_time_carries_the_share(self):
+        self._five_visits()
+        response = fm.cycle_time(self._flow(), self._range())
+        self.assertIsNotNone(response["wait_part_days"])
+        values = sum(s["value_days"] for s in response["samples"])
+        waits = sum(s["wait_days"] for s in response["samples"])
+        self.assertAlmostEqual(response["wait_share"], round(waits / values, 3))
+
+    def _crosses_with_no_gate_record(self):
+        """Crosses Build as a visit from before the split does: no to_gates_passed, no gate row."""
+        card = self._card("U")
+        t1 = self.t0 + DAY
+        self._move(card, None, self.backlog, self.t0)
+        self._move(card, self.backlog, self.build, t1)
+        self._move(card, self.build, self.done, t1 + 5 * DAY)
+        return card
+
+    def test_dwell_split_sample_size_counts_only_recorded_visits(self):
+        self._five_visits()
+        for _ in range(3):
+            self._crosses_with_no_gate_record()
+        columns = {c["column_uid"]: c for c in fm.completed_dwell(self._flow(), self._range())["columns"]}
+        build = columns[self.build.uid]
+        self.assertEqual(build["split_sample_size"], 5)
+        self.assertEqual(build["sample_size"], 8)
+        self.assertAlmostEqual(build["wait_share"], 0.4)
+
+    def test_cycles_with_no_gate_record_give_no_share(self):
+        for _ in range(5):
+            self._crosses_with_no_gate_record()
+        response = fm.cycle_time(self._flow(), self._range())
+        self.assertIsNotNone(response["percentiles"]["p50"])
+        self.assertIsNone(response["wait_share"])
+        self.assertIsNone(response["wait_part_days"])
+        # The per-sample fields are unchanged by the share's rule.
+        self.assertEqual({s["wait_days"] for s in response["samples"]}, {0.0})
+
+    def test_the_cycle_share_leaves_unrecorded_cycles_out(self):
+        for _ in range(4):
+            self._crosses_reopens_and_recrosses()
+        for _ in range(3):
+            self._crosses_with_no_gate_record()
+        # Seven cycles, four with a record: under the share's own floor.
+        self.assertIsNone(fm.cycle_time(self._flow(), self._range())["wait_share"])
+        self._crosses_reopens_and_recrosses()
+        # Five recorded cycles, each 5 days with 2 waiting; the unrecorded three do not dilute it.
+        self.assertAlmostEqual(fm.cycle_time(self._flow(), self._range())["wait_share"], 0.4)
+
+    def test_ungated_board_has_no_share(self):
+        SubColumn.objects.all().delete()
+        self._five_visits()
+        flow = self._flow()
+        response = fm.cycle_time(flow, self._range())
+        self.assertIsNone(response["wait_share"])
+        self.assertIsNone(response["wait_part_days"])
+
+    def test_heatmap_reports_work_beside_wait(self):
+        self._crosses_reopens_and_recrosses()
+        client = APIClient()
+        client.force_authenticate(self.user)
+        lane = client.get(f"/api/v1/boards/{self.board.pk}/analytics/", {"days": 30}).data["swimlanes"][0]
+        self.assertEqual(lane["throughput_work_avg_days_per_column"], {"Build": 3.0})
+        self.assertEqual(lane["age_work_avg_days_per_column"], {"Build": None})
+
+    def test_share_has_its_own_sample_floor(self):
+        # p50 can rest on many visits while few have a sub-column record; a share of four is withheld.
+        samples = [{"value_days": 5.0, "wait_days": 2.0}] * 4 + [{"value_days": 5.0, "wait_days": None}] * 6
+        self.assertIsNone(fm._wait_share(samples, 5.0))
+        self.assertEqual(fm._wait_share(samples + [{"value_days": 5.0, "wait_days": 2.0}], 5.0), (0.4, 2.0))
+
+    def test_heatmap_split_returns_at_once_without_sub_columns(self):
+        SubColumn.objects.all().delete()
+        self._crosses_reopens_and_recrosses()
+        flow = self._flow()
+        self.assertEqual(fm.current_split_by_swimlane(flow), ({}, {}))
+        self.assertEqual(fm.completed_split_by_swimlane(flow, self._range()), ({}, {}))

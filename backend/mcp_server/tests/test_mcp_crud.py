@@ -27,6 +27,7 @@ from accounts.models import (
 )
 from boards.models import (
     Board, BoardEvent, BoardMembership, Card, CardActivity, CardMovement, CardRelation,
+    ColumnEntryRequirement, CustomFieldDefinition,
 )
 from boards.tests.conftest import (
     _make_board, _make_card, _make_column, _make_membership, _make_swimlane,
@@ -96,12 +97,32 @@ class ListColumnsTests(CrudToolsTestCase):
         backlog = result[0]
         self.assertEqual(
             set(backlog),
-            {"id", "uid", "name", "position", "color", "wip_limit", "policy", "card_count", "sub_columns"},
+            {"id", "uid", "name", "position", "color", "wip_limit", "policy", "card_count", "sub_columns",
+             "entry_enforcement", "entry_requirements"},  # the last two: #1923
         )
+        self.assertIsNone(backlog["entry_enforcement"])  # no requirements: not evaluated
+        self.assertEqual(backlog["entry_requirements"], [])
         self.assertEqual(backlog["card_count"], 1)  # archived card excluded
         self.assertEqual(backlog["id"], self.column.id)
         self.assertEqual(backlog["uid"], self.column.uid)  # #1974
         self.assertIsNone(backlog["policy"])
+
+    def test_returns_entry_requirements_in_the_rest_shape(self):
+        field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Amount", field_type="number", position=0,
+        )
+        ColumnEntryRequirement.objects.create(
+            column=self.column, field_definition=field, operator="gt", operand="50000",
+        )
+        self.column.entry_enforcement = "block"
+        self.column.save(update_fields=["entry_enforcement"])
+        result = self._call("list_columns", self.raw_token, board_id=self.board.id)
+        row = next(r for r in result if r["id"] == self.column.id)
+        self.assertEqual(row["entry_enforcement"], "block")
+        (req,) = row["entry_requirements"]
+        self.assertEqual(
+            (req["operator"], req["operand"], req["field_uid"]), ("gt", "50000", field.uid),
+        )
 
     def test_returns_the_column_policy(self):
         # #1101: an agent that moves cards can read the written policy.
@@ -274,6 +295,8 @@ class ListCardsTests(CrudToolsTestCase):
                 "updated_at",
                 # #1149, additive.
                 "blocked_at", "blocked_reason", "gates_passed",
+                # #2704, additive.
+                "dimension_plans",
             },
         )
         self.assertEqual(row["id"], card.id)
@@ -965,8 +988,62 @@ class CreateCardAtomicReorderTests(CrudToolsTestCase):
 
 
 class MoveCardTests(CrudToolsTestCase):
+    def test_block_acts_as_hard_over_mcp_and_cannot_be_overridden(self):
+        # #1923: MCP has no force option, so a Block column's unmet
+        # requirement refuses the move and the card stays put.
+        field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Amount", field_type="number", position=0,
+        )
+        ColumnEntryRequirement.objects.create(
+            column=self.other_column, field_definition=field, operator="gt", operand="50000",
+        )
+        self.other_column.entry_enforcement = "block"
+        self.other_column.save(update_fields=["entry_enforcement"])
+        card = _make_card(self.column, self.swimlane, title="Gated")
+        result = self._call(
+            "move_card", self.write_token, card_id=card.id, to_column_id=self.other_column.id,
+            force=True, override_reason="please",  # undeclared arguments are ignored
+        )
+        self.assertEqual(result["error"]["code"], "entry_requirements_unmet")
+        card.refresh_from_db()
+        self.assertEqual(card.column_id, self.column.id)
+
+    def test_warn_move_result_and_card_detail_carry_entry_unmet(self):
+        # #2655: a Warn move goes through; the tool's movement and the card
+        # resource's history both carry the record, never the card's value.
+        field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Amount", field_type="number", position=0,
+        )
+        req = ColumnEntryRequirement.objects.create(
+            column=self.other_column, field_definition=field, operator="gt", operand="50000",
+        )
+        self.other_column.entry_enforcement = "warn"
+        self.other_column.save(update_fields=["entry_enforcement"])
+        card = _make_card(self.column, self.swimlane, title="Warned")
+        result = self._call(
+            "move_card", self.write_token, card_id=card.id, to_column_id=self.other_column.id,
+        )
+        expected = [{
+            "requirement_uid": req.uid, "operator": "gt", "operand": "50000",
+            "field_uid": field.uid, "field_name": "Amount",
+            "field_set_uid": None, "field_set_name": None,
+        }]
+        self.assertEqual(result["movement"]["entry_unmet"], expected)
+        from unittest.mock import patch
+
+        from mcp_server import tools
+
+        with patch("mcp_server.tools.get_current_user", return_value=self.user):
+            detail = tools.card_detail(card_id=card.id)
+        self.assertEqual(detail["movements"][0]["entry_unmet"], expected)
+
     def test_move_to_new_column_creates_movement(self):
         card = _make_card(self.column, self.swimlane, title="Movable")
+        result = self._call(
+            "move_card", self.write_token, card_id=card.id, to_column_id=self.other_column.id,
+        )
+        self.assertIsNone(result["movement"]["entry_unmet"])
+        card = _make_card(self.column, self.swimlane, title="Movable2")
         result = self._call(
             "move_card", self.write_token, card_id=card.id, to_column_id=self.other_column.id,
         )
@@ -976,6 +1053,104 @@ class MoveCardTests(CrudToolsTestCase):
 
         card.refresh_from_db()
         self.assertEqual(card.column_id, self.other_column.id)
+
+    def test_omitted_swimlane_keeps_the_lane_another_user_set(self):
+        from unittest.mock import patch
+
+        from boards.services import cards as card_services
+
+        card = _make_card(self.column, self.swimlane, title="Relaned")
+        real_move = card_services.move_card
+
+        def move_after_another_user_relanes(**kwargs):
+            # Lands after the tool read the card and before the service does.
+            Card.objects.filter(pk=card.pk).update(swimlane=self.other_swimlane)
+            return real_move(**kwargs)
+
+        with patch.object(card_services, "move_card", side_effect=move_after_another_user_relanes):
+            result = self._call(
+                "move_card", self.write_token, card_id=card.id, to_column_id=self.other_column.id,
+            )
+        self.assertNotIn("error", result, result)
+        card.refresh_from_db()
+        self.assertEqual(
+            (card.column_id, card.swimlane_id), (self.other_column.id, self.other_swimlane.id),
+        )
+        movement = CardMovement.objects.filter(card=card).latest("moved_at")
+        self.assertEqual(
+            (movement.from_swimlane_id, movement.to_swimlane_id),
+            (self.other_swimlane.id, self.other_swimlane.id),
+        )
+
+    def test_omitted_column_keeps_the_column_another_user_set(self):
+        from unittest.mock import patch
+
+        from boards.services import cards as card_services
+
+        card = _make_card(self.column, self.swimlane, title="Recolumned")
+        real_move = card_services.move_card
+
+        def move_after_another_user_recolumns(**kwargs):
+            # Lands after the tool read the card and before the service does.
+            Card.objects.filter(pk=card.pk).update(column=self.other_column)
+            return real_move(**kwargs)
+
+        with patch.object(card_services, "move_card", side_effect=move_after_another_user_recolumns):
+            result = self._call(
+                "move_card", self.write_token, card_id=card.id,
+                to_swimlane_id=self.other_swimlane.id,
+            )
+        self.assertNotIn("error", result, result)
+        card.refresh_from_db()
+        self.assertEqual(
+            (card.column_id, card.swimlane_id), (self.other_column.id, self.other_swimlane.id),
+        )
+        movement = CardMovement.objects.filter(card=card).latest("moved_at")
+        self.assertEqual(
+            (movement.from_column_id, movement.to_column_id),
+            (self.other_column.id, self.other_column.id),
+        )
+
+    def test_column_changed_between_read_and_lock_is_retried_not_written_back(self):
+        from unittest.mock import patch
+
+        from boards.services import cards as card_services
+
+        card = _make_card(self.column, self.swimlane, title="Raced")
+        real_lock = card_services._lock_move_cells
+        real_read = card_services._read_card_for_move
+        calls = []
+
+        def recolumn():
+            Card.objects.filter(pk=card.pk).update(column=self.other_column)
+
+        def lock_after_another_user_recolumns(**kwargs):
+            # The first attempt has already resolved the kept column.
+            if not calls:
+                recolumn()
+            calls.append(1)
+            return real_lock(**kwargs)
+
+        def read(*args):
+            # The retry rolled the first attempt back, which on this one
+            # connection also undid the other user's write: apply it again.
+            if len(calls) == 1:
+                recolumn()
+            return real_read(*args)
+
+        with patch.object(
+            card_services, "_lock_move_cells", side_effect=lock_after_another_user_recolumns,
+        ), patch.object(card_services, "_read_card_for_move", side_effect=read):
+            result = self._call(
+                "move_card", self.write_token, card_id=card.id,
+                to_swimlane_id=self.other_swimlane.id,
+            )
+        self.assertNotIn("error", result, result)
+        self.assertEqual(len(calls), 2)
+        card.refresh_from_db()
+        self.assertEqual(
+            (card.column_id, card.swimlane_id), (self.other_column.id, self.other_swimlane.id),
+        )
 
     def test_neither_target_given_is_a_validation_error(self):
         card = _make_card(self.column, self.swimlane, title="Stuck")
@@ -1793,6 +1968,7 @@ class MaintenanceModeTests(CrudToolsTestCase):
             "archive_card": dict(card_id=card.id),
             "block_card": dict(card_id=card.id, reason="Nope"),
             "unblock_card": dict(card_id=card.id),
+            "set_dimension_plan": dict(card_id=card.id, field="Nope", next_action="Nope"),
         }
         for name, arguments in calls.items():
             with self.subTest(tool=name):
@@ -1856,6 +2032,7 @@ class DemoModeTests(CrudToolsTestCase):
             "archive_card": dict(card_id=card.id),
             "block_card": dict(card_id=card.id, reason="Nope"),
             "unblock_card": dict(card_id=card.id),
+            "set_dimension_plan": dict(card_id=card.id, field="Nope", next_action="Nope"),
         }
         with override_settings(DEMO_MODE=True):
             for name, arguments in calls.items():

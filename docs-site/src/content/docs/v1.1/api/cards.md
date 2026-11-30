@@ -1,0 +1,493 @@
+---
+title: "Cards API"
+lastUpdated: false
+---
+
+## Cards
+
+### `GET /api/v1/boards/{board_id}/cards/`
+List all cards on the board. Pagination is disabled — all cards are returned in a single response.
+
+> **Response shape:** This endpoint returns a bare JSON array (`[ {...}, {...} ]`), not the standard `{count, offset, page_size, results}` pagination envelope used by other list endpoints. The endpoint is intentionally unpaginated because the board UI bulk-loads cards via `GET /api/v1/boards/{board_id}/full/`. Generic API clients that assume a pagination envelope must special-case this endpoint.
+>
+> **200-card cap:** The response is capped at 200 cards. Boards with more than 200 active cards will receive only the first 200 results with no indication that records were truncated. Use `GET /api/v1/boards/{board_id}/full/` (which has no cap) for boards at this scale.
+
+**Query parameters**
+
+| Parameter | Description |
+|---|---|
+| `?search=<q>` | Filter by title and description (partial, case-insensitive) |
+| `?assignee=<id>` | Filter by assignee user ID |
+| `?unassigned=true` | Return only cards with no assignee |
+| `?priority=<value>` | Filter by priority (`low`, `medium`, `high`, `urgent`) |
+| `?column=<id>` | Filter by column ID |
+| `?swimlane=<id>` | Filter by swimlane ID |
+| `?due_before=<YYYY-MM-DD>` | Cards with a due date on or before this date (ISO 8601) |
+| `?due_after=<YYYY-MM-DD>` | Cards with a due date on or after this date (ISO 8601) |
+| `?overdue=true` | Cards past their due date (due date is set and is before today) |
+| `?ordering=<field>` | Sort results. Prefix with `-` for descending. Allowed fields: `position` (default), `due_date`, `created_at`, `priority`. Example: `?ordering=-due_date` |
+
+### `POST /api/v1/boards/{board_id}/cards/`
+Create a card. Requires member or above. The target column must have `allow_card_creation` enabled.
+
+**Request**
+```json
+{
+  "title": "Fix login bug",
+  "column": 1,
+  "swimlane": 2,
+  "priority": "high",
+  "assignee_id": 5,
+  "label_ids": [1, 3],
+  "due_date": "2026-04-01",
+  "weight": 2
+}
+```
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/`
+Get a single card. The response includes a `uid` field — a stable 16-character hex identifier that does not change when the card is renamed, moved, or reassigned. The `uid` is read-only. The response also includes a `version` integer that increments on every mutation; clients may pass this value back on the [move endpoint](#move) as an optimistic concurrency token.
+
+**Card response field table**
+
+The following fields are returned for every card object in this endpoint, `POST /cards/`, `PATCH /cards/{id}/`, `GET /cards/`, and all mutation responses (archive, unarchive, move).
+
+| Field | Type | Read-only | Nullable | Description |
+|---|---|---|---|---|
+| `id` | integer | yes | no | Database primary key |
+| `uid` | string | yes | no | Stable 16-character hex UID; never changes after creation |
+| `column` | integer | no | no | Column FK ID; update via the [move endpoint](#move) only |
+| `swimlane` | integer | no | no | Swimlane FK ID; update via the [move endpoint](#move) only |
+| `title` | string | no | no | Card title |
+| `description` | string | no | no | Rich-text description (plain text or Markdown); empty string if unset |
+| `priority` | string | no | no | One of `"low"`, `"medium"`, `"high"`, `"urgent"` |
+| `assignee` | object / null | yes | yes | Assignee user — `{ id, username, display_name, avatar_url }` or `null` |
+| `assignee_id` | integer / null | write-only | yes | Write-only FK for setting the assignee; omitted from responses |
+| `labels` | array | yes | no | Array of label objects — `[{ id, uid, name, color }]` |
+| `label_ids` | integer[] | write-only | no | Write-only list of label PKs; omitted from responses |
+| `due_date` | string / null | no | yes | ISO 8601 date (e.g. `"2026-04-01"`) or `null` |
+| `weight` | integer | no | no | Story-point weight; default `1` |
+| `position` | integer | no | no | Sort order within the column/swimlane cell (0-based) |
+| `created_by` | object / null | yes | yes | User who created the card — same shape as `assignee`; `null` for cards created before the field was added |
+| `created_at` | string | yes | no | ISO 8601 creation timestamp |
+| `updated_at` | string | yes | no | ISO 8601 timestamp of last field update |
+| `last_moved_at` | string / null | yes | yes | ISO 8601 timestamp of the card's most recent `CardMovement`; `null` for cards that have never been moved |
+| `attachment_count` | integer | yes | no | Number of attachments on this card |
+| `checklist_total` | integer | yes | no | Total number of checklist items |
+| `checklist_done` | integer | yes | no | Number of checked checklist items |
+| `is_stale` | boolean | yes | no | `true` when the card has not moved within the board's `staleness_threshold_days` window; `false` otherwise |
+| `archived_at` | string / null | yes | yes | ISO 8601 timestamp of archiving, or `null` for active cards |
+| `version` | integer | yes | no | Optimistic concurrency counter; increments on every mutation. Pass as `version` in the [move endpoint](#move) to enable OCC. |
+
+**Example response**
+
+```json
+{
+  "id": 101,
+  "uid": "3a9f1c2d7e4b8a05",
+  "column": 2,
+  "swimlane": 1,
+  "title": "Fix login bug",
+  "description": "Steps to reproduce: ...",
+  "priority": "high",
+  "assignee": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
+  "labels": [{ "id": 3, "uid": "lb_abc123", "name": "Bug", "color": "#EF4444" }],
+  "due_date": "2026-04-01",
+  "weight": 2,
+  "position": 0,
+  "created_by": { "id": 5, "username": "bob", "display_name": "Bob Jones", "avatar_url": null },
+  "created_at": "2026-03-01T10:00:00Z",
+  "updated_at": "2026-03-15T09:41:22Z",
+  "last_moved_at": "2026-03-15T09:41:22Z",
+  "attachment_count": 2,
+  "checklist_total": 3,
+  "checklist_done": 1,
+  "is_stale": false,
+  "archived_at": null,
+  "version": 4
+}
+```
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/`
+Update card fields. Requires member or above.
+
+> **Ownership gate:** Members may only edit cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+**Patchable fields:** `title`, `description`, `priority`, `weight`, `due_date`, `assignee_id`, `label_ids`
+
+> **Do not PATCH `column` or `swimlane` directly.** These fields are present in the serializer response but patching them bypasses WIP/weight enforcement, skips `CardMovement` record creation, and skips position reordering — corrupting board state silently. To move a card, always use `POST /api/v1/boards/{board_id}/cards/{id}/move/`.
+
+> `uid` is not patchable — any `uid` value sent in the request body is silently ignored.
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/`
+Delete a card. Requires member or above.
+
+> **Ownership gate:** Members may only delete cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+---
+
+## Archive
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/archive/`
+Soft-delete a card. Sets `archived_at` to the current timestamp. The card is removed from the active board view and excluded from WIP/weight counts. **Minimum role: Member.**
+
+> **Ownership gate:** Members may only archive cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+If the card is already archived this is a no-op — `200 OK` is returned with the current card state.
+
+**Response** — full card object with `archived_at` set.
+
+Broadcasts `card.archived` to all board WebSocket subscribers.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/unarchive/`
+Unarchive a card. Clears `archived_at`; the card re-enters its original column and swimlane at its original position. **Minimum role: Member.**
+
+> **Ownership gate:** Members may only unarchive cards they created. A member who did not create the card must have the `is_moderator` entitlement or be a board admin. Non-moderator members who did not create the card receive `403 Forbidden`.
+
+**Response** — full card object with `archived_at: null`.
+
+Broadcasts `card.unarchived` to all board WebSocket subscribers.
+
+### `GET /api/v1/boards/{board_id}/cards/archived/`
+List all archived cards for the board, newest archived first. Available to all board members including viewers.
+
+**Query parameters**
+
+| Parameter | Description |
+|---|---|
+| `offset` | Pagination offset (default: `0`) |
+
+**Response** — paginated envelope, page size fixed at 50:
+
+```json
+{
+  "count": 124,
+  "offset": 0,
+  "page_size": 50,
+  "results": [
+    { "id": 101, "uid": "3a9f1c2d7e4b8a05", "archived_at": "2026-03-20T12:00:00Z", "..." : "..." }
+  ]
+}
+```
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/status/`
+Check whether a card exists and whether it is archived. Used by the deep-link handler (`?card=`) to display a contextual message when the target card is not visible in the active board view.
+
+**Permissions:** any board member (viewer and above).
+
+**Response**
+```json
+{ "archived": true }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `archived` | boolean | `true` when the card exists but is archived; `false` when it is active |
+
+**Errors:** `404 Not Found` if the card does not belong to this board or has been hard-deleted.
+
+---
+
+## Move
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/move/`
+Move a card to a new column/swimlane/position. Creates a `CardMovement` record if column or swimlane changes. Requires member or above.
+
+> **Ownership gate:** Members can freely move unassigned cards, cards assigned to themselves, and cards they created. Moving a card that is assigned to a different user and that the member did not create requires the `is_moderator` entitlement or Admin role. In that case, non-moderator members receive `403 Forbidden` with body `{"code": "permission_denied", "detail": "Moving a card assigned to another member requires Moderator or Admin access — ask a board admin."}`.
+
+**Request**
+```json
+{ "column_id": 3, "swimlane_id": 2, "position": 0, "version": 4 }
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `column_id` | ✓ | ID of the destination column (must belong to this board) |
+| `swimlane_id` | ✓ | ID of the destination swimlane (must belong to this board) |
+| `position` | | Target position within the destination cell (0-based, default: `0`) |
+| `version` | | Optimistic concurrency token. When provided, the server rejects the move with `409 Conflict` (`code: "version_conflict"`) if the card has been modified since the client last fetched it. Omitting this field disables the OCC check. |
+
+**Version conflict error**
+
+```json
+{
+  "code": "version_conflict",
+  "detail": "This card was modified by another user. Please refresh and try again.",
+  "current_version": 5
+}
+```
+
+**Response**
+```json
+{
+  "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05", ... },
+  "movement": {
+    "id": 42,
+    "from_column": 2,
+    "from_column_name": "To Do",
+    "from_column_uid": "a1b2c3d4e5f60718",
+    "to_column": 3,
+    "to_column_name": "Doing",
+    "to_column_uid": "9f8e7d6c5b4a3210",
+    "from_swimlane": 1,
+    "from_swimlane_name": "Acme Corp",
+    "from_swimlane_uid": "deadbeef01234567",
+    "to_swimlane": 1,
+    "to_swimlane_name": "Acme Corp",
+    "to_swimlane_uid": "deadbeef01234567",
+    "moved_by": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
+    "moved_at": "2026-03-15T09:41:22Z",
+    "movement_type": "move",
+    "notes": ""
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `moved_by` | object | User who performed the move — `{ id, username, display_name, avatar_url }` |
+| `movement_type` | string | Always `"move"` for explicit card moves via this endpoint |
+| `notes` | string | Optional notes recorded at move time (empty string by default) |
+
+The `movement` key is **absent** from the response when only the position changed within the same cell (no column or swimlane change) — a `CardMovement` record is created, and the `movement` key included, only when the card actually changes column or swimlane.
+
+**WIP / weight limit enforcement**
+
+When `enforce_wip_limits` or `enforce_weight_limits` is enabled on the board and the target column is at or above its limit, the move returns `409 Conflict`:
+
+```json
+{ "code": "wip_limit_exceeded", "column_name": "Doing", "current_count": 5, "wip_limit": 5 }
+```
+
+```json
+{ "code": "weight_limit_exceeded", "column_name": "Doing", "current_weight": 10, "weight_limit": 10, "card_weight": 2 }
+```
+
+When `enforce_wip_hard` is enabled on the board, the limit cannot be overridden by any role — all users receive `409 Conflict` with code `wip_hard_blocked`:
+
+```json
+{ "detail": "WIP limit enforced — move blocked.", "code": "wip_hard_blocked", "column_name": "Doing", "current_count": 5, "wip_limit": 5 }
+```
+
+When `enforce_wip_hard` is not enabled, board admins may override the limit by appending `?force=true` to the move URL:
+
+```bash
+POST /api/v1/boards/1/cards/42/move/?force=true
+```
+
+Non-admin users who send `?force=true` receive `403 Forbidden`.
+
+The `*_uid` fields in the movement record are permanent — they remain set even after the referenced column or swimlane is deleted (the FK `*_id` field becomes `null` at that point, but the UID is preserved). See [Stable UIDs](/v1.1/features/stable-uids/).
+
+---
+
+## History
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/movements/`
+Full movement history for a card. Each record includes `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields. UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](/v1.1/features/stable-uids/).
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
+Activity log (field changes, comments, attachments, checklist events).
+
+---
+
+## Timeline
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/timeline/`
+Unified, paginated timeline that merges card movements and field-change activities into a single chronological feed, sorted newest-first. **Minimum role: any board member (viewer and above).**
+
+Use this endpoint when you need a single list combining moves, comments, field edits, checklist events, attachments, and system events — rather than fetching `movements/` and `activities/` separately and merging client-side.
+
+**Query parameters**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `limit` | integer | `50` | Page size. Capped at `200`. |
+| `offset` | integer | `0` | Zero-based page offset. |
+| `event_types` | string | _(all)_ | Comma-separated filter groups. Valid values: `move`, `comment`, `field`, `checklist`, `attachment`, `system`. Omit to include all event types. |
+
+`event_types` group mapping:
+
+| Group | Included `event_type` values |
+|---|---|
+| `move` | All `CardMovement` records |
+| `comment` | `comment_added` |
+| `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change` |
+| `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
+| `attachment` | `attachment_added`, `attachment_deleted` |
+| `system` | `archived`, `reactivated` |
+
+**Response**
+
+```json
+{
+  "count": 84,
+  "next": "https://your-instance.example.com/api/v1/boards/1/cards/42/timeline/?limit=50&offset=50",
+  "previous": null,
+  "results": [
+    {
+      "id": 317,
+      "kind": "move",
+      "ts": "2026-04-10T14:22:00Z",
+      "actor": {
+        "id": 7,
+        "username": "alice",
+        "display_name": "Alice Smith",
+        "avatar_url": null
+      },
+      "event_type": "move",
+      "data": {
+        "id": 317,
+        "from_column": 2,
+        "from_column_name": "In Progress",
+        "to_column": 3,
+        "to_column_name": "Done",
+        "from_swimlane": 1,
+        "from_swimlane_name": "Acme Corp",
+        "to_swimlane": 1,
+        "to_swimlane_name": "Acme Corp",
+        "moved_at": "2026-04-10T14:22:00Z",
+        "movement_type": "move",
+        "notes": ""
+      }
+    },
+    {
+      "id": 204,
+      "kind": "activity",
+      "ts": "2026-04-09T10:05:00Z",
+      "actor": {
+        "id": 9,
+        "username": "bob",
+        "display_name": "Bob Jones",
+        "avatar_url": null
+      },
+      "event_type": "priority_change",
+      "data": {
+        "event_type": "priority_change",
+        "from_value": "medium",
+        "to_value": "high"
+      }
+    }
+  ]
+}
+```
+
+**`CardTimelineEntry` fields**
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Primary key of the underlying `CardMovement` or `CardActivity` record |
+| `kind` | string | `"move"` for movement records; `"activity"` for field-change or system activity records |
+| `ts` | string | ISO 8601 timestamp — `moved_at` for movements, `created_at` for activities |
+| `actor` | object / null | User who triggered the event — `{ id, username, display_name, avatar_url }`. `null` for system-generated events |
+| `event_type` | string | Concrete event type (see group mapping table above). For `kind: "move"` entries this is the `movement_type` value (e.g. `"move"`, `"archived"`, `"unarchived"`) |
+| `data` | object | Raw fields from the underlying record. Shape differs by `kind` — see examples above. `move` entries include column/swimlane FK IDs, names, timestamp, type, and notes. `activity` entries include `event_type`, `from_value`, and `to_value`. |
+
+**Errors**
+
+| Status | Description |
+|---|---|
+| `403 Forbidden` | Requesting user is not a board member |
+| `404 Not Found` | Card does not exist or does not belong to this board |
+
+---
+
+## Comments
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/comments/`
+List comments. Requires board member or above.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/comments/`
+Add a comment. **Minimum role: Collaborator.**
+
+**Request** `{ "body": "Looking into this now." }`
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/comments/{comment_id}/`
+Delete a comment. **Minimum role: Collaborator.** Collaborators may only delete their own comments. Members with the `is_moderator` entitlement (or admin role) may delete any comment. Collaborators cannot delete others' comments regardless of `is_moderator`.
+
+---
+
+## Attachments
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/attachments/`
+List attachments. Response fields per attachment: `id`, `filename`, `size` (bytes), `url` (absolute URL — scheme + host + path, built from the request), `uploaded_by` (user object), `uploaded_at`.
+
+To download an attachment file, fetch its `url` URL with the same `Authorization` header used for API requests — attachments are served via the authenticated `/media/<path>` route. Unauthenticated requests and requests from users without board membership return `403 Forbidden`.
+
+```bash
+curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
+  -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
+```
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
+Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB. **Minimum role: Collaborator.**
+
+**Allowed file types**
+
+The server validates both the declared `Content-Type` and the file's magic bytes. Uploads with a disallowed type are rejected with `HTTP 400`.
+
+| Category | Accepted types |
+|---|---|
+| Images | JPEG, PNG, GIF, WebP |
+| Documents | PDF |
+| Office (OOXML) | DOCX, XLSX, PPTX |
+| Archives | ZIP |
+| Text | Plain text, CSV |
+
+**Error response (unsupported type)**
+
+```json
+{ "detail": "File type 'application/x-executable' is not allowed. Accepted types: images (JPEG, PNG, GIF, WebP), PDF, Office documents (DOCX, XLSX, PPTX), plain text, CSV, ZIP." }
+```
+
+**Error response (magic-byte mismatch)**
+
+```json
+{ "detail": "File content does not match a recognized safe format. The file may be corrupt or its type may have been misrepresented." }
+```
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/attachments/{attachment_id}/`
+Delete an attachment. **Minimum role: Collaborator.** Collaborators may only delete their own attachments. Members with the `is_moderator` entitlement (or admin role) may delete any attachment. Collaborators cannot delete others' attachments regardless of `is_moderator`.
+
+---
+
+## Checklist
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/checklist/`
+List checklist items.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/checklist/`
+Add a checklist item. **Minimum role: Collaborator.**
+
+**Request** `{ "text": "Write tests" }`
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
+Update an item (e.g. check/uncheck). **Minimum role: Collaborator.**
+
+**Request** `{ "is_checked": true }`
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/checklist/{item_id}/`
+Delete a checklist item. **Minimum role: Collaborator.**
+
+**Checklist item response shape**
+
+All checklist endpoints (`GET`, `POST`, `PATCH`) return checklist item objects with the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Checklist item database PK |
+| `text` | string | Item text |
+| `is_checked` | boolean | Whether the item is checked |
+| `position` | integer | Sort order within the checklist (0-based) |
+| `created_by` | object / null | User who added the item — `{ id, username, display_name, avatar_url }`. `null` for items created before this field was added (migration 0044). |
+
+**Example response**
+
+```json
+{
+  "id": 17,
+  "text": "Write tests",
+  "is_checked": false,
+  "position": 0,
+  "created_by": { "id": 7, "username": "alice", "display_name": "Alice Smith", "avatar_url": null }
+}
+```

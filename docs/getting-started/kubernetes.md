@@ -25,6 +25,9 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 | cert-manager (optional) | 1.12+, for automatic TLS certificates |
 | CNI with NetworkPolicy support (optional) | Calico, Cilium, etc., for network isolation |
 
+!!! warning "Ubuntu 26.04: the bundled PostgreSQL can fail to start"
+    On an Ubuntu 26.04 node, AppArmor can block signals between PostgreSQL's processes, and the install never becomes ready. Read [PostgreSQL restart loop on Ubuntu 26.04](#apparmor-ubuntu-2604) before you install there. Other Linux distributions, for example RHEL, may exhibit similar issues; they are untested.
+
 ## Quick start
 
 ### 1. Get the chart
@@ -512,6 +515,21 @@ backend:
 
 **Watch out:** If the backend and frontend pods run on **different nodes**, the PVC must support `ReadWriteMany` (RWX), or use a pod affinity rule to put them on the same node.
 
+**Kept on uninstall** *(1.3+)*: the media PVC carries `helm.sh/resource-policy: keep` (`backend.mediaPersistence.keepOnUninstall`, default `true`), so `helm uninstall` no longer deletes your attachments.
+
+## Backups
+
+The chart ships an opt-in backup CronJob: a plain-SQL `pg_dump` plus a media archive, written to its own PVC every day. Turn it on before your team starts using the board:
+
+```yaml
+backup:
+  enabled: true
+  schedule: "17 2 * * *"
+  retentionDays: 14
+```
+
+Copy the backup PVC off-cluster with your own tooling; the chart writes to a PVC only. Restore steps, RPO/RTO for the bundled database versus a managed one, and post-restore checks: [Back up and restore](../administration/backup-and-restore.md#kubernetes-helm).
+
 ## Scaling
 
 Raise replicas for the backend or frontend:
@@ -556,14 +574,154 @@ They also work for external load balancer health checks. The readiness probe use
 
 The backend image ships the sample board JSON files. Import one with **Import** on the dashboard → **Start from a sample**. To import a file by hand, download it from [`backend/boards/sample_boards/`](https://gitlab.com/visiban/visiban/-/tree/main/backend/boards/sample_boards) and use **Dashboard → Import**. See [Sample boards](sample-boards.md).
 
+<a id="apparmor-ubuntu-2604"></a>
+
+## PostgreSQL restart loop on Ubuntu 26.04 (AppArmor)
+
+On Ubuntu 26.04, a fresh install can stay unready for good. AppArmor denies signals between processes inside a container, so the bundled PostgreSQL can't checkpoint or finish recovery.
+
+**What you see:**
+
+- The PostgreSQL pod restarts in a loop, because its liveness probe keeps killing it.
+- The backend pod stays in `Init:0/3`.
+- The PostgreSQL log shows these lines:
+
+```text
+FATAL:  could not signal for checkpoint: Permission denied
+LOG:  issuing SIGKILL to recalcitrant children
+```
+
+**Watch out:** A running install may start failing after its pods are recreated. This is not verified: on the node where the problem was seen, an older PostgreSQL pod ran normally with a different AppArmor label, and why the labels differed is not known.
+
+### Platform status
+
+Only Ubuntu 26.04 has been checked.
+
+| Platform | Status |
+|---|---|
+| Ubuntu 26.04 (Kubernetes install) | Checked: affected |
+| Other Ubuntu releases | Untested |
+| RHEL and compatible (SELinux rather than AppArmor) | Untested |
+| Debian, SUSE, and other distributions | Untested |
+| Docker Compose installs, including on Ubuntu 26.04 | Untested |
+
+**Other Linux distributions, for example RHEL, may exhibit similar issues.** None of them has been tested. RHEL and compatible distributions use SELinux rather than AppArmor, so the kernel log search and the `appArmorProfile` setting below are not expected to apply there. The cause and the fix on those systems would be unknown.
+
+The check was made on 2026-11-30 with Ubuntu 26.04.1 LTS, kernel `7.0.0-44-generic`, AppArmor parser 5.0.2, k3s `v1.36.2+k3s1`, Visiban `v1.3.0-alpha.1`, and `values-demo.yaml`.
+
+**Not known:** whether the backend, frontend, and Valkey containers also have signals denied on shutdown or restart. See [what the workaround check showed](#apparmor-ubuntu-2604-workaround).
+
+### Confirm it
+
+These commands assume the release and namespace are both `visiban`. The PostgreSQL pod is `<release>-postgresql-0`.
+
+1. Check the node's OS, kernel, and container runtime:
+
+    ```bash
+    kubectl get nodes -o wide
+    ```
+
+2. Read the PostgreSQL log, including the run before the last restart:
+
+    ```bash
+    kubectl logs -n visiban visiban-postgresql-0
+    kubectl logs -n visiban visiban-postgresql-0 --previous
+    ```
+
+3. On the node that runs the pod, search the kernel log:
+
+    ```bash
+    sudo journalctl -k | grep 'apparmor="DENIED"' | grep 'operation="signal"'
+    ```
+
+    This problem shows a line containing these fields:
+
+    ```text
+    apparmor="DENIED" operation="signal" profile="cri-containerd.apparmor.d" comm="postgres" requested_mask="send" peer="cri-containerd.apparmor.d//&unconfined"
+    ```
+
+4. Read the container's AppArmor label. The command can fail while the container is restarting, so run it again if it does:
+
+    ```bash
+    kubectl exec -n visiban visiban-postgresql-0 -c postgresql -- cat /proc/self/attr/current
+    ```
+
+    On a containerd version without the fix, an affected container's label contains `cri-containerd.apparmor.d//&unconfined`. The label alone doesn't show the problem: the [containerd fix](#upstream-fix-status) allows signals to this stacked label instead of removing it, so the label still appears on fixed versions. The `DENIED` line in step 3 is the sign.
+
+<a id="apparmor-ubuntu-2604-workaround"></a>
+
+### Workaround (confirmed on one setup)
+
+The override below was confirmed on 2026-11-30 on one setup: Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart `0.8.0-alpha.1`, and `values-demo.yaml`. With it applied:
+
+- The PostgreSQL container's AppArmor label read `unconfined`.
+- The PostgreSQL pod was `1/1` with no restarts, and the release reached `deployed`.
+- Both `helm test` suites passed.
+- The backend egress restriction still applied: the backend was denied, while an unlabeled control pod connected.
+
+No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install. Their shutdown and restart paths have not been exercised.
+
+!!! warning "Not confirmed"
+    `values-demo.yaml` turns PostgreSQL persistence off. The override is not confirmed with persistence on (a PersistentVolumeClaim), or when you upgrade an existing release. Other platforms are untested.
+
+Run the PostgreSQL container without an AppArmor profile:
+
+```yaml
+# apparmor-override.yaml
+postgresql:
+  securityContext:
+    container:
+      appArmorProfile:
+        type: Unconfined
+```
+
+**The trade-off:** AppArmor no longer confines the PostgreSQL container, so you lose that layer of isolation between the database process and the node. The override changes no other container. The PostgreSQL container keeps the rest of its [pod security](#pod-security) defaults: non-root, read-only root filesystem, all capabilities dropped, no privilege escalation, and the `RuntimeDefault` seccomp profile.
+
+**Requirements:**
+
+- Kubernetes 1.30 or later, for the `appArmorProfile` field.
+- A namespace that allows it. The `baseline` and `restricted` Pod Security Standards reject an `Unconfined` AppArmor profile.
+
+**Apply it:** on a new install, add `-f apparmor-override.yaml` to the `helm install` command in [step 3](#3-install). On an existing release, use `helm upgrade`.
+
+!!! danger "With persistence off, this upgrade can erase the database"
+    The override changes the PostgreSQL pod template, so the `helm upgrade` itself can make the StatefulSet replace the pod. With persistence off, the database is on an `emptyDir` volume and is erased with the pod. Back up anything you need first.
+
+```bash
+helm upgrade visiban helm/visiban --namespace visiban --reuse-values \
+  -f apparmor-override.yaml
+```
+
+Pass the file again on every later `helm upgrade` that doesn't use `--reuse-values`, or the setting is dropped.
+
+A StatefulSet may not replace a pod that never became ready. If the PostgreSQL pod doesn't restart with the new setting, delete it. With persistence on (the default), the data stays on its PersistentVolumeClaim. With persistence off, deleting the pod erases the database.
+
+```bash
+kubectl delete pod -n visiban visiban-postgresql-0
+```
+
+Then run the label check above, which should now read `unconfined`, and run `helm test`. If it works, or doesn't, please report it on the [issue tracker](https://gitlab.com/visiban/visiban/-/issues).
+
+### Upstream fix status
+
+Checked on 2026-11-30: **no released containerd or k3s version containing a fix was found.**
+
+- containerd tracks the problem in [containerd#14485](https://github.com/containerd/containerd/issues/14485). The fix, [containerd#14487](https://github.com/containerd/containerd/pull/14487), merged to the main branch on 2026-11-16.
+- It is backported to the 2.3 branch ([containerd#14590](https://github.com/containerd/containerd/pull/14590)), and to the 2.4 and 2.0 branches; no backport to the 2.2 branch was found. The newest releases then (v2.4.2, v2.3.7, v2.2.10, v2.0.14) predate it. Release preparation for v2.3.8, which lists the fix, was [still open](https://github.com/containerd/containerd/pull/14656).
+- [k3s#13625](https://github.com/k3s-io/k3s/issues/13625) is closed, but it was closed before a fix existed. The newest stable k3s releases found (`v1.37.2+k3s1` and `v1.36.6+k3s1`) embed containerd 2.3.7. A k3s maintainer wrote there that k3s will update when a newer containerd release, likely v2.3.8, is available.
+
+Check the release notes of your containerd or k3s version for containerd#14487 or its backport before you rely on an upgrade.
+
+**After you upgrade containerd or k3s to a fixed version, reboot the node.** containerd doesn't reload its default AppArmor profile if a profile with that name is already loaded, so after an in-place upgrade the old rules stay in effect. If you applied the override, remove it only after the reboot. Removing it changes the PostgreSQL pod template again, so with persistence off it can also erase the database. The reboot step comes from reading the [containerd source](https://github.com/containerd/containerd/blob/release/2.3/contrib/apparmor/apparmor.go); it has not been tested on a node.
+
 ## Upgrading
 
 ```bash
 helm upgrade visiban helm/visiban \
   --namespace visiban \
   -f helm/visiban/values.secret.yaml \
-  --set backend.image.tag=v1.2.0 \
-  --set frontend.image.tag=v1.2.0
+  --set backend.image.tag=v1.3.0-alpha.1 \
+  --set frontend.image.tag=v1.3.0-alpha.1
 ```
 
 **How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated. The [Upgrade guide](../administration/upgrade.md) has version-specific notes and rollback procedures.
@@ -604,7 +762,7 @@ helm uninstall visiban --namespace visiban
 
 **What's removed:** every Kubernetes resource the chart created. The chart declares no Helm install hooks, and hook resources are the ones Helm would leave behind.
 
-**Yes, but: PersistentVolumeClaims stay.** Delete them by hand to remove all data:
+**Yes, but: PersistentVolumeClaims stay.** The bundled PostgreSQL's PVC comes from its StatefulSet, which Kubernetes never deletes; the media PVC and the backup PVC are annotated `helm.sh/resource-policy: keep` *(1.3+; before 1.3, uninstall deleted the media PVC)*. Delete them by hand to remove all data:
 
 ```bash
 kubectl delete pvc -n visiban -l app.kubernetes.io/instance=visiban

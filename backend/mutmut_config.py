@@ -63,6 +63,8 @@ _RBAC_TESTS = (
     "test_permissions_unit_mutation_gaps.py",
     # #2517: card-detail extension registry, admin-only events, absent-subject denial.
     "test_permissions_mutation_gaps_2517.py",
+    # #2772: sibling-frame predicate, audience gate, group-derived role.
+    "test_permissions_mutation_gaps_2772.py",
 )
 # The movement-record suites: the six files the CardMovement re-measure used (2026-10-08).
 _MOVEMENT_TESTS = (
@@ -74,6 +76,8 @@ _MOVEMENT_TESTS = (
     "test_movement_record_mutation_gaps.py",
     # #2517: the null= of the three gate-position columns (NULL rows survive exclude()).
     "test_movement_mutation_gaps_2517.py",
+    # #2771: the null= of CardMovement.entry_unmet.
+    "test_card_entry_requirements_mutation_gaps_2771.py",
 )
 # The list of the 2026-10-09 whole-module re-measure of services/cards.py (96.7%).
 _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
@@ -96,6 +100,26 @@ _CARD_SERVICE_TESTS = _MOVEMENT_TESTS + (
     "test_limit_enforcement_paths.py",
     "test_card_blocked_state.py",  # block / unblock (#1149)
     "test_card_error_bodies.py",
+    # #2771: the 1.3 entry-requirement and force-override suites (#1923, #2571,
+    # #2594, #2655, #2656, #2718), which exercise _evaluate_with_entry,
+    # _require_force, record_overrides and the placement constraints but were
+    # never listed, so mutmut did not run them.
+    "test_entry_requirements_1923.py",
+    "test_entry_requirements_lock_1923.py",
+    "test_entry_requirements_lt_lte_2718.py",
+    "test_entry_override_matrix_2571.py",
+    "test_entry_override_on_card_2656.py",
+    "test_entry_unmet_history_2655.py",
+    "test_assignee_override_1923.py",
+    "test_override_assigned_by_2594.py",
+    # #2772: the 1.3 assigner stamp and notification, creation/restore slot and
+    # override payloads, dimension-plan hooks and denial text.
+    "test_card_service_mutation_gaps_2772.py",
+    # #2772: feature suites for code that landed after the list was written
+    # (dimension plans #1922, their history #2703, position collisions #2562/#2563).
+    "test_dimension_plans_1922.py",
+    "test_dimension_plan_history_2703.py",
+    "test_position_collisions_2562_2563.py",
 )
 # The union of the head (#1502) and remainder (#1484) re-measures, plus the
 # custom-field CSV suite for the code #1449 added after them (#1546).
@@ -123,6 +147,19 @@ _IMPORT_EXPORT_TESTS = (
     # messages, gate transitions, deleted-card history). Fast, so it sits ahead of
     # the slow schema/attribution files below.
     "test_import_json_mutation_gaps_2513.py",
+    # #2769: exact values for the dimension-plan, relation and deleted-card-block
+    # helpers. Pure-function tests, so they run before the slow files below.
+    "test_import_dimensions_relations_mutation_gaps_2769.py",
+    # #2768: exact-value tests for the field-set and entry-requirement import
+    # helpers (#2570, #1923).
+    "test_import_entry_requirements_mutation_gaps_2768.py",
+    # #2770: the skip counts, deleted-card history validation and export, the
+    # chunked CSV stream and its ASGI wrapper, the relations / field set / entry
+    # requirement round trip and cell positions. Pure helpers and API round
+    # trips, so it stays ahead of the slow schema/attribution files below.
+    "test_import_export_mutation_gaps_2770.py",
+    # #2770: kills the ASGI export path mutant (`body = None`, 3034); fast.
+    "test_export_csv_stream_2585.py",
     # The imported-movement attribution in the CSV export (#1675, #1702), and the
     # export's OpenAPI declaration (#1783). Last on purpose: generating the
     # schema is the slowest step, and only a mutant every file above let

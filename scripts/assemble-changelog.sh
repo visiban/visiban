@@ -9,6 +9,11 @@
 #   scripts/assemble-changelog.sh --dry-run  # preview without modifying files
 #   scripts/assemble-changelog.sh --self-test  # prove filename validation
 #                                               # and assembly still work (#1093)
+#   scripts/assemble-changelog.sh --help     # print usage (also -h)
+#
+# Any other argument prints usage to stderr, exits 2 and modifies nothing
+# (#2824): a run with no argument is destructive, so it must never be the
+# fallback for a mistyped one.
 #
 # Fragment files must be named: <slug>.<type>.md
 # where <type> is one of: added, changed, fixed, security
@@ -33,6 +38,17 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHANGELOG="${CHANGELOG_OVERRIDE:-$REPO_ROOT/CHANGELOG.md}"
 FRAG_DIR="${FRAG_DIR_OVERRIDE:-$REPO_ROOT/changelog.d}"
 DRY_RUN=false
+
+usage() {
+  cat <<EOF
+Usage: scripts/assemble-changelog.sh [--dry-run | --self-test | -h | --help]
+
+  (no argument)  assemble changelog.d/ fragments into CHANGELOG.md and delete them
+  --dry-run      preview without modifying files
+  --self-test    check filename validation, assembly and argument handling
+  -h, --help     print this usage
+EOF
+}
 
 self_test() {
   local st_root
@@ -67,7 +83,7 @@ EOF
     echo "$out" >&2
     exit 1
   fi
-  if ! echo "$out" | grep -q "Invalid fragment filename"; then
+  if ! grep -q "Invalid fragment filename" <<<"$out"; then
     echo "SELF-TEST FAILED: rejection happened but not via the filename validation message expected." >&2
     echo "$out" >&2
     exit 1
@@ -97,16 +113,72 @@ EOF
   fi
   echo "Case 2 OK: a validly-named fragment assembles into CHANGELOG.md and is removed."
 
+  # --- Cases 3 and 4 (#2824): with a consumable fragment in place, help flags
+  # and unrecognized arguments must leave the tree exactly as it was. The
+  # original script ran the real assembly for anything it did not recognize.
+  echo "- must survive" > "$st_root/changelog.d/2824.fixed.md"
+  mkdir "$st_root/before"
+  cp -R "$st_root/CHANGELOG.md" "$st_root/changelog.d" "$st_root/before/"
+
+  # st_args <expected-rc> <stdout|stderr> <arg>... : run the script against the
+  # fixture; require that exit code, usage on that stream, and no file changes.
+  st_args() {
+    local want="$1" stream="$2" rc=0
+    shift 2
+    CHANGELOG_OVERRIDE="$st_root/CHANGELOG.md" FRAG_DIR_OVERRIDE="$st_root/changelog.d" \
+      bash "$0" "$@" >"$st_root/stdout" 2>"$st_root/stderr" || rc=$?
+    if ! diff -r "$st_root/before/changelog.d" "$st_root/changelog.d" >/dev/null \
+      || ! diff "$st_root/before/CHANGELOG.md" "$st_root/CHANGELOG.md" >/dev/null; then
+      echo "SELF-TEST FAILED: arguments '$*' modified CHANGELOG.md or changelog.d/." >&2
+      exit 1
+    fi
+    if [ "$rc" -ne "$want" ] || ! grep -q "^Usage:" "$st_root/$stream"; then
+      echo "SELF-TEST FAILED: arguments '$*' gave exit $rc (want $want) or no usage on $stream." >&2
+      cat "$st_root/stdout" "$st_root/stderr" >&2
+      exit 1
+    fi
+  }
+
+  st_args 0 stdout --help
+  st_args 0 stdout -h
+  echo "Case 3 OK: --help and -h print usage, exit 0 and modify nothing."
+
+  st_args 2 stderr --bogus
+  st_args 2 stderr --dryrun
+  st_args 2 stderr ""
+  st_args 2 stderr --dry-run --bogus
+  st_args 2 stderr --help --bogus
+  st_args 2 stderr --dry-run --dry-run
+  echo "Case 4 OK: unknown or extra arguments exit 2 with usage and modify nothing."
+
   echo "=== assemble-changelog.sh --self-test: PASSED ==="
 }
 
-if [[ "${1:-}" == "--self-test" ]]; then
-  self_test
-  exit 0
-fi
+# ── Arguments ────────────────────────────────────────────────────────────────
+# Parsed before anything touches a file. At most one argument, from a closed
+# list; only a run with no argument at all assembles for real.
 
-if [[ "${1:-}" == "--dry-run" ]]; then
-  DRY_RUN=true
+reject_args() {
+  echo "ERROR: unrecognized arguments: $*" >&2
+  usage >&2
+  exit 2
+}
+
+if [[ $# -gt 1 ]]; then
+  reject_args "$@"
+elif [[ $# -eq 1 ]]; then
+  case "$1" in
+    --dry-run) DRY_RUN=true ;;
+    --self-test)
+      self_test
+      exit 0
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *) reject_args "$@" ;;
+  esac
 fi
 
 # ── Validate ──────────────────────────────────────────────────────────────────
@@ -141,7 +213,7 @@ ERRORS=0
 
 for f in "${FRAGMENTS[@]}"; do
   base="$(basename "$f")"
-  if ! echo "$base" | grep -qE '^[a-zA-Z0-9_-]+\.(added|changed|fixed|security)\.md$'; then
+  if ! grep -qE '^[a-zA-Z0-9_-]+\.(added|changed|fixed|security)\.md$' <<<"$base"; then
     echo "ERROR: Invalid fragment filename: $base" >&2
     echo "  Expected: <issue-or-slug>.<type>.md" >&2
     echo "  Valid types: $VALID_TYPES" >&2

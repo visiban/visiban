@@ -1,5 +1,6 @@
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
+import { splitOfCell, swimlanesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -53,6 +54,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
       {(["age", "throughput"] as ViewMode[]).map((m, i) => (
         <button
           key={m}
+          type="button"
           onClick={() => onChange(m)}
           aria-pressed={mode === m}
           className={`inline-flex items-center gap-1 px-3 py-1 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
@@ -71,7 +73,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
   );
 }
 
-export default function DwellTable({ data, mode, days }: { data: AnalyticsData; mode: ViewMode; days: number }) {
+export default function DwellTable({ data, mode, days, canExport = false }: { data: AnalyticsData; mode: ViewMode; days: number; canExport?: boolean }) {
   const { staleness_threshold_days: threshold, stale_warning_pct: warningPct } = data;
 
   const doneCols = new Set(data.done_columns ?? []);
@@ -96,6 +98,8 @@ export default function DwellTable({ data, mode, days }: { data: AnalyticsData; 
       : `No stay in ${col} ended in the last ${days} days`;
   };
 
+  const capNote = swimlanesNote(data, canExport);
+
   return (
       <div className="flex flex-col gap-4 min-w-0">
         {/* Description line — reserved height so toolbar doesn't jump */}
@@ -105,8 +109,13 @@ export default function DwellTable({ data, mode, days }: { data: AnalyticsData; 
             : <span>Average time cards in each stage have been there so far</span>}
         </p>
 
+        {/* A capped response says so above the rows it cut (#2548). */}
+        {capNote && (
+          <p id="dwell-swimlanes-note" className="text-xs text-fg-muted" data-testid="dwell-swimlanes-note">{capNote}</p>
+        )}
+
         {/* Heatmap — capped vertically so it never consumes the full panel */}
-        <div className="overflow-x-auto overflow-y-auto max-h-[40vh] min-w-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset" role="region" aria-label="Dwell time by swimlane and column" tabIndex={0} data-testid="dwell-scroller">
+        <div className="overflow-x-auto overflow-y-auto max-h-[40vh] min-w-0 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset" role="region" aria-label="Dwell time by swimlane and column" aria-describedby={capNote ? "dwell-swimlanes-note" : undefined} tabIndex={0} data-testid="dwell-scroller">
           {/* Empty state: no swimlanes yet — show a muted placeholder instead of a blank table */}
           {(!data.swimlanes || data.swimlanes.length === 0) && (
             <div className="flex flex-col items-center justify-center gap-2 py-8">
@@ -162,15 +171,27 @@ export default function DwellTable({ data, mode, days }: { data: AnalyticsData; 
                       tier = warn !== null && warn < 1 ? "warning" : "ok";
                     }
                     const level = tier !== null ? HEAT_LEVELS[tier] : null;
+                    // Only "In period" is an average over a counted set of ended stays.
+                    const stays = mode === "throughput" && avg !== null ? sw.throughput_card_count_per_column?.[col] || null : null;
+                    // A split column (#2750): its work and wait means under the total, over the
+                    // stays with a sub-column record, so on older history they need not add up to it.
+                    const split = splitOfCell(sw, col, mode);
                     return (
                       <td
                         key={col}
                         className={`py-1.5 px-3 text-center rounded text-xs ${level ? level.cls : "bg-surface text-fg-tertiary"}`}
-                        title={tooltip}
+                        title={split ? `${tooltip}. Of the stays with a sub-column record: work ${split.work}d, wait ${split.wait}d` : tooltip}
                       >
                         {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                         {avg !== null ? `${avg}d` : "—"}
                         {level && <span className="sr-only"> {level.label}</span>}
+                        {split && (
+                          <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
+                            {`work ${split.work}d · wait ${split.wait}d`}
+                          </span>
+                        )}
+                        {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
+                        {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
                       </td>
                     );
                   })}

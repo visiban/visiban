@@ -1,0 +1,177 @@
+# Entry requirements
+
+<a id="entry-requirements"></a>
+
+!!! info "New in 1.3"
+
+Entry requirements let a column say what a card needs before it enters: an
+amount above a threshold, a field filled in, a dimension satisfied, or a whole
+field set complete. They are the enforceable form of a [column policy's](column-policies.md)
+entry criteria.
+
+## What a requirement can check
+
+| Field type | Conditions |
+|---|---|
+| Text, URL, date, dropdown | is filled |
+| Number | is filled, is more than, is at least, is less than, is at most |
+| Multi-select | is filled, has at least N choices |
+| Dimension | is satisfied, is filled. *Not applicable* in a swimlane counts as satisfied. |
+| Checkbox | Can't be required yet. |
+| A [field set](custom-fields.md) | every field in the set is filled (checkbox fields are ignored) |
+
+A column can have up to 10 requirements. All of them must be met.
+
+## Enforcement modes
+
+Each column chooses one mode. New requirements start in **Warn**.
+
+- **Warn**: the card moves in and a toast says which requirements were not
+  met. The move is recorded with what was not met: the card's History tab and
+  the board's History show "· N entry requirements not met" on that move, and
+  the record names the requirements, never the card's values.
+- **Block**: the move is refused. A board admin can move it anyway with a
+  reason, and so can the card's assignee when the board allows
+  [assignee overrides](board.md#letting-a-cards-assignee-move-it-anyway-since-13). The reason is visible to everyone on
+  the board and is saved to the card's history.
+- **Hard**: the move is refused for every role.
+
+Turning a column's requirements off keeps them saved, so you can turn them
+back on later. Saving an empty requirement list is different: it removes
+every requirement and turns the mode off.
+
+Over MCP, **Block** acts as **Hard**: an MCP tool call can't send an override
+reason, so a move that would need one is refused.
+
+## When a move is refused
+
+When a **Block** or **Hard** column refuses a move, the notice lists what the
+card still needs ("Needs: Amount more than 50,000 and Owner filled.") and
+offers **Fill in and move**. It opens a short form with one field per unmet
+requirement and the rule it must meet. **Save and move** saves the values and
+then moves the card:
+
+- If the save fails, the form stays open with your values and says why.
+- If something is still not met, the form stays open and shows what is still
+  needed.
+- If only a WIP or weight limit still stops the move, the form closes and the
+  limit notice says your values were saved.
+
+Viewers and collaborators can't edit a card's fields, so they get no actions.
+
+On a **Block** column, a board admin also sees **Move anyway (admin
+override)**, and the card's assignee sees **Move anyway (assignee override)**
+when the board allows it and someone else assigned the card to them. A member
+who assigned the card to themselves is told a board admin needs to move it.
+Moving anyway asks for a reason (required, at most 500 characters), which is
+visible to everyone on the board and saved to the card's history. One reason
+covers every limit the move trips, entry requirements and WIP together.
+**Hard** columns offer no override to anyone.
+
+In a **Warn** column the move goes through, and the notice's **Fill in** opens
+the same form, with **Save** only.
+
+**Bulk moves never override.** Cards a column's requirements refuse stay where
+they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
+requirements not met."
+
+## When requirements are checked
+
+- Moving a card **forward** into the column (from a column to its left).
+- Creating a card directly in the column.
+- Restoring an archived card into the column.
+
+They are not checked when a card moves backward, changes swimlane inside the
+same column, moves between sub-columns of a stage, or changes weight. A card
+already in the column is not affected when a requirement is added, and
+clearing a required field later is allowed.
+
+Board import and the demo seed commands restore boards as exported and are
+not checked.
+
+## Export and import
+
+A board export carries each column's requirements and mode, naming fields and
+field sets by name rather than by id. Importing the file restores them on the
+new board. A requirement whose field or field set name matches nothing in the
+file is skipped, and so is one the field's type can't take (for example a
+"has at least N choices" condition on a number field, or a count below 1);
+each skip is listed in `import_summary.warnings`. A column left with no
+requirements imports with the mode off. Override history is not exported.
+
+## Which swimlanes a requirement applies to
+
+You don't choose swimlanes for a requirement. It follows the field set its
+field belongs to: a field in a set shown only in some swimlanes is required
+only in those swimlanes, and an ungrouped field is required everywhere.
+Deleting that set, or moving the field out of it, makes the requirement apply
+in every swimlane; the field set editor lists the affected requirements before
+you save.
+
+## On the board
+
+*Added in 1.3* (#2656). The board shows which cards don't meet their column's requirements, computed in the browser from the board itself, so it costs no extra request:
+
+- **Card face.** A card that doesn't meet the requirements of the column it is in, in its swimlane, shows "1 requirement unmet" (or "2 requirements unmet") after its status line. A card that an admin, or the card's eligible assignee, moved in past a Block column with an override shows "Overridden · 2 unmet" instead. The override counts for the current visit to its column only: a card that leaves the column and comes back in without an override shows the plain unmet line again. The dense layout shows "2 unmet". Clearing a required value after a card entered the column is allowed and shows the same line. The line goes away once the card meets every requirement, or leaves the column.
+- **Column header.** The count line adds "3 unmet" after the WIP and weight figures, and a third line names the mode and the swimlanes the rules cover: "Entry: Block · Enterprise, Mid-market" (no swimlane names when a rule covers every swimlane, "· 3 lanes" beyond two). A collapsed column shows the mode glyph and reads out the mode and the unmet count.
+- **Filter.** Filters › **Entry requirements**: Any, "Unmet entry requirements (N)" or "Overridden (N)". It is offered only when some column has a mode set, and it is saved with a saved filter.
+- **Drag verdict.** Dragging a card forward into a Block or Hard column it doesn't meet shows "⚠ 2 entry requirements unmet · Proposal" (⛔ for Hard) on the cell before the drop, and screen readers hear "Column "Proposal" has 2 entry requirements this card doesn't meet. You can override." if you are an admin or the card's eligible assignee, "Admins can override." for anyone else (or "No one can override." on a Hard column). That verdict replaces the column's policy "Entry: …" message and its confirm, since the move would be refused first. A Warn column shows no verdict; screen readers hear that the move will be flagged.
+
+Unmet is shown in amber, never red: a card that doesn't meet a requirement is not in error. Share links show none of this.
+
+## Setting them up
+
+Board admins set requirements in **Board settings › Rules & limits › Entry
+requirements**, or from a column's **⋮** menu with **Entry requirements…**,
+which opens the same place with that column selected. Search **Find a setting**
+for "entry requirements" to jump there.
+
+1. Pick the column in the strip at the top. Each column's marker shows its
+   mode: a plain ring for off, ⚠ for Warn, a lock for Block and ⛔ for Hard.
+2. Add conditions with **+ Field condition** (choose a field, then *is filled*,
+   *is more than*, *is at least*, *is less than*, *is at most*, *has at least
+   N choices* or *is satisfied*, depending on the field's type) or **+ Whole
+   field set complete**. A number condition's value box shows the field's
+   format, such as `%` or `$`; type the number only. Every condition must hold. Checkbox fields can't be required yet. A column can
+   have up to 10 conditions.
+3. Choose what happens when a card doesn't meet them: **Warn** (let it in and
+   flag it; the default), **Block** (board admins, and assignees when the board
+   allows it, can move it anyway with a reason) or **Hard** (no override).
+4. Select **Save requirements**. The "Applies to" line under the conditions
+   shows which swimlanes they cover; it follows the field sets, so it is not
+   chosen here. When it names swimlanes, a note below says "Set by the field
+   set's lanes. Change them in Field sets.", and **Field sets** opens that
+   section of Board settings.
+
+Turning **Requirements on** off keeps the saved conditions but stops checking
+them. A column with **Requirements on** and no conditions saves as off, and
+the editor says "Add at least one condition to turn requirements on." If the
+board has no card fields yet, the editor says "Add card fields first (Board
+settings > Card fields)." and hides **+ Field condition**. Switching columns
+with unsaved edits shows an inline Discard/Cancel prompt; Escape cancels it.
+Everyone else on the board reads one sentence per column and the note
+"Only board admins can change entry requirements."
+
+When a move is refused, the notice reads "Can't move to {column}" and lists
+what the card needs. An override always asks for a reason, which everyone on
+the board can see. After a Warn move, a notice says how many requirements are
+not met, with **Fill in**, which opens the card. Screen readers hear the
+refusal as a count (for example "2 entry requirements unmet"); the "Needs:"
+list is in the visible body only.
+
+Warn is announced after a move, including a move forced past a WIP limit.
+Creating or restoring a card into a Warn column records the unmet list on the
+movement and returns `entry_unmet`, but shows no toast yet.
+
+Two aids are not built yet: a save-time confirm of how many cards would be
+blocked, and a footer showing how many cards don't meet the requirements
+today. They are tracked in #2649.
+
+Deleting a field set, saving a set so a field leaves a lane-limited set, or
+changing a set's scope from swimlanes to all lists the requirements that would then apply in every swimlane before it goes
+ahead.
+
+## API
+
+See [`PUT .../columns/{id}/entry-requirements/`](../api/boards.md#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923)
+and the [`entry_requirements_unmet` error](../api/cards.md#entry-requirements-since-13-1923).

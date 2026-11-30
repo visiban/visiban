@@ -83,7 +83,7 @@ check "regression-check positive = 2" \
 check "regression-check yield = 66.7% (2 of 3 runs found something)" \
   "$([ "$(get gates regression-check yield_pct)" == "66.7" ] && echo 0 || echo 1)"
 check "regression-check verdict is inconclusive below the 10-run threshold" \
-  "$(get gates regression-check verdict | grep -q 'inconclusive' && echo 0 || echo 1)"
+  "$(get gates regression-check verdict | grep >/dev/null 'inconclusive' && echo 0 || echo 1)"
 
 # --- n/a must never count toward the run denominator -----------------------
 check "migration-check has 0 runs (its only line is n/a)" \
@@ -128,12 +128,12 @@ PYEOF
 check "changelog has 0 numeric runs and 1 unscored (deliverable) line" \
   "$([ "$(get gates changelog runs)" == "0" ] && [ "$(get gates changelog unscored)" == "1" ] && echo 0 || echo 1)"
 check "changelog verdict names it a deliverable gate, not a yield verdict" \
-  "$(get gates changelog verdict | grep -q 'deliverable gate' && echo 0 || echo 1)"
+  "$(get gates changelog verdict | grep >/dev/null 'deliverable gate' && echo 0 || echo 1)"
 
 # --- Text-mode output runs without crashing and mentions adoption ----------
 TEXT_OUT="$(python3 "$SCRIPT" --input "$FIXTURE")"
 check "text output reports adoption 4/5" \
-  "$(printf '%s' "$TEXT_OUT" | grep -q '4/5' && echo 0 || echo 1)"
+  "$(grep -q '4/5' <<<"$TEXT_OUT" && echo 0 || echo 1)"
 
 # get_sep <key> [<key> ...] — same as get(), against the separator-edge-case
 # fixture's output file.
@@ -328,17 +328,17 @@ check "cost: security-review ran 5.50 vs n/a 2.50" \
   "$([ "$(cj "$C" cost by_gate security-review mean_est_cost_usd_ran)" = 5.5 ] && [ "$(cj "$C" cost by_gate security-review mean_est_cost_usd_na)" = 2.5 ] && echo 0 || echo 1)"
 COST_TEXT="$(python3 "$SCRIPT" --input "$COST_FIXTURE")"
 check "cost text: a disabled class reads 'disabled', not 0" \
-  "$(printf '%s\n' "$COST_TEXT" | grep -E '^fix ' | grep -q 'disabled' && ! printf '%s\n' "$COST_TEXT" | grep -E '^fix ' | grep -q '0.00 USD' && echo 0 || echo 1)"
+  "$(grep -q 'disabled' <<<"$(grep -E '^fix ' <<<"$COST_TEXT")" && ! grep -q '0.00 USD' <<<"$(grep -E '^fix ' <<<"$COST_TEXT")" && echo 0 || echo 1)"
 check "cost text: no fenced/commented/Notes figure leaks into a mean" \
-  "$(! printf '%s' "$COST_TEXT" | grep -qE '99\.00|50\.00|999' && echo 0 || echo 1)"
+  "$(! grep -qE '99\.00|50\.00|999' <<<"$COST_TEXT" && echo 0 || echo 1)"
 O="$TMP/off_out.json"
 check "cost (all off): window state disabled, by_gate empty" \
   "$([ "$(cj "$O" cost state)" = '"disabled"' ] && [ "$(cj "$O" cost by_gate)" = '{}' ] && echo 0 || echo 1)"
 OFF_TEXT="$(python3 "$SCRIPT" --input "$OFF_FIXTURE")"
 check "cost text (all off): says disabled by choice, not 'no MR carries ... yet'" \
-  "$(printf '%s' "$OFF_TEXT" | grep -q 'cost ledger disabled on 2 MR(s): nothing recorded, by choice' && ! printf '%s' "$OFF_TEXT" | grep -q 'line yet' && echo 0 || echo 1)"
+  "$(grep -q 'cost ledger disabled on 2 MR(s): nothing recorded, by choice' <<<"$OFF_TEXT" && ! grep -q 'line yet' <<<"$OFF_TEXT" && echo 0 || echo 1)"
 check "cost text (no cost lines): says not recorded yet" \
-  "$(printf '%s' "$TEXT_OUT" | grep -q 'No MR carries a `subagent-tokens:`' && echo 0 || echo 1)"
+  "$(grep -q 'No MR carries a `subagent-tokens:`' <<<"$TEXT_OUT" && echo 0 || echo 1)"
 
 # --- Per-MR cost comes from windowed records, not the `## Gates` snapshot (#2154) ---
 # cost_records_fixture.json (token user id 7): !20-!22 a wave whose go-ahead snapshots overlap
@@ -378,14 +378,14 @@ print(0 if c["est_costed"] + sum(len(v) for v in c["excluded"].values()) + c["di
 PYEOF
 )"
 check "records text: names each exclusion with its count and MR ids" \
-  "$(printf '%s' "$REC_TEXT" | grep -q 'legacy record with no window start (orchestrator row not windowed): 1 MR(s), !23' && printf '%s' "$REC_TEXT" | grep -q 'notes unreadable: 1 MR(s), !26' && echo 0 || echo 1)"
+  "$(grep -q 'legacy record with no window start (orchestrator row not windowed): 1 MR(s), !23' <<<"$REC_TEXT" && grep -q 'notes unreadable: 1 MR(s), !26' <<<"$REC_TEXT" && echo 0 || echo 1)"
 check "records text: every MR read is accounted for (costed + excluded + off), including those with no cost lines in ## Gates" \
-  "$(printf '%s' "$REC_TEXT" | grep -q 'Accounted for: 18 MRs read = 7 costed from records + 11 excluded (reasons below) + 0 `cost-ledger: off`' && printf '%s' "$REC_TEXT" | grep -q 'not read because of the window cap: 0' && echo 0 || echo 1)"
+  "$(grep -q 'Accounted for: 18 MRs read = 7 costed from records + 11 excluded (reasons below) + 0 `cost-ledger: off`' <<<"$REC_TEXT" && grep -q 'not read because of the window cap: 0' <<<"$REC_TEXT" && echo 0 || echo 1)"
 CAP_TEXT="$(python3 "$SCRIPT" --input "$REC_FIXTURE" --window 4)"
 check "records text: an --input cut by --window prints how many MRs were not read" \
-  "$(printf '%s' "$CAP_TEXT" | grep -q 'not read because of the window cap: 14' && echo 0 || echo 1)"
+  "$(grep -q 'not read because of the window cap: 14' <<<"$CAP_TEXT" && echo 0 || echo 1)"
 check "records text: no snapshot or other-user figure leaks into a mean" \
-  "$(! printf '%s' "$REC_TEXT" | grep -E '^(feat|fix|docs|chore) ' | grep -qE '9\.33|12\.00|99\.00|50\.00' && echo 0 || echo 1)"
+  "$(! grep -qE '9\.33|12\.00|99\.00|50\.00' <<<"$(grep -E '^(feat|fix|docs|chore) ' <<<"$REC_TEXT")" && echo 0 || echo 1)"
 
 # --- Rescue lines (#2304): zero is reported, every choice is present ------
 check "rescue block lists all four choices with zero counts when no MR reports one" \
@@ -412,12 +412,12 @@ sys.exit(0 if ok else 1)
 PYEOF
 )"
 check "rescue text report names the section and the fable row" \
-  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep -q 'fable  *1  (resolved 1' && echo 0 || echo 1)"
+  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep >/dev/null 'fable  *1  (resolved 1' && echo 0 || echo 1)"
 check "rescue text report carries the unrecordable-counts note (macrodream/blueprint#403)" \
-  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep -q 'not recordable from MR ledgers.*storage artifact, not a measurement' && echo 0 || echo 1)"
+  "$(python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep >/dev/null 'not recordable from MR ledgers.*storage artifact, not a measurement' && echo 0 || echo 1)"
 check "rescue JSON: no malformed line, so malformed is 0 and no warning is printed" \
   "$(python3 -c "import json,sys; sys.exit(0 if json.load(open('$TMP/rescue.json'))['rescue']['malformed']==0 else 1)" \
-     && ! python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep -q 'malformed .rescue:' && echo 0 || echo 1)"
+     && ! python3 "$SCRIPT" --input "$REPO_ROOT/scripts/tests/fixtures/kaizen/rescue_fixture.json" | grep >/dev/null 'malformed .rescue:' && echo 0 || echo 1)"
 
 # Malformed `rescue:` lines are not counted as rescues; the count is exposed and the text report warns.
 cat > "$TMP/rescue_malformed.json" <<'JSONEOF'
@@ -436,7 +436,7 @@ sys.exit(0 if r["malformed"] == 2 and r["rescues"] == 1 and r["reported"] == 1 a
 PYEOF
 )"
 check "rescue malformed: the text report warns they are not counted" \
-  "$(python3 "$SCRIPT" --input "$TMP/rescue_malformed.json" | grep -q 'warning: 2 malformed .rescue:. line(s).*not counted' && echo 0 || echo 1)"
+  "$(python3 "$SCRIPT" --input "$TMP/rescue_malformed.json" | grep >/dev/null 'warning: 2 malformed .rescue:. line(s).*not counted' && echo 0 || echo 1)"
 
 echo ""
 if [[ "$fail" -eq 0 ]]; then

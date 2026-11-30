@@ -1,4 +1,5 @@
 import type React from "react";
+import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import type { BoardFull, CustomFieldDefinition, CustomFieldSet, CustomFieldValue } from "../types";
@@ -7,21 +8,33 @@ import {
 } from "../utils/fieldSets";
 import { fieldSetSizeKey, loadSizes, MAX_ENTRIES } from "../hooks/useFieldSetSizePref";
 import { pruneSetFields, pruneSetLane } from "../utils/fieldSets";
+import { widenedRequirementsSentence } from "../utils/fieldSetSettings";
 import { withCardDefinitions } from "../hooks/useBoard";
 import CustomFieldValueInput from "../components/Card/CustomFieldValueInput";
 
-// Stubbed by default; a test that needs the real editor behavior flips `realRow`.
-const rowMode = vi.hoisted(() => ({ realRow: false }));
+// Stubbed by default; a test that needs the real editor behavior flips `realRow`. `focusedOnMount`, when set,
+// collects the rows that already held focus when their own passive mount effect ran.
+const rowMode = vi.hoisted(() => ({ realRow: false, focusedOnMount: null as string[] | null }));
 vi.mock("../components/Card/CustomFieldEditRow", async (importOriginal) => {
   const Real = (await importOriginal<typeof import("../components/Card/CustomFieldEditRow")>()).default;
+  const { useEffect, useRef } = await import("react");
+  function StubRow({ name, value }: { name: string; value: string }) {
+    const ref = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+      if (rowMode.focusedOnMount && ref.current === document.activeElement) rowMode.focusedOnMount.push(name);
+    }, [name]);
+    return <input ref={ref} aria-label={name} defaultValue={value} />;
+  }
   return {
     default: (props: React.ComponentProps<typeof Real>) =>
-      rowMode.realRow ? <Real {...props} /> : <input aria-label={props.definition.name} defaultValue={props.value ?? ""} />,
+      rowMode.realRow ? <Real {...props} /> : <StubRow name={props.definition.name} value={props.value ?? ""} />,
   };
 });
 vi.mock("../api/boards", () => ({
   createFieldSet: vi.fn(), updateFieldSet: vi.fn(), deleteFieldSet: vi.fn(), listFieldSets: vi.fn(),
   reorderFieldSets: vi.fn(), reorderCustomFields: vi.fn(), copyFieldSet: vi.fn(), listAllBoards: vi.fn(), listCustomFieldDefinitions: vi.fn(),
+  // #1923 dry runs: nothing widens unless a test says so.
+  previewDeleteFieldSet: vi.fn().mockResolvedValue([]), previewUpdateFieldSet: vi.fn().mockResolvedValue([]),
 }));
 import * as api from "../api/boards";
 import FieldSetBlocks, { MAXIMIZE_ESCAPE_PRIORITY } from "../components/Card/FieldSetBlocks";
@@ -149,11 +162,15 @@ describe("FieldSetBlocks", () => {
     expect(screen.getByTestId("field-set-max-region").className).toContain("scroll-pb-8");
     expect(screen.getByText("Deal › Field sets")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous field set" })).toHaveAttribute("aria-disabled", "true");
+    // #2672: the set's position shows beside the progress, not only in the status region.
+    expect(screen.getByTestId("field-set-max-position")).toHaveTextContent(/^\d+ of \d+ filled · 1 of \d+ sets$/);
     fireEvent.click(screen.getByRole("button", { name: "Next field set" }));
+    expect(screen.getByTestId("field-set-max-position")).toHaveTextContent(/· 2 of \d+ sets$/);
     expect(screen.getByText("Showing Money, 2 of 3.")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("field-set-maximized")).toBeNull());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Maximize Money" })).toHaveFocus());
+    // In the commit that unmounts the layer (a layout effect, #2632), so no waiting.
+    expect(screen.getByRole("button", { name: "Maximize Money" })).toHaveFocus();
   });
 
   it("shows an out-of-lane set with a value collapsed with 'Not used in'", () => {
@@ -335,6 +352,19 @@ describe("FieldSetBlocks focus, empty states and live updates (#2570)", () => {
     expect(screen.getByLabelText("Metrics")).toHaveFocus();
   });
 
+  it("focuses the first field in the commit that unmounts Fill in, before passive effects (#2632)", () => {
+    // A child's passive mount effect runs before its parent's, so Metrics sees focus there only when
+    // FieldSetBlocks moved it in a layout effect.
+    rowMode.focusedOnMount = [];
+    try {
+      renderBlocks({ values: [], sets: [fset(1, "MEDDIC", [1, 2])] });
+      fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+      expect(rowMode.focusedOnMount).toEqual(["Metrics"]);
+    } finally {
+      rowMode.focusedOnMount = null;
+    }
+  });
+
   it("says no sets apply only when a lane-scoped set was excluded", () => {
     const { rerender, props } = renderBlocks({ values: [], sets: [fset(1, "Empty", [])] });
     expect(screen.queryByText("No field sets apply to cards in Enterprise.")).toBeNull();
@@ -351,6 +381,61 @@ describe("FieldSetBlocks focus, empty states and live updates (#2570)", () => {
     expect(screen.queryByText(/MEDDIC was removed/)).toBeNull();
     act(() => { input.blur(); });
     expect(screen.getByText(/MEDDIC was removed/)).toBeInTheDocument();
+  });
+
+  it("never leaves focus on body when the focused field's block is removed (#2632)", () => {
+    const { props, rerender } = renderBlocks({ values: [], sets: [fset(1, "MEDDIC", [1, 2, 3])] });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    const input = screen.getByLabelText("Metrics");
+    expect(input).toHaveFocus();
+    rerender(<div role="dialog"><FieldSetBlocks {...props} sets={[]} /></div>);
+    act(() => { input.blur(); });
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+  });
+
+  it("does not steal focus when the user tabs away as a held regroup applies (#2632)", async () => {
+    const user = userEvent.setup();
+    const { props, rerender } = renderBlocks({ values: [], sets: [fset(1, "MEDDIC", [1, 2, 3])] });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    const input = screen.getByLabelText("Metrics");
+    expect(input).toHaveFocus();
+    rerender(<div role="dialog"><FieldSetBlocks {...props} sets={[fset(1, "MEDDIC", [1, 2, 3], { name: "Renamed" } as never)]} /></div>);
+    await user.tab();
+    expect(screen.getByLabelText("Champion")).toHaveFocus();
+  });
+
+  it("falls back to Other fields when the user tabs to a control inside the block being removed (#2632)", async () => {
+    const user = userEvent.setup();
+    const { props, rerender } = renderBlocks({ values: [], sets: [fset(1, "MEDDIC", [1, 2, 3])] });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    const input = screen.getByLabelText("Metrics");
+    expect(input).toHaveFocus();
+    // Held: Metrics keeps focus, so MEDDIC's removal waits for the blur.
+    rerender(<div role="dialog"><FieldSetBlocks {...props} sets={[]} /></div>);
+    expect(screen.getByTestId("field-set-s1")).toBeInTheDocument();
+    // Tab lands on Champion, which goes with MEDDIC when the removal applies.
+    await user.tab();
+    expect(screen.queryByTestId("field-set-s1")).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(within(screen.getByTestId(`field-set-${OTHER_FIELDS_KEY}`)).getByRole("button", { expanded: true }));
+  });
+
+  it("does not run the focus check when focusout carries a relatedTarget, even with body active mid-blur (#2632)", () => {
+    const { props, rerender } = renderBlocks({ values: [], sets: [fset(1, "MEDDIC", [1, 2, 3])] });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    const input = screen.getByLabelText("Metrics");
+    rerender(<div role="dialog"><FieldSetBlocks {...props} sets={[fset(1, "MEDDIC", [1, 2, 3], { name: "Renamed" })]} /></div>);
+    const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
+    // During a real blur, activeElement is already body while focusout dispatches.
+    Object.defineProperty(document, "activeElement", { get: () => document.body, configurable: true });
+    try {
+      act(() => { fireEvent.focusOut(input, { relatedTarget: screen.getByLabelText("Champion") }); });
+      expect(focusSpy).not.toHaveBeenCalled();
+    } finally {
+      delete (document as unknown as { activeElement?: unknown }).activeElement;
+      focusSpy.mockRestore();
+    }
   });
 
   it("keeps focus on the Maximize layer after Escape reverts a text field", () => {
@@ -563,6 +648,23 @@ describe("field set editor controls (#2570, ux-design section 4)", () => {
     expect(screen.getByLabelText("Name")).toBeInTheDocument();
   });
 
+  it("shows the design's helper lines: description limit, out-of-lane rule, field moves (#2672)", () => {
+    mount();
+    open();
+    const description = screen.getByLabelText(/Description \(optional\)/);
+    expect(description).toHaveAttribute("maxLength", "120");
+    expect(description).toHaveAccessibleDescription("Shown under the set name on cards. Up to 120 characters.");
+    expect(screen.getByText("Fields from another set move out of it.")).toBeInTheDocument();
+    const outOfLane = "A card in another lane that already has a value in one of these fields still shows the set, collapsed.";
+    if (!(screen.getByLabelText("Only cards in these swimlanes") as HTMLInputElement).checked) {
+      expect(screen.queryByText(outOfLane)).toBeNull();
+      fireEvent.click(screen.getByLabelText("Only cards in these swimlanes"));
+    }
+    expect(screen.getByText(outOfLane)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Every card"));
+    expect(screen.queryByText(outOfLane)).toBeNull();
+  });
+
   it("picks swimlanes in a dropdown", async () => {
     mount();
     open();
@@ -597,5 +699,40 @@ describe("field set editor controls (#2570, ux-design section 4)", () => {
     await screen.findByRole("alert");
     expect((onSets.mock.calls[0][0] as CustomFieldSet[]).map((s) => s.id)).toEqual([2, 1]);
     expect((onSets.mock.calls[1][0] as CustomFieldSet[]).map((s) => s.id)).toEqual([1, 2]);
+  });
+});
+
+describe("Field sets: entry requirements a change widens (#1923, owner Q3)", () => {
+  it("names a set_complete row by its set, not a field", () => {
+    expect(widenedRequirementsSentence([
+      { column_name: "Proposal", field_name: null, field_set_name: "MEDDIC" },
+      { column_name: "Won", field_name: null },
+    ])).toEqual(["2 entry requirements will then apply in every swimlane (Proposal: MEDDIC complete; Won: Field set complete)."]);
+  });
+
+  const affected = [{ requirement_uid: "r1", column_uid: "c2", column_name: "Proposal", operator: "filled" as const, field_uid: "f1", field_name: "Amount" }];
+  const mount = () => render(<BoardSettingsFieldSetsSection board={board} isAdmin onFieldSetsUpdated={vi.fn()} onFieldsUpdated={vi.fn()} />);
+
+  it("the delete confirm lists them from the dry run", async () => {
+    vi.mocked(api.previewDeleteFieldSet).mockResolvedValueOnce(affected);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: /^MEDDIC/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete set" }));
+    expect(await screen.findByText(/1 entry requirement will then apply in every swimlane \(Proposal: Amount\)\./)).toBeInTheDocument();
+    expect(api.previewDeleteFieldSet).toHaveBeenCalledWith(1, board.custom_field_sets![0].id);
+  });
+
+  it("a save that widens them confirms first, then saves", async () => {
+    vi.mocked(api.previewUpdateFieldSet).mockResolvedValueOnce(affected);
+    vi.mocked(api.updateFieldSet).mockResolvedValue(board.custom_field_sets![0] as never);
+    vi.mocked(api.listFieldSets).mockResolvedValue(board.custom_field_sets as never);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: /^MEDDIC/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Name/ }), { target: { value: "MEDDIC 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save field set" }));
+    expect(await screen.findByText(/Save MEDDIC 2\? 1 entry requirement will then apply in every swimlane/)).toBeInTheDocument();
+    expect(api.updateFieldSet).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save set" }));
+    await waitFor(() => expect(api.updateFieldSet).toHaveBeenCalled());
   });
 });

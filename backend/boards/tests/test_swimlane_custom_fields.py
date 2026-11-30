@@ -716,10 +716,16 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
         """
         from boards.models import BoardEvent
 
+        from boards.models import SwimlaneCustomFieldDefinition
+
         before = BoardEvent.objects.count()
+        # #2658: a create materializes an unset board first, one updated event per NULL row,
+        # preceded by one bulk_updated event carrying all of them (#2712).
+        nulls = SwimlaneCustomFieldDefinition.objects.filter(band_visibility__isnull=True).count()
+        self.assertGreater(nulls, 0)
         r = self.client.post(self.url, {"name": "Tier"}, format="json")
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(BoardEvent.objects.count(), before + 1)
+        self.assertEqual(BoardEvent.objects.count(), before + 1 + nulls + 1)
         self.assertEqual(
             BoardEvent.objects.latest("id").event, "swimlane_custom_field.created"
         )
@@ -732,6 +738,7 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
             broadcast.EVT_SWIMLANE_CUSTOM_FIELD_UPDATED,
             broadcast.EVT_SWIMLANE_CUSTOM_FIELD_DELETED,
             broadcast.EVT_SWIMLANE_CUSTOM_FIELD_REORDERED,
+            broadcast.EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
         ):
             self.assertIn(name, broadcast.BOARD_CHANNEL_EVENTS)
 
@@ -841,7 +848,7 @@ class SwimlaneCustomFieldExportTests(SwimlaneCustomFieldTestBase):
 
     def test_csv_uses_a_distinct_header_prefix(self):
         r = self.client.get(self.export_url)
-        header = r.content.decode().splitlines()[0]
+        header = r.getvalue().decode().splitlines()[0]
         self.assertIn("Swimlane Custom: Region", header)
         # The card-field namespace must not be reused — a board may define a
         # card field and a row field with the same name.
@@ -849,14 +856,14 @@ class SwimlaneCustomFieldExportTests(SwimlaneCustomFieldTestBase):
 
     def test_csv_denormalizes_the_value_onto_the_card_row(self):
         r = self.client.get(self.export_url)
-        body = r.content.decode()
+        body = r.getvalue().decode()
         self.assertIn("EMEA", body)
 
     def test_csv_withholds_an_admin_only_column_from_a_member(self):
         r = self._client_for(self.member).get(self.export_url)
         if r.status_code != status.HTTP_200_OK:
             self.skipTest("board export is admin-restricted in this configuration")
-        body = r.content.decode()
+        body = r.getvalue().decode()
         self.assertNotIn("Swimlane Custom: ARR", body)
         self.assertNotIn("250000", body)
 
@@ -962,6 +969,7 @@ class SwimlaneCustomFieldQueryCountTests(SwimlaneCustomFieldTestBase):
             _make_card(column, lane, title=f"Export card {i}")
         with CaptureQueriesContext(connection) as ctx:
             r = self.client.get(url)
+            r.getvalue()  # streamed (#2585): the card queries run here
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         baseline = len(ctx.captured_queries)
 
@@ -969,6 +977,7 @@ class SwimlaneCustomFieldQueryCountTests(SwimlaneCustomFieldTestBase):
             _make_card(column, lane, title=f"Extra export card {i}")
         with CaptureQueriesContext(connection) as ctx:
             r = self.client.get(url)
+            r.getvalue()
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertEqual(len(ctx.captured_queries), baseline)
 
@@ -1310,7 +1319,7 @@ class SwimlaneCustomFieldMultiSelectTypeTests(SwimlaneCustomFieldTestBase):
             value='["EMEA","APAC"]',
         )
         r = self.client.get(f"/api/v1/boards/{self.board.id}/export/")
-        rows = list(csv.reader(io.StringIO(r.content.decode())))
+        rows = list(csv.reader(io.StringIO(r.getvalue().decode())))
         col = rows[0].index("Swimlane Custom: Markets")
         self.assertEqual(rows[1][col], "EMEA; APAC")
 
@@ -1536,7 +1545,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
             (schema["number_prefix"], schema["number_suffix"], schema["number_decimals"]),
             ("$", "", 2),
         )
-        rows = list(csv.reader(io.StringIO(self.client.get(export_url).content.decode())))
+        rows = list(csv.reader(io.StringIO(self.client.get(export_url).getvalue().decode())))
         self.assertEqual(rows[1][rows[0].index("Swimlane Custom: ARR")], "250000")
 
 

@@ -1,5 +1,5 @@
 import client from "./client";
-import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo } from "../types";
+import type { CardChildrenRollup, Card, CardActivity, CardAttachment, CardBlock, CardGateTransition, CardChecklistItem, CardMovement, CardComment, CardRelation, CardRelationDirection, Priority, CardTimelineEntry, CustomFieldValue, CardExternalRef, CardParent, ParentBoardOption, ParentCandidate, ChildBoardOptions, ChildCandidate, CardChildrenRead, CardOverrideInfo, ChildrenView, EntryUnmetItem } from "../types";
 import { pickPlannedFields, type CardPlannedFields } from "../utils/plannedFields";
 
 export interface CardPatch {
@@ -40,19 +40,28 @@ export const createCard = (boardId: number, data: {
 export const updateCard = (boardId: number, cardId: number, data: CardPatch) =>
   client.patch<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/`, data).then((r) => r.data);
 
+/** Replace one dimension's plan on a card (#1922). A full replace: an omitted key is cleared. */
+export const putDimensionPlan = (
+  boardId: number,
+  cardId: number,
+  fieldId: number,
+  data: { owner_id: number | null; next_action: string; target_date: string | null },
+) => client.put<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/dimension-plans/${fieldId}/`, data).then((r) => r.data);
+
 export const deleteCard = (boardId: number, cardId: number) =>
   client.delete(`/api/v1/boards/${boardId}/cards/${cardId}/`);
 
 export const moveCard = (boardId: number, cardId: number, data: {
   column_id: number;
-  swimlane_id: number;
+  /** Omitted (since 1.3, #2370): the card stays in its current lane, read by the server under the move's lock. */
+  swimlane_id?: number;
   position: number;
   version?: number;
   /** Gated stages (#1102): omitted keeps the sub-column within a column and starts at 0 in a new one. */
   gates_passed?: number;
   /** Required by the server on the assignee override (#1923). */
   override_reason?: string;
-}, force?: boolean) => client.post<{ card: Card; movement?: CardMovement; gate_transitions?: CardGateTransition[]; override?: CardOverrideInfo }>(
+}, force?: boolean) => client.post<{ card: Card; movement?: CardMovement; gate_transitions?: CardGateTransition[]; override?: CardOverrideInfo; entry_unmet?: EntryUnmetItem[] }>(
   `/api/v1/boards/${boardId}/cards/${cardId}/move/${force ? "?force=true" : ""}`, data
 ).then((r) => r.data);
 
@@ -323,12 +332,29 @@ export const getChildBoardOptions = (boardId: number, cardId: number) =>
   client.get<ChildBoardOptions>(`/api/v1/boards/${boardId}/cards/${cardId}/child-board-options/`).then((r) => r.data);
 
 /** `POST /boards/{b}/cards/{id}/children/`: create a card on `targetBoardId` and link it under this one. */
-export const addChild = (boardId: number, cardId: number, data: { board_id: number; title: string; apply_default_team?: boolean; expected_assignee_id?: number | null; needed_at_column?: number | null }) =>
+export const addChild = (boardId: number, cardId: number, data: { board_id: number; title: string; apply_default_team?: boolean; expected_assignee_id?: number | null; needed_at_column?: number | null; due_date?: string | null }) =>
   client.post<Card>(`/api/v1/boards/${boardId}/cards/${cardId}/children/`, data).then((r) => r.data);
 
 /** `GET /boards/{b}/cards/{id}/children/`: one page of a parent's children, per viewer (#1104, #2209). */
 export const getCardChildren = (boardId: number, cardId: number, offset = 0, signal?: AbortSignal) =>
   client.get<CardChildrenRead>(`/api/v1/boards/${boardId}/cards/${cardId}/children/`, { params: offset ? { offset } : undefined, signal }).then((r) => r.data);
+
+/** Children mode on the Board tab (#2370): lane rollups and 20 parent rows a page, all per viewer. */
+export const getChildrenView = (
+  boardId: number,
+  params: { lane?: number | null; cursor?: string | null; done?: boolean; countsOnly?: boolean },
+  signal?: AbortSignal,
+) =>
+  client.get<ChildrenView>(`/api/v1/boards/${boardId}/children-view/`, {
+    params: {
+      ...(params.lane != null ? { lane: params.lane } : {}),
+      ...(params.cursor ? { cursor: params.cursor } : {}),
+      ...(params.done ? { done: "true" } : {}),
+      // Lane counts only (#2370 perf): the server skips the page of rows.
+      ...(params.countsOnly ? { counts_only: "true" } : {}),
+    },
+    signal,
+  }).then((r) => r.data);
 
 /** Up to 20 cards on child board `childBoardId` that could be linked under this card: Link existing (#2209). */
 export const getChildCandidates = (
