@@ -165,6 +165,43 @@ class _Slot:
         return {"key": self.key, "name": self.name, "member_keys": list(self.member_keys)}
 
 
+def _rank_groups(flow, flow_range, grouping):
+    """``(group keys, most active cards first; uids of the active cards)``. The same whatever the anchor."""
+    dated = grouping.by == SWIMLANE
+    active = {}
+    active_uids = set()
+    for card in flow.cards:
+        lanes = set() if dated else None
+        if _is_active(flow, flow_range, card, lanes):
+            active_uids.add(card.uid)
+            if dated:
+                keys = {grouping.lane_key(lane) for lane in lanes} - {None}
+            else:
+                keys = grouping.keys_by_card.get(card.id, ())
+            for key in keys:
+                active[key] = active.get(key, 0) + 1
+    return sorted(active, key=lambda key: (-active[key], grouping.order[key])), active_uids
+
+
+def grouped_flow(flow, flow_range, grouping, anchor):
+    """The request's one ``GroupedFlow``, kept on the flow so the sections share it (#2784).
+
+    Only a swimlane group depends on ``anchor`` (#2334): any other grouping has
+    exactly one instance, and swimlane has one per anchor over one ranking.
+    Readers must not change it.
+    """
+    if grouping.by != SWIMLANE:
+        anchor = CURRENT
+    shared = (id(grouping), flow_range.start, flow_range.end)
+    key = ("grouped", anchor, *shared)
+    if key not in flow.memo:
+        ranking = flow.memo.get(("ranking", *shared))
+        if ranking is None:
+            ranking = flow.memo[("ranking", *shared)] = _rank_groups(flow, flow_range, grouping)
+        flow.memo[key] = GroupedFlow(flow, flow_range, grouping, anchor, ranking)
+    return flow.memo[key]
+
+
 class GroupedFlow:
     """The ranked groups, shared by all four endpoints so they agree on order and colors.
 
@@ -179,23 +216,11 @@ class GroupedFlow:
     only the visits that ended from that swimlane (``lane_before`` each end).
     """
 
-    def __init__(self, flow, flow_range, grouping, anchor=CURRENT):
+    def __init__(self, flow, flow_range, grouping, anchor=CURRENT, ranking=None):
         self.flow = flow
         self.grouping = grouping
         dated = grouping.by == SWIMLANE
-        active = {}
-        active_uids = set()
-        for card in flow.cards:
-            lanes = set() if dated else None
-            if _is_active(flow, flow_range, card, lanes):
-                active_uids.add(card.uid)
-                if dated:
-                    keys = {grouping.lane_key(lane) for lane in lanes} - {None}
-                else:
-                    keys = grouping.keys_by_card.get(card.id, ())
-                for key in keys:
-                    active[key] = active.get(key, 0) + 1
-        ranked = sorted(active, key=lambda key: (-active[key], grouping.order[key]))
+        ranked, active_uids = ranking or _rank_groups(flow, flow_range, grouping)
         self.rank = {key: index for index, key in enumerate(ranked)}
         named = ranked if len(ranked) <= MAX_NAMED_GROUPS else ranked[:MAX_NAMED_GROUPS]
         self.slots = [_Slot(key, grouping.names[key], [key]) for key in named]
@@ -283,7 +308,7 @@ class GroupedFlow:
 
 
 def group_cycle_time(payload, flow, flow_range, grouping):
-    grouped = GroupedFlow(flow, flow_range, grouping, COMPLETION)
+    grouped = grouped_flow(flow, flow_range, grouping, COMPLETION)
     results, rest = grouped.per_slot(lambda sub: fm.cycle_time(sub, flow_range))
     lead = payload.get("lead_time")
     # Lead time (#2756) is dated by the same first completion, so it shares the slots.
@@ -302,7 +327,7 @@ def group_cycle_time(payload, flow, flow_range, grouping):
 
 
 def group_throughput(payload, flow, flow_range, grouping, period):
-    grouped = GroupedFlow(flow, flow_range, grouping, COMPLETION)
+    grouped = grouped_flow(flow, flow_range, grouping, COMPLETION)
     results, rest = grouped.per_slot(lambda sub: fm.throughput(sub, flow_range, period))
     for index, sample in enumerate(payload["samples"]):
         sample["by_group"] = [
@@ -326,7 +351,7 @@ def group_throughput(payload, flow, flow_range, grouping, period):
 def group_wip_age(payload, flow, flow_range, grouping):
     # age() is not re-run per group: it queries the blocked cards. The samples
     # are already the in-progress cards, so each group's size is a count.
-    grouped = GroupedFlow(flow, flow_range, grouping, CURRENT)
+    grouped = grouped_flow(flow, flow_range, grouping, CURRENT)
     sizes = [0] * len(grouped.slots)
     excluded = 0
     for sample in payload["samples"]:
@@ -344,7 +369,7 @@ def group_wip_age(payload, flow, flow_range, grouping):
 
 
 def group_dwell(payload, flow, flow_range, grouping):
-    grouped = GroupedFlow(flow, flow_range, grouping, VISIT_END)
+    grouped = grouped_flow(flow, flow_range, grouping, VISIT_END)
     results, rest = grouped.per_slot(lambda sub: fm.column_dwell(sub, flow_range))
     payload["grouping"] = grouped.envelope(
         [
