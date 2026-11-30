@@ -282,12 +282,12 @@ export default function CardExternalRefSection({ externalRef, canEdit, demoReaso
                   className="inline-flex items-center gap-1 min-w-0 flex-1 text-sm text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 >
                   <ExternalRefGlyph className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate font-mono">{current.ref}</span>
+                  <span className="min-w-0 break-all font-mono">{current.ref}</span>
                 </a>
               ) : (
                 <span className="inline-flex items-center gap-1 min-w-0 flex-1 text-sm text-fg-secondary">
                   <ExternalRefGlyph className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate font-mono">{current.ref}</span>
+                  <span className="min-w-0 break-all font-mono">{current.ref}</span>
                 </span>
               )}
               {canEdit && !demoReason && (

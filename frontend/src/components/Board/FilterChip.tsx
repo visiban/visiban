@@ -79,7 +79,7 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
       <span className="truncate min-w-0">{label}</span>
       <button type="button"
         onClick={(e) => { e.stopPropagation(); onDismiss(); }}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
         aria-label={removeName}
         tabIndex={-1}
         className="ml-0.5 text-info-on-tint hover:opacity-80 transition shrink-0 leading-none focus:outline-none max-sm:min-w-11 max-sm:min-h-11"

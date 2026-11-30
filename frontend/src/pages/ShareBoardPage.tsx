@@ -36,20 +36,18 @@ function StaticCardItem({ card, labels }: StaticCardItemProps) {
     >
       <div className="px-2.5 py-2">
         <span className="sr-only">{`Priority: ${card.priority}. `}</span>
-        <p className="text-sm text-fg leading-snug line-clamp-2">{card.title}</p>
+        <p className="text-sm text-fg leading-snug break-words">{card.title}</p>
         {/* Metadata row */}
         {(cardLabels.length > 0 || card.due_date || card.assignee || card.checklist_total > 0 || card.weight > 1) && (
           <div className="flex items-center gap-1 mt-1.5 overflow-hidden flex-wrap">
             {cardLabels.slice(0, 3).map((label) => {
-              const display = label.name.length > 8 ? label.name.slice(0, 7) + "…" : label.name;
               return (
                 <span
                   key={label.id}
-                  className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none shrink-0"
+                  className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none min-w-0 break-words"
                   style={colorChipStyle(label.color)}
-                  title={label.name}
                 >
-                  {display}
+                  {label.name}
                 </span>
               );
             })}

@@ -1244,12 +1244,11 @@ export default function FilterPanel({
                       <button
                         type="button"
                         aria-pressed={applied}
-                        title={sf.name}
                         onClick={() => { onLoadSaved(sf); close(); triggerRef.current?.focus(); }}
                         className={`inline-flex items-center gap-1 max-w-[210px] text-xs rounded-full border px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${applied ? "bg-primary-emphasis/10 text-info-on-tint border-info/40 font-semibold" : "text-fg border-line-boundary hover:bg-surface-hover"}`}
                       >
                         <ActiveMark active={applied} testId="saved-filter-mark" />
-                        <span className="truncate">{sf.name}</span>
+                        <span className="min-w-0 break-words text-left">{sf.name}</span>
                       </button>
                     </li>
                   );

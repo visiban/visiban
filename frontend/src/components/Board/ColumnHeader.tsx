@@ -514,9 +514,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {/* Entry requirements line (#2656): mode by glyph, shape and color
             together (the settings MARKER), lanes after it. */}
         {entryLine && (
-          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary" title={entryLine.text}>
+          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary">
             <span aria-hidden="true" className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls}`}>{MARKER[entryLine.mode].glyph}</span>
-            <span aria-hidden="true" className="truncate">{entryLine.text}</span>
+            <span aria-hidden="true" className="min-w-0 break-words">{entryLine.text}</span>
             <span className="sr-only">
               {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
             </span>

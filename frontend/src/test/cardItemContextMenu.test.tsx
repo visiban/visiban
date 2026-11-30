@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import CardItem from '../components/Card/CardItem'
+import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import type { Card } from '../types'
 
 // Card context menu entry points on the card face (#2059).
@@ -136,5 +137,18 @@ describe('CardItem — context menu entry points (#2059)', () => {
     expect(fireEvent.contextMenu(face(container))).toBe(true)
     rerender(<CardItem card={makeCard()} onOpenMenu={vi.fn()} readOnly />)
     expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
+  })
+})
+
+describe('CardItem — Escape from a control on the card reaches the Escape stack (#2826)', () => {
+  it.each(['card-more-actions', 'card-show-summary', 'external-ref'])('%s', (which) => {
+    const onLower = vi.fn()
+    const card = makeCard({ external_ref: { provider: 'github', ref: 'acme/api#42', url: 'https://github.com/acme/api/pull/42' } } as Partial<Card>)
+    render(<><EscapeLowerHandlers onLower={onLower} /><CardItem card={card} onClick={vi.fn()} onOpenMenu={vi.fn()} /></>)
+    const control = which === 'external-ref'
+      ? screen.getByRole('link', { name: /acme\/api#42/ })
+      : screen.getByTestId(which)
+    fireEvent.keyDown(control, { key: 'Escape' })
+    expect(onLower).toHaveBeenCalled()
   })
 })

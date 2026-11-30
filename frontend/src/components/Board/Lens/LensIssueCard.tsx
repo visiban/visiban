@@ -110,7 +110,7 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
             {issue.milestone && (
               <span className="flex items-center gap-1 min-w-0" title={`Milestone: ${issue.milestone}`}>
                 <span aria-hidden="true">🚩</span>
-                <span className="truncate">{issue.milestone}</span>
+                <span className="min-w-0 break-words">{issue.milestone}</span>
               </span>
             )}
             {ev?.branch && (
@@ -119,7 +119,7 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
                 title={`Linked branch: ${ev.branch}`}
               >
                 <span aria-hidden="true">⎇</span>
-                <span className="truncate font-mono">{ev.branch}</span>
+                <span className="min-w-0 break-all font-mono">{ev.branch}</span>
               </span>
             )}
             {ev?.mr_number != null && ev.mr_url && !isSafeHttpUrl(ev.mr_url) && (
