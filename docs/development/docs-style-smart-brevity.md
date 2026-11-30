@@ -8,7 +8,7 @@ How to rewrite a Visiban docs page so a reader gets the one thing they need firs
 
 ## The one rule
 
-**Brevity cuts words, never facts.** The [long-form page rules](#long-form-pages) say what doesn't belong on a page at all: issue numbers, history, and repeated version notes. Every command, env var, default, version note, warning, and edge case on the old page must be on the new page. If a fact looks too minor to keep, move it lower on the page or into a table. Do not delete it.
+**Brevity cuts words, never facts.** The [long-form page rules](#long-form-pages) say what doesn't belong on a page at all: issue numbers, history, and repeated version notes. Except what those rules remove, every command, env var, default, version note, warning, and edge case on the old page must be on the new page. If a fact looks too minor to keep, move it lower on the page or into a table. Do not delete it.
 
 Before you call a rewrite done, diff the old and new pages for:
 
@@ -234,6 +234,6 @@ What changed, and why:
 - [ ] `check-rewrite-facts.mjs --base origin/main <section>` reports `problems 0`, or only the removals the long-form page rules require, listed in the MR. That means no code block, inline-code token, external or internal link, callout (per severity), blockquote label, bullet lead term, list or table number, version note, or published anchor was lost.
 - [ ] A reviewer read the old and new pages side by side for facts stated only in prose, which the check can't see.
 - [ ] Every warning and danger is still a callout of the same severity.
-- [ ] Every feature or section called out as added after 1.0 carries a `MAJOR.MINOR+` version badge, placed per [Version badges](#version-badges): never in a sentence, never in heading text, never 1.0. Prose version notes stay prose.
+- [ ] Every feature or section called out as added after 1.0 carries a `MAJOR.MINOR+` version badge, placed per [Version badges](#version-badges): never in a sentence, never in heading text, never 1.0. Prose version notes stay prose, except those the long-form page rules remove.
 - [ ] No "Coming in X" or "Ships in X" wording for a version that has shipped. CI's `docs-version-accuracy` job fails on it.
 - [ ] Every page is written in US English.
