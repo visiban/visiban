@@ -81,6 +81,20 @@ def test_ci_slow_job_is_split_into_two_shards_with_distinct_outputs():
 
 
 @pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
+def test_ci_backend_test_shards_keep_each_class_on_one_shard():
+    """#2818: least_duration spread a setUpTestData class over up to eight shards.
+
+    Each shard that ran any of the class's tests re-ran its setUpTestData, so
+    the demo-site seed classes paid one 15-60 s seed per shard. Contiguous
+    chunks keep a class (and so its seed) on one shard.
+    """
+    job = _ci_job("backend-test")
+    assert "--splitting-algorithm duration_based_chunks" in job
+    assert "least_duration" not in job.split("script:", 1)[1]
+    assert "--store-durations" not in job
+
+
+@pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
 def test_ci_coverage_job_still_optionally_needs_the_slow_job():
     needs = _ci_job("backend-test-coverage")
     assert re.search(r"^    - job: backend-test-slow\n      optional: true$", needs, re.M)

@@ -905,49 +905,7 @@ class SeedDemoSiteTests(TestCase):
             ).exists()
         )
 
-    def test_overlay_pipeline_shows_every_stage(self):
-        """#1416: the overlay board's nine-stage pipeline has cards in every
-        stage. Since #1889 the stages, cards and moves are the sales_overlay
-        sample's; a Lost card never passes through Won
-        (DemoSiteHistoryReconciliationTests checks every card's path)."""
-        _seed(demo_site=True)
-        board = Board.objects.get(name="Sales Territory (Overlay)")
-        names = list(board.columns.order_by("position").values_list("name", flat=True))
-        self.assertEqual(
-            names,
-            ["Identify", "Discover", "Qualify", "Shape", "Validate", "Commercial", "Commit", "Won", "Lost"],
-        )
-        for name in names:
-            self.assertTrue(board.cards.filter(column__name=name).exists(), name)
 
-    def test_overlay_coverage_model(self):
-        """#1416/#1447/#1417: AD, Coverage, AE, SA, OAE, OSA and SVC lead the row; each AE has
-        one AD, each overlay AE one overlay SA, each AD one services lead, and
-        one account each is Partial and Gap."""
-        _seed(demo_site=True)
-        board = Board.objects.get(name="Sales Territory (Overlay)")
-        defs = list(SwimlaneCustomFieldDefinition.objects.filter(board=board).order_by("position"))
-        order = [d.name for d in defs]
-        self.assertEqual(order[:7], ["AD", "Coverage", "AE", "SA", "OAE", "OSA", "SVC"])
-        by_name = {d.name: d for d in defs}
-        for name in order[:7]:
-            self.assertTrue(by_name[name].show_on_row and not by_name[name].is_admin_only, name)
-        rows = {
-            lane.name: dict(
-                SwimlaneCustomFieldValue.objects.filter(swimlane=lane).values_list("field_definition__name", "value")
-            )
-            for lane in board.swimlanes.all()
-        }
-        ad_of, osa_of, svc_of = {}, {}, {}
-        for r in rows.values():
-            ad_of.setdefault(r["AE"], set()).add(r["AD"])
-            svc_of.setdefault(r["AD"], set()).add(r["SVC"])
-            if r["OAE"] != "Unassigned":
-                osa_of.setdefault(r["OAE"], set()).add(r["OSA"])
-        for mapping in (ad_of, osa_of, svc_of):
-            self.assertTrue(all(len(v) == 1 for v in mapping.values()), mapping)
-        self.assertEqual(sorted(r["Coverage"] for r in rows.values()).count("Full"), len(rows) - 2)
-        self.assertEqual({r["Coverage"] for r in rows.values()}, {"Full", "Partial", "Gap"})
 
     @pytest.mark.slow
     def test_seeds_seven_showcase_boards_plus_the_trello_import(self):
@@ -963,39 +921,8 @@ class SeedDemoSiteTests(TestCase):
             self.assertTrue(board.columns.filter(is_done=True).exists(), name)
             self.assertGreater(board.labels.count(), 0, name)
 
-    def test_software_board_columns_match_spec(self):
-        _seed(demo_site=True)
-        board = Board.objects.get(name="Software Team")
-        names = list(board.columns.order_by("position").values_list("name", flat=True))
-        self.assertEqual(names, ["Backlog", "In Progress", "Review", "Done"])
 
-    def test_cards_have_comments_assignees_labels_and_history(self):
-        _seed(demo_site=True)
-        for name in self.BOARD_NAMES:
-            cards = Card.objects.filter(board__name=name)
-            self.assertTrue(cards.filter(comments__isnull=False).exists(), name)
-            self.assertTrue(cards.filter(assignee__isnull=False).exists(), name)
-            self.assertTrue(cards.filter(labels__isnull=False).exists(), name)
-            # Every card has at least its "created" movement.
-            self.assertFalse(cards.filter(movements__isnull=True).exists(), name)
 
-    def test_accounts_use_env_passwords_and_admin_flag(self):
-        _seed(demo_site=True)
-        admin = User.objects.get(username="admin")
-        self.assertTrue(admin.is_site_admin)
-        # #1179: the admin's password is its own, never the published one.
-        self.assertTrue(admin.check_password("test-admin-pw-1"))
-        self.assertFalse(admin.check_password("test-visitor-pw-1"))
-        visitor = User.objects.get(username="visitor")
-        self.assertTrue(visitor.check_password("test-visitor-pw-1"))
-        # #1179: the tour's completion PATCH is refused by the demo fence, so the
-        # published visitor is seeded with it done — it must never auto-run.
-        self.assertTrue(visitor.has_completed_tour)
-        self.assertFalse(admin.has_completed_tour)  # unpublished accounts: tour on first login
-        for username in ("maya", "jordan"):
-            member = User.objects.get(username=username)
-            self.assertFalse(member.is_site_admin)
-            self.assertTrue(member.check_password("test-member-pw-1"))
 
     def test_reseed_revokes_existing_account_credentials(self):
         """#1600: re-seeding an existing demo account revokes its PATs and DRF Token.
@@ -1040,44 +967,8 @@ class SeedDemoSiteTests(TestCase):
         self.assertTrue(showcase.check_password("test-visitor-pw-1"))
         self.assertFalse(User.objects.filter(username="visitor").exists())
 
-    def test_published_account_is_not_an_admin_and_reaches_every_board(self):
-        """#1179 seed contract: the credential on the login page holds no authority."""
-        _seed(demo_site=True)
-        visitor = User.objects.get(username="visitor")
-        self.assertFalse(visitor.is_site_admin)
-        self.assertFalse(visitor.is_staff)
-        self.assertFalse(visitor.is_superuser)
-        self.assertFalse(
-            BoardMembership.objects.filter(user=visitor, role=BoardMembership.Role.ADMIN).exists()
-        )
-        self.assertFalse(Board.objects.filter(owner=visitor).exists())
-        boards = Board.objects.all()
-        self.assertEqual(boards.count(), 12)  # the demo board + the eleven demo-site boards
-        for board in boards:
-            membership = BoardMembership.objects.get(board=board, user=visitor)
-            self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
-            # No persistent moderator grant: editing seeded cards comes from the
-            # DEMO_MODE-gated carve-out in boards.permissions, which self-disarms.
-            self.assertFalse(membership.is_moderator, board.name)
 
-    def test_visitor_is_not_attributed_seeded_content(self):
-        _seed(demo_site=True)
-        visitor = User.objects.get(username="visitor")
-        self.assertFalse(CardMovement.objects.filter(moved_by=visitor).exists())
-        self.assertFalse(Card.objects.filter(assignee=visitor).exists())
-        # #1363 narrows the rule to "receives notifications, may be @mentioned";
-        # the visitor still never authors seeded content.
-        self.assertFalse(CardComment.objects.filter(author=visitor).exists())
-        self.assertFalse(CardChecklist.objects.filter(created_by=visitor).exists())
-        self.assertFalse(CardRelation.objects.filter(created_by=visitor).exists())
 
-    def test_locks_down_uploads_and_registration(self):
-        from accounts.models import SiteSetting
-
-        _seed(demo_site=True)
-        setting = SiteSetting.get()
-        self.assertFalse(setting.uploads_enabled)
-        self.assertEqual(setting.registration_mode, SiteSetting.RegistrationMode.CLOSED)
 
     def test_refuses_without_separate_admin_password(self):
         with override_settings(DEMO_ADMIN_PASSWORD=""):
@@ -1183,6 +1074,127 @@ _DEMO_SITE_SETTINGS = dict(
     DEMO_ADMIN_PASSWORD="test-admin-pw-1",
     DEMO_MEMBER_PASSWORD="test-member-pw-1",
 )
+
+
+@override_settings(**_DEMO_SITE_SETTINGS)
+class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
+    """#1034: what one ``--demo-site`` seed leaves behind, seeded once for the class.
+
+    These tests only read the seed's output, so they share one seed (#2818).
+    Each used to seed for itself, and ``SeedDemoSiteTests`` keeps the ones that
+    seed with other settings, seed twice or create rows before seeding.
+    """
+
+    BOARD_NAMES = SeedDemoSiteTests.BOARD_NAMES
+
+    def test_overlay_pipeline_shows_every_stage(self):
+        """#1416: the overlay board's nine-stage pipeline has cards in every
+        stage. Since #1889 the stages, cards and moves are the sales_overlay
+        sample's; a Lost card never passes through Won
+        (DemoSiteHistoryReconciliationTests checks every card's path)."""
+        board = Board.objects.get(name="Sales Territory (Overlay)")
+        names = list(board.columns.order_by("position").values_list("name", flat=True))
+        self.assertEqual(
+            names,
+            ["Identify", "Discover", "Qualify", "Shape", "Validate", "Commercial", "Commit", "Won", "Lost"],
+        )
+        for name in names:
+            self.assertTrue(board.cards.filter(column__name=name).exists(), name)
+
+    def test_overlay_coverage_model(self):
+        """#1416/#1447/#1417: AD, Coverage, AE, SA, OAE, OSA and SVC lead the row; each AE has
+        one AD, each overlay AE one overlay SA, each AD one services lead, and
+        one account each is Partial and Gap."""
+        board = Board.objects.get(name="Sales Territory (Overlay)")
+        defs = list(SwimlaneCustomFieldDefinition.objects.filter(board=board).order_by("position"))
+        order = [d.name for d in defs]
+        self.assertEqual(order[:7], ["AD", "Coverage", "AE", "SA", "OAE", "OSA", "SVC"])
+        by_name = {d.name: d for d in defs}
+        for name in order[:7]:
+            self.assertTrue(by_name[name].show_on_row and not by_name[name].is_admin_only, name)
+        rows = {
+            lane.name: dict(
+                SwimlaneCustomFieldValue.objects.filter(swimlane=lane).values_list("field_definition__name", "value")
+            )
+            for lane in board.swimlanes.all()
+        }
+        ad_of, osa_of, svc_of = {}, {}, {}
+        for r in rows.values():
+            ad_of.setdefault(r["AE"], set()).add(r["AD"])
+            svc_of.setdefault(r["AD"], set()).add(r["SVC"])
+            if r["OAE"] != "Unassigned":
+                osa_of.setdefault(r["OAE"], set()).add(r["OSA"])
+        for mapping in (ad_of, osa_of, svc_of):
+            self.assertTrue(all(len(v) == 1 for v in mapping.values()), mapping)
+        self.assertEqual(sorted(r["Coverage"] for r in rows.values()).count("Full"), len(rows) - 2)
+        self.assertEqual({r["Coverage"] for r in rows.values()}, {"Full", "Partial", "Gap"})
+
+    def test_software_board_columns_match_spec(self):
+        board = Board.objects.get(name="Software Team")
+        names = list(board.columns.order_by("position").values_list("name", flat=True))
+        self.assertEqual(names, ["Backlog", "In Progress", "Review", "Done"])
+
+    def test_cards_have_comments_assignees_labels_and_history(self):
+        for name in self.BOARD_NAMES:
+            cards = Card.objects.filter(board__name=name)
+            self.assertTrue(cards.filter(comments__isnull=False).exists(), name)
+            self.assertTrue(cards.filter(assignee__isnull=False).exists(), name)
+            self.assertTrue(cards.filter(labels__isnull=False).exists(), name)
+            # Every card has at least its "created" movement.
+            self.assertFalse(cards.filter(movements__isnull=True).exists(), name)
+
+    def test_accounts_use_env_passwords_and_admin_flag(self):
+        admin = User.objects.get(username="admin")
+        self.assertTrue(admin.is_site_admin)
+        # #1179: the admin's password is its own, never the published one.
+        self.assertTrue(admin.check_password("test-admin-pw-1"))
+        self.assertFalse(admin.check_password("test-visitor-pw-1"))
+        visitor = User.objects.get(username="visitor")
+        self.assertTrue(visitor.check_password("test-visitor-pw-1"))
+        # #1179: the tour's completion PATCH is refused by the demo fence, so the
+        # published visitor is seeded with it done — it must never auto-run.
+        self.assertTrue(visitor.has_completed_tour)
+        self.assertFalse(admin.has_completed_tour)  # unpublished accounts: tour on first login
+        for username in ("maya", "jordan"):
+            member = User.objects.get(username=username)
+            self.assertFalse(member.is_site_admin)
+            self.assertTrue(member.check_password("test-member-pw-1"))
+
+    def test_published_account_is_not_an_admin_and_reaches_every_board(self):
+        """#1179 seed contract: the credential on the login page holds no authority."""
+        visitor = User.objects.get(username="visitor")
+        self.assertFalse(visitor.is_site_admin)
+        self.assertFalse(visitor.is_staff)
+        self.assertFalse(visitor.is_superuser)
+        self.assertFalse(
+            BoardMembership.objects.filter(user=visitor, role=BoardMembership.Role.ADMIN).exists()
+        )
+        self.assertFalse(Board.objects.filter(owner=visitor).exists())
+        boards = Board.objects.all()
+        self.assertEqual(boards.count(), 12)  # the demo board + the eleven demo-site boards
+        for board in boards:
+            membership = BoardMembership.objects.get(board=board, user=visitor)
+            self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
+            # No persistent moderator grant: editing seeded cards comes from the
+            # DEMO_MODE-gated carve-out in boards.permissions, which self-disarms.
+            self.assertFalse(membership.is_moderator, board.name)
+
+    def test_visitor_is_not_attributed_seeded_content(self):
+        visitor = User.objects.get(username="visitor")
+        self.assertFalse(CardMovement.objects.filter(moved_by=visitor).exists())
+        self.assertFalse(Card.objects.filter(assignee=visitor).exists())
+        # #1363 narrows the rule to "receives notifications, may be @mentioned";
+        # the visitor still never authors seeded content.
+        self.assertFalse(CardComment.objects.filter(author=visitor).exists())
+        self.assertFalse(CardChecklist.objects.filter(created_by=visitor).exists())
+        self.assertFalse(CardRelation.objects.filter(created_by=visitor).exists())
+
+    def test_locks_down_uploads_and_registration(self):
+        from accounts.models import SiteSetting
+
+        setting = SiteSetting.get()
+        self.assertFalse(setting.uploads_enabled)
+        self.assertEqual(setting.registration_mode, SiteSetting.RegistrationMode.CLOSED)
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)

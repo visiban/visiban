@@ -88,8 +88,10 @@ with connection.cursor() as c:
   python manage.py makemigrations --check --dry-run --verbosity=1
 
   echo "==> pytest-split group ${group}/${splits} on PostgreSQL ${got} (re-run with PG_TEST_GROUP=${group})"
+  # Contiguous chunks, like backend-test (#2818): least_duration spread a
+  # setUpTestData class over several groups, and each group re-ran its setup.
   python -m pytest \
-    --splitting-algorithm least_duration \
+    --splitting-algorithm duration_based_chunks \
     --durations-path .test_durations \
     --splits "$splits" --group "$group" \
     --junitxml="test-results/junit-pg${got}.xml" \

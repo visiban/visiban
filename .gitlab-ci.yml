@@ -964,7 +964,13 @@ backend-lint:
 # ─── Backend — test ───────────────────────────────────────────────────────────
 #
 # Runs Django tests via pytest, sharded across 8 parallel jobs using
-# pytest-split's least_duration algorithm for time-balanced distribution.
+# pytest-split's duration_based_chunks algorithm: each shard runs one
+# contiguous run of the collected tests, balanced by recorded time (#2818).
+# least_duration placed every test on its own, so the tests of one
+# setUpTestData class landed on up to eight shards and each shard re-ran the
+# class's seed (a seed-command class paid up to 8 seeds of 20-60 s each). Keeping
+# a class on one shard pays its setUpTestData once. backend-test-slow keeps
+# least_duration: its 36 large items balance better that way over 2 shards.
 # The shards skip migrations (--nomigrations -m "not migrations", #2490): the
 # test DB is built from the models, saving ~73 s of setup per shard. Tests that
 # need the real migration graph carry @pytest.mark.migrations and run, with the
@@ -1050,7 +1056,7 @@ backend-test:
     # test runs over 300 s, without killing it; 300 s is over 3x the slowest
     # test in .test_durations (~80 s).
     - coverage run --parallel --data-file=.coverage.${CI_NODE_INDEX} -m pytest
-        --splitting-algorithm least_duration
+        --splitting-algorithm duration_based_chunks
         --durations-path .test_durations
         --group $CI_NODE_INDEX
         --splits $CI_NODE_TOTAL
