@@ -474,7 +474,8 @@ _EXPORT_CHUNK_SIZE = 500
 
 # Explicit export ordering (#2774): none of these relations has a model
 # ordering, so without it two exports of the same board may differ in key or
-# list order, and the committed gallery samples are compared byte for byte.
+# list order. A stable order is what lets a later exporter of the gallery
+# samples (#2774, not built yet) compare its output with committed files.
 def _by_definition(rows):
     """Card values or plans in their field definition's ``(position, id)`` order."""
     return sorted(rows, key=lambda r: (r.field_definition.position, r.field_definition_id))
@@ -4752,7 +4753,7 @@ class BoardImportExportMixin:
             _listed_team_user_ids = _get_assignable_member_ids(board, site_admin_ids=())
             # From the prefetch cache: no query.
             column_names_by_id = {col.pk: col.name for col in columns}
-            labels = board.labels.order_by("name", "id")
+            labels = sorted(board.labels.all(), key=_label_order)
             # Manual block history (#1149): JSON only, so the CSV branch does
             # not pay for queries it never reads. On the queryset, so it runs
             # per chunk like the other prefetches.

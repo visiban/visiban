@@ -1349,6 +1349,8 @@ On import, `gates_passed` is restored whatever the `history` option. `gate_trans
 
 Since 1.3 (#2243), each swimlane object also carries its [lane health status](../features/health-status.md#lane-status), `health_status` (`"on_track"`, `"at_risk"`, `"off_track"` or `null` for no status), as the last key. Additive: `schema_version` stays `2`, an older file without the key imports as `null`, and any other value is a `400`.
 
+Since 1.3 (#2774), these lists and keys have a stated order, so it no longer depends on how the database returns rows. The top-level `labels` array and each card's `labels` share one order: by label name, compared by Unicode code point (so uppercase `Z` sorts before lowercase `a`). The keys of each card's `custom_field_values`, `custom_field_values_changed_at` and `dimension_plans` follow the field definitions' display order. Each card's `comments` and `activities` are oldest first and its `checklist` is in checklist order; entries that tie come out the same way on every export of an unchanged board. This applies to the JSON export and is not a promise that two export files are byte-identical.
+
 ```json
 {
   "schema_version": 2,

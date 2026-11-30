@@ -1,8 +1,9 @@
 """#2774: the JSON export orders every unordered relation explicitly.
 
-The committed gallery samples are exported from seeded boards and compared
-byte for byte, so two exports of one board must not differ by the order the
-database happens to return rows in.
+Two exports of one board must not differ by the order the database happens to
+return rows in. A planned exporter of the gallery samples from seeded boards
+(#2774) needs this to compare its output with committed files; neither that
+exporter nor the comparison exists yet.
 """
 
 import datetime
@@ -17,7 +18,9 @@ from boards.models import (
     BoardMembership,
     Card,
     CardActivity,
+    CardChecklist,
     CardComment,
+    CardDimensionPlan,
     Column,
     CustomFieldDefinition,
     CustomFieldValue,
@@ -35,13 +38,19 @@ class ExportOrderingTests(TestCase):
         lane = Swimlane.objects.create(board=board, name="Lane", position=0)
         card = Card.objects.create(board=board, column=column, swimlane=lane, title="Card", created_by=user)
         # Written in the reverse of the expected order.
-        labels = [Label.objects.create(board=board, name=n) for n in ("zulu", "alpha")]
+        labels = [Label.objects.create(board=board, name=n) for n in ("zulu", "alpha", "Mike")]
         card.labels.set(labels)
         for name, position in (("Second", 1), ("First", 0)):
             definition = CustomFieldDefinition.objects.create(
                 board=board, name=name, field_type="text", position=position,
             )
             CustomFieldValue.objects.create(card=card, field_definition=definition, value="x")
+            CardDimensionPlan.objects.create(card=card, field_definition=definition, next_action="y")
+        # Two checklist items tied on position come out in id order. The update
+        # moves the first row so that id order need not be storage order.
+        tied = [CardChecklist.objects.create(card=card, text=t, position=1) for t in ("tie a", "tie b")]
+        CardChecklist.objects.create(card=card, text="top", position=0)
+        CardChecklist.objects.filter(pk=tied[0].pk).update(is_checked=True)
         stamp = timezone.now() - datetime.timedelta(days=1)
         for body in ("one", "two"):
             comment = CardComment.objects.create(card=card, author=user, body=body)
@@ -59,8 +68,11 @@ class ExportOrderingTests(TestCase):
         data = resp.json()
         exported = data["cards"][0]
 
-        self.assertEqual([lb["name"] for lb in data["labels"]], ["alpha", "zulu"])
-        self.assertEqual(exported["labels"], ["alpha", "zulu"])
+        # Code point order, the same top-level and on the card.
+        self.assertEqual([lb["name"] for lb in data["labels"]], ["Mike", "alpha", "zulu"])
+        self.assertEqual(exported["labels"], ["Mike", "alpha", "zulu"])
+        self.assertEqual(list(exported["dimension_plans"]), ["First", "Second"])
+        self.assertEqual([i["text"] for i in exported["checklist"]], ["top", "tie a", "tie b"])
         self.assertEqual(list(exported["custom_field_values"]), ["First", "Second"])
         self.assertEqual(list(exported["custom_field_values_changed_at"]), ["First", "Second"])
         self.assertEqual([c["body"] for c in exported["comments"]], ["one", "two"])
