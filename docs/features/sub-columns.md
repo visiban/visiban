@@ -4,11 +4,13 @@ Split a column into ordered sub-columns, or require parallel checks with tracks.
 
 **Why it matters:** a card cannot silently skip a step your process needs.
 
-## Sub-columns and tracks (1.3)
+## Sub-columns and tracks
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 <a id="sub-columns-and-tracks"></a>
 
-A column can be split into ordered **sub-columns** (#1102), and it can show **tracks**: checks that can finish in any order (#1920). If the order of the checks matters, use sub-columns. If it doesn't, use tracks. Both apply to every card in the column; for one card's own to-dos, use its checklist. [Breaking work down: which tool?](breaking-work-down.md) compares all five options.
+A column can be split into ordered **sub-columns**, and it can show **tracks**: checks that can finish in any order. If the order of the checks matters, use sub-columns. If it doesn't, use tracks. Both apply to every card in the column; for one card's own to-dos, use its checklist. [Breaking work down: which tool?](breaking-work-down.md) compares all five options.
 
 **Sub-columns.** A stage has no sub-columns or 2 to 4 of them. On the board it takes one column's width per sub-column, with one drop area per sub-column and a dashed line between them. An empty sub-column in a populated stage shows its own name, and the sub-column under a dragged card shows its name too. The column header adds one row with a cell per sub-column, lined up with those dashed lines: the name in bold (up to two lines) above its count (screen readers hear "Doing: 5 working"). Working sub-columns show the bare count, and the last shows "N waiting". One WIP limit covers the whole stage. To move a card between sub-columns, drag it, or open the card menu (Menu key or Shift+F10), choose **Move to…** and pick "Move on to \<next\>" or "Move back to \<previous\>".
 
@@ -19,7 +21,7 @@ A column can be split into ordered **sub-columns** (#1102), and it can show **tr
 - At phone width, a gated stage adds a row of sub-column buttons under the column picker, each with its card count. An empty sub-column says "Empty". With **Show sub-columns** off, the buttons are gone and the stage lists all its cards.
 - The card peek's **Move** lists every sub-column of a gated stage ("Discovery: Ready"), so you can move a card to another sub-column from there too. On a phone, **Move earlier** and **Move later** step within the card's own sub-column.
 
-**Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable. The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done"). A track's value is set like any other custom field, in the **Custom fields** section of the card detail panel. A chip is not a control you can tick: its tooltip and a line that screen readers read before the chips say "set in the card's Custom fields". Two visible lines say the same: "Set in the card's Custom fields." under the tracks in the card peek, and "Tracks show as chips on the card." at the top of **Custom fields** in the card detail (*since 1.3*, #2542). Tracks don't appear in the peek's field list. Since 1.3 (#1922) a board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](custom-fields.md#dimension-fields-13).
+**Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable. The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done"). A track's value is set like any other custom field, in the **Custom fields** section of the card detail panel. A chip is not a control you can tick: its tooltip and a line that screen readers read before the chips say "set in the card's Custom fields". Two visible lines say the same: "Set in the card's Custom fields." under the tracks in the card peek, and "Tracks show as chips on the card." at the top of **Custom fields** in the card detail. Tracks don't appear in the peek's field list. A board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](custom-fields.md#dimension-fields-13).
 
 <a id="stage-settings"></a>**Stage settings.** Board admins open them from the column menu: **Stage settings…** (or the **Stage** tab of the column settings). On a phone, the **Column actions** menu has a **Stage settings** button. The tab opens with one line defining the term: "A stage is a column. This tab holds its sub-columns and tracks." Each section's helper line says it applies to every card in the column; the tracks line adds "For one card's to-dos, use its checklist."
 
@@ -29,7 +31,7 @@ A column can be split into ordered **sub-columns** (#1102), and it can show **tr
 - Before you save, the tab lists what happens to cards in a sub-column you removed, for example "3 cards will move from Review back to Doing." The count comes from the server and includes archived cards, which move too ("3 cards (1 archived) will move…").
 - **Save stage** saves all three groups at once. It saves only the Stage tab. With no unsaved Settings or Policy changes it closes the dialog. With some, the dialog stays open and says "Stage saved", so you can save those changes from their tab or cancel them. If the board's swimlanes can't be loaded, the Stage tab says so and can't be saved.
 
-Not in this release: a rule that every track must be done before a card reaches the last sub-column, and blocking a card from leaving a stage before its last sub-column (#1102, #1920).
+Not in this release: a rule that every track must be done before a card reaches the last sub-column, and blocking a card from leaving a stage before its last sub-column.
 
 ### Filtering by sub-column and track state
 
@@ -43,7 +45,7 @@ When the board has a gated stage, the **Filter** panel gains a **Sub-column** ro
 
 
 
-### Letting a card's assignee move it anyway (since 1.3)
+### Letting a card's assignee move it anyway
 
 By default only board admins can use **Move anyway** past a WIP or weight limit in Block mode. A board admin can turn on **Let a card's assignee move it anyway** (Board settings › Rules & limits › WIP & weight limits). The card's assignee can then move it past a Block limit too, with a reason, unless they assigned the card to themselves. Hard limits still stop everyone.
 

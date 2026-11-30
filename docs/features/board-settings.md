@@ -28,13 +28,11 @@ Admins manage board members from the board toolbar's **Members** button. It assi
 
 ## Board sharing
 
-> **Added in 1.0**
-
 Board admins can generate a public read-only link that lets anyone view the board without signing in.
 
 ### How fresh the public view is
 
-> **Added in 1.3** (#1965)
+<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 The board an anonymous visitor sees is cached for up to 15 seconds, which keeps a widely shared link from loading the database on every visit. A change to a card, column, swimlane or label shows on the next visit after it is saved. A change that does not announce itself to the board's live feed, and time-based fields such as a card turning stale, can lag by up to the cache window.
 
@@ -44,24 +42,24 @@ The cache never keeps a link alive: turning sharing off, rotating the link, its 
 
 1. Open **Board Settings** and go to the **Sharing** tab.
 2. Toggle **Enable public share link** to the on position.
-3. Optionally change the **expiry** — choose 7 days, 30 days, 90 days, or **Never**. *(1.2+)* The tab pre-selects **30 days**; pick **Never** for a link that does not expire. (In 1.0 and 1.1 the pre-selected choice was no expiry. The API default is unchanged: a request without an expiry still creates a link that never expires — see the [API reference](../api/boards.md#post-apiv1boardsidshare).)
-4. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button. *(1.2+)* Copy it now: the link is shown only this once. Click **Done** when you have it.
+3. Optionally change the **expiry** — choose 7 days, 30 days, 90 days, or **Never**. The tab pre-selects **30 days**; pick **Never** for a link that does not expire. (In 1.0 and 1.1 the pre-selected choice was no expiry. The API default is unchanged: a request without an expiry still creates a link that never expires — see the [API reference](../api/boards.md#post-apiv1boardsidshare).)
+4. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button. Copy it now: the link is shown only this once. Click **Done** when you have it.
 
 Share that URL with anyone — recipients do not need a Visiban account.
 
 ### Rotating a share link
 
-> **Added in 1.2** (#1935)
+<span class="vb-version" title="Added in 1.2">1.2+</span>
 
 When you open the **Sharing** tab later, it shows that a public share link is active and when it expires, but not the link itself. To get a link you can copy again, choose an expiry under **New link expires in** and click **Rotate link**. Rotating creates a new link, shows it once, and stops the previous link working straight away, so send the new one to anyone who still needs it. (In 1.0 and 1.1 the tab showed the current link every time it was opened.)
 
-> **Added in 1.1** — share link expiry options (#804)
+<span class="vb-version" title="Added in 1.1">1.1+</span>
 
 When a share link expires, visitors who follow the URL receive a `410 Gone` response and a "This link has expired" page. Toggling sharing back on after expiry generates a new token — the expired token cannot be restored.
 
 ### When a share link ends automatically
 
-> **Added in 1.2** (#1865)
+<span class="vb-version" title="Added in 1.2">1.2+</span>
 
 If the admin who turned sharing on leaves the board or loses admin rights, the link stops working. Visitors see the same "This board is no longer shared" page as for a link that was turned off by hand.
 
@@ -75,11 +73,11 @@ In detail, the link is turned off automatically, as if that admin had toggled it
 
 An admin who still administers the board another way (for example as its owner, or through a direct board admin role) keeps the link.
 
-- For the changes listed above, the **Sharing** tab shows sharing as off straight away, even if it is open at the time. *(1.3+, #1967)* In 1.2 it showed the change only once the board page was reloaded.
+- For the changes listed above, the **Sharing** tab shows sharing as off straight away, even if it is open at the time.
 - The public page also checks this every time it is opened, so the link never stays usable after the admin's role ends, however that happens.
 - Another board admin can turn sharing back on, which creates a new link.
 
-A link turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) has no recorded admin, so it stops working at the upgrade to 1.2 (#1939). The **Sharing** tab shows sharing as off on such a board. A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade.md#upgrading-to-12x).
+A link turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) has no recorded admin, so it stops working at the upgrade to 1.2. The **Sharing** tab shows sharing as off on such a board. A board admin restores sharing by turning **Enable public share link** on, which creates a new link and shows it once; the old URL does not come back. See the [upgrade notes](../administration/upgrade.md#upgrading-to-12x).
 
 ### What the public view shows
 
@@ -92,7 +90,7 @@ The public view renders the full board grid (columns, swimlane rows, and cards) 
 - Weight
 - Assignee name
 
-A column split into sub-columns (1.3+, #2366) shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The stage's tracks are listed by name under the header. The public view shows track names only, never a card's track state, so a visitor sees which tracks the stage has but not which are done.
+A column split into sub-columns shows each sub-column's name and card count under the column name, and its cards sit in their own sub-column of the cell, side by side with a dashed divider. The stage's tracks are listed by name under the header. The public view shows track names only, never a card's track state, so a visitor sees which tracks the stage has but not which are done.
 
 Drag-and-drop, card click-to-open, and all editing actions are disabled in the public view.
 
@@ -100,7 +98,7 @@ Drag-and-drop, card click-to-open, and all editing actions are disabled in the p
 
 Toggle **Enable public share link** off to revoke the current token immediately. Any visitor who follows the old URL will see a "This board is no longer shared" page with a link to sign in. Toggling sharing back on generates a new token; the previous link cannot be restored.
 
-*(1.3+, #1967)* Other board admins who have the board open see the change without a reload, including in a **Sharing** tab they already have open: it switches to off when you revoke the link, and to on, with the new expiry, when you enable or rotate it. If you revoke or rotate the link while another admin still has its one-time copy on screen, that copy is removed and the tab says why, because the link no longer works.
+Other board admins who have the board open see the change without a reload, including in a **Sharing** tab they already have open: it switches to off when you revoke the link, and to on, with the new expiry, when you enable or rotate it. If you revoke or rotate the link while another admin still has its one-time copy on screen, that copy is removed and the tab says why, because the link no longer works.
 
 ### Rate limiting
 

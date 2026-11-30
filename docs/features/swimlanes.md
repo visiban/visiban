@@ -10,12 +10,12 @@ Swimlanes represent entities moving through your pipeline (customers, projects, 
 
 - a collapse chevron (it points down when expanded and turns to point right when collapsed);
 - a small square in the swimlane color, then the name in larger semibold type (admins also see the contact email, and a set [health status](health-status.md#lane-status) follows the name);
-- the Band fields as `Label value` pairs (the first two by default, also on a board set up before 1.3), up to six, [as many as the screen fits](custom-fields.md#band-fit), then a **Show N more** link-style button (shown when the lane has fields beyond its Band fields, or when the Band fields share one line and a long value may be cut off; it opens an aligned grid of the Details fields, then any Hidden on band, with labels in a fixed column and **—** for an unset value, inside the band; see [Swimlane fields in the lane band](custom-fields.md#swimlane-fields-in-the-lane-band));
+- the Band fields as `Label value` pairs (the first two by default), up to six, [as many as the screen fits](custom-fields.md#band-fit), then a **Show N more** link-style button (shown when the lane has fields beyond its Band fields, or when the Band fields share one line and a long value may be cut off; it opens an aligned grid of the Details fields, then any Hidden on band, with labels in a fixed column and **—** for an unset value, inside the band; see [Swimlane fields in the lane band](custom-fields.md#swimlane-fields-in-the-lane-band));
 - at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](#swimlane-limits) line when the row has one, and the swimlane rollup total (`$413k open`) when the board has chosen one.
 
 The band wraps onto a second line when it runs out of room. The name is cut short only when it alone is wider than the band; the full name shows when you hover it. A lane showing more than two Band fields stays on one line instead: the name and long values are shortened to fit. The drag handle, the **Focus** button and, for admins, the **⋮** menu sit next to the swimlane name and appear when you hover over the band or move keyboard focus to them. On a touch device, which has no hover, they are always shown. **Focus** shows only that swimlane. The **⋮** menu (**Actions for swimlane**) holds **Edit swimlane…** and **Change field order…**. On a phone, the swimlane's action row has **Edit** and **Field order** buttons for admins.
 
-> **Changed in 1.3 (#2328, #2335)** — the band no longer shows the swimlane's card count. A lane over its WIP limit still shows the count in its limit line (`WIP 5 / 4 over`), and the collapsed strip shows the count per column. The edit button is now hidden until you hover the band or focus it, like the drag handle and the focus button. The old left label panel is gone, so the cards start at the left edge of the board.
+> **Changed in 1.3** — the band does not show the swimlane's card count. A lane over its WIP limit still shows the count in its limit line (`WIP 5 / 4 over`), and the collapsed strip shows the count per column. The edit button is hidden until you hover the band or focus it, like the drag handle and the focus button. The cards start at the left edge of the board.
 
 **Resizing:**
 
@@ -73,7 +73,7 @@ The filter strip's lane filter trigger is named **Lane filters**, so it is never
 
 ### Swimlane limits
 
-> **Added in 1.3** (#1150)
+<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 A swimlane can carry its own WIP limit and weight limit, the same way a column does. On a board whose rows are customers, projects or candidates, this is the limit you usually want: "no more than three in flight for this client."
 
@@ -81,7 +81,7 @@ Set them in the **Edit Swimlane** modal (board admins), under **Limits**:
 
 - **WIP limit** and **Weight limit.** Leave a field empty, or enter `0`, for no limit. The helper under each field shows the row's current count ("Now 4"). When the new limit is already below that count, a note says so and says what happens next for the enforcement you selected: nothing already in the row moves; with **Block, admins can override** new cards are refused unless a board admin overrides, with **Block for everyone** they are refused for everyone, and when the limit is not enforced (**Follow board settings** on a board that enforces nothing) it only shows on the row.
 - **Columns that count.** Only cards in the checked columns count toward the row's limits. By default every column not marked as done counts, so a finished card stops counting the moment it reaches a done column. Deleting a column removes it from every row's selection; a row left with none goes back to the default.
-- **When the row is full.** **Follow board settings** (the default) applies the board's **Enforce WIP limits** (including **Hard mode (no admin override)**) and **Enforce weight limits** rules, exactly as for columns. **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway-since-13) and unless they assigned the card to themselves). **Block for everyone** is the hard mode: nobody, board admins included, can add a card past the row's WIP limit. A weight limit can always be overridden by a board admin, as on columns, and by the assignee on the same terms.
+- **When the row is full.** **Follow board settings** (the default) applies the board's **Enforce WIP limits** (including **Hard mode (no admin override)**) and **Enforce weight limits** rules, exactly as for columns. **Block, admins can override** refuses the move and lets a board admin move anyway (and the card's assignee, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves). **Block for everyone** is the hard mode: nobody, board admins included, can add a card past the row's WIP limit. A weight limit can always be overridden by a board admin, as on columns, and by the assignee on the same terms.
 
 **What the row shows.** Once a row has a limit, its band shows one state line in the right-hand stats, worst state first:
 
@@ -92,11 +92,11 @@ Set them in the **Edit Swimlane** modal (board admins), under **Limits**:
 | Over the WIP limit | `WIP 5 / 4 over` in warning (orange) text, like an over-limit column header (`⛔ WIP 5 / 4 over` when the row is in hard mode) |
 | Over the weight limit | `Weight 18 / 12 over` in warning text |
 
-The words carry the state. A collapsed row hides the calm states but keeps the two over-limit ones. *Changed in 1.3 (#2275): the line matches the column header's `n / limit over` format and warning color; before, an over-limit row read `⚠ Over WIP · 5/4` in red with a red line across the top of the band.*
+The words carry the state. A collapsed row hides the calm states but keeps the two over-limit ones.
 
 ### Swimlane default team
 
-> **Added in 1.3** (#2211)
+<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 A swimlane can carry a **default team**: the board members who work that row, for example the people on one customer account. New cards created in the lane, and children created with **Add child** from its cards, are pre-assigned to the team. A card has one assignee, so only the **first** person on the team (in team order) who can be assigned is pre-assigned; the others are named in the caption ("Also on the team, not assigned: ..."). Existing cards never change when the team does.
 
@@ -114,19 +114,19 @@ Set it in the **Edit Swimlane** modal (board admins), under **Default team**. Ea
 
 ### Swimlane rollup
 
-*Added in 1.3 (#2275).* A board can show, in every swimlane band, the total of one card [number field](custom-fields.md) over the lane's open cards, for example `$413k open` on a sales board whose cards carry a deal amount. "Open" means every card in the lane that is not in a column marked done; archived cards never count. Cards without a value add nothing. The total uses the field's prefix, suffix and decimal places, so a field with prefix `$` and suffix `k` reads `$413k open`. It sits after the WIP line in the band and updates live as cards are created, moved, edited and archived.
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A board can show, in every swimlane band, the total of one card [number field](custom-fields.md) over the lane's open cards, for example `$413k open` on a sales board whose cards carry a deal amount. "Open" means every card in the lane that is not in a column marked done; archived cards never count. Cards without a value add nothing. The total uses the field's prefix, suffix and decimal places, so a field with prefix `$` and suffix `k` reads `$413k open`. It sits after the WIP line in the band and updates live as cards are created, moved, edited and archived.
 
 To choose the field, a board admin opens **Board settings → Rules & limits → Limit enforcement → Swimlane rollup** and picks one of the board's number fields, or **None** (the default, which shows no total). Other members see the choice as a read-only line. Deleting the field turns the rollup off. Changing the field to another type hides the totals until it is a number field again; the settings then say why.
 
 The lane's own WIP limit is set in **Edit Swimlane** (see [Swimlane limits](#swimlane-limits) above); the rollup does not affect limits or moves.
 
-**What a move does.** A move is checked against a row only when it adds to the row's count: the card enters one of the row's counted columns from another row, from a column of this row that does not count, or by being created or restored there. Moving a card between two counted columns of the same row never trips the row's limit. While you drag a card over a cell whose column or row is full, the cell turns amber with a dashed edge and names the limit (for example `⚠ WIP limit 5/5 · Payouts`). With the keyboard, the screen reader announcement for each cell includes the same verdict. If you drop anyway, the move is refused with the same toast as a column limit, naming the row; when a column limit and a row limit both trip, the toast names both. Board admins get **Move anyway (admin override)** for a soft limit (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway-since-13) and unless they assigned the card to themselves), never for a hard one.
+**What a move does.** A move is checked against a row only when it adds to the row's count: the card enters one of the row's counted columns from another row, from a column of this row that does not count, or by being created or restored there. Moving a card between two counted columns of the same row never trips the row's limit. While you drag a card over a cell whose column or row is full, the cell turns amber with a dashed edge and names the limit (for example `⚠ WIP limit 5/5 · Payouts`). With the keyboard, the screen reader announcement for each cell includes the same verdict. If you drop anyway, the move is refused with the same toast as a column limit, naming the row; when a column limit and a row limit both trip, the toast names both. Board admins get **Move anyway (admin override)** for a soft limit (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves), never for a hard one.
 
 Board import restores row limits as exported and does not check them, as with column limits.
 
 ### Swimlane focus mode
-
-> **Added in 1.0**
 
 Focus mode collapses all other swimlane rows so you can work with a single swimlane without distraction, which helps on dense boards with many swimlanes.
 
@@ -154,7 +154,9 @@ On exit, the swimlane collapse state is restored to exactly what it was before f
 
 ## Dimension matrix
 
-*Added in 1.3* (#1924). The matrix is a third layout of the **Board** tab, beside **Cards** and **Children**: one row per card and one column per [dimension field](custom-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+The matrix is a third layout of the **Board** tab, beside **Cards** and **Children**: one row per card and one column per [dimension field](custom-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
 
 - **Opening it.** Pick **Matrix** in the **Show** switch at the start of the board toolbar. It is offered when the board has at least one dimension field; a board admin also sees it on a board with none (except on a phone), where it opens on "This board has no dimensions yet" with **Set up dimensions** (Board settings › Card fields). Members on such a board see "Ask a board admin to add one". `?layout=matrix` links to it, and the choice is remembered per board in your browser.
 - **Rows.** The pinned first column shows the card title, then its column, the assignee's initials, "N children" on a parent board, and its health: "N need attention" (warning icon) when a dimension is open and its plan's target date has passed, else "Sitting N d" when no dimension has changed for the board's [staleness threshold](notifications.md#staleness-threshold), else "Moving".
@@ -169,4 +171,4 @@ On exit, the swimlane collapse state is restored to exactly what it was before f
 - **Keyboard and screen readers.** The matrix is a read-only grid with one Tab stop: arrow keys move by cell, Home and End go to the row's ends, Ctrl+Home and Ctrl+End to the first and last cells, Page Up and Page Down move about ten rows (Page Down on the last loaded row loads the next page), and Enter or Space opens the peek. Group header rows are skipped. Each cell is announced as dimension, state, resolution, age, stale, owner, what it blocks, then the card.
 
 !!! note "Not in this release"
-    Nested child rows are not yet available. The matrix honors the Filter panel's search, assignee, label and priority rows only. It ignores the other rows: due date, card fields, blocked only, sub-columns, track states, the lane filter, parent, parent lane, and planned. The matrix says so when any of them is active (#2746).
+    Nested child rows are not yet available. The matrix honors the Filter panel's search, assignee, label and priority rows only. It ignores the other rows: due date, card fields, blocked only, sub-columns, track states, the lane filter, parent, parent lane, and planned. The matrix says so when any of them is active.

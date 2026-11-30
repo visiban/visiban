@@ -14,8 +14,8 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 |---|---|---|---|
 | [Checklist](cards.md#card-detail-panel) | to-dos inside one card, done or not done | the card | a `✓ 3/7` count on the card face |
 | [Child card](child-cards.md#child-cards-setting) (on another board) | a piece of the work needs its own workflow, usually on another team's board | the card | child progress on the parent card's footer |
-| [Sub-columns](sub-columns.md#sub-columns-and-tracks-13) | every card in a column passes the same ordered steps | the column | the card's position in the gated stage (or a progress bar with **Show sub-columns** off) |
-| [Tracks](sub-columns.md#sub-columns-and-tracks-13) | every card in a column needs the same checks, in any order | the column | one chip per track on the card |
+| [Sub-columns](sub-columns.md#sub-columns-and-tracks) | every card in a column passes the same ordered steps | the column | the card's position in the gated stage (or a progress bar with **Show sub-columns** off) |
+| [Tracks](sub-columns.md#sub-columns-and-tracks) | every card in a column needs the same checks, in any order | the column | one chip per track on the card |
 | [Entry criteria](column-policies.md) (column policy) | remind the mover what "ready" means on entry | the column | nothing on the card; shown on the column header and when a card enters |
 | [Entry requirements](entry-requirements.md) | the server checks a card's custom fields before it may enter | the column | a notice when a move is refused, or flagged in Warn mode |
 
