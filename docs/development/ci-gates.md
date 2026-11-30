@@ -76,7 +76,7 @@ It covers only `scripts/*.sh`, `*.py`, and `*.mjs` files referenced by literal p
   point `--self-test` at),
 - Django management commands such as `manage.py check_migration_concurrency` (not a file
   under `scripts/`),
-- scripts that are never invoked from `.gitlab-ci.yml` at all (e.g.
+- scripts that `.gitlab-ci.yml` never invokes directly (e.g.
   `close-milestone-issues.sh`, a release-time helper).
 
 Extending the meta-gate to these is future work, not assumed covered. See [Known gaps](#known-gaps-and-deferred-work).
