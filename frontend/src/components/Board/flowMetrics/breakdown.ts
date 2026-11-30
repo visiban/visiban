@@ -11,6 +11,7 @@ export type Breakdown =
   | { by: "none" }
   | { by: "swimlane" }
   | { by: "label" }
+  | { by: "parent" }
   | { by: "custom_field"; fieldId: number; fieldName: string };
 
 export const NO_BREAKDOWN: Breakdown = { by: "none" };
@@ -38,7 +39,8 @@ export function breakdownToParam(b: Breakdown): string | null {
  * no longer) one of the board's eligible `fields` is ignored, as is any other value.
  */
 export function breakdownFromParam(raw: string | null, fields: readonly Pick<CustomFieldDefinition, "id" | "name">[]): Breakdown {
-  if (raw === "swimlane" || raw === "label") return { by: raw };
+  // `parent` (#2754): the server groups by visible parents only, so an unusable one shows "nothing to break down by".
+  if (raw === "swimlane" || raw === "label" || raw === "parent") return { by: raw };
   const match = raw === null ? null : /^field_([1-9]\d{0,9})$/.exec(raw);
   const field = match ? fields.find((f) => f.id === Number(match[1])) : undefined;
   return field ? { by: "custom_field", fieldId: field.id, fieldName: field.name } : NO_BREAKDOWN;
@@ -57,10 +59,10 @@ export function breakdownNoun(grouping: Pick<FlowGrouping<FlowGroupBase>, "by" |
   return grouping.by;
 }
 
-/** A group's visible name: checkbox values read Yes / No, the collapsed rest reads Other. */
+/** A group's visible name: checkbox values read Yes / No, the collapsed rest reads Other, an archived parent says so (#2754). */
 export function groupName(group: FlowGroupBase): string {
   if (group.key === null) return "Other";
-  if (group.name !== null) return group.name;
+  if (group.name !== null) return group.archived ? `${group.name} (archived)` : group.name;
   return group.key === "true" ? "Yes" : group.key === "false" ? "No" : group.key;
 }
 

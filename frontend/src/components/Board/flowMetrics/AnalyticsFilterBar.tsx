@@ -17,6 +17,11 @@ interface Props {
   onBreakdownChange?: (breakdown: Breakdown) => void;
   /** The card fields a breakdown may use (dropdown and checkbox), in board order. */
   breakdownFields?: { id: number; name: string }[];
+  /**
+   * The name of the Parent entry ("Initiative", or "Parent"), offered only when the board's
+   * cards have a parent the viewer can open (#2754); undefined leaves the entry out.
+   */
+  parentTerm?: string;
   /** Right-aligned page actions, such as Export CSV. */
   actions?: ReactNode;
 }
@@ -27,7 +32,7 @@ interface Props {
  */
 export default function AnalyticsFilterBar({
   filters, onFiltersChange, swimlanes, labels, showSwimlane = true, actions,
-  breakdown, onBreakdownChange, breakdownFields = [],
+  breakdown, onBreakdownChange, breakdownFields = [], parentTerm,
 }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Filters">
@@ -59,7 +64,7 @@ export default function AnalyticsFilterBar({
         portalMenu
       />
       {breakdown && onBreakdownChange && (
-        <BreakdownControl breakdown={breakdown} onChange={onBreakdownChange} fields={breakdownFields} />
+        <BreakdownControl breakdown={breakdown} onChange={onBreakdownChange} fields={breakdownFields} parentTerm={parentTerm} />
       )}
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>
@@ -67,13 +72,14 @@ export default function AnalyticsFilterBar({
 }
 
 /** The segmented "Break down by" group: None, Swimlane, Label, then one entry per eligible card field. */
-function BreakdownControl({ breakdown, onChange, fields }: {
-  breakdown: Breakdown; onChange: (b: Breakdown) => void; fields: { id: number; name: string }[];
+function BreakdownControl({ breakdown, onChange, fields, parentTerm }: {
+  breakdown: Breakdown; onChange: (b: Breakdown) => void; fields: { id: number; name: string }[]; parentTerm?: string;
 }) {
   const options: { label: string; value: Breakdown }[] = [
     { label: "None", value: { by: "none" } },
     { label: "Swimlane", value: { by: "swimlane" } },
     { label: "Label", value: { by: "label" } },
+    ...(parentTerm !== undefined ? [{ label: parentTerm, value: { by: "parent" } as Breakdown }] : []),
     ...fields.map((f) => ({ label: f.name, value: { by: "custom_field", fieldId: f.id, fieldName: f.name } as Breakdown })),
   ];
   const isActive = (v: Breakdown) =>

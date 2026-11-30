@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
+import { getFlowParents } from "../../../api/flowMetrics";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
 import type { ChartPanelView } from "../../Common/Chart";
@@ -143,6 +144,16 @@ export default function AnalyticsOverview({
     if (onBreakdownChange) onBreakdownChange(next); else setOwnBreakdown(next);
   };
   const fields = useMemo(() => breakdownFields(customFields), [customFields]);
+  // "Break down by" > Parent (#2754): offered only when a card here has a parent the viewer can
+  // open. A failed read leaves the entry out; the rest of the page does not depend on it.
+  const [parentTerm, setParentTerm] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const controller = new AbortController();
+    getFlowParents(boardId, { signal: controller.signal })
+      .then((data) => setParentTerm(data.parents.length > 0 ? data.term ?? "Parent" : undefined))
+      .catch(() => setParentTerm(undefined));
+    return () => controller.abort();
+  }, [boardId]);
   const bKey = breakdownKey(breakdown);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- bKey is the breakdown's identity; the object is rebuilt only when it changes
   const grouping = useMemo(() => breakdownParams(breakdown), [bKey]);
@@ -312,6 +323,7 @@ export default function AnalyticsOverview({
         breakdown={breakdown}
         onBreakdownChange={setBreakdown}
         breakdownFields={fields}
+        parentTerm={parentTerm}
         actions={canExport && settled ? (
           <>
           {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}

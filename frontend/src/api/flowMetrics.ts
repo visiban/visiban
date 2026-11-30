@@ -9,6 +9,7 @@ import type {
   FlowDwell,
   FlowGroupBy,
   FlowOverview,
+  FlowParents,
   FlowSwimlaneComparison,
   FlowThroughput,
   FlowWipAge,
@@ -55,6 +56,10 @@ function groupedParams(filters: FlowFilters, grouping?: FlowGroupingParams) {
     ...(grouping.fieldId !== undefined && { group_by_field_id: grouping.fieldId }),
   };
 }
+
+/** The parents the viewer can open (#2754): what "Break down by" > Parent groups by. */
+export const getFlowParents = (boardId: number, { signal }: RequestOptions = {}) =>
+  client.get<FlowParents>(`/api/v1/boards/${boardId}/metrics/parents/`, { signal }).then((r) => r.data);
 
 export const getFlowCycleTime = (boardId: number, filters: FlowFilters, grouping?: FlowGroupingParams) =>
   client
