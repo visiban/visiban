@@ -25,7 +25,7 @@ Configure these in `.env` (Docker Compose) or as environment variables in your H
 | `EMAIL_HOST_PASSWORD` | SMTP authentication password | *(empty)* |
 | `EMAIL_USE_TLS` | Use STARTTLS | `true` |
 | **`EMAIL_USE_SSL` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Use implicit TLS/SSL | `false` |
-| **`EMAIL_TIMEOUT` <span class="vb-version" title="Added in 1.2">1.2+</span>** | SMTP socket timeout, in seconds | `10` |
+| **`EMAIL_TIMEOUT` <span class="vb-version" title="Added in 1.2">1.2+</span>** | SMTP socket timeout, in seconds | *(unset: no timeout; the admin UI's default is 10)* |
 | **`NOTIFICATION_EMAIL_ENABLED` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Master switch for outbound **notification** email | `true` |
 | **`NOTIFICATION_EMAIL_TIMEOUT` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Socket timeout floor, in seconds, for notification email only | `10` |
 | **`NOTIFICATION_EMAIL_ASYNC` <span class="vb-version" title="Added in 1.2">1.2+</span>** | Send notification mail from a background thread | `true` |

@@ -89,15 +89,12 @@ Not on the hosted demo, by design: an MCP connection. The demo mints no tokens, 
 **Excluded: an Issue Board Lens board** ([#1908](https://gitlab.com/visiban/visiban/-/issues/1908)). The Lens derives its Backlog / To Do / Doing / Review / Done columns from the branches and merge requests of a live public repository, so it needs `GIT_LENS_ENABLED` and a live public repo on the demo deployment: a deployment-config decision outside the seed. The seed creates none.
 
 Every link (merge requests, permit portals, CRM records, tracking pages) points at a fictional `*.example.com` address. The links are decorative; they do not imply an integration. All names, companies and accounts are fictional.
-- **saved filters** for the published visitor (#1889): Urgent and high, and Overdue, on Software Team; Coverage gaps and Exec escalations on Sales Territory (Overlay); Due this week on Logistics Exceptions. Saved filters are private to their owner, and the demo fence refuses creating one, so these are the visitor's whole list until the next reset
-- Software Team uses the **Dense** card layout (#1889), so one board shows every badge, including the aging meter on idle cards; the others keep the Comfortable default
-- a seeded **notification inbox** for the published visitor: seventeen unread notifications across the seven boards (@mentions, assignments, card moves, new comments, and stale and due-soon alerts), each from another account or from the system, never from the visitor. The demo fence refuses marking notifications read, so they stay unread until the next reset
 
 ## Visitor extras
 
-- **Saved filters** for the published visitor (#1889): Urgent and high, and Overdue, on Software Team; Coverage gaps and Exec escalations on Sales Territory (Overlay); Due this week on Logistics Exceptions. Saved filters are private to their owner, and the demo fence refuses creating one.
+- **Saved filters** for the published visitor (#1889): Urgent and high, and Overdue, on Software Team; Coverage gaps and Exec escalations on Sales Territory (Overlay); Due this week on Logistics Exceptions. Saved filters are private to their owner, and the demo fence refuses creating one, so these are the visitor's whole list until the next reset.
 - Software Team uses the **Dense** card layout (#1889), so one board shows every badge, including the aging meter on idle cards; the others keep Comfortable.
-- A **notification inbox** of seventeen unread notifications across the seven boards (@mentions, assignments, card moves, new comments, and stale and due-soon alerts), each from another account or the system, never from the visitor. The fence refuses marking them read.
+- A **notification inbox** of seventeen unread notifications across the seven boards (@mentions, assignments, card moves, new comments, and stale and due-soon alerts), each from another account or the system, never from the visitor. The fence refuses marking them read, so they stay unread until the next reset.
 
 ## Demo-mode affordances in the web app
 
@@ -107,3 +104,29 @@ Every link (merge requests, permit portals, CRM records, tracking pages) points 
 > - **The onboarding tour's completion save** doesn't need a skip at all: `seed_demo_data` seeds the published visitor's `has_completed_tour` flag `true`, so the tour — and its completion save — never fires.
 >
 > Removing a card relation is refused by the fence too, and its control is hidden outright in demo mode, like card delete. When #1193 shipped no demo board had a relation, so that gate was defensive; since #1363 the seed adds relations, so it is what visitors actually see.
+
+## GitLab CI setup for automated demo refresh
+
+The `seed-demo-data` GitLab CI job refreshes the demo board. It is manual-only, runs from `main` pipelines, and has no schedule. You need it only for a separate Compose-based demo environment; try.visiban.com uses [the Helm demo mode](demo-deploy.md). It needs three GitLab CI/CD variables.
+
+### Required GitLab CI/CD variables
+
+In your GitLab project, go to **Settings → CI/CD → Variables** and add the following. All three must be **Protected** and **Masked**, scoped to the `demo` environment.
+
+| Variable | Description |
+|---|---|
+| `DEMO_SECRET_KEY` | Django secret key for the demo environment. Generate with: `python -c "import secrets; print(secrets.token_hex(50))"` |
+| `DEMO_DATABASE_URL` | PostgreSQL connection string for the demo environment's database, e.g. `postgres://user:pass@host:5432/dbname` |
+| `DEMO_REDIS_URL` | Valkey (or Redis-compatible) connection string for the demo environment, e.g. `redis://host:6379/0` |
+
+!!! warning
+    If any of these variables is missing or empty, the job fails immediately with `ImproperlyConfigured: DJANGO_SECRET_KEY must be set`. If you see this after clicking **Run** on the manual job in a `main` pipeline, check that all three are set and scoped to the `demo` environment in **Settings → CI/CD → Variables**.
+
+### Optional: custom random seed
+
+The job seeds randomness with today's date (`YYYYMMDD`), so each refresh varies but is reproducible within a day. To override it, set `SEED_VALUE` to any integer when triggering the job from the GitLab pipeline UI:
+
+| Variable | Example value | Effect |
+|---|---|---|
+| `SEED_VALUE` | `42` | Uses seed 42 — same board layout every time |
+| *(unset)* | — | Uses today's date — varies per run |

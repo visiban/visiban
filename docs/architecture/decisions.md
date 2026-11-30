@@ -742,9 +742,9 @@ Deleting them right after manifest assembly was rejected. On GHCR a version dele
 
 ### Not yet verified
 
-- That a signed release older than 90 days still verifies on the GitLab registry. The first, `v1.2.0-beta.1`, reaches that age around 2027-01-10.
-- That GitLab garbage collection keeps manifests an index references. The first real sweep is expected around 2026-12-28; check it by 2026-12-14.
-- A safe way to remove per-arch tag names on GHCR.
+- That a signed release older than 90 days still verifies on the GitLab registry. The first, `v1.2.0-beta.1`, reaches that age around 2027-01-10 (#1541).
+- That GitLab garbage collection keeps manifests an index references. The first real sweep is expected around 2026-12-28 (#1651, due 2026-12-28).
+- A safe way to remove per-arch tag names on GHCR (#1650).
 
 ---
 

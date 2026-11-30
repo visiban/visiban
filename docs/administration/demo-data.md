@@ -328,31 +328,9 @@ with transaction.atomic():
     User.objects.filter(username__startswith="demo", email__endswith="@visiban.example").delete()
 ```
 
-## GitLab CI setup for automated demo refresh
+<a id="gitlab-ci-setup-for-automated-demo-refresh"></a><a id="required-gitlab-cicd-variables"></a><a id="optional-custom-random-seed"></a>
 
-The `seed-demo-data` GitLab CI job refreshes the demo board. It is manual-only, runs from `main` pipelines, and has no schedule. You need it only for a separate Compose-based demo environment; try.visiban.com uses [the Helm demo mode](../maintainers/demo-deploy.md). It needs three GitLab CI/CD variables.
-
-### Required GitLab CI/CD variables
-
-In your GitLab project, go to **Settings → CI/CD → Variables** and add the following. All three must be **Protected** and **Masked**, scoped to the `demo` environment.
-
-| Variable | Description |
-|---|---|
-| `DEMO_SECRET_KEY` | Django secret key for the demo environment. Generate with: `python -c "import secrets; print(secrets.token_hex(50))"` |
-| `DEMO_DATABASE_URL` | PostgreSQL connection string for the demo environment's database, e.g. `postgres://user:pass@host:5432/dbname` |
-| `DEMO_REDIS_URL` | Valkey (or Redis-compatible) connection string for the demo environment, e.g. `redis://host:6379/0` |
-
-!!! warning
-    If any of these variables is missing or empty, the job fails immediately with `ImproperlyConfigured: DJANGO_SECRET_KEY must be set`. If you see this after clicking **Run** on the manual job in a `main` pipeline, check that all three are set and scoped to the `demo` environment in **Settings → CI/CD → Variables**.
-
-### Optional: custom random seed
-
-The job seeds randomness with today's date (`YYYYMMDD`), so each refresh varies but is reproducible within a day. To override it, set `SEED_VALUE` to any integer when triggering the job from the GitLab pipeline UI:
-
-| Variable | Example value | Effect |
-|---|---|---|
-| `SEED_VALUE` | `42` | Uses seed 42 — same board layout every time |
-| *(unset)* | — | Uses today's date — varies per run |
+Setting up the `seed-demo-data` CI job is maintainer work: see [GitLab CI setup for automated demo refresh](../maintainers/demo-site-content.md#gitlab-ci-setup-for-automated-demo-refresh).
 
 ## Import files and test data
 
