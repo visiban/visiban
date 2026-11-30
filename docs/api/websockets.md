@@ -463,6 +463,26 @@ mover's own client receives it on its socket like every other subscriber.
 Archived cards are left out because no client shows them in a cell; a restored
 card's `card.unarchived` frame carries its current position.
 
+A `card.moved` frame carries the same `card` and `movement` as the [move response](cards.md#post-apiv1boardsboard_idcardsidmove):
+
+```json
+{
+  "event": "card.moved",
+  "data": {
+    "card": { "id": 101, "uid": "3a9f1c2d7e4b8a05", "column": 3, "swimlane": 2, ... },
+    "movement": {
+      "id": 42,
+      "card_uid": "3a9f1c2d7e4b8a05", "card_title": "Fix login bug",
+      "from_column": 2, "from_column_name": "To Do", "from_column_uid": "a1b2c3d4e5f60718",
+      "to_column": 3,   "to_column_name": "Doing",  "to_column_uid": "9f8e7d6c5b4a3210",
+      "moved_by": { "id": 7, "username": "alice" },
+      "moved_at": "2026-03-15T09:41:22Z",
+      "notes": ""
+    }
+  }
+}
+```
+
 ### Deleting a container deletes its cards
 
 A card belongs to exactly one column and one swimlane. Deleting a column,
@@ -737,7 +757,7 @@ WebSocket events are registered with `transaction.on_commit()` inside a database
 
 Keep a copy with an equal `version`: comment, attachment, checklist and relation changes, and an archive or restore through the REST API or MCP, update a card's counters without incrementing `version`. Every other change to a card made through the REST API or MCP, and every Django admin save of a card (since 1.3, #2040, including one that only archives or restores it), increments it, so `version` orders those changes against each other. Operator maintenance outside those surfaces, such as the `clear_viewer_assignees` management command or the assignee cleared when a user account is deleted, does not increment it (since 1.3 the command still sends `card.updated` for each card it changes, #1744).
 
-The Visiban web app applies this rule to single-card frames and responses (since 1.3); its full board refreshes do not check it yet.
+The Visiban web app applies this rule to single-card frames and responses, and to cards that change while a full board refresh is in flight (since 1.3); see [Concurrent edits](../architecture/overview.md#concurrent-edits).
 
 **Watch out:** The socket itself has no at-least-once delivery guarantee. A frame sent while a client is disconnected, or dropped during a channel-layer outage, is never re-sent over the socket.
 
@@ -803,6 +823,7 @@ How to resync:
     - When the tab regains focus, at most once every 30 seconds.
     - After an event that triggers a refetch.
     - When you choose **Refresh board** in the connection popover.
+- A group re-read that fails leaves the page as it was, except on `403` or `404`: if the group was deleted or access lost, the web app shows "This group isn't available" (since 1.3). A `403` or `404` from the subgroups, members or boards list is first confirmed against the group itself.
 - **Group-channel frames** have no feed row, so group clients re-fetch the group's boards list. The web app's group page does this when its socket reconnects, and (since 1.3, #2088) when its socket first opens more than 1 second after the page loaded or before the initial load has been applied. Since 1.3 (#2136) the group, its subgroups, its members, its boards and, while they are shown, the subgroup boards are all re-read, and the same apply-on-top rule covers each: `group.deleted` for a subgroup removes the row the response still lists, and the most recently started read of each resource wins. A first open within that 1 second does not re-read, so a change committed in that shorter gap is missed until the next reconnect. A group client that applies frames while its re-fetch is in flight should apply them again on top of the response, in order: `board.created` adds the row only when the response lacks it, `board.updated` patches the row only when the response lists it, `board.deleted` removes the row the response still lists, and `board.star_changed` for your own user sets `is_starred` on the row the response lists. The web app does this since 1.3 (#2139).
 
 ---

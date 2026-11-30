@@ -146,7 +146,7 @@ It stops creating accounts when:
 - its sender is deactivated, is no longer a site admin, or is no longer an admin of the group
 - email invites are turned off (`INVITE_EMAIL_ENABLED=false`, see [Email invites](email.md#email-invites)), including invites already sent
 
-Emailed invites from group admins who are not site admins, and every shareable group link, only work for people who already have an account; the group panel tells those senders so. See [Groups](../features/groups.md#new-users-on-invite-only-instances).
+Emailed invites from group admins who are not site admins, and every shareable group link, only work for people who already have an account; the group panel tells those senders so. See [Groups](../features/group-invites.md#new-users-on-invite-only-instances).
 
 > **Added in 1.2**
 

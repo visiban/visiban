@@ -108,6 +108,7 @@ export const sidebar = [
         label: 'Teams & access',
         items: [
           { slug: 'features/groups', label: 'Groups' },
+          { slug: 'features/group-invites', label: 'Group Invite Links' },
           {
             label: 'Roles & Permissions',
             items: pages('features/rbac', [

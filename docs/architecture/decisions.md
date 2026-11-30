@@ -873,3 +873,17 @@ And in `:513` and `:719`, the list of changes that publish no board-channel fram
 **Permissions:** board admins (owners and site admins resolve to admin) write; every role that can open the board reads definitions and results. Anonymous share links are not served by this endpoint; the shared-board read lands with the web app half of #1851.
 
 **Existing rollup:** `Board.swimlane_rollup_field` (#2275) is unchanged and stays separate (owner decision 1); converting it is #2667.
+
+---
+
+## Invite links carry limited authority
+
+**Decision:** no new invite grants `admin`, every group invite expires, and only a site admin's emailed invite creates an account on an invite-only instance.
+
+**Why:**
+
+- A shareable link works for anyone who holds it, wherever it ends up being pasted. An `admin` link would make that person an admin of every board in the group and its subgroups, and a link with no expiry would live forever.
+- A forwarded or misdirected email carries the same risk, so emailed invites can't grant `admin` either.
+- Admitting new people to an invite-only instance stays a site-admin decision, because any user can create a group and become its admin.
+
+**Yes, but:** making someone an admin takes a second step, a role change after they join. See [Invite people with a link](../features/group-invites.md).

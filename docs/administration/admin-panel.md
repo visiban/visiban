@@ -19,7 +19,7 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 | Mode | Who can create an account |
 |---|---|
 | **Open** | Anyone — no restriction |
-| **Invite-only** | Only users with a valid invite link can register — a site invite link, or *(1.2+)* a group invite a site admin emailed (see [Groups](../features/groups.md#new-users-on-invite-only-instances)) |
+| **Invite-only** | Only users with a valid invite link can register — a site invite link, or *(1.2+)* a group invite a site admin emailed (see [Groups](../features/group-invites.md#new-users-on-invite-only-instances)) |
 | **Closed** | Nobody — all self-registration disabled |
 
 **Yes, but:** only new sign-ups are gated. Existing user sessions and OAuth-linked accounts are never affected.

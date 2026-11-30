@@ -83,7 +83,7 @@ Board admins can bring people onto a board without knowing their username. **Inv
 - A shareable link is shown once, so copy it straight away.
 - Emailed invites need working outbound email.
 
-→ [Board invites by email](rbac/managing.md#inviting-someone-by-email) · [Board shareable links](rbac/managing.md#sharing-an-invite-link) · [Group invite links](groups.md#invite-links) · [Boards API](../api/boards.md#board-invites)
+→ [Board invites by email](rbac/managing.md#inviting-someone-by-email) · [Board shareable links](rbac/managing.md#sharing-an-invite-link) · [Group invite links](group-invites.md) · [Boards API](../api/boards.md#board-invites)
 
 ---
 
