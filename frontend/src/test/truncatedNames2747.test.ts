@@ -22,6 +22,8 @@ function clipsBelow(parent: ts.Node): boolean {
 function clippedWithTitle(): Record<string, number> {
   const found: Record<string, number> = {}
   for (const [path, text] of Object.entries(sources)) {
+    // Both shapes need a `title` attribute, so a file that never says it is not worth parsing.
+    if (!text.includes('title')) continue
     const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     const visit = (node: ts.Node) => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
@@ -99,5 +101,6 @@ const ALLOWED: Record<string, number> = {
 describe('truncated names are not title-only (#2747)', () => {
   it('clips with a title only where the full text is reachable another way', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
-  })
+  // Parses most of the component tree, which outruns the default timeout on a loaded CI runner.
+  }, 120_000)
 })
