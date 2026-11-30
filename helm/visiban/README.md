@@ -204,6 +204,12 @@ As a non-root user, the frontend container cannot bind a port below 1024
 listens on 8080 internally; the frontend **Service** still fronts port 80 by
 default (`frontend.service.port`), unaffected.
 
+**Ubuntu 26.04:** AppArmor can stop the bundled PostgreSQL from starting. See
+[PostgreSQL restart loop on Ubuntu 26.04](../../docs/getting-started/kubernetes.md#apparmor-ubuntu-2604)
+for how to confirm it and a candidate override that is not yet confirmed on a
+node. Other Linux distributions, for example RHEL, may exhibit similar issues;
+they are untested.
+
 ## Scheduled jobs
 
 `scheduledJobs.enabled=true` renders Kubernetes CronJobs for the daily
