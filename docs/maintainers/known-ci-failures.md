@@ -861,7 +861,7 @@ inside that envelope (2026-11-19 was 1.27 s on `nuc-2`, green).
    [Re-measure on breach](../development/nightly-load-test.md#re-measure-on-breach-2726)). A
    scenario that recovers on re-measure with high first-pass host load is contention. The motivating
    case is the 2026-11-30 job 18475218528 on `gitlab-runner-nuc-2-visiban`: one contiguous block of 11 scenarios
-   (the `flow_*` reads through `aged_board_summary`) ran 1.4x to 1.9x slower while the runner ran
+   (`flow_wip_age` through `aged_board_summary`) ran 1.4x to 1.9x slower while the runner ran
    other `main` jobs at the same time, with the scenarios either side of the block in budget.
 4. Never raise a budget to fit a slow host. A budget only changes by the re-derivation rule in
    [`nightly-load-test.md`](../development/nightly-load-test.md#budget-derivation-the-rule), from a run on a

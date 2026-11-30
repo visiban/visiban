@@ -362,6 +362,70 @@ def _decide_breaches(p95_first, memory_violations, remeasure):
     return violations, recovered
 
 
+def _timed(sample):
+    """Run ``sample()`` (a list of ms) and return (stats entry with its host_load, raw p95)."""
+    host_before = _host_load_snapshot()
+    samples_ms = sample()
+    host_load = _host_load_between(host_before, _host_load_snapshot())
+    p95 = _percentile(samples_ms, 95)
+    return {
+        "n": len(samples_ms),
+        "p50_ms": round(_percentile(samples_ms, 50), 1),
+        "p95_ms": round(p95, 1),
+        "p99_ms": round(_percentile(samples_ms, 99), 1),
+        "mean_ms": round(statistics.mean(samples_ms), 1),
+        "max_ms": round(max(samples_ms), 1),
+        "host_load": host_load,
+    }, p95
+
+
+def _remeasure_one(name, samplers, results, budgets, timed):
+    """Measure a first-pass p95 breach once more, with the same sample(); p95 only (#2726).
+
+    The scenario's top-level figures stay the first pass; the second goes under
+    ``remeasure`` so a recovered breach is never silently overwritten. Returns the
+    violation message, or None when the second pass is within budget.
+    """
+    sample, iterations, warmup = samplers[name]
+    print(f"Re-measuring {name} ({iterations} timed, {warmup} warmup) — p95 breached on the first pass...")
+    try:
+        second, p95 = timed(sample)
+    except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
+        # Fail closed, per scenario: a re-measure that cannot finish (a timeout on the
+        # overloaded host this exists for, a refusal, a dead server) counts as a second
+        # breach, and the remaining re-measures, the artifact and the summary still run.
+        results[name]["remeasured"] = True
+        results[name]["remeasure"] = {"error": str(exc)}
+        results[name]["remeasure_outcome"] = "error"
+        print(f"  re-measure failed: {exc}")
+        return f"{name}: re-measure failed: {exc}"
+    _budget, within, violation = _evaluate_budget(name, p95, budgets)
+    second["within_budget"] = within
+    results[name]["remeasured"] = True
+    results[name]["remeasure"] = second
+    results[name]["remeasure_outcome"] = "breached" if violation else "recovered"
+    print(f"  p50={second['p50_ms']}ms p95={second['p95_ms']}ms p99={second['p99_ms']}ms "
+          f"(budget {_budget}ms) [{_format_host_load(second['host_load'])}]")
+    return violation
+
+
+def _second_pass(p95_first, memory_violations, samplers, results, budgets, write_output):
+    """Re-measure the p95 breaches, apply _decide_breaches and write the artifact (#2726).
+
+    The first-pass artifact is written before the second pass ("complete": false), so a
+    second pass that dies some other way still leaves every first-pass figure behind.
+    Returns (violations, recovered).
+    """
+    if p95_first:
+        write_output({**_remeasure_summary(p95_first, []), "breached_both": [], "complete": False})
+    violations, recovered = _decide_breaches(
+        p95_first, memory_violations,
+        lambda name: _remeasure_one(name, samplers, results, budgets, _timed),
+    )
+    write_output({**_remeasure_summary(p95_first, recovered), "complete": True})
+    return violations, recovered
+
+
 def _remeasure_summary(p95_first, recovered):
     """The artifact's top-level ``remeasure`` record: what was re-measured and how it ended."""
     return {
@@ -1588,6 +1652,33 @@ def _self_test():
         if not _decider_failures(_mut):
             failures.append(f"re-measure self-test is blind to the mutant {_label!r} (#2726)")
 
+    # The real second pass with stub samplers: recovered, breached and error (#2726).
+    _budgets = {n: {"budget_p95_ms": 600} for n in ("ok", "over", "err")}
+
+    def _raises():
+        raise requests.RequestException("read timed out")
+
+    _samplers = {n: (fn, 5, 1) for n, fn in
+                 (("ok", lambda: [500.0] * 5), ("over", lambda: [800.0] * 5), ("err", _raises))}
+    _results = {n: {"p95_ms": 900.0, "within_budget": False} for n in _budgets}
+    _writes = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        _v, _rec = _second_pass({n: f"{n}: p95=900.0ms exceeds budget 600ms" for n in _budgets},
+                                [], _samplers, _results, _budgets, _writes.append)
+    for _n, _outcome in (("ok", "recovered"), ("over", "breached"), ("err", "error")):
+        _r = _results[_n]
+        if (_r.get("p95_ms"), _r.get("within_budget")) != (900.0, False):
+            failures.append(f"re-measure overwrote the first-pass figures of {_n!r}: {_r}")
+        if _r.get("remeasure_outcome") != _outcome or _r.get("remeasured") is not True:
+            failures.append(f"re-measure of {_n!r} must be {_outcome!r}: {_r}")
+    if _rec != ["ok"] or len(_v) != 2 or not any("re-measure failed: read timed out" in x for x in _v):
+        failures.append(f"a breached and a failed re-measure must both fail the job: {_v}, {_rec}")
+    if [w.get("complete") for w in _writes] != [False, True] or _writes[-1].get("breached_both") != ["over", "err"]:
+        failures.append(f"second pass must write a partial then a complete artifact: {_writes}")
+    # run() itself needs a live server, so check only that it still goes through the second pass.
+    if "_second_pass" not in run.__code__.co_names:
+        failures.append("run() no longer calls _second_pass: first-pass breaches are not re-measured")
+
     _summary = _remeasure_summary({"a": "x", "b": "y"}, ["a"])
     if _summary != {"remeasured": ["a", "b"], "recovered": ["a"], "breached_both": ["b"]}:
         failures.append(f"_remeasure_summary gave {_summary}")
@@ -2783,50 +2874,6 @@ def run(args):
         _check_memory_measured(server_mem, budgets)
     _check_analytics_measured(analytics_session, budgets)
 
-    def timed(sample):
-        """Run ``sample()`` (a list of ms) and return (stats entry with its host_load, raw p95)."""
-        host_before = _host_load_snapshot()
-        samples_ms = sample()
-        host_load = _host_load_between(host_before, _host_load_snapshot())
-        p95 = _percentile(samples_ms, 95)
-        return {
-            "n": len(samples_ms),
-            "p50_ms": round(_percentile(samples_ms, 50), 1),
-            "p95_ms": round(p95, 1),
-            "p99_ms": round(_percentile(samples_ms, 99), 1),
-            "mean_ms": round(statistics.mean(samples_ms), 1),
-            "max_ms": round(max(samples_ms), 1),
-            "host_load": host_load,
-        }, p95
-
-    def remeasure(name):
-        """Measure a first-pass p95 breach once more, with the same sample(); p95 only (#2726).
-
-        The scenario's top-level figures stay the first pass; the second goes under
-        ``remeasure`` so a recovered breach is never silently overwritten.
-        """
-        sample, iterations, warmup = samplers[name]
-        print(f"Re-measuring {name} ({iterations} timed, {warmup} warmup) — p95 breached on the first pass...")
-        try:
-            second, p95 = timed(sample)
-        except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
-            # Fail closed, per scenario: a re-measure that cannot finish (a timeout on the
-            # overloaded host this exists for, a refusal, a dead server) counts as a second
-            # breach, and the remaining re-measures, the artifact and the summary still run.
-            results[name]["remeasured"] = True
-            results[name]["remeasure"] = {"error": str(exc)}
-            results[name]["remeasure_outcome"] = "error"
-            print(f"  re-measure failed: {exc}")
-            return f"{name}: re-measure failed: {exc}"
-        _budget, within, violation = _evaluate_budget(name, p95, budgets)
-        second["within_budget"] = within
-        results[name]["remeasured"] = True
-        results[name]["remeasure"] = second
-        results[name]["remeasure_outcome"] = "breached" if violation else "recovered"
-        print(f"  p50={second['p50_ms']}ms p95={second['p95_ms']}ms p99={second['p99_ms']}ms "
-              f"(budget {_budget}ms) [{_format_host_load(second['host_load'])}]")
-        return violation
-
     def measure(name, sample, iterations, warmup, extra=None):
         """Run ``sample()`` (a list of ms), then record, print and gate its p95 and peak RSS."""
         print(f"Measuring {name} ({iterations} timed, {warmup} warmup)...")
@@ -2834,7 +2881,7 @@ def run(args):
         if server_mem.enabled:
             server_mem.reset_peak()
             rss_before = server_mem.read()["rss_mb"]
-        entry, p95 = timed(sample)
+        entry, p95 = _timed(sample)
         entry.update(extra or {})
         budget_ms, within_budget, violation = _evaluate_budget(name, p95, budgets)
         pending_ref = _pending_budget(name, budgets)
@@ -2970,12 +3017,8 @@ def run(args):
 
     # Second pass (#2726): only after the whole first pass, so the re-measure is minutes
     # away from whatever contended the first; once per p95 breach, never for memory.
-    # The first-pass artifact is written before it ("complete": false), so a second pass
-    # that dies some other way still leaves every first-pass figure behind.
-    if p95_violations:
-        write_output({**_remeasure_summary(p95_violations, []), "breached_both": [], "complete": False})
-    violations, recovered = _decide_breaches(p95_violations, memory_violations, remeasure)
-    write_output({**_remeasure_summary(p95_violations, recovered), "complete": True})
+    violations, recovered = _second_pass(
+        p95_violations, memory_violations, samplers, results, budgets, write_output)
 
     if args.measure_only:
         print("\n--measure-only: not evaluating budgets. Use these p95 numbers "
