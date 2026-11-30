@@ -147,6 +147,19 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                         "only. Additive (#2360)."
                     ),
                 ),
+                "throughput_work_avg_days_per_column": serializers.DictField(
+                    child=serializers.FloatField(allow_null=True),
+                    help_text=(
+                        "Gated stages only (#2750): the mean work time (every sub-column before the last) "
+                        "of the same In period visits as throughput_wait_avg_days_per_column, so the two "
+                        "add up to the mean of the visits with a gate record. A stage with no sub-columns "
+                        "is absent. Additive."
+                    ),
+                ),
+                "age_work_avg_days_per_column": serializers.DictField(
+                    child=serializers.FloatField(allow_null=True),
+                    help_text="The same work-time mean for current dwell (Age mode). Additive (#2750).",
+                ),
                 "deal_velocity_days": serializers.FloatField(allow_null=True),
                 "stalled_cards": inline_serializer(
                     name="BoardAnalyticsStalledCard",
@@ -983,6 +996,17 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
         "sample_size": serializers.IntegerField(),
         "excluded_incomplete_history": serializers.IntegerField(),
         "percentiles": _PERCENTILES_FIELD,
+        "wait_share": serializers.FloatField(
+            required=False, allow_null=True,
+            help_text=(
+                "Σwait_days / Σvalue_days over every sample, 0 to 1 (#2750). Null on a board with no "
+                "sub-columns or while `percentiles.p50` is withheld. Additive."
+            ),
+        ),
+        "wait_part_days": serializers.FloatField(
+            required=False, allow_null=True,
+            help_text="`percentiles.p50` times `wait_share`: how much of a typical cycle is waiting (#2750). Additive.",
+        ),
         "samples": inline_serializer(
             name="FlowCycleTimeSample",
             many=True,
@@ -1352,6 +1376,25 @@ _DWELL_COLUMN_FIELD = inline_serializer(
         "wait_percentiles": serializers.DictField(
             child=serializers.FloatField(allow_null=True), allow_null=True,
             help_text="The same for wait time (the last sub-column), null for a stage with no sub-columns. Additive (#2360).",
+        ),
+        "wait_share": serializers.FloatField(
+            allow_null=True,
+            help_text=(
+                "Gated stages only (#2750): Σwait / Σtime over the visits with a sub-column record, 0 to 1. "
+                "Null for a stage with no sub-columns or while `percentiles.p50` is withheld. Additive."
+            ),
+        ),
+        "work_part_days": serializers.FloatField(
+            allow_null=True,
+            help_text="`percentiles.p50` times (1 - `wait_share`): the median's work part, so work + wait = p50. Additive (#2750).",
+        ),
+        "wait_part_days": serializers.FloatField(
+            allow_null=True,
+            help_text="`percentiles.p50` times `wait_share`: the median's wait part. Additive (#2750).",
+        ),
+        "split_sample_size": serializers.IntegerField(
+            allow_null=True,
+            help_text="Gated stages only: how many visits have a sub-column record, the sample of the split. Null otherwise. Additive (#2750).",
         ),
         "sub_columns": inline_serializer(
             name="FlowDwellSubColumn",
@@ -1904,6 +1947,8 @@ class BoardAnalyticsMixin:
             completed_dwell = flow_metrics.completed_dwell_by_swimlane(flow, flow_range)
             current_wait = flow_metrics.current_wait_by_swimlane(flow)
             completed_wait = flow_metrics.completed_wait_by_swimlane(flow, flow_range)
+            current_work = flow_metrics.current_wait_by_swimlane(flow, part="work")
+            completed_work = flow_metrics.completed_wait_by_swimlane(flow, flow_range, part="work")
             gated_columns = [col for col in active_columns if col.uid in flow.gate_last]
             blocked = flow_metrics.blocked_time(flow, flow_range)
             # Everything read from the flow service is now in the dicts above.
@@ -1983,6 +2028,14 @@ class BoardAnalyticsMixin:
                     }),
                     "age_wait_avg_days_per_column": _rounded({
                         col.name: _mean(current_wait.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
+                    }),
+                    # Additive (#2750): the work means over the same visits, so
+                    # work + wait is the mean of the recorded visits' time.
+                    "throughput_work_avg_days_per_column": _rounded({
+                        col.name: _mean(completed_work.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
+                    }),
+                    "age_work_avg_days_per_column": _rounded({
+                        col.name: _mean(current_work.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
                     }),
                     "deal_velocity_days": (
                         round(sum(deal_velocity_days) / len(deal_velocity_days), 1)

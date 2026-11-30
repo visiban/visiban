@@ -47,6 +47,9 @@ export interface SwimlaneStat {
    */
   throughput_wait_avg_days_per_column?: Record<string, number | null>;
   age_wait_avg_days_per_column?: Record<string, number | null>;
+  /** Gated stages only (#2750): the mean work time of the same visits as the wait means, so work + wait pair up. */
+  throughput_work_avg_days_per_column?: Record<string, number | null>;
+  age_work_avg_days_per_column?: Record<string, number | null>;
   deal_velocity_days: number | null;
   stalled_cards: StalledCard[];
   /** Only with `limit` (#2429): stalled cards before the cut, which keeps the longest-unmoved. */
