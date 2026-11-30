@@ -60,6 +60,8 @@ SUITE = "backend-test"
 # backend-test-slow (#2524) runs the `slow`-marked tests the shards deselect, so
 # a refresh that read only the shards would drop those tests from the file. It
 # is optional: a pipeline that did not create the job has no such suite.
+# Both jobs are `parallel:`; GitLab's test report merges the instances into one
+# suite under the base job name, so no `i/n` suffix appears here (#2816).
 OPTIONAL_SUITES = ("backend-test-slow",)
 
 
