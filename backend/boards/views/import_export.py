@@ -3185,13 +3185,23 @@ class BoardImportExportMixin:
                 for col in col_data
                 for p, name in enumerate(col.get("tracks") or ())
             ])
-            SwimlaneTrackException.objects.bulk_create([
-                SwimlaneTrackException(
-                    swimlane=swimlane_map[sw["name"]], field_definition=card_field_map[name],
-                    created_by=request.user,
-                )
+            # An exception for a dimension no column tracks cannot be shown or
+            # edited, yet entry requirements read it (#2832). Older exports can
+            # carry one, so it is dropped and counted rather than refused.
+            _tracked = {name for col in col_data for name in col.get("tracks") or ()}
+            _lane_marks = [
+                (sw["name"], name)
                 for sw in sw_data
                 for name in sw.get("not_applicable_tracks") or ()
+            ]
+            skipped["board_settings"] += sum(name not in _tracked for _, name in _lane_marks)
+            SwimlaneTrackException.objects.bulk_create([
+                SwimlaneTrackException(
+                    swimlane=swimlane_map[lane], field_definition=card_field_map[name],
+                    created_by=request.user,
+                )
+                for lane, name in _lane_marks
+                if name in _tracked
             ])
             # Field sets (#2570), by field and swimlane name; every name was
             # checked against this file above.

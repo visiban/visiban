@@ -194,7 +194,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 # takes the same lock, so one saved after validation is seen
                 # here. The stage save takes no board lock
                 # (``services.stages._save_stage_attempt``): this sees a track
-                # already committed, not one committing concurrently.
+                # already committed, not one committing concurrently (#2835).
                 assert_dimension_can_turn_off(serializer.instance)
             definition = serializer.save()
             if was_dimension and not definition.is_dimension:

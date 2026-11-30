@@ -155,6 +155,17 @@ class StageImportExportTests(TestCase):
         self.assertEqual(card.gates_passed, 1)
         self.assertFalse(CardGateTransition.objects.filter(card=card).exists())
 
+    def test_lane_mark_for_an_untracked_dimension_is_dropped_and_counted(self):
+        # An older export can carry a mark whose track is gone (#2832).
+        data = self._export()
+        for col in data["columns"]:
+            col["tracks"] = []
+        resp = self._import(data)
+        self.assertFalse(
+            SwimlaneTrackException.objects.filter(swimlane__board_id=resp.data["id"]).exists()
+        )
+        self.assertEqual(resp.data["import_summary"]["skipped"]["board_settings"], 1)
+
     def test_pre_13_file_without_stage_keys_imports(self):
         data = self._export()
         for col in data["columns"]:
