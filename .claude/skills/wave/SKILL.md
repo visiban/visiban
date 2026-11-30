@@ -323,8 +323,8 @@ costs more than it saves). Tool calls are not the ledger's `turns:` unit; keep t
 
 **These numbers are PROVISIONAL.** They are judgment, not derived from this repo's ledger. The
 evidence is one 2026-11-08 wave on the cross-session cost-ledger work (#2157): an Opus
-implementer ran 117 turns at an average of 269k context ($18.16), while a fresh fix agent capped
-at 40 tool calls did a later fix round in 11 calls (about $0.30) and passed its re-check with 0
+implementer ran 117 turns at an average of 269k context (USD 18.16), while a fresh fix agent capped
+at 40 tool calls did a later fix round in 11 calls (about USD 0.30) and passed its re-check with 0
 findings; a `completeness-check` pass ran 61 tool calls. Recalibrate from the per-role tool
 calls and minutes in the Step 7 report once enough waves have reported them. The
 `budget-exceeded:` line shows where a budget binds, not whether it is too loose.
