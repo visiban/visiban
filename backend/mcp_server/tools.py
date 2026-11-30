@@ -48,7 +48,7 @@ from rest_framework.fields import DateTimeField as _DRFDateTimeField
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardMembership, Card, CardMovement, Column, Label, Swimlane,
+    Board, BoardMembership, Card, CardMovement, Column, Label, SubColumn, Swimlane,
 )
 from boards.permissions import (
     GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_role, get_board_roles,
@@ -1543,10 +1543,10 @@ def _flow_args_errors(board, *, window_days=None, swimlane_id=None, percentile=N
 
 
 def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
-    """Cycle time, weekly throughput, WIP per column and blocked time for a board.
+    """Cycle and lead time, weekly throughput, WIP per column and blocked time for a board.
 
-    Every board role may call it. Only cycle time and throughput are the REST
-    ``metrics/cycle-time`` and ``metrics/throughput`` responses, minus their
+    Every board role may call it. Only cycle time, lead time (#2756) and throughput are the REST
+    ``metrics/cycle-time`` (and its ``lead_time``) and ``metrics/throughput`` responses, minus their
     per-card lists (``samples``, ``card_uids``), which would make the payload
     scale with the board, and minus throughput's ``completed_in_range``, which
     MCP does not return. WIP and ``blocked`` come from the same service but
@@ -1584,8 +1584,10 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
             flow = flow_metrics.load_range_flow(board, flow_range, now=now, swimlane_id=swimlane_id)
 
             cycle = flow_metrics.cycle_time(flow, flow_range)
+            lead = flow_metrics.lead_time(flow, flow_range)
             throughput = flow_metrics.throughput(flow, flow_range, "week")
             wip = flow_metrics.wip(flow)
+            blocked, blocked_summary = flow_metrics.blocked_time_and_summary(flow, flow_range)
             column_ids = {c.uid: c.id for c in flow.columns}
             return {
                 "window_days": window_days,
@@ -1596,6 +1598,13 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
                     "sample_size": cycle["sample_size"],
                     "excluded_incomplete_history": cycle["excluded_incomplete_history"],
                     "percentiles": cycle["percentiles"],
+                },
+                # Additive (#2756): REST metrics/cycle-time's ``lead_time``, minus its samples.
+                "lead_time": {
+                    "definition": lead["definition"],
+                    "sample_size": lead["sample_size"],
+                    "excluded_incomplete_history": lead["excluded_incomplete_history"],
+                    "percentiles": lead["percentiles"],
                 },
                 "throughput": {
                     "definition": throughput["definition"],
@@ -1616,11 +1625,38 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
                         for c in wip["columns"]
                     ],
                 },
-                "blocked": flow_metrics.blocked_time(flow, flow_range),
-                "blocked_summary": flow_metrics.blocked_summary(flow, flow_range),
+                "blocked": blocked,
+                "blocked_summary": blocked_summary,
+                # Additive (#2751): metrics/swimlanes' board split, from the same service.
+                **flow_metrics.split_fields(flow, list(flow_metrics.split_by_swimlane(flow, flow_range).values())),
             }
     except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
         return _error_payload(exc)
+
+
+def _aging_sub_columns(board, page):
+    """``{card id: {uid, name, is_wait}}`` for the page's cards in gated stages (#2751).
+
+    For ``aging_cards``, which names the sub-column a card is aging in instead of
+    a second dwell comparison: ``is_wait`` is the stage's last sub-column, which
+    #1102 counts as wait. Two queries for the page, however many cards.
+    """
+    ids = [card.id for _, card, _, _ in page]
+    if not ids:
+        return {}
+    stages: dict = {}
+    for column_id, uid, name in (
+        SubColumn.objects.filter(column__board=board).order_by("column_id", "position", "id")
+        .values_list("column_id", "uid", "name")
+    ):
+        stages.setdefault(column_id, []).append({"uid": uid, "name": name})
+    found = {}
+    for card_id, column_id, gates in Card.objects.filter(board=board, pk__in=ids).values_list("id", "column_id", "gates_passed"):
+        subs = stages.get(column_id)
+        if subs and len(subs) > 1:
+            index = min(max(gates, 0), len(subs) - 1)
+            found[card_id] = {**subs[index], "is_wait": index == len(subs) - 1}
+    return found
 
 
 def aging_cards(*, board_id, percentile=85):
@@ -1682,6 +1718,7 @@ def aging_cards(*, board_id, percentile=85):
                 {u.id: _serialize_user(u) for u in User.objects.filter(pk__in=assignee_ids)}
                 if assignee_ids else {}
             )
+            sub_columns = _aging_sub_columns(board, page)
             swimlane_ids = {card.swimlane_id for _, card, _, _ in page}
             swimlanes = (
                 dict(Swimlane.objects.filter(board=board, pk__in=swimlane_ids).values_list("id", "name"))
@@ -1721,6 +1758,8 @@ def aging_cards(*, board_id, percentile=85):
                         "value_days": sample["value_days"],
                         "threshold_days": threshold,
                         "blocked": sample["is_blocked"],
+                        # Additive (#2751): where in a gated stage the card is aging.
+                        "sub_column": sub_columns.get(card.id),
                     }
                     for _, card, sample, threshold in page
                 ],

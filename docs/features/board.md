@@ -919,6 +919,7 @@ What counts:
 - **Archiving ends the time, and restoring starts it again.** Reopening a card out of a done column also starts it again.
 - **Done columns and empty cells show nothing.** Time spent in a done column is not waiting. No shade there means no value, not "all clear".
 - **Cards with no usable history are left out.** A card imported without history, or moved by a direct admin edit, has no measured time in its column. The legend counts them, for example "2 cards with no recorded time in this column left out", and a cell's screen-reader reading says so too: "median dwell 3.0 days, 2 of 3 cards measured". If no card on the board can be measured, the legend says there are no values yet.
+- **Planned children show no dwell.** A child planned for a later parent column is left out of the median and counted as not measured; once released it is measured from its release, the same rule the analytics pages use.
 - **One card is enough.** A cell with a single card shows that card's time. The overlay describes what is on screen, so it does not need the minimum sample a chart's percentile does.
 
 The overlay is live and follows the filter bar. It updates when a card moves, on your screen or anyone else's, and it keeps counting while the board stays open: values refresh every few minutes, and at once when you return to the tab. With a filter on, each median covers only the cards that match.

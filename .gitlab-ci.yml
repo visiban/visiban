@@ -1034,8 +1034,8 @@ backend-test:
     # test was running. -v prints each node id when the test FINISHES, so the
     # hung test is the one after the last printed line. faulthandler_timeout
     # dumps every thread's stack to stderr (and names the test) when a single
-    # test runs over 300 s, without killing it; 300 s is about 2x the slowest
-    # test in .test_durations (~154 s).
+    # test runs over 300 s, without killing it; 300 s is over 3x the slowest
+    # test in .test_durations (~80 s).
     - coverage run --parallel --data-file=.coverage.${CI_NODE_INDEX} -m pytest
         --splitting-algorithm least_duration
         --durations-path .test_durations
@@ -1096,9 +1096,9 @@ backend-test-migrations:
     expire_in: 1 day
 
 # The slow tests (#2524): @pytest.mark.slow marks tests that cost >= ~10 s on
-# Postgres (the seed/sample command suites: 35 tests; duration: see the latest
+# Postgres (the seed/sample command suites: 36 tests; duration: see the latest
 # pipeline, the #2759 floor tests add two full demo seeds).
-# backend-test deselects them; this single job runs them, so the MR path keeps
+# backend-test deselects them; this job runs them in 2 shards (#2816), so the MR path keeps
 # the cheap seed tests and pays for the expensive ones only where they can
 # change. It runs on:
 #   * the Nightly schedule (FUZZ_DEEP == "true") and default-branch pushes, so
@@ -1108,7 +1108,7 @@ backend-test-migrations:
 # Every other schedule (the weekly mutation and nightly load-test schedules)
 # skips it (Sonar and CVE ride the Nightly, which runs it). On those,
 # backend-test and backend-test-coverage still run (`changes:` is always true on
-# a schedule) but without .coverage.slow; measured impact ~5 statements of
+# a schedule) but without the .coverage.slow-* data; measured impact ~5 statements of
 # 31,449 (~0.016%) (#2489 caveat).
 # Instrumented like the shards: backend-test-coverage lists it with
 # `needs: optional: true`, so an MR pipeline that did not create this job still
@@ -1121,6 +1121,7 @@ backend-test-slow:
   timeout: 30m
   needs: []
   image: ${DOCKERHUB_MIRROR}/python:3.12-slim
+  parallel: 2
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $FUZZ_DEEP == "true"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
@@ -1157,12 +1158,19 @@ backend-test-slow:
   before_script: *backend-test-before-script
   script:
     - cd backend
-    # --nomigrations like the shards. No pytest-split: one job runs the whole
-    # marked set (35 tests) so there is nothing to balance.
-    - coverage run --parallel --data-file=.coverage.slow -m pytest
+    # --nomigrations like the shards. Two pytest-split shards (#2816) because
+    # this job was usually the last input backend-test-coverage waited on.
+    # Split from the same .test_durations as backend-test; pytest-split
+    # balances only what -m leaves selected. The `slow-` prefix keeps these
+    # data and report files apart from backend-test's numbered ones.
+    - coverage run --parallel --data-file=.coverage.slow-${CI_NODE_INDEX} -m pytest
+        --splitting-algorithm least_duration
+        --durations-path .test_durations
+        --group $CI_NODE_INDEX
+        --splits $CI_NODE_TOTAL
         -m "slow and not migrations"
         --strict-markers --nomigrations
-        --junitxml=test-results/junit-slow.xml
+        --junitxml=test-results/junit-slow-${CI_NODE_INDEX}.xml
         -o faulthandler_timeout=300
         -v
   allow_failure: false
@@ -1170,7 +1178,7 @@ backend-test-slow:
     paths:
       - backend/.coverage.*
     reports:
-      junit: backend/test-results/junit-slow.xml
+      junit: backend/test-results/junit-slow-*.xml
     when: always
     expire_in: 1 day
 
@@ -6855,8 +6863,9 @@ nightly-load-test:
     # fails the run with analytics_busy. Two is the fan-out width
     # (_OVERVIEW_PATHS in scripts/nightly_load_test.py). This is NOT the
     # shipped configuration: the job runs at ANALYTICS_MAX_CONCURRENT=2 (the
-    # default is 1) and the web app sends these two reads one after the other
-    # (#2428), so it measures neither. What it measures is each endpoint's
+    # default is 1), and opening the Overview sends only metrics/overview/;
+    # analytics/ is sent when the Table view opens or Export is clicked
+    # (#2778), so it measures neither. What it measures is each endpoint's
     # latency, and the cost of two overlapping reads, with no admission queue.
     ANALYTICS_MAX_CONCURRENT: "2"
     # Exit run (#2588), manual pipelines only; the scheduled nightly leaves all of these at their

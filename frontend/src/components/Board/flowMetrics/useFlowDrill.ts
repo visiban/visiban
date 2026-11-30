@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getFlowCumulativeDay } from "../../../api/flowMetrics";
+import { OVERVIEW_LIST_LIMIT } from "../../../api/analyticsLimits";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type {
@@ -61,14 +62,15 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
   useEffect(() => { closeDrill(); }, [filters, timeZone, closeDrill]);
   useEffect(() => cancelDrillRetry, [cancelDrillRetry]);
 
-  const selectCycleSample = (sample: FlowCycleTimeSample) =>
+  // ``measure`` (#2756): a lead-time sample starts at creation, so its facts say so.
+  const selectCycleSample = (sample: FlowCycleTimeSample, measure: "cycle" | "lead" = "cycle") =>
     setDrill({
       kind: "card",
       uid: sample.card_uid,
       facts: [
-        { label: "Cycle time", value: formatDays(sample.value_days) },
+        { label: measure === "lead" ? "Lead time" : "Cycle time", value: formatDays(sample.value_days) },
         // Instants, so they read in the board zone; a YYYY-MM-DD bucket day below stays UTC (#2051).
-        { label: "Started", value: formatDate(sample.start, zone) },
+        { label: measure === "lead" ? "Created" : "Started", value: formatDate(sample.start, zone) },
         { label: "Finished", value: formatDate(sample.end, zone) },
         ...(sample.reopened ? [{ label: "Reopened", value: "Yes, after finishing" }] : []),
       ],
@@ -110,7 +112,14 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
       const controller = new AbortController();
       drillRetry.current = controller;
       // A day's cards read every card of the board, so a large board can be too large here (#2428).
-      withAnalyticsBusyRetry(() => getFlowCumulativeDay(boardId, filters, date), cancelableWait, controller.signal)
+      // Each band is capped (#2779): a day names every finished card of any year, and the drawer
+      // lists only the first of each band, with the band's full count. The signal aborts the
+      // request itself when the drawer closes or another day is picked (#2776).
+      withAnalyticsBusyRetry(
+        () => getFlowCumulativeDay(boardId, filters, date, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
+        cancelableWait,
+        controller.signal,
+      )
         .then((day) => {
           if (request !== drillRequest.current) return;
           setDayCards(day.cards);
@@ -119,8 +128,10 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
             kind: "cards",
             title,
             groups: day.columns.map((column) => ({
+              key: String(column.column_uid),
               label: columnNames.get(column.column_uid) ?? "Deleted columns",
               uids: column.card_uids,
+              ...(column.card_uids_total !== undefined && { total: column.card_uids_total }),
             })),
           });
         })

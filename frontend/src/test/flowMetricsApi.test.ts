@@ -67,6 +67,19 @@ describe('flow metrics API', () => {
     expect(get).toHaveBeenLastCalledWith('/api/v1/boards/3/metrics/overview/', { params: { days: 30, limit: 12 } })
   })
 
+  it('hands each cancelable wrapper\'s exact signal to the client, and the day limit (#2776, #2779)', async () => {
+    const { signal } = new AbortController()
+    const filters = { days: 30, swimlaneId: null, labelId: null }
+    const sent = () => get.mock.lastCall![1]!
+    await getFlowOverview(3, filters, undefined, 12, { signal })
+    expect(sent().signal).toBe(signal)
+    await getFlowSwimlanes(3, { days: 30, labelId: null }, undefined, { signal })
+    expect(sent().signal).toBe(signal)
+    await getFlowCumulativeDay(3, filters, '2026-06-02', 50, { signal })
+    expect(sent().signal).toBe(signal)
+    expect(sent().params).toEqual({ days: 30, date: '2026-06-02', limit: 50 })
+  })
+
   it('asks for one cumulative-flow day under the same filters', async () => {
     await getFlowCumulativeDay(3, { days: 30, swimlaneId: 5, labelId: null }, '2026-06-02')
     expect(get).toHaveBeenLastCalledWith('/api/v1/boards/3/metrics/cumulative-flow/', {

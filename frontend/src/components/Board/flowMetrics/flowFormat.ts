@@ -68,8 +68,11 @@ export function excludedNote(excluded: number): string | null {
   return `${plural(excluded, "card")} left out for missing or broken history.`;
 }
 
-export function cycleTimeSummary({ sample_size: n, percentiles }: FlowCycleTime): string {
-  if (n === 0) return "No card with a measurable cycle time finished in this range. Try a longer date range.";
+export function cycleTimeSummary(
+  { sample_size: n, percentiles }: Pick<FlowCycleTime, "sample_size" | "percentiles">,
+  measure: "cycle time" | "lead time" = "cycle time",
+): string {
+  if (n === 0) return `No card with a measurable ${measure} finished in this range. Try a longer date range.`;
   if (percentiles.p85 !== null) return `85% of ${n} cards finished within ${formatDays(percentiles.p85)}.`;
   if (percentiles.p50 !== null) return `Half of ${n} cards finished within ${formatDays(percentiles.p50)}.`;
   return `${plural(n, "card")} finished in this range.`;
