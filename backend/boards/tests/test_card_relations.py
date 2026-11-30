@@ -827,7 +827,7 @@ class CardRelationSameBoardBlockerTests(_RelationTestBase):
         self.assertTrue(card["is_blocked"])
         public = APIClient().get(f"/api/share/{self.token}/")
         self.assertEqual(self._find(public.data["cards"], "uid", self.card_b.uid)["blocker_count"], 1)
-        self.assertIn(self.card_b.id, fm.blocked_card_ids(None, [self.card_b]))
+        self.assertIn(self.card_b.id, fm.blocked_card_ids(fm.load_board_flow(self.board), [self.card_b]))
         self.assertTrue(Card.objects.filter(pk=self.card_b.pk).filter(blocked_q()).exists())
 
     def test_off_board_blocker_is_not_counted_on_full(self):
@@ -914,7 +914,7 @@ class CardRelationSameBoardBlockerTests(_RelationTestBase):
 
     def test_off_board_blocker_is_not_blocked_in_flow_metrics(self):
         self._move_blocker_off_board()
-        self.assertEqual(fm.blocked_card_ids(None, [self.card_b]), set())
+        self.assertEqual(fm.blocked_card_ids(fm.load_board_flow(self.board), [self.card_b]), set())
 
     def test_off_board_blocker_does_not_match_blocked_filter(self):
         self._move_blocker_off_board()

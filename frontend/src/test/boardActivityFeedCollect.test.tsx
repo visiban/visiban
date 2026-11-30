@@ -400,8 +400,9 @@ describe('BoardView.collectActivityEvent', () => {
       const [boardId, params] = getBoardMovements.mock.calls[0]
       expect(boardId).toBe(1)
       expect(params.exclude_type).toBe('archived,unarchived')
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-      expect(params.moved_after).toBe(sevenDaysAgo)
+      // #2788: one day past the 7-day window, since the server reads the date in the board's zone.
+      const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      expect(params.moved_after).toBe(eightDaysAgo)
       const entries = screen.getAllByTestId('activity-entry')
       expect(entries).toHaveLength(2)
       expect(entries[0]).toHaveAttribute('data-kind', 'move')

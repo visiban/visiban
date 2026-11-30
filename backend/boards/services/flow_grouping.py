@@ -29,6 +29,8 @@ from boards.services import flow_metrics as fm
 SWIMLANE = "swimlane"
 LABEL = "label"
 CUSTOM_FIELD = "custom_field"
+# Card ids per key query: under SQLite's bound-parameter limit (32766).
+_ID_CHUNK = 10_000
 GROUP_BY_CHOICES = (SWIMLANE, LABEL, CUSTOM_FIELD)
 # Only types with a small closed set of values make a legible breakdown.
 GROUPABLE_FIELD_TYPES = (CustomFieldDefinition.FieldType.DROPDOWN, CustomFieldDefinition.FieldType.CHECKBOX)
@@ -65,14 +67,18 @@ class Grouping:
 
 
 def load_grouping(board, flow, by, definition=None):
-    """Read the current group keys of every card the flow was loaded under.
+    """Read the current group keys of every card the flow loaded.
 
     ADR #1532 "Filters": groups use each card's current labels and field
     value, like the filters do. For a swimlane the current one is recorded
     here, and ``GroupedFlow`` reads the dated one (#2334). ``definition`` is the custom field the
     query serializer already validated against this board; it is not refetched.
     """
-    cards = fm._base_cards(board, flow.swimlane_id, flow.label_id).values("id")
+    # Only the cards the flow loaded are ever looked up, so only their links and
+    # values are read (#2783): reading every card the filter selects cost rows
+    # that grow with the board's age, outside the request's movement limit.
+    card_ids = [card.id for card in flow.cards]
+    chunks = [card_ids[start : start + _ID_CHUNK] for start in range(0, len(card_ids), _ID_CHUNK)]
     keys_by_card = {}
     if by == SWIMLANE:
         lanes = list(board.swimlanes.values_list("id", "name", "position"))
@@ -84,8 +90,12 @@ def load_grouping(board, flow, by, definition=None):
                 keys_by_card[card.id] = (key,)
         return Grouping(by, None, keys_by_card, names, order)
     if by == LABEL:
-        rows = Card.labels.through.objects.filter(card_id__in=cards, label__board=board).values_list(
-            "card_id", "label_id", "label__name",
+        rows = (
+            row
+            for chunk in chunks
+            for row in Card.labels.through.objects.filter(card_id__in=chunk, label__board=board).values_list(
+                "card_id", "label_id", "label__name",
+            )
         )
         names, order, keys = {}, {}, {}
         for card_id, label_id, name in rows:
@@ -106,8 +116,12 @@ def load_grouping(board, flow, by, definition=None):
                 valid.append(choice)
         names = {key: key for key in valid}
     order = {key: index for index, key in enumerate(valid)}
-    rows = CustomFieldValue.objects.filter(field_definition=definition, card_id__in=cards).values_list(
-        "card_id", "value",
+    rows = (
+        row
+        for chunk in chunks
+        for row in CustomFieldValue.objects.filter(field_definition=definition, card_id__in=chunk).values_list(
+            "card_id", "value",
+        )
     )
     for card_id, value in rows:
         # A value that is not (or no longer) a choice has no group: excluded,
@@ -165,6 +179,43 @@ class _Slot:
         return {"key": self.key, "name": self.name, "member_keys": list(self.member_keys)}
 
 
+def _rank_groups(flow, flow_range, grouping):
+    """``(group keys, most active cards first; uids of the active cards)``. The same whatever the anchor."""
+    dated = grouping.by == SWIMLANE
+    active = {}
+    active_uids = set()
+    for card in flow.cards:
+        lanes = set() if dated else None
+        if _is_active(flow, flow_range, card, lanes):
+            active_uids.add(card.uid)
+            if dated:
+                keys = {grouping.lane_key(lane) for lane in lanes} - {None}
+            else:
+                keys = grouping.keys_by_card.get(card.id, ())
+            for key in keys:
+                active[key] = active.get(key, 0) + 1
+    return sorted(active, key=lambda key: (-active[key], grouping.order[key])), active_uids
+
+
+def grouped_flow(flow, flow_range, grouping, anchor):
+    """The request's one ``GroupedFlow``, kept on the flow so the sections share it (#2784).
+
+    Only a swimlane group depends on ``anchor`` (#2334): any other grouping has
+    exactly one instance, and swimlane has one per anchor over one ranking.
+    Readers must not change it.
+    """
+    if grouping.by != SWIMLANE:
+        anchor = CURRENT
+    shared = (id(grouping), flow_range.start, flow_range.end)
+    key = ("grouped", anchor, *shared)
+    if key not in flow.memo:
+        ranking = flow.memo.get(("ranking", *shared))
+        if ranking is None:
+            ranking = flow.memo[("ranking", *shared)] = _rank_groups(flow, flow_range, grouping)
+        flow.memo[key] = GroupedFlow(flow, flow_range, grouping, anchor, ranking)
+    return flow.memo[key]
+
+
 class GroupedFlow:
     """The ranked groups, shared by all four endpoints so they agree on order and colors.
 
@@ -179,23 +230,14 @@ class GroupedFlow:
     only the visits that ended from that swimlane (``lane_before`` each end).
     """
 
-    def __init__(self, flow, flow_range, grouping, anchor=CURRENT):
-        self.flow = flow
+    def __init__(self, flow, flow_range, grouping, anchor=CURRENT, ranking=None):
+        # A copy with a memo of its own: the request's flow keeps this object in
+        # its memo, and pointing back would be a cycle that holds the whole
+        # history until the cyclic collector runs (#2784).
+        self.flow = dataclasses.replace(flow)
         self.grouping = grouping
         dated = grouping.by == SWIMLANE
-        active = {}
-        active_uids = set()
-        for card in flow.cards:
-            lanes = set() if dated else None
-            if _is_active(flow, flow_range, card, lanes):
-                active_uids.add(card.uid)
-                if dated:
-                    keys = {grouping.lane_key(lane) for lane in lanes} - {None}
-                else:
-                    keys = grouping.keys_by_card.get(card.id, ())
-                for key in keys:
-                    active[key] = active.get(key, 0) + 1
-        ranked = sorted(active, key=lambda key: (-active[key], grouping.order[key]))
+        ranked, active_uids = ranking or _rank_groups(flow, flow_range, grouping)
         self.rank = {key: index for index, key in enumerate(ranked)}
         named = ranked if len(ranked) <= MAX_NAMED_GROUPS else ranked[:MAX_NAMED_GROUPS]
         self.slots = [_Slot(key, grouping.names[key], [key]) for key in named]
@@ -283,7 +325,7 @@ class GroupedFlow:
 
 
 def group_cycle_time(payload, flow, flow_range, grouping):
-    grouped = GroupedFlow(flow, flow_range, grouping, COMPLETION)
+    grouped = grouped_flow(flow, flow_range, grouping, COMPLETION)
     results, rest = grouped.per_slot(lambda sub: fm.cycle_time(sub, flow_range))
     lead = payload.get("lead_time")
     # Lead time (#2756) is dated by the same first completion, so it shares the slots.
@@ -302,7 +344,7 @@ def group_cycle_time(payload, flow, flow_range, grouping):
 
 
 def group_throughput(payload, flow, flow_range, grouping, period):
-    grouped = GroupedFlow(flow, flow_range, grouping, COMPLETION)
+    grouped = grouped_flow(flow, flow_range, grouping, COMPLETION)
     results, rest = grouped.per_slot(lambda sub: fm.throughput(sub, flow_range, period))
     for index, sample in enumerate(payload["samples"]):
         sample["by_group"] = [
@@ -326,7 +368,7 @@ def group_throughput(payload, flow, flow_range, grouping, period):
 def group_wip_age(payload, flow, flow_range, grouping):
     # age() is not re-run per group: it queries the blocked cards. The samples
     # are already the in-progress cards, so each group's size is a count.
-    grouped = GroupedFlow(flow, flow_range, grouping, CURRENT)
+    grouped = grouped_flow(flow, flow_range, grouping, CURRENT)
     sizes = [0] * len(grouped.slots)
     excluded = 0
     for sample in payload["samples"]:
@@ -344,7 +386,7 @@ def group_wip_age(payload, flow, flow_range, grouping):
 
 
 def group_dwell(payload, flow, flow_range, grouping):
-    grouped = GroupedFlow(flow, flow_range, grouping, VISIT_END)
+    grouped = grouped_flow(flow, flow_range, grouping, VISIT_END)
     results, rest = grouped.per_slot(lambda sub: fm.column_dwell(sub, flow_range))
     payload["grouping"] = grouped.envelope(
         [
