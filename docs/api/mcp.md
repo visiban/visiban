@@ -541,10 +541,11 @@ Cards that have been in their current column longer than the given percentile of
 
 **Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
-**Returns:** `{percentile, swimlane_id, label_id, history_days, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
+**Returns:** `{percentile, swimlane_id, label_id, history_days, excluded_incomplete_history, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
 
 - `columns`: one row per not-done column, `{column_id, column_uid, column_name, sample_size, threshold_days}`. `threshold_days` is `null` when the column has too few finished stays (fewer than 5, or too few for that percentile), and such a column flags nothing. An empty `cards` array therefore does not prove nothing is aging; read `columns`.
 - `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked, sub_column}`. `sub_column` (*new in 1.3*, #2751) is `{uid, name, is_wait}` for the card's sub-column in a gated stage, `null` outside one. `value_days` is the time in the card's current column, in days (ADR #1532 current dwell). `blocked` is the card's current blocked state, manual or by relation.
+- `excluded_incomplete_history` (*new in 1.3*, #2828): how many cards outside a done column, under the same `swimlane_id` and `label_id`, were left out of current dwell because their history is broken or misdated, so they are never listed however long they have been there. This includes a card restored from the archive outside the app (the Django admin or a direct database update), which has no record of being restored (#2788). A card with no recorded movement at all (imported without history) has no current dwell either, but is not in this count. `0` when there are none.
 - A planned child is never aging, and a released child is measured from its release (*1.3*, #2755).
 - `total` is the number flagged before the cap; `truncated` is `true` when `total` exceeds `limit`.
 

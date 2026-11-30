@@ -500,7 +500,8 @@ def build_mcp_server():
             "swimlane, assignee (username), blocked and sub_column (uid, name, is_wait; null outside a gated stage). "
             "A planned child is never listed, and a released one is measured from its release. A column with too few finished stays has "
             "threshold_days null and flags nothing, so an empty list does not prove nothing is "
-            "aging: check columns. Any board role; requires mcp:read."
+            "aging: check columns. excluded_incomplete_history counts the cards left out of current dwell because "
+            "their history is broken or misdated. Any board role; requires mcp:read."
         ),
     )
     @_throttled(compute=True)

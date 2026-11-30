@@ -1684,7 +1684,9 @@ def aging_cards(*, board_id, percentile=85, swimlane_id=None, label_id=None):
     cut the REST heatmap applies to both its history and its current stays. A column under the service's sample-size rule has
     ``threshold_days: null`` and flags nothing, so an empty ``cards`` list is not
     proof that nothing is aging: read ``columns``. Done columns and archived
-    cards never appear.
+    cards never appear. ``excluded_incomplete_history`` counts the live cards under
+    the same filters that cannot be measured at all (#2828), so they are not
+    mistaken for cards that are not aging.
     """
     user = get_current_user()
     try:
@@ -1719,7 +1721,8 @@ def aging_cards(*, board_id, percentile=85, swimlane_id=None, label_id=None):
 
             cards_by_uid = {card.uid: card for card in flow.cards}
             flagged = []
-            for sample in flow_metrics.current_dwell(flow)["samples"]:
+            dwell = flow_metrics.current_dwell(flow)
+            for sample in dwell["samples"]:
                 threshold = thresholds.get(sample["column_uid"])
                 card = cards_by_uid[sample["card_uid"]]
                 # No archived guard: archiving closes a card's visit, so current_dwell never emits it.
@@ -1747,6 +1750,8 @@ def aging_cards(*, board_id, percentile=85, swimlane_id=None, label_id=None):
                 "swimlane_id": swimlane_id,
                 "label_id": label_id,
                 "history_days": _AGING_HISTORY_DAYS,
+                # Additive (#2828): the open stays current_dwell could not measure.
+                "excluded_incomplete_history": dwell["excluded_incomplete_history"],
                 "columns": [
                     {
                         "column_id": col.id,
