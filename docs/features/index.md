@@ -1,535 +1,64 @@
 # Find the feature you need
 
-<a id="features"></a>
+<a id="features"></a><a id="what-to-read-next"></a>
 
 Start with [Board & Cards](board.md); every other feature builds on the grid.
 
-**Why it matters:** Every card's journey through your pipeline should be visible, measurable, and actionable. This page is a map of the features that make that true.
+**Why it matters:** Each row links to the page that has the details. A version badge marks the release that added a feature.
 
-**Go deeper:** each section below links to the full page.
-
-| If you want to... | Read |
-|---|---|
-| Work a board day to day | [Board & Cards](board.md) |
-| Choose between a checklist, child cards, sub-columns, tracks and entry criteria | [Breaking work down: which tool?](breaking-work-down.md) |
-| Look up what a term means (stage settings, track, checklist item, child card, field set...) *(1.3+)* | [Concepts at a glance](concepts.md) |
-| See who moved what, and when | [Card History](card-history.md) |
-| Spot bottlenecks and velocity | [Analytics](analytics.md) |
-| Organize boards and invite a team | [Groups](groups.md) |
-| See at a glance which workstreams are in trouble *(1.3+)* | [Health Status](health-status.md) |
-| Control who can do what | [Roles & Permissions](rbac/roles.md) |
-| Script the API or connect an AI agent | [Personal Access Tokens](personal-access-tokens.md) · [MCP Server](mcp-server.md) |
-| Send board changes to Zapier, n8n or your own script | [Webhooks](webhooks.md) |
-
----
-
-## The board
-
-The kanban grid is the heart of Visiban. Columns are pipeline stages; swimlanes are the entities moving through them: customers, projects, epics, or anything else.
-
-```
-              Backlog   │  To Do   │  Doing   │   Done
-────────────────────────┼──────────┼──────────┼──────────
-Acme Corp         ■     │    ■ ■   │    ■     │
-────────────────────────┼──────────┼──────────┼──────────
-Globex Inc              │    ■     │    ■ ■   │    ■
-────────────────────────┼──────────┼──────────┼──────────
-Initech           ■ ■   │          │    ■     │    ■ ■
-```
-
-Cards are dragged between cells. Every move that changes column or swimlane is logged automatically to an immutable audit trail.
-
-Keyboard shortcuts make common actions instant: `f` toggles the filter bar, `/` focuses search, and `?` shows the full shortcut reference.
-
-**Grid overlays** shade each cell by card count or by how long its cards have been in their column, without hiding or resizing anything, so you can spot hot spots and stuck work at a glance.
-
-**Board presets** (1.3+) switch card density and the grid overlay together in one step. **Classic** keeps the board's own density with no overlay, and admins can set a default preset per board.
-
-**Column policies** (1.3+) write down each column's entry criteria and definition of done, shown from the column header, while you drag, and in card detail.
-
-→ [Board & Cards](board.md) · [Grid overlays](board.md#grid-overlays) · [Board presets](board.md#board-presets) · [Column Policies](column-policies.md)
-
----
-
-## Board creation & templates
-
-When creating a new board you choose from ten purposeful templates (Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, or Infrastructure & DevOps), each pre-seeded with the right columns and a swimlane placeholder. Or start from **Blank Board**, which creates no columns at all so you can build the layout yourself.
-
-After choosing a template, name the first swimlane using the template's label (e.g. "Account" for Sales Pipeline). You can also mark any newly created board as your **default board** so it opens automatically after login.
-
-→ [Board & Cards](board.md)
-
----
-
-## Start from a sample
-
-> **Added in 1.2** (#1452)
-
-Open **Import** on the Dashboard and pick a ready-made board under **Start from a sample**: Software Development, Sales Overlay, Simple Kanban, Sales Pipeline and more. No file hunting or uploading.
-
-- Samples come from your own server, so they match your installed version.
-- Their dates are moved to the day you import, so the board does not open mostly overdue.
-
-→ [Sample Boards](../getting-started/sample-boards.md)
-
----
-
-## Emailed and shareable board invites
-
-> **Added in 1.2**
-
-Board admins can bring people onto a board without knowing their username. **Invite by email** sends a single-use link to one address, bound to that address, with a role of Member, Collaborator or Viewer. **New link** creates a shareable link for several people at once, with a role, an expiry (1, 7 or 30 days) and an optional single-use limit. Neither can grant Admin. Group admins have the same two options for groups.
-
-- A shareable link is shown once, so copy it straight away.
-- Emailed invites need working outbound email.
-
-→ [Board invites by email](rbac/managing.md#inviting-someone-by-email) · [Board shareable links](rbac/managing.md#sharing-an-invite-link) · [Group invite links](group-invites.md) · [Boards API](../api/boards.md#board-invites)
-
----
-
-## Card detail
-
-Click any card for its full detail panel (Shift+click opens a read-only summary instead) with:
-
-- **Priority** — low / medium / high / urgent, shown in the card's accessible name and on the hover peek; only an overdue card has a colored (red) border
-- **Assignee** — any board member; triggers a notification on assignment
-- **Labels** — board-scoped tags for filtering and grouping
-- **Due date** — optional deadline
-- **Weight** — numeric effort estimate for WIP and capacity tracking
-- **Checklist** — sub-tasks with progress tracking
-- **Attachments** — upload files directly to a card (up to 10 MB each)
-- **Description** — rich text editor with bold, italic, code, lists, headings, blockquote, and text color; type `@username` to mention a board member and send them a notification
-- **Relations** — link cards as Blocked by / Blocks / Relates to, with a red indicator for unfinished blockers
-- **Blocked state** *(1.3+)* — block a card with a reason; the card shows how long it has been blocked, and Analytics ranks the reasons by days blocked
-- **Pull / merge request** — link a GitHub or GitLab PR/MR to the card
-- **Comments** — threaded discussion visible to collaborators and above
-- **Details · Comments · History tabs** *(1.3+)* — the History tab holds the full movement timeline and activity log, filtered by event type; Details ends with a last-activity line
-
-→ [Card History](card-history.md) · [Card Descriptions](card-descriptions.md) · [Card Relations](card-relations.md) · [Blocked Cards](blocked-cards.md) · [Pull & Merge Request Links](card-links.md)
-
----
-
-## Bulk operations & data portability
-
-Select multiple cards and apply bulk actions (move to a column, assign, set priority, archive, or delete) from a toolbar at the bottom of the board.
-
-- **Export** your board as CSV or JSON for backup or analysis (parent/child links are not included; see [Export & import](board.md#export-import)).
-- **Import** a previously exported board to recreate it with all its structure and cards. Import accepts lowercase and snake_case column headers (e.g. `title`, `due_date`) so files from external tools import cleanly without manual editing.
-- **Coming from Trello?** Import a Trello board JSON export into a new board, with a preview of how lists, labels, checklists, comments, and members will map before anything is created.
-
-→ [Board & Cards](board.md#bulk-card-operations) · [Export & Import](board.md#export-import) · [Import from Trello](trello-import.md)
-
----
-
-## Card history survives card deletion
-
-> **Changed in 1.2** (#1469)
-
-Deleting a card does not erase its movement history: the moves stay in the board's **History** view under the title recorded at each move. Operators who need to erase that history can use the `purge_card_history` command (added in 1.2, #1797).
-
-→ [Deleted cards keep their history](card-history.md#deleted-cards-keep-their-history) · [Card History Retention](../administration/card-history-retention.md)
-
----
-
-## Card archiving
-
-Archive a card instead of deleting it: it leaves the active board view, but its full history and movement audit trail stay. Restore it any time from the **Archived** tab of the Activity drawer (press <kbd>Y</kbd>, or board toolbar **View** menu, **Show archived cards**; before 1.3 it was a separate panel). Analytics dwell-time uses `archived_at` as the terminal timestamp, so only the active period is counted.
-
-→ [Card Archiving](card-archiving.md)
-
----
-
-## Analytics & visibility
-
-Analytics is in beta.
-
-Three views are available from the board toolbar:
-
-| View | Best for |
-|---|---|
-| **Board** | Day-to-day card management and drag-and-drop |
-| **Summary** | Weekly standup — card counts and velocity per swimlane |
-| **Analytics** | Spotting bottlenecks — which stage is slowing things down? |
-
-The **Analytics** view computes average dwell time per stage from historical movement records, highlights outlier cells in red, and lists cards that have been stuck in the same column for too long. *(1.3+)* It also charts cycle time, throughput, cumulative flow and the age of work in progress.
-
-→ [Analytics](analytics.md)
-
----
-
-## Notifications
-
-Visiban surfaces these alerts in the notification bell:
-
-- **Assignment** — you're notified when someone assigns a card to you
-- **@mentions** — you're notified when someone mentions you in a card description
-- **Comments** — opt in to be notified when someone comments on a card you created or are assigned to
-- **Staleness** — cards that haven't moved in N days (configurable per board) are tinted on a graduated scale, get a `Stale 41d` status line and trigger a daily digest
-
-**Aging tint:** aging cards are tinted on a graduated scale, yellow as they approach the threshold, then orange, red and deep red at 1×, 2× and 3× the threshold. A card idle 150 days no longer looks the same as one idle 15 days. See [Card aging tint](card-history.md#card-aging-tint).
-
-Five of these events — assigned to me, @mentioned, due date approaching, a watched card moved, and a comment on a watched card — can also be **delivered by email**, off by default, once an administrator configures outgoing SMTP and you turn the per-event toggle on in Settings → Notifications.
-
-→ [Notifications](notifications.md) · [Email notifications](notifications.md#email-notifications)
-
----
-
-## Real-time collaboration
-
-When multiple people work on a board at once, changes appear instantly without a page refresh. The toolbar's connection status indicator stays quiet when healthy (a small **Live** dot at wider viewports) and becomes a prominent amber or red pill when the connection is reconnecting, stale, or failed, so a degraded connection is obvious at a glance.
-
-Powered by Django Channels and Valkey. No configuration is required in the default Docker Compose setup.
-
-→ [Real-time Updates](realtime.md)
-
----
-
-## Real-time group updates
-
-<span class="vb-version" title="Added in 1.1">1.1+</span>
-
-The group detail page auto-refreshes its board list over WebSocket. Boards created, renamed, deleted, or moved into or out of the group by other users appear and disappear in real time, with no manual refresh. A **Live / Reconnecting… / Offline** status indicator uses the board view's connection badge; the group page keeps **Reconnecting…** while it retries, where a board reads **Offline**.
-
-→ [Groups — Live board list](groups.md#live-board-list)
-
----
-
-## Groups & access control
-
-Boards can be organized into groups and subgroups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Group membership cascades down the hierarchy: add someone to "Acme Corp" and they automatically gain access to all boards in "Engineering", "Backend Team", and every other descendant group.
-
-```
-Acme Corp  ← add user here
-└── Engineering  ← access inherited automatically
-    ├── Backend Team   ← and here
-    └── Frontend Team  ← and here
-```
-
-Four board roles let you grant exactly the right level of access:
-
-| Role | What they can do |
-|---|---|
-| **Admin** | Full access — manage members, columns, swimlanes, and board settings |
-| **Member** | Create, edit, and move cards |
-| **Collaborator** | Comment on cards and upload files — cannot create or move cards |
-| **Viewer** | Read-only — cannot comment or upload |
-
-Assigning a user **Group Admin** automatically grants them board-admin rights on every board in that group — the recommended role for team leads.
-
-The [RBAC guide](rbac/index.md) covers this in depth: [role definitions](rbac/roles.md), [how access inherits down the group hierarchy](rbac/inheritance.md), and [how to assign or revoke it](rbac/managing.md).
-
-A board or group admin can also mark a board or group **On track**, **At risk** or **Off track** *(1.3+)*. A group's status carries down to the boards and subgroups that don't set their own.
-
-→ [Groups](groups.md) · [Health Status](health-status.md) · [Roles & Permissions](rbac/roles.md)
-
----
-
-## Personal Access Tokens
-
-Create named, revocable tokens to authenticate scripts, CI pipelines, and integrations without sharing your password. Tokens use the `vbn_` prefix, are shown once at creation, and are automatically revoked when your password changes.
-
-Tokens created from 1.2 onward carry explicit **scopes** (`read`, `write`, `admin`, `mcp:read`, `mcp:write`) that cap what the token can do — non-hierarchical, so a token must list every scope its requests need. Tokens created before 1.2 keep working unscoped.
-
-→ [Personal Access Tokens](personal-access-tokens.md) · [Scopes](personal-access-tokens.md#scopes)
-
----
-
-## MCP Server
-
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
-Connect Claude Desktop, Copilot, or any [Model Context Protocol](https://spec.modelcontextprotocol.io)-compatible AI agent to Visiban so it can read your boards and, with a suitably scoped token, create, move, update, and archive cards. Authenticates with the same Personal Access Token used elsewhere in the API. Off by default; operators enable it with `MCP_SERVER_ENABLED=true`.
-
-→ [MCP Server](mcp-server.md) · [Ask your agent about the demo data](mcp-demo-walkthrough.md)
-
----
-
-## Webhooks
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
-Board admins can register URLs that receive a signed `POST` for every change on the board, in order, with retry. Each request carries one change-feed event as a viewer sees it, so members' private activity is never sent. Off by default; operators enable it with `WEBHOOKS_ENABLED=true` and start the webhook dispatcher.
-
-→ [Webhooks](webhooks.md) · [Webhooks API](../api/webhooks.md)
-
----
-
-## Stable UIDs
-
-Every board, column, swimlane, label, and card carries a stable 16-character hex UID that never changes even after renames or moves. UIDs are included in JSON exports and are safe to reference in external integrations, webhooks, and scripts.
-
-→ [Stable UIDs](stable-uids.md)
-
----
-
-## Command palette
-
-<span class="vb-version" title="Added in 1.1">1.1+</span>
-
-Press <kbd>⌘K</kbd> (or <kbd>Ctrl+K</kbd>) from any authenticated page to open the global command palette. Behavior adapts to the current surface:
-
-- **Board** — searches cards on the current board by title, plus board-scoped actions (open card history, toggle filters, switch view).
-- **Dashboard / Group** — jumps to a board across the user's full board set; starred boards lead the unfiltered list (alphabetical), then recent visits.
-- **Settings / Admin** — jumps to settings sub-tabs and admin pages.
-
-The palette is the single discoverable surface for cross-board search until the dedicated cross-board search feature ships in a future release. The 🔍 button in the top chrome dispatches the same window event that opens the palette, so users can reach it by clicking as well as by keyboard.
-
-→ [Keyboard shortcuts](keyboard-shortcuts.md)
-
----
-
-## Navigation
-
-Every signed-in page has one header. Its menu button (or `[`) opens a navigation drawer with Home, your starred boards, your groups as a tree and your personal boards; on a board, the board name in the header opens a board switcher. See [Navigation](navigation.md).
-
-Site admins see a **Site admin** link in the navigation drawer and the account menu that opens the administration panel directly. The link is hidden for all other users.
-
-Navigation opens in a drawer from the header's menu button at every width; on tablets the board grid scrolls sideways inside its own box, and below 640 px the board shows one column at a time, so the app stays usable on phones and tablets (see [Navigation → Mobile behavior](navigation.md#the-navigation-drawer)). Public join, share, and account-recovery pages remain accessible on any viewport. <span class="vb-version" title="Added in 1.3">1.3+</span>
-
-→ [Navigation](navigation.md)
-
----
-
-## Site administration
-
-Site admins can manage the instance from the `/admin` panel (accessible from the navigation drawer, the account menu, or directly):
-
-- **Registration mode** — open (anyone can sign up), invite-only (only someone with a valid invite link can sign up), or closed (no self-registration; admins create accounts)
-- **User management** — create accounts, toggle active/site-admin status, and force a password reset on next login
-- **Maintenance mode** — puts the instance into read-only mode for the duration of an upgrade or migration; non-admin writes are rejected while reads keep working
-- **Email (SMTP) configuration** — set up the outgoing mail server for password resets, verification, and notification email straight from the admin UI, no environment variables or restart required
-- **Action log** — every settings-tab toggle change is recorded with the admin who made it and when, readable via the API (added in 1.2)
-
-→ [Administration](../administration/index.md) · [Maintenance Mode](../administration/maintenance-mode.md) · [Admin Panel](../administration/admin-panel.md)
-
----
-
-## User settings
-
-Settings are accessed from the avatar menu in the top-right navbar.
-
-**Profile** — display name, email, username, and locale preferences:
-
-| Setting | Options |
-|---|---|
-| Date format | MM/DD/YYYY · DD/MM/YYYY · YYYY-MM-DD |
-| Time format | 12-hour · 24-hour |
-| Number format | US (1,234.56) · European (1.234,56) · French (1 234,56) · Indian (1,23,456) |
-| Timezone | Any IANA timezone; defaults to browser-detected on first save |
-
-Usernames are unique regardless of case: if someone is already `alice`, you can't become `Alice`, though you can re-case your own username. Renaming yourself is rate-limited the same way as the forced username change.
-
-> **Added in 1.2**
-
-**Changing your email address** — if your account has a password, Visiban asks for your current password (a **Current password** field appears under the email field once you edit it) before it saves a new address. Accounts that sign in only with an identity provider aren't asked for a password; instead, the change works only within five minutes of signing in to Visiban with one of your connected providers (changed in 1.2). After that, Settings asks you to sign out, sign in again with your provider, and then change the address straight away. Once your address changes, Visiban sends a short notice to your previous address so you'd know if someone else made the change.
-
-> **Added in 1.2**
-
-If your account signs in only with an identity provider, Visiban also emails your current address when another address is added to or confirmed on your account, and when a password is first set on it, from a password reset link or by you while signed in, it emails your account's address and every confirmed address on the account. Neither notice includes the other addresses.
-
-On an instance that requires verified email addresses (`EMAIL_VERIFICATION=mandatory`), a new address doesn't take effect when you save it. Visiban sends a confirmation link to the new address and shows *Waiting for confirmation* under the field; your current address stays in use (for sign-in, password resets, and notification email) until you open the link. If you save another new address before confirming, the most recent request replaces the earlier one. Under the note, **Resend** emails the confirmation link again (at most once every few minutes; the link you already have keeps working), and **Cancel change** withdraws the change so your current address stays and the pending link stops working. If the link says the address is *already in use*, another account has already confirmed it; cancel the change and choose a different address. You also can't remove your email address on such an instance. On instances with the default `optional` policy, the new address takes effect immediately, as before.
-
-**Appearance** — theme switcher: System (follows OS preference), Dark, or Light. Applied immediately and synced to your account, so it follows you to your other browsers and devices on their next load. See [Appearance](appearance.md) for the full behavior.
-
-**Notifications** — per-trigger toggles (card assigned, @mentioned, due date warning, card moved, comment added).
-
-**Behavior** — card editor preferences:
-
-| Setting | Default | Description |
+| Feature | What you get | Read |
 |---|---|---|
-| Close editor on Enter | On | Pressing Enter in the quick card-title editor confirms and closes it. Turn off to insert a newline instead (useful when titles often span multiple lines). |
-
-**Security** — change password.
-
----
-
-## WIP limits and hard enforcement
-
-WIP limits can now be configured in two modes: **soft** (advisory, admins can override, as can the card's assignee [when enabled](board.md#letting-a-cards-assignee-move-it-anyway-since-13) and unless they assigned the card to themselves) or **hard** (strict, no override for any role). When hard enforcement is enabled in **Board settings → Rules & limits → Enforce WIP limits → Hard mode (no admin override)**, moves into, new cards in, and restores into a full column are blocked for everyone — including board admins and site admins. The move, create, and restore APIs return `409` with code `wip_hard_blocked`, and the board shows a `⛔` toast rather than the `⚠` used for soft blocks.
-
-Weight limits work the same way: the corresponding **Enforce weight limits** setting blocks moving, creating, or restoring a card that would push a column's total weight over its budget, and raising a card's weight past it.
-
-A column sitting exactly *at* its WIP limit normally reads as an ordinary count — the optional **Show at-limit WIP indicator** board setting (off by default) adds ambient visibility for that at-limit case too, not just over-limit.
-
-→ [Board & Cards — Hard WIP enforcement](board.md#hard-wip-enforcement) · [At-limit WIP indicator](board.md#at-limit-wip-indicator)
-
----
-
-## Saved filters
-
-> **Added in 1.0** · **Tab pills added in 1.1**
-
-Save any combination of filters (search text, assignee, labels, priority, due date) under a name and restore it in one click from the **Saved** dropdown in the filter bar. Saved filters are stored server-side and persist across devices. They are private to each user — other board members cannot see or modify your presets. Any board role, including Viewer, can manage their own saved filters.
-
-→ [Saved Filters](saved-filters.md)
-
----
-
-## Custom fields
-
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
-Board admins can define up to 30 typed metadata fields per board — text, number, date, dropdown, checkbox, URL, or multi-select — for tracking anything specific to that board's workflow. Up to 2 fields can be pinned to the card face as small chips; checkbox and dropdown chips are editable directly from the card face. Every field also gets its own input in the card detail panel, and the filter bar can filter on any of them.
-
-Boards can also define up to 30 separate fields scoped to **swimlanes** (rows) instead of cards; each swimlane's header band shows the fields you mark **Band** and puts the rest behind a **Show N more** button (on a board set up before 1.3, the first two by field order are Band and the rest Details, with the details limit grown to fit). Swimlane fields are a fully independent per-board schema, managed on their own **Swimlane fields** tab in Board Settings, and each can be marked admin-only so only board admins see its values.
-
-Admins can also turn off **Show field names on row chips** (Board Settings → Swimlane fields) so each swimlane row chip shows its value alone; the name stays in the tooltip and for screen readers (added in 1.2).
-
-→ [Custom Fields](custom-fields.md) · [Hiding field names on row chips](swimlane-fields.md#hiding-field-names-on-row-chips)
-
----
-
-## Card density
-
-<span class="vb-version" title="Added in 1.1">1.1+</span>
-
-Each board has an admin-controlled **Card density** setting (Comfortable / Standard / Dense) that controls how much metadata appears on the card face. New boards default to Comfortable — one status line, one label, checklist progress, and the assignee avatar. Only an overdue card has a colored (red) border. Dense is a single row (title, short status, first pinned field) and is the default for boards upgraded from 1.0. Boards upgraded automatically are set to Dense; admins can adjust the setting at any time in **Board Settings → Display**.
-
-The previous per-user per-field hide toggles (Labels / Due date / Assignee / Priority badge / Last moved) are removed in 1.1. Card density is the single layout knob, and `localStorage` values for the old keys are silently ignored.
-
-Any member can override the board's density for their own view without changing it for anyone else — turn on **Use my own density** in Board Settings → Display (added in 1.2, browser-local, board-scoped).
-
-→ [Board & Cards — Card density](board.md#card-density) · [Personal density override](board.md#personal-density-override)
-
----
-
-## Card information at a glance
-
-Two new fields are visible directly on the card face without opening the detail panel:
-
-- **Weight** — shown in the card metadata row when the card's weight is above 1, letting you scan column budgets at a glance.
-- **Last moved** — a relative label (e.g. "moved yesterday", "moved 3 days ago") appears on cards not moved within the last 24 hours. Cards moved within 24 hours continue to show the existing blue-dot indicator. Card metadata visibility is controlled by the **Card density** setting in **Board Settings → Display**.
-
-→ [Board & Cards — Cards](board.md#cards)
-
----
-
-## Move to from the card detail panel
-
-The card detail panel now includes a **Move to** button in the breadcrumb row. Clicking it opens a popover where you can select a destination column and swimlane without closing the panel and without drag-and-drop. The button shows a first-encounter dot indicator for users who have not yet clicked it; the dot is dismissed permanently on first use.
-
-→ [Board & Cards — Cards](board.md#cards)
-
----
-
-## URL-addressable board tabs and card history preference
-
-The board sub-navigation tabs (Board, Summary, Analytics, History) now reflect in the URL via a `?view=` search parameter. Tab views can be bookmarked and shared, and the browser Back button skips tab transitions.
-
-Within the card detail Activity tab (now **History**), the **Show full history** toggle now persists across card opens, page refreshes, and sessions via `localStorage`. Users who prefer the expanded view no longer need to re-enable it each time. *(Removed in 1.3: the History tab's event-type filter replaces the toggle, and the stored choice is ignored.)*
-
-→ [Board & Cards](board.md) · [Card History](card-history.md)
-
----
-
-## Analytics heatmap — absolute threshold coloring
-
-The analytics heatmap colors cells using absolute board-level thresholds instead of relative (median-based) heuristics. Green means well under threshold, yellow means within the warning band, and red means at or above the stale threshold. Both values — `staleness_threshold_days` and `stale_warning_pct` — are configurable per board in **Board Settings → Rules & limits → Card aging settings**.
-
-→ [Analytics](analytics.md#color-coding)
-
----
-
-## Onboarding tour
-
-First-time users see an 8-step contextual tooltip walkthrough when they open a board for the first time. The tour introduces swimlanes, card movement, the audit trail, and the filter bar. Completing or skipping the tour sets a persistent server-side flag — the tour never reappears. Site admins can reset the flag for any user from the admin panel.
-
-→ [Onboarding Tour](../getting-started/onboarding-tour.md)
-
----
-
-## Board sharing
-
-Board admins can generate a public read-only link that lets anyone view the board without a Visiban account. The link serves a static board view showing the full grid (columns, swimlanes, cards) with titles, labels, checklist progress, due dates, weights, and assignee names visible. Editing and commenting are disabled in the public view. Revoking the token immediately invalidates the link.
-
-**Share-link expiry** (added in 1.1) — admins can set an optional TTL of 7 / 30 / 90 days when enabling a share link. Once the link expires, visitors receive a `410 Gone` response. Re-enabling sharing generates a new token; the expired token cannot be restored.
-
-→ [Board & Cards — Board sharing](board.md#board-sharing)
-
----
-
-## Navigation drawer group tree
-
-The navigation drawer lists your groups as a tree: subgroups appear indented under their parent group, each with the number of boards it holds (1.3+; the persistent sidebar and its expandable tree were removed in #2473).
-
-→ [Navigation](navigation.md)
-
----
-
-## Ownership-gated destructive actions
-
-Card delete, archive, and comment delete are now ownership-gated for members. A member can only delete or archive cards they created and delete comments they authored. Board admins and members with the **moderator** entitlement can act on any content.
-
-The **moderator** entitlement lets a board admin delegate content-moderation rights to a specific member without granting them full admin access.
-
-→ [Roles & Permissions](rbac/roles.md#moderator-entitlement)
-
----
-
-## Board export and per-board threshold
-
-By default any board member (including Collaborators and Viewers) can export the full CSV or JSON dump. Board admins can restrict exports to a higher minimum role via the `export_min_role` board setting, which limits only the export action and file formats, not ordinary reads. A per-board export history log records every successful export (and, since 1.3, a CSV download interrupted partway) and is visible to board admins.
-
-→ [Board & Cards — Export](board.md#export-import)
-
----
-
-## Invite link improvements
-
-Invite links now handle group-access-gated boards correctly. When a new user follows an invite link to a board that is protected by group membership, they see a clear explanation of the pending access request and what to expect next, rather than an error page. The admin panel invite links tab now displays and copies the full join URL (`/join/<token>`) rather than the raw token.
-
-→ [Administration](../administration/admin-panel.md)
-
----
-
-## OIDC authentication
-
-Generic OpenID Connect (OIDC) is configurable via environment variables, making it straightforward to integrate with Keycloak, Authentik, Okta, Dex, or any other standard OIDC identity provider. Set `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_SERVER_URL` to enable it; the provider is only registered when all three are present.
-
-!!! info "Validated against Keycloak; community feedback welcome for other providers"
-    The end-to-end login flow is validated in CI against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end — report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349).
-
-→ [Authentication](../getting-started/oauth.md#generic-oidc)
-
----
-
-## Feature toggles
-
-Site admins can enable or disable specific features instance-wide from **Site admin → General**. Toggling a feature takes effect within approximately 60 seconds and never deletes existing data. The current toggles control file uploads; additional toggles will be added as new gated features are introduced.
-
-→ [Feature Toggles](feature-toggles.md)
-
----
-
-## UI polish — wave 1 and wave 2
-
-A focused set of usability improvements landed across two waves:
-
-- **Focus mode** on the board toolbar — a crosshair icon on any swimlane label collapses all other rows so you can work without distraction; the `?focus=<id>` URL parameter makes focus mode bookmarkable and shareable.
-- **Card move discoverability** — the **Move to** button in the card detail panel shows a first-encounter indicator for users who have not yet discovered it.
-- **Onboarding and offboarding navigation refinements** — improved flows for new users joining via invite link and for board ownership transfer when a user is deactivated.
-
-→ [Board & Cards — Swimlane focus mode](board.md#swimlane-focus-mode)
-
----
-
-## Issue Board Lens
-
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
-Connect a public GitHub or GitLab repository to a board and view its issues as a read-only kanban grid, with the swimlane dimension that native provider boards lack. Columns default to a derived **Pipeline** view (Backlog → To Do → Doing → Review → Done) and can be changed to status labels, Open/Closed, or any label; swimlanes group by milestone, label, or assignee. The lens is off by default; operators enable it with `GIT_LENS_ENABLED=true`.
-
-→ [Issue Board Lens](issue-board-lens.md)
-
----
-
-## What to read next
-
-New to Visiban? We recommend this order:
-
-1. [Board & Cards](board.md) — understand the grid, cards, and how to move things
-2. [Card History](card-history.md) — see what the audit trail captures
-3. [Groups](groups.md) — organize your boards and invite your team
-4. [Analytics](analytics.md) — find bottlenecks and track velocity
-5. [Notifications](notifications.md) — stay on top of stale work
-6. [Onboarding Tour](../getting-started/onboarding-tour.md) — what new users see on first login
+| **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of stage columns and swimlane rows | [Board & Cards](board.md) |
+| **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, tracks and entry criteria | [Breaking work down](breaking-work-down.md) |
+| **Concepts <span class="vb-version" title="Added in 1.3">1.3+</span>** | Look up what a term means, such as stage settings, track, child card or field set | [Concepts at a glance](concepts.md) |
+| **Board templates**<a id="board-creation-templates"></a> | Start from one of ten ready-made layouts, or a blank board | [Board creation](board.md#board-creation) |
+| **Sample boards <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="start-from-a-sample"></a> | Try a fully populated board without hunting for a file | [Sample Boards](../getting-started/sample-boards.md) |
+| **Card detail**<a id="card-detail"></a><a id="card-information-at-a-glance"></a><a id="move-to-from-the-card-detail-panel"></a> | Edit, discuss and move a card from one panel | [Card detail panel](board.md#card-detail-panel) · [Cards](board.md#cards) |
+| **Card descriptions** | Format text and mention teammates | [Card Descriptions](card-descriptions.md) |
+| **Card density <span class="vb-version" title="Added in 1.1">1.1+</span>**<a id="card-density"></a> | Choose how much each card face shows | [Card density](board.md#card-density) · [Your own density](board.md#personal-density-override) |
+| **Grid overlays <span class="vb-version" title="Added in 1.2">1.2+</span>** | Spot hot spots and stuck work by shading each cell | [Grid overlays](board.md#grid-overlays) |
+| **Board presets <span class="vb-version" title="Added in 1.3">1.3+</span>** | Switch card density and overlay in one step | [Board presets](board.md#board-presets) |
+| **Swimlane focus mode**<a id="ui-polish-wave-1-and-wave-2"></a> | Work on one row with the others collapsed | [Swimlane focus mode](board.md#swimlane-focus-mode) |
+| **Board views**<a id="url-addressable-board-tabs-and-card-history-preference"></a> | Bookmark and share the Board, Summary, Analytics or History view | [Views](board.md#views) |
+| **WIP and weight limits**<a id="wip-limits-and-hard-enforcement"></a> | Warn about, or block, an overloaded column | [Hard WIP enforcement](board.md#hard-wip-enforcement) · [At-limit indicator](board.md#at-limit-wip-indicator) |
+| **Column policies <span class="vb-version" title="Added in 1.3">1.3+</span>** | Write down each column's entry criteria and definition of done | [Column Policies](column-policies.md) |
+| **Entry requirements <span class="vb-version" title="Added in 1.3">1.3+</span>** | Require conditions before a card enters a column | [Entry Requirements](entry-requirements.md) |
+| **Child cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Break a card into work on another board | [Child cards](board.md#child-cards-setting) |
+| **Sub-columns and tracks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a stage into steps and parallel checks | [Sub-columns and tracks](board.md#sub-columns-and-tracks-13) |
+| **Card relations <span class="vb-version" title="Added in 1.2">1.2+</span>** | Show which cards block each other | [Card Relations](card-relations.md) |
+| **Blocked cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Record why work is stuck, and for how long | [Blocked Cards](blocked-cards.md) |
+| **Pull and merge request links <span class="vb-version" title="Added in 1.2">1.2+</span>** | Link a card to its GitHub or GitLab change | [Pull & Merge Request Links](card-links.md) |
+| **Custom fields <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="custom-fields"></a> | Track the data your workflow needs on each card | [Custom Fields](custom-fields.md) |
+| **Swimlane fields <span class="vb-version" title="Added in 1.2">1.2+</span>** | Keep details about each row, such as an account's facts | [Swimlane Fields](swimlane-fields.md) · [Row chip names](swimlane-fields.md#hiding-field-names-on-row-chips) |
+| **Dimension fields <span class="vb-version" title="Added in 1.3">1.3+</span>** | Compare each card's state across several checks | [Dimension Fields](dimension-fields.md) |
+| **Computed values <span class="vb-version" title="Added in 1.3">1.3+</span>** | Total, average or count a number field for each swimlane | [Computed Values](computed-values.md) |
+| **Saved filters**<a id="saved-filters"></a> | Restore a filter combination in one click | [Saved Filters](saved-filters.md) |
+| **Bulk actions**<a id="bulk-operations-data-portability"></a> | Change many cards at once | [Bulk card operations](board.md#bulk-card-operations) |
+| **Export and import**<a id="board-export-and-per-board-threshold"></a> | Back up a board, recreate it, and control who can export | [Export & Import](board.md#export-import) |
+| **Trello import <span class="vb-version" title="Added in 1.2">1.2+</span>** | Bring a Trello board over, with a preview first | [Import from Trello](trello-import.md) |
+| **Public share links**<a id="board-sharing"></a> | Let someone view a board without an account | [Board sharing](board.md#board-sharing) |
+| **Card history**<a id="card-history-survives-card-deletion"></a> | See who moved what and when, even after a card is deleted | [Card History](card-history.md) · [Deleted cards](card-history.md#deleted-cards-keep-their-history) · [Retention](../administration/card-history-retention.md) |
+| **Card archiving**<a id="card-archiving"></a> | Clear finished cards without losing their history | [Card Archiving](card-archiving.md) |
+| **Analytics (Beta)**<a id="analytics-visibility"></a><a id="analytics-heatmap-absolute-threshold-coloring"></a> | Find bottlenecks and track velocity | [Analytics](analytics.md) · [Heatmap colors](analytics.md#color-coding) |
+| **Notifications**<a id="notifications"></a> | Hear about assignments, mentions and stale cards | [Notifications](notifications.md) · [Email](notifications.md#email-notifications) · [Aging tint](card-history.md#card-aging-tint) |
+| **Real-time updates**<a id="real-time-collaboration"></a> | See other people's changes without a refresh | [Real-time Updates](realtime.md) |
+| **Groups**<a id="groups-access-control"></a> | Organize boards and let access inherit down the tree | [Groups](groups.md) |
+| **Live group board list <span class="vb-version" title="Added in 1.1">1.1+</span>**<a id="real-time-group-updates"></a> | Watch a group's boards appear, move and disappear | [Live board list](groups.md#live-board-list) |
+| **Roles and permissions** | Control who can view, comment, edit and administer | [Roles](rbac/roles.md) · [Inheritance](rbac/inheritance.md) · [Managing](rbac/managing.md) |
+| **Moderator entitlement**<a id="ownership-gated-destructive-actions"></a> | Let a member moderate others' content without admin rights | [Roles & Permissions](rbac/roles.md#moderator-entitlement) |
+| **Invites <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="emailed-and-shareable-board-invites"></a><a id="invite-link-improvements"></a> | Add people by email or link without knowing their username | [Invite by email](rbac/managing.md#inviting-someone-by-email) · [Board links](rbac/managing.md#sharing-an-invite-link) · [Group links](group-invites.md) · [API](../api/boards.md#board-invites) · [Site invites](../administration/admin-panel.md#invite-links-section) |
+| **Health status <span class="vb-version" title="Added in 1.3">1.3+</span>** | See which boards and groups are in trouble | [Health Status](health-status.md) |
+| **Navigation**<a id="navigation"></a><a id="navigation-drawer-group-tree"></a> | Reach any board or group from one header and drawer, on any screen | [Navigation](navigation.md) |
+| **Command palette <span class="vb-version" title="Added in 1.1">1.1+</span>**<a id="command-palette"></a> | Jump to a board or action with <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd> | [Keyboard shortcuts](keyboard-shortcuts.md) |
+| **Keyboard shortcuts** | Work a board without the mouse; press <kbd>?</kbd> for the list | [Keyboard shortcuts](keyboard-shortcuts.md) |
+| **Onboarding tour**<a id="onboarding-tour"></a> | Teach new users the board without training | [Onboarding Tour](../getting-started/onboarding-tour.md) |
+| **Account settings**<a id="user-settings"></a> | Manage your profile, email, formats and preferences | [Account settings](user-settings.md) |
+| **Appearance <span class="vb-version" title="Added in 1.1">1.1+</span>** | Pick a light, dark or system theme | [Appearance](appearance.md) |
+| **Personal access tokens**<a id="personal-access-tokens"></a> | Call the API from scripts without sharing your password | [Personal Access Tokens](personal-access-tokens.md) · [Scopes](personal-access-tokens.md#scopes) |
+| **MCP server <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="mcp-server"></a> | Let an AI agent read and update boards; off by default | [MCP Server](mcp-server.md) · [Demo walkthrough](mcp-demo-walkthrough.md) |
+| **Webhooks <span class="vb-version" title="Added in 1.3">1.3+</span>**<a id="webhooks"></a> | Send board changes to your own tools; off by default | [Webhooks](webhooks.md) · [API](../api/webhooks.md) |
+| **Stable UIDs**<a id="stable-uids"></a> | Key external systems on IDs that survive renames | [Stable UIDs](stable-uids.md) |
+| **Issue Board Lens <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="issue-board-lens"></a> | View a public GitHub or GitLab repository's issues as a grid; off by default | [Issue Board Lens](issue-board-lens.md) |
+| **Site administration**<a id="site-administration"></a> | Manage sign-up, users, email and maintenance mode | [Administration](../administration/index.md) · [Admin Panel](../administration/admin-panel.md) · [Maintenance Mode](../administration/maintenance-mode.md) |
+| **OIDC sign-in**<a id="oidc-authentication"></a> | Sign in with any standard identity provider | [Authentication](../getting-started/oauth.md#generic-oidc) |
+| **Feature toggles**<a id="feature-toggles"></a> | Turn features off instance-wide without losing data | [Feature Toggles](feature-toggles.md) |

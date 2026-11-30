@@ -15,7 +15,9 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Ev
 
 ## Board creation
 
-Pick a template in the **Create Board** modal. Ten are available (Sales Pipeline, Customer Support, Product Roadmap, Project Delivery, Hiring & Recruiting, and more), each with a tailored column layout and a first swimlane so you can start working right away.
+Pick a template in the **Create Board** modal. Ten are available (Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, and Infrastructure & DevOps), each with a tailored column layout. The modal also asks for the first swimlane, using the template's label (for example "Account" for Sales Pipeline).
+
+Check **Set as my default board** to have the new board open when you log in.
 
 No template fit? Select **Blank Board**. It creates no columns at all, so you build the layout yourself.
 
@@ -508,7 +510,7 @@ The panel contains all editable fields plus three tabs:
 - **Comments** — the card's discussion thread.
 - **History** — the full movement and activity timeline. See [Card History](card-history.md).
 
-**Move button:** the panel header includes a **Move** button next to the column name in the breadcrumb row (visible to members and above). It opens a **Move to** popover to move the card to a different column and/or swimlane without closing the panel: select the destination swimlane and column from the dropdowns, then click **Move**.
+**Move button:** the panel header includes a **Move** button next to the column name in the breadcrumb row (visible to members and above). A dot marks the button until you first use it. It opens a **Move to** popover to move the card to a different column and/or swimlane without closing the panel: select the destination swimlane and column from the dropdowns, then click **Move**.
 
 - WIP and weight limits are enforced the same way as drag-and-drop moves.
 - When a limit blocks the move, the popover names the column and shows the limit's numbers.
@@ -1009,6 +1011,8 @@ The toolbar provides four views for the same board data:
 
 See [Analytics](analytics.md) for details on the Summary and Analytics views.
 
+The active view is kept in the page address (`?view=`), so you can bookmark and share it. The browser's Back button skips view switches.
+
 ### History view
 
 > **Added in 1.0**
@@ -1078,7 +1082,7 @@ Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to d
 
 > **Added in 1.1** — export permission threshold and audit history (#842, #843)
 
-By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold limits only the export action and file formats; it does not change what members can read on the board.
+By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold (the `export_min_role` board setting) limits only the export action and file formats; it does not change what members can read on the board.
 
 Below the threshold, the **Export** button is hidden and direct API calls return `403 export_restricted`. The export endpoints are:
 
@@ -1097,7 +1101,7 @@ A JSON export also carries the board's time zone, commitment column, swimlane ro
 
 ### Import
 
-Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
+Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
 
 **JSON import** restores full card history:
 

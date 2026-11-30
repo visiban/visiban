@@ -91,6 +91,7 @@ export const sidebar = [
           ['navigation', 'Navigation'],
           ['keyboard-shortcuts', 'Keyboard Shortcuts'],
           ['appearance', 'Appearance'],
+          ['user-settings', 'Account Settings'],
         ]),
       },
       {
