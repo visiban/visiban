@@ -3,8 +3,8 @@
 //
 // The v1.2 snapshot once shipped the 1.3 docs under a v1.2 label (#2791), and
 // nothing noticed. An archived version vX.Y fails when
-//   1. a page carries a version marker newer than X.Y: a `1.3+` badge,
-//      "new in 1.3", "since 1.3", "added in 1.3", "changed in 1.3"; or
+//   1. a page carries a version marker newer than X.Y (the forms are listed at
+//      MARKERS below); or
 //   2. it has a page that did not exist under docs/ at its release tag.
 //
 // docs/ is held to (1) as well, for the release being written (the minor after
@@ -25,12 +25,24 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-// Each captures MAJOR and MINOR. A bare "N.M+" counts only where a version
-// badge is written, after "(", ">", "**" or "Visiban", so that requirements
-// such as "Kubernetes 1.25+" are not read as Visiban releases.
+// Each captures MAJOR and MINOR. These are the written forms of a version
+// marker, not every mention of a version: "before 1.3", "in 1.3" or a "(1.3)"
+// in running text pass. A "N.M+" counts only where a version badge is written,
+// so that requirements such as "Kubernetes 1.25+" are not read as Visiban
+// releases.
 const MARKERS = [
-  /\b(?:(?:new|added|changed|introduced)\s+in|since)\s+(?:\*\*)?(?:Visiban\s+)?v?(\d+)\.(\d+)/gi,
+  // "new in 1.3", "since version 1.3"
+  /\b(?:(?:new|added|changed|introduced)\s+in|since)\s+(?:\*\*)?(?:(?:Visiban|version|release)\s+)?v?(\d+)\.(\d+)/gi,
+  /\bfrom\s+Visiban\s+v?(\d+)\.(\d+)/gi,
+  // "(1.3+", ">1.3+<", "**1.3+**", "Visiban 1.3+"
   /(?:\(|>|\*\*|\bVisiban\s+)v?(\d+)\.(\d+)(?:\.\d+)?\+/g,
+  // "*1.3+*", "| 1.3+ |", "Optional, 1.3+", "in 1.3+". One-digit minors only:
+  // a table cell "| 1.25+ |" is a requirement.
+  /(?:^|[|,;*_]|\b(?:in|from)\s)\s*v?(\d+)\.(\d)(?:\.\d+)?\+/g,
+  // "(*1.3*)", "(*1.3, #2446*)", "*(1.3, v1 limit)*"
+  /(?:\(\*{1,2}|\*{1,2}\()v?(\d+)\.(\d+)(?=[*),])/g,
+  // "## Field sets (1.3)", "## Gated stages (1.3, #1102)"
+  /^#{1,6}\s.*\(v?(\d+)\.(\d+)[),]/g,
 ]
 
 /** `[{ page, line, text }]` for every marker newer than the slug's release. */

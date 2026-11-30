@@ -51,7 +51,7 @@ The cut:
 
 From the next deploy on, `/` serves 1.3 and `/v1.2/` keeps serving 1.2. Review the snapshot as generated output in the release MR. Pre-releases and patch releases don't cut a version.
 
-A version is always its tag's `docs/`. The cut runs before the tag exists and refuses to run once it does, and it refuses a page that marks a later release (`X.Y+`, "since X.Y"). `check:archive` also holds `docs/` to the release after the newest listed one, so such a line fails its MR rather than the release.
+A version is always its tag's `docs/`. The cut runs before the tag exists and refuses to run once it does, and it refuses a page that marks a later release (the forms are listed under [Checks](#checks)). `check:archive` also holds `docs/` to the release after the newest listed one, so such a line fails its MR rather than the release.
 
 ### When a cut fails
 
@@ -78,13 +78,13 @@ node scripts/snapshot-from-tag.mjs v1.2.0 v1.2 --replace
 npm run build && npm run check
 ```
 
-This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include the small-screen notes (#2792), three links that were already broken at `v1.0.0`, and the `v1.1` release banner and `APP_VERSION` pin, which the `v1.1.0` tag still had at their release-candidate values. A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
+This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include the small-screen notes (#2792), three links that were already broken at `v1.0.0`, the `v1.1` release banner, which the `v1.1.0` tag still had at its release-candidate value (rc.3), and the `v1.1` `APP_VERSION` pin, which the tag wrote as `1.1.0`, without the `v`. A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
 
 ## Checks
 
 Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`, and on `main`. `docs-site-test` runs `npm test`. `docs-build` builds the site, then runs the `npm run check` suite on it:
 
-- **`npm run check:archive`:** an archived version describes only its release. It fails on a page that did not exist under `docs/` at the version's tag, and on a newer version marker (a `1.3+` badge, or "new in", "since", "added in" or "changed in" 1.3, in `v1.2`). It applies the same marker rule to `docs/`, for the release after the one being written. It needs the tags (`git fetch --tags origin`).
+- **`npm run check:archive`:** an archived version describes only its release. It fails on a page that did not exist under `docs/` at the version's tag, and on a newer version marker. In `v1.2`, the markers are: "new in", "added in", "changed in", "introduced in" or "since" 1.3 (also "since version 1.3"); "from Visiban 1.3"; `1.3+` after `(`, `>`, `*`, `_`, `|`, a comma, a semicolon, "in", "from", "Visiban" or at the start of a line; an italic or bold parenthesis that opens with 1.3, such as `(*1.3*)` or `*(1.3, ...)*`; and a heading that contains `(1.3)` or `(1.3, ...)`. It does not catch other mentions, such as "before 1.3", "in 1.3" or "(1.3)" in running text, so review the snapshot for those. A `1.10+` or later badge is caught only after `(`, `>`, `**` or "Visiban", so that requirements such as "Kubernetes | 1.25+" pass. It applies the same marker rule to `docs/`, for the release after the one being written. It needs the tags (`git fetch --tags origin`).
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
 - **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves. It checks only the versions the build contains (`.stage/built-versions.json`) that mike published. CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`. Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`. `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
