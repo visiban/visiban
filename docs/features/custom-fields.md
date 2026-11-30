@@ -266,7 +266,7 @@ In the [Filter panel](board.md#filter-panel), a number field's row has an **is**
 
 *Added in 1.3* (#2653). In the [Filter panel](board.md#filter-panel), a [dimension field](#dimension-fields-13)'s row filters by where the dimension stands, not only by its exact value:
 
-- **Resolution**: **Open**, **Not set**, **Done** and **Not applicable**. A value's resolution comes from the field's choice mapping; a value whose choice has no resolution counts as **Open**, and an empty value is **Not set**. A swimlane that marks the dimension not applicable makes every card in it **Not applicable**, whatever the card holds. Adding a choice is safe. A card still holding a renamed or removed choice counts as **Open**, because renaming a done or not-applicable choice drops its resolution mapping.
+- **Resolution**: **Open**, **Not set**, **Done** and **Not applicable**. A value's resolution comes from the field's choice mapping; a value whose choice has no resolution counts as **Open**, and an empty value is **Not set**. A swimlane that marks the dimension not applicable makes every card in it **Not applicable**, whatever the card holds. Adding a choice is safe. A card still holding a removed choice, or the old name of a renamed one, counts as **Open**: renaming a choice does not rewrite stored card values.
 - **Unassigned**: the dimension is open or not set, and its [plan](#dimension-plans-owner-next-action-target-date) has no owner.
 - **Stale**: the dimension is open or not set, and it has not changed for the board's [staleness threshold](notifications.md#staleness-threshold) or more. A dimension with a value ages from [when its value last changed](#dimension-fields-13); a cleared one, or a value whose change time is unknown, ages from when the card entered its column. A card with neither time never counts as stale.
 - **Pick exact states**: the field's choices, collapsed by default, and open when the filter already has one picked.
@@ -460,9 +460,30 @@ The backend also exposes a `CUSTOM_FIELD_VALIDATORS` extension point that lets a
 
 ## Dimension fields (1.3)
 
-A **dimension** is a dropdown field whose choices each carry a resolution: `open`, `satisfied` (shown as "done") or `not_applicable`. Set `is_dimension: true` and `choice_resolutions` (a map from choice to resolution) on a dropdown field; a choice without an entry, and a card with no value, count as open. Only dropdown fields can be dimensions. A value can move between any two choices in any order.
+A **dimension** is a dropdown field whose choices each count as open, done or not applicable. A choice with no setting, and a card with no value, count as open. Only dropdown fields can be dimensions. A value can move between any two choices in any order.
 
-Dimensions are what a stage's **tracks** are: a board admin binds dimension fields to a column as its tracks, and can mark a dimension not applicable for a whole swimlane. A lane's not-applicable mark overrides each card's own value for display, and the card's value is kept. Tracks count toward the 30-fields-per-board limit. Turning **dimension** off on a field (allowed only when it is not a track) deletes every [dimension plan](#dimension-plans-owner-next-action-target-date) stored for that field, the same as deleting the field; the card values are kept.
+### Make a field a dimension
+
+*Added in 1.3* (#2730). Board admins set this up in **Board Settings → Card fields**:
+
+1. Open a dropdown field with ✎, or choose **+ Add field** and pick **Dropdown**.
+2. Turn on **Dimension**.
+3. For each choice, pick **Open**, **Done** or **Not applicable**.
+4. Choose **Save field**.
+
+The field's row then reads **Dimension** where a plain dropdown reads **Dropdown**. Renaming a choice in the editor keeps its setting. While **Dimension** is on, the field's type cannot be changed.
+
+You can also create a dimension from [Stage settings](board.md#sub-columns-and-tracks): **Add track** creates one with the choices "Done" and "Not applicable". API clients set `is_dimension: true` and `choice_resolutions`, a map from choice to `open`, `satisfied` (shown as "done") or `not_applicable`; see [Boards API](../api/boards.md).
+
+**Pins.** A pinned field keeps its pin when you turn **Dimension** on or off, and moves to the other pin pool. If that pool is already full (3 dimensions, or 2 other fields), the editor says so and saving unpins the field.
+
+### Turn a dimension off
+
+Turning **Dimension** off asks you to confirm, because saving then deletes every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field and writes no history entry. Card values are kept. If a stage's [entry requirement](entry-requirements.md) needs the dimension to be done, the confirmation names the stage: change that requirement, or no card will meet it.
+
+You cannot turn it off while the field is a stage track; the switch stays on and says why. Remove the track in the stage settings first. A swimlane's "not applicable" mark can outlive its track and also holds the switch: add the field as a track and save, then remove the track and save again.
+
+Dimensions are what a stage's **tracks** are: a board admin binds dimension fields to a column as its tracks, and can mark a dimension not applicable for a whole swimlane. A lane's not-applicable mark overrides each card's own value for display, and the card's value is kept. Tracks count toward the 30-fields-per-board limit. [Turning a dimension off](#turn-a-dimension-off) deletes its plans, the same as deleting the field.
 
 **Renaming or removing a choice.** Renaming a choice keeps its done/open setting for the choice itself, but stored card values are not rewritten, so cards that already hold the old name read as open until their value is updated. Removing a choice drops its setting.
 

@@ -298,6 +298,7 @@ Form controls, inline editors, settings layouts, admin surfaces, secrets, import
 - **Long URL display fields** — Truncate long URLs in read-only displays, keep the full value on copy and in `title`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Click handlers need keyboard parity (#1376, Sonar S1082)** — Never a click handler on a non-interactive element without keyboard parity; prefer a `<button>`. → `frontend/ui-conventions/controls-and-settings.md`
 - **Hover-reveal controls** — Hover-revealed controls also need `focus:opacity-100` and a focus ring. → `frontend/ui-conventions/controls-and-settings.md`
+- **Dimension controls in the card-field editor (#2730)** — A destructive switch-off confirms in place; a refused one is aria-disabled with its reason; per-choice selects on rows. → `frontend/ui-conventions/controls-and-settings.md`
 - **Toggle buttons (icon-only)** — Icon-only mode toggles carry `aria-pressed` and an `aria-label`. → `frontend/ui-conventions/controls-and-settings.md`
 - **User preference persistence** — Instance flags go on `SiteConfig`, never the frozen `User`; where user UI preferences persist. → `frontend/ui-conventions/controls-and-settings.md`
 - **Write-only secret fields ("leave blank to keep")** — Write-only secrets: "leave blank to keep" fields and masked stored URLs. → `frontend/ui-conventions/controls-and-settings.md`

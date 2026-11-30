@@ -1,6 +1,7 @@
 import type { Card, CustomFieldDefinition } from "../types";
 import type { CardTrackState, TrackState } from "./stages";
 import { isDimensionField } from "./stages";
+import { ownResolution } from "./choiceResolution";
 
 /**
  * Dimension chips on the card face (#1922): pure derivations, no React.
@@ -15,7 +16,7 @@ export const DIMENSION_PIN_CAP = 3;
 
 export function dimensionState(card: Pick<Card, "custom_field_values">, def: CustomFieldDefinition): TrackState {
   const value = card.custom_field_values.find((v) => v.field_definition === def.id)?.value ?? "";
-  const resolution = value ? def.choice_resolutions?.[value] ?? "open" : "open";
+  const resolution = value ? ownResolution(def.choice_resolutions, value) ?? "open" : "open";
   return resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
 }
 

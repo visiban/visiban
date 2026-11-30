@@ -249,3 +249,21 @@ describe('BoardSettingsEntryRequirementsSection', () => {
     expect(screen.getByText('This board has no columns yet.')).toBeInTheDocument()
   })
 })
+
+describe('a "satisfied" row left behind by a dimension turned off (#2730)', () => {
+  it('shows the stale operator as its own option and lets it be changed and saved', async () => {
+    const stale = col(2, 'Proposal', {
+      entry_enforcement: 'block',
+      entry_requirements: [{ uid: 'r1', field_uid: 'f2', field_set_uid: null, operator: 'satisfied', operand: '', position: 0 }],
+    })
+    const { onSave } = setup({ columns: [stale], initialColumnId: 2 })
+    const operator = screen.getByRole('combobox', { name: 'Condition 1 operator' })
+    expect(operator).toHaveValue('satisfied')
+    expect(within(operator).getByRole('option', { name: 'is satisfied (no longer a dimension)' })).toBeInTheDocument()
+    await userEvent.selectOptions(operator, 'filled')
+    expect(within(operator).queryByRole('option', { name: /no longer a dimension/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(onSave.mock.calls[0])).toContain('"operator":"filled"')
+  })
+})

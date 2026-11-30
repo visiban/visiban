@@ -1,6 +1,7 @@
 import type { Card, Column, CustomFieldDefinition, SubColumn, Swimlane } from "../types";
 import { activityActorName } from "../types";
 import type { ToastInput } from "./toastQueue";
+import { ownResolution } from "./choiceResolution";
 
 /**
  * Gated stages (#1102) and tracks (#1920/#1921): pure derivations shared by
@@ -171,7 +172,7 @@ export function getTrackStates(
     const name = def?.name ?? t.name;
     if (laneNa.has(t.field_id)) return { id: t.field_id, name, state: "not_applicable" as const, fromLane: true };
     const value = card.custom_field_values.find((v) => v.field_definition === t.field_id)?.value ?? "";
-    const resolution = value ? def?.choice_resolutions?.[value] ?? "open" : "open";
+    const resolution = value ? ownResolution(def?.choice_resolutions, value) ?? "open" : "open";
     const state: TrackState = resolution === "satisfied" ? "done" : resolution === "not_applicable" ? "not_applicable" : "open";
     return { id: t.field_id, name, state, fromLane: false };
   });
