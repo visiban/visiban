@@ -53,11 +53,10 @@ Click any card to open a side panel with full context:
 - **Checklist** — sub-tasks with progress tracking
 - **Attachments** — upload files directly to a card (up to 10 MB each)
 - **Description** — rich text editor with bold, italic, code, lists, headings, blockquote, and text color; type `@username` to mention a board member and send them a notification
-- **Pull / merge request** — link a GitHub or GitLab PR/MR to the card
 - **Comments** — threaded discussion visible to collaborators and above
 - **History tab** — full movement timeline and activity log
 
-→ [Card History](/v1.1/features/card-history/) · [Card Descriptions](/v1.1/features/card-descriptions/) · [Pull & Merge Request Links](/v1.1/features/card-links/)
+→ [Card History](/v1.1/features/card-history/) · [Card Descriptions](/v1.1/features/card-descriptions/)
 
 ---
 
@@ -69,9 +68,7 @@ Select multiple cards at once and apply bulk actions — move to a column, assig
 
 Export your board as CSV or JSON for backup or analysis, or import a previously exported board to recreate it with all its structure and cards. Import accepts lowercase and snake_case column headers (e.g. `title`, `due_date`) so files from external tools import cleanly without manual editing.
 
-Coming from Trello? Import a Trello board JSON export into a new board, with a preview of how lists, labels, checklists, comments, and members will map before anything is created.
-
-→ [Board & Cards](/v1.1/features/board/#bulk-card-operations) · [Export & Import](/v1.1/features/board/#export--import) · [Import from Trello](/v1.1/features/trello-import/)
+→ [Board & Cards](/v1.1/features/board/#bulk-card-operations) · [Export & Import](/v1.1/features/board/#export--import)
 
 ---
 
@@ -119,7 +116,7 @@ Stale cards show an amber tint overlay with reduced opacity on the board so they
 
 When multiple people are working on a board simultaneously, changes appear instantly without a page refresh. The connection status indicator in the toolbar stays quiet when healthy — a small **Live** dot at wider viewports — and becomes a prominent amber or red pill when the connection is reconnecting, stale, or failed, so a degraded connection is obvious at a glance.
 
-Powered by Django Channels and Valkey — no configuration required in the default Docker Compose setup.
+Powered by Django Channels and Redis — no configuration required in the default Docker Compose setup.
 
 → [Real-time Updates](/v1.1/features/realtime/)
 
@@ -171,16 +168,6 @@ Create named, revocable tokens to authenticate scripts, CI pipelines, and integr
 
 ---
 
-## MCP Server
-
-> **Added in 1.2**
-
-Connect Claude Desktop, Copilot, or any [Model Context Protocol](https://spec.modelcontextprotocol.io)-compatible AI agent to Visiban so it can read your boards and, with a suitably scoped token, create, move, update, and archive cards. Authenticates with the same Personal Access Token used elsewhere in the API. Off by default; operators enable it with `MCP_SERVER_ENABLED=true`.
-
-→ [MCP Server](/v1.1/features/mcp-server/)
-
----
-
 ## Stable UIDs
 
 Every board, column, swimlane, label, and card carries a stable 16-character hex UID that never changes even after renames or moves. UIDs are included in JSON exports and are safe to reference in external integrations, webhooks, and scripts.
@@ -211,7 +198,7 @@ The application sidebar gives you persistent access to your full group and board
 
 Site admins see a **Site Admin** link in the sidebar that opens the administration panel directly. The link is hidden for all other users.
 
-The authenticated app is optimized for desktop (1024 px and wider). Below that width, Visiban shows a "use a larger screen" notice instead of a degraded layout. Public join, share, and account-recovery pages remain accessible on any viewport.
+Visiban 1.1 is built for desktop and other wide viewports (1024 px and wider). Small-screen support arrives in 1.3.
 
 → [Navigation](/v1.1/features/navigation/)
 
@@ -223,9 +210,8 @@ Site admins can manage the instance from the `/admin` panel (accessible via the 
 
 - **Registration mode** — open (anyone can sign up), invite-only (registration disabled; admin creates accounts), or closed
 - **User management** — create accounts, toggle active/site-admin status, and force a password reset on next login
-- **Maintenance mode** — puts the instance into read-only mode for the duration of an upgrade or migration; non-admin writes are rejected while reads keep working
 
-→ [Administration](/v1.1/administration/) · [Maintenance Mode](/v1.1/administration/maintenance-mode/)
+→ [Administration](/v1.1/administration/)
 
 ---
 
@@ -242,7 +228,7 @@ Settings are accessed from the avatar menu in the top-right navbar.
 | Number format | US (1,234.56) · European (1.234,56) · French (1 234,56) · Indian (1,23,456) |
 | Timezone | Any IANA timezone; defaults to browser-detected on first save |
 
-**Appearance** — theme switcher: System (follows OS preference), Dark, or Light. Applied immediately and synced to your account, so it follows you to your other browsers and devices on their next load. See [Appearance](/v1.1/features/appearance/) for the full behavior.
+**Appearance** — theme switcher: System (follows OS preference), Dark, or Light. Applied immediately and persisted in `localStorage`.
 
 **Notifications** — per-trigger toggles (card assigned, @mentioned, due date warning, card moved, comment added).
 
@@ -274,18 +260,6 @@ Weight limits work the same way: the corresponding **Enforce weight limits** set
 Save any combination of filters (search text, assignee, labels, priority, due date) under a name and restore it in one click from the **Saved** dropdown in the filter bar. Saved filters are stored server-side and persist across devices. They are private to each user — other board members cannot see or modify your presets. Any board role, including Viewer, can manage their own saved filters.
 
 → [Saved Filters](/v1.1/features/saved-filters/)
-
----
-
-## Custom fields
-
-> **Added in 1.2**
-
-Board admins can define up to 30 typed metadata fields per board — text, number, date, dropdown, or checkbox — for tracking anything specific to that board's workflow. Up to 2 fields can be pinned to the card face as small chips; checkbox and dropdown chips are editable directly from the card face. Every field also gets its own input in the card detail panel, and the filter bar can filter on any of them.
-
-Boards can also define up to 15 separate fields scoped to **swimlanes** (rows) instead of cards, with up to 3 pinned as chips in the swimlane label panel. Swimlane fields are a fully independent per-board schema, managed on their own **Swimlane fields** tab in Board Settings, and each can be marked admin-only so only board admins see its values.
-
-→ [Custom Fields](/v1.1/features/custom-fields/)
 
 ---
 
@@ -436,16 +410,6 @@ A focused set of usability improvements landed across two waves:
 - **Onboarding and offboarding navigation refinements** — improved flows for new users joining via invite link and for board ownership transfer when a user is deactivated.
 
 → [Board & Cards — Swimlane focus mode](/v1.1/features/board/#swimlane-focus-mode)
-
----
-
-## Issue Board Lens
-
-> **Added in 1.2**
-
-Connect a public GitHub or GitLab repository to a board and view its issues as a read-only kanban grid — with the swimlane dimension that native provider boards lack. Columns default to a derived **Pipeline** view (Backlog → To Do → Doing → Review → Done) and can be changed to status labels, Open/Closed, or any label; swimlanes group by milestone, label, or assignee. The lens is off by default; operators enable it with `GIT_LENS_ENABLED=true`.
-
-→ [Issue Board Lens](/v1.1/features/issue-board-lens/)
 
 ---
 

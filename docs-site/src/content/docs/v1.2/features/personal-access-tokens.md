@@ -1,15 +1,11 @@
 ---
-title: "Call the API without sharing your password"
+title: "Personal Access Tokens"
 lastUpdated: false
 ---
 
-<a id="personal-access-tokens"></a>
-
 > **Added in 1.0**
 
-Open **Settings → Account → Access tokens**, fill in the **New token** form, and click **Generate token**. Then send it as `Authorization: Token vbn_...` on API requests.
-
-**Why it matters:** Each token acts on your behalf, limited to your own access rights and narrowed by its [scopes](#scopes). Scripts, CI pipelines, and integrations never need your password or a browser session cookie.
+Personal Access Tokens (PATs) authenticate API requests from scripts, CI pipelines, and integrations without sharing your password or relying on a browser session cookie. Each token acts on your behalf, limited to your own access rights and further narrowed by its [scopes](#scopes).
 
 **When to use a PAT:**
 
@@ -18,18 +14,16 @@ Open **Settings → Account → Access tokens**, fill in the **New token** form,
 - **Integrations** — connect external tools that call the Visiban API directly
 - **Local development** — test API calls quickly without maintaining a session
 
-In a browser, session-based login is used automatically; no token needed.
-
-**Watch out:** the full token value is shown **only once**. Copy it before leaving the page.
+In a browser, session-based login is used automatically — no token needed.
 
 ---
 
 ## Create a token
 
-1. Open your avatar menu (top right) and select **Settings**.
-2. Go to **Access tokens** under Account in the left navigation.
+1. Open your avatar menu (top-right) and select **Settings**.
+2. Go to **Access Tokens** in the left sidebar.
 3. Use the **New token** form above the token list.
-4. Enter a descriptive name, for example `deploy-script` or `ci-pipeline`.
+4. Enter a descriptive name — for example, `deploy-script` or `ci-pipeline`.
 5. Optionally set an expiry date (see [Expiry](#expiry) below).
 6. Choose the token's [scopes](#scopes). `read` and `write` are pre-checked, so leaving them alone gives the default token. Tick `mcp:read` (and `mcp:write` for write tools) to make a token an MCP client can use, or untick `read` and `write` if the token is only for MCP. At least one scope is required. `admin` is offered to site administrators only.
 7. Click **Generate token**.
@@ -46,17 +40,17 @@ Tokens are prefixed with `vbn_` so they're easy to spot in logs and configuratio
 
 ## Identifying tokens after creation
 
-Since the full value is shown only once, the Access tokens list identifies each token by its **prefix** (the first 8 characters, for example `vbn_a3f1...`). Together with the token's name and its **last used** timestamp, that usually tells tokens apart.
+Since the full value is shown only once, the Access Tokens list identifies each token by its **prefix** — the first 8 characters (e.g. `vbn_a3f1...`). Combined with the token's name and its **last used** timestamp, that's usually enough to tell tokens apart.
 
-**Last used** shows when the token last authenticated a request; tokens never used show "Never". To avoid a database write on every request, the timestamp is refreshed at most about once a minute, so it is accurate to roughly 60 seconds.
+**Last used** shows when the token last authenticated a request; tokens never used show "Never".
 
 ---
 
 ## Scopes
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Every token created from version 1.2 onward carries an explicit list of **scopes**: the operations it's allowed to perform. Scopes let you give a script, a CI pipeline, or an AI agent a credential less powerful than your own account.
+Every token created from version 1.2 onward carries an explicit list of **scopes** — the operations it's allowed to perform. This is what lets you give a script, a CI pipeline, or an AI agent a credential less powerful than your own account.
 
 | Scope | Grants |
 |---|---|
@@ -80,19 +74,19 @@ A token must carry **every** scope its request needs. A token that reads the adm
 
 ### Default scopes
 
-A token created without specific scopes gets `read` and `write`: enough for the scripting and CI use cases PATs were built for, and nothing more. `admin` and the `mcp:*` scopes must always be requested explicitly.
+A token created without specific scopes gets `read` and `write` — enough for the scripting and CI use cases PATs were built for, and nothing more. `admin` and the `mcp:*` scopes must always be requested explicitly.
 
 ### Tokens created before 1.2
 
-Tokens that already existed when your instance upgraded to 1.2 have **no scopes recorded**. They keep working exactly as before across the whole REST API, including the admin endpoints if you're a site administrator, so upgrading doesn't break a running integration.
+Tokens that already existed when your instance upgraded to 1.2 have **no scopes recorded**. They keep working exactly as before across the whole REST API, including the admin endpoints if you're a site administrator — upgrading doesn't break a running integration.
 
-The MCP server refuses them: an agent credential has to be issued deliberately, so a token created before MCP scopes existed can't be used as one. To connect an MCP client, create a new token with `mcp:read` (tick it in Settings > Access tokens, or use `POST /api/v1/auth/tokens/` with `"scopes": ["mcp:read"]`; see [MCP Server](/v1.2/features/mcp-server/#generating-a-bearer-token)).
+They are, however, refused by the MCP server: an agent credential has to be issued deliberately, so a token created before MCP scopes existed can't be used as one. To connect an MCP client, create a new token with `mcp:read` (tick it in Settings > Access Tokens, or use `POST /api/v1/auth/tokens/` with `"scopes": ["mcp:read"]`; see [MCP Server](/v1.2/features/mcp-server/#generating-a-bearer-token)).
 
 Replace pre-1.2 tokens with scoped ones as you rotate them.
 
 ### What a scope cannot do
 
-Scopes are a ceiling, never a floor: they narrow a token's authority and never widen it. Every request is still subject to the same board membership and role checks as a browser session. A token scoped `admin` on a non-administrator account reaches nothing new.
+Scopes are a ceiling, never a floor — they narrow a token's authority and never widen it. Every request is still subject to the same board membership and role checks as a browser session. A token scoped `admin` on a non-administrator account reaches nothing new.
 
 ---
 
@@ -103,14 +97,7 @@ The expiry date is optional:
 - **Leave blank** — the token never expires, and stays valid until revoked manually or your password changes.
 - **Set a date** — the maximum expiry is **one year from today**. Past that date the token is rejected with `401 Unauthorized`.
 
-*(1.3+)* A site admin can set a [token lifetime policy](/v1.2/administration/admin-panel/#personal-access-tokens):
-
-- **Maximum lifetime:** the expiry date is required, and the form will not offer a date later than the maximum. The label then reads **Expires** rather than **Expires (optional)**, and the hint names the limit.
-- **Default expiry:** the form starts with that date filled in. You can change it.
-
-The policy applies to new tokens only. Tokens you already have keep their expiry.
-
-Expired tokens stay visible in the Access tokens list and can be revoked there.
+Expired tokens stay visible in the Access Tokens list and can be revoked there.
 
 ---
 
@@ -151,7 +138,7 @@ For more examples including Python and HTTPie, see the [API Authentication refer
 
 ## Revoke a token
 
-1. Go to **Settings → Account → Access tokens**.
+1. Go to **Settings → Access Tokens**.
 2. Find the token you want to remove.
 3. Click **Revoke** next to it.
 

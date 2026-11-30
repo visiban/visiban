@@ -1,18 +1,11 @@
 ---
-title: "What is OSS and what is Enterprise"
+title: "Open-Core Boundary"
 lastUpdated: false
 ---
-
-<a id="open-core-boundary"></a>
-
 
 The OSS vs enterprise classification for every feature area where the boundary has been formally decided. This is the canonical reference — when a feature appears here, the ruling supersedes any informal discussion in issue comments.
 
 **Guiding principle:** "Can a small team work together effectively without this?" If no → OSS core. If yes → enterprise candidate.
-
-**Why it matters:** this page records each feature's classification and its rulings. Check the [Classification table](#classification-table) before building or documenting anything that might be Enterprise.
-
-**Go deeper:** [Detailed rulings](#detailed-rulings) for split features, [OSS extension points](#oss-extension-points--implementation-status) for what Enterprise plugs into.
 
 ---
 
@@ -27,25 +20,19 @@ The OSS vs enterprise classification for every feature area where the boundary h
 | OIDC authentication (generic) | OSS | Extension of existing OAuth stack; no new dependency | #349 |
 | SSO / SAML | Enterprise | See OIDC vs SAML ruling below | — |
 | Card-level activity (CardMovement) | OSS | Core collaborative feature — teams need their own card history | — |
-| Automatic health status (lanes, board roll-up) | OSS | Owner ruling: drives adoption; group roll-up (#2049) not covered | #2245 |
-| Board / group health status history | OSS | Per-entity history shown in-product to members; same class as card movement history | #2242 |
 | AdminActionLog (instance admin control-plane actions) | OSS | Fixed, narrow record of a closed set of admin toggles (maintenance mode, registration mode, uploads, email config); no configurable retention or SIEM export. See [Audit log (split)](#audit-log-split) | #1126 |
-| BoardExportLog (board export history) | OSS | Fixed, narrow record of successful board exports and, since 1.3, interrupted CSV downloads (actor, role, format, row count); no configurable retention or SIEM export. See [Audit log (split)](#audit-log-split) | #842 |
+| BoardExportLog (board export history) | OSS | Fixed, narrow record of successful board exports (actor, role, format, row count); no configurable retention or SIEM export. See [Audit log (split)](#audit-log-split) | #842 |
 | Issue Board Lens (read-only GitHub/GitLab issue board) | OSS | A small team's own visibility into the external GitHub/GitLab work it tracks outside Visiban; `GIT_LENS_ENABLED`-gated, read-only, no write-back to the provider. See [Issue Board Lens](#issue-board-lens-oss) below | #1062 |
 | MCP server (AI agent tool/resource access) | OSS | Core team-automation surface — the tools, resources, and Bearer-token auth a small team needs to let its own AI agents read and act on boards. See [MCP server](#mcp-server-oss-vs-mcp-enterprise-upgrade-enterprise) below | #511 |
 | System-wide compliance audit log | Enterprise | Compliance tooling; card-level history in OSS is sufficient for small teams | #350→enterprise |
 | Hard WIP enforcement | OSS | Core Kanban mechanism; soft-only enforcement does not work | #344 |
-| Outgoing webhooks (per-board, signed, best-effort) | OSS (implemented in #863, 1.3; off by default behind `WEBHOOKS_ENABLED`) | Minimum integration surface for a team tool; delivered from the change feed with no task queue. Reversed from Enterprise on 2026-04-15 | #863 |
+| Outgoing webhooks (per-board, signed, best-effort) | OSS (planned, not yet implemented; open in #863, milestone 1.3) | Minimum integration surface for a team tool; delivered from the change feed with no task queue. Reversed from Enterprise on 2026-04-15 | #863 |
 | Webhook operations layer (guaranteed delivery, delivery log + replay, account-wide subscriptions, delivery audit) | Enterprise | Reliability and support tooling for hosted and large operators; basic webhooks work without it | enterprise #44 |
 | Saved filters per user per board | OSS | Basic productivity feature for boards with many swimlanes | #343 |
 | Movement history search + filter view | OSS | Teams need to query their own audit trail | #342 |
 | Movement history delivery report export (CSV/PDF) | Enterprise | Formatted compliance/client reporting artifact | #342 note |
 | Per-swimlane analytics (basic) | OSS | Teams managing work per client/swimlane need row-level visibility | #341 |
-| Analytics: heatmap, stalled cards, per-swimlane velocity, heatmap CSV export | OSS | Shipped. Seeing where work piles up passes the small-team test. See [Analytics (split)](#analytics-split) | #1750, #341 |
-| Flow charts (cycle time, throughput and weekly run chart, cumulative flow diagram, WIP age, CFD bottleneck highlight) | OSS | Same reasoning; ruled 2026-11-02. Shipped in 1.3 (#448). See [Analytics (split)](#analytics-split) | #1750, #448 |
-| Throughput forecasting, one board or one card | OSS | Same reasoning as the flow charts; ruled 2026-11-21. See [Analytics (split)](#analytics-split) | #1100 |
-| Cross-period comparison, scheduled analytics reports, `ANALYTICS_EXTENSIONS` panels | Enterprise | Reporting and extension layer beyond what a team needs to see its own flow. See [Analytics (split)](#analytics-split) | #1750 |
-| Forecasting across a set of boards | Enterprise | Subject is a group, workspace or board set, not a card or a board; ruled 2026-11-21. See [Analytics (split)](#analytics-split) | #1100 |
+| Advanced analytics (velocity trends, CFD, exports) | Enterprise | Beyond basic visibility; serves analytics/compliance buyers | #341 note |
 | Single-swimlane focus mode | OSS | Core navigation for boards with many swimlanes | #340 |
 | Read-only board share / guest link (basic) | OSS | Sharing status with external stakeholders is a basic collaboration need | #348 |
 | Branded client portal / custom-domain share | Enterprise | White-label extension of base share link | #348 note |
@@ -64,12 +51,13 @@ The OSS vs enterprise classification for every feature area where the boundary h
 | Service account tokens (board-scoped, read-only/write) | Enterprise | Strict security policy orgs; small teams work around it with PATs | enterprise #17 |
 | SAML 2.0 / ADFS | Enterprise | Separate library; enterprise identity buyers | enterprise #4 |
 | SCIM directory sync / JIT provisioning | Enterprise | Identity management at scale; invite links cover OSS onboarding | #714 |
-| Automation rules (if/then triggers) | Enterprise | Advanced automation; small teams work without it | enterprise #69 |
+| Automation rules (if/then triggers) | Enterprise | Advanced automation; small teams work without it | enterprise #8 |
 | IP allowlisting | Enterprise | Organization-scale access control | enterprise #7 |
 | Custom RBAC roles | Enterprise | Granular permissions beyond admin/member/viewer | enterprise #6 |
 | SLA tracking and aging alerts | Enterprise | Advanced time-tracking; small teams use cycle time data in OSS | enterprise #10 |
 | Recurring cards | Enterprise | Automation concern | enterprise #11 |
-| Scheduled report emails | Enterprise | Automated digest delivery. Includes scheduled analytics reports (see [Analytics (split)](#analytics-split)) | enterprise #13 |
+| Advanced analytics (cycle time dists, CFD) | Enterprise | Beyond OSS basic analytics | enterprise #12 |
+| Scheduled report emails | Enterprise | Automated digest delivery | enterprise #13 |
 | Custom dashboards (multi-board widgets) | Enterprise | Advanced cross-board visibility | enterprise #14 |
 | Slack/Teams notifications | Enterprise | Third-party integrations | enterprise #16 |
 | Board template visual editor | Enterprise | Basic template creation via API/admin, or installed-package registration (see `TEMPLATE_PROVIDERS`, #1115), is sufficient for OSS | enterprise #3 |
@@ -77,7 +65,7 @@ The OSS vs enterprise classification for every feature area where the boundary h
 | Multi-tenancy / organization management | Enterprise | Multiple groups under one billing entity | enterprise #21 |
 | Usage quotas and plan limits | Enterprise | SaaS tier management | enterprise #22 |
 | White-labeling | Enterprise | Custom branding | enterprise #23 |
-| Guided multi-source migration wizard (visual import-from-external-tools UI) | Enterprise | Migration tooling for onboarding at scale. The import endpoints and formats themselves (Trello, JSON, CSV) are OSS: see [Board import (OSS) vs migration wizard (Enterprise)](#board-import-oss-vs-migration-wizard-enterprise) | enterprise #24 |
+| External tool import wizard | Enterprise | Migration tooling | enterprise #24 |
 | Form engine for card intake | Enterprise | Borderline; revisit if intake teams are a common OSS persona | enterprise #32 |
 | Google Calendar integration | Enterprise | External service | enterprise #2 |
 
@@ -89,9 +77,9 @@ The OSS vs enterprise classification for every feature area where the boundary h
 
 ### OIDC authentication (OSS) vs SAML / SCIM (Enterprise)
 
-**Decided — #714.** Generic OIDC via `allauth.socialaccount.providers.openid_connect` is OSS. It extends the Google/GitHub/GitLab OAuth stack already in the codebase, and `django-allauth` is already a dependency, so no new package is needed. Confirmed as the right boundary before 1.0: removing it post-1.0 would be a breaking API change.
+**Decided — #714.** Generic OIDC via `allauth.socialaccount.providers.openid_connect` is OSS. It is an extension of the Google/GitHub/GitLab OAuth stack already in the codebase; the library (`django-allauth`) is already a dependency, so no new package is required. Keeping OIDC in OSS was confirmed as the right boundary before 1.0 — removing it post-1.0 would be a breaking API change.
 
-SAML and ADFS need a separate library (e.g. `python3-saml` or `djangosaml2`) and serve organizations with centralized IdP-managed identity. SCIM 2.0 directory sync and JIT provisioning are the other enterprise identity differentiators: they automate account lifecycle at scale, which invite-link onboarding covers for small teams in OSS.
+SAML and ADFS require a separate library (e.g. `python3-saml` or `djangosaml2`) and serve organizations with centralized IdP-managed identity. SCIM 2.0 directory sync and JIT provisioning are the additional enterprise identity differentiators — they handle automatic account lifecycle management at scale, which invite-link-based onboarding covers sufficiently for small teams in OSS.
 
 | Method | Classification | Status | Library |
 |---|---|---|---|
@@ -102,7 +90,7 @@ SAML and ADFS need a separate library (e.g. `python3-saml` or `djangosaml2`) and
 | SAML 2.0 / ADFS | Enterprise | Planned | separate library required |
 | SCIM directory sync / JIT | Enterprise | Planned | separate library required |
 
-> **OIDC note.** The configuration plumbing (env vars, provider registration, settings guard) is implemented and unit-tested. CI validates the end-to-end login flow against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end; report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349). The boundary ruling is final; see [Authentication docs](/v1.2/administration/authentication/) for details.
+> **OIDC note.** The configuration plumbing (env vars, provider registration, settings guard) is implemented and unit-tested. End-to-end login flow is validated in CI against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end — report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349). The boundary ruling is final; see [Authentication docs](/v1.2/administration/authentication/) for details.
 
 **Issues:** #349 (OIDC implementation), #714 (boundary decision), enterprise #4 (SAML), enterprise — (SCIM)
 
@@ -114,24 +102,22 @@ The audit log is split across OSS and enterprise by scope:
 
 **OSS — card-level activity**
 
-`CardMovement` and `CardActivity` record what happened to individual cards. Teams rely on this daily, and it stays in OSS.
+`CardMovement` and `CardActivity` record what happened to individual cards. This is a core collaborative feature that teams rely on daily. It exists in the OSS codebase and will stay there.
 
 **OSS — feature-scoped security logs**
 
-Two further OSS tables each record a *fixed, enumerable* set of privileged actions. Each is narrow to one feature, not a general-purpose audit product:
+Two further OSS tables each record a *fixed, enumerable* set of privileged actions, narrow to a single feature rather than a general-purpose audit product:
 
-- **`AdminActionLog`** (#1126) records instance-wide admin control-plane actions: maintenance mode enabled/disabled, the maintenance notice changed, registration mode changed, uploads enabled/disabled, email settings changes, and password events (set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands, source `cli`). It is read-only via `GET /api/v1/admin/action-log/`, restricted to site admins (`_ADMIN_PERMISSIONS`), with no write or delete endpoint. There is deliberately no retention pruner (the table grows by a handful of rows a month), and no configurable retention, arbitrary per-object diffing, or SIEM export. See the "Scope — deliberately narrow" section of the model docstring (`backend/accounts/models.py`).
-    - *(1.3+)* It also records grants and revokes of site admin and all-content access (#1830).
-    - *(1.3+)* It also records changes to the docs address for the in-app help links (#2604).
-- **`BoardExportLog`** (#842) records successful board exports for a single board: actor, role held at export time, export format, row count, and timestamp. Since 1.3 (#2585) it also records a CSV download that is interrupted partway, with the board's card count as the row count. It is read-only via `GET /api/v1/boards/{id}/export-history/`, restricted to board admins (and site admins). `AdminActionLog` reuses this table's shape, lifted to instance scope (see its docstring).
+- **`AdminActionLog`** (#1126) records instance-wide admin control-plane actions — maintenance mode enabled/disabled, the maintenance notice changed, registration mode changed, uploads enabled/disabled, email settings changes, and password events (set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands, source `cli`). Read-only via `GET /api/v1/admin/action-log/`, restricted to site admins (`_ADMIN_PERMISSIONS`); there is no write or delete endpoint. There is deliberately no retention pruner — the table grows by a handful of rows a month — and no configurable retention, arbitrary per-object diffing, or SIEM export. See the "Scope — deliberately narrow" section of the model docstring (`backend/accounts/models.py`).
+- **`BoardExportLog`** (#842) records successful board exports for a single board — actor, role held at export time, export format, row count, and timestamp. Read-only via `GET /api/v1/boards/{id}/export-history/`, restricted to board admins (and site admins). `AdminActionLog` explicitly reuses this table's shape, lifted to instance scope (see its docstring).
 
-Both answer "who did this privileged thing, and when?" for a bounded action, not as a general compliance audit trail. Neither takes configuration, diffs arbitrary objects, or exports anywhere, which keeps them in OSS rather than the enterprise product below.
+Both exist to answer "who did this privileged thing, and when?" for a specific, bounded action — not to serve as a general compliance audit trail. Neither table takes configuration, diffs arbitrary objects, or exports anywhere; that is what keeps them in OSS rather than the enterprise product below.
 
 **Enterprise — system-wide compliance audit log**
 
-A compliance audit log records board lifecycle events (created, deleted, archived), membership changes, and admin actions **beyond the closed set `AdminActionLog` already covers in OSS**, configurable per the operator's compliance policy rather than a fixed enum. It may export to a SIEM and enforce configurable retention. It serves security and compliance buyers, not small teams.
+A compliance audit log records board lifecycle events (created, deleted, archived), membership changes, and admin actions **beyond the closed set `AdminActionLog` already covers in OSS** — configurable per the operator's compliance policy rather than a fixed enum. It may export to a SIEM and enforce configurable retention policies. This serves security and compliance buyers, not small teams.
 
-> **Reconciling with `AdminActionLog` / `BoardExportLog` (#1248).** "Admin actions" in the paragraph above describes the enterprise product's *configurable, system-wide* scope. It is not a rule that any record of an admin action belongs in enterprise. The two OSS tables are deliberately narrow (a closed set of control-plane toggles, and board exports) with no retention configuration and no SIEM export. That narrowness keeps them in OSS. If either ever grows configurable retention, arbitrary diffing, or SIEM export, revisit this ruling; until then they are the OSS side of the split, not candidates for it. *(1.3+, #2009)* The closed set is pinned by `backend/accounts/tests/test_admin_action_log_enum_pinned_2009.py`: adding a value to `AdminActionLog.Action` fails that test until the addition has had an `enterprise-check` and is added to the pinned set.
+> **Reconciling with `AdminActionLog` / `BoardExportLog` (#1248).** "Admin actions" in the paragraph above describes the enterprise product's *configurable, system-wide* scope, not a rule that any record of an admin action belongs in enterprise. The two OSS tables above are deliberately narrow — a closed set of control-plane toggles, and board exports, respectively — with no retention configuration and no SIEM export; that narrowness, not the mere existence of an admin-action record, is what keeps them in OSS. If either table ever grows configurable retention, arbitrary diffing, or SIEM export, revisit this ruling — until then they are the OSS side of the split this section describes, not candidates for it.
 
 **OSS extension points required** (before the enterprise audit log can be built; none of the signals or the setting below exist in `boards/signals.py` or settings yet):
 
@@ -151,31 +137,17 @@ A `VISIBAN_AUDIT_BACKEND` setting (defaulting to `NullAuditBackend`) is planned 
 
 ### WIP enforcement (OSS)
 
-WIP limits (`wip_limit` on Column) and the enforcement mode, soft (advisory toast) vs hard (blocked move), are OSS. A small team cannot manage capacity with soft-only enforcement. The board setting `enforce_wip_hard` (boolean, default `false`) toggles the mode. No enterprise extension point is needed.
+WIP limits (`wip_limit` field on Column) exist in OSS. The enforcement mode — soft (advisory toast) vs hard (blocked move) — is a board-level setting that belongs in OSS. A small team using WIP limits cannot manage capacity effectively with soft-only enforcement.
+
+The board setting `enforce_wip_hard` (boolean, default `false`) toggles between modes. No enterprise extension point is needed.
 
 **Issue:** #344. Note: enterprise repo issue #9 was closed as a duplicate; work belongs here.
 
 ---
 
-### Automatic health status (OSS)
-
-Calculating a board's and its lanes' health status from their open cards (overdue, stale, blocked; nightly job and **Recompute now**) is OSS by the product owner's ruling on #2245: it ships in the open-source core to drive adoption, and a small team needs it to keep a status from drifting. The ruling covers lanes and the board roll-up only. A group or dashboard roll-up (#2049) is **not** covered by it and gets its own classification.
-
-**Issue:** #2245
-
----
-
-### Health status history (OSS)
-
-Per-entity health status history (who set or confirmed a board's or group's status, when, from what, with an optional note; the last 20 shown in the product) is OSS: it is the same class as card movement history, scoped to one entity and visible to that entity's members, and a team cannot judge whether a status is current without it. A site-wide audit log of every change across the instance stays enterprise (see the audit log ruling above). History is never imported or exported, and no retention setting exists in OSS (rows are deleted with their board or group).
-
-**Issue:** #2242
-
----
-
 ### Movement history: view (OSS) vs export (Enterprise)
 
-The board-level movement history view, filterable by swimlane, column, date range, and assignee, is OSS: without it, teams cannot query their own audit trail.
+The board-level movement history view — filterable by swimlane, column, date range, and assignee — is OSS. Without it, teams cannot query their own audit trail.
 
 Structured delivery report export (CSV/PDF, formatted for client or QBR presentation) is enterprise. The OSS view exposes the `MOVEMENT_EXPORT_BACKENDS` hook list (`boards/hooks.py`) so enterprise can attach export formatters without modifying OSS view code.
 
@@ -183,58 +155,32 @@ Structured delivery report export (CSV/PDF, formatted for client or QBR presenta
 
 ---
 
-### Analytics (split)
+### Per-swimlane analytics: basic (OSS) vs advanced (Enterprise)
 
-**Decision (#1750, 2026-11-02).** All four flow charts planned in #448 are OSS: cycle time, throughput (including the weekly run chart), the cumulative flow diagram (CFD) and WIP age, along with the CFD bottleneck highlight. The analytics OSS already ships stays OSS: the dwell-time heatmap with outlier and bottleneck coloring, Current and In period modes, stalled-card detection, the per-swimlane velocity column, the 7, 30 and 90-day windows, and the admin heatmap CSV export. Basic per-swimlane analytics (cards in flight, average cycle time, cards moved to Done in the last 30 days) are OSS too.
+Basic per-swimlane analytics — cards in flight, average cycle time, cards moved to Done in the last 30 days — is OSS. Teams managing work per client/swimlane need row-level visibility.
 
-*Note (2026-11-14, #2261):* the Analytics tab now offers 30, 90, 180 and 365-day windows; the 7-day window is gone from the UI, though the API still accepts `days=7`. This is not an OSS/enterprise boundary change.
-
-Enterprise keeps three things: cross-period comparison, scheduled analytics reports, and panels registered through `ANALYTICS_EXTENSIONS`. A trend drawn inside the selected period is not cross-period comparison and is OSS: the throughput run chart, and the per-swimlane rolling median in #458. Comparing the selected period with an earlier one is Enterprise. *Note (2026-11-21, #1100):* forecasts whose subject is a set of boards are also Enterprise; see the forecasting ruling below.
-
-**Why.** Seeing where work piles up passes the small-team test, and OSS already ships bottleneck detection. The earlier split would have left most of #448 disputed: "velocity trends over time" covers the throughput run chart, and enterprise #12 also claims cycle time, lead time and throughput.
-
-**Supersedes.** This replaces the 2026-10-20 note on #1750, which ruled the CFD, velocity trends, cross-period comparison, scheduled reports and `ANALYTICS_EXTENSIONS` panels Enterprise. It also replaces the earlier table rows "Advanced analytics (velocity trends, CFD, exports)" (#341 note) and "Advanced analytics (cycle time dists, CFD)" (enterprise #12), and the earlier wording of this section, which placed velocity trends, bottleneck detection, historical period comparisons and exportable reports in Enterprise.
-
-**Cost accepted.** Under the project's backward compatibility rules, a shipped OSS feature cannot practically move back to Enterprise. Enterprise #12 is the open tracking issue for rescoping the enterprise side to the three items above; a note was posted there on 2026-11-02.
-
-**Forecasting: OSS for one board or one card (decided 2026-11-21, #1100).** Monte Carlo throughput forecasting is OSS because it is core Kanban flow work that sits beside the OSS charts, on the same #448 flow service. Its subject is one board or one card: "when will these N cards be done?" and "how many by date X?". That includes a connected-board parent card (#1104), forecast from its descendant cards on other boards. A parent card is one piece of work, so its multi-board forecast is not a group forecast. Only boards the caller can view are sampled. Children the caller cannot see are excluded, and the exclusion is reported, never silently dropped. A read-only MCP forecast tool (extends #1151) is OSS, and so is a "portfolio board" forecasting its own backlog, because that is still one board. Forecasts whose *subject is a set of boards* are Enterprise: pooled-throughput group or subgroup forecasts, portfolio or workspace "when is everything done" rollups, cross-team aggregates, and capacity or scenario modeling. The test: does the request name a group, workspace or board set rather than a card or a board? If so, it is Enterprise.
-
-**Forecasting extension point.** The OSS forecast is to be built as a pure service function (sample series, target, window, seed) with no board coupling, and its signature is to be a stable public contract. It is not built yet (#1100). Enterprise registers its group endpoints through the existing `enterprise.urls` hook (`visiban/urls.py`) and calls that function with its own pooled sample. `ANALYTICS_EXTENSIONS` alone is not enough, because it renders inside one board's Summary tab. If Enterprise later needs to override sampling, add one hook list in `boards/hooks.py` with an OSS call site. Percentile output (p50, p85, p95), seed determinism and reuse of the existing analytics windows are part of the OSS contract, so that Enterprise results stay comparable with OSS ones.
-
-**Supersedes.** #865 calls "predictive lead time" part of the deeper slicing that "is enterprise territory"; this ruling replaces that for single-board and card-scoped forecasting. That line predates the #1750 analytics split, and #865's notes hold no separate ruling. Per-assignee throughput and SLA tracking are unaffected. The [flow metric definitions](/v1.2/architecture/decisions/) apply wherever the #448 charts and forecasts ship.
-
-**MCP flow-metrics tools: OSS (decided 2026-11-05, #1151).** The read-only `board_flow_metrics` and `aging_cards` MCP tools are OSS. They are thin readers over the OSS flow service (#448) and answer the same "where does work pile up?" question the OSS charts do, so a small team's own agents need them. *Superseded:* this replaces an earlier "not decided here" note in this section and the planned-enterprise "analytics tools" entry in the MCP section below. The ruling covers only these two read-only tools; forecasting (#1100) and any other analytics surface are not widened by it. *Note (2026-11-21, #1100):* a read-only forecast MCP tool is OSS under the forecasting ruling above.
+Advanced analytics (velocity trends over time, bottleneck detection, historical period comparisons, exportable reports) are enterprise.
 
 The OSS analytics summary exposes an `ANALYTICS_EXTENSIONS` registration point (`boards/hooks.py`) so enterprise can add panels without modifying OSS view files. The summary returns the panels in `extension_panels`, and the Summary tab renders `stats` and `table` panels below the swimlane table (see the [payload contract](/v1.2/api/boards/#extension-panel-payload)).
 
-**Authorization is OSS's job, not each panel's (#1826).** A panel declares the lowest board role that may see it with a `min_role` attribute on the callable. The summary drops every panel above the caller's role before calling any panel, so a panel that forgets a role check cannot leak to viewers. **Behavior change for extension authors in 1.2:** a panel with no `min_role`, or an invalid one, is admin-only (fail closed). Enterprise panels registered before 1.2 must set `min_role` to stay visible to non-admin members. See [panel visibility by role](/v1.2/api/boards/#panel-visibility-by-role) and [Security Invariants](/v1.2/development/security-invariants/) Rule 12.
+Authorization is OSS's job, not each panel's (#1826). A panel declares the lowest board role that may see it with a `min_role` attribute on the callable, and the summary drops every panel above the caller's role before calling any panel, so a panel that forgets a role check cannot leak to viewers. **Behavior change for extension authors in 1.2:** a panel with no `min_role`, or an invalid one, is admin-only (fail closed). Enterprise panels registered before 1.2 must set `min_role` to stay visible to non-admin members. See [panel visibility by role](/v1.2/api/boards/#panel-visibility-by-role) and [Security Invariants](/v1.2/development/security-invariants/) Rule 12.
 
-**Issue:** #1750 (ruling), #341 (basic analytics), #448 (flow charts), #1100 (forecasting), #1151 (MCP tools). Enterprise side: enterprise #12.
-
----
-
-### Board import (OSS) vs migration wizard (Enterprise)
-
-**Decision (#1982, 2026-10-31).** Board import and export are OSS, per the guiding principle: a team must be able to bring its own data in and take it out. OSS owns the import endpoints and formats (Trello, JSON and CSV), their envelopes, and the single-source importer UIs, including the Trello import wizard (#456). Only the cross-source guided/bulk migration flow (enterprise #24) is Enterprise. This clarifies and supersedes the earlier row, "External tool import wizard = Enterprise", which read as if OSS import were out of bounds; the shipped OSS importers stay OSS.
-
-**Import and the custom-field signals (#1897).** A bulk import writes rows with `bulk_create`, so it does not send `custom_field_value_changed` or `swimlane_custom_field_value_changed`, nor any other signal for rows written that way (`Board` and `BoardMembership` rows are created individually, so their `post_save` receivers do fire): an import is not a user edit. An Enterprise audit trail built on those signals therefore will not see imported values. What an import does run is the value-policy hooks (`CUSTOM_FIELD_VALIDATORS` and `SWIMLANE_CUSTOM_FIELD_VALIDATORS`), so an extension's validation cannot be bypassed by importing. Those two lists are looked up by name string, so their names are pinned by `boards/tests/test_extensibility.py`.
-
-**Issue:** #1982 (import ruling), #1897 (signal behavior). Enterprise migration flow in enterprise #24.
+**Issue:** #341
 
 ---
 
 ### Outgoing webhooks (OSS) vs webhook operations (Enterprise)
 
-> **Status.** Implemented in 1.3 (#863): the `webhooks` app, `manage.py dispatch_webhooks`, and the board settings **Webhooks** tab. See [Features — Webhooks](/v1.2/features/webhooks/) and [API — Webhooks](/v1.2/api/webhooks/).
+> **Status.** The OSS ruling is decided, but the feature is **planned and not yet implemented**: #863 is open on the 1.3 milestone and no webhook model, view, or dispatch command exists in the codebase.
 
-Basic outgoing webhooks are OSS: per-board subscriptions, HMAC-signed, delivered in order from the [board change feed](/v1.2/api/events/) by a scheduled command, with best-effort retry. This reverses the original Enterprise ruling: on 2026-04-15 enterprise #39 was closed in favor of an OSS implementation (#740, consolidated into #863 on 2026-09-14). Webhooks are the minimum integration surface a team tool is evaluated on, and self-hosted alternatives commonly ship them free.
+Basic outgoing webhooks are OSS: per-board subscriptions, HMAC-signed, delivered in order from the [board change feed](/v1.2/api/events/) by a scheduled command, with best-effort retry. This reverses the original Enterprise ruling. On 2026-04-15 enterprise #39 was closed in favor of an OSS implementation (#740, consolidated into #863 on 2026-09-14). Webhooks are the minimum integration surface a team tool is evaluated on, and self-hosted alternatives commonly ship them free.
 
-The operations layer is Enterprise: guaranteed delivery on a durable queue, a delivery log with replay, account-wide subscriptions, and a delivery audit trail. They make webhooks supportable at hosted or large-operator scale. A small team works without them, and consumers needing exact delivery can poll the change feed directly.
+The operations layer is Enterprise: guaranteed delivery on a durable queue, a delivery log with replay, account-wide subscriptions, and a delivery audit trail. These make webhooks supportable at hosted or large-operator scale. A small team works without them, and consumers that need exact delivery can poll the change feed directly.
 
 **OSS extension points:**
 
 - **The change feed** (#1114, shipped in 1.2) is the delivery source. It is durable, ordered, and replayable by cursor, and it covers every board event type. The Enterprise dispatcher reads it exactly as the OSS one does.
-- **`BOARD_EVENT_HOOKS`** (`boards/hooks.py`, #863) is a list-append hook called with `(board_id, event_type, event_id)` once per persisted feed row, on commit, from `persist_board_event()`, so it covers `record_board_event()` and every direct writer, bulk import included. It is a nudge only ("check the feed now"): it carries no payload, and a missed call self-heals from the cursor. It runs synchronously on the committing thread (no blocking I/O), gives no cross-row ordering guarantee (#2053), and a handler that raises is logged and swallowed. A handler that reads events must go through `boards.services.feed.feed_queryset` and `serialize_feed_rows` with an explicit role and reader, never `BoardEvent.data` directly. A handler that keeps a cursor must also bound every read that moves it by `boards.services.feed.feed_horizon`, or it can step past a lower id that commits late (#2053). One exemption: `board.deleted` draws its id without the writer lock, so the horizon does not cover it, and a cursor can step past it when another event on that board (a `member.removed`, for example) commits first. No OSS reader sees it (the REST feed answers `404` after the delete; webhooks are deleted with the board and never receive it), but a handler that needs every `board.deleted` cannot rely on its cursor for it. OSS registers nothing on it; the OSS dispatcher polls.
+- **`BOARD_EVENT_HOOKS`** (`boards/hooks.py`; **planned, not yet implemented**, tracked in #863) will be a list-append hook called on commit from `record_board_event()` with `(board_id, event_type, event_id)`. It is a nudge only ("check the feed now"), so a missed call self-heals from the cursor.
 
 The earlier design, `post_card_created/moved/closed/updated` signals plus a `VISIBAN_WEBHOOK_BACKEND` setting, is **superseded and will not be built**. The change feed covers far more than four card events. For in-process card lifecycle reactions (such as automation), use `CARD_MUTATION_HOOKS`.
 
@@ -244,11 +190,11 @@ The earlier design, `post_card_created/moved/closed/updated` signals plus a `VIS
 
 ### PATs (OSS) vs service account tokens (Enterprise)
 
-OSS Personal Access Tokens are user-tied and limited to 10 per user. Since 1.2 they also carry [scopes](/v1.2/features/personal-access-tokens/#scopes) (`read`, `write`, `admin`, `mcp:read`, `mcp:write`), so a token can have less authority than its owner. That suffices for small teams doing CI/CD automation and for giving an AI agent least-privilege access.
+OSS Personal Access Tokens are user-tied and limited to 10 per user. Since 1.2 they also carry [scopes](/v1.2/features/personal-access-tokens/#scopes) (`read`, `write`, `admin`, `mcp:read`, `mcp:write`), so a token can be issued with less authority than its owner. They are sufficient for small teams doing CI/CD automation and for granting an AI agent least-privilege access.
 
-Scoped tokens moved into OSS with #1110 and are no longer an enterprise differentiator. The MCP server is OSS and agent credentials are issued against OSS PATs, so least privilege for a credential a user is *told* to hand to an agent is necessary, not premium. Withholding it would have shipped an OSS feature that can only be used unsafely.
+Scoped tokens moved into OSS with #1110 and are no longer an enterprise differentiator. The project's own test decides it: the MCP server is OSS, agent credentials are issued against OSS PATs, and least privilege for a credential a user is *told* to hand to an agent is necessary rather than premium. Withholding it would have meant shipping an OSS feature that can only be used unsafely.
 
-Enterprise service account tokens differ on the axis that actually separates them: they are **not tied to a real user account**. They survive offboarding, do not inherit a person's board memberships, and suit strict security environments that prohibit personal credentials in automation. Enterprise may also add **per-board** scoping; OSS scopes constrain the kind of operation, not the set of boards.
+Enterprise service account tokens remain distinct on the axis that actually separates them: they are **not tied to a real user account**, so they survive offboarding, do not inherit a person's board memberships, and are intended for strict security environments where personal-credential use in automation is prohibited. Enterprise may also add **per-board** scoping; OSS scopes constrain the kind of operation, not the set of boards.
 
 **Boundary documentation:** see [Personal Access Tokens](/v1.2/features/personal-access-tokens/) for OSS PAT scope. The service-account distinction must be documented in the enterprise repo before enterprise #17 is implemented.
 
@@ -256,9 +202,11 @@ Enterprise service account tokens differ on the axis that actually separates the
 
 ### Transactional email notifications (OSS) vs channel integrations (Enterprise)
 
-SMTP delivery of in-app notification events (card assigned, @mention, due date, card moved) is OSS: teams with members who aren't watching the board all day need email. Slack/Teams channel delivery and other third-party integrations are enterprise.
+SMTP delivery of in-app notification events (card assigned, @mention, due date, card moved) is OSS. Teams with members who are not watching the board all day need email delivery to collaborate effectively.
 
-**OSS extension point:** `post_notification_created` (`boards/signals.py`), shipped in 1.2 lets enterprise subscribe additional delivery backends (Slack, Teams, richer email templates) without modifying OSS files. Every OSS notification creation path routes through `boards.services.notifications.create_notifications`, which makes the seam complete: three of the six creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have silently skipped them. A test in `boards/tests/test_extensibility.py` fails if a new creation site bypasses the funnel.
+Slack/Teams channel delivery and other third-party integrations are enterprise.
+
+**OSS extension point:** `post_notification_created` (`boards/signals.py`), shipped in 1.2 — enterprise subscribes additional delivery backends (Slack, Teams, richer email templates) without modifying OSS files. Every notification creation path in OSS routes through `boards.services.notifications.create_notifications`, which is what makes the seam complete: three of the six creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have silently skipped them. A test in `boards/tests/test_extensibility.py` fails if a new creation site bypasses the funnel.
 
 **Issue:** OSS transactional email tracked in #356. Enterprise channel delivery in enterprise #34.
 
@@ -266,7 +214,7 @@ SMTP delivery of in-app notification events (card assigned, @mention, due date, 
 
 ### Data retention (split)
 
-Manual card archiving is OSS. Automated retention policies (auto-archive or delete cards older than an admin-configured threshold) are enterprise compliance tooling.
+Manual card archiving is OSS (existing feature). Automated retention policies (auto-archive or delete cards older than an admin-configured threshold) are enterprise compliance tooling.
 
 **Issue:** enterprise #19.
 
@@ -274,7 +222,7 @@ Manual card archiving is OSS. Automated retention policies (auto-archive or dele
 
 ### Issue Board Lens (OSS)
 
-The [Issue Board Lens](/v1.2/features/issue-board-lens/) (a read-only kanban view of a public GitHub or GitLab repository's issues, pivoted onto columns and swimlanes) is OSS. Per the guiding principle, a small team needs visibility into the external work (issues, PRs) it tracks outside Visiban: a core day-to-day concern, not an advanced add-on. It is flag-gated (`GIT_LENS_ENABLED`, off by default) and strictly read-only, with no sync, no webhooks, and no write-back to the provider, which keeps it a bounded visibility feature rather than an integration platform.
+The [Issue Board Lens](/v1.2/features/issue-board-lens/) — a read-only kanban view of a public GitHub or GitLab repository's issues, pivoted onto columns and swimlanes — is OSS. Per this doc's guiding principle, a small team needs visibility into the external work (issues, PRs) it tracks outside Visiban to work together effectively; that is a core day-to-day workflow concern, not an advanced add-on. The feature is flag-gated (`GIT_LENS_ENABLED`, off by default) and strictly read-only — no sync, no webhooks, no write-back to the provider — which keeps it a bounded visibility feature rather than an integration platform.
 
 **Issue:** #1062 (tracking issue — "Classified OSS (enterprise-check)"; base lens shipped via MR !842 and follow-ups).
 
@@ -284,7 +232,7 @@ The [Issue Board Lens](/v1.2/features/issue-board-lens/) (a read-only kanban vie
 
 The [MCP server](/v1.2/features/mcp-server/) — exposing boards, columns, swimlanes, cards, and the movement audit trail to an MCP-compatible AI agent over Bearer-token auth — is OSS. Letting a team's own agents and automations read and act on its boards, scoped by the same PATs the team already issues for CI/CD, is as core a day-to-day workflow concern as the human UI; withholding it would mean shipping an OSS feature (scoped PATs, #1110) that can only be used safely with a client enterprise alone provides.
 
-The feature doc's ["Upgrade path to enterprise"](/v1.2/features/mcp-server/#upgrade-path-to-enterprise) section names the planned enterprise differentiators: OAuth 2.1 (so a client no longer needs a long-lived Bearer token managed by hand), prompt templates, and RBAC-scoped tool visibility (hiding tools a caller's role could never use, rather than returning `permission_denied` when they're called). *Superseded 2026-11-05 (#1151): "analytics tools" was listed here as an Enterprise differentiator; the read-only flow-metrics tools `board_flow_metrics` and `aging_cards` ship in OSS (see the flow-metrics ruling in the analytics section above).* **None of the remaining items is implemented yet** — it is a planned boundary, not a shipped one. Revisit this ruling's enterprise half once any part of it lands.
+The feature doc's ["Upgrade path to enterprise"](/v1.2/features/mcp-server/#upgrade-path-to-enterprise) section names the planned enterprise differentiators: OAuth 2.1 (so a client no longer needs a long-lived Bearer token managed by hand), analytics tools, prompt templates, and RBAC-scoped tool visibility (hiding tools a caller's role could never use, rather than returning `permission_denied` when they're called). **None of this is implemented yet** — it is a planned boundary, not a shipped one. Revisit this ruling's enterprise half once any part of it lands.
 
 **Issue:** #511 (MCP server OSS scaffold). The planned enterprise upgrade path has no enterprise issue recorded yet.
 
@@ -296,42 +244,32 @@ The feature doc's ["Upgrade path to enterprise"](/v1.2/features/mcp-server/#upgr
 
 | Extension point | Required by | Status |
 |---|---|---|
-| Analytics admission (`boards.services.analytics_admission.analytics_slot`) and the default movement budget on `flow_metrics.load_*` | Any enterprise analytics computed from `flow_metrics.load_*` (cross-period comparison, scheduled reports, set-of-boards forecasting), #2428 | ✅ Implemented in 1.3, **stable**: `with analytics_slot(user, board_id=..., endpoint=..., wait=False):` after authorizing the board and validating parameters. Every `flow_metrics.load_*` call now counts its movement rows (`row_counter().count_rows(n, held=...)`): on the slot's ticket inside a slot, and outside one on a fresh counter for each read (a load makes several reads, so a call with no slot can hold about twice `settings.ANALYTICS_MAX_MOVEMENTS`); held rows count against that setting, streamed rows against a fixed multiple of it. Over budget a load raises `AnalyticsTooLarge` (renders as `422` `analytics_too_large` through DRF; `body()` is the MCP error shape). Each counter also carries a deadline of `settings.ANALYTICS_MAX_SECONDS`: inside a slot it is counted from admission and also bounds every query (on PostgreSQL through `statement_timeout`), and outside one each read's fresh counter gets its own, so any read that runs past it raises `AnalyticsTimedOut` (renders as `503` `analytics_timeout`, no `Retry-After`), a scheduled report included. Enterprise callers must expect both, and should take a slot so their reads share one ticket and count against `ANALYTICS_MAX_CONCURRENT` (`AnalyticsBusy`, `503`). Pinned by `boards/tests/test_analytics_admission_2428.py` (`AbsentTicketTests`, and the `422` rendering in `AnalyticsGateViewTests`) and `boards/tests/test_analytics_request_bound.py` (the deadline, outside a slot too). These codes and settings follow the 1.0+ compatibility rules |
-| Card-detail extension sections (`boards.hooks.CARD_DETAIL_EXTENSIONS`) | Typed records an extension attaches to a card (an opportunity, a contract, an initiative's budget), #2212, epic #2206 | ✅ Implemented in 1.3, **experimental**: read-only, the shape may change until the first real extension ships, then stable. Object protocol `id`, `min_role` (fail closed to admin), `section(card, user, role) -> dict | None`; filtered by role before the call (Security Invariants Rule 12), validated against a closed field set (text, number, date, choice), isolated per extension, served only by `GET /boards/{b}/cards/{c}/extensions/`. The slot is OSS; the domain records and their models are not. See [Card-detail extensions](/v1.2/development/card-detail-extensions/) |
-| Parent-item naming (`Board.parent_name_singular`, `Board.parent_name_plural`) | What a parent-tier board calls its cards, #2212 | ✅ Implemented in 1.3, **stable**: plain terminology, no schema. Empty means "Parent" / "Parents". Not on the public share or MCP |
-| Enterprise URL extension point (`enterprise.urls.enterprise_urlpatterns`) | All enterprise URL registrations | ✅ Implemented — `visiban/urls.py` (#715). Skipped only when the `enterprise` package or `enterprise.urls` is absent; any other import failure inside the enterprise code is re-raised at startup (#1753, see below) |
-| Enterprise settings include (`enterprise.settings.*`) | All enterprise settings overrides | ✅ Implemented — `visiban/settings.py` (#716). Skipped only when the `enterprise` package or `enterprise.settings` is absent; any other import failure is re-raised at startup (#1753, see below). Constraint (#1337): the include must not replace `ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR` with anything that is not `accounts.tokens.VisibanPasswordResetTokenGenerator` or a subclass of it — subclasses are accepted. System check `accounts.E001` (Error) stops startup otherwise; `SILENCED_SYSTEM_CHECKS = ["accounts.E001"]` is the explicit opt-out. |
+| Enterprise URL extension point (`enterprise.urls.enterprise_urlpatterns`) | All enterprise URL registrations | ✅ Implemented — `visiban/urls.py` (#715) |
+| Enterprise settings include (`enterprise.settings.*`) | All enterprise settings overrides | ✅ Implemented — `visiban/settings.py` (#716). Constraint (#1337): the include must not replace `ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR` with anything that is not `accounts.tokens.VisibanPasswordResetTokenGenerator` or a subclass of it — subclasses are accepted. System check `accounts.E001` (Error) stops startup otherwise; `SILENCED_SYSTEM_CHECKS = ["accounts.E001"]` is the explicit opt-out. |
 | `extension_urlpatterns` module attribute (`visiban/urls.py`) | Pending-action gate: tells an extension's own routes from OSS routes (`visiban.middleware.oss_gated_view_names`, `accounts.E007`) | ✅ Implemented — #1593. **Stable (1.0+ compatibility rules).** It is a list holding the *same pattern objects* that are appended to `urlpatterns` from `enterprise.urls.enterprise_urlpatterns`; the gate matches them by object identity. An extension must keep its routes in `enterprise_urlpatterns` and must not re-wrap, copy, or rebuild them (for example a new `path()`/`re_path()` around the same view) after that list is handed to OSS, or its routes are silently treated as OSS routes. Pinned by `accounts/tests/test_forced_change_session_exemptions.py`. Identity rule: [Authorization entry points](/v1.2/development/authorization-entry-points/) and the [security invariants registry](/v1.2/development/security-invariants/) |
 | `PENDING_ACTION_EXTRA_GATED_PREFIXES` setting (`visiban/settings.py`) | Extension packages that mount their own session-based HTML pages (for example `/sso/`) | ✅ Implemented — #1551. **Stable.** Tuple of path prefixes, each with a leading and trailing slash, that `PendingAccountActionMiddleware` gates like `/accounts/` and `/admin/`. Default `()`. Validated by `accounts.E004`. See [Authorization entry points](/v1.2/development/authorization-entry-points/) |
 | `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` setting (`visiban/settings.py`) | Extension views a user with a pending forced change must still reach (for example an SSO callback) | ✅ Implemented — #1561. **Stable.** Tuple of exact resolved view names; each must meet the admission rule in [Authorization entry points](/v1.2/development/authorization-entry-points/). Default `()`. Validated by `accounts.E006`; a name that resolves to an OSS-gated view is rejected by `accounts.E007` and ignored at runtime |
 | `TicketAuthMiddleware` (`accounts/ws_auth.py`) | WebSocket routing, including `enterprise.routing.enterprise_websocket_urlpatterns` | ✅ Implemented. **Stable.** Authenticates a WebSocket upgrade from a `?ticket=` parameter. Must be nested *inside* `AuthMiddlewareStack` (`AuthMiddlewareStack(TicketAuthMiddleware(URLRouter(...)))`); see its docstring for why, and [WebSockets](/v1.2/api/websockets/) for the handshake |
 | `accounts.E001`–`E009` and `accounts.W001`–`W002` system checks (`accounts/checks.py`) | Startup guard rails for the extension surface above | ✅ Implemented. **Stable IDs.** `E001` reset-token generator lost the address binding (#1337), `E002` allauth by-code password reset enabled (#1314, #1337), `W001` session engine cannot support WebSocket credential revocation (#1483), `E003` `FRONTEND_URL` under a gated path (#1551), `E004` malformed `PENDING_ACTION_EXTRA_GATED_PREFIXES` entry, `E005` pending-action middleware missing from `MIDDLEWARE` or placed before `AuthenticationMiddleware` (#1561), `E006` malformed `PENDING_ACTION_EXTRA_EXEMPT_VIEWS` entry, `E007` exempt view that is OSS-gated (#1589, #1593), `E008` `changepassword` command no longer provided by `operator_commands`, `E009` the same for `createsuperuser` (#1801, #1824; [security invariants](/v1.2/development/security-invariants/) Rule 3), `W002` wildcard `ALLOWED_HOSTS` with no public origin listed in `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS` and no exact public host in `ALLOWED_HOSTS` (#1697). IDs are never reused or renumbered, so `SILENCED_SYSTEM_CHECKS` entries keep working |
-| Enterprise WebSocket routing extension point (`enterprise.routing.enterprise_websocket_urlpatterns`) | All enterprise WebSocket URL registrations | ✅ Implemented — `visiban/asgi.py`, mirrors the HTTP URL extension point above; skipped when the `enterprise` package or `enterprise.routing` is absent (#1009); any other import failure is re-raised at startup (#1753, see below). Consumers registered here must refuse a handshake with `accounts.ws_auth.refuse_handshake(consumer, code)` (accept, then close at once with a 4000-4999 code), as the OSS consumers do since #2145: a close before accept reaches the client as HTTP 403 under Daphne, so its code is lost. **Stable:** `refuse_handshake`'s signature and behavior are part of this extension point. See [Authorization entry points](/v1.2/development/authorization-entry-points/) |
+| Enterprise WebSocket routing extension point (`enterprise.routing.enterprise_websocket_urlpatterns`) | All enterprise WebSocket URL registrations | ✅ Implemented — `visiban/asgi.py`, mirrors the HTTP URL extension point above; silently skipped (`ImportError`) when the enterprise package is not installed (#1009) |
 | `post_board_created/deleted/member_added/removed` signals | Enterprise audit log (enterprise #28) | Not yet implemented — tracked in #367 |
-| Forecast service function (pure; sample series, target, window, seed; stable signature) | Enterprise group and workspace forecasts, which call it with their own pooled sample (#1100) | Not yet implemented — tracked in #1100 |
 | `VISIBAN_AUDIT_BACKEND` setting | Enterprise audit log | Not yet implemented — tracked in #367 |
 | `post_card_created/moved/closed/updated` signals (superseded) | — | Superseded, will not be built: card lifecycle is covered by `CARD_MUTATION_HOOKS` (below) and every board event by the change feed (#1114) |
 | `VISIBAN_WEBHOOK_BACKEND` setting (superseded) | — | Superseded, will not be built: webhooks are OSS (#863); the Enterprise operations layer (enterprise #44) consumes the change feed and `BOARD_EVENT_HOOKS` |
 | `CARD_MUTATION_HOOKS` list (`boards/hooks.py`) | Enterprise automation (enterprise #69) and any in-process reaction to card create/update/move/delete/archive/restore | ✅ Implemented — `boards/hooks.py`, fired on commit from `boards/services/cards.py` (handler exceptions are logged and swallowed; handlers cannot veto or roll back the write); pinned by `boards/tests/test_card_mutation_hooks.py` |
 | Board change feed (`GET /api/v1/boards/{id}/events/`) | OSS webhooks (#863), Enterprise webhook operations (enterprise #44), any out-of-process consumer | ✅ Implemented — #1114, contract in [`docs/api/events.md`](/v1.2/api/events/) |
-| `BOARD_EVENT_HOOKS` list (`boards/hooks.py`) | Enterprise webhook operations (enterprise #44) — wake signal for a queue-backed dispatcher | ✅ Implemented — #863. **Stable for 1.x, append-only.** Signature `(board_id: int, event_type: str, event_id: int) -> None`; fired once per persisted change-feed row from `boards.broadcast.persist_board_event` via `transaction.on_commit(..., robust=True)`, never on rollback; handler exceptions are logged (name, ids, exception class) and swallowed; synchronous, so no blocking I/O; no ordering guarantee across rows (#2053). Readers use `boards.services.feed.feed_queryset` / `serialize_feed_rows`, never raw `BoardEvent.data`. OSS registers nothing. Pinned by `boards/tests/test_board_event_hooks.py` |
-| `boards.services.feed.feed_queryset` / `serialize_feed_rows` | Any reader of the change feed outside the REST view: the OSS webhook dispatcher, enterprise #44 | ✅ Implemented — #863. The change feed's two redaction layers (row exclusions, then per-reader field stripping) as one call each, shared with `GET /boards/{id}/events/`. Pass the reader's role and id; an external receiver reads as `role="viewer", reader_id=None` |
-| `webhooks.E001`–`E002` system checks (`webhooks/checks.py`) | Startup guard rails for outbound webhooks | ✅ Implemented — #863. **Stable IDs.** `E001` `WEBHOOKS_ENABLED` with `DEMO_MODE`; `E002` an unusable `WEBHOOK_ALLOWED_PRIVATE_TARGETS` entry (a `/0`, a public range, or a never-admitted address) |
+| `BOARD_EVENT_HOOKS` list (`boards/hooks.py`) | Enterprise webhook operations (enterprise #44) — wake signal for a queue-backed dispatcher | Not yet implemented — planned in #863 |
 | `VISIBAN_AUTOMATION_BACKEND` setting | Enterprise automation (enterprise #69) | Not yet implemented |
-| `MOVEMENT_EXPORT_BACKENDS` list (`boards/hooks.py`) | Enterprise delivery report export (#342 enterprise) | ✅ Implemented — `boards/hooks.py`, called from `GET /boards/{id}/movements/?export=<format>` (#720): first registered backend only, after the export throttle and `export_min_role` gate, audited in `BoardExportLog`. Every row carries `imported_from_username` (#1675, #1701): `NULL` = recorded on this board, a string (`""` if the source named nobody) = imported, `moved_by` is the importer, show it as "imported, originally \<name\>". By default the queryset holds movements of live cards only (`card` is never `None`). Since 1.3 (#1796) a backend that sets `accepts_deleted_cards = True` on the callable also receives the retained history of hard-deleted cards (#1469), with `card=None` and the identity in `card_uid` / `card_title`; a backend without the attribute is unaffected |
-| `ANALYTICS_EXTENSIONS` list (`boards/hooks.py`) | Enterprise analytics panels (#1750) | ✅ Implemented — `boards/hooks.py`, consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`, #1770). Payload contract (additive-only): [`docs/api/boards.md`](/v1.2/api/boards/#extension-panel-payload). Each callable declares `min_role` (`viewer` / `collaborator` / `member` / `admin` / `site_admin`); OSS filters on the caller's board role through `boards.permissions.analytics_extensions_for_role` before calling any panel, and an unset or invalid `min_role` means `admin` (fail closed, changed in 1.2, #1826). The callable signature `(board, request) -> dict` is unchanged |
+| `MOVEMENT_EXPORT_BACKENDS` list (`boards/hooks.py`) | Enterprise delivery report export (#342 enterprise) | ✅ Implemented — `boards/hooks.py`. The queryset handed to a backend holds movements of live cards only (`card` is never `None`): the retained history of hard-deleted cards (#1469) is filtered out until the contract is widened to say rows may have `card=None` (#1796) |
+| `ANALYTICS_EXTENSIONS` list (`boards/hooks.py`) | Enterprise advanced analytics (#341 enterprise) | ✅ Implemented — `boards/hooks.py`, consumed by `boards/views/analytics.py` into the summary's `extension_panels`, rendered by the Summary tab (`SummaryView` / `ExtensionPanels`, #1770). Payload contract (additive-only): [`docs/api/boards.md`](/v1.2/api/boards/#extension-panel-payload). Each callable declares `min_role` (`viewer` / `collaborator` / `member` / `admin` / `site_admin`); OSS filters on the caller's board role through `boards.permissions.analytics_extensions_for_role` before calling any panel, and an unset or invalid `min_role` means `admin` (fail closed, changed in 1.2, #1826). The callable signature `(board, request) -> dict` is unchanged |
 | `TEMPLATE_PROVIDERS` list (`boards/hooks.py`) | External board-template registration by installed packages (#1115; tracked further in #504) | ✅ Implemented — `boards/hooks.py` + `boards/template_sync.py`, synced via `post_migrate` in `BoardsConfig.ready()` |
 | `CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **card** values (#371) | ✅ Implemented — `boards/hooks.py`, applied at the serializer boundary |
 | `SWIMLANE_CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **swimlane row** values (#1140) | ✅ Implemented — `boards/hooks.py`, applied at the serializer boundary. A separate list from the card one, not a widening of it: a validator registered against the card signature may read card-only attributes, so feeding it a swimlane definition could raise. A validator that is generic across both levels registers in both lists. |
-| `custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **card** values (#371) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/custom_fields.py`. Not sent by bulk import — see [Board import](#board-import-oss-vs-migration-wizard-enterprise). |
-| `swimlane_custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **swimlane row** values (#1140) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/custom_fields.py`. Separate from the card signal for the same reason as the validator list above — reusing it would mean sending `card=None` to receivers that guarantee a card. Not sent by bulk import — see [Board import](#board-import-oss-vs-migration-wizard-enterprise). |
+| `custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **card** values (#371) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/custom_fields.py` |
+| `swimlane_custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **swimlane row** values (#1140) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/custom_fields.py`. Separate from the card signal for the same reason as the validator list above — reusing it would mean sending `card=None` to receivers that guarantee a card. |
 | `post_notification_created` signal (`boards/signals.py`) | Enterprise channel delivery (enterprise #34) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/notifications.py` (#356). **Opposite dispatch convention to the two custom-field signals above:** sent *after* the enclosing transaction commits (via `transaction.on_commit`) and with `send_robust`, so a receiver that raises is logged and dropped and cannot roll back the notification it is reporting or fail the request. When no transaction is open — both notification management commands, and the description-mention path — `on_commit` runs the callback immediately and synchronously, so a receiver doing network I/O owns its own timeout. Kwargs: `notification`, `recipient`, `actor`, `context` (a per-`action_type` dict carrying detail that is not reachable from the row, such as the comment body or the from/to column names). |
 | `BaseSnapshotStorage` / `SNAPSHOT_STORAGE_BACKEND` | Enterprise S3 snapshots (enterprise #37) | Not yet implemented |
 | `post_reminder_due` signal | Enterprise reminder delivery (enterprise #35) | Not yet implemented |
-
-### A broken enterprise install fails startup (#1753)
-
-The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban/asgi.py`) catch only `ModuleNotFoundError`, and only when `visiban.enterprise_imports.enterprise_module_missing` says the missing module is the `enterprise` package itself or the module that site imports (`enterprise.settings`, `enterprise.urls`, `enterprise.routing`). An OSS-only install starts as before. An enterprise package whose own dependency is missing, that imports a missing `enterprise.*` submodule of its own, or that raises `ImportError: cannot import name ...`, now stops the process at startup with that error, rather than starting without its settings or routes. Before 1.3 a bare `except ImportError` hid all of these.
 
 ### Overriding `REST_FRAMEWORK` from the enterprise settings include
 
@@ -342,14 +280,9 @@ The three import sites above (`visiban/settings.py`, `visiban/urls.py`, `visiban
 - `DEFAULT_THROTTLE_CLASSES` must stay in place. Dropping it removes the global anon/user limits from every view that does not name its own throttle classes (scoped throttles are attached per view).
 - `NUM_PROXIES` keys every per-IP throttle and `visiban.utils.get_client_ip`. Dropping it falls back to DRF's default (`None`): DRF then keys throttles on the whole client-controlled `X-Forwarded-For` string, so a client can pick a fresh bucket per request and bypass per-IP throttles, and `get_client_ip` falls back to `REMOTE_ADDR`, so every client shares the proxy's address for the admin allowlist, allauth rate limits and the MCP pre-auth throttle.
 - `DEFAULT_AUTHENTICATION_CLASSES` must keep `accounts.authentication.PATAuthentication` first, because it makes DRF answer authentication failures with 401 instead of 403. `DEFAULT_PERMISSION_CLASSES` must keep `rest_framework.permissions.IsAuthenticated`, `MustNotHavePendingPasswordChange`, `MustNotHavePendingUsernameChange` and `accounts.permissions.TokenHasScope`. `IsAuthenticated` matters most: both forced-change gates return `True` for anonymous requests, so it is the only thing blocking anonymous access on views that use the default permissions (for example `PendingEmailView`, `ConnectedAccountsView` and `ConnectedAccountDetailView`). Dropping any of them silently removes the forced-change gate or personal access token scopes ([Security Invariants](/v1.2/development/security-invariants/)). An extension authenticator that returns `(user, None)` is no longer treated as a session: setting a first password, changing the email address or username, and disconnecting a sign-in provider answer `403` for it, and so does minting a WebSocket ticket (#1839). An extension authenticator must not subclass `SessionAuthentication` unless it really authenticates from the cookie session.
-- `DEFAULT_PARSER_CLASSES` must keep `visiban.parsers.StrictJSONParser` (#2085; a lone UTF-16 surrogate in a JSON body is a `400`, not a PostgreSQL encoding `500`), `visiban.parsers.LimitedFormParser` and `visiban.parsers.LimitedMultiPartParser`, in that order (#2072). The two form parsers answer a form body over Django's upload limits with the documented JSON `400`: `DATA_UPLOAD_MAX_NUMBER_FILES` and `DATA_UPLOAD_MAX_NUMBER_FIELDS` for a multipart or urlencoded body, and `DATA_UPLOAD_MAX_MEMORY_SIZE` for a multipart body only (the same limits hit outside a parser are covered by `EXCEPTION_HANDLER`, below). Dropping the key falls back to DRF's stock parsers, which let Django answer those bodies with an undocumented HTML `400`, and lets a lone UTF-16 surrogate in a JSON body reach PostgreSQL as an unhandled `500`. The same holds for an enterprise view or `@action` that pins `parser_classes`: it must use the `visiban.parsers` classes, not DRF's `JSONParser`, `FormParser` or `MultiPartParser`.
 - `DEFAULT_PAGINATION_CLASS` (`visiban.pagination.OffsetCountPagination`; the default page size of 50 is hardcoded there, `PAGE_SIZE` is not read), `DEFAULT_VERSIONING_CLASS`, `DEFAULT_VERSION`, `ALLOWED_VERSIONS` and `DEFAULT_SCHEMA_CLASS` are part of the public API contract.
 
-- `MIDDLEWARE` must keep `visiban.middleware.RequestCharsetMiddleware` (#2120), after `CorsMiddleware` and before anything reads `request.GET` or `request.POST`. It answers a request whose `Content-Type` declares a denied charset (`utf-7`, `unicode-escape`, `raw-unicode-escape`, `punycode`, `idna`, `undefined`, or a non-text codec such as `hex`) with a JSON `400`; every other charset passes. Dropping it (an enterprise settings include can replace `MIDDLEWARE` wholesale) lets `charset=utf-7` turn plain ASCII in a multipart field or file name (and, under WSGI, the query string) into a lone UTF-16 surrogate, which PostgreSQL rejects as an unhandled `500`. There is no system check for it (unlike `accounts.E005`), so this bullet is the only guard.
-
-- `MIDDLEWARE` must keep `visiban.middleware.SessionOutageMiddleware` (#2143) immediately after `django.contrib.sessions.middleware.SessionMiddleware`, which keeps its own dotted path. With `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache` (or a subclass), it makes a cache outage answer the documented `503` with `code: "session_unavailable"` on requests that authenticate with or read the session, and keep the session cookie; for every other engine it does nothing. Dropping it brings back the pre-1.3 behavior: a cache outage reads as no session, REST answers `401`, the web app signs the user out and the session cookie is deleted. There is no system check for it, so this bullet is the only guard.
-
-- `EXCEPTION_HANDLER` must stay `visiban.exceptions.api_exception_handler` (#2073), or an override must chain to it. It answers the upload-limit errors Django raises outside a parser (a query string over `DATA_UPLOAD_MAX_NUMBER_FIELDS`, a `request.body` read over `DATA_UPLOAD_MAX_MEMORY_SIZE`) with the documented JSON `400`; dropping it returns those to an HTML `400` on every view, enterprise ones included.
+OSS currently sets no `EXCEPTION_HANDLER`. If one is added, an override must copy it too.
 
 ```python
 # enterprise/settings/...

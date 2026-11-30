@@ -1,24 +1,9 @@
 ---
-title: "Get live board updates over a WebSocket"
+title: "WebSocket API"
 lastUpdated: false
 ---
 
-From a browser, open `ws://localhost:8000/ws/boards/42/` with your session cookie. From a script, trade a token for a one-time ticket first:
-
-```bash
-curl -s -X POST http://localhost:8000/api/v1/auth/ws-ticket/ -H "Authorization: Token $TOKEN"
-# then connect to: ws://localhost:8000/ws/boards/42/?ticket=<ticket>
-```
-
-Every frame arrives as `{ "event": "card.moved", "data": { ... }, "event_id": 84213 }`.
-
-**Why it matters:** a handler written against these events also serves the [change feed](/v1.2/api/events/), which carries the same payloads.
-
-**Watch out:** a ticket is consumed by the upgrade, so get a new one for every connection attempt, including every reconnect. A refused handshake opens and then closes at once with `4001` (not authenticated) or `4003` (not a board member), so don't treat the `open` event as proof of access. See [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client).
-
-**Go deeper:** [Ticket authentication](#ticket-authentication-since-12), [Event reference](#event-reference), [Delivery guarantees](#delivery-guarantees), [Client example](#client-example-javascript).
-
-**The big picture:** Visiban uses WebSockets to push real-time updates to all connected clients. Two channels are available:
+Visiban uses WebSockets to push real-time updates to all connected clients. Two channels are available:
 
 - **Board channel** — scoped to one board; receives all mutation events for that board
 - **Group channel** (since 1.1) — scoped to one group; receives board create/update/delete events for boards that live in that group
@@ -45,75 +30,25 @@ There are two ways to authenticate the handshake:
 
 - **Ticket** (since 1.2) — used by token-authenticated clients. See [Ticket authentication](#ticket-authentication-since-12) below.
 
-**Watch out:** When a handshake carries an `Origin` header (browsers always send one), it must match a configured origin: an entry in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, or an origin whose host equals an exact (non-pattern) `ALLOWED_HOSTS` entry. A handshake whose `Origin` matches none of these is refused before authentication. Clients that send no `Origin` header (CLI, native, and agent clients using a ticket) are not affected.
+When a handshake carries an `Origin` header (browsers always send one), it must match a configured origin: an entry in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, or an origin whose host equals an exact (non-pattern) `ALLOWED_HOSTS` entry. A handshake whose `Origin` matches none of these is refused before authentication. Clients that send no `Origin` header (CLI, native, and agent clients using a ticket) are not affected. The exact-host match ignores both the scheme and the port (an `http` origin matches an `https` host). `ALLOWED_HOSTS` entries that are `*` or start with a dot (such as `.example.com`) are not applied to this match: an install that uses them must list its public origin (for example `https://boards.example.com`) in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, otherwise browser WebSocket connections are refused. An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused. `manage.py check` and `check --deploy` emit system-check warning `accounts.W002` when `DEBUG` is off, `ALLOWED_HOSTS` contains `*` or a leading-dot entry, no non-loopback origin is listed in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, and no exact public host is listed in `ALLOWED_HOSTS`. Listing a public origin clears it. To accept the configuration deliberately, add `"accounts.W002"` to `SILENCED_SYSTEM_CHECKS`.
 
-The exact-host match ignores both the scheme and the port (an `http` origin matches an `https` host). `ALLOWED_HOSTS` entries that are `*` or start with a dot (such as `.example.com`) are not applied to this match: an install that uses them must list its public origin (for example `https://boards.example.com`) in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, otherwise browser WebSocket connections are refused. An `Origin` that includes credentials, a path, a query, or a fragment, or more than one `Origin` header, is refused.
-
-**Watch out:** `manage.py check` and `check --deploy` emit system-check warning `accounts.W002` when `DEBUG` is off, `ALLOWED_HOSTS` contains `*` or a leading-dot entry, no non-loopback origin is listed in `CORS_ALLOWED_ORIGINS` or `CSRF_TRUSTED_ORIGINS`, and no exact public host is listed in `ALLOWED_HOSTS`. Listing a public origin clears it. To accept the configuration deliberately, add `"accounts.W002"` to `SILENCED_SYSTEM_CHECKS` (set the `SILENCED_SYSTEM_CHECKS=accounts.W002` environment variable; Helm: `backend.settings.silencedSystemChecks`).
-
-**How it works:** The server checks board membership before completing the handshake, regardless of which method authenticated the connection. The connection is closed with one of two application-defined codes if either check fails. The table also lists two retryable codes for a check that cannot complete: since 1.3 an open connection whose access re-check cannot complete is closed with `4503` (before 1.3 the server tried `1011`, #2142), and since 1.3 a handshake whose authentication or access check cannot complete is refused with `1011`. Since 1.3 a handshake `4001` or `4003` reaches the client as that close code, while a handshake `1011` still reaches it as a refused upgrade; see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client).
+The server checks board membership before completing the handshake, regardless of which method authenticated the connection. The connection is closed with one of two application-defined codes if either check fails. The table also lists `1011`, which the server sends on an open connection when its access re-check cannot complete:
 
 | Close code | Meaning |
 |---|---|
 | `4001` | Unauthenticated — no valid session cookie, and no valid ticket. The client must log in (or obtain a fresh ticket) before reconnecting. |
-| `4003` | Unauthorized — the user is authenticated but is not a member of this board. Re-login will not help for a non-member. The same account-state checks as REST and MCP apply: an account with a pending password or username change is also closed with `4003`, at connect and on the access re-check, and once the pending change is completed a later reconnect can succeed. An account deactivated while a connection is open is closed with `4003` at the next access re-check; a reconnect attempt by an inactive account is refused at authentication with `4001`. Since 1.2, `4003` can also arrive **mid-stream** on an open connection, when the user loses access or when the credential it connected with is revoked (logout, password change, revoked session or token). With database-backed sessions (the default) and cache-only sessions (since 1.3), `4003` means the server completed the check and found no access; a server-side failure during the check closes with `4503` instead (`1011` before 1.3). See [Access re-check and eviction](#access-re-check-and-eviction). |
-| `4503` | Server error, retry (since 1.3, #2142) — the server could not complete the mid-stream access re-check, for example during a database outage. The frame that triggered the check is not delivered. This is not a loss of access: reconnect. The Visiban web app reconnects after its fixed reconnect delay (3 seconds); exponential backoff is tracked in #606. Until the server recovers the reconnect handshake can fail too, so keep retrying. The code follows the same pattern as `4001` and `4003` (4000 plus the HTTP status, here `503`, which the REST API answers a backend outage with). |
-| `1011` | Internal error (standard code) — also retryable: handle it exactly like `4503`. The bundled server (Daphne) sends it when the server fails unexpectedly after the handshake, and a proxy may send it too. In 1.2 the server also tried to close a failed mid-stream access re-check with `1011`, but Daphne refuses that code in a server close, so the close reached the client as Daphne's own `1011` and the server logged an error for each one (#2142); since 1.3 that case closes with `4503`. Since 1.3, `1011` is also the code for a handshake whose authentication or access check could not complete; see [Handshake during an outage](#handshake-during-an-outage-since-13). |
+| `4003` | Unauthorized — the user is authenticated but is not a member of this board. Re-login will not help for a non-member. The same account-state checks as REST and MCP apply: an account with a pending password or username change is also closed with `4003`, at connect and on the access re-check, and once the pending change is completed a later reconnect can succeed. An account deactivated while a connection is open is closed with `4003` at the next access re-check; a reconnect attempt by an inactive account is refused at authentication with `4001`. Since 1.2, `4003` can also arrive **mid-stream** on an open connection, when the user loses access or when the credential it connected with is revoked (logout, password change, revoked session or token). With database-backed sessions (the default), `4003` means the server completed the check and found no access; a server-side failure during the check closes with `1011` instead. Cache-only session backends are a known exception, tracked in #2014: see **Cache-only sessions** under [Credential revocation](#credential-revocation-since-12). See [Access re-check and eviction](#access-re-check-and-eviction). |
+| `1011` | Internal error (standard code, since 1.2 for this case) — the server could not complete the mid-stream access re-check, for example during a database outage. The frame that triggered the check is not delivered. This is not a loss of access: reconnect. The Visiban web app reconnects after its fixed reconnect delay (3 seconds); exponential backoff is tracked in #606. Until the server recovers the reconnect handshake can fail too, so keep retrying. The server also sends `1011` if it fails unexpectedly after the handshake. |
 
 Standard WebSocket close codes (`1000` normal, `1001` going away, `1006` abnormal) may also be observed for transport-level disconnects.
-
-#### How a refused handshake reaches the client
-
-**How it works:** Since 1.3 (#2145) the server refuses a handshake with `4001` or `4003` by completing the upgrade and then closing the connection at once with that code, so **the close code reaches the client**. Nothing is sent between the two: no event, no keepalive ping, and the connection never joins the board or group channel.
-
-**Watch out:** A client's `open` handler can still run just before its `close` handler (a browser fires both), so don't treat `open` as proof of access. In the Visiban web app this means a refused board or group page can show **Live** for an instant before **Offline**, and the open can trigger the page's usual resync: one extra REST request, answered under the same access rule as the handshake.
-
-A `1011` refusal at the handshake ([Handshake during an outage](#handshake-during-an-outage-since-13)) and an [`Origin`](#connecting) refusal are still sent before the upgrade completes. The ASGI specification has the server answer a close before accept with HTTP `403`, and the bundled server (Daphne) does so whatever the code, so those reach a client as a refused upgrade: browsers report a failed connection with close code `1006`, and other WebSocket libraries report an HTTP `403` handshake failure. A `1011` can't be sent after the upgrade instead: Daphne refuses it in a server close, which is also why an open connection's failed access re-check closes with `4503` (#2142).
-
-Before 1.3 every handshake refusal, `4001` and `4003` included, reached a client as HTTP `403`.
-
-What a client actually sees:
-
-| When | What the client receives |
-|---|---|
-| Handshake refused with `4001` or `4003` (since 1.3) | The connection opens, then closes at once with the code. No message arrives in between. |
-| Handshake refused with `1011`, or because its `Origin` isn't allowed | HTTP `403` on the upgrade. A browser reports close code `1006`. A `1011` is temporary, so retry with a fresh ticket for every attempt; an `Origin` refusal needs a configuration change. |
-| Handshake fails with an unexpected server error (not a database, cache or channel-layer outage, which is a `1011` refusal; see [Handshake during an outage](#handshake-during-an-outage-since-13)) | HTTP `500` on the upgrade. A browser reports close code `1006`. Retry. |
-| Open connection closed with `4003`, `4503` (since 1.3) or `1000` | The close code, as sent. |
-| Open connection closed by an unexpected server error | `1011`, sent by Daphne's error handler, which also logs the error. In 1.2 a failed access re-check reached the client this way too; since 1.3 it closes with `4503` and logs only a `WARNING` (#2142). |
-
-The Visiban web app handles a `4001` or `4003` the same way at the handshake and on an open connection: it stops retrying and the indicator shows **Offline**. A `4001` signs you out; a `4003` checks your session first and signs you out only if it has ended.
-
-**How it works:** It treats a `4503` or `1011` close, and a failed upgrade (a `1011` refusal, an HTTP `500`), like any unexpected close: it keeps reconnecting every 3 seconds, the indicator shows **Reconnecting…** (**Offline** in amber on a board), and you stay signed in. The retries also stop when the server closes the connection with `1000` twice in a row with no message delivered in between (see [Connection status](/v1.2/features/realtime/#connection-status)).
-
-#### Handshake during an outage (since 1.3)
-
-**How it works:** A handshake whose authentication or access check cannot complete because a server-side store (the database or the cache) failed is refused with `1011`, never with `4001` or `4003`, and the connection is never admitted (#2086, #2144). `4001` still means the credential itself was checked and is not valid, and `4003` that the access check completed and found no access. The cases are:
-
-| Handshake | Failure | Result |
-|---|---|---|
-| Session cookie, with `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache` | The cache holding the session is unavailable | `1011`. Reconnect; the session is still valid once the cache recovers. |
-| Session cookie, any session engine | The session is absent or expired (the cache, if any, is healthy), or it no longer matches the account's password | `4001`, as before. |
-| Ticket | The ticket cache, the database, or the cache-only session backend that holds the minting session fails while the ticket is redeemed | `1011`. If the ticket was already claimed when the failure happened, it stays spent: get a new ticket for the retry, as for every connection attempt. |
-| Ticket | The ticket is expired, already spent, or tampered with, or its minting credential is revoked | `4001`, as before. |
-| Session cookie, with `SESSION_ENGINE` set to `django.contrib.sessions.backends.cached_db` | The cache is unavailable (the session lookup falls back to the database, then writing the session back to the cache fails) | `1011` (#2144). |
-| Session cookie, with the `db` session engine (the default) | The database is unavailable | `1011` (#2144). |
-| Any | The board or group membership lookup fails because the database is unavailable, whichever way the connection was authenticated | `1011` (#2144). This also covers consumers an extension registers on the WebSocket router. |
-| Any | Joining the board or group channel fails because the channel layer (Redis or Valkey) is unavailable | `1011` (#2144). |
-
-The `1011` refusals in this table reach a client as a refused upgrade (HTTP `403`) through the bundled server, while the `4001` rows arrive as `4001` (since 1.3); see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client). The `1011` is still the server's answer, and it keeps an outage from being recorded as a failed authentication.
-
-Each of these refusals logs a `WARNING` that names at most the error class (for example `websocket handshake could not complete: error=OperationalError`), never the error message, which can include a database, cache or channel-layer host. Before 1.3 the `cached_db`, `db`, membership-lookup and channel-layer rows failed the upgrade with HTTP `500` and the server logged the full error. An error that isn't a database, cache or channel-layer connection failure (a bug, for example) still fails the upgrade with HTTP `500`, and the connection is not admitted.
-
-REST requests made with the session cookie during the same cache-only session outage, to any endpoint that authenticates with or reads the session, answer a retryable `503` with `code: "session_unavailable"` and keep the session cookie, so the web app keeps the user signed in and retries (*1.3+*, #2143); see [Session unavailable (503)](/v1.2/api/#session-unavailable-503). Before 1.3 they answered `401`, which signed the web app user out and deleted the session cookie.
 
 ---
 
 ## Ticket authentication (since 1.2)
 
-**Why it matters:** Session and CSRF cookies are `SameSite=Lax`, so the cookie is not sent on a WebSocket upgrade initiated from another origin. Native, CLI, and agent clients have no cookie jar at all. Those clients authenticate with a **ticket**: a short-lived, single-use credential obtained over REST and spent on the handshake.
+Session and CSRF cookies are `SameSite=Lax`, so the cookie is not sent on a WebSocket upgrade initiated from another origin. Native, CLI, and agent clients have no cookie jar at all. Those clients authenticate with a **ticket**: a short-lived, single-use credential obtained over REST and spent on the handshake.
 
-**Watch out:** A ticket **authenticates only**. Board and group membership is still resolved on every connection, so a ticket for a non-member is closed with `4003` exactly as a session connection would be (see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client)).
+A ticket **authenticates only**. Board and group membership is still resolved on every connection, so a ticket for a non-member is closed with `4003` exactly as a session connection would be.
 
 ### 1. Obtain a ticket
 
@@ -139,11 +74,9 @@ Pass the ticket as the `ticket` query parameter:
 ws://<host>/ws/boards/<board_id>/?ticket=<ticket>
 ```
 
-**Watch out:** The upgrade consumes the ticket. **Get a new ticket for every connection attempt**, including every reconnect.
+The ticket is consumed by the upgrade. **Obtain a new ticket for every connection attempt**, including every reconnect.
 
 ### Rules
-
-Since 1.3 each handshake refusal below reaches your client as the close code it names, after the connection opens; see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client).
 
 | Rule | Detail |
 |---|---|
@@ -155,7 +88,7 @@ Since 1.3 each handshake refusal below reaches your client as the close code it 
 | Bound to its credential | A ticket is bound to the credential it was obtained with (since 1.2, #1483). If that credential is revoked before the ticket is spent (logout, PAT deleted or expired, session token deleted), the handshake is closed with `4001`. After the handshake, the socket stays bound to it. See [Credential revocation](#credential-revocation-since-12). |
 
 :::caution[Do not put a Personal Access Token in the WebSocket URL]
-Query strings are recorded in reverse-proxy access logs and proxy history. A PAT placed there is a long-lived credential leak with no time limit. A ticket is single-use and expires in 30 seconds, which bounds the exposure — but it does not remove it: anything able to read the access log and redeem the ticket before your client's own upgrade arrives would win the race and connect as you, once. Single use at least makes that visible rather than silent, since your own connection is then refused (a `4001`, which your client receives as a refused upgrade).
+Query strings are recorded in reverse-proxy access logs and proxy history. A PAT placed there is a long-lived credential leak with no time limit. A ticket is single-use and expires in 30 seconds, which bounds the exposure — but it does not remove it: anything able to read the access log and redeem the ticket before your client's own upgrade arrives would win the race and connect as you, once. Single use at least makes that visible rather than silent, since your own connection is then rejected with `4001`.
 
 If you terminate TLS at a proxy you control, drop the query string from the access-log format for the `/ws/` location to close this off entirely.
 :::
@@ -172,15 +105,9 @@ All server-to-client messages use the same envelope:
 
 `event` is a dotted string identifying the event type. `data` is event-specific — see the table below.
 
-**How it works:** `event_id` (since 1.2) is the id of this event's row in the board [change feed](/v1.2/api/events/). It is **additive** — `event` and `data` are unchanged — and is **omitted entirely**, never sent as `null`, on the few frames that are broadcast without a feed row (the group channel's frames, and `ping`).
+`event_id` (since 1.2) is the id of this event's row in the board [change feed](/v1.2/api/events/). It is **additive** — `event` and `data` are unchanged — and is **omitted entirely**, never sent as `null`, on the few frames that are broadcast without a feed row (the group channel's frames, and `ping`). Keep the last `event_id` you processed and hand it to `GET /api/v1/boards/<id>/events/?after=<event_id>` after a reconnect to replay exactly what you missed, instead of re-fetching `/full/`.
 
-**Watch out:** Use it to order and de-duplicate frames, not as a resume point. Frames from two concurrent writes can arrive in either `event_id` order, so an event with a lower id than your last frame can still be committing when the socket drops, and `after=<last frame event_id>` could skip it.
-
-After a reconnect, resync with `GET /api/v1/boards/<id>/events/?after=<feed cursor>`, where the cursor is the last row `id` your last feed read returned, equal to `next_cursor` when a page has one (after an empty page, keep the `after` you sent; the feed never hands out a cursor past an event still committing), and skip ids you have already applied.
-
-A client's first cursor comes from paging the feed to the end and discarding the rows before it fetches `/full/`; see [How the two surfaces fit together](/v1.2/api/events/#how-the-two-surfaces-fit-together). Frames carry no horizon-safe cursor by design (#2159). See [Event coverage](/v1.2/api/events/#event-coverage).
-
-**Watch out:** Clients should ignore unknown event types to remain forward-compatible with new events added in future releases.
+Clients should ignore unknown event types to remain forward-compatible with new events added in future releases.
 
 ---
 
@@ -195,12 +122,12 @@ build. If you are adding an event, see
 
 ### Board events
 
-Board and group `board.*` event payloads never carry the share-link fields (`share_token`, `share_token_expires_at`, and from 1.2 `share_link_active`), and neither does the change feed. Board admins read them over REST from [`GET /api/v1/boards/{id}/full/`](/v1.2/api/boards/) and from the share action response (`share_token` on `/full/` is deprecated since 1.2; the share action response is where the token is meant to be read). A change to the share link reaches admin sockets as [`share_link.updated`](#share-link-events-since-13) (since 1.3), which carries the link's state but never the token.
+Board and group `board.*` event payloads never carry the share-link fields (`share_token`, `share_token_expires_at`, and from 1.2 `share_link_active`), and neither does the change feed. Board admins read them over REST from [`GET /api/v1/boards/{id}/full/`](/v1.2/api/boards/) and from the share action response (`share_token` on `/full/` is deprecated since 1.2; the share action response is where the token is meant to be read).
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `board.created` | New board created (only emitted to subscribers already connected to the board channel) | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change (creator or importer), with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board created in the Django admin there is no request, so the value that user receives is a constant `false`. Use `board.star_changed` for per-user star state (#1559). On a Visiban JSON/CSV import ([`POST /api/v1/boards/import/`](/v1.2/api/boards/#post-apiv1boardsimport)) it also carries `import_options` — all five resolved booleans (`labels`, `cards`, `comments`, `checklist`, `history`; added in 1.2), plus `shift_dates_from` (a `YYYY-MM-DD` string; added in 1.2) when the import sent it or applied the file's `date_anchor` in its place, `shift_dates` when the import sent it, and `shift_dates_to` when it was sent and dates moved (#1949). The same payload goes to the group channel when the import sets `group_id`. `import_options` is absent on ordinary board creation, Trello imports, and group-move events. *(1.3+)* It includes [`stage_counts`](/v1.2/api/boards/#get-apiv1boardsid) as of when the frame was sent; card writes send no `board.updated`, so do not keep `stage_counts` current from these frames. |
-| `board.updated` | Board name, description, or settings changed; *(1.3+)* its owner changed by a [deactivation transfer](/v1.2/api/admin/#post-apiv1adminusersiddeactivate) (#1741); *(1.3+)* its group was [deleted](/v1.2/api/groups/#delete-apiv1groupsid), making it a personal board (#1742) | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). A share link's enable, rotate, revoke or server-side clear has no acting user, so `is_starred` is omitted for every subscriber (see [Share link events](#share-link-events-since-13)). On a board changed in the Django admin there is no request, so the value that user receives is a constant `false`. A client merging the payload keeps its own value. Use `board.star_changed` for per-user star state (#1559). *(1.3+, #2245)* An auto health computation (the nightly job or `POST .../health-recompute/`) sends it, with no acting user and so without `is_starred`, only when the board's `computed_health_status` changed; a lane pin change or lane delete on an auto board that changes the roll-up sends it too. *(1.3+)* It includes [`stage_counts`](/v1.2/api/boards/#get-apiv1boardsid) as of when the frame was sent; card writes send no `board.updated`, so do not keep `stage_counts` current from these frames. |
+| `board.created` | New board created (only emitted to subscribers already connected to the board channel) | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change (creator or importer), with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board created in the Django admin there is no request, so the value that user receives is a constant `false`. Use `board.star_changed` for per-user star state (#1559). On a Visiban JSON/CSV import ([`POST /api/v1/boards/import/`](/v1.2/api/boards/#post-apiv1boardsimport)) it also carries `import_options` — all five resolved booleans (`labels`, `cards`, `comments`, `checklist`, `history`; added in 1.2), plus `shift_dates_from` (a `YYYY-MM-DD` string; added in 1.2) when the import sent it or applied the file's `date_anchor` in its place, `shift_dates` when the import sent it, and `shift_dates_to` when it was sent and dates moved (#1949). The same payload goes to the group channel when the import sets `group_id`. `import_options` is absent on ordinary board creation, Trello imports, and group-move events. |
+| `board.updated` | Board name, description, or settings changed | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board changed in the Django admin there is no request, so the value that user receives is a constant `false`. A client merging the payload keeps its own value. Use `board.star_changed` for per-user star state (#1559). |
 | `board.deleted` | Board was deleted, with everything on it. No `card.deleted` or `column.deleted` frames are sent for the cascade; see [Deleting a container deletes its cards](#deleting-a-container-deletes-its-cards) | `{ "board_uid": <string> }` |
 | `board.star_changed` | Board starred or unstarred. Per-user state: delivered only to the sockets of the user in `user_id` (the starring user's other tabs), never to other subscribers (#1677). Clients should still filter on `user_id === me` | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
 | `saved_filter.created` | Saved filter created (the private `state_json` is intentionally not broadcast — only the creating user receives the full filter via the REST response). Per-user state: delivered only to the sockets of the user in `user_id` (#1677) | `{ "filter_id": <int>, "user_id": <int> }` |
@@ -211,7 +138,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `column.created` | New column created | Full `ColumnSerializer` object |
-| `column.updated` | Column renamed, recolored, or settings or [policy](/v1.2/features/column-policies/) (since 1.3) changed | Full `ColumnSerializer` object. Since 1.3 it also carries `sub_columns` (#1102) and `tracks` (#1921), and a stage save that moved cards back adds `remapped`, a list of `{ "id", "gates_passed", "version" }` for each card, additive |
+| `column.updated` | Column renamed, recolored, or settings changed | Full `ColumnSerializer` object |
 | `column.deleted` | Column deleted, with every card in it (archived cards included). No `card.deleted` frames are sent for those cards; see [Deleting a container deletes its cards](#deleting-a-container-deletes-its-cards) | `{ "column_uid": <string> }` |
 | `column.reordered` | Column order changed (since 1.1) | `{ "columns": [<ColumnSerializer>, ...] }` — all columns in new order |
 
@@ -220,7 +147,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `swimlane.created` | New swimlane created | `SwimlaneSerializer` object (public fields only — `contact_email` and `notes` are omitted regardless of role) |
-| `swimlane.updated` | Swimlane updated | `SwimlaneSerializer` object (same field rules as above). Since 1.3 the object also carries `wip_limit`, `weight_limit`, `limit_enforcement` and `limit_column_ids` (#1150), and `health_status` (#2243, the lane's manual health status; a change to it arrives as this event), additive. *(1.3+, #2245)* Also `effective_health_status`, `health_status_origin`, `computed_health_status`, `health_computed_at` and `health_computed_counts`; an auto health computation sends this event, with no acting user, for each lane whose computed status or counts changed (not when only `health_computed_at` moved). A column delete that removes the column from a swimlane's `limit_column_ids` sends a `swimlane.updated` for that swimlane (before `column.deleted`); a list left empty becomes `null`. *(1.3+, #1921)* Also `not_applicable_field_ids`, the dimension fields marked not applicable for the lane, additive |
+| `swimlane.updated` | Swimlane updated | `SwimlaneSerializer` object (same field rules as above) |
 | `swimlane.deleted` | Swimlane deleted, with every card in it (archived cards included). No `card.deleted` frames are sent for those cards; see [Deleting a container deletes its cards](#deleting-a-container-deletes-its-cards) | `{ "swimlane_uid": <string> }` |
 | `swimlane.reordered` | Swimlane order changed (since 1.1) | `{ "swimlanes": [<SwimlaneSerializer>, ...] }` — all swimlanes in new order |
 
@@ -239,26 +166,14 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 ### Custom field events (since 1.2)
 
 Schema changes only. A change to a card's **values** arrives as `card.updated`, whose
-payload carries the card's `custom_field_values`. Since 1.3 (#2651) it also carries `dimension_states` (when each dimension's value last changed), like every card payload.
+payload carries the card's `custom_field_values`.
 
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `custom_field.created` | New custom field definition created | Full `CustomFieldDefinitionSerializer` object |
-| `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). The payload is the full definition after the change, with no previous values | Full `CustomFieldDefinitionSerializer` object |
-| `custom_field.deleted` | Definition deleted (and every card value with it). When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3, #2275) | `{ "custom_field_uid": <string> }` |
+| `custom_field.updated` | Definition renamed, retyped, or its choices/pinning/number format/choice colors changed | Full `CustomFieldDefinitionSerializer` object |
+| `custom_field.deleted` | Definition deleted (and every card value with it) | `{ "custom_field_uid": <string> }` |
 | `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<CustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
-
-### Field set events (since 1.3)
-
-A [field set](/v1.2/api/boards/#field-sets-since-13) groups card custom fields for display (#2570).
-Every set write is broadcast after its transaction commits.
-
-| Event | When | Payload |
-|---|---|---|
-| `field_set.created` | Set created, including by a copy from another board (the copy's new fields arrive first as `custom_field.created`) | Full `CustomFieldSetSerializer` object |
-| `field_set.updated` | Set renamed, re-described, resized, re-scoped or its fields changed. When a write moves a field out of another set, that set's `field_set.updated` follows | Full `CustomFieldSetSerializer` object |
-| `field_set.deleted` | Set deleted; its fields are ungrouped, never deleted | `{ "field_set_uid": <string> }` |
-| `field_set.reordered` | Set order changed | `{ "field_sets": [<CustomFieldSetSerializer>, ...] }` — all sets in new order |
 
 ### Swimlane field events (since 1.2)
 
@@ -298,28 +213,11 @@ written is absent from that row on every later read (#1677).
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `card.created` | New card created | Full `CardSerializer` object |
-| `card.updated` | Card fields edited, comment added/deleted, attachment added/deleted (including through the Django admin, since 1.3, #1744), checklist changed, a stale card or checklist item assignee cleared by the `clear_viewer_assignees` command (since 1.3, #2200), [relation](/v1.2/api/cards/#relations-since-12) added/removed, card [blocked or unblocked](/v1.2/api/cards/#block-and-unblock-since-13) (since 1.3) | Full `CardSerializer` object |
+| `card.updated` | Card fields edited, comment added/deleted, attachment added/deleted, checklist changed, [relation](/v1.2/api/cards/#relations-since-12) added/removed | Full `CardSerializer` object |
 | `card.deleted` | Card deleted | `{ "card_uid": <string> }` |
-| `card.moved` | Card moved to a different column or swimlane, or reordered within its cell | `{ "card": <CardSerializer>, "movement": <CardMovementSerializer>, "sibling_positions": [{ "id", "position", "version" }, ...] }` — the `movement` object also carries `card_uid` and `card_title` so board-level consumers can identify the card without a second fetch. A reorder within the same column and swimlane sends no `movement` key. A move inside a gated stage (since 1.3, #1102) also sends no `movement` key. The `card` object carries `gates_passed`, and a move that passes or reopens gates adds a `gate_transitions` array (one entry per gate crossed, additive). `sibling_positions` (since 1.3) lists the other cards the move renumbered; see [the note below](#sibling-positions-on-cardmoved-since-13) |
+| `card.moved` | Card moved to a different column or swimlane | `{ "card": <CardSerializer>, "movement": <CardMovementSerializer> }` — the `movement` object also carries `card_uid` and `card_title` so board-level consumers can identify the card without a second fetch. A reorder within the same column and swimlane sends `{ "card": <CardSerializer> }` with no `movement` key |
 | `card.archived` | Card archived | `{ "card_uid": <string> }` |
 | `card.unarchived` | Card restored from archive | Full `CardSerializer` object |
-| `card.children_changed` | Since 1.3 (#1104): a child was linked to or unlinked from a parent card on this board (including a child moved off its board in the Django admin), deleted, or (since #2210) moved to another column, archived or restored, blocked or unblocked, or gained or lost an open `blocks` relation (including by its blocker being archived, restored or deleted). Since #2370 a child's Needed being changed by hand (`POST .../cards/{id}/needed/`) sends it too. Since #2500 a Django-admin card edit that changes a child's column or archived state sends it too. Sent on the **parent's** board only, one per parent | `{ "parent_id": <int> }`, ids only. Refetch the parent card (`GET .../cards/{parent_id}/`, whose [`children_rollup`](/v1.2/api/cards/#children_rollup-since-13) is computed for the reader) or [`GET .../cards/{parent_id}/children/`](/v1.2/api/cards/#parent-and-children-since-13). It never carries a count, state, title or board from the child board |
-| `card.parent_changed` | Since 1.3 (#1104): these cards' parent link was made or removed, or their parent was renamed, moved to another column or lane, archived or restored (not sent for a reorder within one cell), or (since #2553) a column reorder released a planned child whose Needed column now sits at or before the parent's, or (since #2416) the parent's board, column or lane was renamed, through the REST API or (since #2500) the Django admin. A rename sends **one** frame per child board, however many parents it touches. Sent on the **child's** board only; refetch the cards to read the new `parent` | `{ "card_ids": [<int>, ...] }`, ids only. A rename that touches more than 100 children on one board sends `{ "card_ids": [], "reload": true }` instead: re-read the board. `reload` is present only then. Since #2443, `{ "card_ids": [...], "siblings": true }` (at most 100 ids) says the listed cards are the live children of ONE parent and their sibling counts (`parent.siblings_total`, `parent.siblings_done`) changed: sent when one of them is moved to another column, archived, restored, blocked, unblocked, gains or loses a `blocks` relation, is deleted, or a child is linked to or unlinked from that parent (the linked or unlinked card gets its own frame). A client may read one listed card and apply its `parent` to all of them; reading each is equally right. `siblings` is present only then. It never carries the parent's title, board, column or id. The `siblings` frame is sent only to subscribers who can also open the parent's board (a reader who cannot sees the parent hidden, with no sibling counts to refresh); the server checks that per socket and reuses the answer within the socket's [access re-check](#access-re-check-and-eviction) window, so gaining or losing access to the parent's board changes delivery within the same bound, at most about 7 seconds. It carries no `event_id`, and is not in the change feed or webhook deliveries: a client that misses one, for example while disconnected, re-reads `parent` on its reconnect resync. Toggling a child-board column's `is_done` sends no `siblings` frame: it refreshes through the board's own `column.updated` event, which the web client answers with a board re-read when the board has linked children. Reordering columns does not change the counts, but (since #2553) a reorder that puts a planned child's Needed column at or before its parent's column releases that child and sends it a plain `{ "card_ids": [...] }` frame (no `siblings`) |
-| `card.children_bulk_changed` | Since 1.3 (#2500): a column on a child board (a board whose cards are linked as children of cards on this board) re-bucketed many children at once in their parents' [`children_rollup`](/v1.2/api/cards/#children_rollup-since-13): its `is_done` was toggled, or a column reorder (or a Django-admin column edit or add, or a column moved to another board there) changed which column is first, or the first column was deleted (the next column's children re-bucket). Sent on the **parent's** board only, **one** frame per parent board however many parents or children the column holds, and only when a live linked child is in an affected column: an unchanged `is_done`, a reorder that keeps the first column, or a column with no linked children sends nothing. Additive: `card.children_changed` keeps its `{parent_id}` shape, and a client that does not handle this event only misses the live refresh until its next read | `{ "parent_ids": [<int>, ...] }`, ids only: refetch each listed parent you show, as for `card.children_changed`. Above 100 parents on one board it sends `{ "parent_ids": [], "reload": true }` instead: re-read the board. `reload` is present only then. It never carries a count, state, title, column or board from the child board |
-
-:::note[Manual blocked state rides on `card.updated` (since 1.3)]
-
-Blocking and unblocking a card (#1149) publish `card.updated`, not a new
-event type. The card object carries three additive fields: `is_blocked`
-(manual or relation block), `blocked_at` and `blocked_reason`. No field was
-removed or renamed, so a client that does not know them keeps working and
-simply ignores them. The change feed records the same `card.updated` row.
-:::
-
-In the [change feed](/v1.2/api/events/), a row for one of these events can later be
-redacted by an operator's card-history purge: same keys, with the card's content
-values set to `null` (since 1.3; see [Redacted card events](/v1.2/api/events/#redacted-card-events)).
-Live frames are never redacted.
 
 These shapes are the same whichever writer made the change: the REST API or the
 [MCP](/v1.2/api/mcp/) write tools. *Fixed in 1.2 (#1926): a card created, moved or updated
@@ -348,102 +246,6 @@ A client that applies `card.updated` by replacing the card with that id
 needs no special handling for either case.
 :::
 
-### `override` on card placement events (since 1.3)
-
-`card.moved`, `card.created` and `card.unarchived` carry an additive top-level `override` object (#1923), present only when the placement overrode a Block WIP limit, weight limit or entry requirement (`kinds` may include `entry_requirements`). Every other payload is unchanged.
-
-```json
-{ "kinds": ["wip"], "actor_basis": "assignee", "actor": { "id": 1, "username": "ada" }, "reason": "Customer deadline" }
-```
-
-`actor_basis` is `admin`, `site_admin` or `assignee`. `reason` is `""` when an admin gave none. It is visible to every subscriber, viewers included, and appears in the [change feed](/v1.2/api/events/) and in webhook deliveries.
-
-### `entry_unmet` on card placement events (since 1.3)
-
-`card.moved`, `card.created` and `card.unarchived` carry an additive top-level `entry_unmet` list (#1923), present only when the card entered a Warn column with an unmet [entry requirement](/v1.2/api/cards/#entry-requirements-since-13-1923). Every other payload is unchanged. It appears in the [change feed](/v1.2/api/events/) and in webhook deliveries. Since #2655 the `card.moved` payload's `movement` object also carries the same list as `entry_unmet` (`null` when nothing was unmet), because it is the REST movement shape.
-
-```json
-[{ "requirement_uid": "…", "operator": "filled", "operand": null, "field_uid": "…", "field_name": "Amount", "field_set_uid": null, "field_set_name": null }]
-```
-
-It names the requirement and field, and never contains a card's values.
-
-### Sibling positions on `card.moved` (since 1.3)
-
-A move renumbers other cards. Leaving a cell closes the gap the card left
-(the `position` of every active card after it in the source cell drops by
-one), and entering a cell, or a reorder within one, makes room (the `position`
-of every card at or after the target position rises by one). Before 1.3 the `card.moved` frame carried only the
-moved card, so other clients kept the old positions of those siblings until
-they reloaded the board (#1890).
-
-Since 1.3 the frame also carries `sibling_positions`: one entry for every
-**active** (not archived) card in the move's source and target cells whose
-`position` the move changed, sorted by `id`:
-
-```json
-{
-  "event": "card.moved",
-  "data": {
-    "card": { "id": 101, "column": 3, "swimlane": 2, "position": 1, "version": 5, "...": "..." },
-    "movement": { "...": "..." },
-    "sibling_positions": [
-      { "id": 98,  "position": 0, "version": 2 },
-      { "id": 104, "position": 2, "version": 7 }
-    ]
-  }
-}
-```
-
-- `id` and `position` are the sibling's id and its position after the move.
-  The moved card is never listed; its position is in `card`.
-- `version` is the sibling's own `version`, which a position shift does not
-  increment. A client that holds a copy of that card with a **higher**
-  `version` has a later change to it (a move or an edit) and should skip the
-  entry, by the same rule as [card versions](#delivery-guarantees).
-- Only the source and target cells are covered, so the list is bounded by the
-  size of those two cells. It is empty when the move shifted nothing (for
-  example, a card moved to the end of an empty cell). The key is always present
-  on frames from a 1.3 or later server.
-- Apply an entry by setting that card's `position`, then sort the cell by
-  `position`. Do not renumber the cell yourself: a reorder within one cell
-  leaves a gap where the card was, and only the server's numbers match what a
-  later `/full/` read returns.
-- If the moved `card` in a frame is older than the copy you hold, skip the
-  frame's `sibling_positions` too: a later change to that card has already
-  reached you, and if it was another move in the same cell, its frame sent
-  newer positions for the same siblings at the same sibling `version`.
-- `version` cannot order two moves of *different* cards in one cell: both
-  send the same siblings at the same `version`. Use the frame's `event_id`
-  instead. Two moves that set the same card's position are ordered by
-  `event_id` in commit order, because the later move locks that card's row
-  before it writes its change-feed row. Remember, per card, the highest
-  `event_id` whose frame set its position (as a sibling entry or as the moved
-  card), and skip a sibling entry, or the moved card's `position`, from a
-  frame with a lower `event_id`. Keep it per card: moves in unrelated cells
-  are not ordered against each other, so a frame for one cell must not block
-  another cell's entries. Keep it when you replace the board from `/full/`: a
-  frame you applied while that request was in flight can be newer than a
-  frame for the same card delivered after the response, and clearing would
-  let the late frame move the card back. `event_id` only grows and card ids
-  are not reused, so a kept entry never blocks a newer frame. A frame with no
-  `event_id` (from a server before the change feed) cannot be compared, so
-  apply it.
-
-The Visiban web app applies these rules (since 1.3). An HTTP response has no
-`event_id`, so a response that lands after a later frame can still put an
-older position on screen until the next frame for that card or the next full
-refresh; the same holds for a `card.updated` frame at an equal `version`.
-
-The field is additive. A client written for 1.2 ignores it and behaves as
-before, and a 1.3 client must accept a frame without it (from an older server
-during a rolling upgrade, or a [change feed](/v1.2/api/events/) row written before the
-upgrade) and apply the card alone. The REST response to
-`POST /api/v1/boards/{id}/cards/{id}/move/` does not carry the field; the
-mover's own client receives it on its socket like every other subscriber.
-Archived cards are left out because no client shows them in a cell; a restored
-card's `card.unarchived` frame carries its current position.
-
 ### Deleting a container deletes its cards
 
 A card belongs to exactly one column and one swimlane. Deleting a column,
@@ -457,20 +259,6 @@ delete made in the Django admin, and for the [change feed](/v1.2/api/events/), w
 records the same single delete event. Cards *outside* the container whose
 `blocker_count` the delete lowered also get a `card.updated` frame each; see
 "Cards that survive the delete" below.
-
-Since 1.3 (#1104), a deleted card's parent/child links go with it, and the
-surviving end of each link is told the same way as for a single card delete:
-a parent on another board whose child was deleted records the unlink in its
-history and its board gets one `card.children_changed` per parent; children on
-another board whose parent was deleted record the unlink and their board gets
-one `card.parent_changed` listing them. Since #2443 a deleted child's
-surviving siblings get one `card.parent_changed` with `siblings: true` per
-parent, so their sibling counts refresh (sent only to subscribers who can open
-that parent's board, and not in the change feed). Every frame carries ids only. This covers
-every container delete, REST and Django admin alike, so deleting a child board
-leaves each parent a history entry, and deleting a parent board leaves its
-children as ordinary cards with a history entry. A link whose two ends are both
-deleted gets no frame.
 
 A client that keeps cards locally must therefore treat a container delete as
 the delete of its cards:
@@ -487,17 +275,6 @@ frames: a column of thousands of cards is one delete frame, not thousands.
 Deleting a user account in the Django admin does not delete cards: an account
 that still owns boards cannot be deleted until its boards are transferred, and
 a card's `created_by` and `assignee` are cleared, not cascaded.
-Since 1.3 (#1635) that delete, single or bulk, sends one `card.updated` frame
-for each card carrying a reference to the deleted user, on the card's board
-and carrying the card after the clear (the card's `created_by` or `assignee`,
-and also the author of a comment, the creator of a checklist item, the
-uploader of an attachment, or the creator of a relation or block record on it,
-so an open card detail refetches and stops showing the deleted user), and a `member.removed` frame on every
-board the user was a member of, directly or through a group or one of its
-ancestors, and on the [group channel](#group-channel-since-11) of each group
-the user belonged to and of every subgroup below it (since 1.3, #2168: a
-subgroup's members panel lists members inherited from its ancestors). Before 1.3 it sent none of these, so connected clients
-kept showing the deleted user until they reloaded.
 
 **Cards that survive the delete (since 1.2).** A card outside the deleted
 container can be blocked by a card inside it. Its row survives but its
@@ -534,8 +311,6 @@ The subscriber's role used for this filtering is resolved when the socket connec
 The [change feed](/v1.2/api/events/) applies the identical gate when the same event is read back over REST, so replaying from a cursor cannot surface a field the socket withheld.
 :::
 
-Open for the owner: whether joining a group, or a role change on a group, should also send a frame on the board channel (#1743). Today they send no board-channel `member.*` frame, only [group channel](#group-channel-since-11) frames (a demotion or a role-lowering join can still send board-channel `board.updated` and `share_link.updated` for share links that lapse), so an open board's roster does not show the change until the client re-reads `GET /api/v1/boards/{id}/full/`. Only a removal from a group sends board-channel `member.removed`. The options and an implementer recommendation are in [Technology Decisions](/v1.2/architecture/decisions/#group-membership-board-frames).
-
 ### Invite events (since 1.2)
 
 Emitted by the [board invite](/v1.2/api/boards/#board-invites) endpoints. Refetch
@@ -551,7 +326,7 @@ the group channel's invite events.
 | `invite_link.created` | A board admin emailed an invite to someone, or created a shareable invite link | `{ "id": <int> }` |
 | `invite_link.revoked` | An invite was revoked — by a board admin, by a site admin from the admin board invite list, automatically because its email could not be sent, or because its sender was deactivated | `{ "id": <int> }` |
 
-**How it works:** A redeemed invite publishes no event of its own: the `member.added` frame it
+A redeemed invite publishes no event of its own: the `member.added` frame it
 causes carries the invite id when a membership was created. When redeeming
 creates no membership — the person already had equal or higher access — the
 invite is still consumed but **no frame is sent at all**, so an admin's open
@@ -561,63 +336,6 @@ invite list keeps showing it as pending until it is next fetched.
 These rows are also stored in the board's [change feed](/v1.2/api/events/), where any
 board member can read them — with the same `{ "id": <int> }` payload and
 nothing more.
-
-### Share link events (since 1.3)
-
-Emitted when the board's [public share link](/v1.2/api/boards/#post-apiv1boardsidshare)
-is enabled, rotated or revoked, and when its expiry is edited in the Django
-admin. It is also emitted when the server turns the link off on its own: when
-the admin who enabled it loses admin rights on the board or their account is
-deactivated or deleted, or when the public page refuses a link that has no
-recorded enabler. **Admin-only:** the server sends the frame only to sockets
-whose user is a board `admin` or `site_admin`, re-checked with the same
-access check every frame gets (see
-[Access re-check and eviction](#access-re-check-and-eviction)). Other
-subscribers receive nothing, and their socket stays open. The
-[change feed](/v1.2/api/events/) applies the same rule to its rows.
-
-| Event | Trigger | `data` shape |
-|---|---|---|
-| `share_link.updated` | A board admin enabled, rotated or revoked the share link; a Django admin user changed the link's expiry; or the server turned the link off because its enabler lost admin standing on the board | `{ "board_uid": <string>, "active": <bool>, "expires_at": <string or null>, "issued_at": <string or null> }` |
-
-`active` and `expires_at` hold the values `GET /api/v1/boards/{id}/full/`
-returns as `share_link_active` and `share_token_expires_at`. The names differ
-because those two keys are removed from every frame, this one included.
-`expires_at` is an ISO-8601 timestamp, or `null` for a link that never expires
-and whenever `active` is `false`. A link past its expiry stays `active: true`
-until it is rotated or revoked, as on `/full/`; no frame is sent when a link
-expires.
-
-`issued_at` tells a rotation apart. A rotation replaces the link but leaves
-`active` at `true`, and with a never-expiring link `expires_at` does not change
-either. On the frame for an enable or a rotate, `issued_at` is the ISO-8601
-time the new link was issued. It is the same value the share action returned
-to its caller as `share_token_issued_at`. On every other change (a revoke, a
-server-side clear, an expiry edit) it is `null`, because no new link was
-issued. A client that is still showing a link it received can compare the two
-values: a non-null `issued_at` later than the one its own request returned
-means that link was replaced and no longer works. Compare the times, not just
-equality: the links of one board are issued one at a time, so a newer link
-always has a later `issued_at`, and a delayed frame for an older link can
-arrive after the response for a newer one. `issued_at` is a timestamp, not
-derived from the token.
-
-The payload never carries the token: show it to the admin from the share
-action response, once. Nor does it carry the admin who enabled the link.
-`share_link.updated` rows in the [change feed](/v1.2/api/events/) are stored with no
-actor, so their `actor_id` and `actor` are `null`.
-
-Each of these changes also sends `board.updated`, as before 1.3. That frame
-cannot carry the share state, so clients should read it from
-`share_link.updated`. On an enable, rotate, revoke or server-side clear, that
-`board.updated` has no acting user: its row in the change feed has a `null`
-`actor_id` and `actor`, and its payload omits `is_starred` for every subscriber,
-so a client merging it keeps its own value. A change to a board's group or owner
-that also clears a link sends its own ordinary `board.updated` as well, which
-keeps its actor. The Visiban web app merges this event into the open
-board, so the **Sharing** tab follows another admin's change without a reload,
-even while it is open. If the tab is still showing a link that was then
-revoked or rotated elsewhere, it removes that link and says why.
 
 ### Git Lens events (since 1.2)
 
@@ -630,30 +348,7 @@ These two events and their payloads are part of the frozen 1.x WebSocket contrac
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `lens_connection.configured` | Lens connection created or reconfigured on this board (admin only) | Full `LensConnectionSerializer` object (its `created_by` is `null` if the configuring user has since been deleted) |
-| `lens_connection.removed` | Lens connection deleted from this board (admin only). Sent only when a connection existed: a `DELETE` with nothing to remove still answers `204` but emits nothing | `{ "board_uid": <string>, "board_id": <int> }`. `board_uid` is sent since 1.3 (#1858) and matches the other terminal events, such as `board.deleted`; key on it. `board_id` is **deprecated** since 1.3 and stays in the payload until a major release (#1055) |
-
-### Webhook events (since 1.3)
-
-Emitted when one of the board's [outbound webhooks](/v1.2/api/webhooks/) changes: a
-board admin created, edited, re-pointed, turned off, turned on, rotated,
-ended a secret overlap on or deleted it, or the dispatcher turned it off, saw
-it start failing, or saw it recover. A failing webhook announces its first
-failure only, not every retry. **Admin-only**, like `share_link.updated`: the
-server sends the frame only to sockets whose user is a board `admin` or
-`site_admin`, with the role re-checked on every frame.
-
-The frame is an **invalidation**, not a copy of the webhook: refetch
-[`GET /api/v1/boards/{id}/webhooks/`](/v1.2/api/webhooks/) for the row. It never
-carries the URL, the host, the label, a secret or a signature. Unlike every
-other board event it is **not stored in the [change feed](/v1.2/api/events/)** and has
-no `event_id`, so a frame missed while disconnected is not replayed: refetch
-the list after a reconnect (the Visiban web app also refetches when its window
-regains focus). A webhook never receives this event: it is not in
-`subscribable_event_types`.
-
-| Event | Trigger | `data` shape |
-|---|---|---|
-| `webhook.changed` | A webhook on this board was changed by a board admin or by the dispatcher (see above) | `{ "id": <int>, "status": "active" \| "failing" \| "disabled" \| "deleted", "reason_code": <string>, "consecutive_failures": <int>, "changed_by": <int or null>, "at": <string> }`. `reason_code` is the webhook's `disabled_reason` (`""` while enabled); `changed_by` is the acting user's id, `null` for the dispatcher; `at` is an ISO-8601 timestamp |
+| `lens_connection.removed` | Lens connection deleted from this board (admin only) | `{ "board_id": <int> }` |
 
 ### Keepalive
 
@@ -661,7 +356,7 @@ regains focus). A webhook never receives this event: it is not in
 |---|---|---|
 | `ping` | Server keepalive, sent every 30 seconds | `{}` |
 
-**Watch out:** Clients must silently ignore `ping` events. The keepalive prevents NATs and reverse proxies from dropping idle connections. Since 1.2, the server runs the [access re-check](#access-re-check-and-eviction) before each ping, so a socket can close with `4003` where a ping would otherwise have been sent. Do not treat unknown event types as errors.
+Clients must silently ignore `ping` events. The keepalive prevents NATs and reverse proxies from dropping idle connections. Since 1.2, the server runs the [access re-check](#access-re-check-and-eviction) before each ping, so a socket can close with `4003` where a ping would otherwise have been sent. Do not treat unknown event types as errors.
 
 ---
 
@@ -677,9 +372,9 @@ Pushes board create/update/delete events for boards that currently live in the g
 ws://<host>/ws/groups/<group_id>/
 ```
 
-Authentication uses the same two mechanisms as the board channel — session cookie, or a [ticket](#ticket-authentication-since-12) for token-authenticated clients. The server checks that the user is a member of the group or one of its ancestors before completing the handshake and closes with the same `4001` / `4003` codes on failure (since 1.3 the client receives the code; see [How a refused handshake reaches the client](#how-a-refused-handshake-reaches-the-client)). *(1.2+)* Only a membership with one of the four roles (`admin`, `member`, `collaborator`, `viewer`) counts, as for the [group REST routes](/v1.2/api/groups/#get-apiv1groups); owning the group is not enough on its own (#1829).
+Authentication uses the same two mechanisms as the board channel — session cookie, or a [ticket](#ticket-authentication-since-12) for token-authenticated clients. The server checks that the user is a member of the group or one of its ancestors before completing the handshake and closes with the same `4001` / `4003` codes on failure. *(1.2+)* Only a membership with one of the four roles (`admin`, `member`, `collaborator`, `viewer`) counts, as for the [group REST routes](/v1.2/api/groups/#get-apiv1groups); owning the group is not enough on its own (#1829).
 
-**Watch out:** *(1.2+)* `board.created` and `board.updated` are delivered only to subscribers who can open that board, judged as for [`GET /api/v1/boards/{id}/`](/v1.2/api/boards/#get-apiv1boardsid) and the board channel. A group member whose own membership on one board grants no access (its stored role is not one of the four roles) does not receive that board's frames; the socket stays open and every other frame is delivered (#1829). A `board.created` or `board.updated` frame whose `data` has no integer `id` is not delivered to anyone. Whether a subscriber can open a board is re-evaluated with the [access re-check](#access-re-check-and-eviction), so a change to their role on that board takes effect within the same window (about 7 seconds). `board.deleted` is not filtered: it carries only the board's identifiers.
+*(1.2+)* `board.created` and `board.updated` are delivered only to subscribers who can open that board, judged as for [`GET /api/v1/boards/{id}/`](/v1.2/api/boards/#get-apiv1boardsid) and the board channel. A group member whose own membership on one board grants no access (its stored role is not one of the four roles) does not receive that board's frames; the socket stays open and every other frame is delivered (#1829). A `board.created` or `board.updated` frame whose `data` has no integer `id` is not delivered to anyone. Whether a subscriber can open a board is re-evaluated with the [access re-check](#access-re-check-and-eviction), so a change to their role on that board takes effect within the same window (about 7 seconds). `board.deleted` is not filtered: it carries only the board's identifiers.
 
 <a id="event-reference_1"></a>
 
@@ -687,25 +382,25 @@ Authentication uses the same two mechanisms as the board channel — session coo
 
 | Event | Trigger | `data` shape |
 |---|---|---|
-| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change (creator, importer or mover), with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board created in, or moved into this group from, the Django admin there is no request, so the value that user receives is a constant `false`. Use `board.star_changed` for per-user star state (#1559). A Visiban JSON/CSV import into this group also carries `import_options` (all five resolved booleans, added in 1.2, plus `shift_dates_from` as a `YYYY-MM-DD` string when the import sent it or applied the file's `date_anchor`, `shift_dates` when sent, and `shift_dates_to` when sent and applied, added in 1.2); it is absent on ordinary creation, Trello imports, and move-in events. *(1.3+)* It includes [`stage_counts`](/v1.2/api/boards/#get-apiv1boardsid) as of when the frame was sent; card writes send no `board.updated`, so do not keep `stage_counts` current from these frames. |
-| `board.updated` | Board in this group renamed or otherwise edited; *(1.3+)* its owner changed by a [deactivation transfer](/v1.2/api/admin/#post-apiv1adminusersiddeactivate) (#1741) | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board changed in the Django admin there is no request, so the value that user receives is a constant `false`. A client merging the payload keeps its own value. Use `board.star_changed` for per-user star state (#1559). *(1.3+)* It includes [`stage_counts`](/v1.2/api/boards/#get-apiv1boardsid) as of when the frame was sent; card writes send no `board.updated`, so do not keep `stage_counts` current from these frames. |
+| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change (creator, importer or mover), with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board created in, or moved into this group from, the Django admin there is no request, so the value that user receives is a constant `false`. Use `board.star_changed` for per-user star state (#1559). A Visiban JSON/CSV import into this group also carries `import_options` (all five resolved booleans, added in 1.2, plus `shift_dates_from` as a `YYYY-MM-DD` string when the import sent it or applied the file's `date_anchor`, `shift_dates` when sent, and `shift_dates_to` when sent and applied, added in 1.2); it is absent on ordinary creation, Trello imports, and move-in events. |
+| `board.updated` | Board in this group renamed or otherwise edited | Full `BoardSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a board changed in the Django admin there is no request, so the value that user receives is a constant `false`. A client merging the payload keeps its own value. Use `board.star_changed` for per-user star state (#1559). |
 | `board.deleted` | Board deleted, or moved out of this group | `{ "board_uid": <string> }` on outright delete; `{ "board_uid": <string>, "board_id": <int> }` on move-out (the legacy integer is retained on move-out only because clients keyed by `board_id` need to find the row to remove). Treat `board_id` as optional. |
 | `board.star_changed` | A board in this group was starred or unstarred — fires alongside the board-channel `board.star_changed`. Star is per-user state: delivered only to the sockets of the user in `user_id`, never to other subscribers (#1677). Clients should still filter on `user_id === me` | `{ "uid": <string>, "user_id": <int>, "is_starred": <bool> }` |
 | `group.created` | Subgroup created under this group, or this group itself created (fired on both the new group's channel and the parent's channel) | Full `GroupSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). Use `group.star_changed` for per-user star state (#1559). `can_place_boards` is not included: it is per-viewer and REST-only (#1692). The Visiban web client refetches the group on these events. |
-| `group.updated` | Group renamed, board defaults changed, ownership transferred, or *(1.3+)* health status changed | Full `GroupSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a Django-admin ownership transfer there is no request, so the value the admin user receives is a constant `false`. Use `group.star_changed` for per-user star state (#1559). `can_place_boards` is not included: it is per-viewer and REST-only (#1692). The Visiban web client refetches the group on these events, and *(1.3+)* its subgroup and board lists, whose inherited health status may have changed. A health status change is sent on this group's channel only, not to its subgroups' or boards' channels (#1133). |
-| `group.deleted` | Group deleted. Sent on the group's channel and on each ancestor's (parent, grandparent and so on). *(1.3+)* A subgroup deleted with it (`Group.parent` cascades) is announced on that subgroup's own channel with its own `id` (#1742) | `{ "id": <int> }` |
+| `group.updated` | Group renamed, board defaults changed, or ownership transferred | Full `GroupSerializer` object. `is_starred` is sent only to the sockets of the user who made the change, with that user's value; every other subscriber gets the payload without the `is_starred` key (since 1.2, #1705). On a Django-admin ownership transfer there is no request, so the value the admin user receives is a constant `false`. Use `group.star_changed` for per-user star state (#1559). `can_place_boards` is not included: it is per-viewer and REST-only (#1692). The Visiban web client refetches the group on these events. |
+| `group.deleted` | Group deleted | `{ "id": <int> }` |
 | `group.star_changed` | This group was starred or unstarred. Per-user state: delivered only to the sockets of the user in `user_id` (#1677). Clients should still filter on `user_id === me` | `{ "id": <int>, "user_id": <int>, "is_starred": <bool> }` |
 | `group.label.created` | Group shared label created | Full `GroupLabelSerializer` object |
 | `group.label.updated` | Group shared label renamed or recolored | Full `GroupLabelSerializer` object |
 | `group.label.deleted` | Group shared label deleted | `{ "id": <int> }` |
-| `member.added` | User joined this group via an invite link. Named to mirror the board channel's `member.added` so one frontend socket layer handles both. *(1.3+, #2235)* The subgroups that now list the new member inherited from this group get `member.updated` with that inherited row (see the next row), not `member.added` | Full `GroupMembershipSerializer` object |
-| `member.updated` | Group membership role changed. Mirrors the board channel's `member.updated`. *(1.3+, #2175)* Also sent on the channel of each subgroup below a group a user was removed from, when the subgroup keeps listing that user through a membership on an ancestor above the removed group: the subgroup's inherited row now takes its role and source from that farther ancestor. *(1.3+, #2235)* Likewise sent on the channel of each subgroup that lists a user inherited from a group when that user joins the group or their role on it changes (including an ownership transfer, which leaves the new and the previous owner admins of the group): on a join the subgroup may not have listed the user before, on a role change the inherited row takes the new role, and on either the group becomes the row's source in place of any farther ancestor. A subgroup that lists the user through a membership of their own on it, or through one on a group between it and the changed group, gets no frame, since its listing did not change. Subgroups more than six levels below the changed group cannot inherit from it and are not told; one change tells at most 500 subgroups, and any beyond that converge on their next refetch. Its payload is that inherited row exactly as [`GET /api/v1/groups/{id}/members/`](/v1.2/api/groups/) lists it on the subgroup (`id: null`, `is_inherited: true`, `inherited_from` the ancestor's name), without the admin-only `has_all_content_access` key. A client that splices rows by `id` should refetch the members list on a frame whose `id` is `null`; the Visiban web app refetches on every `member.updated` | Full `GroupMembershipSerializer` object; *(1.3+)* for an inherited row, `id` is `null` |
-| `member.removed` | User removed from this group. Fires alongside the board-channel `member.removed` sent to each board the user lost access to — that one evicts their board socket, this one keeps the group members panel live for the admins watching it. *(1.3+, #2624)* One removal sends that board-channel frame to at most 500 boards, lowest board id first. On boards past that no frame is sent: the removed user's sockets there close at the [access re-check](#access-re-check-and-eviction), other viewers' rosters keep the user until they re-read `GET /api/v1/boards/{id}/full/`, and the server logs a `WARNING` (`group member board eviction fan-out capped`) with the group id and the counts. Also closes the removed user's own group-channel socket, mirroring the board channel's self-eviction (#1329). If this frame is lost, the [access re-check](#access-re-check-and-eviction) still closes that socket. *(1.3+, #2168)* Also sent on the channel of each subgroup below the group where the removed user lost access, because a subgroup's members list includes members inherited from its ancestors; the subgroups that get it are the ones whose members list no longer shows the user, so a user with a site role that grants access to all content gets it too. A subgroup that still lists the user (through a membership of their own on it or between it and the group, or a membership on an ancestor of the group) gets no frame, since the frame would close that user's socket; where that listing's inherited role or source changed, the subgroup gets `member.updated` instead (since 1.3, #2175; see that row). Before 1.3 only the group itself was told, so an open subgroup page kept listing the removed member until a reload | `{ "user_id": <int> }` |
+| `member.added` | User joined this group via an invite link. Named to mirror the board channel's `member.added` so one frontend socket layer handles both | Full `GroupMembershipSerializer` object |
+| `member.updated` | Group membership role changed. Mirrors the board channel's `member.updated` | Full `GroupMembershipSerializer` object |
+| `member.removed` | User removed from this group. Fires alongside the board-channel `member.removed` sent to each board the user lost access to — that one evicts their board socket, this one keeps the group members panel live for the admins watching it. Also closes the removed user's own group-channel socket, mirroring the board channel's self-eviction (#1329). If this frame is lost, the [access re-check](#access-re-check-and-eviction) still closes that socket | `{ "user_id": <int> }` |
 | `invite_link.created` | An invite link for this group was emailed to someone (new in 1.2). A refetch signal only: every group member receives it, including non-admins, so it carries just the link id — admins refetch `GET /invite-links/` (admin-only) for the details, and non-admin clients should ignore it | `{ "id": <int> }` |
 | `invite_link.revoked` | An invite link for this group was revoked (also delivered to non-admin members; a refetch signal, like `invite_link.created`) — including an emailed link revoked automatically because its email could not be sent, or because its sender was deactivated (including via `PATCH /admin/users/{id}/`) or, *(1.2+)*, lost group admin rights through a demotion, a removal or the clearing of their `can_access_all_content` flag via `PATCH /admin/users/{id}/` — fired for each of their unused links in that group and its subgroups they can no longer administer. Also fired when the creator's account is deleted, and *(1.2+)* when a `parent` change on `PATCH /groups/{id}/` leaves a link's creator without admin rights over the moved subtree (unused links only; a consumed single-use link is left alone) | `{ "id": <int> }` |
 | `ping` | Server keepalive, sent every 30 seconds | `{}` |
 
-**How it works:** A board that moves between groups emits two events atomically (single `transaction.on_commit` callback): `board.deleted` on the old group's channel and `board.created` on the new group's channel. A board moved out of a group to personal sends only the `board.deleted`, and a personal board moved into a group sends only the `board.created`. Since 1.2 this is the same whether the move is made with [`POST /api/v1/boards/{id}/move-group/`](/v1.2/api/boards/#post-apiv1boardsidmove-group) or by changing `group` with `PATCH`/`PUT /api/v1/boards/{id}/` or in the Django admin (#1684). Before 1.2, a `PATCH`/`PUT` or Django admin group change sent `board.updated` to the new group's channel only, so the old group's page kept listing the board until reloaded. The board channel receives `board.updated` for a group move either way.
+A board that moves between groups emits two events atomically (single `transaction.on_commit` callback): `board.deleted` on the old group's channel and `board.created` on the new group's channel. A board moved out of a group to personal sends only the `board.deleted`, and a personal board moved into a group sends only the `board.created`. Since 1.2 this is the same whether the move is made with [`POST /api/v1/boards/{id}/move-group/`](/v1.2/api/boards/#post-apiv1boardsidmove-group) or by changing `group` with `PATCH`/`PUT /api/v1/boards/{id}/` or in the Django admin (#1684). Before 1.2, a `PATCH`/`PUT` or Django admin group change sent `board.updated` to the new group's channel only, so the old group's page kept listing the board until reloaded. The board channel receives `board.updated` for a group move either way.
 
 Personal boards (no group) do not emit events on any group channel.
 
@@ -713,36 +408,30 @@ Personal boards (no group) do not emit events on any group channel.
 
 ## Delivery guarantees
 
-WebSocket events are registered with `transaction.on_commit()` inside a database transaction, so:
+WebSocket events are registered with `transaction.on_commit()` inside a database transaction. This means:
 
-- Events are **never broadcast for rolled-back transactions**: a write that fails and rolls back fires no event.
-- Events fire **after** the transaction commits, so the data is visible to any later REST read by the time the event reaches clients.
-- The publish is **best-effort** (since 1.2). If the channel layer (Valkey) is unreachable when the event fires, the frame is dropped and the backend logs a `WARNING` (`board broadcast dropped` or `group broadcast dropped`, with the board or group id, event name, and exception class). The write still returns its normal success status, because the change is already committed. Before 1.2 such a write returned `500` even though it had been saved, and a retry created a duplicate.
+- Events are **never broadcast for rolled-back transactions** — if a write fails and rolls back, no event fires.
+- Events fire **after** the transaction commits, so the data is guaranteed to be visible to any subsequent REST read by the time the event reaches clients.
+- The publish is **best-effort** (since 1.2). If the channel layer (Valkey) is unreachable when the event fires, the frame is dropped and the backend logs a `WARNING` (`board broadcast dropped` or `group broadcast dropped`, with the board or group id, event name, and exception class). The write that caused it still returns its normal success status, because the change is already committed. Before 1.2 such a write returned `500` even though it had been saved, and retrying it created a duplicate.
 
-**Watch out:** Nothing orders socket frames against REST responses: the response to your own `PATCH` can arrive after a frame for a later change to the same card. To keep the newest copy, compare the card's `version` and discard a copy whose `version` is lower than the one you hold.
-
-Keep a copy with an equal `version`: comment, attachment, checklist and relation changes, and an archive or restore through the REST API or MCP, update a card's counters without incrementing `version`. Every other change to a card made through the REST API or MCP, and every Django admin save of a card (since 1.3, #2040, including one that only archives or restores it), increments it, so `version` orders those changes against each other. Operator maintenance outside those surfaces, such as the `clear_viewer_assignees` management command or the assignee cleared when a user account is deleted, does not increment it (since 1.3 the command still sends `card.updated` for each card it changes, #1744).
-
-The Visiban web app applies this rule to single-card frames and responses (since 1.3); its full board refreshes do not check it yet.
-
-**Watch out:** The socket itself has no at-least-once delivery guarantee. A frame sent while a client is disconnected, or dropped during a channel-layer outage, is never re-sent over the socket.
+The socket itself has no at-least-once delivery guarantee. A frame sent while a client is disconnected, or dropped during a channel-layer outage, is never re-sent over the socket.
 
 ### Access re-check and eviction
 
-A user who loses access to a board or group stops receiving its frames even if the `member.removed` frame announcing the removal is lost (since 1.2, #1477). That frame is best-effort like every other, so the server does not rely on it alone:
+A user who loses access to a board or group stops receiving its frames even if the `member.removed` frame that announces the removal is lost (since 1.2, #1477). That frame is published best-effort like every other frame, so the server does not rely on it alone:
 
 - When the socket's own user is the subject of a `member.removed` frame, the server closes the socket at once. This is the fast path.
-- Before it forwards **any** frame, the server re-checks that the socket's user still has access. It uses the same rule as the handshake: `get_board_role` for a board channel, membership in the group or one of its ancestors for a group channel. A deactivated account has no access. The result is cached per socket for 5 seconds plus a random 0 to 2 seconds, redrawn after every check; the random part keeps a board's sockets from all re-checking at once. A busy board therefore costs at most one access query per socket per window. A `member.added` or `member.updated` frame about the socket's own user skips the cache.
+- Before it forwards **any** frame, the server re-checks that the socket's user still has access. It uses the same rule as the handshake: `get_board_role` for a board channel, membership in the group or one of its ancestors for a group channel. A deactivated account has no access. The result is cached per socket for a window of 5 seconds plus a random 0 to 2 seconds, redrawn after every check. The random part keeps the sockets on one board from all re-checking at the same moment. So a busy board costs at most one access query per socket per window. A `member.added` or `member.updated` frame about the socket's own user skips the cache.
 - The re-check also confirms that the credential the socket connected with has not been revoked and that the password has not changed since the handshake. See [Credential revocation](#credential-revocation-since-12).
 - Each keepalive ping (every 30 seconds) runs the same check first, so a socket on a quiet channel is re-checked even when no frames are published.
 - The re-check also applies the same account-state checks as the REST API: an account with a pending password or username change has no access to the channel, at the handshake and on every re-check. Completing the pending change allows a later reconnect.
 - If the re-check finds no access, the server closes the socket with close code `4003` and does not forward the frame that triggered the check. The client treats `4003` as final and does not reconnect.
-- If the re-check itself fails while a frame is being forwarded, for example because the database is unreachable, the server still does not forward the frame. It logs a `WARNING` (`board access re-check failed` or `group access re-check failed`) and closes with `4503` (since 1.3; in 1.2 it tried `1011`, which Daphne cannot send in a server close, #2142), not `4003`, because the user has not been shown to lack access (since 1.2, #2003). The client reconnects; the Visiban web app does so after its fixed reconnect delay (3 seconds), with exponential backoff tracked in #606. The reconnect runs the full handshake access check, so it succeeds once the database is back if the user still has access, and is closed with `4003` if they do not. The Visiban web app shows the reconnecting state meanwhile and does not need a reload.
+- If the re-check itself fails while a frame is being forwarded, for example because the database is unreachable, the server still does not forward the frame. It logs a `WARNING` (`board access re-check failed` or `group access re-check failed`) and closes with `1011`, not `4003`, because the user has not been shown to lack access (since 1.2, #2003). The client reconnects; the Visiban web app does so after its fixed reconnect delay (3 seconds), with exponential backoff tracked in #606. The reconnect runs the full handshake access check, so it succeeds once the database is back if the user still has access, and is closed with `4003` if they do not. The Visiban web app shows the reconnecting state meanwhile and does not need a reload.
 - If the re-check fails during a keepalive ping, the socket stays open. The server logs a `WARNING` (`… re-check failed during keepalive`), sends the ping, and retries at the next ping. Nothing is forwarded on that path, and only a definitive denial closes the socket.
 
 The same window applies to the other changes the re-check picks up. A role change that sends no `member.*` frame on the board channel (a group role change, a board moved to another group, a change to all-content access) and the deactivation of a user's account both take effect within it.
 
-**Yes, but:** The window bounds exposure; it does not eliminate it. If the eviction frame is lost, frames forwarded before the window lapses can still reach the removed user, for up to about 7 seconds (5 seconds plus at most 2 seconds) after the socket's last successful check. The socket closes before the first frame past that window is forwarded. An idle socket gets no frames, so nothing reaches the user, and its keepalive ping runs the re-check, closing it within about 30–40 seconds (one keepalive interval plus the re-check window) even if no frame arrives.
+The window is a bound, not a guarantee of zero exposure. If the eviction frame is lost, frames forwarded before the window lapses can still reach the removed user, for up to about 7 seconds (5 seconds plus at most 2 seconds) after the socket's last successful check. The socket is closed before the first frame past that window is forwarded. An idle socket gets no frames, so nothing reaches the user. Its keepalive ping runs the re-check, so it closes within about 30–40 seconds (one keepalive interval plus the re-check window) even if no frame arrives.
 
 #### Credential revocation (since 1.2)
 
@@ -759,7 +448,7 @@ The re-check also verifies that the credential the socket connected with is stil
 When the close happens:
 
 - On a channel with traffic, the close happens on the first frame after the re-check window.
-- On a quiet channel, the keepalive ping (every 30 seconds, see [Keepalive](#keepalive)) runs the same check, so the close happens at the first ping after the window: within about 30–40 seconds (one keepalive interval plus the re-check window) even when no events are published.
+- On a quiet channel, the keepalive ping (every 30 seconds, see [Keepalive](#keepalive)) runs the same check. The close then happens at the first ping after the window. A revoked socket on a quiet channel therefore closes within about 30–40 seconds (one keepalive interval plus the re-check window) even when no events are published.
 - The check costs one extra indexed lookup per socket per window.
 
 Related behavior and limits:
@@ -767,29 +456,21 @@ Related behavior and limits:
 - **The tab that changed the password.** The Visiban web app treats `4003` as final. A browser tab that changes its own password keeps its new session, but its open board or group socket closes. The connection indicator shows the failed state until the page is reloaded. Other API clients should obtain a fresh credential (log in again, or mint a new ticket) and reconnect.
 - **`SECRET_KEY` rotation.** Rotating `DJANGO_SECRET_KEY` without listing the old key in `SECRET_KEY_FALLBACKS` invalidates every session hash. Each open socket then closes once with `4003` at its next re-check, the same way Django logs every session out. If the old key is kept as a fallback, open sockets stay open.
 - **Signed-cookie sessions.** With `SESSION_ENGINE` set to `django.contrib.sessions.backends.signed_cookies`, there is no server-side session record, so a logout cannot be detected for a connection that is already open. Password change, deactivation, and token revocation are still detected. The default database session engine and the cache engines detect logout. Startup emits system-check warning `accounts.W001` when the signed-cookie engine is configured.
-- **Cache-only sessions.** With `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache`, the re-check reads the session straight from the cache, so a cache outage is an error, not an empty session: a socket whose frame-path re-check hits it closes with the reconnectable `4503`, as for a database outage (an idle socket stays open and retries at its next ping), and not with the final `4003` (*1.3+*, #2014). A cache outage during the handshake itself is also refused with `1011` (*1.3+*, #2086); see [Handshake during an outage](#handshake-during-an-outage-since-13). A session that is absent or expired still closes with `4003`. The `cached_db` and `db` engines do not misreport a cache outage as a revoked session.
+- **Cache-only sessions.** With `SESSION_ENGINE` set to `django.contrib.sessions.backends.cache`, a cache outage makes every session look revoked: Django's cache session store reports an unreachable cache as an empty session rather than an error. Open sockets therefore close with `4003` at their next re-check, the same way a revoked session does, and not with the reconnectable `1011` a database outage produces. This is a known exception to the rule that `4003` means a definitive denial, tracked in #2014. The `cached_db` and `db` engines are not affected.
 
 ### Missed frames
 
-**Watch out:** A transient publish failure does **not** close the socket, so a connected client gets no signal that it missed a frame and its view stays stale until its next resync. In the Visiban web app, the next resync is one of the following: the browser tab regaining focus, an event that triggers a refetch, or **Refresh board** in the connection popover. On the group page, it is the next socket reconnect.
-
-**How it works:** *(1.3+, #2088)* The group page also re-reads once when its socket first opens more than 1 second after the page loaded (a slow handshake, or a first connection attempt that failed and was retried), or opens before the page's initial load has been applied (since 1.3, #2136, it re-reads the group, its subgroups, its members and its boards, and the subgroup boards while shown; before that only the boards list); a socket that opens sooner than 1 second after the load does not, so a frame committed inside that shorter gap is missed until the next reconnect.
-
-Only the most recently started boards read is applied, so a slower earlier read cannot overwrite it; a read that fails does not count and does not restore an older, superseded answer either, so the initial load's list is kept, with the frames recorded since the first re-read started applied on top (since 1.3, #2150).
-
-*(1.3+, #2139)* A group-channel frame applied while a boards re-read is in flight is applied again on top of its answer, in the order it arrived, so the re-read cannot undo it: a board deleted meanwhile stays gone even when the answer still lists it, a board created meanwhile stays even when the answer lacks it, and an update or star change is kept. Before 1.3 the re-read replaced the whole list, so a `board.deleted` brought the row back with no later frame to remove it, a `board.created` was dropped, and a `board.updated` was reverted until the next frame for that board. This is the rule the first-connect item below gives API clients: apply the frames that arrived meanwhile on top of the response, in order, idempotently.
+A transient publish failure does **not** close the socket. A client that stays connected therefore gets no signal that it missed a frame, and its view stays stale until its next resync. In the Visiban web app, the next resync is one of the following: the browser tab regaining focus, an event that triggers a refetch, or **Refresh board** in the connection popover. On the group page, it is the next socket reconnect.
 
 How to resync:
 
-- **API clients** can replay board events from the durable [change feed](/v1.2/api/events/). Call `GET /api/v1/boards/{id}/events/?after=<feed cursor>` with the last row `id` your last feed read returned (equal to `next_cursor` when a page has one; after an empty page, keep the `after` you sent), never a frame's `event_id`, and skip ids you have already applied: frames can arrive out of `event_id` order, so the last frame's `event_id` can be past an event that was still committing ([#2159](https://gitlab.com/visiban/visiban/-/issues/2159)).
-- **On first connect**, the same gap exists between your initial `GET /api/v1/boards/{id}/full/` and the socket's handshake. The server adds a connection to the board's broadcast group only during the handshake, so a change committed after the snapshot was read and before the handshake completes is in neither the snapshot nor the stream. To close the gap, open the socket first and fetch `/full/` after it opens. Buffer the frames that arrive before the `/full/` response, then apply them on top of the snapshot in order, idempotently, since some of them may already be reflected in it (the same rule the [change feed](/v1.2/api/events/#how-the-two-surfaces-fit-together) gives for a re-fetch). A frame applied as it arrives would be reverted by a snapshot read before that frame was committed. Alternatively, re-fetch `/full/` once after the socket opens, which has the same exposure for frames that arrive during that re-fetch. If you apply frames while a re-fetch is in flight, as the Visiban web app does, keep the cards those frames touched when the response lands: the higher `version` wins (an equal one takes the response), and a card a frame created, restored, deleted or archived keeps that state. Apply every other frame that arrived meanwhile (columns, swimlanes, labels, members, custom field definitions, board fields) again on top of the response, in order, as above: they carry no `version` to compare. This matters most for `column.deleted` and `swimlane.deleted`: the server sends no frame for the cards such a delete removes, so a response read before the delete still lists the column and its cards, and no later frame removes them. Remove the cards the response places in that column or swimlane, not the ones your own state had there, since your state may be what the re-fetch is correcting. Apply a frame that carries a whole list (`column.reordered`, `swimlane.reordered`, `custom_field.reordered`, `swimlane_custom_field.reordered`) as the changes it makes rather than as a replacement, so it cannot drop an item the response holds. The web app replays these frames since 1.3 (#2130).
+- **API clients** can replay board events from the durable [change feed](/v1.2/api/events/). Keep the last `event_id` you processed and call `GET /api/v1/boards/{id}/events/?after=<event_id>`.
 - **The Visiban web app** does not read the change feed. The board view re-fetches full board state (`GET /api/v1/boards/{id}/full/`) in these cases:
     - When its socket reconnects. This happens immediately, without the 30-second throttle. If a drag is in progress, the refetch waits until the drag ends.
-    - When its socket first opens more than 1 second after the board loaded (since 1.3, #1968), for example after a slow handshake or a first connection attempt that failed and was retried. It follows the same rules as a reconnect. The second is counted from when the `/full/` response arrived, not from when the server read the board, so a socket that opens within it does not trigger a refetch even though the gap also includes the time the server spent answering `/full/`. A frame committed inside that shorter gap is missed until the next resync below; a complete fix (an event cursor on `/full/`, or loading over the socket first) is tracked in #2089.
     - When the tab regains focus, at most once every 30 seconds.
     - After an event that triggers a refetch.
     - When you choose **Refresh board** in the connection popover.
-- **Group-channel frames** have no feed row, so group clients re-fetch the group's boards list. The web app's group page does this when its socket reconnects, and (since 1.3, #2088) when its socket first opens more than 1 second after the page loaded or before the initial load has been applied. Since 1.3 (#2136) the group, its subgroups, its members, its boards and, while they are shown, the subgroup boards are all re-read, and the same apply-on-top rule covers each: `group.deleted` for a subgroup removes the row the response still lists, and the most recently started read of each resource wins. A first open within that 1 second does not re-read, so a change committed in that shorter gap is missed until the next reconnect. A group client that applies frames while its re-fetch is in flight should apply them again on top of the response, in order: `board.created` adds the row only when the response lacks it, `board.updated` patches the row only when the response lists it, `board.deleted` removes the row the response still lists, and `board.star_changed` for your own user sets `is_starred` on the row the response lists. The web app does this since 1.3 (#2139).
+- **Group-channel frames** have no feed row, so group clients re-fetch the group's boards list. The web app's group page does this when its socket reconnects.
 
 ---
 
@@ -820,24 +501,18 @@ ws.onmessage = (event) => {
       // is sent for them; see "Deleting a container deletes its cards")
       break;
     case "card.moved":
-      // update the card, record the movement, and (since 1.3) set the
-      // position of each card in data.sibling_positions
+      // update card position and record movement
       break;
     default:
       // ignore unknown event types for forward compatibility
   }
 };
 
-// Use event_id to de-duplicate frames, not as a resume point. On reconnect,
-// replay via GET /api/v1/boards/<id>/events/?after=<feedCursor>, where feedCursor
-// is the last row id your last feed read returned (its next_cursor when it
-// has one; after an empty page, the `after` you sent), instead of re-fetching /full/.
+// Remember the newest event_id you processed; on reconnect, replay from it via
+// GET /api/v1/boards/<id>/events/?after=<lastEventId> instead of re-fetching /full/.
 // See the Change Feed page for the cursor and 410 re-sync rules.
 
 ws.onclose = (event) => {
-  // Since 1.3 a refused handshake arrives here as 4001 or 4003 too, right
-  // after onopen (#2145). A handshake 1011 (a server outage) still arrives as
-  // a failed connection, 1006, and is retried like any other drop.
   if (event.code === 4001) {
     // not authenticated — redirect to login
   } else if (event.code === 4003) {
@@ -845,8 +520,7 @@ ws.onclose = (event) => {
     // was lost or the credential was revoked (see "Access re-check and
     // eviction"). Do not auto-retry.
   }
-  // otherwise (including 4503, a failed server-side access re-check, and 1011,
-  // an unexpected server error):
+  // otherwise (including 1011, a failed server-side access re-check):
   // reconnect logic and re-fetch full board state
 };
 ```

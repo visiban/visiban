@@ -46,15 +46,15 @@ Paginated list of all accounts on the instance. Site admin only.
 | Param | Description |
 |---|---|
 | `search` | Filter by username, display name, or email (partial, case-insensitive) |
-| `offset` | Zero-based row offset (default: `0`) |
-| `page_size` | Results per page (default: `50`, max: `200`) |
+| `page` | Page number (default: 1) |
+| `page_size` | Results per page (default: 50, max: 200) |
 
-**Response** — `{count, offset, page_size, results}` envelope (same shape as all paginated endpoints):
+**Response**
 ```json
 {
   "count": 142,
-  "offset": 0,
-  "page_size": 50,
+  "next": "/api/v1/admin/users/?page=2",
+  "previous": null,
   "results": [
     {
       "id": 1,
@@ -130,14 +130,6 @@ Update a user's account flags. Site admin only.
 ```json
 { "is_active": false }
 ```
-
-**Errors**
-
-| Status | Body | When |
-|---|---|---|
-| `400 Bad Request` | `{"detail": "..."}` | Invalid field value, or attempting to demote yourself / the last active site admin. |
-| `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. |
-| `409 Conflict` | `{"code": "owned_boards", "detail": "...", "owned_boards": [{"id", "uid", "name"}, ...]}` | Caller attempted to set `is_active: false` on a user who owns one or more boards. Use [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) instead and supply a `transfers` list. The `owned_boards` array identifies which boards block the deactivation. |
 
 ### `POST /api/v1/admin/users/{id}/deactivate/`
 
@@ -217,7 +209,6 @@ List all invite links on the instance.
     "used_at": null,
     "revoked_at": null,
     "created_at": "2026-03-20T10:00:00Z",
-    "use_count": 0,
     "status": "active",
     "created_by_username": "admin"
   },
@@ -229,7 +220,6 @@ List all invite links on the instance.
     "used_at": null,
     "revoked_at": "2026-03-25T14:00:00Z",
     "created_at": "2026-03-15T09:00:00Z",
-    "use_count": 4,
     "status": "revoked",
     "created_by_username": "admin"
   }
@@ -247,7 +237,6 @@ List all invite links on the instance.
 | `used_at` | datetime \| null | ISO 8601 UTC timestamp of when a single-use link was consumed, or `null`. |
 | `revoked_at` | datetime \| null | ISO 8601 UTC timestamp of when the link was revoked, or `null`. |
 | `created_at` | datetime | ISO 8601 UTC timestamp of when the link was created. |
-| `use_count` | integer | Number of successful registrations through this link. Incremented on every consumption (including multi-use links) and preserved across revocation for audit visibility. |
 | `status` | `"active"` \| `"expired"` \| `"used"` \| `"revoked"` | Computed status of the link. |
 | `created_by_username` | string | Username of the admin who created the link. |
 
@@ -283,7 +272,6 @@ The response includes a one-time `raw_token` field. **Store or share it immediat
   "used_at": null,
   "revoked_at": null,
   "created_at": "2026-03-27T10:00:00Z",
-  "use_count": 0,
   "status": "active",
   "created_by_username": "admin",
   "raw_token": "kT2vNa8f3b1c9e2d7f4a0b5c6d8e1f2a3b4c5d6e7"
@@ -316,7 +304,6 @@ Revoke an invite link immediately. The link can no longer be used for registrati
   "used_at": null,
   "revoked_at": "2026-03-27T11:05:00Z",
   "created_at": "2026-03-20T10:00:00Z",
-  "use_count": 0,
   "status": "revoked",
   "created_by_username": "admin"
 }

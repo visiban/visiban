@@ -107,13 +107,7 @@ The sidebar reads the current URL via React Router's `useLocation` hook and extr
 
 ## Mobile behavior
 
-Below the `lg` breakpoint (1024 px) the authenticated app is gated by a desktop-only notice rather than a degraded layout. Viewports narrower than 1024 px see a centered card explaining that Visiban is optimized for larger displays; the notice is dismissed automatically when the viewport grows past the breakpoint (for example, when a tablet is rotated into landscape).
-
-Public routes — join links, share links, email confirmation, and password reset — remain fully accessible on any viewport so invites and account recovery still work from a phone.
-
-:::note[Board view — desktop only]
-The Kanban grid, swimlane panel, and sidebar require horizontal space that phones and portrait-mode tablets can't provide. Mobile support for the board view is planned for a future release; until then, the viewport gate avoids a broken experience.
-:::
+Visiban 1.1 is built for desktop and other wide viewports (1024 px and wider). Small-screen support arrives in 1.3.
 
 ## Footer shortcuts
 

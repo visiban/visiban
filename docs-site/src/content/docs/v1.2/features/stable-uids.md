@@ -1,17 +1,9 @@
 ---
-title: "Key external systems on UIDs, not names"
+title: "Stable UIDs"
 lastUpdated: false
 ---
 
-<a id="stable-uids"></a>
-
-Use an object's `uid`, not its name or numeric ID, as the key in any external system. A UID is a 16-character lowercase hex string such as `3a9f1c2d7e4b8a05`.
-
-**Why it matters:** Names change and numeric IDs go null on delete; a UID never does, so it's the safe key for external systems.
-
-**The big picture:** every board object (boards, columns, swimlanes, labels, cards, and custom field definitions (added in 1.2)) carries a stable, globally unique identifier called a **UID**.
-
-**Yes, but:** exports don't carry UIDs, and import assigns brand-new ones. See [UIDs in export files](#uids-in-export-files) and [UIDs on import](#uids-on-import).
+Every board object — boards, columns, swimlanes, labels, cards, and custom field definitions (added in 1.2) — carries a stable, globally unique identifier called a **UID**. **Why it matters:** names change and numeric IDs go null on delete; a UID never does, so it's the safe key for external systems.
 
 ## What is a UID?
 
@@ -38,11 +30,9 @@ UIDs appear in every API response that returns the object type.
 | Card | `uid` | All card endpoints |
 | Custom field definition | `uid` | `GET /api/v1/boards/{id}/custom-fields/`, `GET /api/v1/boards/{id}/swimlane-custom-fields/` — see [Custom Fields](/v1.2/features/custom-fields/) (added in 1.2) |
 
-The [MCP server](/v1.2/api/mcp/#stable-identifiers-uid) returns the same `uid` on every board, column, swimlane, label, and card object in its tool and resource results (`archive_card` returns it as `card_uid`), and the movement `*_uid` fields below on its movements (added in 1.3; before 1.3 only `list_boards` carried a `uid`).
-
 ## UIDs in movement history
 
-When a card is moved, `CardMovement` captures the UID of the source and destination column and swimlane **at the time of the move**:
+When a card is moved, `CardMovement` captures the UID of the source and destination column and swimlane **at the time of the move**. These UID fields are:
 
 | Field | Meaning |
 |---|---|
@@ -51,7 +41,7 @@ When a card is moved, `CardMovement` captures the UID of the source and destinat
 | `from_swimlane_uid` | UID of the swimlane the card left |
 | `to_swimlane_uid` | UID of the swimlane the card entered |
 
-These values survive the deletion or renaming of the referenced column or swimlane. After a column is deleted, its `id` FK becomes `null` in the movement record, but the `_uid` field keeps the original value. That makes it the right identifier for reconciling movement history against an external system.
+These values survive the deletion or renaming of the referenced column or swimlane. After a column is deleted, its `id` FK becomes `null` in the movement record, but the `_uid` field keeps the original value — the right identifier for reconciling movement history against an external system.
 
 :::tip
 Building an integration that tracks where cards have been? Use the `*_uid` fields, not `*_id` or `*_name`. Names change. IDs go null after deletion. UIDs are permanent.
@@ -79,31 +69,26 @@ This lookup works even if the column was renamed after the move, because `to_col
 
 ### Example: webhook deduplication
 
-Use `uid`, not the numeric `id`, to update records from [webhook](/v1.2/features/webhooks/) events. To drop a repeated delivery, use the `X-Visiban-Event-Id` header:
+Use `uid`, not the numeric `id`, to deduplicate or update records from webhook events:
 
 ```python
-def handle_webhook(headers, payload):
-    if db.seen(headers["X-Visiban-Event-Id"]):  # delivery is at-least-once
-        return
-    if headers["X-Visiban-Event"] in ("card.created", "card.updated"):
-        card = payload["data"]
-        db.upsert("cards", uid=card["uid"], title=card["title"])
+def handle_card_event(payload):
+    uid = payload["card"]["uid"]
+    record = db.upsert("cards", uid=uid, title=payload["card"]["title"])
 ```
-
-The shape of `data` depends on the event: `card.moved` carries the card under `data.card`, and `card.deleted` and `card.archived` carry only `data.card_uid`. See [WebSocket events](/v1.2/api/websockets/).
 
 Numeric `id` values are local to each installation. UIDs are the right key for storing Visiban objects in an external system.
 
 ## UIDs in export files
 
-The JSON and CSV exports (`GET /api/v1/boards/{id}/export/`) serialize objects **by name, not by UID**; UIDs aren't included at all. This is intentional: the export format is built for portability, so columns and swimlanes are referenced by name and the file can be imported into a different board or installation without carrying over identifiers meaningless in the new context.
+The JSON and CSV exports (`GET /api/v1/boards/{id}/export/`) serialize objects **by name, not by UID** — UIDs aren't included at all. This is intentional: the export format is built for portability, so columns and swimlanes are referenced by name and the file can be imported into a different board or installation without carrying over identifiers meaningless in the new context.
 
 ## UIDs on import
 
 Importing a board via `POST /api/v1/boards/import/` assigns **every object a brand new UID**, regardless of the source file. This applies to boards, columns, swimlanes, labels, and cards.
 
-- If the source file came from the Visiban export endpoint, the original UIDs are not preserved. The imported board is a new entity with new identities.
-- If the source file was hand-crafted (e.g. for automation testing or to match the import template spec), any `uid` field in the JSON is silently ignored.
+- If the source file was produced by the Visiban export endpoint, the original UIDs are not preserved — the imported board is a new entity with new identities.
+- If the source file was hand-crafted (e.g. for automation testing or to match the import template spec), any `uid` field present in the JSON is silently ignored.
 
 You can't use UIDs to correlate an imported board with its export source. To track which records came from a specific import, use the board name or a naming convention, then delete those boards explicitly after use.
 

@@ -44,3 +44,83 @@
 /v1.0.0-rc.5/*       /v1.0/:splat    301
 /v1.0.0-rc.4/*       /v1.0/:splat    301
 /v1.0.0-rc.3/*       /v1.0/:splat    301
+
+# Pages that an archived snapshot carried before it was rebuilt from its release
+# tag (#2791), because they were written after that release. Each goes to the
+# newest docs that have the page. Temporary (302): a file at the path overrides
+# its rule, so a later release that ships the page serves it.
+# v1.2
+/v1.2/administration/backup-and-restore/ /next/administration/backup-and-restore/ 302
+/v1.2/api/webhooks/ /next/api/webhooks/ 302
+/v1.2/development/a11y-axe/ /next/development/a11y-axe/ 302
+/v1.2/development/analytics-redesign/ /next/development/analytics-redesign/ 302
+/v1.2/development/board-redesign/ /next/development/board-redesign/ 302
+/v1.2/development/card-detail-extensions/ /next/development/card-detail-extensions/ 302
+/v1.2/development/cost-ledger/ /next/development/cost-ledger/ 302
+/v1.2/development/docs-style-smart-brevity/ /next/development/docs-style-smart-brevity/ 302
+/v1.2/development/help-link-anchors/ /next/development/help-link-anchors/ 302
+/v1.2/development/upgrade-drills/ /next/development/upgrade-drills/ 302
+/v1.2/development/wave-budget-stop/ /next/development/wave-budget-stop/ 302
+/v1.2/features/blocked-cards/ /next/features/blocked-cards/ 302
+/v1.2/features/breaking-work-down/ /next/features/breaking-work-down/ 302
+/v1.2/features/column-policies/ /next/features/column-policies/ 302
+/v1.2/features/concepts/ /next/features/concepts/ 302
+/v1.2/features/entry-requirements/ /next/features/entry-requirements/ 302
+/v1.2/features/health-status/ /next/features/health-status/ 302
+/v1.2/features/webhooks/ /next/features/webhooks/ 302
+/v1.2/maintainers/renovate/ /next/maintainers/renovate/ 302
+# the same pages at the root, which serves v1.2
+/administration/backup-and-restore/ /next/administration/backup-and-restore/ 302
+/api/webhooks/ /next/api/webhooks/ 302
+/development/a11y-axe/ /next/development/a11y-axe/ 302
+/development/analytics-redesign/ /next/development/analytics-redesign/ 302
+/development/board-redesign/ /next/development/board-redesign/ 302
+/development/card-detail-extensions/ /next/development/card-detail-extensions/ 302
+/development/cost-ledger/ /next/development/cost-ledger/ 302
+/development/docs-style-smart-brevity/ /next/development/docs-style-smart-brevity/ 302
+/development/help-link-anchors/ /next/development/help-link-anchors/ 302
+/development/upgrade-drills/ /next/development/upgrade-drills/ 302
+/development/wave-budget-stop/ /next/development/wave-budget-stop/ 302
+/features/blocked-cards/ /next/features/blocked-cards/ 302
+/features/breaking-work-down/ /next/features/breaking-work-down/ 302
+/features/column-policies/ /next/features/column-policies/ 302
+/features/concepts/ /next/features/concepts/ 302
+/features/entry-requirements/ /next/features/entry-requirements/ 302
+/features/health-status/ /next/features/health-status/ 302
+/features/webhooks/ /next/features/webhooks/ 302
+/maintainers/renovate/ /next/maintainers/renovate/ 302
+# v1.1
+/v1.1/administration/container-image-retention/ /v1.2/administration/container-image-retention/ 302
+/v1.1/administration/issue-board-lens-usage/ /v1.2/administration/issue-board-lens-usage/ 302
+/v1.1/administration/maintenance-mode/ /v1.2/administration/maintenance-mode/ 302
+/v1.1/administration/scheduled-jobs/ /v1.2/administration/scheduled-jobs/ 302
+/v1.1/administration/zero-downtime-upgrade/ /v1.2/administration/zero-downtime-upgrade/ 302
+/v1.1/api/events/ /v1.2/api/events/ 302
+/v1.1/api/git-lens/ /v1.2/api/git-lens/ 302
+/v1.1/api/mcp/ /v1.2/api/mcp/ 302
+/v1.1/architecture/service-layer/ /v1.2/architecture/service-layer/ 302
+/v1.1/development/ci-gates/ /v1.2/development/ci-gates/ 302
+/v1.1/development/database-migrations/ /v1.2/development/database-migrations/ 302
+/v1.1/development/kaizen-yield-watch/ /v1.2/development/kaizen-yield-watch/ 302
+/v1.1/development/load-test-version-benchmarks/ /v1.2/development/load-test-version-benchmarks/ 302
+/v1.1/development/nightly-load-test/ /v1.2/development/nightly-load-test/ 302
+/v1.1/development/rbac-and-broadcast-gates/ /v1.2/development/rbac-and-broadcast-gates/ 302
+/v1.1/development/serializer-ts-parity/ /v1.2/development/serializer-ts-parity/ 302
+/v1.1/development/suppressions/ /v1.2/development/suppressions/ 302
+/v1.1/development/websocket-event-contract/ /v1.2/development/websocket-event-contract/ 302
+/v1.1/features/card-links/ /v1.2/features/card-links/ 302
+/v1.1/features/card-relations/ /v1.2/features/card-relations/ 302
+/v1.1/features/custom-fields/ /v1.2/features/custom-fields/ 302
+/v1.1/features/issue-board-lens/ /v1.2/features/issue-board-lens/ 302
+/v1.1/features/mcp-server/ /v1.2/features/mcp-server/ 302
+/v1.1/features/trello-import/ /v1.2/features/trello-import/ 302
+/v1.1/getting-started/why-visiban/ /v1.2/getting-started/why-visiban/ 302
+/v1.1/maintainers/ /v1.2/maintainers/ 302
+/v1.1/maintainers/ci-runners/ /v1.2/maintainers/ci-runners/ 302
+/v1.1/maintainers/demo-deploy/ /v1.2/maintainers/demo-deploy/ 302
+/v1.1/maintainers/known-ci-failures/ /v1.2/maintainers/known-ci-failures/ 302
+/v1.1/maintainers/tokens-and-rotation/ /v1.2/maintainers/tokens-and-rotation/ 302
+# v1.0
+/v1.0/development/testing/ /v1.2/development/testing/ 302
+/v1.0/features/appearance/ /v1.2/features/appearance/ 302
+/v1.0/features/keyboard-shortcuts/ /v1.2/features/keyboard-shortcuts/ 302

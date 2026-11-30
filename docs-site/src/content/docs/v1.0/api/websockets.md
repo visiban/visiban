@@ -3,37 +3,23 @@ title: "WebSocket API"
 lastUpdated: false
 ---
 
-Visiban uses WebSockets to push real-time updates to all connected clients. Two channels are available:
-
-- **Board channel** — scoped to one board; receives all mutation events for that board
-- **Group channel** (since 1.1) — scoped to one group; receives board create/update/delete events for boards that live in that group
-
-A single open board tab maintains one board channel connection. A group-list page (`/groups/<id>`) maintains one group channel connection.
+Visiban uses WebSockets to push real-time board updates to all connected clients. The WebSocket connection is board-scoped — each open board tab maintains one connection and receives all mutation events for that board.
 
 ---
 
-## Board channel
-
-### Connecting
+## Connecting
 
 ```
 ws://<host>/ws/boards/<board_id>/
 ```
 
-Authentication uses session cookies — the same mechanism as the REST API. The browser automatically sends the session cookie on the WebSocket upgrade request, so no token parameter is needed:
+Authentication uses the same token as the REST API. Pass it as a query parameter on the initial upgrade request:
 
 ```
-ws://localhost:8000/ws/boards/42/
+ws://localhost:8000/ws/boards/42/?token=9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b
 ```
 
-The server validates the session via Django's `AuthMiddlewareStack` and checks board membership before completing the WebSocket handshake. The connection is closed with one of two application-defined codes if either check fails:
-
-| Close code | Meaning |
-|---|---|
-| `4001` | Unauthenticated — no valid session cookie. The client must log in before reconnecting. |
-| `4003` | Unauthorized — the user is authenticated but is not a member of this board. Re-login will not help. |
-
-Standard WebSocket close codes (`1000` normal, `1001` going away, `1006` abnormal) may also be observed for transport-level disconnects.
+The server validates the token and board membership before completing the WebSocket handshake. An invalid token or non-member connection receives a close frame with code `4003`.
 
 ---
 
@@ -58,7 +44,7 @@ Clients should ignore unknown event types to remain forward-compatible with new 
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `board.updated` | Board name, description, or settings changed | Full `BoardSerializer` object |
-| `board.deleted` | Board was deleted | `{ "board_uid": <string>, "board_id": <int> }` |
+| `board.deleted` | Board was deleted | `{ "board_id": <int> }` |
 
 ### Column events
 
@@ -66,9 +52,8 @@ Clients should ignore unknown event types to remain forward-compatible with new 
 |---|---|---|
 | `column.created` | New column created | Full `ColumnSerializer` object |
 | `column.updated` | Column renamed, recolored, or settings changed | Full `ColumnSerializer` object |
-| `column.deleted` | Column deleted | `{ "column_uid": <string> }` |
-| `column.reordered` | Column order changed (since 1.1) | `{ "columns": [<ColumnSerializer>, ...] }` — all columns in new order |
-| `columns.reordered` | Deprecated plural alias for `column.reordered`; emitted alongside it until removed in 2.0 | Same as `column.reordered` |
+| `column.deleted` | Column deleted | `{ "column_id": <int> }` |
+| `columns.reordered` | Column order changed | `{ "columns": [<ColumnSerializer>, ...] }` — all columns in new order |
 
 ### Swimlane events
 
@@ -76,9 +61,8 @@ Clients should ignore unknown event types to remain forward-compatible with new 
 |---|---|---|
 | `swimlane.created` | New swimlane created | `SwimlaneSerializer` object (public fields only — `contact_email` and `notes` are omitted regardless of role) |
 | `swimlane.updated` | Swimlane updated | `SwimlaneSerializer` object (same field rules as above) |
-| `swimlane.deleted` | Swimlane deleted | `{ "swimlane_uid": <string> }` |
-| `swimlane.reordered` | Swimlane order changed (since 1.1) | `{ "swimlanes": [<SwimlaneSerializer>, ...] }` — all swimlanes in new order |
-| `swimlanes.reordered` | Deprecated plural alias for `swimlane.reordered`; emitted alongside it until removed in 2.0 | Same as `swimlane.reordered` |
+| `swimlane.deleted` | Swimlane deleted | `{ "swimlane_id": <int> }` |
+| `swimlanes.reordered` | Swimlane order changed | `{ "swimlanes": [<SwimlaneSerializer>, ...] }` — all swimlanes in new order |
 
 :::note
 `contact_email` and `notes` are intentionally omitted from WebSocket swimlane payloads to prevent viewer-role clients from receiving PII that the REST API would withhold. Admins who need these fields should re-fetch the swimlane via REST after receiving an update event.
@@ -90,7 +74,7 @@ Clients should ignore unknown event types to remain forward-compatible with new 
 |---|---|---|
 | `label.created` | New label created | Full `LabelSerializer` object |
 | `label.updated` | Label renamed or recolored | Full `LabelSerializer` object |
-| `label.deleted` | Label deleted | `{ "label_uid": <string> }` |
+| `label.deleted` | Label deleted | `{ "label_id": <int> }` |
 
 ### Card events
 
@@ -98,7 +82,7 @@ Clients should ignore unknown event types to remain forward-compatible with new 
 |---|---|---|
 | `card.created` | New card created | Full `CardSerializer` object |
 | `card.updated` | Card fields edited, comment added/deleted, attachment added/deleted, checklist changed | Full `CardSerializer` object |
-| `card.deleted` | Card deleted | `{ "card_uid": <string> }` |
+| `card.deleted` | Card deleted | `{ "card_id": <int> }` |
 | `card.moved` | Card moved to a different column or swimlane | `{ "card": <CardSerializer>, "movement": <CardMovementSerializer> }` |
 | `card.archived` | Card archived | `{ "card_uid": <string> }` |
 | `card.unarchived` | Card restored from archive | Full `CardSerializer` object |
@@ -110,46 +94,6 @@ Clients should ignore unknown event types to remain forward-compatible with new 
 | `member.added` | User added to board | Full `BoardMembershipSerializer` object |
 | `member.updated` | Member role or moderator flag changed | Full `BoardMembershipSerializer` object |
 | `member.removed` | User removed from board | `{ "user_id": <int> }` |
-
-### Keepalive
-
-| Event | Trigger | `data` shape |
-|---|---|---|
-| `ping` | Server keepalive, sent every 30 seconds | `{}` |
-
-Clients must silently ignore `ping` events. The keepalive prevents NATs and reverse proxies from dropping idle connections. Do not treat unknown event types as errors.
-
----
-
-## Group channel (since 1.1)
-
-Pushes board create/update/delete events for boards that currently live in the group, letting the group page keep its board list live without polling.
-
-<a id="connecting_1"></a>
-
-### Connecting
-
-```
-ws://<host>/ws/groups/<group_id>/
-```
-
-Authentication uses the same session-cookie mechanism as the board channel. The server checks group membership (via `get_accessible_group_ids`) before completing the handshake and closes with the same `4001` / `4003` codes on failure.
-
-<a id="event-reference_1"></a>
-
-### Event reference
-
-| Event | Trigger | `data` shape |
-|---|---|---|
-| `board.created` | Board created in this group, imported into it, or moved into it from elsewhere | Full `BoardSerializer` object |
-| `board.updated` | Board in this group renamed or otherwise edited | Full `BoardSerializer` object |
-| `board.deleted` | Board deleted, or moved out of this group | `{ "board_id": <int>, "board_uid": <string> }` |
-| `group.updated` | Group ownership transferred | `{ "id": <int>, "owner_id": <int> }` |
-| `ping` | Server keepalive, sent every 30 seconds | `{}` |
-
-A board that moves between groups emits two events atomically (single `transaction.on_commit` callback): `board.deleted` on the old group's channel and `board.created` on the new group's channel.
-
-Personal boards (no group) do not emit events on any group channel.
 
 ---
 
@@ -168,8 +112,8 @@ There is no at-least-once delivery guarantee — if a client is disconnected whe
 
 ```js
 const boardId = 42;
-// Session cookie is sent automatically by the browser on the upgrade request
-const ws = new WebSocket(`ws://localhost:8000/ws/boards/${boardId}/`);
+const token = "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b";
+const ws = new WebSocket(`ws://localhost:8000/ws/boards/${boardId}/?token=${token}`);
 
 ws.onmessage = (event) => {
   const { event: type, data } = JSON.parse(event.data);
@@ -192,11 +136,9 @@ ws.onmessage = (event) => {
 };
 
 ws.onclose = (event) => {
-  if (event.code === 4001) {
-    // not authenticated — redirect to login
-  } else if (event.code === 4003) {
-    // authenticated but not a member of this board — do not retry
+  if (event.code === 4003) {
+    // authentication failure — token invalid or not a board member
   }
-  // otherwise: reconnect logic and re-fetch full board state
+  // reconnect logic and re-fetch full board state
 };
 ```

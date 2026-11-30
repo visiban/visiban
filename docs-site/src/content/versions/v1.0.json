@@ -93,14 +93,6 @@
           "label": "Navigation"
         },
         {
-          "slug": "features/keyboard-shortcuts",
-          "label": "Keyboard Shortcuts"
-        },
-        {
-          "slug": "features/appearance",
-          "label": "Appearance"
-        },
-        {
           "slug": "features/personal-access-tokens",
           "label": "Personal Access Tokens"
         },
@@ -259,6 +251,15 @@
         {
           "slug": "administration/upgrade",
           "label": "Upgrading"
+        }
+      ]
+    },
+    {
+      "label": "Security",
+      "items": [
+        {
+          "slug": "security/audit-370-headless-allauth",
+          "label": "Security Audit"
         }
       ]
     },

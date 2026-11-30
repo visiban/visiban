@@ -1,13 +1,10 @@
 ---
-title: "Fix a yellow nightly SonarCloud scan"
+title: "SonarCloud Runbook"
 lastUpdated: false
 ---
 
-The nightly `sonar:scan` runs on a token and a pipeline schedule; this runbook covers both and what to do when it breaks.
-
-**Why it matters:** the token's owner and expiry are not recorded anywhere yet, so the first sign of an expired token is a yellow job.
-
-**Go deeper:** For what Sonar checks and the quality policy, see
+Operational reference for the nightly SonarCloud scan: the token, the pipeline schedule, and
+what to do when something breaks. For what Sonar checks and the quality policy, see
 [SonarCloud](/v1.2/development/sonarcloud/).
 
 SonarCloud organization `visiban`, project key `visiban_visiban`
@@ -47,8 +44,8 @@ expire at any time. The first symptom is a yellow `sonar:scan` on the nightly pi
 nothing alerts on it.
 :::
 
-**Watch out:** `SONAR_TOKEN` is **protected**, so GitLab injects it only into pipelines on a protected branch
-or tag. The schedule must therefore target `main`: a schedule on an unprotected branch runs
+`SONAR_TOKEN` is **protected**, so GitLab injects it only into pipelines on a protected branch
+or tag. That is why the schedule must target `main`: a schedule on an unprotected branch runs
 `sonar:scan` with no token.
 
 ### Create the token
@@ -79,12 +76,10 @@ For this token:
 
 ## The pipeline schedule
 
-The Sonar job rides on the **Nightly** schedule shared with the CVE/OSV scans, the deep schema fuzz, and kaizen.
-
-**Watch out:** Schedules are GitLab project configuration, not files in the repository, so a deleted or
-deactivated schedule leaves no commit to review.
-
-**Go deeper:** The full table of what each schedule runs is in [CI Gate Self-Tests](/v1.2/development/ci-gates/).
+Schedules are GitLab project configuration, not files in the repository, so a deleted or
+deactivated schedule leaves no commit to review. The Sonar job rides on the **Nightly**
+schedule shared with the CVE/OSV scans, the deep schema fuzz, and kaizen. The full table of
+what each schedule runs is in [CI Gate Self-Tests](/v1.2/development/ci-gates/).
 
 ### Create or restore it
 
@@ -100,13 +95,12 @@ deactivated schedule leaves no commit to review.
 | Activated | Yes |
 
 If the schedule already exists, only confirm that `SONAR_SCHEDULED=true` is among its
-variables.
+variables. The Sonar job needs only that one variable; the others belong to the neighboring
+jobs. The nightly load test has its own separate schedule (`LOAD_TEST_SCHEDULE=true`) and is
+unrelated.
 
-- The Sonar job needs only that one variable; the others belong to the neighboring jobs.
-- The nightly load test has its own separate schedule (`LOAD_TEST_SCHEDULE=true`) and is unrelated.
-
-**Watch out:** A schedule runs as the user who owns it. If that user is removed from the project, GitLab can
-stop running their schedules. After any membership change, check that the schedule still
+A schedule runs as the user who owns it. If that user is removed from the project, GitLab can
+stop running their schedules, so after any membership change check that the schedule still
 shows a next-run time, and use **Take ownership** if it does not.
 
 ### Verify
@@ -131,33 +125,29 @@ The token has existed since 2026-10-31 (#1996), so a deleted schedule is now cau
 
 ## When the nightly `sonar:scan` is yellow
 
-**Watch out:** `sonar:scan` is `allow_failure: true`, so it never makes the pipeline red, and nothing alerts
+`sonar:scan` is `allow_failure: true`, so it never makes the pipeline red, and nothing alerts
 on it. Check the schedule's pipeline history periodically, or the dashboard's last-analysis
-date.
-
-To diagnose a yellow job, read its log and match the symptom:
+date. To diagnose a yellow job, read its log and match the symptom:
 
 | Symptom in the log | Likely cause | Fix |
 |---|---|---|
 | `Not authorized`, `401`, or a token error | `SONAR_TOKEN` expired, was revoked, or its owner lost access | [Rotate the token](#rotate-the-token) |
 | `SONAR_TOKEN` empty, or no token error but no analysis | The variable is missing, or the pipeline ran on a ref where a protected variable is not injected | Confirm the variable exists and the schedule targets `main` |
 | An error saying CI analysis cannot run while Automatic Analysis is enabled (exact wording varies) | Someone turned on Automatic Analysis in SonarCloud | Turn it off in the project's administration settings (in the current SonarCloud UI this is under **Administration → Analysis Method**). Automatic Analysis also ignores `sonar-project.properties`, so all the suppressions would stop applying |
-| `resolved: 0 class entries` or `0 SF files`, or Coverage reads 0.0% | A report rewrite regressed, or a producer job failed and its report is missing | Check `sonar-scan-selftest` (member of `lint-selftests-alpine`), then run `scripts/sonar-scan.sh --prep-only` locally against fresh reports |
+| `resolved: 0 class entries` or `0 SF files`, or Coverage reads 0.0% | A report rewrite regressed, or a producer job failed and its report is missing | Check `sonar-scan-selftest`, then run `scripts/sonar-scan.sh --prep-only` locally against fresh reports |
 | `! backend/coverage.xml not found` or `! frontend/coverage/lcov.info not found` | `backend-test-coverage` or `frontend-test` failed on `main` that night | Fix that job first; the scan still ran for the other half |
 | Image pull failure, or a network or timeout error | A transient registry or SonarCloud problem | Re-run the job. If it persists, check the pinned `sonar-scanner-cli` image in `.gitlab-ci.yml` |
 | Job did not appear in the pipeline at all | The schedule is missing, inactive, or lacks `SONAR_SCHEDULED=true` | [Create or restore the schedule](#create-or-restore-it) |
 
-A red `lint:sonar-exclusions` (member of `lint-selftests-alpine`) is a different problem: a suppression glob matches no tracked
+A red `lint:sonar-exclusions` is a different problem: a suppression glob matches no tracked
 file. Delete the criterion or repoint it at the new path. Never widen the glob to make the
 guard pass.
 
 ## The "review every new hotspot" rule
 
-The policy is **no unreviewed hotspots**.
-
-**Why it matters:** SonarCloud security hotspots are code that is security-sensitive but not necessarily wrong. A
+SonarCloud security hotspots are code that is security-sensitive but not necessarily wrong. A
 human must decide, and the dashboard counts unreviewed ones against the Security Review
-rating.
+rating. The policy is **no unreviewed hotspots**.
 
 1. When a hotspot appears (the dashboard or a new-code notification shows it), open **Security
    Hotspots** and read the finding and its guidance.
@@ -170,7 +160,7 @@ rating.
 5. Do this when it appears, not at release time. Hotspots reviewed late are reviewed from
    memory.
 
-**Yes, but:** Reviewing a hotspot needs a specific project permission in SonarCloud (called "Administer
+Reviewing a hotspot needs a specific project permission in SonarCloud (called "Administer
 Security Hotspots" in the current UI). If you cannot see the status controls, ask an
 organization admin.
 

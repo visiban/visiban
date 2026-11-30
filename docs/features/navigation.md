@@ -23,7 +23,7 @@ Left to right:
 5. The page's **primary action**, where a page has one.
 6. **Notifications** and your **account menu**.
 
-On a phone (below 640 px) the header shows the menu button, the page title, a search icon, notifications and your account menu. Every control is at least 44 px.
+On a phone (below 640 px) the header shows the menu button, the page title, a search icon, notifications and your account menu. Every control is at least 44 px. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 ## The navigation drawer
 

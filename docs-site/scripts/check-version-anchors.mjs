@@ -2,7 +2,7 @@
 // Does every anchor mike published still resolve in the archived versions? (#1271)
 //
 // For each archived version in docs-versions.mjs, takes the pages its snapshot
-// covers (every docs/ page at the version's source commit, see docs-versions.mjs)
+// covers (every docs/ page at the version's tag, see docs-versions.mjs)
 // and every H2-H6 anchor mike published for them, and requires an element
 // with that id in the BUILT page under dist/<slug>/. A bookmark such as
 // docs.visiban.com/v1.2/getting-started/installation/#prerequisites_1 must keep
@@ -73,10 +73,10 @@ export function checkedVersions(listed, built, hasFixture) {
 
 function writeFixtures(ghPages) {
   if (!ghPages) throw new Error('--write-fixtures needs the gh-pages branch: git fetch origin gh-pages')
-  for (const { slug, tag, source } of versions) {
+  for (const { slug, tag } of versions) {
     if (!tryGit('rev-parse', '--verify', '--quiet', `${ghPages}:${tag}`)) continue
     const pages = {}
-    for (const src of sourcesAt(source ?? tag)) {
+    for (const src of sourcesAt(tag)) {
       const rel = relOf(src)
       const ids = articleIds(tryGit('show', `${ghPages}:${tag}/${rel ? rel + '/' : ''}index.html`))
       if (ids) pages[rel] = ids
@@ -100,9 +100,9 @@ for (const { slug } of versions) {
 }
 
 let missing = 0
-for (const { slug, tag, source } of toCheck) {
-  // The snapshot's source commit (docs-versions.mjs), the whole docs/ tree.
-  const ref = source ?? tag
+for (const { slug, tag } of toCheck) {
+  // The snapshot's source: the whole docs/ tree at the release tag.
+  const ref = tag
   const sources = sourcesAt(ref)
   const recorded = JSON.parse(readFileSync(fixture(slug), 'utf8')).pages
   let total = 0, ok = 0, fromMike = 0, notInTag = 0

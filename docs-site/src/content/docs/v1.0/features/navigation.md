@@ -35,13 +35,6 @@ In the **collapsed sidebar rail**, the Recent section is represented by a clock 
 
 The star button (☆/★) appears in the **breadcrumb in the top navbar** when viewing a board or group — immediately after the board or group name. Click it to toggle the starred state. Starred boards and groups appear in the **Favorite Boards** and **Favorite Groups** sections at the top of the sidebar for quick access. The star updates optimistically and rolls back on failure.
 
-Starred boards also surface in two more places so they stay one click away from anywhere in the app:
-
-> **Added in 1.1** — the Dashboard Favorite Boards section and command palette starred-boards ranking (#450)
-
-- **Dashboard — Favorite Boards section.** A dedicated section above *My Boards* lists every starred board (personal or grouped) in alphabetical order. The section is hidden entirely when no boards are starred, so the Dashboard stays uncluttered for users who haven't yet starred anything.
-- **Command palette default view.** Opening the palette (`⌘K` / `Ctrl+K`) with an empty query lists your starred boards first — alphabetically — followed by your recent visits. A ★ glyph next to the board name marks the starred rows.
-
 ## Collapse and expand
 
 A toggle button sits in the header of the sidebar. Clicking it switches between two states:
@@ -64,7 +57,7 @@ Every icon in the collapsed rail shows an immediate tooltip on hover with the se
 
 ### Collapsed rail flyout panels
 
-> **Added in 1.0**
+> **Added in 1.0.0**
 
 When the sidebar is collapsed to the 48 px icon rail, clicking a section trigger icon opens a flyout panel to the right of the rail. The flyout contains the full list of items for that section with scroll support, so you can browse and navigate without expanding the sidebar.
 
@@ -107,12 +100,12 @@ The sidebar reads the current URL via React Router's `useLocation` hook and extr
 
 ## Mobile behavior
 
-Below the `lg` breakpoint (1024 px) the authenticated app is gated by a desktop-only notice rather than a degraded layout. Viewports narrower than 1024 px see a centered card explaining that Visiban is optimized for larger displays; the notice is dismissed automatically when the viewport grows past the breakpoint (for example, when a tablet is rotated into landscape).
+The sidebar is hidden below the `lg` breakpoint (1024 px). The Tailwind class `hidden lg:flex` is applied to the `<aside>` element, so on smaller viewports the element is not rendered at all — it takes up no space and receives no interaction.
 
-Public routes — join links, share links, email confirmation, and password reset — remain fully accessible on any viewport so invites and account recovery still work from a phone.
+On mobile, use the top navigation bar for board and group access. The sidebar does not have a drawer or overlay mode; it is desktop-only.
 
-:::note[Board view — desktop only]
-The Kanban grid, swimlane panel, and sidebar require horizontal space that phones and portrait-mode tablets can't provide. Mobile support for the board view is planned for a future release; until then, the viewport gate avoids a broken experience.
+:::note[Board view — desktop only in 1.0]
+While the sidebar and navigation are accessible on smaller viewports, the board view itself requires a desktop browser (1024 px and wider). Small-screen support arrives in 1.3.
 :::
 
 ## Footer shortcuts

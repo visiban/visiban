@@ -22,36 +22,13 @@ If you are deploying to a single server, the [Docker Compose installation](/v1.1
 
 ## Quick start
 
-### 1. Get the chart
-
-Since 1.2 the chart is published as a signed OCI artifact, so a clone is only
-needed if you want to modify it:
-
-```bash
-# Verify the signature first (optional but recommended)
-cosign verify ghcr.io/visiban/charts/visiban:<version> \
-  --certificate-identity-regexp 'gitlab\.com/visiban/visiban' \
-  --certificate-oidc-issuer https://gitlab.com
-
-helm show values oci://ghcr.io/visiban/charts/visiban
-```
-
-Every `helm install helm/visiban` below also works as
-`helm install oci://ghcr.io/visiban/charts/visiban`.
-
-To work from a checkout instead:
+### 1. Clone and update dependencies
 
 ```bash
 git clone https://github.com/visiban/visiban.git
 cd visiban
 helm dependency update helm/visiban
 ```
-
-:::tip[Start from an overlay]
-`helm/visiban/values-dev.yaml` and `helm/visiban/values-prod.yaml` carry the
-evaluation and production shapes respectively, and both are linted in CI.
-Pass one with `-f` rather than assembling a dozen `--set` flags by hand.
-:::
 
 ### 2. Create a secrets file
 
@@ -79,9 +56,7 @@ backend:
     useTls: true
 ```
 
-Since 1.2, `backend.email.backend` defaults to `""` (unset) rather than `"smtp"`, so you can leave `backend.email.*` blank and install first — a site admin can then configure SMTP afterward from **Admin → Settings → Email**, without a redeploy. The chart's render-time check for a placeholder `fromAddress` (e.g. `noreply@example.com`) only fires when `backend.email.host` is set, so an install with the whole block blank passes.
-
-Set `backend.email.*` explicitly only if you want env-only email configuration — doing so pins the backend and **disables** the Admin → Settings → Email UI. To send mail via SMTP from values instead of the admin UI, fill in `host`, `port`, `user`, `password`, and `fromAddress`, and set `backend.email.backend: "smtp"`. `backend.email.useSsl` is also available for implicit TLS (port 465), as an alternative to `useTls`. To skip SMTP entirely (logs emails to stdout), set `backend.email.backend=console` and leave the other fields blank.
+The `backend.email.*` block is required when sending password-reset and email-verification messages. To skip SMTP entirely (logs emails to stdout), set `backend.email.backend=console` and leave the other fields blank.
 
 :::caution[Never commit `values.secret.yaml`]
 This file is gitignored. Keep secrets out of shell history — always use `-f values.secret.yaml` instead of `--set secret.djangoSecretKey=...`. The `--set` flag leaks values to shell history (`~/.bash_history`), `/proc/*/cmdline`, and process listings visible to other users on the host.
@@ -94,7 +69,7 @@ DJANGO_KEY=$(python3 -c "import secrets; print(secrets.token_urlsafe(50))")
 sed -i "s|djangoSecretKey:.*|djangoSecretKey: \"${DJANGO_KEY}\"|" helm/visiban/values.secret.yaml
 
 # Generate PostgreSQL password
-PG_PASS=$(openssl rand -hex 32)
+PG_PASS=$(openssl rand -base64 32)
 sed -i "s|password:.*# strong random password|password: \"${PG_PASS}\"  # strong random password|" helm/visiban/values.secret.yaml
 ```
 
@@ -114,27 +89,11 @@ helm install visiban helm/visiban \
   --set backend.settings.siteDomain=boards.example.com
 ```
 
-That single command is all a fresh install needs — including the bundled
-PostgreSQL, which the chart creates and waits for as part of the same release.
+Release-time tasks run automatically:
 
-Three init containers run in order inside each backend pod, before its
-application container starts:
-
-1. **migrate** — applies database migrations. It waits for the database to accept
-   connections, then takes a PostgreSQL advisory lock so that concurrent replicas
-   apply migrations one at a time; a replica that loses the race waits for the
-   winner rather than starting against a half-migrated schema. Inspect with
-   `kubectl logs -n visiban deploy/visiban-backend -c migrate`.
-2. **collectstatic** — bundles Django static assets.
-3. **bootstrap** (first install only) — creates the initial admin account.
-
-:::note[Tuning the migrate waits]
-`backend.migrate.connectTimeout` (default 300s) bounds the wait for the
-database to come up, and `backend.migrate.lockTimeout` (default 900s) bounds
-the wait for another replica's migration. Raise the second one if your
-migrations legitimately take longer than that to apply. Both fail with a
-named error rather than hanging.
-:::
+1. **migrate** — applies database migrations. Runs as a Helm `pre-install` / `pre-upgrade` Job (`templates/migrate-job.yaml`) so only **one** pod migrates per release, regardless of `backendReplicaCount`. Inspect with `kubectl get jobs -l app.kubernetes.io/component=migrate` and `kubectl logs job/<release>-visiban-migrate`.
+2. **collectstatic** (init container) — bundles Django static assets.
+3. **bootstrap** (init container, first install only) — creates the initial admin account.
 
 ### 4. Retrieve the admin password
 
@@ -150,27 +109,6 @@ Change this password immediately after first login. See [First Boot](/v1.1/getti
 :::
 
 ### 5. Verify
-
-```bash
-helm test visiban --namespace visiban --logs
-```
-
-`helm test` is the chart's own end-to-end probe. It checks, in order, the
-backend's liveness endpoint, its readiness endpoint, that same readiness
-endpoint *through the frontend's nginx*, and the SPA itself. Each step
-distinguishes a different failure:
-
-| Step fails | What it means |
-|---|---|
-| liveness | The backend container is not running — check the init containers |
-| readiness | It runs but cannot reach PostgreSQL or Valkey |
-| through nginx | The frontend cannot resolve its backend upstream |
-| SPA | nginx proxies correctly but serves no bundle |
-
-CI runs this identical hook (`helm-install`), so your install and the pipeline
-verify the same invariant.
-
-Lower-level checks, if you need them:
 
 ```bash
 # Pods should be Running
@@ -269,9 +207,9 @@ The chart skips creating its own Secret when `existingSecret` is set. Required k
 | `oidc-client-id` | OIDC client ID (only if OIDC is enabled) |
 | `oidc-client-secret` | OIDC client secret (only if OIDC is enabled) |
 
-## External database and Valkey
+## External database and Redis
 
-To use an existing PostgreSQL or Valkey (or Redis-compatible) instance instead of the bundled ones:
+To use an existing PostgreSQL or Redis instance instead of the bundled ones:
 
 ```yaml
 # values.override.yaml
@@ -283,114 +221,15 @@ externalDatabase:
   port: 5432
   database: visiban
   username: visiban
-  # The chart percent-encodes the username and password when it builds the
-  # connection URL, so give them verbatim. (Before this was fixed, a password
-  # containing "/" broke the URL; if you percent-encoded yours by hand to work
-  # around that, put the plain value back before upgrading, or it is encoded twice.)
   password: "strong-password"
 
-valkey:
+redis:
   enabled: false
 
 externalRedis:
-  url: "redis://valkey.example.com:6379/0"
-  cacheUrl: "redis://valkey.example.com:6379/1"
+  url: "redis://redis.example.com:6379/0"
+  cacheUrl: "redis://redis.example.com:6379/1"
 ```
-
-## Bundled Valkey
-
-With `valkey.enabled: true` (the default) the chart runs Valkey itself: a
-single-replica StatefulSet on the official `valkey/valkey:8-alpine` image, the
-same major as `docker-compose.prod.yml`, as a non-root user with a read-only
-root filesystem and no Linux capabilities. The backend reaches it at
-`<release>-valkey-primary:6379`. See [Pod security](#pod-security) below —
-the bundled PostgreSQL and the backend Deployment run with this same
-hardening.
-
-Valkey holds only the real-time (Channels) layer and the Django cache, so it
-runs without persistence by default. The values it reads:
-
-| Key | Default | Purpose |
-|---|---|---|
-| `valkey.image.repository` / `valkey.image.tag` | `valkey/valkey` / `8-alpine` | The image. The chart refuses an empty or `latest` tag. |
-| `valkey.primary.persistence.enabled` / `.size` / `.storageClass` | `false` / `1Gi` / unset | Keep the append-only file in a PVC across restarts. |
-| `valkey.primary.resources` | 100m / 128Mi requests, 150m / 192Mi limits | Container resources. |
-| `valkey.commonConfiguration` | AOF on, RDB snapshots off | Extra `valkey.conf` lines. |
-
-The bundled Valkey has no password: access is restricted by the
-[network policies](#network-policies) below. For a password-protected instance,
-use an [external Valkey](#external-database-and-valkey) with the password in
-`externalRedis.url`.
-
-:::note[Chart 0.5.0 replaced the Bitnami subchart]
-Earlier development builds of the 1.2 chart ran Valkey through the Bitnami
-`valkey` subchart, whose default image was the floating
-`bitnami/valkey:latest`. See the
-[upgrade note](/v1.1/administration/upgrade/#upgrading-to-12x) for what
-`helm upgrade` does to an existing install.
-:::
-
-## Pod security
-
-Every long-running or scheduled workload the chart renders — the backend
-Deployment (its `migrate`, `collectstatic` and `bootstrap` init containers
-included), the bundled PostgreSQL and Valkey StatefulSets, the
-[scheduled jobs](#scheduled-jobs) CronJobs, and the demo seed Job/CronJob —
-runs:
-
-- as a non-root user (`runAsNonRoot: true`, a numeric `runAsUser`/`runAsGroup`)
-- with `seccompProfile: RuntimeDefault`
-- with `allowPrivilegeEscalation: false`
-- with a read-only root filesystem
-- with every Linux capability dropped (`capabilities.drop: [ALL]`)
-- with no mounted ServiceAccount token (`automountServiceAccountToken: false`)
-
-Scratch space each image still needs to write — `/tmp` on the backend's four
-containers and on PostgreSQL, PostgreSQL's `/var/run/postgresql` socket
-directory, and the backend's `collectstatic` output (`STATIC_ROOT`) — is an
-`emptyDir` volume, never the read-only root filesystem itself. (The bundled
-Valkey needs no `/tmp` mount — it only ever writes to `/data` and
-`/etc/valkey`, both already `emptyDir`/`ConfigMap` mounts from #1200.)
-
-The bundled Valkey's hardening (chart 0.5.0, #1200) is fixed. The backend
-Deployment's and the bundled PostgreSQL StatefulSet's (chart 0.6.0, #1210) are
-overridable:
-
-| Key | Default | Purpose |
-|---|---|---|
-| `backend.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup: 1001`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the backend Deployment. |
-| `backend.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext`, applied to every backend container (init and app). |
-| `postgresql.securityContext.pod` | `runAsNonRoot: true`, `runAsUser`/`runAsGroup`/`fsGroup: 999`, `seccompProfile: RuntimeDefault` | Pod-level `securityContext` for the bundled PostgreSQL StatefulSet. Not read when `postgresql.subchartEnabled` is true. |
-| `postgresql.securityContext.container` | `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, `capabilities.drop: [ALL]` | Container-level `securityContext` for the `postgresql` container. |
-
-Both blocks are passed through with `toYaml`, like `backend.resources` — the
-chart does not validate their contents, so an operator running a base image
-that cannot run as the chart's numeric UID, or that needs a writable root
-filesystem, can override either block wholesale. For example, to run the
-bundled PostgreSQL with a writable root filesystem on an image that writes
-somewhere this chart does not mount an `emptyDir` for:
-
-```yaml
-# values.override.yaml
-postgresql:
-  securityContext:
-    container:
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: false
-      capabilities:
-        drop: ["ALL"]
-```
-
-`scripts/helm-structure-check.sh` asserts `runAsNonRoot` and a full capability
-drop on every rendered pod except the frontend (nginx) Deployment.
-
-:::note[The frontend (nginx) Deployment is not hardened yet]
-Unlike the other workloads above, the frontend Deployment carries no
-pod- or container-level `securityContext`. Its base image's default user
-and the paths nginx writes to at runtime have not been audited for a
-read-only root filesystem, so bringing it up to the same bar is tracked
-separately in #1224 rather than folded into #1210.
-:::
 
 ## Network policies
 
@@ -406,38 +245,11 @@ helm install visiban helm/visiban \
 This creates policies that allow:
 
 - Ingress controller → frontend (port 80)
-- Frontend (and the `helm test` probe) → backend (port 8000)
+- Frontend → backend (port 8000)
 - Backend → PostgreSQL (port 5432)
-- Backend → Valkey (port 6379)
+- Backend → Redis (port 6379)
 
-The backend entry covers migrations too: they run as an init container of the
-backend pod and so carry the backend pod's labels.
-
-All other ingress to Visiban pods is denied.
-
-:::caution[Your CNI must *enforce* NetworkPolicy, not just accept it]
-Requires Calico, Cilium, or a managed equivalent. A CNI that does not
-implement NetworkPolicy — including **kind's default `kindnetd`** — will
-admit these objects, list them under `kubectl get netpol`, and then ignore
-them completely. There is no warning and no error. A clean install on such a
-cluster is not evidence that the policies work.
-
-Confirm enforcement rather than assuming it: run a pod with no Visiban
-labels and check that it cannot reach the database.
-
-```bash
-kubectl run netpol-probe -n visiban --rm -i --restart=Never \
-  --image=busybox:1.36 -- nc -z -w 5 visiban-postgresql 5432
-```
-
-This must **fail**. If it succeeds, your policies are not being enforced.
-:::
-
-The policies name their allowed clients by `app.kubernetes.io/component`. If you
-add a workload that opens a PostgreSQL or Valkey connection, add its component to
-the allow-lists at the top of `templates/networkpolicy.yaml` — otherwise it is
-denied, and that usually presents as an install that hangs rather than as an
-error.
+All other ingress to Visiban pods is denied. Requires a CNI plugin that supports `NetworkPolicy` (Calico, Cilium, Weave, etc.).
 
 ## Media persistence
 
@@ -471,23 +283,6 @@ When `backendReplicaCount > 1`, the chart automatically:
 
 See the [Scaling guide](/v1.1/architecture/scaling/) for component-by-component tuning advice.
 
-## Scheduled jobs
-
-The due-date and staleness notification scans, and the retention prunes, run as
-Kubernetes CronJobs rendered from `scheduledJobs` in `values.yaml`. They are
-**off by default**, so an install that has not enabled them sends no due-date or
-staleness notifications:
-
-```bash
-helm upgrade visiban helm/visiban --namespace visiban --reuse-values \
-  --set scheduledJobs.enabled=true
-```
-
-That schedules `notify_due_soon` (07:00) and `notify_stale_cards` (08:00). The
-two prune jobs delete data and are enabled individually. See
-[Scheduled Jobs](/v1.1/administration/scheduled-jobs/) for every key, and for how
-to check and trigger runs.
-
 ## Health check endpoints
 
 The backend exposes two health endpoints used by liveness and readiness probes:
@@ -495,7 +290,7 @@ The backend exposes two health endpoints used by liveness and readiness probes:
 | Endpoint | Purpose | Checks |
 |---|---|---|
 | `/api/health/liveness/` | Is the process alive? | HTTP 200 if the ASGI server responds |
-| `/api/health/readiness/` | Can the process serve traffic? | HTTP 200 if the database and Valkey are reachable |
+| `/api/health/readiness/` | Can the process serve traffic? | HTTP 200 if the database and Redis are reachable |
 
 These are also suitable for external load balancer health checks. The readiness probe uses `initialDelaySeconds: 5` and `failureThreshold: 3`, so a pod is removed from the Service within ~35 seconds of a dependency failure.
 
@@ -509,10 +304,10 @@ helm upgrade visiban helm/visiban \
   --set frontend.image.tag=v1.1.0
 ```
 
-Each new backend pod runs the `migrate` init container before its application container starts, so migrations are applied automatically and no pod serves traffic against a schema it has not migrated. See the [Upgrade guide](/v1.1/administration/upgrade/) for version-specific notes and rollback procedures.
+Init containers run `migrate` before the new backend pod becomes ready, so migrations are applied automatically. See the [Upgrade guide](/v1.1/administration/upgrade/) for version-specific notes and rollback procedures.
 
 :::note[Rotating `secret.djangoSecretKey` in-flight]
-A `--set-string secret.djangoSecretKey=...` override applied during `helm upgrade` takes effect for that same upgrade. The backend pod template carries a checksum over the chart-managed Secret, so rotating any value in it replaces the running pods — which is what puts the new key in front of both the application and the `migrate` init container. Chart versions before 1.2 used a hook-managed bootstrap Secret to achieve the same thing for a separate migrate Job; that Job and that Secret are gone.
+Since chart 0.2.0 the migrate Job reads from a hook-managed bootstrap Secret that lands ahead of the runtime Secret, so a `--set-string secret.djangoSecretKey=...` override applied during `helm upgrade` takes effect for that same upgrade. Earlier chart versions required patching the live Secret out of band before running `helm upgrade`.
 :::
 
 :::caution[Always pin the image tag]
@@ -545,7 +340,7 @@ The allowlist is enforced by both the frontend Nginx config and the Django `Admi
 helm uninstall visiban --namespace visiban
 ```
 
-This removes all Kubernetes resources created by the chart — the chart declares no Helm install hooks, and hook resources are the ones Helm would leave behind. **PersistentVolumeClaims are not deleted** — delete them manually if you want to remove all data:
+This removes all Kubernetes resources created by the chart. **PersistentVolumeClaims are not deleted** — delete them manually if you want to remove all data:
 
 ```bash
 kubectl delete pvc -n visiban -l app.kubernetes.io/instance=visiban

@@ -284,7 +284,7 @@ Every signed-in page has one header. Its menu button (or `[`) opens a navigation
 
 Site admins see a **Site admin** link in the navigation drawer and the account menu that opens the administration panel directly. The link is hidden for all other users.
 
-Navigation opens in a drawer from the header's menu button at every width; on tablets the board grid scrolls sideways inside its own box, and below 640 px the board shows one column at a time, so the app stays usable on phones and tablets (see [Navigation → Mobile behavior](navigation.md#the-navigation-drawer)). Public join, share, and account-recovery pages remain accessible on any viewport.
+Navigation opens in a drawer from the header's menu button at every width; on tablets the board grid scrolls sideways inside its own box, and below 640 px the board shows one column at a time, so the app stays usable on phones and tablets (see [Navigation → Mobile behavior](navigation.md#the-navigation-drawer)). Public join, share, and account-recovery pages remain accessible on any viewport. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 → [Navigation](navigation.md)
 

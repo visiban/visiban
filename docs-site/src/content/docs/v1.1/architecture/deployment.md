@@ -13,7 +13,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The `docker-compose.yml` starts four services: `db` (Postgres 17), `valkey` (Valkey 8), `backend` (daphne ASGI), and `frontend` (Vite dev server). The backend runs `migrate` and `ensure_site_admin` automatically on startup.
+The `docker-compose.yml` starts four services: `db` (Postgres 17), `redis` (Redis 7), `backend` (daphne ASGI), and `frontend` (Vite dev server). The backend runs `migrate` and `ensure_site_admin` automatically on startup.
 
 > **Note:** The backend uses **daphne** (ASGI server) instead of gunicorn to support WebSocket connections for real-time board updates.
 
@@ -54,7 +54,7 @@ The Helm chart bundles the following database and cache dependencies:
 | Component | Version | How deployed |
 |---|---|---|
 | PostgreSQL | 17 | Built-in StatefulSet using the official `postgres:17` image (default) |
-| Valkey | 8 | Built-in StatefulSet using the official `valkey/valkey:8-alpine` image (the same major as `docker-compose.prod.yml`) |
+| Redis | 7.4 | Bitnami `redis` subchart 25.x (pinned to `7.4.3`) |
 
 > **Note (Bitnami PostgreSQL):** The Bitnami `postgresql` subchart is disabled by default (`postgresql.subchartEnabled: false`) because Bitnami no longer publishes versioned Docker Hub tags for older chart releases, which caused image pull failures. The chart deploys PostgreSQL via its own StatefulSet instead. Set `postgresql.subchartEnabled: true` to revert to the Bitnami subchart if needed.
 
@@ -63,8 +63,7 @@ The Helm chart bundles the following database and cache dependencies:
 ### Install
 
 ```bash
-# The only remaining subchart is the opt-in Bitnami PostgreSQL one
-# (postgresql.subchartEnabled). Valkey is part of the chart itself since 0.5.0.
+# Redis still uses the Bitnami subchart — add the repo and fetch dependencies
 helm repo add bitnami https://charts.bitnami.com/bitnami
 helm repo update
 helm dependency update helm/visiban
@@ -232,10 +231,8 @@ If your load balancer or ingress controller terminates TLS and sets `X-Forwarded
 | `frontend.image.tag` | `v1.0.0` | Frontend image tag |
 | `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` |
 | `postgresql.subchartEnabled` | `false` | Set `true` to use the Bitnami `postgresql` subchart instead of the built-in StatefulSet |
-| `valkey.enabled` | `true` | Use bundled Valkey 8; set `false` to use `externalRedis.url` |
-| `valkey.image.tag` | `8-alpine` | Official `valkey/valkey` image tag. Never `latest` or empty — the chart refuses both |
-| `valkey.primary.persistence.enabled` | `false` | Keep Valkey's AOF in a PVC across restarts. Not needed: Valkey holds only rebuildable data |
-| `externalRedis.url` | `""` | External Valkey (or Redis-compatible) DSN (used when `valkey.enabled: false`) — **must be set** when using an external instance |
+| `redis.enabled` | `true` | Use bundled Redis 7.4; set `false` to use `externalRedis.url` |
+| `externalRedis.url` | `""` | External Redis DSN (used when `redis.enabled: false`) — **must be set** when using external Redis |
 | `networkPolicy.enabled` | `false` | Create NetworkPolicy resources restricting pod-to-pod traffic |
 
 ### Ingress annotations
@@ -244,7 +241,7 @@ The chart ships with default annotations for nginx-ingress that match the Docker
 
 | Annotation | Default | Why |
 |---|---|---|
-| `nginx.ingress.kubernetes.io/proxy-body-size` | `35m` (derived) | Derived from the larger of `backend.settings.maxUploadSizeBytes` and `backend.settings.importMaxSizeBytes` plus 10 MB, matching the `client_max_body_size` in the Docker Compose Nginx config (`35M`). Without this, the ingress controller's default (1m) rejects file uploads and Trello imports before they reach the backend. |
+| `nginx.ingress.kubernetes.io/proxy-body-size` | `20m` | Matches the `client_max_body_size` in the Docker Compose Nginx config. Without this, the ingress controller's default (1m) rejects file uploads before they reach the backend. |
 | `nginx.ingress.kubernetes.io/proxy-read-timeout` | `86400` | WebSocket connections idle for up to 24 hours. The default (60s) kills idle WebSocket connections. |
 | `nginx.ingress.kubernetes.io/proxy-send-timeout` | `86400` | Matches the read timeout for symmetry on WebSocket connections. |
 
@@ -270,7 +267,7 @@ When `networkPolicy.enabled: true`, the chart creates a default-deny ingress pol
 - Ingress controller → frontend (port 80)
 - Frontend → backend (port 8000)
 - Backend → PostgreSQL (port 5432)
-- Backend → Valkey (port 6379)
+- Backend → Redis (port 6379)
 
 Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, Weave, etc.).
 
@@ -278,7 +275,7 @@ Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, Weave, etc.).
 
 The Helm chart runs three init containers on every deploy:
 
-1. **migrate** — `python manage.py migrate --noinput`. Since 1.2 every index and constraint Visiban adds is built without an `ACCESS EXCLUSIVE` lock, so this init container does not block the running pods it is replacing — see [Database migrations](/v1.1/development/database-migrations/).
+1. **migrate** — `python manage.py migrate --noinput`
 2. **collectstatic** — `python manage.py collectstatic --noinput` (populates whitenoise static files)
 3. **bootstrap** — `python manage.py ensure_site_admin` (creates the admin account on first install and writes the one-time password to `/run/visiban/admin_password`)
 
@@ -327,13 +324,6 @@ kubectl port-forward -n visiban svc/<release-name>-backend 8000:8000
 helm upgrade visiban helm/visiban --reuse-values
 ```
 
-The first `--reuse-values` upgrade onto chart 0.5.0 or later, from a release that
-used the Bitnami Valkey subchart, also needs
-`--set valkey.image.repository=valkey/valkey --set valkey.image.tag=8-alpine`
-(or `--reset-then-reuse-values` on Helm 3.14+). Otherwise the subchart's reused
-`bitnami/valkey:latest` defaults stop the render. See the
-[upgrade guide](/v1.1/administration/upgrade/#upgrading-to-12x).
-
 ### Upgrading PostgreSQL major versions
 
 The bundled PostgreSQL subchart does not perform in-place major version upgrades. If you have an existing deployment on PostgreSQL 16 and are upgrading to a chart version that bundles PostgreSQL 17, you must migrate your data manually:
@@ -378,23 +368,12 @@ In production (`DEBUG=False`), the API enforces the following request rate limit
 |---|---|---|
 | Anonymous requests | 300 / hour | Applies to unauthenticated API calls |
 | Authenticated users | 5000 / hour | Polling endpoints (notifications, version check) each fire every 15–30 s, so a single active user easily uses 500+ per hour |
-| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle only wraps the SPA/API endpoint. Alongside it, allauth's own `login_failed` gate (`ACCOUNT_RATE_LIMITS = "10/m/ip,5/300s/key"`) applies to **both** `/api/v1/auth/login/` (the SPA goes through allauth's rate-limited adapter, #1199) and allauth's own HTML view at `/accounts/login/` (which this DRF throttle does not wrap at all — the allauth gate is its only rate limit). That gate is two rates, both enforced everywhere it applies: 10 failed attempts / minute per IP (across any accounts), and 5 failed attempts / 5 min per account (across any IPs) |
+| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | Defense-in-depth on top of the allauth gate (5 failed attempts / 5 min per IP). Stops an attacker rotating across many usernames within the global anon ceiling |
 | User search (`/api/v1/users/search/`) | 30 / minute | Tighter limit to prevent username enumeration |
 | Invite link redemption (`/api/v1/groups/.../join/`) | 10 / hour | Low ceiling to prevent invite token brute-force scanning |
 
-Clients that exceed one of the DRF throttle scopes above receive `HTTP 429 Too Many Requests`. The standard `Retry-After` header is not set — clients should implement exponential backoff. Neither `login_failed` lockout above is a DRF throttle, and neither follows this shape: either one returns `HTTP 400 Bad Request` with `{"non_field_errors": ["Too many failed login attempts. Try again later."]}` — identical wording, so the response alone doesn't say which rate tripped. See [API Authentication](/v1.1/api/authentication/#1-obtain-a-token) for the full set of login error responses.
+Clients that exceed a limit receive `HTTP 429 Too Many Requests`. The standard `Retry-After` header is not set — clients should implement exponential backoff.
 
 :::note
 These limits are generous for normal interactive use. If you run a very large team or integrate Visiban with automation that makes frequent API calls, monitor your request volume and raise the `user` limit in `DEFAULT_THROTTLE_RATES` in `settings.py` if needed.
-:::
-
-:::note
-Because the per-IP `login_failed` rate (10 failed attempts/minute) is shared across every account attempted from that IP, a shared-NAT deployment (an office, a school, a carrier-grade NAT) can trip it on behalf of accounts that never failed a login themselves — a correct password from that IP is refused alongside the ones that were actually wrong, for up to the ~1-minute window. This is the tradeoff for closing the SPA credential-stuffing gap the per-account rate alone doesn't cover (many accounts, one IP); it is allauth's own default shape for this rate.
-:::
-
-:::note
-While the per-account login lockout is active, even the **correct** password is refused — the lockout is on the account, not on wrong guesses specifically, so a locked-out legitimate user must wait out the 5-minute window unless they use one of the two early-recovery paths below (#1203).
-
-- **A successful password reset clears it.** Visiban's reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) doesn't go through allauth's own reset flow, so it doesn't get allauth's built-in lockout-clearing for free — Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly after a successful reset instead. Since 1.2 (#1206), every attempt that names an existing account — by username or by email — counts against one lockout keyed on the account itself, and that is the bucket cleared; the username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
-- **A site admin can clear it directly**, without the user needing to complete a reset at all — `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [API Authentication](/v1.1/api/authentication/#1-obtain-a-token) for the endpoint contract.
 :::

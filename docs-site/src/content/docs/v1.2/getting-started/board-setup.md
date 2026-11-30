@@ -1,75 +1,69 @@
 ---
-title: "Mark your Done column so analytics stay honest"
+title: "Board Setup"
 lastUpdated: false
 ---
 
-Create a board from a template, adjust its columns, then mark every column where work finishes as **done**. Do it after [First boot](/v1.2/getting-started/first-boot/) and before you invite your team.
-
-**Why it matters:** These steps are what make analytics accurate from day one. Until a Done column is marked, finished work counts as work in progress.
+Complete these steps after [First Boot](/v1.2/getting-started/first-boot/) and before inviting your team — they're what make analytics accurate from day one.
 
 ## Create your first board
 
-Click **+ New board**. The Create Board modal offers 11 templates:
+When you click **+ New board**, the Create Board modal offers 11 templates: 10 pre-built pipelines (Sales Pipeline, Customer Support, Product Roadmap, and more), each with columns and a first swimlane tailored to that workflow, plus **Blank Board** for the 11th. Blank Board starts with no columns or swimlanes at all — add your own from scratch.
 
-- **10 pre-built pipelines** (Sales Pipeline, Customer Support, Product Roadmap, and more), each with columns and a first swimlane tailored to that workflow
-- **Blank Board**, which starts with no columns or swimlanes at all, so you add your own
-
-**Yes, but:** a template applies once, at creation. Afterward you can rename, reorder, add, or remove columns freely.
-
-**Go deeper:** the full template list is in [Board & Cards: Board creation](/v1.2/features/board/#board-creation).
+Templates are applied once at creation time — you can freely rename, reorder, add, or remove columns afterward. For the full list of available templates, see [Board & Cards — Board creation](/v1.2/features/board/#board-creation).
 
 ## Customizing columns
 
-Columns are the stages in your pipeline, for example Backlog, In Progress, Review, Done. If a template already gave you the right ones, skip to [Marking the Done column](#marking-the-done-column).
+Columns represent the stages in your pipeline (for example: Backlog, In Progress, Review, Done). If you used a template, you may already have the right columns in place — skip ahead to [Marking the Done column](#marking-the-done-column) if so.
 
-- **Add a column:** hover over the vertical separator between two columns. A blue **+** handle appears at its center. Click it to insert a column to the right of that separator.
-- **Rename a column:** click its name in the header. Press Enter to confirm or Escape to cancel.
-- **Everything else:** open the header's overflow menu and choose **Edit**.
+To add a column, hover over the vertical separator between any two columns on the board — a blue **+** handle appears at the center. Click it to insert a new column to the right of that separator.
 
-**Go deeper:** WIP limits, weight limits, and every other column option are in [Board & Cards: Columns](/v1.2/features/board/#columns).
+To rename a column, click its name in the column header (Enter to confirm, Escape to cancel). For full column settings, open the column header overflow menu and choose **Edit**.
+
+See [Board & Cards — Columns](/v1.2/features/board/#columns) for the full list of column options including WIP limits and weight limits.
 
 ## Marking the Done column
 
-Mark every column where work finishes as **done** (for example "Done", "Closed", or "Released") before your team moves its first card.
-
 :::caution[Required for accurate analytics]
-Until at least one column is marked as done, the dwell-time heatmap includes all columns: closed work stays in the data and distorts stage timing. Mark your completion column before your team starts moving cards.
+Until at least one column is marked as done, the dwell-time heatmap includes all columns — closed work stays visible in the data and distorts stage timing. Mark your completion column before your team starts moving cards.
 :::
 
-<a id="why-this-matters"></a>
+Every board should have at least one column designated as the completion point (for example, "Done", "Closed", or "Released"). Marking it tells Visiban to:
 
-**Why it matters:** Without a marked done column:
+- **Exclude it from the dwell-time heatmap** — so completed work does not inflate time-in-stage figures for active stages
+- **Count movements into it as completed work** — powering the 7-day and 30-day velocity figures in the Summary view
 
-- completed cards keep accumulating dwell time in their current column
-- the heatmap shows those columns as bottlenecks even though the work is finished
-- velocity counts in the Summary view stay at zero
+### Steps
 
-**How it works:** Marking a column done tells Visiban to:
-
-- **Exclude it from the dwell-time heatmap**, so completed work doesn't inflate time-in-stage figures for active stages
-- **Count a card's first entry into it as completion**, which powers the 7-day and 30-day velocity figures in the Summary view and the [flow metric](/v1.2/features/analytics/#flow-metrics) charts
-
-Archived cards use their archive timestamp as the exit time, so they don't accumulate dwell time after archiving.
-
-<a id="steps"></a>
-
-**To mark it:**
-
-1. Open the header overflow menu on your Done column (the **⋯** icon that appears on hover).
+1. Open the column header overflow menu on your Done column (the **⋯** icon that appears on hover).
 2. Choose **Edit**.
 3. Check **Mark as done column**.
 4. Save.
 
-**Yes, but:** the column label doesn't change on the board. The "done" designation shows up only in analytics views. You can mark more than one column as done, for example both "Closed Won" and "Closed Lost".
+The column label does not change on the board — the "done" designation is only reflected in analytics views. You can mark multiple columns as done (for example, both "Closed Won" and "Closed Lost").
 
-:::tip[Check that it took]
-Open the Analytics view. A note below the heatmap shows how many done columns are excluded from the calculation.
+:::tip
+To verify the setting took effect, open the Analytics view. A note below the heatmap shows how many done columns are excluded from the calculation.
 :::
 
-<a id="demo-board"></a>
+## Why this matters
 
-**Want a reference board?** If you seeded the instance with demo data (`python manage.py seed_demo_data`), the demo board already has `is_done` set on its terminal column. Inspect it before configuring your own.
+Without a marked done column:
 
-<a id="next-steps"></a>
+- Cards that have been completed continue to accumulate dwell time in their current column
+- The heatmap shows those columns as bottlenecks even though the work is finished
+- Velocity counts in the Summary view stay at zero
 
-**Next:** [Invite your team](/v1.2/getting-started/first-boot/#inviting-your-team) with invite links or a registration mode. **Go deeper:** [Analytics](/v1.2/features/analytics/) covers the dwell-time heatmap, stalled cards, and CSV export.
+With a marked done column:
+
+- The heatmap covers only active in-flight stages
+- Archived cards use their archive timestamp as the exit time, so they do not accumulate dwell time after archiving
+- Velocity counts reflect real throughput
+
+## Demo board
+
+If you seeded the instance with demo data (`python manage.py seed_demo_data`), the demo board comes pre-configured with `is_done` set correctly on its terminal column. You can inspect it as a reference before configuring your own boards.
+
+## Next steps
+
+- [Invite your team](/v1.2/getting-started/first-boot/#inviting-your-team) — generate invite links or set the registration mode
+- [Analytics](/v1.2/features/analytics/) — full reference for the dwell-time heatmap, stalled cards, and CSV export

@@ -1,107 +1,215 @@
 ---
-title: "Why Visiban, and when to pick something else"
+title: "Why Visiban"
 lastUpdated: false
 ---
 
-> **Reflects 1.3.** Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age), the bottleneck panel and the Swimlanes view are new in 1.3; 1.2 does not have them.
-
-<a id="the-one-sentence-answer"></a>
-
-**See how work flows. Know what needs attention.**
-
-Visiban is a Kanban board with a swimlane for every customer, project or workstream. We call this entity-centric Kanban: every row is an entity, the thing the work is about. Every card movement is permanently recorded, and that history becomes cycle time, throughput, aging work in progress, bottlenecks, and blocked work (Analytics is in beta). It is open source, self-hosted, and Apache 2.0. Any AI agent you already run can query and update the board through your own API token.
-
-**Why it matters:** Picking the wrong tool is expensive for a team. So this page names the four things that set it apart, and says plainly where other tools are better.
-
-**In short:** See how work actually moves, on a board whose rows are your customers or projects, where every move is on the record. Analytics is in beta.
-
-**For your manager:** *"It's the board, but each row is one client, it shows where work is slow or stuck from a full audit trail of what moved when, and it runs on our own infrastructure with our own SSO."*
+> **Reflects 1.2**
 
 :::note[Competitive claims are dated]
-Each claim about another product carries the date it was checked. Projects change their licensing and feature gating without notice. If a claim is more than a few months old, verify it before you rely on it. We'd rather you catch us out of date than trust a stale page.
+Every statement about another product below carries the date it was verified. Projects change
+their licensing and feature gating without notice — if a claim here is more than a few months
+old, check it yourself before relying on it. We would rather you catch us out of date than
+trust a stale page.
 :::
 
-<a id="what-actually-makes-it-different"></a>
+## The one-sentence answer
 
-## Four things that make it different
+**Visiban is an open-source, self-hosted Kanban board where every row is an entity — customers, projects, teams — every
+card movement is permanently recorded, and any AI agent you already run can query and update the
+board through your own API token.**
 
-Visiban does many things, but other tools do those too. These four are what set it apart.
+Or, compressed: *kill the spreadsheet, see how work actually moves, interrogate it with your own AI —
+every move on the record.*
 
-<a id="1-rows-are-entities-and-rows-carry-data"></a>
+If you need a sentence for your manager: *"It's the board, but each row is one client, it keeps a
+full audit trail of what moved when, and it runs on our own infrastructure with our own SSO."*
 
-### 1. Rows are entities, and they carry data
+## What actually makes it different
 
-**The big picture:** Most boards treat rows as an afterthought: a label, or nothing at all. In Visiban a swimlane is a first-class object, such as one customer, one project, or one team. It has a name, a position, and *(as of 1.2)* **typed custom fields of its own**.
+Four things. Everything else Visiban does, something else also does.
 
-**Why it matters:** That last part is why teams stop keeping a spreadsheet beside the board. The spreadsheet exists because most boards hold *cards* but not *the thing the cards are about*. A renewal date, an account tier, a contract value, or a region belongs to the row, not to any one card.
+### 1. Rows are entities, and rows carry data
 
-**Go deeper:** [Custom Fields](/v1.2/features/custom-fields/)
+Most boards give you columns (stages) and treat rows as an afterthought — a label, or nothing at
+all. In Visiban a swimlane is a first-class object: one customer, one project, one team. It has a
+name, a position, and — as of 1.2 — **typed custom fields of its own**.
 
-<a id="2-movement-history-is-not-an-activity-log"></a>
+That last part is the reason teams stop keeping a spreadsheet next to their board. The spreadsheet
+usually exists because the board can hold *cards* but not *the thing the cards are about*. A renewal
+date, an account tier, a contract value, a region — that data belongs to the row, not to any single
+card in it.
 
-### 2. Flow intelligence is built on the movement history
+See [Custom Fields](/v1.2/features/custom-fields/).
 
-**How it works:** Visiban records every card movement as structured data: from column, to column, from swimlane, to swimlane, actor, and timestamp. It keeps the records permanently. [Analytics](/v1.2/features/analytics/) *(beta)* turns them into cycle time, throughput, WIP age, bottlenecks, and blocked time, grouped around four questions: what is happening, how fast work moves, where it is stuck, and why. Its [Swimlanes view](/v1.2/features/analytics/#swimlanes-view) compares lanes by cycle time and blocked time.
+### 2. Movement history is not an activity log
 
-**Why it matters:** In an incident retrospective you can ask *"how long did this actually sit in Review, and how does that compare to the last thirty cards?"* You get an answer, not a scroll-back.
+Plenty of tools log activity. Visiban records every card movement as structured data — from-column,
+to-column, from-swimlane, to-swimlane, actor, timestamp — and keeps it permanently, as the substrate
+for cycle-time and bottleneck analysis rather than as a human-readable feed.
 
-**Yes, but:** Analytics is a beta feature, and its numbers are best read as directional guidance. Visiban describes how work has flowed. It does not forecast delivery dates or recommend actions.
+The practical difference shows up in an incident retrospective: you can ask *"how long did this
+actually sit in Review, and how does that compare to the last thirty cards?"* and get an answer, not
+a scroll-back.
 
-**Go deeper:** [Card History](/v1.2/features/card-history/) and [Analytics](/v1.2/features/analytics/)
+See [Card History](/v1.2/features/card-history/) and [Analytics](/v1.2/features/analytics/).
 
-### 3. Bring your own agent: nothing leaves your install
+<a id="3-bring-your-own-agent-nothing-leaves-your-install"></a>
 
-**How it works:** Visiban ships a first-class [MCP server](/v1.2/features/mcp-server/). Any MCP-capable assistant you already run can list boards, query cards, and make changes. It authenticates with a [scoped personal access token](/v1.2/features/personal-access-tokens/) that you issue and can revoke.
+### 3. Bring your own agent — nothing leaves your install
 
-**Be precise about this:** **Visiban does not ship AI features.** There is no bundled model, no vendor relationship, no telemetry, and no data egress. Visiban ships the *interface*. You bring the model, which can be a local one, and your board data never leaves the machine you installed it on.
+Visiban ships a first-class [MCP server](/v1.2/features/mcp-server/). Any MCP-capable assistant you
+already run can list boards, query cards, and make changes, authenticated with a
+[scoped personal access token](/v1.2/features/personal-access-tokens/) you issue and can revoke.
 
-**Yes, but:** If you want a tool that summarizes your standup out of the box, Visiban is the wrong choice. Pick something else. For a self-hosting team, keeping data in-house is usually the point.
+The distinction worth being precise about: **Visiban does not ship AI features.** There is no bundled
+model, no vendor relationship, no telemetry, and no data egress. What Visiban ships is the
+*interface*. You bring the model — including a local one — and your board data never leaves the
+machine you installed it on.
 
-<a id="4-sso-is-in-the-open-source-core-free"></a>
+For a self-hosting team, that is usually the point. If you want a tool that summarizes your standup
+for you out of the box, Visiban is the wrong choice and you should pick something else.
 
-### 4. SSO is in the free, open-source core
+### 4. SSO is in the open-source core, free
 
-**How it works:** OIDC and OAuth are part of the Apache-2.0 core. That covers Google, GitHub, GitLab, and any OIDC-compliant provider such as Keycloak, Okta, or Authentik. SSO is not a paid tier or an add-on.
+OIDC and OAuth — Google, GitHub, GitLab, and any OIDC-compliant provider such as Keycloak, Okta, or
+Authentik — are part of the Apache-2.0 core. Not a paid tier, not an add-on.
 
-**Why it matters:** Identity is the feature self-hosted project tools most often put behind a paywall. It is also the one that most often forces a team onto a commercial tier it otherwise wouldn't need. Ours is a deliberate position, so check it against the alternatives.
+This is a deliberate position — check it against the alternatives. Identity is the
+feature most commonly moved behind a paywall in self-hosted project tools, and the one that
+most often forces a team onto a commercial tier they otherwise would not need.
 
-**Go deeper:** [OAuth and SSO](/v1.2/getting-started/oauth/)
+See [OAuth Setup](/v1.2/getting-started/oauth/).
 
 ## How it compares
 
-This is the honest version: each of these tools is better than Visiban at something.
+The honest version. Each of these tools is better than Visiban at something, and this section says
+what.
 
-| Instead of | Pick it if | Pick Visiban if | Checked |
-|---|---|---|---|
-| <a id="vs-trello"></a>**Trello** | You want zero setup, SaaS is fine, and cards in columns cover your needs. Its power-up ecosystem is enormous, and Visiban has nothing like it. | You need self-hosting, entity-shaped rows with their own data, or a real audit trail. Trello's swimlanes are a view option, not a data model. Its activity log isn't built for cycle-time analysis. Visiban imports Trello JSON exports directly: see [Import from Trello](/v1.2/features/trello-import/). | 2026-09 |
-| <a id="vs-linear"></a>**Linear** | You're a cloud-native product team. Its interface and keyboard model are genuinely excellent. Its cycle and triage workflow is more opinionated and polished than anything Visiban offers. For a software team that doesn't need self-hosting, it's very hard to beat. | Self-hosting is a requirement, or your rows are customers rather than sprints. Linear is cloud-only and models work around engineering cycles, not per-account pipelines. | 2026-09 |
-| <a id="vs-gitlab-github-issue-boards"></a>**GitLab / GitHub issue boards** | All your work already lives in one repository. The native board is free and already holds your issues, and another tool is real operational cost for marginal gain. This is the right call more often than vendors like us admit. | Work spans repositories, accounts, or teams that don't map to a repo. Or you need per-account swimlanes, or cycle-time data the native boards don't compute. Visiban can also *mirror* a repository's issues as a read-only board with the [Issue Board Lens](/v1.2/features/issue-board-lens/). That is often a better first step than migrating anything. | 2026-09 |
-| <a id="vs-monday-clickup-asana"></a>**Monday / ClickUp / Asana** | You need breadth: forms, docs, time tracking, dashboards, portfolio rollups, and a large integrations catalog in one product. Their reporting is more mature than Visiban's and will stay that way. We aren't trying to close that gap. | You want one thing done well, self-hosted, without per-seat pricing, and that breadth is cost rather than value to you. | 2026-09 |
-| <a id="vs-leankit"></a>**Planview LeanKit** (now marketed as Planview AgilePlace) | You want a commercial lean/Kanban product with a vendor behind it. It offers lane and sub-lane WIP limits, parent-child card connections, board automation, and built-in metrics. It also connects to Planview's portfolio products for roll-ups across teams and programs. Visiban has no portfolio layer, and its automation rules are enterprise-tier. For a larger organization that already runs on Planview, it's the better fit. | You want to self-host (Planview describes it as a SaaS offering, and we found no self-hosted option published). Or you want rows that are entities with typed fields of their own, permanent structured movement history, OIDC SSO in the free core, or an MCP interface where board data never leaves your install. | 2026-11. **Verify first:** Planview sells by quote and its docs sit partly behind a login, so confirm deployment options and which plan includes SSO. |
-| <a id="vs-notion"></a>**Notion** | The board is one view of a flexible database, and the writing matters as much as the workflow. | You need WIP enforcement and movement history. Notion's board is a presentation of a database. It doesn't track how long something sat in a state, and it won't stop you overloading a column. | 2026-09 |
-| <a id="vs-vikunja-plane"></a>**Vikunja / Plane** | You want a broader self-hosted task suite with Gantt charts, sprints, and multiple project views. They cover more surface than Visiban. | You want Kanban specifically, done deeper rather than wider. | 2026-09 |
-| <a id="vs-planka"></a>**Planka** | You want a close, mature Trello clone and its licensing works for you. | You need SSO without a commercial tier (Planka moved OIDC support to its Pro offering in August 2026). Or you need the swimlane data model and movement history. | 2026-09. **Verify first:** this is the claim most likely to change. |
-| <a id="vs-wekan-kanboard-focalboard"></a>**WeKan / Kanboard / Focalboard** | They already work for you. WeKan and Kanboard are long-lived and battle-tested, and a tool your team already knows has real value. | You plan to run the tool for years. Focalboard is unmaintained since Mattermost discontinued it, and Kanboard is in maintenance mode. Weigh that in your evaluation. | 2026-09 |
-
-**Yes, but: Visiban won't grow into a project suite.** Visiban [deliberately doesn't ship Gantt charts, sprints, or capacity planning](/v1.2/architecture/overview/), and there are no plans to add them. If those are on your list, Vikunja or Plane is a better fit, and we'd rather you knew now.
-
-<a id="vs-a-real-crm"></a>
-
-### If you're running a sales pipeline, use a CRM
+### vs. Trello
 
 *Checked 2026-09.*
 
-**The big picture:** Kanban boards get pressed into service as sales pipelines all the time. EspoCRM, Twenty, and self-hosted Odoo are free and self-hostable. Any of them will beat a board at contact management, email sync, quoting, and revenue reporting, because a board isn't shaped to do those things.
+**Pick Trello if** you want zero setup, you are fine with SaaS, and your team's needs are covered by
+cards in columns. Trello's power-up ecosystem is enormous and Visiban has nothing like it.
 
-**Yes, but:** Visiban is a reasonable fit for a *lightweight* pipeline, where the stages matter more than the contact history. It's the wrong tool the moment you need to know who you emailed last Tuesday.
+**Pick Visiban if** you need self-hosting, entity-shaped rows with their own data, or a real audit
+trail. Trello's swimlanes are a view option rather than a data model, and its activity log is not
+built for cycle-time analysis.
+
+Visiban imports Trello JSON exports directly — see [Import from Trello](/v1.2/features/trello-import/).
+
+### vs. Linear
+
+*Checked 2026-09.*
+
+**Pick Linear if** you are a cloud-native product team. Linear's interface and keyboard model are
+genuinely excellent, its cycle/triage workflow is more opinionated and more polished than anything
+Visiban offers, and for a software team that does not need self-hosting it is very hard to beat.
+
+**Pick Visiban if** self-hosting is a requirement, or your rows are customers rather than sprints.
+Linear is cloud-only and models work around engineering cycles, not per-account pipelines.
+
+<a id="vs-gitlab-github-issue-boards"></a>
+
+### vs. GitLab / GitHub issue boards
+
+*Checked 2026-09.*
+
+**Pick the native board if** all your work already lives in one repository. It is free, it is where
+your issues already are, and adding another tool is real operational cost for marginal gain. This is
+the right call more often than vendors like us admit.
+
+**Pick Visiban if** work spans repositories, accounts, or teams that do not map to a repo; if you
+need per-account swimlanes; or if you need cycle-time data the native boards do not compute.
+
+Visiban can also *mirror* a repository's issues as a read-only board — see
+[Issue Board Lens](/v1.2/features/issue-board-lens/) — which is often the better first step than
+migrating anything.
+
+<a id="vs-monday-clickup-asana"></a>
+
+### vs. Monday / ClickUp / Asana
+
+*Checked 2026-09.*
+
+**Pick these if** you need breadth: forms, docs, time tracking, dashboards, portfolio rollups, and a
+large integrations catalog in one product. Their reporting is more mature than Visiban's and will
+stay that way — this is not a gap we are trying to close.
+
+**Pick Visiban if** you want one thing done well, self-hosted, without per-seat pricing, and the
+breadth is cost rather than value.
+
+### vs. Notion
+
+*Checked 2026-09.*
+
+**Pick Notion if** the board is one view of a flexible database and the writing matters as much as
+the workflow.
+
+**Pick Visiban if** you need WIP enforcement and movement history. Notion's board is a presentation
+of a database; it does not track how long something sat in a state, and it will not stop you
+overloading a column.
+
+<a id="vs-vikunja-plane"></a>
+
+### vs. Vikunja / Plane
+
+*Checked 2026-09.*
+
+**Pick these if** you want a broader self-hosted task suite — Gantt charts, sprints, multiple project
+views. They cover more surface than Visiban does.
+
+**Pick Visiban if** you want Kanban specifically and want it to go deeper rather than wider. Visiban
+[deliberately does not ship Gantt, sprints, or capacity planning](/v1.2/architecture/overview/) and
+is not planning to. If those are on your list, one of these is a better fit and we would rather you
+knew now.
+
+### vs. Planka
+
+*Checked 2026-09. Verify before relying on this — it is the claim most likely to change.*
+
+**Pick Planka if** you want a close, mature Trello clone and its licensing works for you.
+
+**Pick Visiban if** you need SSO without a commercial tier — Planka moved OIDC support to its Pro
+offering in August 2026 — or if you need the swimlane data model and movement history.
+
+<a id="vs-wekan-kanboard-focalboard"></a>
+
+### vs. WeKan / Kanboard / Focalboard
+
+*Checked 2026-09.*
+
+**Pick these if** they already work for you. WeKan and Kanboard are long-lived and battle-tested, and
+a tool your team already knows has real value.
+
+**Consider the maintenance question:** Focalboard is unmaintained following Mattermost's
+discontinuation, and Kanboard is in maintenance mode. For a tool you intend to run for years, that
+belongs in the evaluation.
+
+### vs. a real CRM
+
+*Checked 2026-09.*
+
+Worth stating plainly, because Kanban boards get pressed into service as sales pipelines constantly:
+**if you are running a sales pipeline, use a CRM.** EspoCRM, Twenty, and self-hosted Odoo are free,
+self-hostable, and will beat any board on contact management, email sync, quoting, and revenue
+reporting — because those are not things a board is shaped to do.
+
+Visiban is a reasonable fit for a *lightweight* pipeline where the stages matter more than the
+contact history. It is the wrong tool the moment you need to know who you emailed last Tuesday.
 
 ## Who Visiban is not for
 
-- Teams that need Gantt charts, sprint ceremonies, or capacity planning. This is a deliberate scope boundary, not a gap on the roadmap.
-- Teams that want AI features rather than an AI interface.
-- Anyone who needs a mature marketplace of third-party integrations.
-- Sales teams who need a CRM (see above).
+- Teams that need Gantt charts, sprint ceremonies, or capacity planning — that is a deliberate scope
+  boundary, not a roadmap gap
+- Teams that want AI features rather than an AI interface
+- Anyone who needs a mature third-party integration marketplace
+- Sales teams who need a CRM (see above)
 
-<a id="related"></a>
+## Related
 
-**Go deeper:** [Install it](/v1.2/getting-started/installation/) · [Set up swimlanes and columns](/v1.2/getting-started/board-setup/) · [Connect an agent](/v1.2/features/mcp-server/) · [See what the movement history buys you](/v1.2/features/analytics/)
+- [Installation](/v1.2/getting-started/installation/) — get it running
+- [Board Setup](/v1.2/getting-started/board-setup/) — swimlanes and columns
+- [Custom Fields](/v1.2/features/custom-fields/) — typed data on cards and rows
+- [MCP Server](/v1.2/features/mcp-server/) — connect an agent
+- [Analytics](/v1.2/features/analytics/) — what the movement history buys you

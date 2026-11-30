@@ -20,12 +20,9 @@ This document records the OSS vs enterprise classification for every feature are
 | OIDC authentication (generic) | OSS | Extension of existing OAuth stack; no new dependency | #349 |
 | SSO / SAML | Enterprise | See OIDC vs SAML ruling below | — |
 | Card-level activity (CardMovement) | OSS | Core collaborative feature — teams need their own card history | — |
-| AdminActionLog (instance admin control-plane actions) | OSS | Fixed, narrow record of a closed set of admin toggles (maintenance mode, registration mode, uploads, email config); no configurable retention or SIEM export. See [Audit log (split)](#audit-log-split) | #1126 |
-| BoardExportLog (board export history) | OSS | Fixed, narrow record of successful board exports (actor, role, format, row count); no configurable retention or SIEM export. See [Audit log (split)](#audit-log-split) | #842 |
 | System-wide compliance audit log | Enterprise | Compliance tooling; card-level history in OSS is sufficient for small teams | #350→enterprise |
 | Hard WIP enforcement | OSS | Core Kanban mechanism; soft-only enforcement does not work | #344 |
-| Outgoing webhooks (per-board, signed, best-effort) | OSS | Minimum integration surface for a team tool; delivered from the change feed with no task queue. Reversed from Enterprise on 2026-04-15 | #863 |
-| Webhook operations layer (guaranteed delivery, delivery log + replay, account-wide subscriptions, delivery audit) | Enterprise | Reliability and support tooling for hosted and large operators; basic webhooks work without it | enterprise #44 |
+| Outgoing webhooks | Enterprise | Integration with external services; small teams can work inside Visiban without them | #345→enterprise |
 | Saved filters per user per board | OSS | Basic productivity feature for boards with many swimlanes | #343 |
 | Movement history search + filter view | OSS | Teams need to query their own audit trail | #342 |
 | Movement history delivery report export (CSV/PDF) | Enterprise | Formatted compliance/client reporting artifact | #342 note |
@@ -37,7 +34,7 @@ This document records the OSS vs enterprise classification for every feature are
 | User offboarding flow (deactivate + transfer) | OSS | Basic team membership management | #347 |
 | Invite link controls (expiry, single-use, revoke) | OSS | Basic security hygiene for any team onboarding members | #346 |
 | External ref field on Card (PR/issue link) | OSS | Basic workflow data field; Phase 1 of GitHub/GitLab integration | #352 Phase 1 |
-| Auto PR-to-card link from commits/PRs | OSS | Superseded #352 Phase 2 once outgoing webhooks stopped being Enterprise; rescoped as a per-board *inbound* webhook from the git provider. The auto-transition-on-merge slice still needs an enterprise-check before build (see #857) | #857 |
+| Auto PR-to-card link via webhooks | Enterprise | Depends on enterprise webhook feature | #352 Phase 2 |
 | URL filter state persistence (bookmarkable views) | OSS | Basic navigation feature for all users | #353 OSS portion |
 | Filtered share link for external clients | Enterprise | Combines base share token with filter state; guest-link layer | #353 enterprise portion |
 | Dark/light mode theme toggle | OSS | Basic accessibility; per-user preference | #355 |
@@ -58,7 +55,7 @@ This document records the OSS vs enterprise classification for every feature are
 | Scheduled report emails | Enterprise | Automated digest delivery | enterprise #13 |
 | Custom dashboards (multi-board widgets) | Enterprise | Advanced cross-board visibility | enterprise #14 |
 | Slack/Teams notifications | Enterprise | Third-party integrations | enterprise #16 |
-| Board template visual editor | Enterprise | Basic template creation via API/admin, or installed-package registration (see `TEMPLATE_PROVIDERS`, #1115), is sufficient for OSS | enterprise #3 |
+| Board template visual editor | Enterprise | Basic template creation via API/admin is sufficient for OSS | enterprise #3 |
 | Data retention policies (auto-delete/archive) | Enterprise | Compliance/legal-hold tooling; manual archiving is OSS | enterprise #19 |
 | Multi-tenancy / organization management | Enterprise | Multiple groups under one billing entity | enterprise #21 |
 | Usage quotas and plan limits | Enterprise | SaaS tier management | enterprise #22 |
@@ -102,20 +99,9 @@ The audit log is split across OSS and enterprise by scope:
 
 `CardMovement` and `CardActivity` record what happened to individual cards. This is a core collaborative feature that teams rely on daily. It exists in the OSS codebase and will stay there.
 
-**OSS — feature-scoped security logs**
-
-Two further OSS tables each record a *fixed, enumerable* set of privileged actions, narrow to a single feature rather than a general-purpose audit product:
-
-- **`AdminActionLog`** (#1126) records instance-wide admin control-plane actions — maintenance mode enabled/disabled, the maintenance notice changed, registration mode changed, uploads enabled/disabled, and email settings changes. Read-only via `GET /api/v1/admin/action-log/`, restricted to site admins (`_ADMIN_PERMISSIONS`); there is no write or delete endpoint. There is deliberately no retention pruner — the table grows by a handful of rows a month — and no configurable retention, arbitrary per-object diffing, or SIEM export. See the "Scope — deliberately narrow" section of the model docstring (`backend/accounts/models.py`).
-- **`BoardExportLog`** (#842) records successful board exports for a single board — actor, role held at export time, export format, row count, and timestamp. Read-only via `GET /api/v1/boards/{id}/export-history/`, restricted to board admins (and site admins). `AdminActionLog` explicitly reuses this table's shape, lifted to instance scope (see its docstring).
-
-Both exist to answer "who did this privileged thing, and when?" for a specific, bounded action — not to serve as a general compliance audit trail. Neither table takes configuration, diffs arbitrary objects, or exports anywhere; that is what keeps them in OSS rather than the enterprise product below.
-
 **Enterprise — system-wide compliance audit log**
 
-A compliance audit log records board lifecycle events (created, deleted, archived), membership changes, and admin actions **beyond the closed set `AdminActionLog` already covers in OSS** — configurable per the operator's compliance policy rather than a fixed enum. It may export to a SIEM and enforce configurable retention policies. This serves security and compliance buyers, not small teams.
-
-> **Reconciling with `AdminActionLog` / `BoardExportLog` (#1248).** "Admin actions" in the paragraph above describes the enterprise product's *configurable, system-wide* scope, not a rule that any record of an admin action belongs in enterprise. The two OSS tables above are deliberately narrow — a closed set of control-plane toggles, and board exports, respectively — with no retention configuration and no SIEM export; that narrowness, not the mere existence of an admin-action record, is what keeps them in OSS. If either table ever grows configurable retention, arbitrary diffing, or SIEM export, revisit this ruling — until then they are the OSS side of the split this section describes, not candidates for it.
+A compliance audit log records board lifecycle events (created, deleted, archived), membership changes, and admin actions. It may export to a SIEM and enforce configurable retention policies. This serves security and compliance buyers, not small teams.
 
 **OSS extension points required** (before the enterprise audit log can be built):
 
@@ -165,30 +151,31 @@ The OSS analytics page must expose an `ANALYTICS_EXTENSIONS` registration point 
 
 ---
 
-### Outgoing webhooks (OSS) vs webhook operations (Enterprise)
+### Outgoing webhooks (Enterprise)
 
-Basic outgoing webhooks are OSS: per-board subscriptions, HMAC-signed, delivered in order from the [board change feed](/v1.1/api/events/) by a scheduled command, with best-effort retry. This reverses the original Enterprise ruling. On 2026-04-15 enterprise #39 was closed in favor of an OSS implementation (#740, consolidated into #863 on 2026-09-14). Webhooks are the minimum integration surface a team tool is evaluated on, and self-hosted alternatives commonly ship them free.
+Outgoing webhooks are classified enterprise. A small team can track work end-to-end inside Visiban without pushing events to external systems.
 
-The operations layer is Enterprise: guaranteed delivery on a durable queue, a delivery log with replay, account-wide subscriptions, and a delivery audit trail. These make webhooks supportable at hosted or large-operator scale. A small team works without them, and consumers that need exact delivery can poll the change feed directly.
+**OSS extension point required:** The OSS core must fire card-level signals so enterprise can subscribe the webhook dispatcher without wrapping individual view methods:
 
-**OSS extension points:**
+```python
+# boards/signals.py — required before enterprise webhook feature (#39) can be built
+post_card_created    # sender=Card, kwargs: card, actor
+post_card_moved      # sender=Card, kwargs: card, from_column, to_column, actor
+post_card_closed     # sender=Card, kwargs: card, actor
+post_card_updated    # sender=Card, kwargs: card, changed_fields, actor
+```
 
-- **The change feed** (#1114, shipped in 1.2) is the delivery source. It is durable, ordered, and replayable by cursor, and it covers every board event type. The Enterprise dispatcher reads it exactly as the OSS one does.
-- **`BOARD_EVENT_HOOKS`** (`boards/hooks.py`, planned in #863) is a list-append hook called on commit from `record_board_event()` with `(board_id, event_type, event_id)`. It is a nudge only ("check the feed now"), so a missed call self-heals from the cursor.
+A `VISIBAN_WEBHOOK_BACKEND` registration pattern must also be defined in OSS settings.
 
-The earlier design, `post_card_created/moved/closed/updated` signals plus a `VISIBAN_WEBHOOK_BACKEND` setting, is **superseded and will not be built**. The change feed covers far more than four card events. For in-process card lifecycle reactions (such as automation), use `CARD_MUTATION_HOOKS`.
-
-**Issue:** OSS webhooks in #863. Enterprise operations layer in enterprise #44. Slack/Teams channel apps are separate — see [Transactional email notifications vs channel integrations](#transactional-email-notifications-oss-vs-channel-integrations-enterprise).
+**Issue:** enterprise #39 (transferred from OSS #345).
 
 ---
 
 ### PATs (OSS) vs service account tokens (Enterprise)
 
-OSS Personal Access Tokens are user-tied and limited to 10 per user. Since 1.2 they also carry [scopes](/v1.1/features/personal-access-tokens/#scopes) (`read`, `write`, `admin`, `mcp:read`, `mcp:write`), so a token can be issued with less authority than its owner. They are sufficient for small teams doing CI/CD automation and for granting an AI agent least-privilege access.
+OSS Personal Access Tokens are user-tied, carry the user's full access rights, and are limited to 10 per user. They are sufficient for small teams doing CI/CD automation.
 
-Scoped tokens moved into OSS with #1110 and are no longer an enterprise differentiator. The project's own test decides it: the MCP server is OSS, agent credentials are issued against OSS PATs, and least privilege for a credential a user is *told* to hand to an agent is necessary rather than premium. Withholding it would have meant shipping an OSS feature that can only be used unsafely.
-
-Enterprise service account tokens remain distinct on the axis that actually separates them: they are **not tied to a real user account**, so they survive offboarding, do not inherit a person's board memberships, and are intended for strict security environments where personal-credential use in automation is prohibited. Enterprise may also add **per-board** scoping; OSS scopes constrain the kind of operation, not the set of boards.
+Enterprise service account tokens are not tied to a real user account. They support board-scoped permissions (read-only vs read-write) and are intended for strict security environments where personal-credential use in automation is prohibited.
 
 **Boundary documentation:** see [Personal Access Tokens](/v1.1/features/personal-access-tokens/) for OSS PAT scope. The service-account distinction must be documented in the enterprise repo before enterprise #17 is implemented.
 
@@ -200,7 +187,7 @@ SMTP delivery of in-app notification events (card assigned, @mention, due date, 
 
 Slack/Teams channel delivery and other third-party integrations are enterprise.
 
-**OSS extension point:** `post_notification_created` (`boards/signals.py`), shipped in 1.2 — enterprise subscribes additional delivery backends (Slack, Teams, richer email templates) without modifying OSS files. Every notification creation path in OSS routes through `boards.services.notifications.create_notifications`, which is what makes the seam complete: three of the six creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have silently skipped them. A test in `boards/tests/test_extensibility.py` fails if a new creation site bypasses the funnel.
+**OSS extension point required:** The OSS notification system must fire a `post_notification_created` signal so enterprise can subscribe additional delivery backends (Slack, Teams, email templates) without modifying OSS files.
 
 **Issue:** OSS transactional email tracked in #356. Enterprise channel delivery in enterprise #34.
 
@@ -224,19 +211,11 @@ Manual card archiving is OSS (existing feature). Automated retention policies (a
 | Enterprise settings include (`enterprise.settings.*`) | All enterprise settings overrides | ✅ Implemented — `visiban/settings.py` (#716) |
 | `post_board_created/deleted/member_added/removed` signals | Enterprise audit log (enterprise #28) | Not yet implemented |
 | `VISIBAN_AUDIT_BACKEND` setting | Enterprise audit log | Not yet implemented |
-| `post_card_created/moved/closed/updated` signals (superseded) | — | Superseded, will not be built: card lifecycle is covered by `CARD_MUTATION_HOOKS` (below) and every board event by the change feed (#1114) |
-| `VISIBAN_WEBHOOK_BACKEND` setting (superseded) | — | Superseded, will not be built: webhooks are OSS (#863); the Enterprise operations layer (enterprise #44) consumes the change feed and `BOARD_EVENT_HOOKS` |
-| `CARD_MUTATION_HOOKS` list (`boards/hooks.py`) | Enterprise automation (enterprise #69) and any in-process reaction to card create/update/move/delete/archive/restore | ✅ Implemented — `boards/hooks.py`, fired on commit from `boards/services/cards.py`; pinned by `boards/tests/test_card_mutation_hooks.py` |
-| Board change feed (`GET /api/v1/boards/{id}/events/`) | OSS webhooks (#863), Enterprise webhook operations (enterprise #44), any out-of-process consumer | ✅ Implemented — #1114, contract in [`docs/api/events.md`](/v1.1/api/events/) |
-| `BOARD_EVENT_HOOKS` list (`boards/hooks.py`) | Enterprise webhook operations (enterprise #44) — wake signal for a queue-backed dispatcher | Not yet implemented — planned in #863 |
-| `VISIBAN_AUTOMATION_BACKEND` setting | Enterprise automation (enterprise #69) | Not yet implemented |
+| `post_card_created/moved/closed/updated` signals | Enterprise webhooks (enterprise #39), automation (enterprise #8) | Not yet implemented |
+| `VISIBAN_WEBHOOK_BACKEND` setting | Enterprise webhooks | Not yet implemented |
+| `VISIBAN_AUTOMATION_BACKEND` setting | Enterprise automation (enterprise #8) | Not yet implemented |
 | `MOVEMENT_EXPORT_BACKENDS` list (`boards/hooks.py`) | Enterprise delivery report export (#342 enterprise) | ✅ Implemented — `boards/hooks.py` |
 | `ANALYTICS_EXTENSIONS` list (`boards/hooks.py`) | Enterprise advanced analytics (#341 enterprise) | ✅ Implemented — `boards/hooks.py` |
-| `TEMPLATE_PROVIDERS` list (`boards/hooks.py`) | External board-template registration by installed packages (#1115; tracked further in #504) | ✅ Implemented — `boards/hooks.py` + `boards/template_sync.py`, synced via `post_migrate` in `BoardsConfig.ready()` |
-| `CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **card** values (#371) | ✅ Implemented — `boards/hooks.py`, applied at the serializer boundary |
-| `SWIMLANE_CUSTOM_FIELD_VALIDATORS` list (`boards/hooks.py`) | Enterprise per-type custom field validators, **swimlane row** values (#1140) | ✅ Implemented — `boards/hooks.py`, applied at the serializer boundary. A separate list from the card one, not a widening of it: a validator registered against the card signature may read card-only attributes, so feeding it a swimlane definition could raise. A validator that is generic across both levels registers in both lists. |
-| `custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **card** values (#371) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/custom_fields.py` |
-| `swimlane_custom_field_value_changed` signal (`boards/signals.py`) | Enterprise custom field change audit trail, **swimlane row** values (#1140) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/custom_fields.py`. Separate from the card signal for the same reason as the validator list above — reusing it would mean sending `card=None` to receivers that guarantee a card. |
-| `post_notification_created` signal (`boards/signals.py`) | Enterprise channel delivery (enterprise #34) | ✅ Implemented — `boards/signals.py`, sent from `boards/services/notifications.py` (#356). **Opposite dispatch convention to the two custom-field signals above:** sent *after* the enclosing transaction commits (via `transaction.on_commit`) and with `send_robust`, so a receiver that raises is logged and dropped and cannot roll back the notification it is reporting or fail the request. When no transaction is open — both notification management commands, and the description-mention path — `on_commit` runs the callback immediately and synchronously, so a receiver doing network I/O owns its own timeout. Kwargs: `notification`, `recipient`, `actor`, `context` (a per-`action_type` dict carrying detail that is not reachable from the row, such as the comment body or the from/to column names). |
+| `post_notification_created` signal | Enterprise channel delivery (enterprise #34) | Not yet implemented |
 | `BaseSnapshotStorage` / `SNAPSHOT_STORAGE_BACKEND` | Enterprise S3 snapshots (enterprise #37) | Not yet implemented |
 | `post_reminder_due` signal | Enterprise reminder delivery (enterprise #35) | Not yet implemented |

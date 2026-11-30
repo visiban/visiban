@@ -1,13 +1,10 @@
 ---
-title: "Deploy try.visiban.com, and verify what CI cannot"
+title: "Hosted Demo (try.visiban.com)"
 lastUpdated: false
 ---
 
-An operator must check the hosted demo's preconditions by hand, because no CI job can see them.
-
-**Why it matters:** CI proves the chart on kind, not the real node or Cloudflare, so an unchecked precondition fails only in production.
-
-**The big picture:** This page covers how the public demo is deployed. The chart side (values, guards, seed and reset, egress policy,
+How the public demo is deployed, and what an operator must verify by hand — the preconditions
+no CI job can check. The chart side (values, guards, seed and reset, egress policy,
 `helm test`) is documented for everyone in
 [Public demo mode](/v1.2/administration/demo-data/#public-demo-mode-helm); what follows is
 the one real deployment.
@@ -15,9 +12,7 @@ the one real deployment.
 :::caution[Nothing below is verified by CI]
 CI proves the chart on kind: it installs `values-demo.yaml`, runs `helm test`, runs a
 reset, and on Calico proves the egress policy denies outbound traffic
-(`helm-install` and `helm-netpol`).
-
-CI cannot see the real node, the Cloudflare
+(`helm-install` and `helm-netpol`). CI cannot see the real node, the Cloudflare
 Tunnel, or the Cloudflare dashboard. Every "verify" step on this page is a human
 check. Record the result in [Deployment record](#deployment-record).
 :::
@@ -32,16 +27,14 @@ check. Record the result in [Deployment record](#deployment-record).
 | Exposure | The node's existing Cloudflare Tunnel (`cloudflared`, TruePPM ADR-0658 D9). No Ingress, no ingress controller, no cert-manager |
 | Values | `helm/visiban/values-demo.yaml` plus an uncommitted secrets file |
 
-**The big picture:** Nothing is shared with TruePPM's release except the node and the tunnel.
-
-- The frontend NetworkPolicy admits port 8080 from any peer, so the tunnel reaches it.
-- The backend and the datastores admit only this release's own components, so TruePPM's namespace cannot reach them.
-
-**Watch out:** Keep it that way: do not widen those policies for convenience.
+Nothing is shared with TruePPM's release except the node and the tunnel. The frontend
+NetworkPolicy admits port 8080 from any peer, so the tunnel reaches it. The backend and the
+datastores admit only this release's own components, so TruePPM's namespace cannot reach
+them. Keep it that way: do not widen those policies for convenience.
 
 ## Preconditions
 
-**How it works:** Check these before the first install, and again whenever the node is rebuilt.
+Check these before the first install, and again whenever the node is rebuilt.
 
 ### 1. The node is not a CI-runner host
 
@@ -58,7 +51,7 @@ systemctl list-units --all | grep -i gitlab-runner || echo "no gitlab-runner uni
 
 ### 2. NetworkPolicy is enforced on the node
 
-**Why it matters:** The demo egress policy (backend, seed and reset pods may reach DNS and their own
+The demo egress policy (backend, seed and reset pods may reach DNS and their own
 PostgreSQL and Valkey, and nothing else) is only a claim if the CNI enforces it. k3s
 enforces NetworkPolicy with its embedded kube-router controller unless it was installed
 with `--disable-network-policy`.
@@ -80,10 +73,9 @@ this precondition too: redeploy, then run it before exposing the demo again.
 ### 3. Cloudflare: bot and abuse reduction, not security controls
 
 The maintainer decided (2026-09-27) that there is **no Cloudflare Access or email gate**.
-
-- Visitors give no email, so nothing needs to be disclosed.
-- Configure only Cloudflare free-plan features that collect nothing.
-- As TruePPM ADR-1197 D8 says, none of them is a security control; the write fence (#1179) is.
+Visitors give no email, so nothing needs to be disclosed. Configure only Cloudflare
+free-plan features that collect nothing. As TruePPM ADR-1197 D8 says, none of them is a
+security control; the write fence (#1179) is.
 
 - The tunnel itself, plus Cloudflare's automatic DDoS protection.
 - A WAF **Managed Challenge** on the `/login` **page**, not the API endpoint (completeness
@@ -136,16 +128,12 @@ so the deployment record is the only durable trace that these were actually set 
     From #1873 the chart renders `demo.throttle.userRate` as `DEMO_THROTTLE_USER_RATE`.
     Backend images from before that change (every 1.2 pre-release, including the
     chart's `v1.2.0-beta.3` default on `main` today) read only the old
-    `DEMO_USER_THROTTLE_RATE`.
-    :::
-
-    With such an image the `60000/hour` ceiling is silently
+    `DEMO_USER_THROTTLE_RATE`. With such an image the `60000/hour` ceiling is silently
     dropped, and every visitor shares the normal `user` limit, so a handful of visitors
-    can exhaust it and get 429 responses.
-
-    Deploying `./helm/visiban` from `main` therefore needs a
+    can exhaust it and get 429 responses. Deploying `./helm/visiban` from `main` therefore needs a
     `backend.image.tag` built from the same commit or later. See the
     [1.2 upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x).
+    :::
 
     ```bash
     helm upgrade --install visiban-demo ./helm/visiban \
@@ -199,7 +187,7 @@ so the deployment record is the only durable trace that these were actually set 
     "
     ```
 
-    **Yes, but:** The backend image is a Django/Python base with neither `nc` nor `curl` installed — only
+    The backend image is a Django/Python base with neither `nc` nor `curl` installed — only
     `python3` — hence the socket-connect script instead of a one-line `nc` call.
 
     Then the control, so "denied" means the policy and not a node without internet. An
@@ -254,14 +242,12 @@ below).
 
 `values-demo.yaml` sets `backend.settings.numProxies: 2`. It assumes this chain:
 visitor → Cloudflare edge (appends the visitor to `X-Forwarded-For`) → `cloudflared` →
-frontend nginx (appends the `cloudflared` pod) → backend.
-
-If the chain changes, for
+frontend nginx (appends the `cloudflared` pod) → backend. If the chain changes, for
 example a second proxy is added or `cloudflared` moves, recount. A value that is too low
 puts every visitor in one throttle bucket, so one crawler locks the demo for everyone. A
 value that is too high lets a visitor choose their own bucket.
 
-**Watch out:** **The frontend access log cannot verify this** (completeness-check, #1180): nginx's default
+**The frontend access log cannot verify this** (completeness-check, #1180): nginx's default
 log format records `$http_x_forwarded_for`, the header exactly as *received* — one address,
 the real visitor's, forwarded unchanged through Cloudflare and `cloudflared`. The hop nginx
 itself *appends* (`$proxy_add_x_forwarded_for`, what the backend actually sees) is never
@@ -284,21 +270,13 @@ kubectl -n visiban-demo logs deploy/visiban-demo-frontend --tail=20
 ## Operating it
 
 - **Reset schedule.** Every hour, on the hour, UTC (`demo.reset.schedule`). The same value
-  drives the countdown visitors see.
-
-    To pause resets, set `demo.reset.enabled=false` and
-    upgrade. The login page then stops promising a reset.
-
+  drives the countdown visitors see. To pause resets, set `demo.reset.enabled=false` and
+  upgrade. The login page then stops promising a reset.
 - **A failed reset** leaves the previous seed up. It is never a readiness signal, so the
-  demo keeps serving stale data.
-
-    Find it with
-    `kubectl -n visiban-demo get jobs -l app.kubernetes.io/component=demo-seed` and read it
-    with `kubectl -n visiban-demo logs job/<name> --all-containers`.
-
-    The last three failed
-    runs are kept.
-
+  demo keeps serving stale data. Find it with
+  `kubectl -n visiban-demo get jobs -l app.kubernetes.io/component=demo-seed` and read it
+  with `kubectl -n visiban-demo logs job/<name> --all-containers`. The last three failed
+  runs are kept.
 - **Run a reset now**: `kubectl -n visiban-demo create job --from=cronjob/visiban-demo-demo-reset reset-now`.
   `concurrencyPolicy: Forbid` only stops the *scheduled* CronJob from overlapping itself —
   it does not know about a manually created Job, so a manual reset that lands within a few
@@ -310,38 +288,29 @@ kubectl -n visiban-demo logs deploy/visiban-demo-frontend --tail=20
   run the manual reset, then `kubectl -n visiban-demo patch cronjob visiban-demo-demo-reset -p '{"spec":{"suspend":false}}'`.
 - **Node sharing.** `values-demo.yaml` enables `demo.resourceQuota` (a ResourceQuota plus a
   LimitRange for the namespace). Check headroom with
-  `kubectl -n visiban-demo describe resourcequota`.
-
-    TruePPM's namespace should carry its own
-    quota for the reverse direction.
-
+  `kubectl -n visiban-demo describe resourcequota`. TruePPM's namespace should carry its own
+  quota for the reverse direction.
 - **Rotate a password**: change it in the secrets file and upgrade. The backend pods roll,
   because the demo Secret is checksummed into the pod template, and the seed hook
   re-applies the new password.
 - **Blank page after a deploy, console says "Expected a JavaScript module script but the
   server responded with a MIME type of text/html".** The visitor's browser holds a cached
-  `index.html` from the previous build.
-
-    The chart's nginx now sends `no-cache` for it and
-    404s missing `/assets/*` (#1633), so this should not recur; if it does, check that nothing
-    in front (Cloudflare cache rules) is caching `index.html`. A hard reload clears it for one
-    visitor.
+  `index.html` from the previous build. The chart's nginx now sends `no-cache` for it and
+  404s missing `/assets/*` (#1633), so this should not recur; if it does, check that nothing
+  in front (Cloudflare cache rules) is caching `index.html`. A hard reload clears it for one
+  visitor.
 
 ## Troubleshooting: Cloudflare Error 1033 and node DiskPressure
 
 **Signature:** try.visiban.com (and any other hostname on the node's tunnel) shows
-**Cloudflare Error 1033**, "Cloudflare Tunnel error". The error only means no `cloudflared`
+**Cloudflare Error 1033**, "Cloudflare Tunnel error". 1033 only means no `cloudflared`
 connector is registered for the tunnel. It does not say why, so work down this list.
 
 **Root cause seen on 2026-10-21 (#1820):** the node's root filesystem filled past the
 kubelet's eviction threshold (`nodefs.available<10%`). The kubelet set `DiskPressure`,
 tainted the node `node.kubernetes.io/disk-pressure:NoSchedule`, and evicted every pod,
-`cloudflared` included.
-
-Replacement pods then sat `Pending` because nothing could schedule
-onto a tainted node. The demo was down about 5.5 hours because nothing alerted.
-
-Both demos
+`cloudflared` included. Replacement pods then sat `Pending` because nothing could schedule
+onto a tainted node. The demo was down about 5.5 hours because nothing alerted. Both demos
 and the tunnel failed together, which is the tell: check the node before debugging any one
 release.
 
@@ -366,17 +335,12 @@ A pod's `status.message` of `The node had condition: [DiskPressure]` confirms it
 2. If the volume group has free extents (`vgs`), grow the root LV online:
    `lvextend -r -l +100%FREE /dev/<vg>/<root-lv>`.
 3. Wait for `DiskPressure` to go `False`. The kubelet holds the condition for
-   `eviction-pressure-transition-period` (5 minutes by default) after space recovers.
-
-    If
-    the taint is still there after that with `df` healthy, `systemctl restart k3s` clears
-    it. That briefly interrupts every pod on the node.
-
+   `eviction-pressure-transition-period` (5 minutes by default) after space recovers. If
+   the taint is still there after that with `df` healthy, `systemctl restart k3s` clears
+   it. That briefly interrupts every pod on the node.
 4. Remove the leftovers: `kubectl delete pod -A --field-selector=status.phase=Failed`.
-
-    Pending pods and the StatefulSets (`*-postgresql-0`, `*-valkey-*`) start on their own
-    once the taint is gone. Do not delete them.
-
+   Pending pods and the StatefulSets (`*-postgresql-0`, `*-valkey-*`) start on their own
+   once the taint is gone. Do not delete them.
 5. Confirm from inside the cluster, because Cloudflare's bot protection returns `403` to
    `curl` and so says nothing about the origin:
    `kubectl -n visiban-demo run curlt --rm -it --restart=Never --image=curlimages/curl -- curl -sI http://visiban-demo-frontend.visiban-demo.svc.cluster.local:80`

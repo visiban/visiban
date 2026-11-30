@@ -1,13 +1,9 @@
 ---
-title: "Upgrade a multi-replica Helm deployment with no downtime"
+title: "Zero-Downtime Upgrade Playbook"
 lastUpdated: false
 ---
 
 > **Added in 1.2** (#860)
-
-Run `helm upgrade` with the new image tags and let Kubernetes roll the backend one pod at a time. Old pods keep serving while new pods migrate.
-
-**Why it matters:** the schema each migration leaves behind is safe for both the old and new backend code, so a rolling upgrade needs no maintenance window unless the release notes call for one. Back up first, and verify the rollout before it finishes.
 
 :::tip[Docker Compose or a single server?]
 This playbook is for a **Helm / Kubernetes** deployment with more than one backend
@@ -17,11 +13,19 @@ instead — that path already applies while the old container keeps serving traf
 during migration, but there is no second replica to roll traffic across.
 :::
 
-**The big picture:** this playbook rolls a **1.x → 1.(x+1) minor or patch** upgrade across a multi-replica Helm deployment with no downtime window. It covers pre-flight checks, the rolling deploy itself, and how to roll back if something goes wrong mid-rollout. It assumes the install path in [Kubernetes (Helm)](/v1.2/getting-started/kubernetes/) and a `backendReplicaCount` of 2 or more (the `values-prod.yaml` overlay default).
+Roll a **1.x → 1.(x+1) minor or patch** upgrade across a multi-replica Helm deployment with no
+downtime window: pre-flight checks, the rolling deploy itself, and how to roll back if
+something goes wrong mid-rollout. It assumes the install path in
+[Kubernetes (Helm)](/v1.2/getting-started/kubernetes/) and a `backendReplicaCount` of 2 or
+more (the `values-prod.yaml` overlay default).
 
-**Out of scope:** major version upgrades (`1.x → 2.0`), which are covered per-release in the [Release-specific upgrade notes](/v1.2/administration/upgrade/#release-specific-upgrade-notes), and multi-region coordination.
+**Out of scope:** major version upgrades (`1.x → 2.0`) — those are covered per-release in the
+[Release-specific upgrade notes](/v1.2/administration/upgrade/#release-specific-upgrade-notes) — and
+multi-region coordination.
 
-**How it works:** the migration-safety rules this playbook relies on (nullable-first columns, add-then-drop column removal, add+copy+drop renames, concurrently-built indexes) are the same rules every Visiban code change follows. They are documented in full in
+The migration-safety rules this playbook relies on — nullable-first columns, add-then-drop
+column removal, add+copy+drop renames, concurrently-built indexes — are the same rules every
+Visiban code change follows. They are documented in full in
 [Zero-downtime migration rules](/v1.2/administration/upgrade/#zero-downtime-migration-rules) and enforced on every
 migration by the `migration-check` CI job (see
 [Database migrations](/v1.2/development/database-migrations/)). The release contract behind
@@ -38,7 +42,11 @@ rules make possible.
 Work through this before touching the cluster.
 
 1. **Read the changelog for every version between your current release and the target.**
-   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](/v1.2/administration/upgrade/#upgrading-to-12x).
+   Pay particular attention to `changed` and `security` entries — `added` entries are
+   additive by definition and rarely affect an upgrade, but `changed` covers behavior shifts
+   (an env var default, a WebSocket payload addition, a Helm values key) and `security`
+   entries sometimes carry a required post-upgrade action, like the `find_cross_board_cards`
+   command in the [1.2 data-integrity note](/v1.2/administration/upgrade/#upgrading-to-12x).
 
     ```bash
     # From a checkout at the target tag
@@ -54,9 +62,7 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](/v1.2/administration/upgrade/#upgrading-to-13x).
-
-4. **Scan the target release's migration files yourself** if you want a second signal beyond
+3. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
 
     ```bash
@@ -69,7 +75,7 @@ Work through this before touching the cluster.
     upgrade needs one — but it tells you which release finishes a rename or drop that a
     prior release started, so you know what changes shape.
 
-5. **Verify your most recent backup is current and restorable.** This playbook's rollback
+4. **Verify your most recent backup is current and restorable.** This playbook's rollback
    procedure (§4) covers rolling back a *deployment* — reverting to the previous image and,
    where possible, the previous migration. It does not recover data lost to an irreversible
    migration (a column or table drop). Take a fresh backup immediately before upgrading:
@@ -82,14 +88,16 @@ Work through this before touching the cluster.
     If you use an external managed PostgreSQL instance instead of the bundled StatefulSet,
     use your provider's snapshot mechanism instead.
 
-6. **Confirm the current rollout is healthy before starting a new one.**
+5. **Confirm the current rollout is healthy before starting a new one.**
 
     ```bash
     kubectl rollout status deployment/visiban-backend -n visiban --watch=false
     kubectl get pods -n visiban -l app.kubernetes.io/component=backend
     ```
 
-    Starting on top of an already-degraded deployment makes it hard to tell a pre-existing problem from a new one when you verify half-rolled state in step 3 below.
+    Starting a rolling upgrade on top of an already-degraded deployment makes it much harder
+    to tell a pre-existing problem from a new one once you start verifying half-rolled state
+    in step 3 below.
 
 ---
 
@@ -119,18 +127,25 @@ version old enough to have used it.) Each new pod the rolling update creates —
 in sequence — runs three init containers in order before its `backend` container starts:
 `migrate`, `collectstatic`, then `bootstrap`.
 
-Because `backendReplicaCount` can be more than 1, more than one new pod's `migrate` init container can start around the same time. `manage.py migrate_with_lock` (not a plain `manage.py migrate`) keeps that safe: it takes a session-scoped PostgreSQL advisory lock before migrating.
+Because `backendReplicaCount` can be more than 1, more than one new pod's `migrate` init
+container can start around the same time. `manage.py migrate_with_lock` (not a plain
+`manage.py migrate`) is what keeps that safe: it takes a session-scoped PostgreSQL advisory
+lock before migrating. The first replica to acquire it runs the real migration; every other
+replica blocks on the lock and, once it acquires it, runs `migrate` again — a no-op, since
+`django_migrations` already records what the winner applied. No pod's `backend` container ever
+starts against a schema that's still being changed.
 
-- The first replica to acquire it runs the real migration.
-- Every other replica blocks on the lock and, once it acquires it, runs `migrate` again. That is a no-op, since `django_migrations` already records what the winner applied.
-- No pod's `backend` container ever starts against a schema that's still being changed.
+Two tunables, both in seconds: `backend.migrate.connectTimeout` (default `300`) bounds how
+long a pod waits for the database to accept a connection at all — generous, since on a fresh
+install PostgreSQL may still be starting. `backend.migrate.lockTimeout` (default `900`) bounds
+how long a replica waits for another replica's in-flight migration to finish before giving up.
+Raise `lockTimeout` if your largest migration (an index build on `cards`, for example) can
+plausibly run longer than 15 minutes.
 
-**By the numbers:** two tunables, both in seconds.
-
-- `backend.migrate.connectTimeout` (default `300`) bounds how long a pod waits for the database to accept a connection at all. It is generous, since on a fresh install PostgreSQL may still be starting.
-- `backend.migrate.lockTimeout` (default `900`) bounds how long a replica waits for another replica's in-flight migration to finish before giving up. Raise it if your largest migration (an index build on `cards`, for example) can plausibly run longer than 15 minutes.
-
-The schema each `migrate` run leaves behind is safe for both old and new backend code (the point of the [zero-downtime migration rules](/v1.2/administration/upgrade/#zero-downtime-migration-rules)), so old pods keep serving correctly while new pods migrate and start.
+Because the schema each `migrate` run leaves behind is safe for both the old and new backend
+code to read (that's the whole point of the
+[zero-downtime migration rules](/v1.2/administration/upgrade/#zero-downtime-migration-rules)), old pods keep
+serving correctly the entire time new pods are migrating and starting.
 
 <a id="step-2-watch-the-rollouts-migrate-init-containers"></a>
 
@@ -176,12 +191,13 @@ kubectl exec -n visiban <new-pod-name> -- \
 ```
 
 :::note[This checkpoint is approximate, not a guaranteed 50%]
-`kubectl rollout pause` stops the controller replacing *further* pods but can't undo
-replacements already in flight. At low replica counts (2–4, most self-hosted installs),
-one pod is often already mid-replacement before your `pause` lands. Treat this as
-"verify on however many new pods are up so far," not a precise 50/50 canary gate. A true
-gated canary needs a progressive-delivery controller (e.g. Argo Rollouts), which is out
-of scope here.
+`kubectl rollout pause` stops the controller from replacing *further* pods, but it can't
+retroactively undo replacements already in flight when you run it — at low replica counts
+(2–4, which covers most self-hosted installs) the window between `helm upgrade` returning
+and your `pause` command landing is often enough for one pod to already be mid-replacement.
+Treat this as "verify on however many new pods are up so far," not as a precise 50/50
+canary gate. A true gated canary needs a progressive-delivery controller (e.g. Argo
+Rollouts), which is out of scope here.
 :::
 
 If the new pods look healthy, resume the rollout to completion:
@@ -218,7 +234,7 @@ are true for the release you're upgrading to:
   (search for "Maintenance window required" under
   [Release-specific upgrade notes](/v1.2/administration/upgrade/#release-specific-upgrade-notes) — every
   instance so far has been a pre-1.0 → 1.0 migration, not a 1.x → 1.x one).
-- Your migration scan in checklist step 4 surfaces a `RemoveField`, `DeleteModel`, or raw
+- Your migration scan in checklist step 3 surfaces a `RemoveField`, `DeleteModel`, or raw
   `DROP` that the changelog doesn't explain — treat an unexplained destructive operation as a
   reason to ask before upgrading, not a reason to skip the question.
 - You are skipping multiple minor versions in one upgrade and haven't confirmed that none of
@@ -244,7 +260,11 @@ where the concern is the schema change itself rather than concurrent writes.
 
 ### A new pod's `migrate` init container failed (§2 Step 1–2)
 
-Traffic is unaffected: Kubernetes never routes Service traffic to a pod whose init containers haven't all succeeded, so old pods are untouched. The rollout stalls with the new pod stuck in `Init:Error` or `CrashLoopBackOff`, and `kubectl rollout status` won't return until you intervene. With no hook Job for Helm to report as failed, `helm upgrade` itself has already returned successfully.
+Traffic is unaffected — old pods are untouched by a new pod's init container failing, since
+Kubernetes never routes Service traffic to a pod whose init containers haven't all succeeded.
+The rollout stalls with the new pod stuck in `Init:Error` or `CrashLoopBackOff`, and
+`kubectl rollout status` will not return until you intervene — there's no separate hook Job for
+Helm to report as failed, so `helm upgrade` itself will have already returned successfully.
 
 Read the failed container's logs and fix the underlying cause:
 
@@ -261,11 +281,13 @@ If the migration itself was mid-way through an irreversible operation when it fa
 since Visiban's rules keep every 1.x migration additive), see
 [Rollback guidance](/v1.2/administration/upgrade/#rollback-guidance) in the main upgrade page (and its [restore procedure](/v1.2/administration/upgrade/#restoring-from-backup)) for which
 operations can be reversed with `manage.py migrate <app> <previous_migration>` and which
-require restoring the backup taken in checklist step 5.
+require restoring the backup taken in checklist step 4.
 
 ### The rollout itself is unhealthy (§2 Step 3 or 4)
 
-The schema is already forward-compatible with the old code, which is what made the rolling upgrade safe, so reverting the *Deployment* is enough. No migration rollback is needed.
+The schema is already forward-compatible with the old code — that's what made the rolling
+upgrade safe to start — so reverting the *Deployment* is enough; there is no matching
+migration rollback to perform.
 
 ```bash
 kubectl rollout undo deployment/visiban-backend -n visiban
@@ -283,7 +305,11 @@ helm history visiban --namespace visiban
 helm rollback visiban <previous-revision> --namespace visiban
 ```
 
-`helm rollback` recreates backend pods on the previous image, so their `migrate` init containers run `manage.py migrate_with_lock` again, a no-op since the schema is already where the failed upgrade left it. That is safe because both versions can read that schema. `helm rollback` cannot revert a schema change, only the Deployment/ConfigMap/Secret objects.
+`helm rollback` recreates backend pods on the previous image, so their `migrate` init
+containers run `manage.py migrate_with_lock` again — a no-op, since the schema is already at
+whatever the failed upgrade left it at. That's safe precisely because that schema was built to
+be readable by both versions; `helm rollback` does not and cannot revert a schema change
+itself, only the Deployment/ConfigMap/Secret objects.
 
 ---
 

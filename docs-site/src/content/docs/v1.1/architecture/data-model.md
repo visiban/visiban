@@ -23,11 +23,6 @@ User
  ├── notif_card_moved (bool, default false — notify when a card is moved)
  ├── notif_comment_added (bool, default false — notify when a comment is added to an assigned card)
  ├── notif_board_invite (bool, default true — notify when added to a board)
- ├── notif_stale (bool, default false — notify when an owned card has gone stale; split from notif_due_soon in 1.2)
- ├── email_notif_card_assigned (bool, default false — also email the assignment notification)
- ├── email_notif_mentioned (bool, default false — also email the @mention notification)
- ├── email_notif_due_soon (bool, default false — also email the due-date notification)
- ├── email_notif_card_moved (bool, default false — also email the card-moved notification)
  └── has_completed_tour (bool, default false — whether the user has completed the onboarding tour)
 
 Group
@@ -100,7 +95,7 @@ SavedFilter
 Notification
  ├── recipient → User
  ├── actor → User (nullable — the user who triggered the notification)
- ├── action_type (str — assigned | mentioned | card_moved | stale | board_invite | due_soon)
+ ├── action_type (str — assigned | mentioned | card_moved | stale | board_invite)
  ├── verb (str — human-readable summary)
  ├── card → Card (nullable)
  ├── board → Board (nullable)
@@ -163,34 +158,6 @@ The `notif_*` boolean fields store per-user notification preferences. Each flag 
 
 History consumers can filter out system events to focus on workflow transitions.
 
-<a id="customfielddefinition-customfieldvalue"></a>
-
-### CustomFieldDefinition / CustomFieldValue
-
-Per-board typed metadata on cards (#371), where a `Label` is an untyped tag. A
-`CustomFieldDefinition` is the board-scoped schema — a name, a `field_type` of `text` /
-`number` / `date` / `dropdown` / `checkbox`, and for dropdowns a `choices_json` list;
-a `CustomFieldValue` is one card's value for one definition, unique per
-`(card, field_definition)`.
-
-Three decisions worth knowing before changing either model:
-
-- **One untyped `value` text column, not a column per type.** Typed columns mean sparse
-  nulls and a schema migration every time a type is added. Casting and validation live at
-  the serializer boundary instead, and every value is normalized to a canonical string
-  (ISO dates, `"true"` / `"false"`) so equality comparisons need not know the type. Typed
-  columns are deferred to the enterprise analytics work that would actually need SUM/AVG.
-- **EAV with a cap of 30 definitions per board** (and 2 pinned to the card face). The
-  `/full/` endpoint reads every card and every value, so an uncapped field count is a
-  Cartesian blow-up; 500 cards × 30 fields is 15,000 value rows, which the prefetch loads
-  in one query. Neither cap is expressible as a database constraint — both are counts over
-  a board's rows — so they are enforced in the serializer, under a board row lock on write.
-- **Clearing a field deletes its row** rather than storing `""`, so "unset" has exactly one
-  representation.
-
-`is_required` exists as a column but is **not enforced**; turning it on would make
-previously valid card writes fail, so it needs a release note, not a quiet change.
-
 ### BoardTemplate
 
 Templates are pre-configured board layouts seeded via a data migration. They are not user-editable. When a user creates a board and selects a template, the template's columns are created and the user is prompted to name the first swimlane using the template's `lane_label` and `lane_placeholder`.
@@ -204,13 +171,6 @@ Saved filters are private to the owning user — there is no sharing across boar
 Notifications are created by the backend when a relevant event occurs (card assignment, @mention, card move, stale card detection, board invite). The `verb` field stores a human-readable summary. The `actor` and `action_type` fields provide structured data for grouping, filtering, and future i18n. Clicking a notification navigates to the relevant board and opens the card detail panel when the notification is tied to a card.
 
 The `board_invite` action type is created when a user is added to a board via invite link or directly by an admin. The notification links to the board rather than a card; the `card` FK is null for this action type.
-
-Every notification is created through `boards.services.notifications.create_notifications`,
-which after the transaction commits delivers OSS email for the four events that support it
-and then sends the `post_notification_created` signal once per row. The funnel exists
-because three of the creation sites use `bulk_create`, which sends no `post_save` — so a
-per-model signal would have been invisible to half the events. See
-[Open core boundary](/v1.1/architecture/open-core-boundary/#oss-extension-points--implementation-status).
 
 ### InviteLink
 

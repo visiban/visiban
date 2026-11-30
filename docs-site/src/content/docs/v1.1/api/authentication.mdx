@@ -18,18 +18,10 @@ Token authentication covers two token types that share the same `Authorization: 
 
 ### 1. Obtain a token
 
-> **Changed in 1.2** (#1206) — the `username` field (and the optional `email` field) now also accepts an account's email address; earlier releases accepted the exact-case username only.
-
 Log in to get your API token. The token is permanent until you log out or it is revoked.
 
 :::note
-The `username` field takes either the account's exact-case username **or** its email address (matched case-insensitively). An optional `email` field is also accepted in place of `username`.
-
-- A username always wins: if the value is some account's username (usernames may contain `@`), it logs in as that account, never as another account whose email happens to match.
-- An email address shared by more than one active account logs into **none** of them — it fails with the same generic error as a wrong password. Those users can still log in by username. Deactivated accounts don't count toward the match.
-- Failed attempts by username and by email count toward one lockout for the account. A deliberate consequence: someone who already knows an account's username and has locked it out can tell whether a candidate email belongs to that same account, because it gets the "Too many failed login attempts" error instead of the generic one. This is the accepted cost of not letting an attacker double their guesses by switching identifiers, and it is still bounded by the per-IP rate.
-- Accounts created via the web registration form have auto-generated usernames (derived from the email address); either identifier works for them.
-- **Known limitation** (tracked in #1221): usernames and emails are not cross-checked against each other. Because a username match always wins, another account can register a username equal to someone's email address (or set its own profile email to it) and disable *that person's email login* — the affected person can still always log in with their own username, and the other account never gains access to theirs. This is a denial of the convenience path only, never an account takeover.
+The `username` field accepts either a username or an email address. Accounts created via the web registration form have auto-generated usernames (derived from the email address) — the signup form no longer prompts for a username.
 :::
 
 <Tabs>
@@ -62,14 +54,6 @@ http POST http://localhost:8000/api/v1/auth/login/ \
 
 Store the `key` value — this is your API token.
 
-**Errors**
-
-| Status | Cause |
-|---|---|
-| `400 Bad Request` | Wrong username/email or password — `{"non_field_errors": ["Unable to log in with provided credentials."]}`. The response is identical whether the identifier is unknown, ambiguous, or the password is wrong. |
-| `400 Bad Request` | Locked out — either the per-account rate (5 failed attempts / 5 min for that account — failures by username and by email count together toward the same account's lockout, and a lockout tripped through one identifier blocks the other) or the per-IP rate (10 failed attempts / min from that IP, across ANY accounts) tripped; both return the same `{"non_field_errors": ["Too many failed login attempts. Try again later."]}` and there's no way to tell which from the response (see [Rate limiting](/v1.1/architecture/deployment/#rate-limiting)). The correct password is refused too while either is active — including for an account that never itself failed, if it shares an IP (e.g. behind a NAT) with one that tripped the per-IP rate. The **per-account** lockout now has two early-recovery paths (#1203): a successful password reset clears it automatically, or a site admin can clear it directly via `POST /api/v1/admin/users/{id}/clear-lockout/` (see [Admin API](/v1.1/api/admin/)). The **per-IP** rate has no early-recovery path and none is planned — clearing it on demand would undermine the protection it exists for (it is shared across every account attempted from that IP, so clearing it for one account's benefit would clear it for all of them). |
-| `429 Too Many Requests` | Per-IP request-volume ceiling exceeded (`LoginRateThrottle`, 20/hour — a separate DRF throttle, independent of the two `login_failed` lockouts above) |
-
 ---
 
 ### 2. Make authenticated requests
@@ -78,9 +62,7 @@ Pass the token in the `Authorization` header using the `Token` scheme.
 
 :::note
 Visiban uses the prefix `Token`, not `Bearer`. This applies to both session tokens and Personal Access Tokens. For PATs the full header looks like:
-`Authorization: Token vbn_0123456789abcdef0123456789abcdef01234567`
-
-The one exception is the [MCP server](/v1.1/api/mcp/) at `/mcp`, which requires the `Bearer` scheme because the Model Context Protocol specification mandates it. The two schemes are scoped to their own transports and are not interchangeable, but they resolve the same Personal Access Token records — revoking a token revokes it for both.
+`Authorization: Token vbn_a3f2e1b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2`
 :::
 
 <Tabs>
@@ -171,7 +153,7 @@ This deletes the token server-side. Any further requests with it will receive `4
 
 Personal Access Tokens (PATs) are named, long-lived tokens tied to a user account. They are intended for scripts, CI pipelines, and third-party integrations where a session login is not practical.
 
-**Token format:** `vbn_` prefix + 40 hex characters, e.g. `vbn_0123456789abcdef0123456789abcdef01234567`.
+**Token format:** `vbn_` prefix + 40 hex characters, e.g. `vbn_a3f2e1b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2`.
 
 The raw token value is shown **once** at creation and never again — Visiban stores only a SHA-256 hash.
 
@@ -192,11 +174,10 @@ List all Personal Access Tokens for the authenticated user.
   {
     "id": 1,
     "name": "CI deploy key",
-    "prefix": "vbn_0123",
+    "prefix": "vbn_a3f2",
     "created_at": "2026-03-01T09:00:00Z",
     "last_used_at": "2026-03-24T14:22:00Z",
-    "expires_at": "2027-03-01T09:00:00Z",
-    "scopes": ["read", "write"]
+    "expires_at": "2027-03-01T09:00:00Z"
   },
   {
     "id": 2,
@@ -204,8 +185,7 @@ List all Personal Access Tokens for the authenticated user.
     "prefix": "vbn_9c1d",
     "created_at": "2026-03-10T11:30:00Z",
     "last_used_at": null,
-    "expires_at": null,
-    "scopes": null
+    "expires_at": null
   }
 ]
 ```
@@ -222,7 +202,6 @@ The response never includes the raw token value, only the first 8 characters (`p
 | `created_at` | datetime | ISO 8601 UTC timestamp of when the token was created. |
 | `last_used_at` | datetime \| null | ISO 8601 UTC timestamp of the most recent authenticated request, or `null` if never used. |
 | `expires_at` | datetime \| null | ISO 8601 UTC expiry, or `null` if the token does not expire. |
-| `scopes` | string[] \| null | The scopes this token carries. `null` for a token created before 1.2 — see [Scopes](#scopes) below. Added in 1.2. |
 
 ---
 
@@ -238,13 +217,11 @@ Create a new Personal Access Token.
 |---|---|---|---|
 | `name` | string | Yes | A label for the token (1–64 characters). |
 | `expires_at` | datetime | No | ISO 8601 expiry. Must be in the future and at most 1 year from now. Omit for a non-expiring token. |
-| `scopes` | string[] | No | Scopes to grant. Must be a non-empty subset of `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Defaults to `["read", "write"]` when omitted. Added in 1.2. |
 
 ```json
 {
   "name": "CI deploy key",
-  "expires_at": "2027-03-01T09:00:00Z",
-  "scopes": ["read", "write"]
+  "expires_at": "2027-03-01T09:00:00Z"
 }
 ```
 
@@ -256,12 +233,11 @@ The response includes a one-time `token` field containing the raw `vbn_` value. 
 {
   "id": 3,
   "name": "CI deploy key",
-  "prefix": "vbn_0123",
-  "token": "vbn_0123456789abcdef0123456789abcdef01234567",
+  "prefix": "vbn_a3f2",
+  "token": "vbn_a3f2e1b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
   "created_at": "2026-03-24T15:00:00Z",
   "last_used_at": null,
-  "expires_at": "2027-03-01T09:00:00Z",
-  "scopes": ["read", "write"]
+  "expires_at": "2027-03-01T09:00:00Z"
 }
 ```
 
@@ -273,52 +249,7 @@ The response includes a one-time `token` field containing the raw `vbn_` value. 
 | `400 Bad Request` | `expires_at` is in the past |
 | `400 Bad Request` | `expires_at` is more than 1 year from now |
 | `400 Bad Request` | User already has 10 active tokens |
-| `400 Bad Request` | `scopes` contains an unrecognized value, or is an empty list |
 | `401 Unauthorized` | Request is not authenticated |
-| `403 Forbidden` | The request was authenticated with a *scoped* PAT — scoped tokens cannot create tokens (see [Scopes](#scopes)) |
-
----
-
-### `POST /api/v1/auth/ws-ticket/`
-
-Mint a short-lived, single-use ticket for a WebSocket handshake. Added in 1.2.
-
-WebSocket upgrades cannot carry an `Authorization` header from a browser, and the session cookie is `SameSite=Lax` so it is not sent cross-origin. Token-authenticated clients — native, CLI, or a front end on another origin — use this endpoint to exchange the credential they already hold for a one-shot ticket, then pass it as the `ticket` query parameter on the upgrade. See [WebSocket API → Ticket authentication](/v1.1/api/websockets/#ticket-authentication-since-12).
-
-**Permission:** Requires authentication. Accepts any supported credential — PAT, session token, or session cookie.
-
-A *scoped* PAT must hold `write`: minting a ticket is a `POST`, and the scope baseline is resolved from the path and method (see [Scopes](#scopes)). A `read`-only token therefore cannot open a WebSocket. Legacy tokens (created before 1.2, `scopes` unset) keep full authority here as everywhere else.
-
-**Request body:** none.
-
-**Response** `201 Created`
-
-The `ticket` is returned here and never again.
-
-```json
-{
-  "ticket": "sW9qL2v8dYb1rKp4mNx7cT0zQe3fA6hJ5uV8iO1lP2g",
-  "expires_at": "2026-09-14T10:15:30Z"
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `ticket` | string | The credential to pass as `?ticket=` on the WebSocket upgrade. Single use. |
-| `expires_at` | datetime | ISO 8601. 30 seconds after issuance. |
-
-The ticket authenticates only — board and group membership is still enforced on every connection, so a ticket belonging to a non-member is closed with `4003`.
-
-A ticket cannot be revoked once issued: logging out, or deleting the PAT it was obtained with, does not invalidate an outstanding ticket. It remains valid until it is spent or its 30 seconds elapse. The short TTL is what bounds this, and it is a deliberate trade-off for keeping the handshake a single cache lookup.
-
-**Errors**
-
-| Status | Reason |
-|---|---|
-| `401 Unauthorized` | Request is not authenticated |
-| `403 Forbidden` | The request was authenticated with a scoped PAT that does not hold `write` |
-| `405 Method Not Allowed` | Any method other than `POST` |
-| `429 Too Many Requests` | Per-user rate limit exceeded — back off rather than retrying immediately |
 
 ---
 
@@ -334,70 +265,11 @@ Revoke a Personal Access Token. The token is immediately invalidated and cannot 
 
 | Status | Reason |
 |---|---|
-| `403 Forbidden` | The request was authenticated with a *scoped* PAT — scoped tokens cannot revoke tokens |
 | `404 Not Found` | Token does not exist, or belongs to a different user |
 
 :::note
 A missing token and a token owned by another user both return `404 Not Found` — not `403 Forbidden`. This prevents user enumeration (IDOR prevention).
 :::
-
----
-
-## Scopes
-
-> **Added in 1.2**
-
-Every Personal Access Token created from 1.2 onward carries an explicit list of scopes. A request is authorized only if the token holds **every** scope that request requires.
-
-| Scope | Required for |
-|---|---|
-| `read` | Any `GET`, `HEAD` or `OPTIONS` request to the REST API |
-| `write` | Any `POST`, `PUT`, `PATCH` or `DELETE` request to the REST API |
-| `admin` | Any request to `/api/v1/admin/*`, **in addition to** the verb scope above |
-| `mcp:read` | Any request to the MCP transport at `/mcp` (see [MCP server](/v1.1/api/mcp/)) |
-| `mcp:write` | Required, **in addition to** `mcp:read`, to call an MCP write tool (`create_card`, `move_card`, `update_card`, `archive_card`) |
-
-### Non-hierarchical by design
-
-No scope implies any other. Concretely:
-
-- `admin` does not grant `read` or `write`
-- `write` does not grant `read`
-- neither `read` nor `write` grants `mcp:read`
-- `mcp:read` does not grant `mcp:write`
-
-Requirements **compose**. `GET /api/v1/admin/settings/` requires `{admin, read}`; `PATCH /api/v1/admin/settings/` requires `{admin, write}`.
-
-```bash
-# Fails with 403 — the token has `admin` but the request is also a read.
-curl -s https://your-instance.example.com/api/v1/admin/settings/ \
-  -H "Authorization: Token vbn_admin_scope_only"
-# {"detail": "This token is missing the required scope: read."}
-```
-
-### Resolution order
-
-For a request authenticated with a PAT:
-
-1. If the token has **no scopes recorded** (`scopes: null` — created before 1.2), it is allowed anywhere on the REST API, exactly as before 1.2. It is refused by `/mcp`.
-2. If the token's scope list is **empty** (`[]`), every request is refused. An empty list is an explicit grant of nothing, not a wildcard.
-3. Otherwise the token must hold every scope the endpoint requires, per the table above.
-
-### Error semantics
-
-A scope failure is **`403 Forbidden`**, never `401 Unauthorized`. The credential is valid; only its authority is insufficient, and no amount of re-authenticating will change that. Clients should not retry a `403` with fresh credentials.
-
-The `detail` message names the scope that was missing. It never echoes the scopes the token actually holds.
-
-### Tokens cannot mint tokens
-
-A scoped token cannot call `POST /api/v1/auth/tokens/` or `DELETE /api/v1/auth/tokens/{id}/`. If it could, a `read`-only token could issue itself an `admin` one and the scope model would mean nothing. A scoped token **may** list tokens (`GET`) if it holds `read`.
-
-Tokens created before 1.2 retain the old behavior here and can still mint and revoke.
-
-### Scopes never widen access
-
-A scope can only narrow what a token may do. Board membership, role, and site-administrator checks all still apply. An `admin`-scoped token on an account that is not a site administrator reaches no admin endpoint.
 
 ---
 
@@ -539,77 +411,6 @@ Change the authenticated user's password. Requires authentication.
 
 ---
 
-### `POST /api/v1/auth/password/change/`
-
-dj-rest-auth's password-change endpoint. Requires authentication (session or
-token). It is a **distinct URL and request shape** from
-`POST /api/v1/auth/change-password/` above — the two are not aliases and do
-not accept the same body — but since 1.2 they enforce the same rules.
-
-**Request**
-```json
-{
-  "old_password": "current-password",
-  "new_password1": "new-password",
-  "new_password2": "new-password"
-}
-```
-
-| Field | Required | Description |
-|---|---|---|
-| `old_password` | Yes (see below) | The account's current password. |
-| `new_password1` | Yes | The new password — minimum 12 characters, plus the standard `AUTH_PASSWORD_VALIDATORS` checks (not too similar to the user's other profile fields, not a common password, not entirely numeric). |
-| `new_password2` | Yes | Must match `new_password1`. |
-
-:::caution[Changed in 1.2: `old_password` is now required]
-Before 1.2 this endpoint did not check the current password at all — any
-authenticated caller, including one holding only a Personal Access Token,
-could change the account's password without knowing it (#1257). It now
-requires `old_password` and returns `400` if it is missing or wrong, exactly
-as `/auth/change-password/` does with `current_password`. This is a
-deliberate, security-driven exception to the rule that new request fields
-are optional: an integration that omits `old_password` must be updated to
-send it. Social-only accounts (no usable password yet) may still omit it to
-set their first password, matching `/auth/change-password/`.
-:::
-
-- **Minimum 12 characters** (changed in 1.2, #1258). Previously this endpoint
-  accepted 8, Django's default. The minimum now comes from the instance-wide
-  password policy, so it matches every other password-set path.
-- The current session is kept alive after the change (same as
-  `/auth/change-password/`) — the caller is not logged out.
-- All of the user's Personal Access Tokens are revoked on success, same as
-  `/auth/change-password/` — see [Personal Access Tokens](#personal-access-tokens)
-  above.
-- **Clears `must_change_password` on success** (changed in 1.2, #1259), same
-  as `/auth/change-password/`. Either endpoint satisfies a forced password
-  change.
-
-**Response** `200 OK { "detail": "New password has been saved." }` on success.
-
-Validation errors use DRF's per-field shape, not `/auth/change-password/`'s
-`{"detail": ...}` shape:
-```json
-{ "old_password": ["Your old password was entered incorrectly. Please enter it again."] }
-```
-```json
-{ "new_password2": ["This password is too short. It must contain at least 12 characters."] }
-```
-
-| Status | Reason |
-|---|---|
-| `400 Bad Request` | `old_password` missing or incorrect; `new_password1` / `new_password2` missing, mismatched, or failing an `AUTH_PASSWORD_VALIDATORS` check |
-| `401 Unauthorized` | Request is not authenticated |
-
-:::note
-Prefer `POST /api/v1/auth/change-password/` for anything user-facing — the
-SPA uses it, and its single-sentence `{"detail": ...}` errors are simpler to
-display. This endpoint is kept for clients that discover it from the OpenAPI
-schema; since 1.2 it is equally safe to use.
-:::
-
----
-
 ## Choose username
 
 ### `POST /api/v1/auth/choose-username/`
@@ -640,32 +441,16 @@ can detect the condition and call this endpoint programmatically.
 ### `GET /api/v1/auth/me/`
 Returns the authenticated user's profile.
 
-:::note
-`GET /api/v1/auth/user/` (dj-rest-auth's built-in endpoint, and the one the bundled SPA
-actually bootstraps from) returns the identical shape — both are served by
-`CurrentUserSerializer`. This section documents the fields once, under `/auth/me/`.
-:::
-
 **Permission:** Requires authentication.
 
-**Response fields include:** `id`, `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `is_site_admin`, `can_access_all_content`, `uploads_enabled`, `git_lens_enabled`, `maintenance_mode`, `maintenance_message`, `demo_mode`, `demo_next_reset_at`, `must_change_password`, `must_change_username`, `has_usable_password`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `default_board_id`, `theme`.
+**Response fields include:** `id`, `username`, `email`, `first_name`, `last_name`, `display_name`, `avatar_url`, `is_site_admin`, `can_access_all_content`, `uploads_enabled`, `must_change_password`, `must_change_username`, `has_usable_password`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `default_board_id`, `theme`.
 
 | Field | Type | Description |
 |---|---|---|
 | `is_site_admin` | boolean | Whether the user can access the `/admin` admin panel and admin API. |
 | `can_access_all_content` | boolean | Whether the user has read/write access to every board and group regardless of membership. Independent of `is_site_admin` — see [Site Admins](/v1.1/administration/site-admins/). |
 | `uploads_enabled` | boolean | Instance-wide setting reflecting whether file attachment uploads are currently permitted. When `false`, the attachment UI is hidden and upload attempts return `403`. |
-| `git_lens_enabled` | boolean | Instance-wide setting reflecting whether the [Issue Board Lens](/v1.1/features/issue-board-lens/) is enabled (`GIT_LENS_ENABLED`). When `false`, the SPA hides the Lens tab, board settings, and related API surface entirely. Read-only. Added in 1.2. |
-| `maintenance_mode` | boolean | Instance-wide setting reflecting whether the instance is in read-only maintenance mode. When `true`, non-admin writes return `503` — see [Maintenance mode](/v1.1/api/admin/#maintenance-mode). Read-only. Added in 1.2. |
-| `maintenance_message` | string | The notice to show while `maintenance_mode` is `true`. Always non-empty in that case (the server substitutes a built-in default for a blank operator message), and `""` otherwise. Plain text — render it as text, never as HTML. Read-only. Added in 1.2. |
-| `demo_mode` | boolean | Whether the instance is a public hosted demo (`DEMO_MODE`). When `true`, unsafe requests outside a small allowlist return `403` with `code: "demo_read_only"` — see [Hosted demo instance](/v1.1/administration/demo-data/#hosted-demo-instance). Read-only. Added in 1.2. |
-| `demo_next_reset_at` | string (ISO 8601 UTC) or null | The next scheduled demo reset, computed server-side from `DEMO_RESET_SCHEDULE`. `null` unless `demo_mode` is `true`. Read-only. Added in 1.2. |
 | `theme` | string | The user's preferred color scheme. One of `"system"`, `"dark"`, or `"light"`. Defaults to `"system"`. |
-| `notif_stale` | boolean | Receive an in-app notification when a card you own has not moved within the board's staleness window. Defaults to `false`. Writable. Added in 1.2 (previously gated on `notif_due_soon`). |
-| `email_notif_card_assigned` | boolean | Also email the user when a card is assigned to them. No effect while `notif_card_assigned` is `false`. Defaults to `false`. Writable. Added in 1.2. |
-| `email_notif_mentioned` | boolean | Also email the user when they are @mentioned. No effect while `notif_mentioned` is `false`. Defaults to `false`. Writable. Added in 1.2. |
-| `email_notif_due_soon` | boolean | Also email the user when a card they own is due within 24 hours. No effect while `notif_due_soon` is `false`. Defaults to `false`. Writable. Added in 1.2. |
-| `email_notif_card_moved` | boolean | Also email the user when a card they own is moved. No effect while `notif_card_moved` is `false`. Defaults to `false`. Writable. Added in 1.2. |
 
 **Example response (excerpt)**
 
@@ -686,7 +471,7 @@ Update the authenticated user's profile. All fields are optional.
 
 **Permission:** Requires authentication.
 
-**Writable fields:** `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `notif_stale`, `email_notif_card_assigned`, `email_notif_mentioned`, `email_notif_due_soon`, `email_notif_card_moved`, `default_board_id`, `theme`.
+**Writable fields:** `first_name`, `last_name`, `display_name`, `avatar_url`, `has_completed_tour`, `timezone`, `date_format`, `time_format`, `number_locale`, `close_editor_on_enter`, `notif_card_assigned`, `notif_mentioned`, `notif_due_soon`, `notif_card_moved`, `notif_comment_added`, `notif_board_invite`, `default_board_id`, `theme`.
 
 **Request body fields**
 
@@ -731,11 +516,7 @@ Returns site-level configuration. This endpoint is public — no authentication 
 ```json
 {
   "registration_open": true,
-  "registration_mode": "open",
-  "demo_mode": false,
-  "demo_login": null,
-  "demo_reset_schedule": null,
-  "demo_next_reset_at": null
+  "registration_mode": "open"
 }
 ```
 
@@ -743,10 +524,6 @@ Returns site-level configuration. This endpoint is public — no authentication 
 |---|---|---|---|
 | `registration_open` | boolean | `true` / `false` | Whether new user registration is currently allowed |
 | `registration_mode` | string | `"open"` / `"invite_only"` / `"closed"` | The configured registration policy |
-| `demo_mode` | boolean | `true` / `false` | Whether the instance runs as a public demo (`DEMO_MODE` env var; default `false`). |
-| `demo_login` | object or null | `{"username", "password"}` / `null` | Demo credentials shown on the login page. Non-null only when `demo_mode` is `true` **and** `DEMO_LOGIN_PASSWORD` is set. See [Demo data](/v1.1/administration/demo-data/#hosted-demo-instance). |
-| `demo_reset_schedule` | string or null | e.g. `"0 * * * *"` / `null` | Cron expression of the demo reset (`DEMO_RESET_SCHEDULE`). Non-null only when `demo_mode` is `true`. Added in 1.2. |
-| `demo_next_reset_at` | string or null | ISO 8601 UTC / `null` | The next reset instant, computed server-side from the schedule so clients need no cron parser. Non-null only when `demo_mode` is `true`. Added in 1.2. |
 
 Site admins can change the registration mode in **Admin → Site Settings**. See [Site Admins](/v1.1/administration/site-admins/).
 
@@ -834,6 +611,6 @@ When `registration_mode` is `"invite_only"`, an additional `invite_token` field 
 | `401 Unauthorized` | Missing or invalid token | Check the `Authorization` header format: `Token <key>`. For PATs, ensure the full `vbn_...` value is used. |
 | `403 Forbidden` | Valid token but insufficient role | Check the user's role on the board/group |
 | `403 Forbidden` (CSRF) | Session auth without CSRF token | Include `X-CSRFToken` header, or switch to token auth |
-| `403 Forbidden` (`must_change_password`) | Admin set a forced password-change flag on this account | Change the password via `POST /api/v1/auth/change-password/` (or `POST /api/v1/auth/password/change/`) to clear the flag; all other endpoints are blocked until then |
+| `403 Forbidden` (`must_change_password`) | Admin set a forced password-change flag on this account | Call `POST /api/v1/auth/change-password/` to clear the flag; all other endpoints are blocked until then |
 | `403 Forbidden` (`must_change_username`) | Account's auto-generated username collided during migration | Call `POST /api/v1/auth/choose-username/` — the response body includes `"code": "must_change_username"` as a machine-readable signal |
 | `404 Not Found` (PAT delete) | Token ID not found or belongs to another user | Verify the token ID from `GET /api/v1/auth/tokens/` |

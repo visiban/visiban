@@ -1,59 +1,38 @@
 ---
-title: "Rotate your secrets without downtime beyond a backend restart"
+title: "Secret Rotation"
 lastUpdated: false
 ---
 
-Rotate Visiban's three most critical secrets (`DJANGO_SECRET_KEY`, `DB_PASSWORD`, and `CORS_ALLOWED_ORIGINS`) without downtime beyond a backend restart.
-
-**Why it matters:** rotating `DJANGO_SECRET_KEY` logs every user out and can silently break outbound email and pending invites. Know the side effects before you start.
-
-**Go deeper:** [Admin interface access](#admin-interface-access) covers restricting `/admin/` by IP.
+Rotate Visiban's three most critical secrets — `DJANGO_SECRET_KEY`, `DB_PASSWORD`, and `CORS_ALLOWED_ORIGINS` — without downtime beyond a backend restart.
 
 ---
 
 ## DJANGO_SECRET_KEY
 
-Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password reset links. Rotating it immediately invalidates all active sessions (all users are logged out) and any outstanding password reset / email confirmation links.
-
-*(1.2+)* It also makes pending **emailed site, group and board invites** unusable. Each stores a fingerprint of its recipient's address keyed from `SECRET_KEY`, and that fingerprint no longer matches after a key change, so resend those invites (see [Site admins](/v1.2/administration/site-admins/)).
-
-- Visiban has no environment variable for keeping an old key around.
-- If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching.
-- Shareable invite links are not affected.
+Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password reset links. Rotating it immediately invalidates all active sessions (all users are logged out) and any outstanding password reset / email confirmation links. *(1.2+)* It also makes pending **emailed site, group and board invites** unusable: each stores a fingerprint of its recipient's address keyed from `SECRET_KEY`, and that fingerprint no longer matches after a key change, so resend those invites (see [Site admins](/v1.2/administration/site-admins/)). Visiban has no environment variable for keeping an old key around. If you set Django's `SECRET_KEY_FALLBACKS` in your own settings override, invites made under a key listed there keep matching. Shareable invite links are not affected.
 
 :::note[Key strength is now a confidentiality control, not only an integrity one]
-`SECRET_KEY` used to protect only session and CSRF signatures (forgery, not
-disclosure). It can now encrypt a stored SMTP password, so a weak or guessable key lets
-anyone with a database dump or backup recover that credential offline. Use a
-full-entropy value (the generator in step 1 below produces one), never shorten it, and
-never reuse it across environments.
+Before Visiban stored secrets at rest, `SECRET_KEY` protected session and CSRF
+signatures — forgery, not disclosure. Now that it can encrypt a stored SMTP
+password, a weak or guessable key means anyone with a database dump or backup can
+recover that credential offline. Use a full-entropy value: the generator in step 1
+below produces one. Never shorten it, and never reuse it across environments.
 :::
 
 :::caution[Rotating this key invalidates a stored SMTP password]
 
-If you configured outbound email through **Site admin → Email** (rather than
+If you configured outbound email through **Admin → Settings → Email** (rather than
 the `EMAIL_*` environment variables), the SMTP password is encrypted at rest using a
 key derived from `SECRET_KEY`. Rotating `SECRET_KEY` makes that stored password
 permanently unrecoverable, and outbound email will stop working.
 
-Step 5 below recovers it in under a minute, but only if you know to do it. Otherwise
-password-reset emails silently stop arriving, days later, with nothing pointing back
-to the rotation.
+This is recoverable in under a minute — step 5 below — but only if you know to do it.
+Otherwise the symptom (password-reset emails silently stop arriving) shows up days
+later with nothing pointing back to the rotation.
 
 To decouple the two, set a dedicated `VISIBAN_SECRET_ENCRYPTION_KEY` **before** you
 first store an SMTP password. See
 [Configuration → Email](/v1.2/administration/configuration/#email-smtp).
-:::
-
-:::caution[Rotating this key also invalidates every stored webhook *(1.3+)*]
-
-[Outbound webhooks](/v1.2/features/webhooks/) store their URL and signing secret
-encrypted under a key derived from `SECRET_KEY` (unless
-`VISIBAN_SECRET_ENCRYPTION_KEY` is set). After a rotation, each webhook turns off at
-its next delivery with the reason *stored secret could not be decrypted*, the board's
-admins are notified, and nothing is sent unsigned. A webhook in that state cannot be
-re-enabled: board admins delete it and create a new one, then update the receiver's
-secret. Set `VISIBAN_SECRET_ENCRYPTION_KEY` before webhooks are in use to avoid this.
 :::
 
 ### When to rotate
@@ -89,7 +68,7 @@ secret. Set `VISIBAN_SECRET_ENCRYPTION_KEY` before webhooks are in use to avoid 
     ```
 
 5. **If you configured SMTP in the admin UI, re-enter the password.** Open
-   **Site admin → Email**. If the stored password can no longer be decrypted the
+   **Admin → Settings → Email**. If the stored password can no longer be decrypted the
    page says so explicitly and outbound mail is blocked until you re-enter it. Type the
    password again and save, then use **Send test email** to confirm delivery.
 
@@ -104,7 +83,10 @@ secret. Set `VISIBAN_SECRET_ENCRYPTION_KEY` before webhooks are in use to avoid 
 
 > **Added in 1.2** (#306)
 
-Optional. When set, this key (rather than one derived from `SECRET_KEY`) encrypts secrets Visiban stores at rest: the SMTP password set in **Site admin → Email** and, from 1.3, the URL and signing secret of every [outbound webhook](/v1.2/features/webhooks/). It lets you rotate `SECRET_KEY` on its own schedule without invalidating stored secrets.
+Optional. When set, this key — rather than one derived from `SECRET_KEY` — encrypts
+secrets Visiban stores at rest (today: the SMTP password set in **Admin → Settings →
+Email**). Setting it lets you rotate `SECRET_KEY` on its own schedule without
+invalidating stored secrets.
 
 <a id="steps_1"></a>
 
@@ -119,22 +101,21 @@ Optional. When set, this key (rather than one derived from `SECRET_KEY`) encrypt
 2. Set `VISIBAN_SECRET_ENCRYPTION_KEY` in your `.env` and restart the backend. The
    backend refuses to start if the value is not 32 bytes of URL-safe base64.
 
-3. Re-enter any stored SMTP password in **Site admin → Email** — existing secrets
-   were encrypted under the old key and are not migrated automatically. Webhooks must
-   be recreated by their boards' admins (they turn off on their own, see above).
+3. Re-enter any stored SMTP password in **Admin → Settings → Email** — existing secrets
+   were encrypted under the old key and are not migrated automatically.
 
 :::note[Set it before storing secrets, not after]
 
-Adding, changing, or removing this variable has the same effect on stored secrets as
-rotating `SECRET_KEY`: they become undecryptable and must be re-entered. No
-re-encryption command exists yet.
+Adding, changing, or removing this variable has the same effect on already-stored
+secrets as rotating `SECRET_KEY`: they become undecryptable and must be re-entered.
+There is no re-encryption command yet.
 :::
 
 ---
 
 ## DB_PASSWORD
 
-The Django backend uses the database password to connect to PostgreSQL. **Watch out:** rotating it requires a coordinated update of both the database and the application config.
+The database password is used by the Django backend to connect to PostgreSQL. Rotating it requires a coordinated update of both the database and the application config.
 
 <a id="steps_2"></a>
 
@@ -203,7 +184,7 @@ The Django backend uses the database password to connect to PostgreSQL. **Watch 
     docker compose -f docker-compose.prod.yml up -d backend
     ```
 
-**Yes, but:** no user action is required. CORS policy is enforced per-request, not per-session.
+No user action is required — CORS policy is enforced per-request, not per-session.
 
 ---
 
@@ -226,9 +207,10 @@ Then visit `https://localhost:8080/admin/` in your browser.
 ### Docker Compose
 
 The bundled `nginx/app.conf.template` hardcodes `allow 127.0.0.1; allow ::1;
-deny all;` on the `/admin/` block and reads no environment variable. To allow a
-non-loopback IP (e.g. an internal bastion host) on Compose, edit that template to add an
-`allow` line for it, **and** set `DJANGO_ADMIN_ALLOWED_IPS` in `.env` so the middleware
+deny all;` on the `/admin/` block — it does not read any environment
+variable. To allow a non-loopback IP (e.g. an internal bastion host) on
+Compose, you must edit that template yourself and add an `allow` line for it,
+**and** set `DJANGO_ADMIN_ALLOWED_IPS` in `.env` so the middleware layer
 agrees:
 
 ```bash
@@ -269,7 +251,12 @@ Because one `adminAllowedIPs` value feeds both, list the ingress controller's ra
 (for Nginx) as well as the client addresses (for Django).
 :::
 
-Both layers accept CIDR ranges (e.g. `10.0.0.0/8`) as well as single IPs. The backend middleware parses each entry with `ipaddress.ip_network()`, so a range that passes the Nginx allowlist matches in Django too. An entry with host bits set (e.g. `10.0.0.5/24`) is normalized to its network address, and an unusually broad range (`/0` most of all) is logged as a warning at startup. Both still take effect, for parity with Nginx.
+Both layers accept CIDR ranges (e.g. `10.0.0.0/8`) as well as individual IPs —
+the backend middleware parses each entry with `ipaddress.ip_network()`, so a
+range that passes the Nginx allowlist is matched by Django too. An entry with
+host bits set (e.g. `10.0.0.5/24`) is normalized to its network address, and
+an unusually broad range (`/0` most of all) is logged as a warning at
+startup — both still take effect, for parity with Nginx.
 
 :::caution
 Operators upgrading from a release prior to the v1.0 security hardening must apply the Nginx `/admin/` block manually if they manage the Nginx config outside of the bundled template. Add the following to the `/admin/` location block:

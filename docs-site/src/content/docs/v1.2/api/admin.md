@@ -1,22 +1,9 @@
 ---
-title: "Run the instance with the admin API"
+title: "Admin API"
 lastUpdated: false
 ---
 
-Close self-registration with one site-admin `PATCH`:
-
-```bash
-curl -X PATCH -H "Authorization: Token $ADMIN_TOKEN" -H "Content-Type: application/json" \
-  -d '{"registration_mode": "invite_only"}' http://localhost:8000/api/v1/admin/settings/
-```
-
-Changes take effect within about 60 seconds, with no restart.
-
-**Why it matters:** every endpoint here changes the whole instance, so a non-admin call fails with `403 Forbidden`.
-
-**Go deeper:** [Site settings](#site-settings), [Action log](#action-log), [Email settings](#email-settings), [Maintenance mode](#maintenance-mode), [Users](#users), [Invite links](#invite-links), [Board invites](#board-invites).
-
-**The big picture:** site-wide settings, the action log, email configuration, maintenance mode, users, invite
+Site-wide settings, the action log, email configuration, maintenance mode, users, invite
 links, and board invites — administrative endpoints, restricted to site admins.
 
 All endpoints below require **site admin** authentication; non-admin users receive `403 Forbidden`.
@@ -39,10 +26,7 @@ Return the current instance-wide settings.
   "registration_mode": "open",
   "uploads_enabled": true,
   "maintenance_mode": false,
-  "maintenance_message": "",
-  "pat_max_lifetime_days": null,
-  "pat_default_lifetime_days": null,
-  "docs_base_url": null
+  "maintenance_message": ""
 }
 ```
 
@@ -52,9 +36,6 @@ Return the current instance-wide settings.
 | `uploads_enabled` | boolean | When `false`, attachment uploads are blocked for all users |
 | `maintenance_mode` | boolean | When `true`, non-admin write requests are rejected with `503`. Defaults to `false`. Added in 1.2. |
 | `maintenance_message` | string | Plain-text notice shown while maintenance mode is active. Max 1000 characters. Blank means "use the built-in default". Added in 1.2. |
-| `pat_max_lifetime_days` | integer\|null | *(1.3+, #1572)* Maximum lifetime of a new personal access token, in days (1-365). When set, [token creation](/v1.2/api/authentication/#post-apiv1authtokens) requires an `expires_at` on or before the UTC date this many days from now. `null` (the default) means no site maximum. Existing tokens are not affected. |
-| `pat_default_lifetime_days` | integer\|null | *(1.3+, #1572)* Expiry the token form pre-fills, in days from today (1-365). Must not be greater than `pat_max_lifetime_days` when both are set. `null` (the default) pre-fills nothing. The API does not apply it to a create that omits `expires_at`. |
-| `docs_base_url` | string\|null | *(1.3+, #2604)* Base address the in-app help links open, at most 500 characters. Must be `http://` or `https://` with a host, and must not contain a user name or password, a query (`?`) or a fragment (`#`); anything else returns `400` keyed by the field. `null` (the default) means unset: the web app then uses its build-time `VITE_DOCS_BASE_URL`, else `docs.visiban.com`. Published to anonymous callers on [`GET /api/v1/auth/site-config/`](/v1.2/api/authentication/#site-configuration). |
 
 ### `PATCH /api/v1/admin/settings/`
 Update site settings. All fields are optional.
@@ -66,14 +47,8 @@ Update site settings. All fields are optional.
 
 Changes take effect within approximately 60 seconds (server-side cache TTL) — no restart required.
 
-A `PATCH` that sends `null` for `pat_max_lifetime_days`, `pat_default_lifetime_days` or `docs_base_url` clears it
-(for `docs_base_url`, a blank string also clears it to `null`); leaving the key out keeps the stored value. The default-not-above-maximum rule is checked against the state the
-`PATCH` would produce, so lowering the maximum below the stored default returns `400` with
-`{"pat_default_lifetime_days": ["The default expiry (60 days) cannot be longer than the maximum lifetime (30 days)."]}`.
-Out-of-range values (below 1, above 365) return `400` keyed by the field.
-
-Every change to `registration_mode`, `uploads_enabled`, `maintenance_mode`,
-`maintenance_message`, `pat_max_lifetime_days`, `pat_default_lifetime_days` and `docs_base_url` is recorded in the [action log](#action-log). Submitting a field with
+Every change to `registration_mode`, `uploads_enabled`, `maintenance_mode` and
+`maintenance_message` is recorded in the [action log](#action-log). Submitting a field with
 the value it already holds is not a change and records nothing.
 
 ---
@@ -144,9 +119,6 @@ and an audit log an admin can edit is not evidence of anything.
 | `registration_mode.changed` | `{"from": "open", "to": "closed"}` |
 | `uploads_enabled.enabled` | `{}` |
 | `uploads_enabled.disabled` | `{}` |
-| `pat_max_lifetime.changed` | `{"from": null, "to": 90}` *(1.3+; days, `null` means unset)* |
-| `pat_default_lifetime.changed` | `{"from": 30, "to": null}` *(1.3+; days, `null` means unset)* |
-| `docs_base_url.changed` | `{"from": null, "to": "https://docs.example.internal/visiban"}` *(1.3+; `null` means unset)* |
 | `email_settings.source_changed` | `{"from": "env", "to": "database"}` |
 | `email_settings.server_changed` | `{"from": "old.example.org:587 (starttls)", "to": "smtp.example.org:465 (ssl)"}` |
 | `email_settings.from_email_changed` | `{"from": "...", "to": "..."}` |
@@ -155,13 +127,9 @@ and an audit log an admin can edit is not evidence of anything.
 | `email_settings.test_sent` | `{"result": "success"}` or `{"result": "failure"}` |
 | `user.password_set` | `{"target_id": 42, "target_username": "jordan"}` (password set on an existing account, or a user added with a password, in the Django admin; also written with `source` `cli` and no actor by `createsuperuser`, `ensure_site_admin`, `provision_fuzz_token --set-random-password` and `changepassword`; written with `source` `admin_api` and the acting admin when an account is created through `POST /api/v1/admin/users/`) |
 | `user.password_disabled` | `{"target_id": 42, "target_username": "jordan"}` |
-| `card_history.purged` | `{"selector": {"card_uid": "3f9a0c1d2e4b5a69", "board_id": 42, "board_uid": "a1b2c3d4e5f60718", "since": null, "before": "2026-01-01T00:00:00+00:00", "include_live_cards": false}, "deleted_count": 12, "deleted_block_count": 2, "redacted_event_count": 30}` (written with `source` `cli` by the `purge_card_history` command; `deleted_count` counts movement records, `deleted_block_count`, added in 1.3 (#1149), block records, and `redacted_event_count`, added in 1.3 (#1816), the change-feed events redacted; the two newer keys are absent from entries written by 1.2; with the superuser named by its `--actor` option as the actor, unlike the commands above; selector keys not given are `null`; purged titles and notes are never recorded) |
-| `user.site_admin_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
-| `user.site_admin_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
-| `user.all_content_granted` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
-| `user.all_content_revoked` | `{"target_id": 42, "target_username": "jordan"}` *(1.3+)* |
+| `card_history.purged` | `{"selector": {"card_uid": "3f9a0c1d2e4b5a69", "board_id": 42, "board_uid": "a1b2c3d4e5f60718", "since": null, "before": "2026-01-01T00:00:00+00:00", "include_live_cards": false}, "deleted_count": 12}` (written with `source` `cli` by the `purge_card_history` command, with the superuser named by its `--actor` option as the actor, unlike the commands above; selector keys not given are `null`; purged titles and notes are never recorded) |
 
-**Yes, but:** new action types may be added in any minor release; treat an unrecognized `action` as an
+New action types may be added in any minor release; treat an unrecognized `action` as an
 opaque string rather than failing on it.
 
 :::note[Email credentials are recorded as markers, without values]
@@ -192,28 +160,12 @@ writes no entries: it runs only with `DEMO_MODE=true`, and the demo's hourly res
 the log.
 :::
 
-:::note[Site admin and all-content access changes *(1.3+)*]
-The four `user.site_admin_*` and `user.all_content_*` actions record each actual change of
-`is_site_admin` or `can_access_all_content`, in the same transaction as the change. `metadata`
-names the account concerned. A request that sets a flag to the value it already holds writes
-no entry. Entries by route:
-
-| Route | `source` | Actor |
-|---|---|---|
-| [`PATCH /api/v1/admin/users/{id}/`](#patch-apiv1adminusersid) | `admin_api` | The acting admin |
-| Changing **Superuser status** in the [Django admin](/v1.2/administration/django-admin/), which sets or clears both flags | `django_admin` | The acting superuser |
-| `set_site_admin`, `ensure_site_admin`, `createsuperuser` | `cli` | None (`actor_id` is null) |
-
-The demo seed (`seed_demo_data --demo-site`) writes no entries, for the reason given for
-passwords above. Changes made before 1.3 were not recorded, and no entries are backfilled.
-Superuser status has no entry of its own: turning it on for an account that already holds
-both flags writes nothing.
-:::
-
 :::caution[What this log does *not* record yet]
-The instance-wide settings, the password events, the card-history purges and the access-flag
-changes listed above are covered. Deactivating a user, and creating or revoking invite links,
-are **not** recorded — so this is not yet a complete record of privileged activity.
+The instance-wide settings, the password events and the card-history purges listed above
+are covered. Granting or
+revoking site admin, changing `can_access_all_content`, deactivating a user, and creating or
+revoking invite links are **not** recorded — so this is not yet a complete record of
+privileged activity.
 Do not read an absence of entries as evidence that no admin action took place.
 :::
 
@@ -227,10 +179,9 @@ it exists for. Operators with data-erasure obligations should account for this t
 :::note[Direct database writes are not captured]
 Rows are written by the admin API, the `maintenance_mode` management command, the
 password management commands (`ensure_site_admin`, `createsuperuser`, `changepassword`,
-`provision_fuzz_token`), the `set_site_admin` and `purge_card_history` management commands, and the Django admin. A change made straight through the ORM (`manage.py shell`) has no actor to
+`provision_fuzz_token`), the `purge_card_history` management command, and the Django admin. A change made straight through the ORM (`manage.py shell`) has no actor to
 record and leaves no row, so an empty log means "no audited path made this change" — not
-"nothing happened". That includes a superuser regaining a flag someone cleared in the database:
-the next save of the account restores it (for example at sign-in), and unless that save came through a route above it writes no entry. A flag restored this way during a `PATCH /api/v1/admin/users/{id}/` is logged under that request's actor.
+"nothing happened".
 :::
 
 ---
@@ -276,8 +227,6 @@ guide.
 
 ### `PATCH /api/v1/admin/email-settings/`
 
-*(1.3+)* **Permission:** superuser only. A site admin who is not a superuser (including one with all-content access) receives `403 Forbidden`; `GET` stays open to every site admin.
-
 Accepts any subset of `config_source`, `host`, `port`, `username`, `password`, `use_tls`,
 `use_ssl`, `from_email`, `timeout`.
 
@@ -288,7 +237,6 @@ without re-typing or silently discarding the password.
 | Status | Body | Cause |
 |---|---|---|
 | `400` | `{"use_ssl": ["STARTTLS and implicit SSL cannot both be enabled…"]}` | `use_tls` and `use_ssl` would both be true *after* applying the patch |
-| `400` | `{"host": ["This mail host is not allowed…"]}` | The submitted host is, or resolves to, a loopback, link-local or metadata address. The same check runs when mail is sent from the stored configuration, where it reports `config_unusable`. See `SMTP_ALLOW_PRIVATE_HOSTS` |
 | `400` | `{"from_email": ["Enter your real sending address…"]}` | Sender is still an `example.com` placeholder |
 | `400` | `{"config_source": ["Cannot switch to the stored configuration until it is complete. Missing: …"]}` | Switching to `database` without a host, sender, or (when a username is set) a password |
 | `400` | `{"config_source": ["The stored SMTP password could not be decrypted…"]}` | Switching to `database` after the encryption key changed |
@@ -303,13 +251,11 @@ existing value writes no row.
 
 Sends a test email using the configuration currently in effect and reports the result.
 
-Available to any site admin. It changes no settings and accepts no server overrides.
-
-**Watch out:** **The recipient is always the requesting admin's own email address.** It cannot be
+**The recipient is always the requesting admin's own email address.** It cannot be
 supplied in the request body — an admin-gated endpoint that delivered to an arbitrary
 address would be usable as an open relay and as a network probe.
 
-**By the numbers:** Throttled to **5 requests per hour** per user (raised to 9999/hour in `DEBUG`, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass).
+Throttled to **5 requests per hour** per user (raised to 9999/hour in `DEBUG`, a finite budget; `VISIBAN_DISABLE_THROTTLING` is the CI-only full bypass).
 
 ```json
 { "success": true, "code": null, "sent_to": "admin@example.org" }
@@ -338,7 +284,7 @@ present and always a non-empty string: a fixed, neutral message for that code.
 | `tls_failure` | TLS negotiation failed — often STARTTLS vs implicit SSL, or the wrong port | The secure connection to the mail server could not be established. Check that STARTTLS or SSL matches the port. |
 | `auth_failed` | The server rejected the username or password | The mail server rejected the username or password. |
 | `timeout` | The server did not respond within the configured timeout | The mail server did not respond within the configured timeout. |
-| `config_unusable` | The stored configuration is incomplete, or its password cannot be decrypted | One of a few fixed messages saying which — for example "Email is set to use the configuration stored in the admin UI, but it is incomplete. Set a host and a sender address in Site admin → Email." |
+| `config_unusable` | The stored configuration is incomplete, or its password cannot be decrypted | One of a few fixed messages saying which — for example "Email is set to use the configuration stored in the admin UI, but it is incomplete. Set a host and a sender address in Admin → Settings → Email." |
 | `no_recipient` | The requesting admin's account has no email address | Your account has no email address, so there is nowhere to send the test. Add one in your profile first. |
 | `backend_pinned` | `EMAIL_BACKEND` is set explicitly on the server, so neither configuration source is what sends mail and there is nothing here to test | EMAIL_BACKEND is set on the server, so Visiban cannot test the configuration below — it is not what sends mail. |
 | `unknown` | Anything else | The test email could not be sent. The error type is recorded in the server log. |
@@ -352,7 +298,7 @@ authentication failure can contain the submitted credentials. Only the code and 
 exception type are logged server-side — the error text is not logged either.
 :::
 
-**Yes, but:** new codes may be added in any minor release; treat an unrecognized `code` as `unknown`.
+New codes may be added in any minor release; treat an unrecognized `code` as `unknown`.
 
 ---
 
@@ -408,7 +354,7 @@ write.
 The state is stored on the `SiteSetting` singleton, so it survives a restart, and the cache is
 invalidated on save, so a change reaches every worker immediately rather than after the 60s TTL.
 
-MCP write tools (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) are blocked too, and
+MCP write tools (`create_card`, `move_card`, `update_card`, `archive_card`) are blocked too, and
 return `{"error": {"code": "maintenance_mode", "detail": "…"}}`. MCP read tools keep working.
 
 ---
@@ -422,18 +368,16 @@ Paginated list of all accounts on the instance. Site admin only.
 
 | Param | Description |
 |---|---|
-| `search` | Filter by username, display name, or email (partial, case-insensitive). A value containing a NUL (0x00) character returns `400` with `{"detail": "search must not contain NUL (0x00) characters.", "code": "invalid_query_param"}` (*Changed in 1.3, #1887*; it was a `500` on PostgreSQL) |
-| `status` | *(1.3+, #2501)* `all` (the default; also used when the param is absent or empty), `active` (`is_active` is `true`), `deactivated` (`is_active` is `false`), or `admins` (`is_site_admin` is `true`, active or not). Combines with `search`, and is applied before paging, so `count` is the filtered total. Any other value (matching is exact and case-sensitive) returns `400` with `{"detail": "'<value>' is not a valid status. Valid values are: all, active, deactivated, admins.", "code": "invalid_query_param"}` |
+| `search` | Filter by username, display name, or email (partial, case-insensitive) |
 | `offset` | Zero-based row offset (default: `0`) |
 | `page_size` | Results per page (default: `50`, max: `200`) |
 
-**Response** — `{count, offset, page_size, results}` envelope (same shape as all paginated endpoints), plus `counts`:
+**Response** — `{count, offset, page_size, results}` envelope (same shape as all paginated endpoints):
 ```json
 {
   "count": 142,
   "offset": 0,
   "page_size": 50,
-  "counts": { "all": 142, "active": 131, "deactivated": 11, "admins": 4 },
   "results": [
     {
       "id": 1,
@@ -466,17 +410,11 @@ Paginated list of all accounts on the instance. Site admin only.
 | `is_active` | boolean | `false` means the account is deactivated (login blocked) |
 | `is_site_admin` | boolean | Whether this user has access to the admin panel |
 | `can_access_all_content` | boolean | Whether this user has super-admin access to all boards and groups, independent of membership |
-| `is_superuser` | boolean | *(1.2+)* Read-only. Whether this user is a Django superuser. Superuser status implies `is_site_admin` and `can_access_all_content`, and neither can be cleared through `PATCH` while it is set, so the admin panel does not offer **Demote admin** or **Revoke all-content** on these rows. For a caller who is not a superuser (`is_superuser` on [`GET /api/v1/auth/me/`](/v1.2/api/authentication/#get-apiv1authme)), the panel also leaves out the other changes the API refuses them on these rows. It can be changed only in the [Django admin](/v1.2/administration/django-admin/); a `PATCH` that sends it is ignored. |
+| `is_superuser` | boolean | *(1.2+)* Read-only. Whether this user is a Django superuser. Superuser status implies `is_site_admin` and `can_access_all_content`, and neither can be cleared through `PATCH` while it is set, so the admin panel does not offer **Demote admin** or **Revoke all-content** on these rows. It can be changed only in the [Django admin](/v1.2/administration/django-admin/); a `PATCH` that sends it is ignored. |
 | `has_completed_tour` | boolean | Whether the onboarding tour has been dismissed |
 | `must_change_password` | boolean | `true` means the user will be forced to set a new password on next login |
 | `date_joined` | ISO 8601 | Account creation timestamp |
 | `owned_boards` | array | Boards owned by this user — each entry has `id`, `uid`, and `name`. Critical for determining what must be transferred before deactivation. |
-
-`counts` *(1.3+, #2501)* is on every page. It holds the number of accounts each `status` value
-returns for the same `search`, whichever `status` the request asked for, so `counts[status]` equals
-`count` and a filter control can show every option's total. `admins` overlaps `active` and
-`deactivated` (a deactivated admin is in both `deactivated` and `admins`), so the four numbers do
-not add up to `all`. Without a `search` they are the site's totals.
 
 ### `POST /api/v1/admin/users/`
 Create a new local account. Site admin only.
@@ -502,7 +440,7 @@ Returns `201 Created` with the new user object. The response does **not** includ
 
 > **Added in 1.2**
 
-The account creation is recorded in the [admin action log](#action-log) as `user.password_set` with `source` `admin_api` and the acting admin. The entry is saved in the same transaction as the account, so the account exists only if the entry does. It names the new account (`target_id`, `target_username`); the password and its hash are never stored.
+The account creation is recorded in the [admin action log](#action-log) as `user.password_set` with `source` `admin_api` and the acting admin. The entry is saved in the same transaction as the account, so the account exists only if the entry is saved. It names the new account (`target_id`, `target_username`); the password and its hash are never stored.
 
 ### `PATCH /api/v1/admin/users/{id}/`
 Update a user's account flags. Site admin only.
@@ -512,16 +450,14 @@ Update a user's account flags. Site admin only.
 | Field | Type | Notes |
 |---|---|---|
 | `is_active` | boolean | `false` deactivates the account (blocks login without deleting data). Cannot deactivate your own account. Only a superuser can change `is_active` on a superuser account. |
-| `is_site_admin` | boolean | Grant or revoke admin panel access. Cannot demote yourself. Cannot demote the last active admin. *(1.3+)* An actual change is recorded in the [admin action log](#action-log). |
-| `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. *(1.3+)* Only a superuser can grant it, on any account including their own; any site admin can revoke it from an account that is not a superuser. A grant by anyone else returns `400`. Setting `true` on an account that already has it changes nothing and is not refused, except that the superuser-account rule below still applies. An actual change is recorded in the [admin action log](#action-log). Only a superuser can change this on a superuser account. Independent of `is_site_admin` for non-superusers — see [Site Admins](/v1.2/administration/site-admins/). Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag. |
+| `is_site_admin` | boolean | Grant or revoke admin panel access. Cannot demote yourself. Cannot demote the last active admin. |
+| `can_access_all_content` | boolean | Grant or revoke omniscient read/write access to all boards and groups. Only a superuser can change this on a superuser account. Independent of `is_site_admin` for non-superusers — see [Site Admins](/v1.2/administration/site-admins/). Setting `false` on a superuser returns `400` with `can_access_all_content` and `detail` set to `Cannot remove all-content access from a superuser; remove superuser status first.` Superuser status implies this flag. |
 | `has_completed_tour` | boolean | Reset (`false`) to re-show the onboarding tour to this user on next login |
 | `must_change_password` | boolean | `true` forces a password reset on next login. Only a superuser can change this on a superuser account (`400` otherwise). |
 
-`must_change_username` is **not** patchable here and is not in the admin user object: a `PATCH` that sends it is ignored. The flag is read-only over the API for every account. The user sees it on [`GET /api/v1/auth/me/`](/v1.2/api/authentication/#get-apiv1authme), and a username change by the account owner clears it: [`POST /api/v1/auth/choose-username/`](/v1.2/api/authentication/#post-apiv1authchoose-username), or a changed `username` on `PATCH /api/v1/auth/me/`.
-
 > **Added in 1.2**
 
-Setting `is_active: false` also deletes the user's personal access tokens and API auth token (so they do not come back on reactivation) and revokes the user's pending invite links exactly like [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate): unused site invite links, pending board invites and active, unused group invite links (each affected board and group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled (each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](/v1.2/api/websockets/#share-link-events-since-13) event). Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer (links where they are still a group admin by membership are kept). Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role (each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](/v1.2/api/websockets/#share-link-events-since-13) event). Previously those board and group links stayed active in the database and in the admin link lists, though they were already refused at preview and join.
+Setting `is_active: false` also deletes the user's personal access tokens and API auth token (so they do not come back on reactivation) and revokes the user's pending invite links exactly like [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate): unused site invite links, pending board invites and active, unused group invite links (each affected board and group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled (each affected board receives a `board.updated` event). Clearing `can_access_all_content` (the only flag that confers group-admin rights; `is_site_admin` does not) revokes the user's unused group invite links that they can no longer administer (links where they are still a group admin by membership are kept). Clearing `can_access_all_content` or `is_site_admin` also turns off the public board share links the user enabled on boards where they are no longer a board admin by membership, ownership or group role (each affected board receives a `board.updated` event). Previously those board and group links stayed active in the database and in the admin link lists, though they were already refused at preview and join.
 
 > **Added in 1.2**
 
@@ -537,21 +473,18 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 | Status | Body | When |
 |---|---|---|
 | `400 Bad Request` | `{"detail": "..."}` | Invalid field value, or attempting to demote yourself / the last active site admin, or to set `is_site_admin: false` on a superuser (remove superuser status first; the body carries both `detail` and an `is_site_admin` field error). |
-| `400 Bad Request` | `{"can_access_all_content": ["Only a superuser can grant all-content access."], "detail": "Only a superuser can grant all-content access."}` | *(1.3+)* Caller is not an active superuser and set `can_access_all_content: true` on an account that does not have it. Nothing in the request is applied. |
-| `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. *(1.3+)* A demotion (`is_site_admin: false`) or deactivation (`is_active: false`) verifies the caller's access again when the change is applied; if it no longer holds, this response is returned and nothing is changed. |
+| `403 Forbidden` | `{"detail": "..."}` | Caller is not a site admin. |
 | `409 Conflict` | `{"code": "owned_boards", "detail": "...", "owned_boards": [{"id", "uid", "name"}, ...]}` | Caller attempted to set `is_active: false` on a user who owns one or more boards. Use [`POST /api/v1/admin/users/{id}/deactivate/`](#post-apiv1adminusersiddeactivate) instead and supply a `transfers` list. The `owned_boards` array identifies which boards block the deactivation. |
 
 ### `POST /api/v1/admin/users/{id}/deactivate/`
 
 Deactivate a user account and transfer ownership of any boards they own to other members.
 
-**Watch out:** Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](/v1.2/api/boards/#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](/v1.2/api/groups/) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled, and each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](/v1.2/api/websockets/#share-link-events-since-13) event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x), #1939).
-
-*(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](/v1.2/api/websockets/#board-channel) with the new `owner`, recorded in the board's change feed, and a board in a group also receives it on that [group's channel](/v1.2/api/websockets/#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
+Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](/v1.2/api/boards/#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](/v1.2/api/groups/) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](/v1.2/api/boards/#board-sharing) the user enabled, and each affected board receives a `board.updated` event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x), #1939).
 
 **Permission:** `IsSiteAdmin`. Cannot deactivate your own account. Only a superuser can deactivate a superuser account (`400`).
 
-If the target user owns boards, you must supply a `transfers` list mapping each owned board to an eligible recipient, who needs access to the board as a direct member or through group membership (group-inherited access is accepted). If any owned board has no eligible target (the user is its sole member, with no group-inherited members either), the request returns `400 Bad Request` with details.
+If the target user owns one or more boards, you must supply a `transfers` list mapping each owned board to an eligible recipient. The recipient must have access to the board — either as a direct board member or through group membership. Group-inherited access is accepted. If any owned board has no eligible transfer targets (i.e. the user is the sole member with no group-inherited members either), the request returns `400 Bad Request` with details.
 
 **Request body**
 
@@ -600,14 +533,13 @@ After a successful deactivation with transfers, `owned_boards` will be `[]` — 
 |---|---|
 | `400 Bad Request` | A `transfer_to` does not have access to the specified board (neither direct membership nor group-inherited access) |
 | `400 Bad Request` | A board in the `transfers` list does not belong to this user |
-| `403 Forbidden` | Caller is not a site admin. *(1.3+)* Caller's access is verified again when the deactivation is applied; if it no longer holds, this response is returned and nothing is changed |
 | `409 Conflict` | User owns one or more boards and no `transfers` were provided |
 
 If a `transfers` item is malformed (missing or non-integer `board_id` or `transfer_to`), the `400` body keys the item errors by zero-based item index, for example `{"transfers": {"1": {"board_id": ["A valid integer is required."]}}}`; valid items are omitted. Through 1.2.0-beta.1 (Django REST framework 3.17) this was an array with one entry per item.
 
 ### `POST /api/v1/admin/users/{id}/clear-lockout/`
 
-Clear the target user's per-account login lockout early (#1203). The `login_failed` lockout (5 failed login or password-change attempts / 5 minutes; see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) normally expires on its own. This endpoint lets a site admin lift it at once, for a user who can't wait and either can't complete a password reset (the other early-recovery path, which clears it automatically) or has no need to change their password.
+Clear the target user's per-account login lockout early (#1203). The per-account `login_failed` lockout (5 failed login or password-change attempts / 5 minutes — see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) normally expires on its own; this endpoint gives a site admin a way to lift it immediately, for the case where a user can't wait it out and either can't complete a password reset (the other early-recovery path, which clears the lockout automatically) or hasn't needed to change their password at all.
 
 **Permission:** `IsSiteAdmin`. Only a superuser can clear the lockout of a superuser account (`400` otherwise).
 
@@ -632,13 +564,7 @@ Invite links allow new users to self-register when the instance is in `invite_on
 
 ### `GET /api/v1/admin/invite-links/`
 
-List the instance's invite links, newest first: every pending link, plus the 50
-most recent revoked, used or expired ones. *(1.3+, #1966)* Before 1.3 every
-link ever created was returned. Older past links are not deleted; they are only
-left out of this list. The response is still a bare array, not a paginated
-object. *(1.3+, #1885)* The `X-Total-Count` response header gives the number of
-links including the ones left out, and `X-Truncated` is `true` when older past
-links were left out (`false` otherwise).
+List all invite links on the instance.
 
 **Permission:** `IsSiteAdmin`.
 
@@ -712,7 +638,7 @@ Create a new invite link.
 
 **Response** `201 Created`
 
-The response includes a one-time `raw_token` field. Note that the [group](/v1.2/api/groups/#post-apiv1groupsidinvite-links) and [board](/v1.2/api/boards/#post-apiv1boardsidinvite-links) invite-link create responses return the same kind of secret as `token`, not `raw_token`. The names differ across the three endpoints for historical reasons and are frozen by the 1.0 contract; none is renamed before a major version. A consistent alias is planned for the next major version (#1255). **Store or share it immediately — it cannot be retrieved again.** All other fields are identical to the list response.
+The response includes a one-time `raw_token` field. Note that the [group](/v1.2/api/groups/#post-apiv1groupsidinvite-links) and [board](/v1.2/api/boards/#post-apiv1boardsidinvite-links) invite-link create responses return the same kind of secret as `token`, not `raw_token`. The names differ across the three endpoints for historical reasons and are frozen by the 1.0 contract; none is renamed before a major version. A consistent alias is planned for the next major version (tracked in #1255); until then each endpoint keeps its current name for 1.0 API compatibility. **Store or share it immediately — it cannot be retrieved again.** All other fields are identical to the list response.
 
 ```json
 {
@@ -876,10 +802,10 @@ Every board's [invites](/v1.2/api/boards/#board-invites) — emailed invites and
 | `single_use`, `use_count` | `use_count` is the number of distinct people who redeemed the invite (each account counts once). |
 | `can_register` | Advisory, computed when read: whether a new person could create an account from this invite under the current registration mode. `false` unless the invite is pending and its creator active; on an `invite_only` site, `true` only for an emailed single-use invite from a site admin (with email invites enabled); always `false` on a `closed` site. Registration re-checks everything, including the creator's board role. |
 
-**Watch out:** The token and the address an invite was emailed to are never returned.
+The token and the address an invite was emailed to are never returned.
 
 :::note[Stored status, not the creator check]
-This list reports each invite's **stored** status and does **not** apply the check that the board's own list and the join endpoints apply: that the creator is still active and still an admin of the board. An invite whose creator was demoted can therefore show **pending** here while the board's own list shows `revoked` and joins are refused (`410 revoked`). (Deactivating an account revokes that user's pending invites outright, so those do show `revoked`.) Revoke such an invite here to make it permanent. `can_register` is advisory for the same reason.
+This list reports each invite's **stored** status and does **not** apply the check the board's own list and the join endpoints apply — that the creator is still active and still an admin of the board. An invite whose creator was demoted can therefore show **pending** here while the board's own list shows it as `revoked` and joins with it are refused (`410 revoked`). (Deactivating an account revokes that user's pending invites outright, so those do show `revoked`.) Revoke such an invite here to make it permanent. `can_register` is advisory for the same reason.
 :::
 
 **Errors**

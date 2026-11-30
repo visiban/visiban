@@ -85,7 +85,9 @@ Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age
 | [Analytics](https://docs.visiban.com/latest/features/analytics/) | Summary, flow metrics, and bottleneck views |
 | [Notifications](https://docs.visiban.com/latest/features/notifications/) | Assignment and staleness alerts |
 | [Real-time Updates](https://docs.visiban.com/latest/features/realtime/) | WebSocket live sync |
-| [CI/CD Pipeline](https://docs.visiban.com/latest/architecture/overview/#cicd-pipeline) | Build verification and testing in GitLab CI |
 | [Board Sharing](https://docs.visiban.com/latest/features/board/#board-sharing) | Public read-only share links |
+| Deployment: [Docker Compose](https://docs.visiban.com/latest/getting-started/installation/#production-deployment), [Helm](https://docs.visiban.com/latest/getting-started/kubernetes/) | Run Visiban in production |
+| [Upgrading](https://docs.visiban.com/latest/administration/upgrade/) | Move to a new release |
+| [Administration](https://docs.visiban.com/latest/administration/) | Users, authentication, and instance settings |
 | [Personal Access Tokens](https://docs.visiban.com/latest/features/personal-access-tokens/) | Token-based API access |
 | [API Reference](https://docs.visiban.com/latest/api/boards/) | Full endpoint documentation |

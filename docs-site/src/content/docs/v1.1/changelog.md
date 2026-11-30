@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [1.1.0] — 2026-06-06
 
+---
+
 <a id="110-rc3-2026-06-06"></a>
 
 ## [1.1.0-rc.3] — 2026-06-06
@@ -439,6 +441,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 <a id="100-2026-04-12"></a>
 
 ## [1.0.0] — 2026-04-12
+
+---
 
 <a id="100-rc12-2026-04-12"></a>
 

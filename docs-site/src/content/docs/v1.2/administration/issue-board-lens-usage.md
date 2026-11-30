@@ -1,17 +1,15 @@
 ---
-title: "See how much traffic the Issue Board Lens sends upstream"
+title: "Issue Board Lens Usage"
 lastUpdated: false
 ---
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
 :::caution[Experimental feature]
 The [Issue Board Lens](/v1.2/features/issue-board-lens/) is experimental. The usage report's fields may change while the feature is experimental.
 :::
 
-Read `GET /api/v1/admin/git-lens/usage/` as a site admin to see the lens's outbound GitHub and GitLab calls, and why they have a hard upper bound.
-
-**Why it matters:** the Issue Board Lens reads GitHub and GitLab on behalf of the people viewing a lens board. GitLab reads are anonymous, so they count against your **instance's** IP address and the rate limit gitlab.com applies to it. GitHub reads use each viewer's own token.
+The Issue Board Lens reads GitHub and GitLab on behalf of the people viewing a lens board. GitLab reads are anonymous, so they count against your **instance's** IP address and the rate limit gitlab.com applies to it. GitHub reads use each viewer's own token. Below: how to see how much upstream traffic the lens actually generates, and why that traffic has a hard upper bound.
 
 Two surfaces are available only while `GIT_LENS_ENABLED=true`:
 
@@ -65,7 +63,7 @@ A healthy instance shows `cache_fresh` well ahead of `fetched`.
 
 ### Retention and accuracy
 
-The counters live in the Redis/Valkey cache as hourly buckets for 24 hours. They are **operational telemetry, not an audit log**: approximate, not attributed to users, and reset if the cache is flushed or restarted. For longer history, collect the log lines below with your normal log pipeline.
+The counters are kept in the Redis/Valkey cache as hourly buckets for 24 hours. They are **operational telemetry, not an audit log**. They are approximate, they are not attributed to users, and they reset if the cache is flushed or restarted. For longer history, collect the log lines described below with your normal log pipeline.
 
 ---
 
@@ -102,14 +100,14 @@ The default is `INFO`. The logger has nothing to emit while `GIT_LENS_ENABLED` i
 
 ## Why the traffic is bounded
 
-However many people view it or how they filter, the lens cannot generate unbounded upstream traffic. The report's `bounds` section shows the live limits:
+The lens cannot generate unbounded upstream traffic, however many people view it or how they filter. The `bounds` section of the report shows the live values:
 
 | Limit | Default | Effect |
 |---|---|---|
 | Shared cache (`cache_soft_ttl_seconds`) | 60 s | Everyone viewing the same GitLab repository, pivot and filter shares one fetch per minute. GitHub is cached per viewer. |
-| Calls per fetch (`max_outbound_calls_per_fetch`) | 9 | At most 3 issue pages (`max_issue_pages`, set by `GIT_LENS_MAX_PAGES`), 1 page of recently updated closed issues (read separately since 1.3 so closed issues don't use the open-issue budget), 2 branch pages, 2 merge-request pages and 1 milestone page. Each extra issue page adds one call here and ten seconds to the fetch lock. |
+| Calls per fetch (`max_outbound_calls_per_fetch`) | 8 | At most 3 issue pages, 2 branch pages, 2 merge-request pages and 1 milestone page. |
 | Fetches per user per repository (`fetch_budget_per_user_repo`) | 12 per 5 min | Covers refreshes, pivots and new filter values alike. |
 | Fetches per user across all repositories (`fetch_budget_per_user`) | 48 per 5 min | Stops one account from multiplying its budget by pointing boards at many repositories. |
-| Calls per user (`max_outbound_calls_per_user_per_window`) | 432 per 5 min | The product of the two lines above: the most one account can cause, whatever it does. |
+| Calls per user (`max_outbound_calls_per_user_per_window`) | 384 per 5 min | The product of the two lines above: the most one account can cause, whatever it does. |
 
 See [Refresh and rate limits](/v1.2/api/git-lens/#refresh-and-rate-limits) for how these limits behave from a viewer's point of view.

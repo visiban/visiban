@@ -1,24 +1,9 @@
 ---
-title: "Mirror a public repo's issues onto a board, read-only"
+title: "Issue Board Lens API"
 lastUpdated: false
 ---
 
-Start the server with `GIT_LENS_ENABLED=true`, then connect a board to a public repository with one `PUT`:
-
-```bash
-curl -X PUT -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
-  -d '{"provider": "github", "repo_slug": "acme/backend"}' \
-  http://localhost:8000/api/v1/git-lens/connections/12/
-# 200 OK, the saved LensConnection (column_dim defaults to "pipeline", swimlane_dim to "milestone")
-```
-
-Then read the grid with `GET /api/v1/git-lens/board/{board_id}/`. `PUT` needs board admin, board owner, or site admin.
-
-**Why it matters:** the REST endpoints are experimental and can change without notice, while the WebSocket events and `git_lens_enabled` are stable.
-
-**Go deeper:** [Endpoints](#endpoints), [Filtering](#filtering), [Refresh and rate limits](#refresh-and-rate-limits), [Admin usage](#admin-usage).
-
-**The big picture:** Issue Board Lens surfaces GitHub or GitLab issues directly inside a Visiban board, pivoted by column and swimlane dimensions.
+Issue Board Lens surfaces GitHub or GitLab issues directly inside a Visiban board, pivoted by column and swimlane dimensions.
 
 :::caution[Experimental feature]
 Read-only and **public repositories only**. The REST endpoints below are subject to change without a deprecation notice until the feature leaves experimental status. The contract surfaces listed under [Stable contract surfaces](#stable-contract-surfaces) are the exception.
@@ -35,7 +20,7 @@ Four Git Lens surfaces are part of the frozen 1.x API contract and are **not** c
 | The `git_lens_enabled` field on the current user (`/auth/user/`) | [User profile](/v1.2/api/authentication/#user-profile) |
 | The `git_lens_enabled` field on `GET /api/v1/auth/site-config/` (same value, public) | [Site configuration](/v1.2/api/authentication/#get-apiv1authsite-config) |
 
-**Yes, but:** everything else on this page (the REST endpoints, query parameters, and the issue grid response) remains experimental.
+Everything else on this page (the REST endpoints, query parameters, and the issue grid response) remains experimental.
 
 The compatibility gate enforces this split: the REST endpoints are listed in `scripts/compat-baseline/experimental.json`, so they stay out of the frozen OpenAPI baseline. See [Experimental operations](/v1.2/development/api-compat-gate/#experimental-operations).
 
@@ -75,8 +60,6 @@ Returned by the board data endpoint. Contains the full issue grid for a board at
 | `source` | object | `{ provider, repo, url }` — identifies the upstream source |
 | `truncated` | boolean | `true` when the provider returned more issues than the server fetched. When `true`, `total_count` (if available) indicates the full result size. |
 | `total_count` | integer / null | Total issue count reported by the provider, or `null` when the provider does not expose this value |
-| `closed_limit` | integer / null | The closed-issue limit applied to this response (see the `closed_limit` query parameter), or `null` when none was (a `state` filter is set, or `closed_limit` is `all` or not sent). When it is set, `truncated` refers to **open** issues only. Additive field *(new in 1.3)*. |
-| `closed_truncated` | boolean | `true` when more closed issues exist beyond `closed_limit`. The provider does not report how many without extra requests, so no count is given; `total_count` is `null` when this is `true`. Additive field *(new in 1.3)*. |
 | `available_milestones` | array of strings | Milestone titles found in the fetched issues, in alphabetical order. Intended for the filter's autocomplete. This list is derived from the fetched issues, not an exhaustive repo milestone list (the milestones-list endpoints require auth even for public repos, so they are not called). The `milestone` query parameter accepts any title, including ones not in this list. |
 
 **Issue object** (each element of `issues`):
@@ -166,7 +149,7 @@ Retrieve the saved LensConnection for a board.
 
 ### `PUT /api/v1/git-lens/connections/{board_id}/`
 
-Create or replace the LensConnection for a board. If no connection exists, one is created; if one already exists, `provider` and `repo_slug` are replaced and any optional field you omit **keeps its stored value**.
+Create or replace the LensConnection for a board. If no connection exists, one is created; if one already exists, it is replaced in full.
 
 **Permissions:** Board admin, board owner, or site admin. Board members without admin role receive `403 Forbidden`.
 
@@ -178,8 +161,6 @@ Create or replace the LensConnection for a board. If no connection exists, one i
 | `repo_slug` | string | Yes | Repository in `owner/repo` format. Must be a public repository |
 | `column_dim` | string | No | Dimension for board columns. One of `"status"`, `"state"`, `"pipeline"` (default: `"pipeline"`) |
 | `swimlane_dim` | string | No | Dimension for swimlanes. One of `"milestone"`, `"assignee"`, `"label"` (default: `"milestone"`) |
-
-**Omitted optional fields:** on an existing connection, an omitted `column_dim` or `swimlane_dim` is left unchanged. The defaults above apply only when the connection is first created. Send the field explicitly to change it.
 
 **Example request**
 ```json
@@ -222,18 +203,18 @@ Create or replace the LensConnection for a board. If no connection exists, one i
 
 ### `DELETE /api/v1/git-lens/connections/{board_id}/`
 
-Remove the LensConnection for a board.
+Remove the LensConnection for a board. The board's issue data cache is also purged.
 
 **Permissions:** Board admin, board owner, or site admin. Board members without admin role receive `403 Forbidden`.
 
-**Response — 204 No Content** — empty body. The call is idempotent: it also returns `204` when no connection was configured, but in that case no `lens_connection.removed` event is broadcast. The event is sent only when a connection was actually deleted.
+**Response — 204 No Content** — empty body.
 
 **Errors**
 
 | Status | Condition |
 |---|---|
 | `403 Forbidden` | Caller does not have board admin, owner, or site admin role |
-| `404 Not Found` | Board does not exist (including a board deleted while the request was in flight), or `GIT_LENS_ENABLED` is not set |
+| `404 Not Found` | Board does not exist, no connection is configured, or `GIT_LENS_ENABLED` is not set |
 
 ---
 
@@ -253,15 +234,14 @@ Fetch live issue data from the remote provider for a board, pivoted into columns
 | `milestone` | string | Filter to a single milestone by title. Use the synthetic value `"__none__"` to return only issues with no milestone. Max 255 characters. Applied **server-side** on both providers (see [Filtering](#filtering)). Omitting returns all milestones. |
 | `labels` | string | Comma-separated label names. Applied **server-side** on both providers and **AND-ed** — an issue must carry *every* listed label to match. At most 5 labels; extras are dropped rather than rejected. Values are trimmed, deduplicated and sorted server-side, so `?labels=b,a` and `?labels=a,b` are the same request. Label names are matched **case-sensitively** (both providers preserve label case). Each value is capped at 255 characters. |
 | `assignee` | string | Filter to issues assigned to a single username. Applied **server-side** on both providers. Deliberately single-valued: neither the GitLab nor the GitHub API can express "assigned to any of N" in one call. Max 255 characters. |
-| `closed_limit` | string | How many closed issues to include when no `state` filter is set. `"0"`, `"20"`, `"50"` or `"100"`: open issues are read first with the whole fetch budget, then that many of the **most recently updated** closed issues are read in one extra request, so closed issues never take budget from open ones (`"0"` hides closed issues). `"all"` is the single all-states read of earlier releases, where closed issues share the budget. Default `"all"`, so a request without this parameter returns the same result as before 1.3; any other value is treated as `"all"`. The web app sends `"50"` unless the user picks another value. Ignored when `state` is set. *(new in 1.3)* |
 | `refresh` | string | `"1"` or `"true"` forces a re-fetch from the provider past the ~60s server cache, so the response carries a fresh `fetched_at`. Rate-limited per user, per repository (see [Refresh and rate limits](#refresh-and-rate-limits)); a request inside the cooldown is served the cached copy instead — it does not error. |
 
-All parameters are **optional**. The pivot parameters default to the saved connection, `closed_limit` defaults to `"all"`, `refresh` defaults to off, and the filter parameters (`state`, `milestone`, `labels`, `assignee`) default to "no filter". Unrecognized or
+All filter parameters are **optional** and default to "no filter". Unrecognized or
 empty values are ignored rather than rejected: a lens URL is a shareable snapshot
 that can outlive the data it points at, so a link carrying a stale value still
 renders a board instead of returning `400`.
 
-All eight parameters above are declared in the generated OpenAPI schema (`/api/schema/`) when `GIT_LENS_ENABLED=true`, each as an optional string. Accepted values are described, not declared as an `enum`, because unrecognized values are ignored rather than rejected. There is no text-search parameter (see [Filtering](#filtering)).
+All seven parameters above are declared in the generated OpenAPI schema (`/api/schema/`) when `GIT_LENS_ENABLED=true`, each as an optional string. Accepted values are described rather than declared as an `enum`, because unrecognized values are ignored, not rejected. There is no text-search parameter to declare (see [Filtering](#filtering)).
 
 :::note
 Ad-hoc pivot overrides via query parameters affect only the current response. The saved LensConnection on the board is not changed.
@@ -269,7 +249,7 @@ Ad-hoc pivot overrides via query parameters affect only the current response. Th
 
 ### Filtering
 
-The `state`, `milestone`, `labels` and `assignee` parameters narrow which issues are returned. All four are applied **server-side** — pushed into the upstream provider query before any fetching occurs — so that a filter can surface issues that fall outside the issue fetch budget: 3 pages × 100 per page (300 issues) by default, configurable per instance with `GIT_LENS_MAX_PAGES` up to 10 pages (1,000 issues). The admin usage report's `bounds.max_issue_pages` shows the live value.
+The `state`, `milestone`, `labels` and `assignee` parameters narrow which issues are returned. All four are applied **server-side** — pushed into the upstream provider query before any fetching occurs — so that a filter can surface issues that fall outside the default 300-issue fetch budget (3 pages × 100 per page).
 
 **GitLab** — `state`, `milestone`, `labels` (as `labels=`) and `assignee` (as `assignee_username=`) are all pushed to the GitLab API query. A `?milestone=Sprint+5` request asks GitLab for _only_ that milestone's issues, which means a milestone with more than 300 issues can still be fully retrieved within the budget (the fetch budget applies to the filtered set, not the full repository).
 
@@ -294,9 +274,9 @@ GitHub `milestone` filtering was applied client-side in earlier releases, which 
 
 **Coverage expansion** — when any server-side filter is active, the effective issue set is scoped to it, and the fetch budget applies to the scoped set rather than the full repository. This makes filtering a useful way to deep-dive a large milestone or label without fetching the entire repository.
 
-`available_milestones` lists the milestone titles in the current fetched set, for autocomplete. It comes from the fetched issues, not the provider's full milestone list, so milestones whose issues were not fetched (e.g. beyond the budget on an unfiltered request) do not appear, but passing their title as `?milestone=` still works.
+The `available_milestones` field in the response lists the milestone titles present in the current fetched set, for use as autocomplete suggestions. Because it is derived from the fetched issues and not from the provider's full milestone list, milestones whose issues were not fetched (e.g. milestones beyond the budget on an unfiltered request) will not appear — but passing their title as a `?milestone=` value still works.
 
-There is deliberately no `available_labels` or `available_assignees` field: every issue already carries its `labels` and `assignees`, so a client can derive both suggestion sets from the response. As with `available_milestones`, a derived list narrows as filters apply; a client that needs a stable suggestion list should accumulate values across responses.
+There is deliberately no `available_labels` or `available_assignees` field: every issue object already carries its `labels` and `assignees`, so a client can derive both suggestion sets from the response it already has. Note that, as with `available_milestones`, any such derived list narrows as filters are applied — a client that needs a stable suggestion list should accumulate values across responses rather than recompute from the latest one.
 
 **Response — 200 OK** (`column_dim=state`, the default for `"state"` connections)
 ```json
@@ -447,10 +427,7 @@ There is deliberately no `available_labels` or `available_assignees` field: ever
 | `409 Conflict` | `{ "detail": "...", "code": "auth_required" }` | Provider is GitHub and the requesting user has not linked their GitHub account. The user must connect their GitHub account via profile settings before fetching data. |
 | `429 Too Many Requests` | `{ "detail": "...", "code": "rate_limited", "retry_after": 47 }` | The provider's API rate limit has been reached. `retry_after` is the number of seconds to wait before retrying. |
 | `429 Too Many Requests` | `{ "detail": "...", "code": "fetch_budget_exhausted" }` | The caller's own upstream-fetch budget is spent (see [Refresh and rate limits](#refresh-and-rate-limits)) and no cached copy exists to serve instead. No `retry_after`; retry after the budget window (5 minutes) elapses. |
-| `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out. Redirects are not followed, so a moved or renamed repository (the provider answers `301`) also returns this error; update the connection's repo slug. |
-| `503 Service Unavailable` | `{ "detail": "...", "code": "lens_unavailable" }` | The cache (Valkey) is unreachable *(1.3+)*. The fetch budgets, refresh cooldown and fetch lock live there, so no upstream request is made and no cached copy can be read. Retry once Valkey is back. |
-
-Every `200` carries an `ETag`. Send it back as `If-None-Match` and an unchanged board answers `304 Not Modified` with no body.
+| `502 Bad Gateway` | `{ "detail": "...", "code": "lens_error" }` | Upstream provider returned an unexpected error or the request timed out. |
 
 
 ## Current milestone
@@ -480,7 +457,7 @@ pipeline columns, so leading with it would make the badge flicker between pivots
 Board data is cached server-side for ~60 seconds per repository, pivot and filter combination,
 shared across everyone viewing that board. `?refresh=1` deliberately bypasses that cache.
 
-**By the numbers:** Three limits bound how much upstream traffic one account can cause. The first two are per user
+Three limits bound how much upstream traffic one account can cause. The first two are per user
 **per repository** — not per board — because the budget being protected is the provider's rate
 limit, which every board pointing at the same repository shares:
 
@@ -503,7 +480,7 @@ Filtered responses are retained for a shorter period than the unfiltered board (
 10). The unfiltered board is the hot, genuinely shared entry; filtered combinations are a long
 tail that is far less likely to be re-read.
 
-**Yes, but:** refresh is available to **every** board role including viewers — the lens is a read-only surface
+Refresh is available to **every** board role including viewers — the lens is a read-only surface
 whose main audience is viewers, so the cap is on rate, not on role.
 
 ---
@@ -606,8 +583,8 @@ for brevity. The real response repeats `outbound_by_kind` for every kind
     "max_aux_pages": 2,
     "per_page": 100,
     "request_timeout_seconds": 10,
-    "max_outbound_calls_per_fetch": 9,
-    "max_outbound_calls_per_user_per_window": 432
+    "max_outbound_calls_per_fetch": 8,
+    "max_outbound_calls_per_user_per_window": 384
   }
 }
 ```

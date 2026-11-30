@@ -1,18 +1,13 @@
 ---
-title: "Which API constraint fields the server actually enforces"
+title: "Field Enforcement"
 lastUpdated: false
 ---
 
-<a id="field-enforcement"></a>
-
-
-Some API fields read as rules: `wip_limit`, `allowed_priorities`, `default_board_member_role`, `is_required`. A client that reads one assumes the server enforces it. Since 1.2 some of those clients are AI agents talking to the [MCP server](/v1.2/features/mcp-server/). An agent cannot notice that a rule is only advisory: it reads the schema and acts on it.
-
-**Why it matters:** Don't assume a rule-like field is enforced. Check its class in [The three classes](#the-three-classes).
+Some API fields read as rules rather than values: `wip_limit`, `allowed_priorities`, `default_board_member_role`, `is_required`. A client that reads one of them will assume the server enforces it. Since 1.2 some of those clients are AI agents talking to the [MCP server](/v1.2/features/mcp-server/), and an agent cannot notice that a rule is only advisory. It reads the schema and acts on it.
 
 > **Added in 1.2** (#1077)
 
-This page classifies every constraint-shaped field in the OSS models and serializers and records what each one binds.
+This page classifies every constraint-shaped field in the OSS models and serializers, and records what each one actually binds.
 
 ## The three classes
 
@@ -22,38 +17,31 @@ This page classifies every constraint-shaped field in the OSS models and seriali
 | **Advisory** | Stored and returned, and may shape a default or the UI, but no write is ever rejected for violating it |
 | **Scaffold** | Stored and editable, but no code path reads it yet |
 
-A field that is not binding on every write path says so in its OpenAPI description, which starts with `Enforcement: binding`, `Enforcement: advisory`, or `Enforcement: scaffold`. The strings live in `backend/visiban/field_enforcement.py` and attach at the serializer layer. `backend/boards/tests/test_field_enforcement_schema.py` checks that every string starts with its token and pins it to every schema component that carries the field.
+Any field that is not binding on every write path says so in its OpenAPI description, starting with the token `Enforcement: binding`, `Enforcement: advisory`, or `Enforcement: scaffold`. The strings live in `backend/visiban/field_enforcement.py` and are attached at the serializer layer. `backend/boards/tests/test_field_enforcement_schema.py` checks that every string starts with its token and pins it to every schema component that carries the field.
 
-Out of scope: enterprise code, env-var settings, and plain values that don't read as rules, such as `name`, `color`, `position`, `card_density`, or `staleness_threshold_days`. `Board.show_wip_at_limit` is display-only, and its description already says so.
+Out of scope: enterprise code, env-var settings, and plain values that do not read as rules, such as `name`, `color`, `position`, `card_density`, or `staleness_threshold_days`. `Board.show_wip_at_limit` is display-only, and its description already says so.
 
 ## Gaps and scaffolds
 
-These fields are why this page exists. Each gap and scaffold has a tracking issue; the `Card.version` row and the board-import exemption of the WIP and weight rows are by design.
+These fields are the reason this page exists. Each gap and scaffold has a tracking issue; the `Card.version` row and the board-import exemption of the WIP and weight rows are by design.
 
 | Field | Class | What it promises | What actually happens | Tracking |
 |---|---|---|---|---|
 | `Column.wip_limit` | Binding (import exempt by design) | At most N active cards in the column | Checked on every API card write path that adds an active card to the column: move, create (REST and MCP), restore from archive, and saving a card in the Django admin (`CardAdmin` form). One helper, `enforce_column_limits()` in `services/cards.py`, runs the check for all of them, so the `409` bodies and the override rules match. Board import (JSON, CSV, Trello) is **not** checked: it restores a board as exported, and the sample boards deliberately ship one over-WIP column each. The operator seed commands (`seed_demo_data` including `--demo-site`, `seed_template_boards`, `benchmark`) write cards directly and are exempt the same way; they are not an API path | — (by design, #1428) |
 | `Column.weight_limit` | Binding (import exempt by design) | Column weight stays within budget | Same paths as `wip_limit`, plus raising a card's `weight` with PATCH (or in the Django admin). Lowering a weight, or editing any other field, is never blocked, even in a column already over its limits. Board import is not checked | — (by design, #1428) |
-| `Column.policy` | Advisory (by design) | Entry criteria and a definition of done for the column | Stored, validated (shape only) and shown, never enforced. `mode: "confirm"` makes the web client ask the mover to tick the entry criteria after a drag-and-drop move into the column; it is a client-side acknowledgment, and API, MCP, the card-detail Move popover, bulk moves, an admin's forced move after a limit block, and import never see it. The anonymous share-link payload leaves it out. The definition of done is display-only in card detail and never blocks a move out. Server-enforced entry checks are a separate feature, [Entry requirements](/v1.2/features/entry-requirements/) (#1923) | — (by design, #1101) |
-| `Column.entry_enforcement` | Binding (import exempt by design) | How the column's [entry requirements](/v1.2/features/entry-requirements/) are enforced | `warn` (default) lets a move, create or restore through and records the unmet list on the movement; `block` returns `409 entry_requirements_unmet` unless a board admin overrides it with a reason (or the card's assignee, when the board switch is on); `hard` returns the same 409 with no override. Checked on every API card write path that adds an active card to the column, including MCP, where block acts as hard. Read-only on the column; set with `PUT .../columns/{id}/entry-requirements/`. Board import restores it as exported and is not checked | — (by design, #1923) |
-| `Swimlane.wip_limit` | Binding (import exempt by design) | At most N active cards in the swimlane's counted columns | Checked by the same helper, `enforce_column_limits()`, on every API card write path that adds a card to the swimlane's counted columns from outside them: move (from another swimlane, or from an uncounted column of this one), create (REST and MCP), restore from archive, and the Django admin card form. A move between two counted columns of one swimlane never trips it. Enforced per `Swimlane.limit_enforcement`. Board import restores it as exported and does not check it | — (by design, #1150) |
-| `Swimlane.weight_limit` | Binding (import exempt by design) | The swimlane's counted weight stays within budget | Same paths as `Swimlane.wip_limit`, plus raising a card's `weight` with PATCH (or in the Django admin) when its column counts. No hard mode: a board admin (or the card's assignee, when enabled) can override it with `?force=true` | — (by design, #1150) |
-| `Swimlane.limit_enforcement` | Binding | How the swimlane's own limits are enforced | `block` (admin override, or the card's assignee when enabled), `hard` (no override for the WIP limit), or `null` to inherit the board's three flags, as a column does | — (#1150) |
-| `Swimlane.limit_column_ids` | Binding | Which columns count toward the swimlane's limits | Column ids of the board, or `null` for every column not marked `is_done`. A column delete removes its id (an emptied list becomes `null`) | — (#1150) |
-| `Board.enforce_wip_limits` | Binding (import exempt by design) | Over-limit placement returns 409 | Applies to move, create, restore, and the Django admin; board admins (or the card's assignee, when enabled) can override with `?force=true` (no override in the Django admin) | — (by design, #1428) |
+| `Board.enforce_wip_limits` | Binding (import exempt by design) | Over-limit placement returns 409 | Applies to move, create, restore, and the Django admin; board admins can override with `?force=true` (no override in the Django admin) | — (by design, #1428) |
 | `Board.enforce_wip_hard` | Binding (import exempt by design) | No role can exceed a WIP limit | No role can move, create, or restore a card past it, and `?force=true` is ignored. Only board import can produce an over-limit column | — (by design, #1428) |
 | `Board.enforce_weight_limits` | Binding (import exempt by design) | Over-budget placement returns 409 | Applies to move, create, restore, weight increases via PATCH, and the Django admin | — (by design, #1428) |
-| `Board.allow_assignee_override` | Binding | A card's assignee may force past a Block limit | Default off, board-admin-only to change. On every `?force=true` path, `_require_force()` re-reads it and admits the assignee only with role `member`, a required `override_reason`, and `assigned_by` set to somebody else. Never a hard limit. Changes are recorded in `BoardSettingChange` | — (#1923) |
-| `Board.allowed_priorities` | Scaffold, deprecated (#1429) | Cards on this board use only the listed priorities | **Deprecated:** kept only for API compatibility, flagged `deprecated: true` in the schema, and will not be wired. Validated as a list when written, then never read. Card create and update accept any priority, and no UI filters by it | #1429 |
-| `Group.allowed_priorities` | Advisory, deprecated (#1429) | Restricts priorities on the group's boards | Copied onto `Board.allowed_priorities` when a board is created through `POST /groups/{id}/boards/`, where it is itself a scaffold | #1429 |
-| `Group.default_board_member_role` | Scaffold, deprecated (#1430) | Role group members get on new boards | **Deprecated:** kept only for API compatibility, flagged `deprecated: true` in the schema, and will not be wired. Stored, editable in the group's Group settings → Board defaults, never read. Group members' board access comes from their `GroupMembership.role` through `get_board_role()` | #1430 |
+| `Board.allowed_priorities` | Scaffold | Cards on this board use only the listed priorities | Validated as a list when written, then never read. Card create and update accept any priority, and no UI filters by it | #1429 |
+| `Group.allowed_priorities` | Advisory | Restricts priorities on the group's boards | Copied onto `Board.allowed_priorities` when a board is created through `POST /groups/{id}/boards/`, where it is itself a scaffold | #1429 |
+| `Group.default_board_member_role` | Scaffold, deprecated (#1430) | Role group members get on new boards | **Deprecated:** kept only for API compatibility, flagged `deprecated: true` in the schema, and will not be wired. Stored, editable in the group's Settings tab, never read. Group members' board access comes from their `GroupMembership.role` through `get_board_role()` | #1430 |
 | `CustomFieldDefinition.is_required` | Scaffold | A card must have a value | Not enforced. Already documented in [Custom Fields](/v1.2/features/custom-fields/) | #1433 |
 | `SwimlaneCustomFieldDefinition.is_required` | Scaffold | A swimlane must have a value | Not enforced | #1433 |
 | `Card.version` | Binding (opt-in, move only) | Optimistic concurrency guard | Checked only when a client sends it back as `version` on the move endpoint. PATCH and PUT do not accept or check it. This is by design, and the schema says so | — |
 
 ## Binding fields
 
-Classified from a code review on 2026-10-04; see the tracking issues for known gaps. Each row names where the main check lives.
+Classified from a review of the code on 2026-10-04; see the tracking issues for known gaps. Each row names where the main check lives.
 
 | Field | Enforced at | Notes |
 |---|---|---|
@@ -63,13 +51,13 @@ Classified from a code review on 2026-10-04; see the tracking issues for known g
 | `BoardMembership.is_moderator` | `can_modify_others_content()` in `boards/permissions.py`, called by the card service and the comment, attachment, and checklist views | Field visibility on `member.*` events is gated separately by `moderator_field_visible()` |
 | `GroupMembership.role` | Inherited into board roles through `get_board_role()` (nearest ancestor wins; explicit board membership overrides) | — |
 | `Board.share_token_expires_at` | `boards/views/share.py` returns `410 Gone` after expiry | — |
-| `CustomFieldDefinition.show_on_card` (max 2), `SwimlaneCustomFieldDefinition.show_on_row` (max 8) | Serializer validation | `show_on_row` is a legacy flag kept for the API contract; it has no effect on the board since 1.3, where the swimlane band shows fields by order |
+| `CustomFieldDefinition.show_on_card` (max 2), `SwimlaneCustomFieldDefinition.show_on_row` (max 3) | Serializer validation | — |
 | `SwimlaneCustomFieldDefinition.is_admin_only` | Read filter in `SwimlaneSerializer` / `SwimlaneAdminSerializer`, REST and broadcast payloads | — |
 | `SiteSetting.registration_mode` | `RegistrationAdapter` and `SocialRegistrationAdapter.is_open_for_signup` in `accounts/adapter.py` | Covers password and social signup |
 | `SiteSetting.uploads_enabled` | Card attachment upload (`boards/views/cards.py`) | Scoped to attachments, as its description says. Board import (JSON, CSV, Trello) also takes a multipart file and does not consult it |
 | `SiteSetting.maintenance_mode` | `MaintenanceModeMiddleware`, plus `_require_maintenance_off()` for `/mcp` | — |
 | `User.is_site_admin` | `IsSiteAdmin` in `accounts/permissions.py`, which gates `/api/admin/*`; also exempts the user from the maintenance-mode write block | Binding only for the admin surface. It does **not** grant board or group access (`boards/permissions.py` `get_board_role`); that is `can_access_all_content` |
-| `User.is_superuser`, `User.is_staff` | Django built-ins. `is_staff` is not exposed by any API serializer; `is_superuser` is read-only on the admin users API (`AdminUserSerializer`) and on the caller's own `/auth/me/` and `/auth/user/` (`CurrentUserSerializer`) | `is_staff` gates only the Django admin site. `is_superuser`, `is_site_admin` and `can_access_all_content` are kept consistent when superuser status changes: granting superuser sets both derived flags, and removing it clears both (`accounts/signals.py`) |
+| `User.is_superuser`, `User.is_staff` | Django built-ins, not exposed by any API serializer | `is_staff` gates only the Django admin site. `is_superuser`, `is_site_admin` and `can_access_all_content` are kept consistent when superuser status changes: granting superuser sets both derived flags, and removing it clears both (`accounts/signals.py`) |
 | `User.can_access_all_content` | Board and group access helpers, WebSocket consumer, MCP tools | — |
 | `User.notif_*`, `User.email_notif_*` | Notification dispatch (`boards/notifications_email.py`, `boards/signals.py`, the `notify_*` management commands) | — |
 | `InviteLink.expires_at`, `single_use`, `revoked_at` | `accounts/invite_utils.py`, consumed atomically at registration | — |
@@ -81,10 +69,12 @@ Classified from a code review on 2026-10-04; see the tracking issues for known g
 
 ## Fields that do not exist
 
-- **`Column.automation_skip`** (named in #1077) was proposed in #201 and never landed. When it does, it must ship binding or with an `Enforcement: scaffold` description.
+One candidate named in #1077 needed no classification:
+
+- **`Column.automation_skip`** was proposed in #201 and never landed. When it does, it must ship either binding or with an `Enforcement: scaffold` description.
 
 ## Keeping this page true
 
-- **New constraint-shaped field:** it ships binding on every path, or with an `Enforcement:` description in `backend/visiban/field_enforcement.py`, a row on this page, and a tracking issue.
+- **New constraint-shaped field:** it ships binding on every path, or it ships with an `Enforcement:` description in `backend/visiban/field_enforcement.py`, a row on this page, and a tracking issue.
 - **Closing a gap:** update the description constant, this page, and the behavioral pin in `test_field_enforcement_schema.py` in the same MR. `WipEnforcementBehaviorTests` is the example: it pinned the WIP gap until #1428 closed it, and was inverted in the same change.
-- **Put descriptions on the serializer, not the model.** A model `help_text` change generates an `AlterField` migration for a documentation-only change.
+- **Put descriptions on the serializer, not the model.** A model `help_text` change generates an `AlterField` migration for what is a documentation-only change.

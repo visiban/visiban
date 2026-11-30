@@ -4,7 +4,7 @@ lastUpdated: false
 ---
 
 :::note[Desktop only]
-The board view is designed for desktop browsers (1024 px and wider). Below that width, the authenticated app shows a desktop-only notice rather than a degraded layout — drag-and-drop, column resizing, and swimlane resizing require a pointer device and horizontal space that phones and portrait tablets can't provide. A mobile-optimized layout is planned for a future release.
+Visiban 1.1 is built for desktop and other wide viewports (1024 px and wider). Small-screen support arrives in 1.3.
 :::
 
 ## Board creation
@@ -109,7 +109,7 @@ Clicking a column header collapses it to a narrow vertical strip. When collapsed
 Columns represent pipeline stages. Each column has:
 
 - **Name** and **color**
-- **WIP limit** — maximum number of active cards allowed. The column header carries a single calm `N cards` stat line when within budget; when the limit is exceeded the line flips to `⚠ Over WIP · count/limit` and the header gains a 2 px red top accent strip so the over-limit state is visible at a distance (#963). If the board has **Enforce WIP limits** enabled (Board Settings → Rules), moving a card into a column at or over its limit returns a `409` error — board admins can override with `?force=true`. Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](#hard-wip-enforcement) for a stricter mode. Optionally, the **Show at-limit WIP indicator** board setting (off by default) surfaces the *at*-limit case too — see [At-limit WIP indicator](#at-limit-wip-indicator) below.
+- **WIP limit** — maximum number of active cards allowed. The column header carries a single calm `N cards` stat line when within budget; when the limit is exceeded the line flips to `⚠ Over WIP · count/limit` and the header gains a 2 px red top accent strip so the over-limit state is visible at a distance (#963). If the board has **Enforce WIP limits** enabled (Board Settings → Rules), moving a card into a column at or over its limit returns a `409` error — board admins can override with `?force=true`. Enforcement is **on by default** for newly created boards; existing boards are unchanged. See [Hard WIP enforcement](#hard-wip-enforcement) for a stricter mode.
 - **Weight limit** — maximum total card weight (story points / effort) allowed. When the limit is exceeded (and the column is not also over WIP — that state wins) the stat line shows `Weight weight/limit` and the header gains a 2 px amber top accent strip. If the board has **Enforce weight limits** enabled (Board Settings → Rules), moving a card that would push the column over its budget returns a `409` error — board admins can override with `?force=true`. Enforcement is **on by default** for newly created boards; existing boards are unchanged.
 - **Allow card creation** — only columns with this enabled show the add-card input; useful for marking "done" columns as write-protected
 - **Done column** — mark a column as the completion target for cycle-time and throughput metrics; multiple done columns are supported (e.g. "Done" and "Released")
@@ -150,19 +150,6 @@ Hard enforcement is **off by default**. Enable it in **Board Settings → Rules 
 Hard WIP enforcement is useful for teams that treat WIP limits as a strict policy rather than a guideline. To unblock a column, move a card out of it or ask an admin to raise the WIP limit.
 :::
 
-### At-limit WIP indicator
-
-> **Added in 1.2**
-
-The column header's stat line only ever flips out of its calm state to warn about the *over*-limit case (`⚠ Over WIP · count/limit`) — a column sitting exactly *at* its WIP limit still reads as an ordinary `N cards` line. The **Show at-limit WIP indicator** board setting (off by default, admin-only, in **Board Settings → Rules → Limit enforcement**) adds ambient visibility for that at-limit state:
-
-- **Off (default):** a column at its WIP limit shows `N cards` — unchanged from the calm state
-- **On:** a column at its WIP limit shows `WIP N/N` in place of the card count, styled the same as the calm state (`text-fg-muted`, no accent strip, no glyph) — deliberately quieter than the over-limit warning so the two states stay visually distinct. Hovering shows the tooltip "Column is at its WIP limit (N/N)"
-- Columns **over** their limit are unaffected — the existing `⚠ Over WIP` treatment always takes precedence
-- Columns under the limit are unaffected — always `N cards`
-
-This setting is purely ambient: it does not change move enforcement, which is controlled independently by **Enforce WIP limits** / **Enforce WIP hard** above (#973).
-
 ## Cards
 
 Cards are displayed as compact tiles with a full colored border indicating priority. **How much metadata appears on each card depends on the board's *Card density* setting** (Comfortable / Standard / Dense — see [Card density](#card-density) below). At every density the colored border carries priority, the assignee avatar sits at the bottom-right, and the card count badge appears in the top-right corner of cells with 2 or more cards.
@@ -183,13 +170,7 @@ The **urgency badge** at Comfortable / Standard picks the most urgent of: Overdu
 
 Fields hidden from the card face at Comfortable / Standard (weight, attachment count) still appear on the **card peek** (hover for 600 ms) as a single muted line — `Weight 5 · 3 attachments`. The full detail panel always shows everything.
 
-Existing boards upgraded from 1.0 are migrated to **Dense** so they keep their pre-1.1 visual until an admin chooses otherwise. Per-user per-field hide preferences from 1.0 (browser-stored) are silently dropped — the board admin's setting is now the default density for everyone, unless a member sets their own personal override (see below).
-
-#### Personal density override
-
-> **Added in 1.2**
-
-Any board member — not just admins — can flip **Use my own density** in **Board Settings → Display** and choose Comfortable, Standard, or Dense for their own view. This overrides the board's admin-set default without changing it for anyone else, including other admins. The override is stored in the browser (not synced across devices) and is board-scoped: turning it off, or clearing it, reverts that device to the board's admin-set default (#974).
+Existing boards upgraded from 1.0 are migrated to **Dense** so they keep their pre-1.1 visual until an admin chooses otherwise. Per-user per-field hide preferences from 1.0 (browser-stored) are silently dropped — Card density is per-board and admin-controlled.
 
 Empty cells show a dashed border to indicate they are valid drop targets even when no cards are present.
 
@@ -309,8 +290,6 @@ Click **Filters** in the toolbar (or press `f`) to open the filter bar below the
 | Priority | One or more of low / medium / high / urgent |
 | Due date | None set · Overdue · Due today · Due this week |
 
-> **Changed in 1.2** — Assignee, Labels, Priority, and Due date no longer sit in the filter bar as always-visible dropdowns. Click **+ Filter** to pick which one(s) you want to set; picking a filter reveals its own dropdown in the bar, which collapses again once you close it. Once a filter has a value, it shows as a removable chip (e.g. `backend ×`) below the filter bar — click the **×** on a chip to clear just that value. The **+ Filter** button shows a count badge for how many filters currently have a value.
-
 An active filter count badge appears on the Filters button when filters are in use. Click **Clear** to reset all filters at once.
 
 When all filters are active and no cards match, a **"No cards match"** banner appears across the board area so it is clear the board has cards but none satisfy the current criteria.
@@ -358,72 +337,6 @@ Saved filters are private to each user — other board members cannot see or mod
 | `GET` | `/api/v1/boards/{id}/saved-filters/` | List saved filters for the current user |
 | `POST` | `/api/v1/boards/{id}/saved-filters/` | Save a new filter preset |
 | `DELETE` | `/api/v1/boards/{id}/saved-filters/{filter_id}/` | Delete a saved filter |
-
-## Grid overlays
-
-> **Added in 1.2**
-
-An **overlay** shades each cell of the board grid from a single number per cell — a
-reading layer drawn *on top of* the grid, not a different view of it. The grid keeps its
-exact layout when an overlay is on: nothing moves, nothing is hidden, and drag-and-drop,
-card creation, and filtering all behave the same.
-
-Pick one from the **Overlay** dropdown in the board toolbar, next to **Filters**:
-
-| Overlay | What it shows |
-|---|---|
-| **None** (default) | No overlay — the board renders unchanged |
-| **Card count** | How many visible cards sit in each cell, relative to the busiest cell on the board |
-
-The choice is remembered per board in `localStorage` under `board:{boardId}:grid-overlay`,
-so it survives a reload but never follows you to another board. It is a personal reading
-preference available to every role, including viewers: turning an overlay on changes
-nothing for your teammates and writes nothing to the server.
-
-### How a cell is shaded
-
-Every overlay shares one scale with four steps, measured against the largest value
-currently visible on the board. A cell whose value is zero is left completely untouched,
-and when every cell with a value has the *same* value the whole board is drawn at the
-quietest step — a board where nothing stands out should not look alarming.
-
-Each step is encoded **three** ways, so the ordering never depends on telling colors
-apart:
-
-1. **Tint** — a single-hue blue wash that deepens with the value. It is deliberately not
-   a green→amber→red gradient: a busy cell is not a problem, and the board already uses
-   amber and red for card aging and over-limit columns.
-2. **A bar along the cell's bottom edge** — 1px, 2px, 3px, or 4px tall. Height, not hue.
-3. **The value itself**, in the cell's top-right corner. While an overlay is on it
-   replaces the usual card-count badge, so the corner never shows two different numbers.
-
-Screen readers get the reading in words — for example "Card count: 4 cards, level 3 of
-4" — and selecting an overlay is announced ("Overlay: Card count" / "Overlay off").
-
-A legend floats in the bottom-right corner of the grid whenever an overlay is active. It
-names the overlay, describes it in one line, and lists the four steps with the range of
-values actually observed in each; a step no cell landed in shows `—`. When the active
-overlay has nothing to show, the legend says so instead of showing an empty ramp. The
-legend is passive — it never intercepts a click — and it fades out while you drag. When a
-filter is what left the overlay with nothing to scale, the legend says that rather than
-claiming the board is empty.
-
-Because the overlay reads the cards that are currently *visible*, narrowing the filter bar
-re-scales it and the labels switch to "matching cards", so the shading always agrees with
-what is on screen. Hidden columns and swimlanes are excluded from the scale, so a card
-parked out of sight cannot wash out every tint on the board.
-
-### Notes
-
-- Overlays are **stackable with views, not a replacement for them** — Analytics is a tab,
-  an overlay is a layer, and both can be on at once
-- The **Card count** overlay is computed from the cards the board already loaded. It
-  issues no extra requests and no per-cell queries
-- Collapsed columns and collapsed swimlanes render their compact count stubs rather than
-  full cells, so they carry no shading — but they still count toward the scale, so folding
-  a lane never silently re-shades the rest of the board
-- The cell being dragged over is never shaded, so the drop-target highlight stays
-  unambiguous
 
 ## Views
 
@@ -504,10 +417,6 @@ Click **Import** on the dashboard to create a new board from a previously export
 **CSV import** creates cards with their current field values only. Movement history and activity log are not restored.
 
 An optional board name override can be specified at import time.
-
-:::tip[Coming from Trello?]
-Use **Import a Trello export** instead. See [Import from Trello](/v1.1/features/trello-import/).
-:::
 
 :::caution[Import limits]
 To prevent runaway server load, imports are rejected if the file exceeds any of these limits:
