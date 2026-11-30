@@ -17,7 +17,10 @@ opt back in with ``@override_settings(PASSWORD_HASHERS=[...])`` -- see
 below the hasher hook.
 """
 
+import random
+
 import pytest
+from asgiref.sync import async_to_sync
 
 # Test-only hasher: never reachable from a production settings module.
 # PBKDF2 stays second so a fixture carrying a real production hash still verifies
@@ -46,6 +49,51 @@ def pytest_configure(config):
     )
     hashers.get_hashers.cache_clear()
     hashers.get_hashers_by_algorithm.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_process_global_state():
+    """After every test, reseed ``random`` and empty the in-memory channel layer (#2815).
+
+    Two process-wide objects outlive a test, and together they failed
+    ``groups/tests/test_group_consumer_access_recheck.py`` in full runs only.
+
+    The global ``random`` stream: ``seed_demo_data`` calls ``random.seed(42)`` (and
+    ``random.seed("aged-board-<scale>")``) on the module-level generator so its
+    corpus is reproducible, and a test that runs it in-process left that fixed
+    state behind, so every later draw from the global stream repeated a
+    sequence an earlier test had already drawn. Channels'
+    ``InMemoryChannelLayer.new_channel`` names sockets with ``random.choice``,
+    so a fresh consumer could be handed the channel name of a socket an
+    earlier test left joined to a ``board_<id>`` group, and receive the
+    ``board_event`` frame queued for that dead socket: ``GroupConsumer`` has no
+    handler for it, and the connection died with ``ValueError: No handler for
+    message type board_event`` (test_group_consumer_access_recheck.py, full
+    runs only).
+
+    Reseeded, not restored: restoring the state a test started with would hand
+    the next test the very sequence this one drew, which is the repetition this
+    step exists to stop. A test that wants a deterministic stream still seeds
+    it itself, as ``seed_demo_data`` does.
+
+    The channel layer: ``get_channel_layer()`` caches one
+    ``InMemoryChannelLayer`` for the whole process. A test that ends with a
+    socket still open (a server-side close the test never answers with a
+    disconnect, so the consumer's ``group_discard`` never runs) leaves that
+    channel joined to its group, with frames queued for it, for the
+    layer's one-day group expiry. Emptying the layer means no test can receive
+    another test's frames, whatever channel name it is given. Only a layer
+    already built is touched; the Redis layer of a non-test settings module is
+    never flushed.
+    """
+    yield
+    random.seed()
+    from channels.layers import InMemoryChannelLayer, channel_layers
+
+    for layer in list(channel_layers.backends.values()):
+        if isinstance(layer, InMemoryChannelLayer):
+            async_to_sync(layer.flush)()
+
 
 def migrations_guard_error(items, nomigrations):
     """Return an error message when a `migrations` test would run without migrations.

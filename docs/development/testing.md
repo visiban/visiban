@@ -26,6 +26,10 @@ pytest -q boards/tests/test_views_extra.py::CardAttachmentTests::test_list_attac
 
 Use Django's `TestCase` for anything that touches the database. If a test spawns threads that hit the ORM, close per-thread connections before the thread exits — see [`CLAUDE.md`](https://gitlab.com/visiban/visiban/-/blob/main/CLAUDE.md#threaded-tests--always-close-db-connections) for the pattern.
 
+### Process-global state is reset after every test *(#2815)*
+
+An autouse fixture in `backend/conftest.py` reseeds the global `random` module from OS entropy and empties every built `InMemoryChannelLayer` after each test. `seed_demo_data` calls `random.seed(42)` on the module-level generator, and Channels names in-memory channels with `random.choice`, so after a test ran the command, later tests were handed channel names earlier tests had already used. A socket a test leaves open after a server-side close stays joined to its group in the process-wide layer, so a fresh consumer given its name received that socket's queued frames (a `GroupConsumer` died with `No handler for message type board_event`, in full runs only). A test that needs a deterministic stream seeds `random` itself; a test that needs layer state sets it up inside the test. `boards/tests/test_suite_isolation_2815.py` proves both resets.
+
 ### Fast test password hasher *(#2488)*
 
 Under `pytest`, `backend/conftest.py` makes MD5 the preferred password hasher instead of the production PBKDF2 (about 1M iterations; PBKDF2 stays second in the list so a stored production hash still verifies), so `create_user()` and `set_password()` cost microseconds instead of about 100 ms each. The swap lives in the conftest and not in `visiban/settings.py`, so a production process can never pick it up; `accounts/tests/test_test_hasher_scope_2488.py` proves that.
