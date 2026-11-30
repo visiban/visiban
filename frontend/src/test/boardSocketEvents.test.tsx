@@ -1570,4 +1570,22 @@ describe('BoardView — the open matrix re-reads when a lane changes (#2830)', (
       mockSearch.current = ''
     }
   })
+
+  it.each(['custom_field.updated', 'column.updated'])('bumps the matrix on %s', async (type) => {
+    vi.clearAllMocks()
+    mockSearch.current = 'layout=matrix'
+    try {
+      const dim = { id: 1, uid: 'cf1', name: 'Legal', field_type: 'dropdown', choices: [], position: 0, is_dimension: true }
+      const board = makeBoard({ custom_field_definitions: [dim] as unknown as BoardFull['custom_field_definitions'] })
+      mockBoardContextValue = makeContext({ board })
+      render(<BoardView />)
+      const stub = await screen.findByTestId('matrix-stub')
+      expect(stub).toHaveAttribute('data-refresh-key', '0')
+      const data = type === 'column.updated' ? board.columns[0] : dim
+      act(() => { getOnEvent.dispatch({ event: type, data: data as unknown as Record<string, unknown> }) })
+      await waitFor(() => expect(screen.getByTestId('matrix-stub')).toHaveAttribute('data-refresh-key', '1'), { timeout: 4000 })
+    } finally {
+      mockSearch.current = ''
+    }
+  })
 })

@@ -1006,8 +1006,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   useEffect(() => () => { if (matrixTickTimer.current) clearTimeout(matrixTickTimer.current); }, []);
   const handleSocketEvent = useCallback((event: BoardEvent) => {
     const d = event.data;
-    // `swimlane.updated` carries the lane's not-applicable marks, which the matrix cells show (#2830).
-    if ((event.event.startsWith("card.") || event.event === "swimlane.updated") && matrixModeRef.current) bumpMatrix();
+    // The matrix is server-computed, so it also re-reads on what changes its cells (#2830): lane not-applicable
+    // marks (`swimlane.updated`), choice resolutions (`custom_field.updated`), entry requirements (`column.updated`).
+    if ((event.event.startsWith("card.") || event.event === "swimlane.updated" || event.event === "custom_field.updated" || event.event === "column.updated") && matrixModeRef.current) bumpMatrix();
     if (CHILDREN_VIEW_EVENTS.has(event.event)) {
       // A card without children moving changes no Children count: no re-read for it (#2370 fix A12). A card
       // whose rollup is unknown (absent) is read as a parent, never skipped.

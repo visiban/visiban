@@ -119,7 +119,7 @@ export default function DimensionMatrixView({
     }
     if (sortGone) setSortGroup((p) => ({ ...p, sort: BOARD_ORDER }));
     if (segGone.length) setSeg((s) => Object.fromEntries(Object.entries(s).filter(([id]) => live.has(Number(id)))));
-    if (sortGone || segGone.length) setNotice("A dimension was removed; its filter and sort were cleared");
+    if (sortGone || segGone.length) setNotice(`A dimension was removed; its ${sortGone && segGone.length ? "filter and sort were" : sortGone ? "sort was" : "filter was"} cleared`);
   }, [allDims, shownIds, sortGroup, seg]);
   // A column that disappears under the focused cell must not take the grid's only Tab stop with it.
   useEffect(() => {
