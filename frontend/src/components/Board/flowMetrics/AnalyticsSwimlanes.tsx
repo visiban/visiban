@@ -33,6 +33,14 @@ interface Props {
   timeZone?: string | null;
 }
 
+/** Rows drawn before "Show N more" (#2786): a board may have hundreds of lanes, each with its own bars. */
+export const SWIMLANE_ROWS_PAGE = 100;
+
+/** The order, as the "Showing N of M" line says it. */
+const SORT_TEXT: Record<SwimlaneSort, string> = {
+  slowest: "slowest first", fastest: "fastest first", blocked: "most blocked first", name: "by name", board: "in board order",
+};
+
 const pct = (value: number, scale: number) => `${Math.min(100, Math.max(0, (value / scale) * 100))}%`;
 
 function CycleBar({ row, scale, boardMedian }: { row: FlowSwimlaneRow; scale: number; boardMedian: number | null }) {
@@ -211,6 +219,22 @@ export default function AnalyticsSwimlanes({
 
   const groupOptions = [{ value: 0, label: "None" }, ...swimlaneFields.map((f) => ({ value: f.id, label: f.name }))];
   const groupName = swimlaneFields.find((f) => f.id === groupId)?.name;
+  // Client-side window over the sorted (and grouped) rows; the finding and legend still describe them all.
+  const [limit, setLimit] = useState(SWIMLANE_ROWS_PAGE);
+  const total = sections.reduce((sum, s) => sum + s.rows.length, 0);
+  const shown = Math.min(limit, total);
+  let room = shown;
+  const visibleSections = sections
+    .map((s) => { const rows = s.rows.slice(0, room); room -= rows.length; return { ...s, rows }; })
+    .filter((s) => s.rows.length > 0);
+  const sortText = SORT_TEXT[sort];
+  // "Show N more" hands focus to the first row it revealed, as the drill drawer's does (#2779).
+  const revealed = useRef<number | null>(null);
+  useEffect(() => {
+    if (revealed.current === null) return;
+    rootRef.current?.querySelectorAll<HTMLElement>('[data-testid="swimlane-row"] button')[revealed.current]?.focus();
+    revealed.current = null;
+  }, [limit]);
 
   return (
     <div ref={rootRef} tabIndex={-1} className="flex flex-col gap-4 min-w-0 focus:outline-none" data-testid="analytics-swimlanes">
@@ -271,7 +295,12 @@ export default function AnalyticsSwimlanes({
           <section className="bg-surface border border-line rounded-lg px-4 min-w-0">
             <h2 className="sr-only">Swimlanes</h2>
             {data.swimlanes.length === 0 && <p className="text-sm text-fg-secondary py-4">This board has no swimlanes.</p>}
-            {sections.map((section) => (
+            {total > shown && (
+              <p className="text-xs text-fg-muted pt-3" data-testid="swimlanes-cap-note">
+                Showing {shown} of {total} swimlanes{data.grouping ? `, by group, then ${sortText}` : `, ${sortText}`}.
+              </p>
+            )}
+            {visibleSections.map((section) => (
               <div key={section.key}>
                 {section.title && <h3 className="text-sm font-semibold text-fg pt-4">{section.title}</h3>}
                 <ul>
@@ -281,6 +310,15 @@ export default function AnalyticsSwimlanes({
                 </ul>
               </div>
             ))}
+            {total > shown && (
+              <button
+                type="button"
+                onClick={() => { revealed.current = shown; setLimit(shown + SWIMLANE_ROWS_PAGE); }}
+                className="my-3 min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                Show {Math.min(SWIMLANE_ROWS_PAGE, total - shown)} more
+              </button>
+            )}
             {data.swimlanes.length > 0 && <p className="text-xs text-fg-tertiary py-3 border-t border-line flex flex-wrap gap-x-6 gap-y-1" data-testid="swimlanes-legend">
               <span>
                 <span aria-hidden="true" className="inline-block w-0.5 h-3 bg-fg align-middle mr-1.5" />

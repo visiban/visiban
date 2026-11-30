@@ -40,13 +40,14 @@ export const FILTER_DEBOUNCE_MS = 250;
  * A superseded request is aborted, not just ignored (#2776): its connection is released and
  * its late answer never lands. The answers replace the previous ones only once they arrive,
  * and the previous answers stay on screen meanwhile: a chart that lost its data would unmount
- * and remount, and a keyboard user would lose their place. `results` is null only before the
- * first answer, which is the only time panels show skeletons.
+ * and remount, and a keyboard user would lose their place. A failed refetch keeps them too
+ * (`stale`, #2786). `results` is null only before the first answer, which is the only time
+ * panels show skeletons.
  */
 export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, attempt: number, grouping?: FlowGroupingParams, timeZone?: string | null) {
   // The filters travel with the answers they fetched, swapped in together, so period-labelled copy
   // never names a period the numbers on screen were not computed for.
-  const [settled, setSettled] = useState<{ results: OverviewResults; filters: FlowFilters; request: object } | null>(null);
+  const [settled, setSettled] = useState<{ results: OverviewResults; filters: FlowFilters; fetchedAt: number; request: { boardId: number } } | null>(null);
   // One object per set of inputs. `loading` is derived from it, so it is true in the very render
   // that changes an input: a flag set by the effect lags one render, and in that gap the heatmap,
   // which waits on it, would send its request alongside this one (#2428, #2778).
@@ -76,18 +77,33 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
         (reason: unknown): PromiseSettledResult<FlowOverview> => ({ status: "rejected", reason }),
       ).then((overview) => {
         if (!current) return;
-        // One failed request fails every chart it carried, each in its own frame.
-        const section = <K extends keyof FlowOverview>(key: K): Result<FlowOverview[K]> =>
-          overview.status === "fulfilled" ? { data: overview.value[key] } : { error: overview.reason };
-        setSettled({ request, filters, results: {
-          cycle: section("cycle_time"),
-          throughput: section("throughput"),
-          cumulative: section("cumulative_flow"),
-          wipAge: section("wip_age"),
-          dwell: section("dwell"),
-          blocked: section("blocked"),
-          attention: section("attention"),
-        } });
+        const receivedAt = Date.now();
+        setSettled((previous) => {
+          // A failed refetch keeps the last answers of this board (#2786): a busy refusal or a
+          // network blip must not blank seven panels. Their filters and fetch time stay with
+          // them, so period-labelled copy and the axes still describe the numbers on screen.
+          const last = overview.status === "rejected" && previous?.request.boardId === boardId
+            && previous.results.cycle.data !== undefined ? previous : null;
+          // One failed request fails every chart it carried: with nothing to keep, each in its own frame.
+          const section = <K extends keyof FlowOverview>(key: K, name: keyof OverviewResults): Result<FlowOverview[K]> =>
+            overview.status === "fulfilled"
+              ? { data: overview.value[key] }
+              : { data: last?.results[name].data as FlowOverview[K] | undefined, error: overview.reason };
+          return {
+            request,
+            filters: last?.filters ?? filters,
+            fetchedAt: last?.fetchedAt ?? receivedAt,
+            results: {
+              cycle: section("cycle_time", "cycle"),
+              throughput: section("throughput", "throughput"),
+              cumulative: section("cumulative_flow", "cumulative"),
+              wipAge: section("wip_age", "wipAge"),
+              dwell: section("dwell", "dwell"),
+              blocked: section("blocked", "blocked"),
+              attention: section("attention", "attention"),
+            },
+          };
+        });
       });
     };
     const immediate = sentAttempt.current === null || sentAttempt.current !== attempt;
@@ -101,7 +117,11 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
   // Every chart's failure, for a page that adds its own (the heatmap's, #2778) to the one failure line.
   const errors = results === null ? [] : Object.values(results).map((result) => result.error).filter((error) => error !== undefined);
   const failed = errors.length > 0;
+  // A failure with the last load's numbers still on screen: the failure line says so.
+  const stale = failed && results?.cycle.data !== undefined;
+  // When the numbers on screen arrived: a chart's date axis ends here, not at render time (#2786).
+  const fetchedAt = settled?.fetchedAt ?? null;
   // Why it failed, for the page's one failure line: busy, too much history, or anything else.
   const failedKind = worstAnalyticsErrorKind(errors);
-  return { results, fetchedFilters, loading, failed, failedKind, errors };
+  return { results, fetchedFilters, fetchedAt, stale, loading, failed, failedKind, errors };
 }

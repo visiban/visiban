@@ -69,13 +69,15 @@ export const LEAD_TIME_COPY = "Lead time runs from when a card is created to Don
 const compact = (notes: (string | null)[]) => notes.filter((note): note is string => note !== null);
 
 export function CycleTimePanel({
-  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC",
+  data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt,
 }: PanelViewProps & BreakdownProps & {
   data: FlowCycleTime; cards: Map<string, FlowCard>; days: number;
   /** ``measure`` is which of the switch's two the sample belongs to (#2756). */
   onSelect: (s: FlowCycleTimeSample, measure: "cycle" | "lead") => void;
   /** The resolved board zone (#2051): a completion is an instant, so it is dated there, not in UTC. */
   timeZone?: string;
+  /** When the data arrived: the date axis ends here (#2786). */
+  fetchedAt?: number;
 }) {
   // "Cycle time | Lead time" (#2756): lead time is the same response's sibling,
   // under the same range, filters and rules, so the switch only moves the clock's start.
@@ -141,7 +143,7 @@ export function CycleTimePanel({
       )}
       table={<ChartTable label={`${noun} per card`} columns={columns} rows={shown.samples} rowKey={(s) => s.card_uid} />}
     >
-      {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} />}
+      {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} fetchedAt={fetchedAt} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} />}
     </ChartPanel>
   );
 }

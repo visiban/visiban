@@ -292,7 +292,11 @@ export default function AnalyticsOverview({
       </p>
       {failed && (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-danger-on-tint" role="alert">{analyticsErrorMessage(failedKind) ?? "Some panels failed to load."}</p>
+          <p className="text-sm text-danger-on-tint" role="alert">
+            {overview.stale
+              ? `${analyticsErrorMessage(failedKind) ?? "Could not refresh analytics."} The numbers below are from the last load.`
+              : analyticsErrorMessage(failedKind) ?? "Some panels failed to load."}
+          </p>
           {/* Too much history is not retried: the same request would be refused again (#2428). */}
           {analyticsErrorRetryable(failedKind) && (
             <button
@@ -356,7 +360,7 @@ export default function AnalyticsOverview({
               </RegionSlot>
               <RegionSlot busy={busy}>
                 {cycle
-                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} />
+                  ? <CycleTimePanel {...panelView("cycle")} data={cycle} cards={cards} days={shownDays} fetchedAt={overview.fetchedAt ?? undefined} onSelect={selectCycleSample} noun={noun} isolated={isolated} timeZone={zone} />
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>
