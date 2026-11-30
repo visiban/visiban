@@ -1,4 +1,4 @@
-# Work the board: grid, cards, and settings
+# Lay out the board: grid and columns
 
 <a id="board-cards"></a>
 
