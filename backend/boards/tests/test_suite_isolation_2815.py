@@ -1,18 +1,23 @@
 """Process-global state does not leak from one test into the next (#2815).
 
 Two leaks combined to fail ``groups/tests/test_group_consumer_access_recheck.py``
-in full runs only: ``seed_demo_data`` reseeds the global ``random`` module, so
-Channels' ``InMemoryChannelLayer.new_channel`` (``random.choice``) handed later
-tests channel names earlier tests had already used; and a socket a test leaves
-open after a server-side close stays joined to its ``board_<id>`` group in the
-process-wide layer, with its frames still queued. A fresh ``GroupConsumer``
-given such a name received a queued ``board_event`` and died with
-``ValueError: No handler for message type board_event``.
+in full runs only. ``seed_demo_data`` calls ``random.seed(42)`` on the global
+``random`` module and always makes the same draws, so two in-process runs leave
+the same state, and the sockets opened after each run are handed the same
+channel names by Channels' ``InMemoryChannelLayer.new_channel``
+(``random.choice``). ``test_ws_credential_revocation_e2e.py`` leaves its closed
+sockets joined to their ``board_<id>`` groups in the process-wide layer; the
+reset-database seed in ``SeedResetDatabaseTests`` restarts the id sequences and
+broadcasts ``board_event`` to the reused board ids, queueing frames for those
+dead channels; a recheck ``GroupConsumer`` handed one of their names received
+the frame and died with ``ValueError: No handler for message type board_event``.
+The four-node reproduction is in the ``backend/conftest.py`` fixture docstring.
 
 Each test is self-contained: CI's pytest-split shards assign tests one by one,
 so a proof spread over two tests could run them in different processes.
 """
 import random
+from unittest import mock
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -46,5 +51,24 @@ class ResetProcessGlobalStateTests(SimpleTestCase):
 
 
 def test_the_reset_runs_after_every_test(request):
-    """The autouse wiring in backend/conftest.py, which calls the reset above."""
+    """The autouse fixture in backend/conftest.py calls the reset, once, at teardown.
+
+    Drives the fixture's own generator rather than checking its name: a
+    fixture that stopped calling the reset would still be requested.
+    ``getfixturedefs`` and ``FixtureDef.func`` are pytest internals; if they
+    move, this test fails loudly rather than passing.
+    """
     assert "_isolate_process_global_state" in request.fixturenames
+    fixturedefs = request._fixturemanager.getfixturedefs("_isolate_process_global_state", request.node)
+    fixture = fixturedefs[-1].func()  # the generator the autouse wiring runs
+
+    with mock.patch("boards.tests.suite_isolation.reset_process_global_state") as reset:
+        next(fixture)  # setup: the test body would run here
+        reset.assert_not_called()
+        try:
+            next(fixture)  # teardown
+        except StopIteration:
+            pass
+        else:
+            raise AssertionError("the fixture yields more than once")
+    reset.assert_called_once_with()
