@@ -1,5 +1,6 @@
 import { forwardRef, useRef } from "react";
 import { stashBoardSeed } from "../../hooks/boardSeed";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { Link, useNavigate } from "react-router-dom";
 import type { CardMovement } from "../../types";
 import { formatBlockedDuration } from "../../utils/blockedState";
@@ -30,6 +31,9 @@ interface Props {
   /** Esc: collapse and return focus to what opened the well. */
   onClose: () => void;
 }
+
+/** Above the sheet (30), the scoped board (30.4) and Maximize (30.5); see the registry in useEscapeStack. */
+const PREVIEW_ESCAPE_PRIORITY = 30.7;
 
 const btn = "px-2.5 py-1 text-sm text-fg-secondary border border-line rounded bg-surface hover:bg-surface-hover hover:text-fg aria-disabled:opacity-40 aria-disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
@@ -67,11 +71,16 @@ const OpenBoardLink = forwardRef<HTMLAnchorElement, { href: string; getHref: () 
 /**
  * The "Preview board" well (#2736, option D): a dashed, labeled, strictly read-only look at the whole child
  * board, in place in the Children tab. Move and Unlink stay on the child rows; the only navigation is Open board.
- * Esc and O are bound on the well itself, never globally, and stop there, so the card sheet's Escape stack does
- * not also close the card (a second Esc, from the toggle, does).
+ * Esc goes through the Escape stack and acts only while focus is inside the well, so the card sheet stays open
+ * (a second Esc, from the toggle, closes it). O is bound on the well itself, never globally.
  */
 export default function ChildBoardPreview({ id, boardId, boardName, entry, childIds, tgt, inRouter, userTimezone = "", now, pinnedLine, getOpenHref, onRefresh, onClose }: Props) {
   const openRef = useRef<HTMLAnchorElement>(null);
+  const wellRef = useRef<HTMLElement>(null);
+  useEscapeStack(() => {
+    if (!wellRef.current?.contains(document.activeElement)) return false;
+    onClose();
+  }, PREVIEW_ESCAPE_PRIORITY);
   const status = entry?.status ?? "loading";
   const data = entry?.data ?? null;
   const loading = status === "loading";
@@ -80,12 +89,6 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
     if (isImeComposing(e)) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-      return;
-    }
     const t = e.target as HTMLElement;
     const typing = t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
     if ((e.key === "o" || e.key === "O") && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && openRef.current) {
@@ -206,6 +209,7 @@ export default function ChildBoardPreview({ id, boardId, boardName, entry, child
 
   return (
     <section
+      ref={wellRef}
       id={id}
       aria-label={`Preview of ${boardName}`}
       aria-busy={loading}

@@ -35,8 +35,8 @@ function dispatch(e: KeyboardEvent): void {
  *
  * Priority conventions. This is the authoritative registry (#2710): add a new tier here, and
  * if users can tell the difference, to § Escape order in docs/features/keyboard-shortcuts.md.
- * Element-level onKeyDown handlers that stopPropagation (a child board preview, the matrix
- * peek, a card's unsaved Next action) consume Escape before this stack sees it (#2826).
+ * Do not handle Escape in an element-level onKeyDown (#2826): register here, and when the surface
+ * should only act while it holds focus, return `false` unless document.activeElement is inside it.
  *   61 — focused toast in the shared toast region (ToastProvider, #2060); false unless focus is inside it
  *   60 — command palette
  *   59.5 — custom color popover (ColorSwatchPicker, #2095); between the card context menu's 59 and the palette's 60
@@ -50,9 +50,12 @@ function dispatch(e: KeyboardEvent): void {
  *   48 — canceling an in-flight load inside a modal (Import Board sample load)
  *   47 — choice color picker inside Board Settings (ChoiceColorPicker)
  *   45 / 46 — swimlane field and default-team dropdowns (SwimlaneFieldEditRow, SwimlaneDefaultTeamSection)
+ *   44 — also a card's unsaved Next action (CardDimensionsSection, #2826): keeps the draft and the sheet;
+ *        false unless the field has focus with an unsaved change
  *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
  *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036
  *   42 — card-detail block/unblock reason form (CardBlockSection, #1149)
+ *   41.5 — Board Settings "Off track at N flagged cards" input (HealthOffTrackInput, #2826): reverts; false unless focused
  *   41 — above a host at 40: the card-detail custom-field value dropdown (CustomFieldEditRow, #1478), the
  *        Board Settings Find search (BoardSettingsModal; false when the query is empty), the Child cards
  *        turn-off confirm (ChildCardsSettings, #2446; false unless open) and the Admin user actions sheet
@@ -76,6 +79,7 @@ function dispatch(e: KeyboardEvent): void {
  *   33 — RichTextEditor color picker
  *   32 — card-face custom-field quick-edit popover (CustomFieldQuickEditPopover, #1856)
  *   31 — RichTextEditor edit-mode cancel
+ *   30.7 — the Children tab's child board preview well (ChildBoardPreview, #2826): false unless focus is inside it
  *   30.5 — field set Maximize layer (FieldSetBlocks, #2570)
  *   30.4 — the Children tab's scoped board (CardChildrenTab, #2209, #2370)
  *   30 — side panels (card detail)
@@ -85,6 +89,7 @@ function dispatch(e: KeyboardEvent): void {
  *   25 — dropdowns (SelectDropdown, FilterBar, BulkActionToolbar) — via useDropdownEscape
  *   24 — the Lane order phone sheet (LaneOrderControl)
  *   21 — inline board text fields (add-card, column/swimlane/board rename, search) — via useInlineEditEscape (#1860)
+ *   20.5 — the Matrix cell panel (DimensionMatrixPeek, #2826): false unless focus is inside it
  *   20 — inline confirmation dialogs (bulk delete confirm), the navigation drawer (NavDrawer)
  *        and the connection status popover
  *   19.5 — Activity drawer filter popover (BoardActivityDrawer, #2316): returns false unless open

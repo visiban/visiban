@@ -7,6 +7,7 @@ import { instanceTimezone } from "../../utils/instanceTimezone";
 import { isAssignableMember } from "../../utils/assignableMembers";
 import { trackStateLabel } from "../../utils/stages";
 import { trackToneClass } from "../../utils/dimensionChips";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
   FOLD_AT, HISTORY_CAP, NEXT_ACTION_MAX, activityDate, attentionLine, buildDimensionBlocks, collapsedSummary, counterText,
   counterAnnounceBand, defaultOpenIds, lastPlanEdit, readiness, sectionSummary, shortDate, sortDimensionBlocks, valueChangeText,
@@ -46,6 +47,9 @@ interface SaveError {
   retry: () => void;
 }
 
+/** The text-input tier inside the card sheet (CustomFieldValueInput's 44); see useEscapeStack. */
+const NEXT_ACTION_ESCAPE_PRIORITY = 44;
+
 function DimensionBlockView({
   block, board, card, canEdit, userDateFormat, activities, activitiesState, initiallyOpen, onCardUpdated, onChangeValue, onOpenHistory, laneName,
 }: {
@@ -78,6 +82,12 @@ function DimensionBlockView({
   const ownerId = plan?.owner?.id ?? null;
   const nextAction = nextDraft ?? plan?.next_action ?? "";
   const targetDate = dateDraft ?? plan?.target_date ?? "";
+  const nextActionRef = useRef<HTMLTextAreaElement>(null);
+  // Escape in a field with an unsaved draft must not close the sheet: consumed, and the draft is kept.
+  useEscapeStack(() => {
+    if (!nextActionRef.current || document.activeElement !== nextActionRef.current) return false;
+    if (nextDraft === null || nextDraft === (plan?.next_action ?? "")) return false;
+  }, NEXT_ACTION_ESCAPE_PRIORITY);
 
   const members = useMemo(() => {
     const users = board.members.filter(isAssignableMember).map((m) => m.user);
@@ -243,6 +253,7 @@ function DimensionBlockView({
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${uid}-next`} className="text-xs font-medium text-fg-secondary">Next action</label>
                 <textarea
+                  ref={nextActionRef}
                   id={`${uid}-next`}
                   rows={2}
                   maxLength={NEXT_ACTION_MAX}
@@ -251,10 +262,6 @@ function DimensionBlockView({
                   aria-describedby={counter ? countId : undefined}
                   onChange={(e) => setNextDraft(e.target.value)}
                   onBlur={(e) => saveText(e.target.value)}
-                  onKeyDown={(e) => {
-                    // Escape in a field with an unsaved draft must not close the sheet.
-                    if (e.key === "Escape" && nextDraft !== null && nextDraft !== (plan?.next_action ?? "")) e.stopPropagation();
-                  }}
                 />
                 {counter && (
                   <p id={countId} data-testid={`dimension-counter-${def.id}`} className={`text-xs ${counter.atLimit ? "text-warning-on-tint" : "text-fg-secondary"}`}>

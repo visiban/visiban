@@ -1,4 +1,5 @@
 import { LaneTierDetails } from "./LaneFieldGrid";
+import { useInlineEditEscape } from "../../hooks/useInlineEditEscape";
 import { inProgressChip } from "../../utils/childrenMode";
 import { useState, useId, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { cardSubColumnIndex, getTrackStates, stageSubColumns } from "../../utils/stages";
@@ -205,6 +206,9 @@ export default function PhoneBoard({
   const [addError, setAddError] = useState<string | null>(null);
   // #2211: the lane whose composer had its pre-assigned team member removed (Unassign).
   const [unassignedLane, setUnassignedLane] = useState<number | null>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
+  const cancelAdd = () => { setAddingLane(null); setAddError(null); setUnassignedLane(null); };
+  useInlineEditEscape(() => !!addInputRef.current && document.activeElement === addInputRef.current, cancelAdd);
   const [editingLane, setEditingLane] = useState<number | null>(null);
   // Which tab EditColumnModal opens on, or null when closed; "policy" comes from the policy popover's Edit.
   const [editTab, setEditTab] = useState<"settings" | "policy" | "stage" | null>(null);
@@ -662,12 +666,12 @@ export default function PhoneBoard({
                 <div className="flex flex-col gap-2" data-testid="phone-add-card">
                   <p className="text-sm font-medium text-fg" data-testid="phone-add-card-heading">New card in {lane.name} · {column.name}</p>
                   <input
+                    ref={addInputRef}
                     autoFocus
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void submitCard(lane.id); }
-                      if (e.key === "Escape") { e.stopPropagation(); setAddingLane(null); setAddError(null); setUnassignedLane(null); }
                     }}
                     aria-label={`New card title in ${column.name}, ${lane.name}`}
                     placeholder="Card title"
@@ -690,7 +694,7 @@ export default function PhoneBoard({
                   })()}
                   <div className="flex gap-2">
                     <button type="button" className="inline-flex items-center justify-center min-h-11 px-4 text-sm rounded font-medium bg-button-primary text-on-primary hover:bg-button-primary-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis" onClick={() => void submitCard(lane.id)}>Add card</button>
-                    <button type="button" className="inline-flex items-center justify-center min-h-11 px-3 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis" onClick={() => { setAddingLane(null); setAddError(null); setUnassignedLane(null); }}>Cancel</button>
+                    <button type="button" className="inline-flex items-center justify-center min-h-11 px-3 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis" onClick={cancelAdd}>Cancel</button>
                   </div>
                   <p className="text-xs min-h-4" role="status" aria-live="polite" aria-atomic="true"><span className="text-danger">{addError}</span></p>
                 </div>

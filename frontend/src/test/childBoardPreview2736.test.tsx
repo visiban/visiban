@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } 
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import CardChildrenTab from '../components/Card/CardChildrenTab'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 import type { ChildrenState } from '../components/Card/cardChildren'
 import { clockTime, moveTime, summarizePreview, useChildBoardPreviews } from '../components/Card/childBoardPreviewState'
 import { getBoardFull, getBoardMovements } from '../api/boards'
@@ -350,10 +351,11 @@ describe('Child board preview keyboard (#2736)', () => {
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('Esc inside the well collapses it, returns focus to the toggle and goes no further', async () => {
+  it('Esc inside the well collapses it, returns focus to the toggle and leaves the sheet open', async () => {
     mockReads()
-    const outer = vi.fn()
-    document.addEventListener('keydown', outer)
+    // Stands in for the card sheet's close handler (priority 30).
+    const closeSheet = vi.fn()
+    renderHook(() => useEscapeStack(() => { closeSheet() }, 30))
     renderTab()
     await userEvent.click(toggle())
     const refresh = await within(well()).findByRole('button', { name: 'Refresh' })
@@ -362,8 +364,22 @@ describe('Child board preview keyboard (#2736)', () => {
     expect(screen.queryByRole('region', { name: 'Preview of Payments API' })).not.toBeInTheDocument()
     expect(toggle()).toHaveFocus()
     expect(toggle()).toHaveAttribute('aria-expanded', 'false')
-    expect(outer).not.toHaveBeenCalled()
-    document.removeEventListener('keydown', outer)
+    expect(closeSheet).not.toHaveBeenCalled()
+    // A second Esc, from the toggle, reaches the sheet.
+    await userEvent.keyboard('{Escape}')
+    expect(closeSheet).toHaveBeenCalledTimes(1)
+  })
+
+  it('Esc with focus outside the well leaves it open and goes to the sheet', async () => {
+    mockReads()
+    const closeSheet = vi.fn()
+    renderHook(() => useEscapeStack(() => { closeSheet() }, 30))
+    renderTab()
+    await userEvent.click(toggle())
+    toggle().focus()
+    await userEvent.keyboard('{Escape}')
+    expect(well()).toBeInTheDocument()
+    expect(closeSheet).toHaveBeenCalledTimes(1)
   })
 
   it('O inside the well opens the board; O outside it does nothing', async () => {

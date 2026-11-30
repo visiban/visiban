@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import { render, renderHook, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import DimensionMatrixView, { type DimensionMatrixViewProps } from '../components/Board/DimensionMatrixView'
 import type { DimensionMatrix } from '../types'
@@ -311,6 +312,38 @@ describe('DimensionMatrixView (#1924)', () => {
     fireEvent.keyDown(screen.getByRole('complementary'), { key: 'Escape' })
     expect(screen.queryByRole('complementary')).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('gridcell', { name: /^Security review, In review/ })))
+  })
+
+  it('Escape in the peek closes only the peek; from outside it, Escape goes to the board (#2826)', async () => {
+    const lower = vi.fn()
+    render(<EscapeLowerHandlers onLower={lower} />)
+    renderMatrix()
+    const cell = await screen.findByRole('gridcell', { name: /^Security review, In review/ })
+    fireEvent.click(cell)
+    const peek = screen.getByRole('complementary')
+    // Focus still outside the peek: it stays open and the board handlers get the key.
+    cell.focus()
+    fireEvent.keyDown(cell, { key: 'Escape' })
+    expect(screen.getByRole('complementary')).toBeInTheDocument()
+    expect(lower).toHaveBeenCalled()
+    lower.mockClear()
+    within(peek).getByRole('button', { name: 'Back to matrix' }).focus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(lower).not.toHaveBeenCalled()
+  })
+
+  it('an open Dimensions menu outranks the peek and the board handlers (#2826)', async () => {
+    const lower = vi.fn()
+    render(<EscapeLowerHandlers onLower={lower} />)
+    renderMatrix()
+    fireEvent.click(await screen.findByRole('gridcell', { name: /^Security review, In review/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dimensions 2 of 2' }))
+    within(screen.getByRole('complementary')).getByRole('button', { name: 'Back to matrix' }).focus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Dimensions' })).toBeNull()
+    expect(screen.getByRole('complementary')).toBeInTheDocument()
+    expect(lower).not.toHaveBeenCalled()
   })
 
   it('moves by keyboard with one Tab stop and opens the peek on Enter', async () => {

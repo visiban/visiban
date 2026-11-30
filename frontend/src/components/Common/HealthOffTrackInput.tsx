@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { isImeComposing } from "../../utils/imeComposition";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 
 export const HEALTH_OFF_TRACK_MAX = 1000;
+/** Above the Board Settings modal (40) and the 41 tier; see the registry in useEscapeStack. */
+const ESCAPE_PRIORITY = 41.5;
 
 interface Props {
   /** The stored `health_off_track_cards`: an absolute count, 1-1000 (#2245). */
@@ -34,6 +37,13 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
   // Enter commits, then the blur that usually follows would commit the same
   // value again while the first PATCH is in flight: one save at a time.
   const savingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Reverts the typed value and keeps the modal open, only while this input has focus.
+  useEscapeStack(() => {
+    if (!inputRef.current || document.activeElement !== inputRef.current) return false;
+    setDraft(String(value));
+    setError(null);
+  }, ESCAPE_PRIORITY);
 
   // A remote board.updated reaches the input unless the user is typing in it.
   useEffect(() => {
@@ -71,6 +81,7 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
       <div className={`flex items-center gap-2 ${disabled ? "opacity-60" : ""}`}>
         <label htmlFor={id} className="text-sm text-fg-tertiary">Off track at</label>
         <input
+          ref={inputRef}
           id={id}
           type="number"
           inputMode="numeric"
@@ -87,7 +98,6 @@ export default function HealthOffTrackInput({ value, onSave, disabled = false }:
           onKeyDown={(e) => {
             if (isImeComposing(e)) return;
             if (e.key === "Enter") { e.preventDefault(); void commit(); }
-            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setDraft(String(value)); setError(null); }
           }}
           className="bg-surface border border-line text-fg-secondary text-sm rounded px-3 py-1.5 w-20 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent"
         />
