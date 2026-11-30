@@ -28,7 +28,7 @@ A History row is one `truncate` line with the full text in `title`, so a label t
 - Any table in a Summary or Analytics view that may exceed the viewport width must **pin its first column** sticky-left: `sticky left-0 bg-sunken` (matching the column's own background token)
 - New metric columns grouped under a common section must use a two-row `<thead>`: first row `colspan` spanning the group with a `text-xs text-fg-muted uppercase tracking-wide` group label, second row with individual headers
 - Numeric metric cells: `font-mono text-fg-secondary`; zero or null values render `—` in `text-fg-muted`, never `0`
-- **A column that expands into child columns (#2764)** keeps its disclosure button (`aria-expanded`, chevron, `focus:ring-inset`) in a `colgroup` header spanning the total and its children. A second header row names each, including the total's statistic ("Average"), and the other headers span both rows. Closed by default. A note, shown only while open, says when the children need not add up to the total.
+- **A column that expands into child columns (#2764)** keeps its disclosure button (`aria-expanded`, chevron, `focus:ring-inset`) in a `scope="colgroup"` header spanning the total and its children, backed by a matching `<colgroup span>` (one `<colgroup>` per top-level header, before `<thead>`; without them the scope applies to no cells). A second header row names each, including the total's statistic ("Average"), and the other headers span both rows. Closed by default. A note, shown only while open, says when the children need not add up to the total.
 
 ## Extension panels (Summary tab)
 

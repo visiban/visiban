@@ -34,6 +34,9 @@ describe('expanded heatmap table sub-columns (#2764)', () => {
     const group = toggle.closest('th')
     expect(group).toHaveAttribute('scope', 'colgroup')
     expect(group).toHaveAttribute('colspan', '3')
+    // scope="colgroup" needs a real column group: Swimlane, Up next, Build (3), Velocity.
+    const spans = () => [...group!.closest('table')!.querySelectorAll(':scope > colgroup')].map(g => g.getAttribute('span') ?? '1')
+    expect(spans()).toEqual(['1', '1', '3', '1'])
     expect(screen.getByRole('columnheader', { name: 'Average' })).toBeInTheDocument()
     const cells = screen.getAllByTestId('dwell-sub-cell')
     expect(cells.map(c => c.textContent)).toEqual(['3.2d7 stays', '—1 stay'])
@@ -43,6 +46,7 @@ describe('expanded heatmap table sub-columns (#2764)', () => {
     fireEvent.click(toggle)
     expect(screen.queryByTestId('dwell-sub-cell')).toBeNull()
     expect(screen.queryByTestId('dwell-sub-note')).toBeNull()
+    expect(spans()).toEqual(['1', '1', '1', '1'])
   })
 
   it('counts cards in Current mode and shows a bare dash for a sub-column with no sample', () => {

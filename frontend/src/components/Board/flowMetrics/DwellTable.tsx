@@ -139,6 +139,12 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
             </div>
           )}
           <table className="text-sm border-collapse" aria-label="Dwell time heatmap">
+            {/* One group per top header, so scope="colgroup" has columns to apply to (#2764). */}
+            <colgroup />
+            {activeCols.map(col => (
+              <colgroup key={col} span={openSubs(col).length > 0 ? 1 + openSubs(col).length : 1} />
+            ))}
+            <colgroup />
             <thead>
               <tr className="text-left text-xs text-fg-tertiary uppercase tracking-wider">
                 <th scope="col" rowSpan={headRows} className="pb-2 pr-4 font-medium sticky left-0 bg-surface">Swimlane</th>
