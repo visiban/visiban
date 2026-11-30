@@ -2368,8 +2368,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // export, Analytics drill-down), a single key must not act on the board behind it. The card
       // sheet and peek are excepted: the board stays usable beside them, so only keys from inside
       // them are held back (above), and a view key from the board still closes the peek (#2273).
+      // The onboarding tour is excepted for the two keys its copy says to press.
+      const tourKey = e.key === "f" || e.key === "c";
       const otherModal = Array.from(document.querySelectorAll('[aria-modal="true"]'))
-        .some((el) => !el.closest('[data-shortcut-scope="card-sheet"]'));
+        .some((el) => !el.closest('[data-shortcut-scope="card-sheet"]') && !(tourKey && el.hasAttribute("data-tour-keys")));
       if (otherModal) return;
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.

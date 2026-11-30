@@ -1277,6 +1277,26 @@ describe('BoardView', () => {
       expect(fireEvent.keyDown(document.body, { key })).toBe(false)
     })
 
+    it('the onboarding tour lets F and C through, and holds the other keys back (#2710)', () => {
+      render(<BoardView {...defaultProps()} currentUser={{ id: 7 } as never} />)
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-tour-keys')
+      expect(fireEvent.keyDown(document.body, { key: 's' })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(fireEvent.keyDown(document.body, { key: 'c' })).toBe(false)
+      expect(fireEvent.keyDown(document.body, { key: 'f' })).toBe(false)
+      expect(screen.getByRole('button', { name: 'Hide filter bar' })).toBeInTheDocument()
+      // Another dialog over the tour still holds them back.
+      const modal = document.createElement('div')
+      modal.setAttribute('aria-modal', 'true')
+      document.body.appendChild(modal)
+      try {
+        expect(fireEvent.keyDown(document.body, { key: 'f' })).toBe(true)
+        expect(fireEvent.keyDown(document.body, { key: 'c' })).toBe(true)
+      } finally {
+        modal.remove()
+      }
+    })
+
     it('S switches to the Summary view', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
@@ -1623,8 +1643,7 @@ describe('BoardView', () => {
         mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
         mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
         mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
-        // Tour done: its modal would hold the `f` below back (#2710).
-        render(<ToastProvider><BoardView {...defaultProps()} currentUser={{ id: 7, has_completed_tour: true } as never} /></ToastProvider>)
+        render(<ToastProvider><BoardView {...defaultProps()} currentUser={{ id: 7 } as never} /></ToastProvider>)
         fireEvent.keyDown(document, { key: 'f' })
       }
       afterEach(() => { mockSavedFilters = [] })

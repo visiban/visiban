@@ -55,8 +55,9 @@ export function useBoardPan(el: HTMLElement | null) {
       // Space on a focused card face opens the card (#2273, #2358); it must not also arm pan.
       if (e.defaultPrevented || (e.target instanceof Element && e.target.closest("[data-card-id]"))) return;
       // Space inside a dialog, card sheet/peek or popover presses the focused control. isCardSheetKey
-      // also covers layers the sheet portals to <body>.
-      if (isCardSheetKey(e) || (e.target instanceof Element && e.target.closest('[aria-modal="true"], [data-shortcut-scope]'))) return;
+      // also covers layers the sheet portals to <body>. The onboarding tour's pan step says to hold
+      // Space, so it still arms pan there.
+      if (isCardSheetKey(e) || (e.target instanceof Element && e.target.closest('[aria-modal="true"]:not([data-tour-pan]), [data-shortcut-scope]'))) return;
       if (e.code === "Space" && !e.repeat && !isEditableFocused()) {
         e.preventDefault(); // prevent browser default Space-to-scroll
         if (!panArmed.current) armPan();
