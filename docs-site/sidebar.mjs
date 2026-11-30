@@ -80,6 +80,8 @@ export const sidebar = [
           ['breaking-work-down', 'Breaking Work Down: Which Tool?'],
           ['card-descriptions', 'Card Descriptions'],
           ['custom-fields', 'Custom Fields'],
+          ['swimlane-fields', 'Swimlane Fields & Field Sets'],
+          ['dimension-fields', 'Dimension Fields'],
           ['computed-values', 'Computed Values'],
           ['card-relations', 'Card Relations'],
           ['saved-filters', 'Saved Filters'],

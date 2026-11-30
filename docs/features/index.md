@@ -375,7 +375,7 @@ Boards can also define up to 30 separate fields scoped to **swimlanes** (rows) i
 
 Admins can also turn off **Show field names on row chips** (Board Settings → Swimlane fields) so each swimlane row chip shows its value alone; the name stays in the tooltip and for screen readers (added in 1.2).
 
-→ [Custom Fields](custom-fields.md) · [Hiding field names on row chips](custom-fields.md#hiding-field-names-on-row-chips)
+→ [Custom Fields](custom-fields.md) · [Hiding field names on row chips](swimlane-fields.md#hiding-field-names-on-row-chips)
 
 ---
 

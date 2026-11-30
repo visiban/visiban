@@ -402,13 +402,13 @@ export const HELP_TOPICS = {
     summary: "How to add, pin and limit custom card fields.",
   },
   "swimlane-fields": {
-    path: "features/custom-fields/",
+    path: "features/swimlane-fields/",
     anchor: "managing-swimlane-fields-board-settings-swimlane-fields",
     subject: "swimlane fields",
     summary: "How to add swimlane fields and place them on the lane band.",
   },
   "field-sets": {
-    path: "features/custom-fields/",
+    path: "features/swimlane-fields/",
     anchor: "field-sets",
     subject: "field sets",
     summary: "How field sets group and show custom fields.",
