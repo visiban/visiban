@@ -505,7 +505,7 @@ Flow metrics for one board over a rolling window, from the same service as the R
 
 **Yes, but:** WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 
-The `blocked` block follows the window and `swimlane_id` (since #2280), but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
+The `blocked` block follows the window, `swimlane_id` (since #2280) and `label_id` (#2789), but it has the shape of the older `/analytics/` blocked-time block, not of `metrics/blocked/`: days rounded to 0.1, columns keyed by name rather than `column_uid`, and reasons ranked by how many blocks they have, then by time.
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](#rate-limiting).
 
@@ -527,7 +527,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 | `throughput` | `{definition, period: "week", total, median, weeks: [{start, count}]}`. Whole Monday-to-Sunday weeks inside the window, so the partial week at each end is left out and the default 90-day window holds twelve whole weeks (84 days). `median` needs five whole weeks and is `null` below that (always under 35 days, possibly up to 41); raise `window_days` for a median. `total` counts the completions in those weeks. *(1.3+, #2051)* The weeks run Monday to Sunday in the board's [`time_zone`](boards.md#boards) (UTC when it is `null`), the same dating as `GET /boards/{id}/metrics/throughput/`. |
 | `wip` | `{definition, columns: [{column_id, column_uid, column_name, count}]}`: cards, not archived, currently in each not-done column. |
 | `blocked` | `{total: {days, seconds, blocks}, days_per_column, seconds_per_column, blocks_per_column, top_reasons: [{reason, count, total_days, total_seconds}], reason_count}`, keyed by column name; the same object as the `/analytics/` blocked-time block (#1149), cut by `swimlane_id` when one is given. `days` and `total_days` are rounded to 0.1; `top_reasons` is ordered by block count, then by time, and holds at most 10; `reason_count` *(added in 1.3, #2788)* is the number of distinct reasons before that cut. |
-| `blocked_summary` | *New in 1.3.* The same payload as the REST `metrics/blocked` endpoint for the same window and `swimlane_id`, with reasons ranked by blocked time (not block count, as in `blocked`). |
+| `blocked_summary` | *New in 1.3.* The same payload as the REST `metrics/blocked` endpoint for the same window, `swimlane_id` and `label_id`, with reasons ranked by blocked time (not block count, as in `blocked`). |
 
 **Yes, but:** The per-card `samples` and `card_uids` lists REST returns are left out so the result does not grow with the board, and so is the throughput `completed_in_range` field (use `total`, or the per-week counts); use `list_cards` for the cards behind a count. Archived cards count toward cycle time and throughput once completed, and never toward WIP, as in REST.
 
