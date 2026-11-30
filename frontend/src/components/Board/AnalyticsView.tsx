@@ -43,6 +43,17 @@ interface Props {
   urlSource?: AnalyticsUrlSource;
 }
 
+/**
+ * A view link's real address (#2787): a modifier-click, a middle-click or "Copy link" must open
+ * that view, and the view is read from `a_tab`, beside `?view=analytics`.
+ */
+function viewHref(current: URLSearchParams, view: "overview" | "swimlanes"): string {
+  const params = new URLSearchParams(current);
+  params.set("view", "analytics");
+  writeAnalyticsTab(params, view);
+  return `?${params.toString()}`;
+}
+
 /** The period in words, in the board's zone like every bucket (UTC by default): "Aug 16 – Nov 14". */
 function periodText({ days }: FlowFilters, timeZone: string) {
   const end = Date.now();
@@ -138,11 +149,11 @@ export default function AnalyticsView({
           {([["overview", "Overview"], ["swimlanes", "Swimlanes"]] as const).map(([id, text]) => (
             <a
               key={id}
-              href={`#analytics-${id}`}
+              href={viewHref(urlParams, id)}
               aria-current={view === id ? "page" : undefined}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault(); // the choice is written to ?a_tab= (replace), not followed as a hash link
+                event.preventDefault(); // the choice is written to ?a_tab= (replace), not followed as a navigation
                 if (view !== id) { setFetchedFilters(null); setView(id); }
               }}
               className={`px-1 py-2 -mb-px text-sm border-b-2 min-h-6 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded-t ${

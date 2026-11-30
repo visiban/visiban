@@ -43,7 +43,7 @@ function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: nu
 /**
  * Region 8, right (#2263): one list of blocked, stalled and long-running cards,
  * oldest first, from `metrics/attention` so the page's filters apply. Five rows
- * show first; "All N cards" expands the list in place, 25 per page.
+ * show first; "All N cards" (or "Show first N cards" when capped) expands the list in place, 25 per page.
  */
 export default function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Props) {
   const data = attention?.data;
@@ -80,10 +80,14 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             onClick={() => { setExpanded((e) => !e); setPage(1); }}
             className="text-xs text-info underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
-            {expanded ? "Show fewer" : `All ${overall} cards`}
+            {/* "All" only when expanding really shows them all: a capped response holds fewer (#2787). */}
+            {expanded ? "Show fewer" : overall > total ? `Show first ${total} cards` : `All ${overall} cards`}
           </button>
         )}
       </div>
+      {expanded && overall > total && (
+        <p className="text-xs text-fg-tertiary">Showing the first {total} of {overall} cards, in progress first.</p>
+      )}
       {total === 0 ? (
         <p className="text-sm text-fg-tertiary">No card is blocked, stalled or older than most finished cards.</p>
       ) : (
@@ -125,9 +129,6 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
             );
           })}
         </ul>
-      )}
-      {expanded && overall > total && (
-        <p className="text-xs text-fg-tertiary">Showing the first {total} of {overall} cards, in progress first.</p>
       )}
       {expanded && totalPages > 1 && (
         <div className="flex items-center justify-between">
