@@ -136,11 +136,14 @@ test('Open board paints from the preview read, revalidates in the background, an
   await expect(page.getByTestId('card-children-tab')).toHaveCount(0, { timeout: 10_000 })
   await expect(page.getByTestId('board-skeleton')).toHaveCount(0)
   await expect(page.locator('[data-board-scroll]').getByText('Firewall review').first()).toBeVisible({ timeout: 10_000 })
-  await expect.poll(() => counts.full).toBe(2)
+  // At least the revalidation. The child's socket can open while it is still in flight, and its first-open
+  // resync (#1968) then reads once more; which of the two wins depends on how fast the machine is.
+  await expect.poll(() => counts.full).toBeGreaterThanOrEqual(2)
   counts.release?.()
   // A reload has no seed: it fetches the board itself and shows it once that read answers.
+  const beforeReload = counts.full
   await page.reload()
-  await expect.poll(() => counts.full).toBeGreaterThanOrEqual(3)
+  await expect.poll(() => counts.full).toBeGreaterThan(beforeReload)
 })
 
 test('the parent board keeps its scroll and filters across Open board and back, and the return params are stripped (#2740)', async ({ page }) => {
@@ -168,8 +171,8 @@ test('the parent board keeps its scroll and filters across Open board and back, 
   await expect(page).toHaveURL(/\/boards\/7\?card=10&from_parent=\d+/)
   await expect(page.getByText('Firewall review').first()).toBeVisible()
   // Open board revalidates in the background (#2749); let that read land before using the sheet, so the header
-  // is stable when clicked (no `force`).
-  await expect.poll(() => counts.full).toBe(2)
+  // is stable when clicked (no `force`). A slow machine adds the socket's first-open resync (#1968), a third read.
+  await expect.poll(() => counts.full).toBeGreaterThanOrEqual(2)
   await page.getByTestId('back-to-parent').click()
   await expect(page).toHaveURL(new RegExp(`/boards/${PARENT_BOARD.id}`))
   await expect(page).not.toHaveURL(/restore_scroll|from_scroll|from_parent|focus_child/)
