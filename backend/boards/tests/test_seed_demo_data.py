@@ -2195,7 +2195,8 @@ class DemoSiteSimpleBoardTests(TestCase):
             ["Backlog", "To Do", "Doing", "Done"],
         )
         self.assertEqual(self.board.swimlanes.count(), 1)
-        self.assertEqual(self.board.cards.count(), 10)
+        # The face of the board; the archived Analytics history (#2774) is not on it.
+        self.assertEqual(self.board.cards.exclude(title__contains=HISTORY_TITLE_MARK).count(), 10)
 
     def test_nothing_beyond_the_basics(self):
         board = self.board
@@ -2232,7 +2233,9 @@ class DemoSiteSimpleBoardTests(TestCase):
     def test_reseeding_with_wipe_recreates_it_once(self):
         _seed(demo_site=True, wipe=True)
         self.assertEqual(Board.objects.filter(name="Simple Kanban").count(), 1)
-        self.assertEqual(Board.objects.get(name="Simple Kanban").cards.count(), 10)
+        self.assertEqual(
+            Board.objects.get(name="Simple Kanban").cards.exclude(title__contains=HISTORY_TITLE_MARK).count(), 10,
+        )
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
@@ -2275,11 +2278,12 @@ class DemoSiteTrelloBoardTests(TestCase):
         self.assertEqual(path, Path(__file__).resolve().parent / "fixtures" / "trello_export.json")
         self.assertTrue(path.is_file())
         open_lists = {lst["id"] for lst in data["lists"] if not lst["closed"]}
+        face = self.board.cards.exclude(title__contains=HISTORY_TITLE_MARK)
         self.assertEqual(
-            self.board.cards.count(),
+            face.count(),
             sum(1 for c in data["cards"] if c["idList"] in open_lists),
         )
-        self.assertEqual(self.board.cards.count(), 3)
+        self.assertEqual(face.count(), 3)
 
     def test_it_carries_trello_import_provenance(self):
         comments = CardComment.objects.filter(card__board=self.board)
@@ -2306,7 +2310,11 @@ class DemoSiteTrelloBoardTests(TestCase):
         """The import writes no history, so the seed's completion is what the reconciler reads."""
         from boards.models import CardActivity
 
-        self.assertEqual(CardMovement.objects.filter(card__board=self.board, notes="Card created").count(), 3)
+        self.assertEqual(
+            CardMovement.objects.filter(card__board=self.board, notes="Card created")
+            .exclude(card__title__contains=HISTORY_TITLE_MARK).count(),
+            3,
+        )
         self.assertTrue(CardMovement.objects.filter(card__board=self.board, movement_type="archived").exists())
         kinds = set(CardActivity.objects.filter(card__board=self.board).values_list("event_type", flat=True))
         self.assertIn("comment_added", kinds)
@@ -2413,8 +2421,8 @@ class DemoSiteBoardStructureTests(TestCase):
             count = Board.objects.get(name=name).cards.count()
             self.assertGreaterEqual(count, 60, name)
             self.assertLessEqual(count, 150, name)
-        self.assertEqual(Board.objects.get(name="Simple Kanban").cards.count(), 10)
         simple = Board.objects.get(name="Simple Kanban")
+        self.assertEqual(simple.cards.exclude(title__contains=HISTORY_TITLE_MARK).count(), 10)
         self.assertFalse(simple.columns.exclude(wip_limit=None).exists())
         self.assertFalse(StageTrack.objects.filter(column__board=simple).exists())
         self.assertFalse(CustomFieldSet.objects.filter(board=simple).exists())

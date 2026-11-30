@@ -223,7 +223,7 @@ def _build_overlay(cmd, board, cards, users, anchor):
         for name, value in values.items():
             definition = definitions[name]
             rows.append(CustomFieldValue(
-                card=card, field_definition=definition, value=cmd._demo_site_field_value(definition, value),
+                card=card, field_definition=definition, value=cmd._demo_site_field_value(definition, value, anchor.date()),
             ))
         # Weight is the deal size, as on the sample's own cards.
         weight = _weight_for(int(values["Deal value"]))
