@@ -102,7 +102,7 @@ retarget_kubeconfig() {
 values_image() {
   local file="$1" block="$2" body repo tag
   body="$(sed -n "/^${block}:/,/^[a-zA-Z]/p" "$file")"
-  repo="$(printf '%s\n' "$body" | sed -n -E 's/^  image:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' | head -1)"
+  repo="$(printf '%s\n' "$body" | sed -n -E 's/^  image:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' | sed -n '1p')"
   if [ -n "$repo" ]; then printf '%s\n' "$repo"; return; fi
   repo="$(printf '%s\n' "$body" | grep -m1 '^[[:space:]]*repository:' | sed -E 's/^[[:space:]]*repository:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"
   tag="$(printf '%s\n' "$body" | grep -m1 '^[[:space:]]*tag:' | sed -E 's/^[[:space:]]*tag:[[:space:]]*"?([^"[:space:]]*)"?.*/\1/')"

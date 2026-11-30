@@ -276,7 +276,7 @@ check_latest_not_drifted() {
     if command -v docker >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1; then
       probe="$(mktemp)"; made_probe=1
       printf '%s\n' '#!/usr/bin/env bash' \
-        'docker buildx imagetools inspect "$1" 2>/dev/null | sed -n "s/^Digest:[[:space:]]*//p" | head -1 | grep .' > "$probe"
+        'docker buildx imagetools inspect "$1" 2>/dev/null | sed -n "s/^Digest:[[:space:]]*//p" | sed -n 1p | grep .' > "$probe"
       chmod +x "$probe"
     else
       echo "WARN: neither crane nor docker buildx is available — skipping the :latest drift guard; the tag pipeline's latest-tag-stability-check is the backstop." >&2

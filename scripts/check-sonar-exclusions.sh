@@ -184,8 +184,8 @@ run_online_check() {
         command -v curl >/dev/null 2>&1 || { online_skip "curl is not installed"; return 0; }
         [[ -n "${SONAR_TOKEN:-}" ]] || { online_skip "SONAR_TOKEN is not set (expected outside the nightly schedule)"; return 0; }
     fi
-    project="$(sed -n 's/^sonar\.projectKey=//p' "$PROPS" | head -n 1)"
-    org="$(sed -n 's/^sonar\.organization=//p' "$PROPS" | head -n 1)"
+    project="$(sed -n 's/^sonar\.projectKey=//p' "$PROPS" | sed -n '1p')"
+    org="$(sed -n 's/^sonar\.organization=//p' "$PROPS" | sed -n '1p')"
     # Values go straight into a URL; refuse anything that is not a plain key
     # rather than encode it (the real ones are `visiban_visiban` / `visiban`).
     if ! [[ "$project" =~ ^[A-Za-z0-9_.:-]+$ && "$org" =~ ^[A-Za-z0-9_.:-]+$ ]]; then
@@ -473,7 +473,7 @@ while IFS= read -r line; do
         *'*.js') sibling="${glob}x"; ext="js" ;;
         *) continue ;;
     esac
-    hit="$(grep -E "$(ant_to_regex "$sibling")" <<<"$TRACKED_NL" | head -n 1 || true)"
+    hit="$(grep -E "$(ant_to_regex "$sibling")" <<<"$TRACKED_NL" | sed -n '1p' || true)"
     if [[ -n "$hit" ]]; then
         echo "x $id: '*.$ext' glob in a directory that also contains .${ext}x files"
         echo "    glob: $glob"
@@ -534,7 +534,7 @@ while IFS= read -r line; do
             echo "    comment claims, then register it in scripts/check-sonar-exclusions.sh."
             fail=1
         else
-            title="$(grep -xE "$(sed 's/[.]/\\./g' <<<"$rkey")\|.*" <<<"$RULE_TITLES" | head -n 1 | cut -d'|' -f2-)"
+            title="$(grep -xE "$(sed 's/[.]/\\./g' <<<"$rkey")\|.*" <<<"$RULE_TITLES" | sed -n '1p' | cut -d'|' -f2-)"
         fi
         num="${rkey##*:}"
         if [[ -n "${pending// /}" ]] && ! grep -qw "$num" <<<"$pending"; then

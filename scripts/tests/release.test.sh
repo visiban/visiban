@@ -372,8 +372,8 @@ origin_tag() { git --git-dir="$E2E/origin.git" rev-parse -q --verify "refs/tags/
 e2e_fail() { # <desc>
   echo "  FAIL: $1 (rc=$E2E_RC)"
   echo "${E2E_OUT}" | sed 's/^/    /'
-  sed 's/^/    call: /' "$E2E/state/calls" 2>/dev/null | head -20 || true
-  sed 's/^/    unexpected: /' "$E2E/state/unexpected" 2>/dev/null | head -20 || true
+  sed 's/^/    call: /' "$E2E/state/calls" 2>/dev/null | sed -n '1,20p' || true
+  sed 's/^/    unexpected: /' "$E2E/state/unexpected" 2>/dev/null | sed -n '1,20p' || true
   fail=$((fail + 1))
 }
 

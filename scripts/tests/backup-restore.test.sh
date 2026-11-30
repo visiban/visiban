@@ -71,7 +71,7 @@ if STUB_DUMP=good sh "$BACKUP" --output-dir "$OUT" --retention-days 0 2>"$WORK/l
 else
   bad "a good run exited non-zero: $(cat "$WORK/log")"
 fi
-SET="$(find "$OUT" -mindepth 1 -maxdepth 1 -name 'visiban-*' -type d | head -1)"
+SET="$(find "$OUT" -mindepth 1 -maxdepth 1 -name 'visiban-*' -type d | sed -n '1p')"
 if [ -n "$SET" ] && [ -f "$SET/database.sql.gz" ] && [ -f "$SET/media.tar.gz" ] && [ -f "$SET/MANIFEST" ]; then
   ok "set has database.sql.gz, media.tar.gz and MANIFEST"
 else

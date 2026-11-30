@@ -538,7 +538,7 @@ fi
 
 log "USER JOURNEY: board create"
 json_post 201 "POST /api/v1/boards/" /api/v1/boards/ <<<'{"name":"Compose drill board"}'
-board_id="$(grep -o '"id"[[:space:]]*:[[:space:]]*[0-9]*' "${BODY}" | head -1 | grep -o '[0-9]*$' || true)"
+board_id="$(grep -o '"id"[[:space:]]*:[[:space:]]*[0-9]*' "${BODY}" | sed -n '1p' | grep -o '[0-9]*$' || true)"
 [ -n "${board_id}" ] || fail "board create returned no id: $(head -c 300 "${BODY}")"
 
 log "USER JOURNEY: WebSocket upgrade through nginx on /ws/boards/${board_id}/"
@@ -602,7 +602,7 @@ if [ "${TLS_MODE}" = "none" ]; then
   BACKUP_DRILL_DIR="$(mktemp -d)"
   log "BACKUP: scripts/backup.sh (host mode)"
   bash scripts/backup.sh --compose-file "${PROD_COMPOSE_FILE}" --output-dir "${BACKUP_DRILL_DIR}" --retention-days 0
-  backup_set="$(find "${BACKUP_DRILL_DIR}" -mindepth 1 -maxdepth 1 -type d -name 'visiban-*' | head -1)"
+  backup_set="$(find "${BACKUP_DRILL_DIR}" -mindepth 1 -maxdepth 1 -type d -name 'visiban-*' | sed -n '1p')"
   [ -n "${backup_set}" ] || fail "scripts/backup.sh exited 0 but wrote no visiban-* set in ${BACKUP_DRILL_DIR}"
   for f in database.sql.gz media.tar.gz SHA256SUMS MANIFEST; do
     [ -s "${backup_set}/${f}" ] || fail "the backup set lacks ${f}"
@@ -630,7 +630,7 @@ if [ "${TLS_MODE}" = "none" ]; then
   docker run --rm -v /:/host:ro alpine:3 tar -C "/host${container_backup_dir}" -cf - . \
     | tar -C "${container_set_parent}" -xf -
   docker run --rm -v /:/host alpine:3 rm -rf "/host${container_backup_dir}"
-  container_set="$(find "${container_set_parent}" -mindepth 1 -maxdepth 1 -type d -name 'visiban-*' | head -1)"
+  container_set="$(find "${container_set_parent}" -mindepth 1 -maxdepth 1 -type d -name 'visiban-*' | sed -n '1p')"
   [ -n "${container_set}" ] || fail "the Compose backup service exited 0 but wrote no visiban-* set"
   for f in database.sql.gz media.tar.gz SHA256SUMS MANIFEST; do
     [ -s "${container_set}/${f}" ] || fail "the Compose backup service's set lacks ${f}"
@@ -643,8 +643,9 @@ if [ "${TLS_MODE}" = "none" ]; then
   log "NEGATIVE: scripts/restore.sh refuses a truncated dump before touching anything"
   truncated_set="${BACKUP_DRILL_DIR}/truncated"
   mkdir -p "${truncated_set}"
-  # `|| true`: head closing the pipe early SIGPIPEs gzip, which pipefail reports.
-  { gzip -dc "${backup_set}/database.sql.gz" || true; } | head -n 50 | gzip -c > "${truncated_set}/database.sql.gz"
+  # sed reads the whole stream, so gzip is never SIGPIPEd (#2820). `|| true`: a
+  # gzip error still leaves a truncated fixture for restore.sh to refuse.
+  { gzip -dc "${backup_set}/database.sql.gz" || true; } | sed -n '1,50p' | gzip -c > "${truncated_set}/database.sql.gz"
   cp "${backup_set}/media.tar.gz" "${truncated_set}/"
   (cd "${truncated_set}" && sha256sum database.sql.gz media.tar.gz > SHA256SUMS)
   if bash scripts/restore.sh --compose-file "${PROD_COMPOSE_FILE}" --yes "${truncated_set}" > /dev/null 2>&1; then

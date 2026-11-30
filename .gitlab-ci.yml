@@ -574,7 +574,7 @@ dockerfile-lint:
 #   cost-ledger-selftest                 MR cost ledger scripts + kaizen reader (#2128)
 #   lint:sonar-exclusions                Sonar exclusion-integrity guard (#1380)
 #   gate-selftest-parity                 meta-gate for #1093: every gate's --self-test is invoked
-#   pipefail-grep-q                      no pipeline into grep -q under pipefail (#2729)
+#   pipefail-grep-q                      no pipeline into grep -q or head under pipefail (#2729, #2820)
 #   image-attest-selftest                attest-image-sbom.sh, MR-time (#1093)
 #   check-release-attestations-selftest  nightly check's self-test, MR-time (#1610)
 #   registry-keep-regex-test             registry cleanup keep-regex pin (#1196, #1541)
@@ -741,7 +741,7 @@ lint-selftests-alpine:
 
       m_pipefail_grep_q() {
         apk add --no-cache bash git grep sed findutils
-        # #2729: any producer | grep -q under pipefail is a SIGPIPE race.
+        # #2729/#2820: any producer | grep -q or | head under pipefail is a SIGPIPE race.
         bash scripts/check-pipefail-grep-q.sh --self-test
         bash scripts/check-pipefail-grep-q.sh
       }
@@ -3198,7 +3198,7 @@ helm-template:
     - curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -o /tmp/helm.tar.gz "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz"
     - tar -xzf /tmp/helm.tar.gz -C /tmp linux-amd64/helm
     - mv /tmp/linux-amd64/helm /usr/local/bin/helm
-    - kind version && kubectl version --client=true 2>/dev/null | head -1 && helm version --short
+    - kind version && kubectl version --client=true 2>/dev/null | sed -n '1p' && helm version --short
     - until docker info >/dev/null 2>&1; do echo "waiting for dind..."; sleep 2; done
     - |
       # This dind daemon is a fresh, un-authenticated container per job
@@ -5921,7 +5921,7 @@ frontend-docker-push-arm64:
       echo "${MANIFEST_TOOL_SHA256}  /tmp/manifest-tool.tar.gz" | sha256sum -c -
       mkdir -p /tmp/manifest-tool-extracted
       tar xzf /tmp/manifest-tool.tar.gz -C /tmp/manifest-tool-extracted
-      MT_BIN="$(find /tmp/manifest-tool-extracted -type f -name '*linux-amd64*' | head -1)"
+      MT_BIN="$(find /tmp/manifest-tool-extracted -type f -name '*linux-amd64*' | sed -n '1p')"
       if [ -z "${MT_BIN}" ]; then
         echo "ERROR: no linux-amd64 binary found in the manifest-tool release tarball. Contents:"
         find /tmp/manifest-tool-extracted -type f
