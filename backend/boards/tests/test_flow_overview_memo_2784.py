@@ -127,3 +127,17 @@ class OverviewMemoTests(AgedBoardMixin, EndpointFixture):
         done.blocked_at = self.now
         fm.blocked_card_ids(flow, live[:1])
         self.assertEqual(fm.blocked_card_ids(flow, [done]), {done.id})
+
+    def test_card_directory_keeps_the_flow_order_whatever_order_it_is_asked_in(self):
+        flow = fm.load_board_flow(self.board, now=self.now)
+        uids = [card.uid for card in flow.cards]
+        self.assertGreater(len(uids), 1)
+        self.assertEqual([c["uid"] for c in fm.card_directory(flow, uids[::-1])], uids)
+
+    def test_blocked_card_ids_returns_only_the_subset_asked_for(self):
+        flow = fm.load_board_flow(self.board, now=self.now)
+        first, second = fm._live_wip(flow)[:2]
+        Card.objects.filter(pk__in=[first.id, second.id]).update(blocked_at=self.now)
+        first.blocked_at = second.blocked_at = self.now
+        self.assertEqual(fm.blocked_card_ids(flow, [first, second]), {first.id, second.id})
+        self.assertEqual(fm.blocked_card_ids(flow, [first]), {first.id})
