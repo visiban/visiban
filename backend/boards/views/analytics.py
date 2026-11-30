@@ -336,20 +336,40 @@ def _invalid_query_param(detail):
     return Response({"detail": detail, "code": _INVALID_QUERY_PARAM}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def _local_day_start(day):
-    """Midnight starting ``day`` in the current time zone, as an aware datetime.
+def _local_day_start(day, zone):
+    """The UTC instant ``day`` opens at in ``zone``, the board's (#2788).
+
+    ``zone`` is ``_movement_day_zone(board)``: the board's ``time_zone``, so
+    History's ``moved_after``/``moved_before`` days are the same local days the
+    flow metrics bucket in, and a move the cumulative-flow drill lists on a day
+    is in History filtered to that day. Built from the local wall clock with
+    ``fold=0``, as ``flow_metrics._midnight`` builds a range's days, so a
+    daylight-saving day is 23 or 25 hours long.
 
     ``moved_at__date__gte/lte`` wraps the column in a time-zone cast that cannot
-    use an index on ``moved_at`` (#1961). A half-open range on the raw column
-    selects exactly the same rows, because ``__date`` also converts in the
-    current time zone. Returns None when the boundary is outside the
-    representable range (``date.max`` plus a day); the caller then omits that
-    bound, which matches every row anyway.
+    use an index on ``moved_at`` (#1961); a half-open range on the raw column
+    keeps the index. Returns None when the boundary is outside the
+    representable range (near ``date.min`` or ``date.max``); the caller then
+    omits that bound, which matches every row anyway.
     """
     try:
-        return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
+        return datetime.datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(datetime.timezone.utc)
     except OverflowError:
         return None
+
+
+def _movement_day_zone(board):
+    """The zone History's day filters read: the board's ``time_zone`` (#2788).
+
+    A board with no zone keeps the server's current zone, the boundary these
+    filters always had. ``settings.TIME_ZONE`` is UTC, which is also what the
+    flow metrics read for a null zone (``flow_metrics.zone_of``), so the two
+    agree on every board; keeping the server zone rather than hard-coding UTC
+    means a null-zone board's History never changes.
+    """
+    if getattr(board, "time_zone", None):
+        return flow_metrics.zone_of(board)
+    return timezone.get_current_timezone()
 
 
 def _parse_iso_date(value):
@@ -2359,12 +2379,18 @@ class BoardAnalyticsMixin:
             OpenApiParameter(
                 name="moved_after", type=OpenApiTypes.DATE,
                 location=OpenApiParameter.QUERY, required=False,
-                description="Include movements on or after this date (`YYYY-MM-DD`).",
+                description=(
+                    "Include movements on or after this date (`YYYY-MM-DD`), a day in the board's "
+                    "`time_zone` (UTC when null; since 1.3, #2788)."
+                ),
             ),
             OpenApiParameter(
                 name="moved_before", type=OpenApiTypes.DATE,
                 location=OpenApiParameter.QUERY, required=False,
-                description="Include movements on or before this date (`YYYY-MM-DD`).",
+                description=(
+                    "Include movements on or before this date (`YYYY-MM-DD`), a day in the board's "
+                    "`time_zone` (UTC when null; since 1.3, #2788)."
+                ),
             ),
             OpenApiParameter(
                 name="exclude_type", type={"type": "array", "items": {"type": "string"}},
@@ -2457,11 +2483,13 @@ class BoardAnalyticsMixin:
         # absence of a default window does not cause runaway queries.
         moved_after = request.query_params.get("moved_after")
         moved_before = request.query_params.get("moved_before")
+        # Days in the board's zone, as the flow metrics read them (#2788).
+        zone = _movement_day_zone(board)
         if moved_after:
             after_date = _parse_iso_date(moved_after)
             if after_date is None:
                 return _invalid_query_param("moved_after must be a valid ISO date.")
-            after_start = _local_day_start(after_date)
+            after_start = _local_day_start(after_date, zone)
             if after_start is not None:
                 qs = qs.filter(moved_at__gte=after_start)
         if moved_before:
@@ -2470,7 +2498,7 @@ class BoardAnalyticsMixin:
                 return _invalid_query_param("moved_before must be a valid ISO date.")
             # Inclusive end date: strictly before the next local midnight.
             before_end = (
-                _local_day_start(before_date + datetime.timedelta(days=1))
+                _local_day_start(before_date + datetime.timedelta(days=1), zone)
                 if before_date < datetime.date.max else None
             )
             if before_end is not None:

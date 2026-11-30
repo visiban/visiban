@@ -2102,6 +2102,7 @@ def current_dwell(flow):
             open_visits.append((card, visit))
         else:
             excluded += 1
+    excluded += sum(1 for card in flow.cards if _restored_without_record(card, flow))
     blocked = blocked_card_ids(flow, [card for card, _ in open_visits])
     samples = [
         {
@@ -2118,6 +2119,27 @@ def current_dwell(flow):
         for card, visit in open_visits
     ]
     return _dwell_response(flow, samples, excluded)
+
+
+def _restored_without_record(card, flow):
+    """True for a live card outside done whose history ends closed (#2788).
+
+    A card whose ``archived_at`` was cleared without an ``unarchived``
+    movement (the Django admin, a queryset update) has an archive as the last
+    word of its history, so it has no open visit: it is in a column now with
+    no record of when it got there. Its history is incomplete, so Current
+    dwell counts it in ``excluded_incomplete_history`` instead of dropping it
+    silently. A planned child is left out, as it has no dwell anyway (#2755),
+    and a card with no visits at all (imported without history) is not this
+    case and is unchanged.
+    """
+    return (
+        card.archived_at is None
+        and card.column_uid not in flow.done_uids
+        and not card.planned_active
+        and bool(card.visits)
+        and card.open_visit is None
+    )
 
 
 def column_entered_at(flow):

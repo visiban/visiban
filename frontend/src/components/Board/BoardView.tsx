@@ -4929,6 +4929,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <p className="text-danger text-sm mb-1">
               If the column contains any archived cards, they will also be permanently deleted.
             </p>
+            {/* #2788: done columns are read as they are now, so a deleted one's completions leave past analytics. Warned, never refused. */}
+            {confirmDeleteColumn.is_done && (
+              <p className="text-fg-tertiary text-sm mb-1" data-testid="delete-done-column-analytics-warning">
+                Analytics will stop counting the cards finished here, so past throughput, cycle time, velocity and cumulative flow will change.
+              </p>
+            )}
             <p className="text-fg-muted text-sm mb-5">This cannot be undone.</p>
             {requireType && (
               <div className="mb-5">

@@ -13,6 +13,9 @@ Switch the toolbar toggle (**Board**, **Summary**, **Analytics**) to see where c
 
     The Summary view's velocity counts and the flow charts rely on this flag too: a card counts as finished the first time it enters a marked-done column. See [Board Setup](../getting-started/board-setup.md) for a step-by-step walkthrough.
 
+!!! warning "Deleting a done column changes past analytics"
+    Done columns are read as they are now, not as they were. Deleting a done column takes the cards finished in it out of throughput, cycle time, lead time, the Summary view's velocity and cumulative flow for every past period, including periods you have already reported on. The column delete confirmation says so for a done column (*new in 1.3*, #2788); the delete is not refused. Moving its cards to another done column first does not keep their dates: each would count as finished on the day of that move. To keep past figures, keep the column. Unmarking a column as done has the same effect as deleting it.
+
 ## Flow metric definitions
 
 These are the definitions every flow metric follows. They are quoted verbatim from the [flow metric definitions](../architecture/decisions.md#flow-metric-definitions) decision record, which also covers reopened cards, missing history, percentiles and time zones.
@@ -219,7 +222,7 @@ Four charts built from the movement log, so you can see how long work takes and 
 
 **Too few cards.** A percentile line appears only with enough cards behind it: the 50th needs 5, the 85th needs 7 and the 95th needs 20. Until then the chart leaves that line out and says so, rather than presenting one card's time as a trend. The throughput median needs five whole weeks.
 
-**What is left out.** A card with missing or broken history (for example, imported without its history) has no cycle time or age, and the chart says how many were left out. It still counts toward throughput once it reaches a done column. Blocked time is part of cycle time and age, never subtracted, because the wait is real.
+**What is left out.** A card with missing or broken history (for example, imported without its history) has no cycle time or age, and the chart says how many were left out. A card restored from the archive around the app, by the Django admin or a direct database update, has no record of being restored, so its current stay in a column is not measured: Current dwell counts it as left out (`excluded_incomplete_history`) rather than dropping it silently (*changed in 1.3*, #2788). It still counts toward throughput once it reaches a done column. Blocked time is part of cycle time and age, never subtracted, because the wait is real.
 
 **Work and wait in gated stages.** <span class="vb-version" title="Added in 1.3">1.3+</span> In a stage with [sub-columns](board.md), the sub-columns before the last count as work time and the last one counts as wait time (#1102). The split comes from the recorded gate history: the sub-column a card entered in, then every gate passed or reopened while it stayed. A card reopened from the last sub-column goes back to work time, and a card that leaves with gates still open stops waiting when it leaves. The API reports the split as additive fields, and no existing number changes:
 
