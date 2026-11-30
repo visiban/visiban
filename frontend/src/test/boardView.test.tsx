@@ -3840,6 +3840,28 @@ describe('BoardView', () => {
       expect(screen.getByText('Delete column?')).toBeInTheDocument()
       expect(screen.queryByLabelText(/Type .* to confirm deletion/i)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+      // Not a done column: no analytics warning (#2788).
+      expect(screen.queryByTestId('delete-done-column-analytics-warning')).not.toBeInTheDocument()
+    })
+
+    it('warns that deleting a done column changes past analytics, without refusing (#2788)', () => {
+      const base = makeBoard()
+      const board = makeBoard({ columns: base.columns.map((c) => (c.id === 10 ? { ...c, is_done: true } : c)) })
+      mockBoardContextValue = defaultContext({ board })
+      render(<BoardView {...defaultProps()} />)
+      act(() => {
+        capturedOnDragStart!({ active: { id: 'col:10' } } as unknown as DragStartEvent)
+      })
+      act(() => {
+        capturedOnDragEnd!({
+          active: { id: 'col:10' },
+          over: { id: 'trash:column' },
+        } as unknown as DragEndEvent)
+      })
+      expect(screen.getByTestId('delete-done-column-analytics-warning')).toHaveTextContent(
+        'Analytics will stop counting the cards finished here, so past throughput, cycle time, velocity and cumulative flow will change.',
+      )
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
     })
   })
 
