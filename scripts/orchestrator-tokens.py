@@ -42,8 +42,15 @@ Usage:
 
 Output: `orchestrator-tokens: <N>` on stdout; the breakdown, skip counts and one
         `orchestrator-tokens: model <id> <N>` line per model on stderr (macrodream/blueprint#383).
-Exit:   0 measured - 1 no orchestrator usage in the window (no line printed: an empty
-        window is a wrong window, not a measured 0) - 2 usage error or unreadable input
+        An empty window adds one fixed stderr line, `orchestrator-tokens: none in the window`
+        (#2810): the transcript was read and holds no usage between --since and --until. It is
+        not a ledger line (stdout stays empty); scripts/cost-table.py reads it from the split to
+        tell a measured, empty orchestrator window from one that was never measured.
+        A transcript with no line that parses as a JSON object (zero bytes, whitespace only), or
+        with no usage in the window and any malformed line, was not measured: it exits 2 and never prints that statement.
+Exit:   0 measured - 1 no orchestrator usage in the window (no `orchestrator-tokens:` ledger
+        line is printed, never a 0; stderr carries the `none in the window` statement)
+        - 2 usage error, unreadable input or an unmeasurable transcript (see above)
         - 3 the cost ledger is off or its setting is unreadable (nothing read, nothing printed)
 """
 import glob
@@ -58,7 +65,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 # The parser is shared with subagent-tokens.py (macrodream/blueprint#365); re-exported under the old names.
-from transcript_usage import FIELDS, contained, measure_detail, parse_time, usage_of  # noqa: E402,F401
+from transcript_usage import FIELDS, contained, measure_detail, parse_time, unmeasured, usage_of  # noqa: E402,F401
 
 SESSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z_-]{0,127}\Z")
 
@@ -89,6 +96,10 @@ def ledger_enabled():
                               capture_output=True, timeout=30).returncode
     except (OSError, subprocess.SubprocessError):
         return 2
+
+
+# The measured-empty statement (#2810); scripts/cost-table.py ORCH_NONE_LINE must stay equal to it.
+NONE_IN_WINDOW = "orchestrator-tokens: none in the window"
 
 
 def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled):
@@ -151,7 +162,16 @@ def run(argv, out=sys.stdout, err=sys.stderr, enabled=ledger_enabled):
     # ledger line is unchanged. The model name is sanitized by the shared parser.
     for model in sorted(per_model):
         print("orchestrator-tokens: model %s %d" % (model, sum(per_model[model])), file=err)
+    if unmeasured(stats):
+        # #2810: opened but not measured. Exit 2, like an unreadable file: never the `none in the window` statement.
+        print("ERROR: the orchestrator window could not be measured: the transcript holds no parseable "
+              "entry, or it holds malformed lines and no usage in the window", file=err)
+        return 2
     if stats["messages"] == 0:
+        # #2810: say on stderr, in one fixed line, that the window WAS read and is empty. A record 1 posted
+        # seconds after another MR of the same session has exactly this window, and without the line
+        # cost-table cannot tell it from an orchestrator that was never measured (exit 2 prints no such line).
+        print(NONE_IN_WINDOW, file=err)
         print("FAIL: no orchestrator usage in the window; check the transcript and --since/--until", file=err)
         return 1
     print("orchestrator-tokens: %d" % sum(totals), file=out)
@@ -248,9 +268,26 @@ def _self_test_cases(tmp, lines, check):
     check("session id resolves under --projects-dir", rc == 0 and out.strip().endswith(" 3344"), repr(out))
     rc, out, _ = call("--projects-dir", os.path.join(tmp, "projects"), *win, env_sid=sid)
     check("session id from $CLAUDE_CODE_SESSION_ID", rc == 0 and out.strip().endswith(" 3344"), repr(out))
-    rc, out, err = call(path, "--since", "2027-01-01T00:00:00Z")
+    clean = os.path.join(tmp, "clean.jsonl")  # no malformed line: an empty window here is measured (#2810)
+    with open(clean, "w", encoding="utf-8") as f:
+        f.write(lines[0] + "\n")
+    rc, out, err = call(clean, "--since", "2027-01-01T00:00:00Z")
     check("empty window exits 1 and prints no ledger line", rc == 1 and out == "" and "FAIL" in err,
           repr((rc, out)))
+    check("#2810: an empty window states `none in the window` on stderr, never on stdout",
+          (NONE_IN_WINDOW + "\n") in err and out == "", repr((out, err)))
+    rc, out, err = call(os.path.join(tmp, "missing.jsonl"))
+    check("#2810 absent input: an unreadable transcript (exit 2) never states `none in the window`",
+          rc == 2 and NONE_IN_WINDOW not in err, repr((rc, err)))
+    for label, text in (("a transcript of only a truncated line", '{"type": "assistant", "timest'),
+                        ("a zero-byte transcript", ""), ("a whitespace-only transcript", " \n\n\t\n")):
+        bad = os.path.join(tmp, "unmeasured.jsonl")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write(text)
+        rc, out, err = call(bad, *win)
+        check("#2810: %s is unmeasured (exit 2): no ledger line, no `none in the window`" % label,
+              rc == 2 and out == "" and NONE_IN_WINDOW not in err and "could not be measured" in err,
+              repr((rc, out, err)))
     for name, args in [
         ("unreadable file", (os.path.join(tmp, "missing.jsonl"),)),
         ("unknown session id", ("deadbeef", "--projects-dir", os.path.join(tmp, "projects"))),
@@ -300,6 +337,7 @@ def _self_test_cases(tmp, lines, check):
         f.write(with_model("z1", "2026-11-01T10:01:00Z", zero, "<synthetic>") + "\n")
     rc, out, err = call(zpath)
     check("a window holding only empty responses is no usage (exit 1), never a measured 0", rc == 1 and out == "", repr((rc, out)))
+    check("#2810: a window of only empty responses is `none in the window` (stderr only)", NONE_IN_WINDOW in err, err)
 
 
 def main(argv):

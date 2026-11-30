@@ -643,6 +643,8 @@ lint-selftests-alpine:
         - helm/visiban/files/*.sh
         - '*.sh'
         - .claude/hooks/*.sh
+        - .claude/skills/**/*
+        - .claude/commands/**/*
         - docs/administration/image-verification.md
         - docs/administration/container-image-retention.md
         - .gitlab-ci.yml
@@ -746,6 +748,14 @@ lint-selftests-alpine:
         bash scripts/check-pipefail-grep-q.sh
       }
 
+      m_skill_positionals() {
+        apk add --no-cache bash grep findutils
+        # #2813: a numbered dollar placeholder in a skill body is replaced by the
+        # invocation's argument words.
+        bash scripts/check-skill-positionals.sh --self-test
+        bash scripts/check-skill-positionals.sh
+      }
+
       m_image_attest() {
         apk add --no-cache bash jq
         bash scripts/attest-image-sbom.sh --self-test
@@ -778,6 +788,7 @@ lint-selftests-alpine:
       fold_member lint:sonar-exclusions m_sonar_exclusions
       fold_member_not_on_tag gate-selftest-parity m_gate_parity
       fold_member pipefail-grep-q m_pipefail_grep_q
+      fold_member skill-positionals m_skill_positionals
       fold_member_not_on_tag image-attest-selftest m_image_attest
       fold_member_not_on_tag check-release-attestations-selftest m_release_attestations
       fold_member_not_on_tag registry-keep-regex-test m_registry_keep_regex
@@ -3684,6 +3695,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/resolve-docs-version.sh --self-test  # gate-selftest-parity (#2019)
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-doctor-drift.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-hooks-check.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/wt-path.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/ci-interruptible.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/refresh_test_durations.test.sh
     # Upgrade-drill and PG-matrix helpers (#2463).
