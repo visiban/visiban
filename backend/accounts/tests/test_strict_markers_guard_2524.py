@@ -16,6 +16,7 @@ import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 CI_FILE = BACKEND_DIR.parent / ".gitlab-ci.yml"
+PG_MATRIX_SCRIPT = BACKEND_DIR.parent / "scripts" / "pg-matrix-check.sh"
 
 
 def _pytest(*args):
@@ -78,6 +79,33 @@ def test_ci_slow_job_is_split_into_two_shards_with_distinct_outputs():
     ):
         assert flag in job, f"backend-test-slow must keep {flag!r}"
     assert "--store-durations" not in job
+
+
+@pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
+def test_ci_backend_test_shards_keep_each_class_on_one_shard():
+    """#2818: least_duration spread a setUpTestData class over up to eight shards.
+
+    Each shard that ran any of the class's tests re-ran its setUpTestData, so
+    the demo-site seed classes paid one 15-60 s seed per shard. Contiguous
+    chunks keep a class (and so its seed) on one shard, or two when a
+    chunk boundary falls inside it.
+    """
+    job = _ci_job("backend-test")
+    assert "--splitting-algorithm duration_based_chunks" in job
+    assert "least_duration" not in job.split("script:", 1)[1]
+    assert "--store-durations" not in job
+
+
+@pytest.mark.skipif(not PG_MATRIX_SCRIPT.exists(), reason="scripts/ is not in the backend build context")
+def test_pg_matrix_groups_stay_a_mix_of_the_suite():
+    """#2818: the matrix deliberately does not follow backend-test's algorithm.
+
+    A pipeline runs only one of its groups. Contiguous chunks make some groups
+    almost all seed command tests, so those pipelines would check a PostgreSQL
+    major against little else.
+    """
+    script = PG_MATRIX_SCRIPT.read_text()
+    assert re.findall(r"--splitting-algorithm[ =](\S+)", script) == ["least_duration"]
 
 
 @pytest.mark.skipif(not CI_FILE.exists(), reason="CI file is not in the backend build context")
