@@ -33,6 +33,8 @@ const wipAge = (over: Partial<FlowWipAge> = {}): FlowWipAge => ({
   ...over,
 })
 
+const precedes = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
 describe('capped analytics responses (#2429)', () => {
   it('caps each Overview list at a bounded size, so per-card lists stop growing with the board', () => {
     expect(OVERVIEW_LIST_LIMIT).toBeGreaterThan(0)
@@ -91,8 +93,11 @@ describe('capped analytics responses (#2429)', () => {
       items, cards: [], items_total: 950, sampled: true,
     }
     render(<AttentionSection attention={{ data }} swimlanes={[]} />)
-    await userEvent.click(screen.getByRole('button', { name: 'All 950 cards' }))
-    expect(screen.getByText('Showing the first 8 of 950 cards, in progress first.')).toBeTruthy()
+    // Expanding cannot show all 950, so the control does not claim to (#2787).
+    expect(screen.queryByRole('button', { name: /^All/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Show first 8 cards' }))
+    const note = screen.getByText('Showing the first 8 of 950 cards, in progress first.')
+    expect(precedes(note, screen.getByRole('list', { name: 'Cards that need attention' }))).toBe(true)
   })
 
   it('the drawers say how many cards they could not list', () => {
@@ -106,7 +111,8 @@ describe('capped analytics responses (#2429)', () => {
     unmount()
     const list: DrillSelection = { kind: 'cards', title: 'Finished', groups: [{ label: null, uids: ['u1'] }], more: 5 }
     render(<FlowDrillDrawer boardId={1} selection={list} cards={cards} onChange={vi.fn()} onClose={vi.fn()} />)
-    expect(screen.getByText('5 other cards not listed.')).toBeTruthy()
+    // Above the list it describes (#2787).
+    expect(precedes(screen.getByText('5 other cards not listed.'), screen.getByRole('list'))).toBe(true)
   })
 
   it('a throughput period opens with its whole count, the unlisted cards named as more', () => {

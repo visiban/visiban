@@ -54,6 +54,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
       {(["age", "throughput"] as ViewMode[]).map((m, i) => (
         <button
           key={m}
+          type="button"
           onClick={() => onChange(m)}
           aria-pressed={mode === m}
           className={`inline-flex items-center gap-1 px-3 py-1 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
@@ -170,6 +171,8 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                       tier = warn !== null && warn < 1 ? "warning" : "ok";
                     }
                     const level = tier !== null ? HEAT_LEVELS[tier] : null;
+                    // Only "In period" is an average over a counted set of ended stays.
+                    const stays = mode === "throughput" && avg !== null ? sw.throughput_card_count_per_column?.[col] || null : null;
                     return (
                       <td
                         key={col}
@@ -179,6 +182,8 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                         {level && <span aria-hidden="true" className="mr-1 text-[10px] leading-none align-middle">{level.glyph}</span>}
                         {avg !== null ? `${avg}d` : "—"}
                         {level && <span className="sr-only"> {level.label}</span>}
+                        {/* The sample size is text, not only a hover title: it says how far to trust the average (#2787). */}
+                        {stays !== null && <span className="block whitespace-nowrap">{stays} {stays === 1 ? "stay" : "stays"}</span>}
                       </td>
                     );
                   })}

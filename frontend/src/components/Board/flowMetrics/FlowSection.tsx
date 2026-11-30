@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, FlowCumulativeFlow, FlowDwell, FlowThroughput, FlowWipAge } from "../../../types";
 import { ChartPanel } from "../../Common/Chart";
@@ -91,7 +92,7 @@ function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Prop
  * Table view is today's dwell heatmap, its modes renamed Current and In
  * period; its period, swimlane and label come from the page's filter bar.
  */
-export default function FlowSection({
+function FlowSection({
   analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays,
 }: Props) {
   const grouping = dwell?.grouping;
@@ -131,3 +132,6 @@ export default function FlowSection({
     </ChartPanel>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(FlowSection);

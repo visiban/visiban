@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
-import { FILTER_DEBOUNCE_MS } from "./useAnalyticsOverviewData";
+import { FILTER_DEBOUNCE_MS, UNAPPLIED_NOTE } from "./useAnalyticsOverviewData";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowSwimlaneComparison, FlowSwimlaneRow } from "../../../types";
 import { CHART_COLORS, CHART_HUE, chartTint } from "../../../utils/chartScale";
@@ -27,11 +27,19 @@ interface Props {
   onGroupChange: (groupId: number | null) => void;
   /** A swimlane name opens the Overview filtered to that swimlane. */
   onOpenSwimlane: (swimlaneId: number) => void;
-  /** Reports the filters the numbers on screen were fetched for (the title row's period). */
-  onFetchedFilters?: (filters: FlowFilters | null) => void;
+  /** Reports the filters the numbers on screen were fetched for, and when they arrived (the title row's period). */
+  onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
 }
+
+/** Rows drawn before "Show N more" (#2786): a board may have hundreds of lanes, each with its own bars. */
+export const SWIMLANE_ROWS_PAGE = 100;
+
+/** The order, as the "Showing N of M" line says it. */
+const SORT_TEXT: Record<SwimlaneSort, string> = {
+  slowest: "slowest first", fastest: "fastest first", blocked: "most blocked first", name: "by name", board: "in board order",
+};
 
 const pct = (value: number, scale: number) => `${Math.min(100, Math.max(0, (value / scale) * 100))}%`;
 
@@ -96,7 +104,8 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function LaneRow({ row, scale, boardMedian, onOpen }: {
+// Memoized (#2786): a board update re-renders the view around up to hundreds of rows and their bars.
+const LaneRow = memo(function LaneRow({ row, scale, boardMedian, onOpen }: {
   row: FlowSwimlaneRow; scale: number; boardMedian: number | null; onOpen: (id: number) => void;
 }) {
   const status = statusText(row);
@@ -140,7 +149,7 @@ function LaneRow({ row, scale, boardMedian, onOpen }: {
       </div>
     </li>
   );
-}
+});
 
 /**
  * The Swimlanes view (#2267): one row per swimlane, ranked by how long work
@@ -150,7 +159,8 @@ export default function AnalyticsSwimlanes({
   boardId, filters, onFiltersChange, labels, swimlaneFields = [], sort, onSortChange, groupId, onGroupChange, onOpenSwimlane, onFetchedFilters, timeZone,
 }: Props) {
   const [data, setData] = useState<FlowSwimlaneComparison | null>(null);
-  const [fetched, setFetched] = useState<FlowFilters | null>(null);
+  // What the rows on screen were fetched for, and when they arrived (#2786).
+  const [fetched, setFetched] = useState<{ filters: FlowFilters; groupId: number | null; at: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   // Why the last load failed (#2428): busy and too much history have their own copy.
@@ -178,7 +188,7 @@ export default function AnalyticsSwimlanes({
         .then((result) => {
           if (!current) return;
           setData(result);
-          setFetched({ days, labelId, swimlaneId: null });
+          setFetched({ filters: { days, labelId, swimlaneId: null }, groupId, at: Date.now() });
           setLoading(false);
         })
         .catch((error: unknown) => {
@@ -193,7 +203,7 @@ export default function AnalyticsSwimlanes({
   }, [boardId, days, labelId, groupId, attempt, timeZone]);
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
-  useLayoutEffect(() => { onFetchedFilters?.(fetched); }, [fetched, onFetchedFilters]);
+  useLayoutEffect(() => { onFetchedFilters?.(fetched?.filters ?? null, fetched?.at ?? null); }, [fetched, onFetchedFilters]);
 
   const scale = useMemo(() => (data ? barScale(data) : 1), [data]);
   const finding = data ? findingText(data) : null;
@@ -211,6 +221,22 @@ export default function AnalyticsSwimlanes({
 
   const groupOptions = [{ value: 0, label: "None" }, ...swimlaneFields.map((f) => ({ value: f.id, label: f.name }))];
   const groupName = swimlaneFields.find((f) => f.id === groupId)?.name;
+  // Client-side window over the sorted (and grouped) rows; the finding and legend still describe them all.
+  const [limit, setLimit] = useState(SWIMLANE_ROWS_PAGE);
+  const total = sections.reduce((sum, s) => sum + s.rows.length, 0);
+  const shown = Math.min(limit, total);
+  let room = shown;
+  const visibleSections = sections
+    .map((s) => { const rows = s.rows.slice(0, room); room -= rows.length; return { ...s, rows }; })
+    .filter((s) => s.rows.length > 0);
+  const sortText = SORT_TEXT[sort];
+  // "Show N more" hands focus to the first row it revealed, as the drill drawer's does (#2779).
+  const revealed = useRef<number | null>(null);
+  useEffect(() => {
+    if (revealed.current === null) return;
+    rootRef.current?.querySelectorAll<HTMLElement>('[data-testid="swimlane-row"] button')[revealed.current]?.focus();
+    revealed.current = null;
+  }, [limit]);
 
   return (
     <div ref={rootRef} tabIndex={-1} className="flex flex-col gap-4 min-w-0 focus:outline-none" data-testid="analytics-swimlanes">
@@ -255,7 +281,7 @@ export default function AnalyticsSwimlanes({
         <div className={`flex flex-col gap-4 min-w-0 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {failed && (
             <div role="alert" className="text-sm text-fg-secondary flex flex-wrap items-center gap-3">
-              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.
+              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.filters.days !== days || fetched.filters.labelId !== labelId || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
               {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Retry
               </button>}
@@ -271,7 +297,12 @@ export default function AnalyticsSwimlanes({
           <section className="bg-surface border border-line rounded-lg px-4 min-w-0">
             <h2 className="sr-only">Swimlanes</h2>
             {data.swimlanes.length === 0 && <p className="text-sm text-fg-secondary py-4">This board has no swimlanes.</p>}
-            {sections.map((section) => (
+            {total > shown && (
+              <p className="text-xs text-fg-muted pt-3" data-testid="swimlanes-cap-note">
+                Showing {shown} of {total} swimlanes{data.grouping ? `, by group, then ${sortText}` : `, ${sortText}`}.
+              </p>
+            )}
+            {visibleSections.map((section) => (
               <div key={section.key}>
                 {section.title && <h3 className="text-sm font-semibold text-fg pt-4">{section.title}</h3>}
                 <ul>
@@ -281,6 +312,15 @@ export default function AnalyticsSwimlanes({
                 </ul>
               </div>
             ))}
+            {total > shown && (
+              <button
+                type="button"
+                onClick={() => { revealed.current = shown; setLimit(shown + SWIMLANE_ROWS_PAGE); }}
+                className="my-3 min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >
+                Show {Math.min(SWIMLANE_ROWS_PAGE, total - shown)} more
+              </button>
+            )}
             {data.swimlanes.length > 0 && <p className="text-xs text-fg-tertiary py-3 border-t border-line flex flex-wrap gap-x-6 gap-y-1" data-testid="swimlanes-legend">
               <span>
                 <span aria-hidden="true" className="inline-block w-0.5 h-3 bg-fg align-middle mr-1.5" />

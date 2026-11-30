@@ -43,15 +43,27 @@ interface Props {
   urlSource?: AnalyticsUrlSource;
 }
 
+/**
+ * A view link's real address (#2787): a modifier-click, a middle-click or "Copy link" must open
+ * that view, and the view is read from `a_tab`, beside `?view=analytics`.
+ */
+function viewHref(current: URLSearchParams, view: "overview" | "swimlanes"): string {
+  const params = new URLSearchParams(current);
+  params.set("view", "analytics");
+  writeAnalyticsTab(params, view);
+  return `?${params.toString()}`;
+}
+
 /** The period in words, in the board's zone like every bucket (UTC by default): "Aug 16 – Nov 14". */
-function periodText({ days }: FlowFilters, timeZone: string) {
-  const end = Date.now();
+function periodText({ days }: FlowFilters, timeZone: string, fetchedAt: number | null) {
+  // Ends when the numbers arrived, as the cycle chart's axis does (#2786); now, only before the first answer.
+  const end = fetchedAt ?? Date.now();
   return `${formatDate(end - days * DAY_MS, timeZone)} – ${formatDate(end, timeZone)}`;
 }
 
 /** Region 1 (#2261): the page title, the Beta badge, the board and the period. */
-function AnalyticsTitleRow({ boardName, filters, headingRef, timeZone }: {
-  boardName?: string; filters: FlowFilters; headingRef: RefObject<HTMLHeadingElement | null>; timeZone: string;
+function AnalyticsTitleRow({ boardName, filters, fetchedAt, headingRef, timeZone }: {
+  boardName?: string; filters: FlowFilters; fetchedAt: number | null; headingRef: RefObject<HTMLHeadingElement | null>; timeZone: string;
 }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
@@ -70,7 +82,7 @@ function AnalyticsTitleRow({ boardName, filters, headingRef, timeZone }: {
             <span className="sr-only">, </span>
           </>
         )}
-        {periodText(filters, timeZone)}
+        {periodText(filters, timeZone, fetchedAt)}
       </p>
     </div>
   );
@@ -120,7 +132,8 @@ export default function AnalyticsView({
     if (value === null) p.delete(ANALYTICS_PARAM.by); else p.set(ANALYTICS_PARAM.by, value);
   }), [updateUrl]);
   // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
-  const [fetchedFilters, setFetchedFilters] = useState<FlowFilters | null>(null);
+  const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
+  const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
   // One update: the Overview mounts already filtered to the lane, never unfiltered first.
   const openSwimlane = useCallback((swimlaneId: number) => {
     // One URL write for both, so the Overview never mounts unfiltered.
@@ -128,22 +141,22 @@ export default function AnalyticsView({
       writeAnalyticsFilters(p, { ...parseAnalyticsFilters(p), swimlaneId });
       writeAnalyticsTab(p, "overview");
     });
-    setFetchedFilters(null);
+    setFetched(null);
   }, [updateUrl]);
   return (
     <div className="flex-1 overflow-y-auto bg-page" data-testid="analytics-page">
       <div className="flex flex-col gap-4 p-4 min-w-0">
-        <AnalyticsTitleRow boardName={boardName} filters={fetchedFilters ?? filters} headingRef={headingRef} timeZone={zone} />
+        <AnalyticsTitleRow boardName={boardName} filters={fetched?.filters ?? filters} fetchedAt={fetched?.at ?? null} headingRef={headingRef} timeZone={zone} />
         <nav aria-label="Analytics views" className="flex gap-6 border-b border-line">
           {([["overview", "Overview"], ["swimlanes", "Swimlanes"]] as const).map(([id, text]) => (
             <a
               key={id}
-              href={`#analytics-${id}`}
+              href={viewHref(urlParams, id)}
               aria-current={view === id ? "page" : undefined}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault(); // the choice is written to ?a_tab= (replace), not followed as a hash link
-                if (view !== id) { setFetchedFilters(null); setView(id); }
+                event.preventDefault(); // the choice is written to ?a_tab= (replace), not followed as a navigation
+                if (view !== id) { setFetched(null); setView(id); }
               }}
               className={`px-1 py-2 -mb-px text-sm border-b-2 min-h-6 focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded-t ${
                 view === id ? "font-semibold text-fg border-primary-emphasis underline underline-offset-4" : "text-fg-secondary border-transparent hover:text-fg"
@@ -165,7 +178,7 @@ export default function AnalyticsView({
             groupId={groupId}
             onGroupChange={setGroupId}
             onOpenSwimlane={openSwimlane}
-            onFetchedFilters={setFetchedFilters}
+            onFetchedFilters={reportFetched}
             timeZone={timeZone}
           />
         ) : (
@@ -183,7 +196,7 @@ export default function AnalyticsView({
           onOpenCard={onOpenCard}
           onGoToBoard={onGoToBoard}
           headingRef={headingRef}
-          onFetchedFilters={setFetchedFilters}
+          onFetchedFilters={reportFetched}
           timeZone={timeZone}
         />
         )}

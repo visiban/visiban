@@ -18,6 +18,7 @@ export const formatDays = (days: number) => (isTinyDays(days) ? "<0.1d" : `${day
 export const isTinyDays = (days: number) => days > 0 && days < 0.05;
 
 const SHORT_DATES = new Map<string, Intl.DateTimeFormat>();
+const RESOLVED_ZONES = new Map<string, string>();
 
 /**
  * The zone to format in: `zone` when this browser's ICU knows it, else UTC.
@@ -25,12 +26,18 @@ const SHORT_DATES = new Map<string, Intl.DateTimeFormat>();
  * `Intl.DateTimeFormat` throws a RangeError on it (#2051).
  */
 export const resolveZone = (zone: string): string => {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return zone;
-  } catch {
-    return "UTC";
+  let resolved = RESOLVED_ZONES.get(zone);
+  if (resolved === undefined) {
+    // Constructing a formatter is the only probe, and it is costly: once per zone (#2786).
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: zone });
+      resolved = zone;
+    } catch {
+      resolved = "UTC";
+    }
+    RESOLVED_ZONES.set(zone, resolved);
   }
+  return resolved;
 };
 
 /**

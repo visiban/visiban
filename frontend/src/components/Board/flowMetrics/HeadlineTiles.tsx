@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { ReactNode } from "react";
 import type { Column, FlowBlocked, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
 import { wipCount } from "./flowRowData";
@@ -151,7 +152,7 @@ function BlockedTile({ blocked }: { blocked: FlowBlocked }) {
  * Region 5, right (#2261): four headline numbers. The server's nulls decide
  * what is withheld (ADR #1532); the tiles only say so, and when a value appears.
  */
-export default function HeadlineTiles({ cycle, throughput, wipAge, blocked, columns, filtered, settled = false }: Props) {
+function HeadlineTiles({ cycle, throughput, wipAge, blocked, columns, filtered, settled = false }: Props) {
   return (
     <section aria-labelledby="analytics-tiles-heading" className="grid grid-cols-2 lg:grid-cols-4 gap-4 min-w-0" data-testid="analytics-tiles">
       {/* The tiles' own h2, so their h3s do not nest under the bottleneck's heading. */}
@@ -163,3 +164,6 @@ export default function HeadlineTiles({ cycle, throughput, wipAge, blocked, colu
     </section>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(HeadlineTiles);

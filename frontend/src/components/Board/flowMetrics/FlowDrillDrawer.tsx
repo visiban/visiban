@@ -308,6 +308,18 @@ function ColumnBody({
           )}
         </section>
       )}
+      {selection.count === 0 && <p className="text-xs text-fg-tertiary">No cards in this column now.</p>}
+      {/* Cap notes sit above the cards they count (#2787). The count is every card in the column (#2287); only cards with an age are listed. */}
+      {(selection.notSampled ?? 0) > 0 && (
+        <p className="text-xs text-fg-tertiary">
+          {pluralize(selection.notSampled ?? 0, "more card")} not listed: a large column shows a sample, the oldest always included.
+        </p>
+      )}
+      {selection.count > selection.cards.length + (selection.notSampled ?? 0) && (
+        <p className="text-xs text-fg-tertiary">
+          {pluralize(selection.count - selection.cards.length - (selection.notSampled ?? 0), "card")} not listed: no age yet (not started, or missing history).
+        </p>
+      )}
       {oldest && (
         <section aria-label="Oldest card" className="bg-sunken border border-line rounded-lg p-3 flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
@@ -378,18 +390,6 @@ function ColumnBody({
           )}
         </section>
       )}
-      {selection.count === 0 && <p className="text-xs text-fg-tertiary">No cards in this column now.</p>}
-      {/* The count is every card in the column (#2287); only cards with an age are listed. */}
-      {(selection.notSampled ?? 0) > 0 && (
-        <p className="text-xs text-fg-tertiary">
-          {pluralize(selection.notSampled ?? 0, "more card")} not listed: a large column shows a sample, the oldest always included.
-        </p>
-      )}
-      {selection.count > selection.cards.length + (selection.notSampled ?? 0) && (
-        <p className="text-xs text-fg-tertiary">
-          {pluralize(selection.count - selection.cards.length - (selection.notSampled ?? 0), "card")} not listed: no age yet (not started, or missing history).
-        </p>
-      )}
     </div>
   );
 }
@@ -397,7 +397,7 @@ function ColumnBody({
 /**
  * One group of a card list. Like the column drawer, it shows the first cards and a "Show N more"
  * for the rest of what was loaded (#2779): a cumulative-flow day can name hundreds of cards per band.
- * A capped response's unlisted cards are counted under it.
+ * A capped response's unlisted cards are counted above its list.
  */
 function CardGroup({
   group, cards, onSelectCard,
@@ -421,6 +421,9 @@ function CardGroup({
         <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">
           {group.label} <span className="font-mono normal-case">({total})</span>
         </h3>
+      )}
+      {unlisted > 0 && (
+        <p className="text-xs text-fg-tertiary">{pluralize(unlisted, "other card")} not listed.</p>
       )}
       <ul className="flex flex-col">
         {shown.map((uid, index) => (
@@ -447,9 +450,6 @@ function CardGroup({
         >
           Show {group.uids.length - CARD_GROUP_PREVIEW} more
         </button>
-      )}
-      {unlisted > 0 && (
-        <p className="text-xs text-fg-tertiary">{pluralize(unlisted, "other card")} not listed.</p>
       )}
     </section>
   );
@@ -485,13 +485,13 @@ function CardList({
   if (groups.length === 0) return <p className="text-xs text-fg-tertiary">No cards.</p>;
   return (
     <div className="flex flex-col gap-4">
+      {(selection.more ?? 0) > 0 && (
+        <p className="text-xs text-fg-tertiary">{pluralize(selection.more ?? 0, "other card")} not listed.</p>
+      )}
       {groups.map((group) => (
         // The title is in the key so one list's "Show N more" never carries over to another.
         <CardGroup key={`${selection.title}|${group.key ?? group.label ?? "cards"}`} group={group} cards={cards} onSelectCard={onSelectCard} />
       ))}
-      {(selection.more ?? 0) > 0 && (
-        <p className="text-xs text-fg-tertiary">{pluralize(selection.more ?? 0, "other card")} not listed.</p>
-      )}
     </div>
   );
 }
