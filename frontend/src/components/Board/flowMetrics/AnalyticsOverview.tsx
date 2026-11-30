@@ -22,6 +22,7 @@ import { getBoardAnalytics } from "../../../api/boards";
 import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
 import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
+import { DEFAULT_DAYS } from "./useAnalyticsFilters";
 import { UNAPPLIED_NOTE, useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
 import { useAnalyticsHeatmapData } from "./useAnalyticsHeatmapData";
 import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
@@ -53,8 +54,8 @@ interface Props {
    */
   breakdown?: Breakdown;
   onBreakdownChange?: (breakdown: Breakdown) => void;
-  /** Reports the filters the numbers on screen were fetched for, so the page's title row names that period. */
-  onFetchedFilters?: (filters: FlowFilters | null) => void;
+  /** Reports the filters the numbers on screen were fetched for, and when they arrived, so the page's title row names that period. */
+  onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
 }
@@ -157,13 +158,9 @@ export default function AnalyticsOverview({
   // The heatmap loads only while the "How work flows" Table view is open (#2778), after the Overview's own request.
   const tableOpen = views.flow === "table";
   const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt, timeZone });
-  // The heatmap's failure joins the page's failure line (and its Retry) only while its view is open.
-  const heatmapError = tableOpen ? heatmap.result?.error : undefined;
-  const failed = overview.failed || heatmapError !== undefined;
-  const failedKind = heatmapError === undefined ? overview.failedKind : worstAnalyticsErrorKind([...overview.errors, heatmapError]);
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
-  useLayoutEffect(() => { onFetchedFilters?.(fetchedFilters); }, [fetchedFilters, onFetchedFilters]);
+  useLayoutEffect(() => { onFetchedFilters?.(fetchedFilters, overview.fetchedAt); }, [fetchedFilters, overview.fetchedAt, onFetchedFilters]);
 
   const cycle = results?.cycle.data;
   const throughput = results?.throughput.data;
@@ -200,8 +197,9 @@ export default function AnalyticsOverview({
   // The empty block follows the data on screen, so its chips and copy follow the filters that data was fetched
   // for, not the live selection: otherwise a pending refetch would show the wrong state.
   const shownFilters = fetchedFilters ?? filters;
-  // The filter bar can name a selection the kept numbers were never computed for.
-  const unapplied = shownFilters.days !== filters.days || shownFilters.swimlaneId !== filters.swimlaneId || shownFilters.labelId !== filters.labelId;
+  // The filter bar can name a selection (or a breakdown) the kept numbers were never computed for.
+  const differs = (shown: FlowFilters) => shown.days !== filters.days || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId;
+  const unapplied = differs(shownFilters) || JSON.stringify(overview.fetchedGrouping) !== JSON.stringify(grouping);
   // Board-wide WIP-limit wording follows the same fetched filters: the dimmed data on screen was not narrowed by the live selection.
   // The empty block's chips are built from the filters on screen. Apply only what a chip changed, so
   // after a failed refetch it does not undo the newer selection in the filter bar (#2786).
@@ -217,6 +215,25 @@ export default function AnalyticsOverview({
     [setDrill, cumulative, dwell, wipAge, columns, filtered],
   );
   const empty = cycle && throughput && cumulative && wipAge ? isEmpty(cycle, throughput, cumulative, wipAge) : false;
+  // The heatmap's failure joins the page's failure line (and its Retry) only while its view is on screen.
+  const heatmapError = tableOpen && !empty ? heatmap.result?.error : undefined;
+  const failed = overview.failed || heatmapError !== undefined;
+  const failedKind = heatmapError === undefined ? overview.failedKind : worstAnalyticsErrorKind([...overview.errors, heatmapError]);
+  // What the failure line says: which part of the page is the last load's, and whether it lags the controls.
+  const failureText = () => {
+    const own = analyticsErrorMessage(failedKind);
+    const lead = own ?? "Could not refresh analytics.";
+    if (overview.stale) {
+      return empty
+        ? `${lead} The message below is from the last load.${unapplied ? " It does not reflect your latest filter change." : ""}`
+        : `${lead} The numbers below are from the last load.${unapplied ? UNAPPLIED_NOTE : ""}`;
+    }
+    // Only the table's refetch failed: the charts are current, its rows are not.
+    if (!overview.failed && analytics) {
+      return `${lead} The table's rows are from the last load.${heatmap.fetchedFilters && differs(heatmap.fetchedFilters) ? UNAPPLIED_NOTE : ""}`;
+    }
+    return own ?? "Some panels failed to load.";
+  };
   // The legend and colors follow the grouping on screen (the data's), not the live selection, like every other fetched-state label.
   const legendGrouping = (cycle?.grouping ?? throughput?.grouping ?? wipAge?.grouping ?? dwell?.grouping) ?? null;
   const legendGroups = legendGrouping && legendGrouping.groups.length > 0 ? legendGrouping.groups : null;
@@ -333,9 +350,7 @@ export default function AnalyticsOverview({
       {failed && !loading && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm text-danger-on-tint" role="alert">
-            {overview.stale
-              ? `${analyticsErrorMessage(failedKind) ?? "Could not refresh analytics."} The numbers below are from the last load.${unapplied ? UNAPPLIED_NOTE : ""}`
-              : analyticsErrorMessage(failedKind) ?? "Some panels failed to load."}
+            {failureText()}
           </p>
           {/* Too much history is not retried: the same request would be refused again (#2428). */}
           {analyticsErrorRetryable(failedKind) && (
@@ -358,7 +373,7 @@ export default function AnalyticsOverview({
         // the charts, which is safe because it follows the data itself, not a sibling's state.
         <div aria-busy={busy} className={`min-w-0 transition-opacity motion-reduce:transition-none ${busy ? "opacity-60" : ""}`}>
           {narrowed
-            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onBeforeChange={() => headingRef?.current?.focus()} />
+            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })} onBeforeChange={() => headingRef?.current?.focus()} />
             : <NoHistoryState onGoToBoard={onGoToBoard} />}
         </div>
       ) : (

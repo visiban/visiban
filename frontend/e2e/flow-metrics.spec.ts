@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import {
-  BREAKDOWN_GROUPS, answerMetric, attention, blocked, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, throughput, wipAge,
+  BREAKDOWN_GROUPS, answerMetric, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, throughput, wipAge,
 } from './fixtures/analytics'
 
 // The Analytics Overview against mocked `metrics/*` and `analytics/` responses (#448, #2261, #2426). jsdom cannot

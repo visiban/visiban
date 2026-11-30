@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnalyticsView from '../components/Board/AnalyticsView'
+import FlowRow, { MAX_SQUARES } from '../components/Board/flowMetrics/FlowRow'
 import { SWIMLANE_ROWS_PAGE } from '../components/Board/flowMetrics/AnalyticsSwimlanes'
 import { formatDate, resolveZone } from '../components/Board/flowMetrics/flowFormat'
 
@@ -130,6 +131,118 @@ describe('a failed Overview refetch (#2786)', () => {
     render(<AnalyticsView {...props} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Some panels failed to load.')
     expect(screen.queryByRole('button', { name: /^Old card/ })).toBeNull()
+  })
+})
+
+describe('what the failure line and its controls say and do (#2786)', () => {
+  const wider = { ...props, swimlanes: [{ id: 1, name: 'Growth' }], labels: [{ id: 4, name: 'Urgent' }], swimlaneFields: [{ id: 7, name: 'Team' }] }
+  const throughput = (total: number) => ({ definition: 'd', period: 'week', total, median: null, samples: [], cards: [] }) as never
+  afterEach(() => { vi.mocked(getFlowThroughput).mockResolvedValue(throughput(1)) })
+
+  const pick = async (user: ReturnType<typeof userEvent.setup>, control: RegExp, option: string) => {
+    await user.click(screen.getByRole('button', { name: control }))
+    await user.click(screen.getByRole('menuitem', { name: option }))
+  }
+  const asked = () => vi.mocked(getFlowThroughput).mock.calls.at(-1)?.[1]
+
+  /** An empty answer for the label Urgent, then a swimlane picked whose refetch fails. */
+  const emptyThenFailed = async () => {
+    vi.mocked(getFlowCycleTime).mockResolvedValue({ definition: 'd', sample_size: 0, excluded_incomplete_history: 0, percentiles: none, samples: [], cards: [] } as never)
+    vi.mocked(getFlowThroughput).mockResolvedValue(throughput(0))
+    const user = userEvent.setup()
+    render(<AnalyticsView {...wider} />)
+    await screen.findByTestId('flow-empty')
+    await pick(user, /^Label/, 'Urgent')
+    await screen.findByTestId('flow-no-match')
+    vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
+    await pick(user, /^Swimlane/, 'Growth')
+    const alert = await screen.findByRole('alert')
+    return { user, alert }
+  }
+
+  it('does not point at numbers when the last result was empty, and a chip removes only its own filter', async () => {
+    const { user, alert } = await emptyThenFailed()
+    expect(alert).toHaveTextContent('Could not refresh analytics. The message below is from the last load. It does not reflect your latest filter change.')
+    expect(alert).not.toHaveTextContent('numbers')
+    await user.click(screen.getByRole('button', { name: 'Remove filter: Urgent' }))
+    await waitFor(() => expect(asked()).toMatchObject({ swimlaneId: 1, labelId: null }))
+  })
+
+  it('Clear all filters also drops a selection newer than the result on screen', async () => {
+    const { user } = await emptyThenFailed()
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    await waitFor(() => expect(asked()).toEqual({ days: 90, swimlaneId: null, labelId: null }))
+  })
+
+  it('says a failed Break down by change is not on screen', async () => {
+    const user = userEvent.setup()
+    render(<AnalyticsView {...wider} />)
+    await screen.findByRole('button', { name: /^Old card/ })
+    vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
+    await user.click(screen.getByRole('button', { name: 'Break down by swimlane' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+  })
+
+  it.each([
+    ['Date range', /^Date range/, 'Last 30 days'],
+    ['Group lanes by', /^Group lanes by/, 'Team'],
+  ])('says a failed %s change is not on screen in the Swimlanes view', async (_, control, option) => {
+    const user = userEvent.setup()
+    render(<AnalyticsView {...wider} />)
+    await user.click(screen.getByRole('link', { name: 'Swimlanes' }))
+    await screen.findByTestId('swimlanes-finding')
+    vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(new Error('network'))
+    await pick(user, control, option)
+    expect(await screen.findByRole('alert')).toHaveTextContent('The numbers below are from the last load. They do not reflect your latest filter change.')
+  })
+
+  it('keeps the table rows when only their refetch fails, with Retry', async () => {
+    const rows = { days: 90, columns: [], done_columns: [], swimlanes: [], stalled_threshold_days: 7, staleness_threshold_days: 7, stale_warning_pct: 50 }
+    vi.mocked(getBoardAnalytics).mockResolvedValue(rows as never)
+    const user = userEvent.setup()
+    render(<AnalyticsView {...wider} />)
+    await screen.findByRole('button', { name: /^Old card/ })
+    const flow = screen.getByTestId('analytics-flow')
+    await user.click(within(flow).getAllByRole('button', { name: 'table' })[0])
+    const toggle = await within(flow).findByRole('button', { name: 'In period' })
+    vi.mocked(getBoardAnalytics).mockRejectedValue(new Error('network'))
+    await pickDays(user, 'Last 30 days')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Could not refresh analytics. The table's rows are from the last load. They do not reflect your latest filter change.")
+    expect(toggle).toBeInTheDocument()
+    // A retry keeps the rows while it runs and after it fails again.
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(toggle).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(alert))
+    expect(toggle).toBeInTheDocument()
+    expect(screen.queryByText('Failed to load analytics.')).toBeNull()
+    vi.mocked(getBoardAnalytics).mockResolvedValue({ ...rows, days: 30 } as never)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('dates the title row from when the numbers arrived, in both views', async () => {
+    const user = userEvent.setup()
+    const view = render(<AnalyticsView {...wider} />)
+    const title = () => screen.getByText(/Roadmap/).textContent
+    for (const [link, loaded] of [['Overview', 'flow-metrics'], ['Swimlanes', 'swimlanes-finding']]) {
+      await user.click(screen.getByRole('link', { name: link }))
+      await screen.findByTestId(loaded)
+      if (link === 'Overview') await screen.findByRole('button', { name: /^Old card/ })
+      const first = title()
+      const spy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 100 * 86_400_000)
+      view.rerender(<AnalyticsView {...wider} />)
+      expect(title()).toBe(first)
+      spy.mockRestore()
+    }
+  })
+})
+
+describe('the flow column box name (#2787)', () => {
+  it('includes the "+N more" that is on screen', () => {
+    const column = { uid: 'a', name: 'Doing', count: MAX_SQUARES + 7, limit: null, bottleneck: false, enteredPerWeek: null, note: '', medianWait: null, queueDelta: null, subColumns: [] }
+    render(<FlowRow columns={[column as never]} cumulative={{ days: [], columns: [] } as never} throughput={undefined} days={90} onOpenColumn={() => {}} />)
+    expect(screen.getByRole('button', { name: /Doing.*\+7 more.*Show its cards/ })).toBeInTheDocument()
   })
 })
 

@@ -27,8 +27,8 @@ interface Props {
   onGroupChange: (groupId: number | null) => void;
   /** A swimlane name opens the Overview filtered to that swimlane. */
   onOpenSwimlane: (swimlaneId: number) => void;
-  /** Reports the filters the numbers on screen were fetched for (the title row's period). */
-  onFetchedFilters?: (filters: FlowFilters | null) => void;
+  /** Reports the filters the numbers on screen were fetched for, and when they arrived (the title row's period). */
+  onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
 }
@@ -159,7 +159,8 @@ export default function AnalyticsSwimlanes({
   boardId, filters, onFiltersChange, labels, swimlaneFields = [], sort, onSortChange, groupId, onGroupChange, onOpenSwimlane, onFetchedFilters, timeZone,
 }: Props) {
   const [data, setData] = useState<FlowSwimlaneComparison | null>(null);
-  const [fetched, setFetched] = useState<FlowFilters | null>(null);
+  // What the rows on screen were fetched for, and when they arrived (#2786).
+  const [fetched, setFetched] = useState<{ filters: FlowFilters; groupId: number | null; at: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   // Why the last load failed (#2428): busy and too much history have their own copy.
@@ -187,7 +188,7 @@ export default function AnalyticsSwimlanes({
         .then((result) => {
           if (!current) return;
           setData(result);
-          setFetched({ days, labelId, swimlaneId: null });
+          setFetched({ filters: { days, labelId, swimlaneId: null }, groupId, at: Date.now() });
           setLoading(false);
         })
         .catch((error: unknown) => {
@@ -202,7 +203,7 @@ export default function AnalyticsSwimlanes({
   }, [boardId, days, labelId, groupId, attempt, timeZone]);
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
-  useLayoutEffect(() => { onFetchedFilters?.(fetched); }, [fetched, onFetchedFilters]);
+  useLayoutEffect(() => { onFetchedFilters?.(fetched?.filters ?? null, fetched?.at ?? null); }, [fetched, onFetchedFilters]);
 
   const scale = useMemo(() => (data ? barScale(data) : 1), [data]);
   const finding = data ? findingText(data) : null;
@@ -280,7 +281,7 @@ export default function AnalyticsSwimlanes({
         <div className={`flex flex-col gap-4 min-w-0 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {failed && (
             <div role="alert" className="text-sm text-fg-secondary flex flex-wrap items-center gap-3">
-              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.days !== days || fetched.labelId !== labelId) ? UNAPPLIED_NOTE : ""}
+              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.filters.days !== days || fetched.filters.labelId !== labelId || fetched.groupId !== groupId) ? UNAPPLIED_NOTE : ""}
               {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Retry
               </button>}

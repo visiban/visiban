@@ -60,6 +60,11 @@ interface NoMatchProps {
   swimlanes: { id: number; name: string }[];
   labels: { id: number; name: string }[];
   onFiltersChange: (filters: FlowFilters) => void;
+  /**
+   * "Clear all filters". Its own callback because it resets the filter bar's selection, which may be
+   * newer than `filters` after a failed refetch (#2786); a chip changes only what it names.
+   */
+  onClearAll: () => void;
   /** Runs before a change that unmounts the pressed button, so focus can move to a stable target. */
   onBeforeChange?: () => void;
 }
@@ -73,7 +78,7 @@ export const isNarrowed = (filters: FlowFilters) =>
  * removable chip per filter, "Show last 90 days" when the period is shorter,
  * and "Clear all filters". No "would match N cards" count (spec decision).
  */
-export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: change, onBeforeChange }: NoMatchProps) {
+export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: change, onClearAll, onBeforeChange }: NoMatchProps) {
   const onFiltersChange = (next: FlowFilters) => {
     onBeforeChange?.();
     change(next);
@@ -124,7 +129,7 @@ export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: chan
         )}
         <button
           type="button"
-          onClick={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })}
+          onClick={() => { onBeforeChange?.(); onClearAll(); }}
           className={shortPeriod ? SECONDARY_BUTTON : PRIMARY_BUTTON}
         >
           Clear all filters

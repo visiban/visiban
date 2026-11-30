@@ -50,7 +50,7 @@ export const UNAPPLIED_NOTE = " They do not reflect your latest filter change.";
 export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, attempt: number, grouping?: FlowGroupingParams, timeZone?: string | null) {
   // The filters travel with the answers they fetched, swapped in together, so period-labelled copy
   // never names a period the numbers on screen were not computed for.
-  const [settled, setSettled] = useState<{ results: OverviewResults; filters: FlowFilters; fetchedAt: number; request: { boardId: number } } | null>(null);
+  const [settled, setSettled] = useState<{ results: OverviewResults; filters: FlowFilters; grouping?: FlowGroupingParams; fetchedAt: number; request: { boardId: number } } | null>(null);
   // One object per set of inputs. `loading` is derived from it, so it is true in the very render
   // that changes an input: a flag set by the effect lags one render, and in that gap the heatmap,
   // which waits on it, would send its request alongside this one (#2428, #2778).
@@ -95,6 +95,7 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
           return {
             request,
             filters: last?.filters ?? filters,
+            grouping: last ? last.grouping : grouping,
             fetchedAt: last?.fetchedAt ?? receivedAt,
             results: {
               cycle: section("cycle_time", "cycle"),
@@ -126,5 +127,7 @@ export function useAnalyticsOverviewData(boardId: number, filters: FlowFilters, 
   const fetchedAt = settled?.fetchedAt ?? null;
   // Why it failed, for the page's one failure line: busy, too much history, or anything else.
   const failedKind = worstAnalyticsErrorKind(errors);
-  return { results, fetchedFilters, fetchedAt, stale, loading, failed, failedKind, errors };
+  // The breakdown the numbers on screen were fetched for, like their filters.
+  const fetchedGrouping = settled?.grouping;
+  return { results, fetchedFilters, fetchedGrouping, fetchedAt, stale, loading, failed, failedKind, errors };
 }
