@@ -71,9 +71,9 @@ const RESOLUTION_OPTIONS: { value: DimensionResolution; label: string }[] = [
   { value: "not_applicable", label: "Not applicable" },
 ];
 
-/** Marks a dimension in the field list, so it can be told from a plain dropdown (#2730). */
+/** Marks a dimension in the list's type cell, in place of "Dropdown", so it adds no width on a phone (#2730). */
 function DimensionBadge() {
-  return <span className="text-xs text-fg-secondary bg-surface-hover rounded px-2 py-0.5 shrink-0">Dimension</span>;
+  return <span className="w-20 shrink-0"><span className="text-xs text-fg-secondary bg-surface-hover rounded px-1.5 py-0.5 whitespace-nowrap">Dimension</span></span>;
 }
 
 /** Why the server would refuse to turn this saved dimension off (a track or a lane exception), or null. */
@@ -603,8 +603,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
               <div key={f.id} className="flex items-center gap-3 py-2.5 border-b border-line/60 last:border-0">
                 <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[f.field_type]}</span>
                 <span className="flex-1 min-w-0 truncate text-sm text-fg" title={f.name}>{f.name}</span>
-                <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[f.field_type]}</span>
-                {isDimensionField(f) && <DimensionBadge />}
+                {isDimensionField(f) ? <DimensionBadge /> : <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[f.field_type]}</span>}
                 <FieldSetChip name={setNameOfField.get(f.id)} />
                 {f.show_on_card && (
                   <span className="text-xs text-fg-secondary bg-surface-hover rounded px-2 py-0.5 shrink-0">Pinned</span>
@@ -861,8 +860,7 @@ function FieldRow({ def, setName, editing, dragDisabled, onEdit, onDelete, onPin
         </button>
         <span className="w-5 text-center text-fg-tertiary shrink-0" aria-hidden="true">{TYPE_GLYPH[def.field_type]}</span>
         <span className="flex-1 min-w-0 truncate text-sm text-fg" title={def.name}>{def.name}</span>
-        <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>
-        {isDimensionField(def) && <DimensionBadge />}
+        {isDimensionField(def) ? <DimensionBadge /> : <span className="text-xs text-fg-muted capitalize w-20 whitespace-nowrap shrink-0">{TYPE_LABEL[def.field_type]}</span>}
         <FieldSetChip name={setName} />
         {isDimensionField(def) ? (
           <span className="flex items-center gap-2 shrink-0">

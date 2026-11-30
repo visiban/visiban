@@ -471,7 +471,7 @@ A **dimension** is a dropdown field whose choices each count as open, done or no
 3. For each choice, pick **Open**, **Done** or **Not applicable**.
 4. Choose **Save field**.
 
-The field's row then shows a **Dimension** label. Renaming a choice in the editor keeps its setting. While **Dimension** is on, the field's type cannot be changed.
+The field's row then reads **Dimension** where a plain dropdown reads **Dropdown**. Renaming a choice in the editor keeps its setting. While **Dimension** is on, the field's type cannot be changed.
 
 You can also create a dimension from [Stage settings](board.md#sub-columns-and-tracks): **Add track** creates one with the choices "Done" and "Not applicable". API clients set `is_dimension: true` and `choice_resolutions`, a map from choice to `open`, `satisfied` (shown as "done") or `not_applicable`; see [Boards API](../api/boards.md).
 
