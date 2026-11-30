@@ -30,9 +30,13 @@ cursor page, as a one-board user (#1805).
   - cards_archived          GET  /api/v1/boards/{id}/cards/archived/ (#2239, budget: #2237)
   - notifications_list      GET  /api/v1/notifications/
   - notifications_unread    GET  /api/v1/notifications/unread-count/
-  - linked_board_full       GET  .../{linked board}/full/            (#2424, 500 cards each with a parent)
+  - linked_board_full       GET  .../{linked board}/full/            (#2424, 500 cards each with a parent;
+                                                                      also the child board preview's read, #2739)
   - linked_card_list        GET  .../{linked board}/cards/           (#2424)
   - children_view           GET  .../{parent board}/children-view/   (#2538, 500 parents x ~100 children)
+  - flow_overview_*         GET  .../metrics/overview/ grouped, filtered, custom range, 365 days (#2785)
+  - flow_cumulative_flow_day GET .../metrics/cumulative-flow/?date=<30d ago> (#2785)
+  - board_movements_exclude_type, board_movements_swimlane  filtered first pages (#2785)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
 
@@ -95,6 +99,7 @@ import statistics
 import sys
 import threading
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -504,9 +509,19 @@ _AGED_SCENARIOS = (
 _LINKED_SCENARIOS = ("linked_board_full", "linked_card_list")
 _CHILDREN_VIEW_SCENARIOS = ("children_view",)
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
+# #2785: parameter variants on the load-test board that no other scenario sends. The overview
+# and drill-down ones replay history, so their peak memory is gated like the other flow reads;
+# the movements pages are plain paged queries.
+_FILTERED_FLOW_SCENARIOS = (
+    "flow_overview_group_swimlane", "flow_overview_group_label", "flow_overview_swimlane_filter",
+    "flow_overview_label_filter", "flow_overview_date_range", "flow_overview_365",
+    "flow_cumulative_flow_day",
+)
+_FILTERED_MOVEMENT_SCENARIOS = ("board_movements_exclude_type", "board_movements_swimlane")
+_FILTERED_SCENARIOS = _FILTERED_FLOW_SCENARIOS + _FILTERED_MOVEMENT_SCENARIOS
 _MEMORY_GATED = (
     ("board_summary", "board_analytics") + _FLOW_SCENARIOS + _AGED_SCENARIOS + _FANOUT_SCENARIOS
-    + _CHILDREN_VIEW_SCENARIOS
+    + _CHILDREN_VIEW_SCENARIOS + _FILTERED_FLOW_SCENARIOS
 )
 
 # The overview's two reads, which this script fires together into one server process. This is a
@@ -620,6 +635,47 @@ def _children_view_endpoints(base_url, board_id):
     costs the same and scrolling a board is that cost times the page count.
     """
     return {"children_view": f"{base_url}/api/v1/boards/{board_id}/children-view/"}
+
+
+def _filter_ids(cards, sample_card):
+    """(swimlane_id, label_id) for the #2785 filtered scenarios.
+
+    The swimlane is the gated sample card's, so it is known to have movement history; the
+    label is the one most cards carry (lowest id on a tie). Raises rather than falling back:
+    a filter that matches nothing would time an empty result under the filter's name.
+    """
+    swimlane_id = sample_card.get("swimlane")
+    counts = Counter(label["id"] for card in cards for label in card.get("labels") or [])
+    if swimlane_id is None or not counts:
+        raise RuntimeError(
+            "The load-test board has no swimlane or label to filter on, so the filtered scenarios "
+            "would measure nothing. Re-seed with `manage.py seed_demo_data --force --scale N` (#2785)."
+        )
+    return swimlane_id, min(counts, key=lambda i: (-counts[i], i))
+
+
+def _filtered_endpoints(base_url, board_id, swimlane_id, label_id, today):
+    """The #2785 scenarios, name -> URL. *today* is the UTC date the ranges count back from."""
+    root = f"{base_url}/api/v1/boards/{board_id}"
+    overview = f"{root}/metrics/overview/?{_OVERVIEW_QUERY}"
+    # A window that ended 30 days ago, inside the seeded history, so it is not the rolling one.
+    from_date = (today - timedelta(days=60)).isoformat()
+    past = (today - timedelta(days=30)).isoformat()
+    return {
+        "flow_overview_group_swimlane": f"{overview}&group_by=swimlane",
+        "flow_overview_group_label": f"{overview}&group_by=label",
+        "flow_overview_swimlane_filter": f"{overview}&swimlane_id={swimlane_id}",
+        "flow_overview_label_filter": f"{overview}&label_id={label_id}",
+        # days and from_date/to_date are mutually exclusive, so no days= here.
+        "flow_overview_date_range": (
+            f"{root}/metrics/overview/?from_date={from_date}&to_date={past}&limit={_OVERVIEW_LIST_LIMIT}"
+        ),
+        "flow_overview_365": f"{root}/metrics/overview/?days=365&limit={_OVERVIEW_LIST_LIMIT}",
+        "flow_cumulative_flow_day": f"{root}/metrics/cumulative-flow/?date={past}",
+        # Exactly what the child board preview sends (#2739).
+        "board_movements_exclude_type": f"{root}/movements/?exclude_type=archived,unarchived",
+        "board_movements_swimlane": f"{root}/movements/?swimlane_id={swimlane_id}",
+    }
 
 
 def _gated_sample_card(cards):
@@ -976,6 +1032,9 @@ def _self_test():
         failures.append("_gated_sample_card must refuse a fixture with no gated card")
     if set(_linked_endpoints("http://x", 8)) != set(_LINKED_SCENARIOS):
         failures.append("_linked_endpoints and _LINKED_SCENARIOS disagree")
+    # #2739: linked_board_full is the load budget for the child board preview, which sends /full/ with no query.
+    if _linked_endpoints("http://x", 8).get("linked_board_full") != "http://x/api/v1/boards/8/full/":
+        failures.append("linked_board_full must stay the bare /full/ the child board preview requests (#2739)")
     # Exactly the two reads the web app can ask for: metrics/overview/ on open, and analytics/ when
     # the Table view opens or Export is clicked (#2778); never summary/ or the single-chart
     # endpoints. Drift here means the fan-out stops measuring what the page asks for. Query strings included: days=90&limit=300 on both (no swimlane or label
@@ -1013,7 +1072,34 @@ def _self_test():
         pass
     if (_count_of({"count": 7, "results": []}), _count_of([1, 2]), _count_of({"results": [1]}), _count_of("x")) != (7, 2, 1, None):
         failures.append("_count_of misreads a page body")
-    for name in _AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS:
+    # #2785: every variant sends the parameter it is named for, and a fixture with nothing
+    # to filter on is refused.
+    _f = _filtered_endpoints("http://x", 3, 11, 22, datetime(2026, 3, 31).date())
+    _fo = "http://x/api/v1/boards/3/metrics/overview/?"
+    _fm = "http://x/api/v1/boards/3/movements/?"
+    _want_filtered = {
+        "flow_overview_group_swimlane": f"{_fo}days=90&limit=300&group_by=swimlane",
+        "flow_overview_group_label": f"{_fo}days=90&limit=300&group_by=label",
+        "flow_overview_swimlane_filter": f"{_fo}days=90&limit=300&swimlane_id=11",
+        "flow_overview_label_filter": f"{_fo}days=90&limit=300&label_id=22",
+        "flow_overview_date_range": f"{_fo}from_date=2026-01-30&to_date=2026-03-01&limit=300",
+        "flow_overview_365": f"{_fo}days=365&limit=300",
+        "flow_cumulative_flow_day": "http://x/api/v1/boards/3/metrics/cumulative-flow/?date=2026-03-01",
+        "board_movements_exclude_type": f"{_fm}exclude_type=archived,unarchived",
+        "board_movements_swimlane": f"{_fm}swimlane_id=11",
+    }
+    if _f != _want_filtered or set(_f) != set(_FILTERED_SCENARIOS):
+        failures.append(f"_filtered_endpoints sends the wrong URLs or disagrees with _FILTERED_SCENARIOS: {_f}")
+    _fcards = [{"swimlane": 5, "labels": [{"id": 9}, {"id": 4}]}, {"swimlane": 6, "labels": [{"id": 9}]},
+               {"swimlane": 6, "labels": [{"id": 4}]}, {"swimlane": 6}]
+    if _filter_ids(_fcards, _fcards[0]) != (5, 4):
+        failures.append("_filter_ids must take the sample card's swimlane and the commonest label, lowest id on a tie")
+    if not _raises(_filter_ids, [{"swimlane": 5, "labels": []}], {"swimlane": 5}):
+        failures.append("_filter_ids must refuse a board with no labels")
+    if not _raises(_filter_ids, _fcards, {}):
+        failures.append("_filter_ids must refuse a sample card with no swimlane")
+    for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
+                 + _FILTERED_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -2898,7 +2984,9 @@ def run(args):
     # A card roughly in the middle of the cards that passed a gate, not the first or last —
     # avoids accidentally always hitting whichever card the seed command happens to create
     # first (which may have unusually little history), and makes the timeline read gate rows (#2405).
-    sample_card_id = _gated_sample_card(cards)["id"]
+    sample_card = _gated_sample_card(cards)
+    sample_card_id = sample_card["id"]
+    swimlane_id, label_id = _filter_ids(cards, sample_card)
     fixture = {
         "board_name": args.board_name,
         "board_id": board_id,
@@ -3050,6 +3138,26 @@ def run(args):
                                      args.fanout_iterations, args.fanout_warmup),
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
+
+    # #2785: parameter variants on the load-test board, as the plain member. LAST, so no
+    # earlier scenario's server heap (and so peak RSS) changes. The analytics ones take the
+    # aged iteration count to keep the job's runtime down; the movements pages are cheap and
+    # take the same count as the other movements scenarios.
+    filtered = _filtered_endpoints(base_url, board_id, swimlane_id, label_id, datetime.now(timezone.utc).date())
+    swimlane_page = session.get(filtered["board_movements_swimlane"], timeout=30)
+    swimlane_page.raise_for_status()
+    if not swimlane_page.json().get("count"):
+        raise RuntimeError(
+            f"Swimlane {swimlane_id} has no movements, so board_movements_swimlane would time an empty page (#2785)."
+        )
+    fixture["filter_swimlane_id"] = swimlane_id
+    fixture["filter_label_id"] = label_id
+    for name, url in filtered.items():
+        cheap = name in _FILTERED_MOVEMENT_SCENARIOS
+        iterations = args.iterations if cheap else args.aged_iterations
+        warmup = args.warmup if cheap else args.aged_warmup
+        measure(name, lambda url=url, iterations=iterations, warmup=warmup:
+                _time_requests(session, url, iterations, warmup), iterations, warmup)
 
     def write_output(remeasure_record):
         output = {
