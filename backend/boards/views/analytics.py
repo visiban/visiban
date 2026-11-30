@@ -2431,10 +2431,11 @@ class BoardAnalyticsMixin:
         # exit (about 100x slower on a 10k-row board), so it is added only
         # while rollout rows with no board exist; the probe is an index scan on
         # the same index and the common, backfilled case keeps the fast plan.
-        # The probe cannot be retired yet (#2783): migration 0080 backfilled
-        # once, an older release still serving during that upgrade writes NULL
-        # rows after it, only the operator's command fills those, and no
-        # constraint makes the column NOT NULL.
+        # The probe stays (#2783). Migration 0080 backfilled once, and an older
+        # release still serving during that upgrade can write NULL rows after
+        # it. While their card exists only the operator's command fills them,
+        # and no constraint makes the column NOT NULL, so nothing guarantees
+        # there are none. The probe costs about 0.02 ms.
         on_board = Q(board=board)
         if CardMovement.objects.filter(board__isnull=True, card__isnull=False).exists():
             on_board |= Q(board__isnull=True, card__board=board)

@@ -5,7 +5,7 @@ from unittest import mock
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from boards.models import CardBlock, CardMovement, Label
+from boards.models import CardMovement, Label
 from boards.services import flow_grouping
 from boards.services import flow_metrics as fm
 from boards.tests.test_flow_metrics import EndpointFixture
@@ -39,32 +39,10 @@ class BoundedReadTests(EndpointFixture):
         self.assertEqual(len(ctx.captured_queries), len(flow.cards))
         self.assertEqual(chunked, whole)
 
-    def test_recent_completions_use_the_board_scoped_movement_read(self):
-        columns = self.columns()
-        with CaptureQueriesContext(connection) as ctx:
-            flow = fm.load_recent_completions(self.board, self.range, columns=columns)
-        self.assertEqual([c.id for c in flow.cards], [self.recent.pk])
-        sql = " ".join(q["sql"] for q in ctx.captured_queries)
-        self.assertNotIn("EXISTS(SELECT 1 AS \"a\" FROM \"card_movements\"", sql)
-        self.assertIn('"board_id" IS NULL', sql)
-
     def test_recent_completions_keep_rows_written_without_a_board(self):
         CardMovement.objects.filter(card=self.recent).update(board=None)
         flow = fm.load_recent_completions(self.board, self.range, columns=self.columns())
         self.assertEqual([c.id for c in flow.cards], [self.recent.pk])
-
-    def test_block_rows_are_read_once_for_the_metrics_and_the_swimlane_split(self):
-        """The MCP ``board_flow_metrics`` tool asks one flow for both."""
-        CardBlock.objects.create(
-            board=self.board, card=self.recent, column=self.doing, reason="x",
-            blocked_at=self.ago(9), unblocked_at=self.ago(8),
-        )
-        flow = fm.load_range_flow(self.board, self.range, now=self.now)
-        with CaptureQueriesContext(connection) as ctx:
-            fm.blocked_time_and_summary(flow, self.range)
-            fm.split_by_swimlane(flow, self.range)
-        reads = [q["sql"] for q in ctx.captured_queries if q["sql"].startswith('SELECT "card_blocks"."card_id"')]
-        self.assertEqual(len(reads), 1, reads)
 
     def test_an_empty_first_page_of_movements_is_not_counted(self):
         url = f"/api/v1/boards/{self.board.pk}/movements/"

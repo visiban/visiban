@@ -27,7 +27,7 @@ import zoneinfo
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
-from django.db.models import Case, CharField, F, Q, Value, When, Window
+from django.db.models import Case, CharField, Exists, F, OuterRef, Q, Value, When, Window
 from django.db.models.functions import Concat, RowNumber
 from django.utils import timezone
 
@@ -1345,15 +1345,13 @@ def load_recent_completions(board, flow_range, *, columns):
     done = [c for c in columns if c.is_done]
     if not done:
         return load_board_flow(board, now=flow_range.end, columns=columns, cards_matching=Q(pk__in=[]))
-    # The board-scoped form the other loaders use (#2579, #2783), not a
-    # correlated EXISTS whose driver the planner picks per candidate card.
-    entered_done = movements_on_board(
-        board,
+    entered_done = CardMovement.objects.filter(
         Q(to_column_uid__in=[c.uid for c in done]) | Q(to_column_uid="", to_column_id__in=[c.id for c in done]),
+        card=OuterRef("pk"),
         moved_at__gte=flow_range.start,
         moved_at__lte=flow_range.end,
     )
-    return load_board_flow(board, now=flow_range.end, columns=columns, cards_matching=Q(pk__in=entered_done))
+    return load_board_flow(board, now=flow_range.end, columns=columns, cards_matching=Exists(entered_done))
 
 
 def movements_on_board(board, *filters, **lookups):
@@ -3175,9 +3173,7 @@ def _lane_blocked_and_elapsed(flow, flow_range):
     """
     windows = _in_progress_windows(flow, flow_range)
     spans: dict[int, list] = {}
-    # The memoized read (#2783): MCP asks for the blocked metrics and this split
-    # from one flow, and the block rows must not be read (or charged) twice.
-    for card_id, _column_id, _reason, pieces in _range_block_spans(flow, flow_range):
+    for card_id, _column_id, _reason, pieces in _block_spans(flow, flow_range):
         for begin, end in pieces:
             for low, high in windows.get(card_id, ()):
                 b, e = max(begin, low), min(end, high)
