@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ISOLATED_OPACITY, chartTint } from "../../../utils/chartScale";
+import { CHART_COLORS, ISOLATED_OPACITY, chartTint } from "../../../utils/chartScale";
 import HelpLink from "../../Common/HelpLink";
 import { formatDays } from "./flowFormat";
 import type { FlowRowColumn } from "./flowRowData";
@@ -18,9 +18,9 @@ function WhatIsWait() {
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((v) => !v)}
-        className="self-start text-fg-secondary underline underline-offset-2 hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        className="self-start inline-flex items-center min-h-6 max-sm:min-h-11 text-fg-secondary underline underline-offset-2 hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         data-testid="what-is-wait"
       >
         What is wait?
@@ -125,6 +125,8 @@ export default function TimeBar({ columns, groups, isolated = null }: { columns:
   const total = segments.reduce((sum, s) => sum + s.column.medianTime, 0);
   // A split column's wait is drawn only on the All cards bar: the groups' medians carry no split.
   const anySplit = segments.some((s) => s.column.split);
+  // The legend keys the dots only when a dotted segment is drawn, in the shade of the first one.
+  const firstDotted = segments.find((s) => (s.column.split?.wait ?? 0) > 0);
   // Under a breakdown the bars are per group, so the all-cards medians would contradict them.
   const grouped = !!(groups && groups.length > 0);
   // Only withheld medians count as left out; a 0-day median had enough data (no segment, but not omitted).
@@ -157,8 +159,8 @@ export default function TimeBar({ columns, groups, isolated = null }: { columns:
                   aria-hidden="true"
                   data-testid="time-segment-wait"
                   title={`${column.name}: wait ${formatDays(column.split.wait)}`}
-                  className="absolute inset-y-0 right-0 bg-surface"
-                  style={{ width: `${(column.split.wait / column.medianTime) * 100}%`, backgroundImage: dotsCss(chartTint(columnAlpha(index, columns.length))), backgroundSize: DOTS_SIZE }}
+                  className={`absolute inset-y-0 right-0 ${column.bottleneck ? "" : "bg-surface"}`}
+                  style={{ width: `${(column.split.wait / column.medianTime) * 100}%`, ...waitFill(column, index, columns.length) }}
                 />
               )}
               {column.medianTime / total >= MIN_LABEL_SHARE && <span className="relative text-xs font-semibold bg-surface text-fg rounded px-1 shadow-sm">{formatNumberShort(column.medianTime)}</span>}
@@ -179,9 +181,9 @@ export default function TimeBar({ columns, groups, isolated = null }: { columns:
             {column.name}{grouped ? "" : ` ${formatDays(column.medianTime)}`}{column.bottleneck ? " (bottleneck, hatched)" : ""}
           </li>
         ))}
-        {!grouped && anySplit && (
+        {!grouped && firstDotted && (
           <li className="flex items-center gap-1.5" data-testid="time-legend-wait">
-            <span aria-hidden="true" className="w-3 h-3 rounded-sm bg-surface border border-line" style={{ backgroundImage: dotsCss(chartTint(0.8)), backgroundSize: DOTS_SIZE }} />
+            <span aria-hidden="true" className="w-3 h-3 rounded-sm bg-surface" style={legendWaitFill(firstDotted.column, firstDotted.index, columns.length)} />
             Dotted: wait, the last sub-column of a split column
           </li>
         )}
@@ -197,3 +199,20 @@ export default function TimeBar({ columns, groups, isolated = null }: { columns:
 }
 
 const formatNumberShort = (days: number) => days.toFixed(1);
+
+/**
+ * The wait part's dots (#2750): the column's own tint on a surface underlay, or on the bottleneck
+ * warning dots with no underlay, so its hatch still shows through and both cues stay visible.
+ */
+function waitFill(column: FlowRowColumn, index: number, total: number) {
+  const color = column.bottleneck ? CHART_COLORS.warning : chartTint(columnAlpha(index, total));
+  return { backgroundImage: dotsCss(color), backgroundSize: DOTS_SIZE };
+}
+
+/** The legend swatch draws the wait exactly as the bar does, hatch underneath on the bottleneck. */
+function legendWaitFill(column: FlowRowColumn, index: number, total: number) {
+  const dots = waitFill(column, index, total);
+  return column.bottleneck
+    ? { backgroundImage: `${dots.backgroundImage}, ${HATCH}`, backgroundSize: `${DOTS_SIZE}, auto` }
+    : dots;
+}

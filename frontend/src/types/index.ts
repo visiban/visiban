@@ -2978,7 +2978,7 @@ export interface FlowCycleTime {
   percentiles: FlowPercentiles;
   /**
    * #2750: Σwait / Σtime over every sample, and p50 times it ("3.1d is waiting"). Null on a board
-   * with no sub-columns or while p50 is withheld; absent from a server older than 1.3.
+   * with no sub-columns, while p50 is withheld or under 5 samples; absent from a server older than 1.3.
    */
   wait_share?: number | null;
   wait_part_days?: number | null;
@@ -3151,7 +3151,8 @@ export interface FlowDwellColumn {
   /**
    * Gated stages only (#2750): Σwait / Σtime over the visits with a sub-column record, and the
    * median (`percentiles.p50`) split by it, so work + wait = p50. Null for a stage with no
-   * sub-columns or while p50 is withheld; absent from a server older than 1.3.
+   * sub-columns, while p50 is withheld or fewer than 5 visits have a sub-column record; absent from
+   * a server older than 1.3.
    */
   wait_share?: number | null;
   work_part_days?: number | null;

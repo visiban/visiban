@@ -186,7 +186,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                         {avg !== null ? `${avg}d` : "—"}
                         {level && <span className="sr-only"> {level.label}</span>}
                         {split && (
-                          <span className="block text-[10px] leading-tight whitespace-nowrap" data-testid="dwell-split">
+                          <span className="block text-xs leading-tight whitespace-nowrap" data-testid="dwell-split">
                             {`work ${split.work}d · wait ${split.wait}d`}
                           </span>
                         )}

@@ -36,9 +36,10 @@ export const HATCH_SVG = {
 /**
  * The wait fill (#2750): dots in the column's own color on the surface. Wait is a split column's
  * last sub-column. Hatched stays bottleneck-only and hollow stays over-limit-only, so the three
- * never mean each other. Pass the column's tint; `backgroundSize` must go with it.
+ * never mean each other. Pass the column's tint (the warning color on the bottleneck, drawn over its
+ * hatch with no underlay so the hatch stays visible); `backgroundSize` must go with it.
  */
 export const DOTS_SIZE = "5px 5px";
 export function dotsCss(color: string): string {
-  return `radial-gradient(${color} 1.3px, transparent 1.8px)`;
+  return `radial-gradient(${color} 1.5px, transparent 2px)`;
 }

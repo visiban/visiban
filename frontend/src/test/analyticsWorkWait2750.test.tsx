@@ -86,6 +86,41 @@ describe('work and wait of split columns (#2750)', () => {
     expect(within(screen.getByTestId('what-is-wait-text')).getByRole('link')).toHaveAttribute('href', expect.stringContaining('#work-and-wait'))
   })
 
+  it('keeps the bottleneck hatch visible under warning dots, and keys the legend in that fill', () => {
+    const row = buildFlowRow(cumulative, dwell, wipAge, [])
+    expect(row[1].bottleneck).toBe(true)
+    render(<TimeBar columns={row} />)
+    const wait = screen.getByTestId('time-segment-wait')
+    expect(wait.className).not.toContain('bg-surface')
+    expect(wait.style.backgroundImage).toContain('radial-gradient')
+    const segment = wait.parentElement as HTMLElement
+    expect(segment.dataset.bottleneck).toBe('true')
+    expect(segment.style.backgroundImage).toContain('repeating-linear-gradient')
+    const swatch = screen.getByTestId('time-legend-wait').querySelector('span') as HTMLElement
+    expect(swatch.style.backgroundImage).toContain('radial-gradient')
+    expect(swatch.style.backgroundImage).toContain('repeating-linear-gradient')
+    expect(swatch.className).not.toContain('border')
+  })
+
+  it('draws a plain split column on a surface underlay', () => {
+    const notBottleneck = { ...cumulative, bottleneck_column_uid: null } as FlowCumulativeFlow
+    render(<TimeBar columns={buildFlowRow(notBottleneck, dwell, wipAge, [])} />)
+    expect(screen.getByTestId('time-segment-wait').className).toContain('bg-surface')
+    const swatch = screen.getByTestId('time-legend-wait').querySelector('span') as HTMLElement
+    expect(swatch.style.backgroundImage).not.toContain('repeating-linear-gradient')
+  })
+
+  it('keys no dots when no split column has wait, but still explains wait', () => {
+    const noWait: FlowDwell = { ...dwell, columns: [plain, { ...build, work_part_days: 6.2, wait_part_days: 0 }] }
+    render(<TimeBar columns={buildFlowRow(cumulative, noWait, wipAge, [])} />)
+    expect(screen.queryByTestId('time-segment-wait')).toBeNull()
+    expect(screen.queryByTestId('time-legend-wait')).toBeNull()
+    const toggle = screen.getByRole('button', { name: 'What is wait?' })
+    expect(toggle).not.toHaveAttribute('aria-controls')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-controls', screen.getByTestId('what-is-wait-text').id)
+  })
+
   it('reads as before on a board with no split column', () => {
     const unsplit: FlowDwell = { ...dwell, columns: [plain, { ...build, sub_columns: undefined, work_part_days: null, wait_part_days: null }] }
     render(<TimeBar columns={buildFlowRow(cumulative, unsplit, wipAge, [])} />)

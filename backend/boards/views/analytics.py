@@ -1000,7 +1000,7 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
             required=False, allow_null=True,
             help_text=(
                 "Σwait_days / Σvalue_days over every sample, 0 to 1 (#2750). Null on a board with no "
-                "sub-columns or while `percentiles.p50` is withheld. Additive."
+                "sub-columns, while `percentiles.p50` is withheld, or with fewer than 5 samples. Additive."
             ),
         ),
         "wait_part_days": serializers.FloatField(
@@ -1381,7 +1381,8 @@ _DWELL_COLUMN_FIELD = inline_serializer(
             allow_null=True,
             help_text=(
                 "Gated stages only (#2750): Σwait / Σtime over the visits with a sub-column record, 0 to 1. "
-                "Null for a stage with no sub-columns or while `percentiles.p50` is withheld. Additive."
+                "Null for a stage with no sub-columns, while `percentiles.p50` is withheld, or while fewer than 5 visits "
+                "have a sub-column record (`split_sample_size`). Additive."
             ),
         ),
         "work_part_days": serializers.FloatField(
@@ -1945,10 +1946,8 @@ class BoardAnalyticsMixin:
             )
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)
             completed_dwell = flow_metrics.completed_dwell_by_swimlane(flow, flow_range)
-            current_wait = flow_metrics.current_wait_by_swimlane(flow)
-            completed_wait = flow_metrics.completed_wait_by_swimlane(flow, flow_range)
-            current_work = flow_metrics.current_wait_by_swimlane(flow, part="work")
-            completed_work = flow_metrics.completed_wait_by_swimlane(flow, flow_range, part="work")
+            current_wait, current_work = flow_metrics.current_split_by_swimlane(flow)
+            completed_wait, completed_work = flow_metrics.completed_split_by_swimlane(flow, flow_range)
             gated_columns = [col for col in active_columns if col.uid in flow.gate_last]
             blocked = flow_metrics.blocked_time(flow, flow_range)
             # Everything read from the flow service is now in the dicts above.

@@ -358,3 +358,16 @@ class WaitShareTests(GatedWaitTests):
         lane = client.get(f"/api/v1/boards/{self.board.pk}/analytics/", {"days": 30}).data["swimlanes"][0]
         self.assertEqual(lane["throughput_work_avg_days_per_column"], {"Build": 3.0})
         self.assertEqual(lane["age_work_avg_days_per_column"], {"Build": None})
+
+    def test_share_has_its_own_sample_floor(self):
+        # p50 can rest on many visits while few have a sub-column record; a share of four is withheld.
+        samples = [{"value_days": 5.0, "wait_days": 2.0}] * 4 + [{"value_days": 5.0, "wait_days": None}] * 6
+        self.assertIsNone(fm._wait_share(samples, 5.0))
+        self.assertEqual(fm._wait_share(samples + [{"value_days": 5.0, "wait_days": 2.0}], 5.0), (0.4, 2.0))
+
+    def test_heatmap_split_returns_at_once_without_sub_columns(self):
+        SubColumn.objects.all().delete()
+        self._crosses_reopens_and_recrosses()
+        flow = self._flow()
+        self.assertEqual(fm.current_split_by_swimlane(flow), ({}, {}))
+        self.assertEqual(fm.completed_split_by_swimlane(flow, self._range()), ({}, {}))
