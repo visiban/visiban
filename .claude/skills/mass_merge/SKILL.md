@@ -373,8 +373,7 @@ first and drive git there with `git -C "$WT"`:
 
 ```bash
 BR=$(glab mr view <iid> --output json | python3 -c 'import sys,json;print(json.load(sys.stdin)["source_branch"])')
-WT=$(git worktree list --porcelain | awk -v b="refs/heads/$BR" '
-  /^worktree /{p=$2} $0=="branch "b{print p}')   # empty if not in a worktree
+WT=$(scripts/wt path "$BR") || { echo "wt path failed for $BR → STOP"; exit 1; }   # empty if not in a worktree
 if [ -z "$WT" ]; then
   glab mr checkout <iid>; WT=.                     # not worktree-held → check out here
 fi
