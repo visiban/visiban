@@ -365,7 +365,7 @@ An optional, read-only board view that mirrors a public GitHub or GitLab reposit
 
 Visiban exposes a Model Context Protocol server (`/mcp`) so an MCP-compatible AI agent can read and act on boards under the same role-based permissions as a human user — no bypass of board membership or role checks.
 
-- Tools: `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, and the read-only flow tools `board_flow_metrics` (cycle time, throughput, WIP, blocked time) and `aging_cards` (cards past their column's historical dwell percentile)
+- Tools: `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, and the read-only flow tools `board_flow_metrics` (cycle time, throughput, WIP, blocked time), `aging_cards` (cards past their column's historical dwell percentile) and `needs_attention` (blocked, past the cycle-time p85, or stalled), each cut by swimlane and label
 - Every token needs `mcp:read` just to open a session; write tools (create/move/update/archive/block/unblock) additionally require the `mcp:write` scope
 
 ---
@@ -373,6 +373,7 @@ Visiban exposes a Model Context Protocol server (`/mcp`) so an MCP-compatible AI
 ## Analytics *(beta)*
 
 - **Dwell-time heatmap** — how long cards spend in each column; coloring is threshold-based: green (well under threshold), yellow (within the warning band), red (at or above threshold)
+- **Per-sub-column medians** (since 1.3) — a column split into sub-columns opens in the heatmap table into each swimlane's median time per sub-column; Export CSV carries the same columns
 - `staleness_threshold_days` board setting — configurable stale threshold; used by both the heatmap and stall detection
 - `stale_warning_pct` board setting (0–100, default 50) — controls the yellow warning band width in the heatmap
 - **Stale card detection** — lists cards inactive beyond the board's stale threshold; stalled card rows are clickable and open the card detail panel

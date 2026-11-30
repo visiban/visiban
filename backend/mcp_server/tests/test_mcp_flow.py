@@ -490,6 +490,32 @@ class AgingCardsTests(McpFlowFixture):
         self.assertEqual(count(), few)
 
 
+    def test_counts_restored_without_record_cards_under_the_same_filters(self):
+        label = Label.objects.create(board=self.board, name="Bug")
+
+        def counts():
+            return [
+                self.call("aging_cards", board_id=self.board.id, **filters)["excluded_incomplete_history"]
+                for filters in ({}, {"swimlane_id": self.other_lane.id}, {"label_id": label.id})
+            ]
+
+        measured = self.path(self.backlog, 20, self.doing, 10)
+        self.card(self.doing, created=10)  # no recorded movement: not this count
+        self.assertEqual(counts(), [0, 0, 0])
+
+        # Archived, then restored around the service: no unarchived movement. One in
+        # each lane; only the first is labeled. The 100-day-old archive is outside
+        # the history window, so the loader's live-card term has to pick it up.
+        labeled = self.path(self.backlog, 20, self.doing, 10, archived=5)
+        other = self.path(self.backlog, 130, self.doing, 120, archived=100, lane=self.other_lane)
+        Card.objects.filter(pk__in=[labeled.pk, other.pk]).update(archived_at=None)
+        labeled.labels.add(label)
+
+        self.assertEqual(counts(), [2, 1, 1])
+        listed = {c["id"] for c in self.call("aging_cards", board_id=self.board.id, percentile=1)["cards"]}
+        self.assertFalse(listed & {labeled.id, other.id, measured.id})
+
+
 class LabelFilterAndAttentionTests(McpFlowFixture):
     """``label_id`` on both flow tools, the swimlane and label cut on ``aging_cards``, and ``needs_attention`` (#2789).
 

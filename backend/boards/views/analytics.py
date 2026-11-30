@@ -76,6 +76,13 @@ _BOARD_SUMMARY_RESPONSE = inline_serializer(
     },
 )
 
+class BoardAnalyticsSubColumnMedianSerializer(serializers.Serializer):
+    """One per-sub-column median of a heatmap cell (#2764)."""
+
+    median_days = serializers.FloatField(allow_null=True)
+    sample_size = serializers.IntegerField()
+
+
 _BOARD_ANALYTICS_RESPONSE = inline_serializer(
     name="BoardAnalytics",
     fields={
@@ -160,6 +167,22 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     child=serializers.FloatField(allow_null=True),
                     help_text="The same work-time mean for current dwell (Age mode). Additive (#2750).",
                 ),
+                "throughput_sub_column_medians": serializers.DictField(
+                    child=serializers.DictField(child=BoardAnalyticsSubColumnMedianSerializer()),
+                    help_text=(
+                        "Gated stages only (#2764): column name, then `sub_column_uid`, to the median of the "
+                        "time the In period visits spent in that sub-column (`median_days`, null under 5 "
+                        "samples) and `sample_size`. A sub-column with no sample, and a column with none, "
+                        "has no entry. Additive."
+                    ),
+                ),
+                "age_sub_column_medians": serializers.DictField(
+                    child=serializers.DictField(child=BoardAnalyticsSubColumnMedianSerializer()),
+                    help_text=(
+                        "The same for current dwell (Age mode): the time the cards in the stage now have "
+                        "spent in each sub-column so far. Additive (#2764)."
+                    ),
+                ),
                 "deal_velocity_days": serializers.FloatField(allow_null=True),
                 "stalled_cards": inline_serializer(
                     name="BoardAnalyticsStalledCard",
@@ -185,6 +208,22 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
                     ),
                 ),
             },
+        ),
+        "sub_columns": serializers.DictField(
+            child=inline_serializer(
+                name="BoardAnalyticsSubColumn",
+                many=True,
+                fields={
+                    "sub_column_uid": serializers.CharField(),
+                    "name": serializers.CharField(),
+                    "is_wait": serializers.BooleanField(),
+                },
+            ),
+            help_text=(
+                "Gated stages only (#2764): column name to its current sub-columns in board order, the "
+                "last tagged `is_wait`. `{}` on a board with no gated stage, and when the filters load no "
+                "card. Additive."
+            ),
         ),
         "stalled_threshold_days": serializers.IntegerField(),
         "staleness_threshold_days": serializers.IntegerField(),
@@ -660,7 +699,7 @@ class _HeatmapCard(NamedTuple):
 def _cut_swimlane_rows(rows, limit):
     """At most ``limit`` heatmap rows, the ones most worth reading, in board order (#2548).
 
-    WHY: a heatmap row is about 1.1 KB of per-column maps whatever the lane holds,
+    WHY: a heatmap row is about 1.1 KB of per-column maps whatever the lane holds (a split column's sub-column medians add to it, #2764),
     so on a 1,000-swimlane board the rows alone are about 1.1 MB, and a per-card
     cap cannot shrink them. A table of hundreds of rows is not read row by row;
     it is scanned for the red. So the cut keeps the lanes with the most stalled
@@ -1988,6 +2027,9 @@ class BoardAnalyticsMixin:
             current_wait, current_work = flow_metrics.current_split_by_swimlane(flow)
             completed_wait, completed_work = flow_metrics.completed_split_by_swimlane(flow, flow_range)
             gated_columns = [col for col in active_columns if col.uid in flow.gate_last]
+            stage_subs = flow_metrics.stage_sub_columns(flow)
+            current_subs = flow_metrics.current_sub_column_medians_by_swimlane(flow)
+            completed_subs = flow_metrics.completed_sub_column_medians_by_swimlane(flow, flow_range)
             blocked = flow_metrics.blocked_time(flow, flow_range)
             # Everything read from the flow service is now in the dicts above.
             del flow
@@ -2075,6 +2117,16 @@ class BoardAnalyticsMixin:
                     "age_work_avg_days_per_column": _rounded({
                         col.name: _mean(current_work.get(swimlane.id, {}).get(col.uid, [])) for col in gated_columns
                     }),
+                    # Additive (#2764): per-sub-column medians, keyed like the
+                    # maps above, only where this lane has a sample.
+                    "throughput_sub_column_medians": {
+                        col.name: completed_subs[swimlane.id][col.uid]
+                        for col in gated_columns if col.uid in completed_subs.get(swimlane.id, {})
+                    },
+                    "age_sub_column_medians": {
+                        col.name: current_subs[swimlane.id][col.uid]
+                        for col in gated_columns if col.uid in current_subs.get(swimlane.id, {})
+                    },
                     "deal_velocity_days": (
                         round(sum(deal_velocity_days) / len(deal_velocity_days), 1)
                         if deal_velocity_days else None
@@ -2184,6 +2236,8 @@ class BoardAnalyticsMixin:
                 "stale_warning_pct": board.stale_warning_pct,
                 # Additive (#1149): blocked time per column and top reasons.
                 "blocked": blocked,
+                # Additive (#2764): the gated, not-done columns' sub-columns, by column name.
+                "sub_columns": {col.name: stage_subs[col.uid] for col in gated_columns},
                 **({"sampled": sampled, "swimlanes_total": swimlanes_total} if limit is not None else {}),
             })
 

@@ -83,6 +83,12 @@ class AnalyticsSingleHistoryTests(_Shape):
         # TOP_BLOCK_REASONS reasons, so the count equals the list length.
         for key, body in got.items():
             self.assertEqual(body["blocked"].pop("reason_count"), len(body["blocked"]["top_reasons"]), key)
+        # The sub-column medians are additive too (#2764): empty on this ungated board.
+        for body in got.values():
+            self.assertEqual(body.pop("sub_columns"), {})
+            for lane in body["swimlanes"]:
+                self.assertEqual(lane.pop("age_sub_column_medians"), {})
+                self.assertEqual(lane.pop("throughput_sub_column_medians"), {})
         with open(os.path.join(os.path.dirname(__file__), "fixtures", "analytics_2427_pinned.json")) as fh:
             self.assertEqual(got, json.load(fh))
 

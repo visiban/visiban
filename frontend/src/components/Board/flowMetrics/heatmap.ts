@@ -50,10 +50,31 @@ export interface SwimlaneStat {
   /** Gated stages only (#2750): the mean work time of the same visits as the wait means, so work + wait pair up. */
   throughput_work_avg_days_per_column?: Record<string, number | null>;
   age_work_avg_days_per_column?: Record<string, number | null>;
+  /**
+   * Gated stages (#2764): column name, then `sub_column_uid`, to the median time in that
+   * sub-column. Only entries with a sample. Absent from a server older than this field.
+   */
+  throughput_sub_column_medians?: Record<string, Record<string, SubColumnMedian>>;
+  age_sub_column_medians?: Record<string, Record<string, SubColumnMedian>>;
   deal_velocity_days: number | null;
   stalled_cards: StalledCard[];
   /** Only with `limit` (#2429): stalled cards before the cut, which keeps the longest-unmoved. */
   stalled_cards_total?: number;
+}
+
+/** One swimlane's median time in one sub-column (#2764). */
+export interface SubColumnMedian {
+  /** Null under 5 samples. */
+  median_days: number | null;
+  sample_size: number;
+}
+
+/** One current sub-column of a split column (#2764). */
+export interface HeatmapSubColumn {
+  sub_column_uid: string;
+  name: string;
+  /** The column's last sub-column, counted as wait time. */
+  is_wait: boolean;
 }
 
 /** Manual blocked time in the analytics window (#1149). */
@@ -75,6 +96,8 @@ export interface AnalyticsData {
   columns: string[];
   done_columns?: string[];
   swimlanes: SwimlaneStat[];
+  /** Split columns (#2764): column name to its sub-columns in board order. Absent from an older server. */
+  sub_columns?: Record<string, HeatmapSubColumn[]>;
   stalled_threshold_days: number;
   staleness_threshold_days: number;
   stale_warning_pct: number;
@@ -143,9 +166,12 @@ export function buildCsv(data: AnalyticsData, mode: ViewMode): string {
   // Split columns (#2750): work and wait come after every existing column, so a script that reads
   // the file by position keeps working. A column is split when any swimlane carries its wait mean.
   const split = splitColumns(data, mode).filter(c => cols.includes(c));
+  // One column per sub-column (#2764), after the work and wait columns, for the same reason.
+  const subs = cols.flatMap(c => subColumnsOf(data, c).map(s => ({ col: c, ...s })));
   const header = [
     "Swimlane", ...cols.map(c => `${modeLabel} (${c}, days)`), "Velocity (days)", "Stalled cards",
     ...split.flatMap(c => [`${modeLabel} (${c}, work days)`, `${modeLabel} (${c}, wait days)`]),
+    ...subs.map(s => `${modeLabel} (${s.col}, ${s.name}, median days)`),
   ];
   const rows = data.swimlanes.map(sw => {
     const avgMap = mode === "age"
@@ -160,9 +186,21 @@ export function buildCsv(data: AnalyticsData, mode: ViewMode): string {
         const { work, wait } = splitMaps(sw, mode);
         return [work?.[c] ?? "", wait?.[c] ?? ""];
       }),
+      ...subs.map(s => subMedianOfCell(sw, s.col, s.sub_column_uid, mode)?.median_days ?? ""),
     ];
   });
   return [header, ...rows].map(r => r.map((element) => csvField(element)).join(",")).join("\n");
+}
+
+/** A column's sub-columns (#2764), `[]` for a plain column. Column names are member text, so own keys only. */
+export function subColumnsOf(data: AnalyticsData, col: string): HeatmapSubColumn[] {
+  return data.sub_columns && Object.hasOwn(data.sub_columns, col) ? data.sub_columns[col] : [];
+}
+
+/** One swimlane's median in one sub-column (#2764), or null when it has no sample there. */
+export function subMedianOfCell(sw: SwimlaneStat, col: string, subUid: string, mode: ViewMode): SubColumnMedian | null {
+  const medians = mode === "age" ? sw.age_sub_column_medians : sw.throughput_sub_column_medians;
+  return medians && Object.hasOwn(medians, col) ? medians[col][subUid] ?? null : null;
 }
 
 /** The work and wait mean maps of one mode (#2750); absent from a server older than 1.3. */
