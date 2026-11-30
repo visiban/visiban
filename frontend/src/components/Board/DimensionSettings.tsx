@@ -24,10 +24,10 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
   const reasonId = `${id}-reason`;
   const [confirming, setConfirming] = useState(false);
   // Only a saved dimension that is still on can be locked: an unsaved "on" must stay reversible.
+  // A stage track, or an entry requirement that this dimension be done (#2831), is what locks it.
   const locked = lockReason !== null && saved && checked;
   const showConfirm = confirming && checked && !locked;
 
-  // An entry requirement that this dimension be done locks the switch instead (#2831).
   const message = `Turn off dimension? Saving will delete every card's dimension plan (owner, next action, target date) for ${fieldName}, with no history entry. Card values are kept.`;
   useConfirmAnnouncement(showConfirm ? message : null);
 

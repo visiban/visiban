@@ -807,7 +807,13 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             from .services.planned_children import clear_for_deleted_column
 
             clear_for_deleted_column(obj, actor=request.user)
+            # The CASCADE removes this stage's tracks; a field left with no
+            # track loses its lane exceptions, as on the REST delete (#2832).
+            from .services.stages import clear_orphan_lane_exceptions, record_lane_updates
+
+            tracked = list(obj.stage_tracks.values_list("field_definition_id", flat=True))
             super().delete_model(request, obj)
+            record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), request.user.pk)
             announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_COLUMN_DELETED, {"column_uid": column_uid}, actor_id=request.user.pk
@@ -841,7 +847,19 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             from .services.planned_children import clear_for_deleted_columns
 
             clear_for_deleted_columns(list(queryset.values_list("pk", flat=True)), actor=request.user)
+            # As in delete_model (#2832). Read before the CASCADE.
+            from .models import StageTrack
+            from .services.stages import clear_orphan_lane_exceptions, record_lane_updates
+
+            tracked = list(
+                StageTrack.objects.filter(column__in=queryset.values("pk"))
+                .values_list("field_definition_id", flat=True)
+            )
             super().delete_queryset(request, queryset)
+            lane_ids = clear_orphan_lane_exceptions(tracked)
+            for board_id in sorted({b for b, _uid in deleted}):
+                # Filters the lanes by board, so each board gets only its own.
+                record_lane_updates(board_id, lane_ids, request.user.pk)
             for b in rollup_boards:
                 announce_column_rollup_changed(b, rollup_before[b.pk], actor_id=request.user.pk)
             for board_id, column_uid in deleted:

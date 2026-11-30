@@ -7,7 +7,8 @@ they locked the field's Dimension switch.
 
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.contrib import admin
+from django.test import RequestFactory, TestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -94,6 +95,29 @@ class StageTrackRemovalTests(TestCase):
         self.assertEqual(resp.status_code, 204)
         self.assertEqual(self.exempt_fields(), {self.docs.pk})
         self.assertEqual(self.lane_frames(), [[self.docs.pk]])
+
+    def admin_delete(self, method, target):
+        request = RequestFactory().post("/")
+        request.user = self.user
+        getattr(admin.site._registry[Column], method)(request, target)
+
+    def test_admin_column_deletes_remove_the_exceptions_too(self):
+        for method in ("delete_model", "delete_queryset"):
+            with self.subTest(method=method):
+                SwimlaneTrackException.objects.all().delete()
+                BoardEvent.objects.all().delete()
+                column = Column.objects.create(board=self.board, name=method, position=5)
+                self.track(column, self.legal)
+                self.track(column, self.docs, 1)
+                if not self.ship.stage_tracks.exists():
+                    self.track(self.ship, self.docs)
+                self.exempt(self.legal)
+                self.exempt(self.docs)
+                self.admin_delete(
+                    method, column if method == "delete_model" else Column.objects.filter(pk=column.pk),
+                )
+                self.assertEqual(self.exempt_fields(), {self.docs.pk})
+                self.assertEqual(self.lane_frames(), [[self.docs.pk]])
 
     def test_turning_off_deletes_an_exception_already_left_without_a_track(self):
         # What a database written before #2832, or a board import, can hold.

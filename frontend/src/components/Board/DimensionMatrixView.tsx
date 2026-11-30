@@ -86,7 +86,7 @@ export default function DimensionMatrixView({
     labels: filters.labelIds,
     priorities: filters.priorities,
   }), [shownIds, dims, sortGroup, seg, filters]);
-  const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).join(","));
+  const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).sort((a, b) => a - b).join(","));
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
   const now = useMemo(() => nowProp ?? Date.now(), [nowProp, data]);
@@ -106,6 +106,25 @@ export default function DimensionMatrixView({
     const t = setTimeout(() => setNotice(""), 3000);
     return () => clearTimeout(t);
   }, [notice]);
+
+  // #2830: a dimension turned off or deleted (by anyone) leaves this view's own choices naming it, and the
+  // server answers 400 for a `dims`, `sort` or `seg` entry that is not a dimension. Drop them.
+  useEffect(() => {
+    const live = new Set(allDims.map((d) => d.id));
+    const sortGone = sortGroup.sort.kind === "dim" && !live.has(sortGroup.sort.fieldId);
+    const segGone = Object.keys(seg).map(Number).filter((id) => !live.has(id));
+    if (shownIds?.some((id) => !live.has(id))) {
+      const kept = shownIds.filter((id) => live.has(id));
+      setShownIds(kept.length ? kept : null);
+    }
+    if (sortGone) setSortGroup((p) => ({ ...p, sort: BOARD_ORDER }));
+    if (segGone.length) setSeg((s) => Object.fromEntries(Object.entries(s).filter(([id]) => live.has(Number(id)))));
+    if (sortGone || segGone.length) setNotice("A dimension was removed; its filter and sort were cleared");
+  }, [allDims, shownIds, sortGroup, seg]);
+  // A column that disappears under the focused cell must not take the grid's only Tab stop with it.
+  useEffect(() => {
+    setFocus((f) => (f.col > dims.length ? { ...f, col: dims.length } : f));
+  }, [dims.length]);
 
   const openPeek = useCallback((rowIdx: number, col: number) => {
     const row = rows[rowIdx];

@@ -7,7 +7,7 @@
  * can dispatch synthetic WebSocket events and assert which prop was called.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, act, screen } from '@testing-library/react'
+import { render, act, screen, waitFor } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import * as cardsApi from '../api/cards'
 import { useRollupLoading } from '../components/Card/rollupLoading'
@@ -61,16 +61,19 @@ vi.mock('@dnd-kit/sortable', () => ({
   arrayMove: vi.fn(),
   useSortable: () => ({ setNodeRef: () => {}, attributes: {}, listeners: {}, transform: null, transition: undefined, isDragging: false }),
 }))
-const { mockLocationState } = vi.hoisted(() => ({ mockLocationState: { current: null as unknown } }))
+const { mockLocationState, mockSearch } = vi.hoisted(() => ({ mockLocationState: { current: null as unknown }, mockSearch: { current: '' } }))
 vi.mock('react-router-dom', () => ({
   // BoardView reads navigation state for the board-invite joined notice (#1444).
   useLocation: () => ({ pathname: '/', search: '', hash: '', state: mockLocationState.current, key: 'default' }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => [new URLSearchParams(mockSearch.current), vi.fn()],
   useNavigate: () => vi.fn(),
 }))
 vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
+}))
+vi.mock('../components/Board/DimensionMatrixView', () => ({
+  default: ({ refreshKey }: { refreshKey?: number }) => <div data-testid="matrix-stub" data-refresh-key={refreshKey} />,
 }))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
@@ -1547,5 +1550,24 @@ describe('BoardView — a dimension turned off or on re-reads the board (#2830)'
 
   it('does not compare one board with another', async () => {
     expect(await change([{ id: 1, is_dimension: true }], [{ id: 1 }], 2)).not.toHaveBeenCalled()
+  })
+})
+
+describe('BoardView — the open matrix re-reads when a lane changes (#2830)', () => {
+  it('bumps the matrix on swimlane.updated, which carries the not-applicable marks', async () => {
+    vi.clearAllMocks()
+    mockSearch.current = 'layout=matrix'
+    try {
+      const dim = { id: 1, uid: 'cf1', name: 'Legal', field_type: 'dropdown', choices: [], position: 0, is_dimension: true }
+      const board = makeBoard({ custom_field_definitions: [dim] as unknown as BoardFull['custom_field_definitions'] })
+      mockBoardContextValue = makeContext({ board })
+      render(<BoardView />)
+      const stub = await screen.findByTestId('matrix-stub')
+      expect(stub).toHaveAttribute('data-refresh-key', '0')
+      act(() => { getOnEvent.dispatch({ event: 'swimlane.updated', data: board.swimlanes[0] as unknown as Record<string, unknown> }) })
+      await waitFor(() => expect(screen.getByTestId('matrix-stub')).toHaveAttribute('data-refresh-key', '1'), { timeout: 4000 })
+    } finally {
+      mockSearch.current = ''
+    }
   })
 })

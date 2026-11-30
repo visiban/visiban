@@ -393,6 +393,8 @@ The "Lane over limit" row of § System signals reserves the signal; this section
 
 ## Dimension matrix (#1924)
 
+- View state that names a dimension (shown columns, sort, state segment) is pruned when that dimension goes away, and the status region says so when a sort or segment was cleared (#2830).
+
 The Board tab's Matrix layout (`DimensionMatrixView`, `DimensionMatrixPeek`, rules in `utils/dimensionMatrix.ts`). Four patterns new with it:
 
 - **Matrix cell: four resolutions by shape, never color alone.** Open is a hollow ring on `bg-surface` with a bold state name; Done a check on `bg-success/10` with muted text and no owner; Not applicable a dash on `bg-canvas` with diagonal `--border-subtle` stripes; Not set a dashed ring with a center dot (distinct from Open's plain ring) and a dashed `border-line-strong` border with no fill. A lane-rule cell reads "Not applicable" with "Lane rule" in place of the age. Stale (open or not set, unchanged for `staleness_threshold_days` or more) is a clock icon with `text-warning font-semibold`; done and not applicable never go stale. The lock icon shows only on an open or not-set cell with a `blocks_column_id`. The empty owner is always the word **Unassigned**, never "No owner"; the resolution word is always **done**, never "satisfied". The cell's accessible name runs dimension, state, resolution, age, stale, owner, what it blocks, card (`cellLabel`).
