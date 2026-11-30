@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { archiveErrors, newerMarkers, pagesNotAtTag, readSnapshot } from './check-archive.mjs'
+import { archiveErrors, newerMarkers, nextSlug, pagesNotAtTag, readSnapshot } from './check-archive.mjs'
 
 let passed = 0
 const t = (name, fn) => {
@@ -62,6 +62,11 @@ t('a missing tag is accepted only for the newest listed version', () => {
   assert.match(errors[0], /^v1\.2: tag v1\.2\.0 not found/)
   // and its markers are still checked without the tag
   assert.equal(archiveErrors(V12, () => [['index.md', 'new in 1.3']], none).length, 1)
+})
+
+t('docs/ is held to the minor after the newest listed version', () => {
+  assert.equal(nextSlug(V12), 'v1.3')
+  assert.equal(nextSlug([{ slug: 'v1.9' }]), 'v1.10')
 })
 
 console.log(`${passed} tests passed`)

@@ -7,6 +7,9 @@
 //      "new in 1.3", "since 1.3", "added in 1.3", "changed in 1.3"; or
 //   2. it has a page that did not exist under docs/ at its release tag.
 //
+// docs/ is held to (1) as well, for the release being written (the minor after
+// the newest listed one): the cut would otherwise be the first to refuse it.
+//
 // scripts/cut-version.mjs runs (1) on the pages it is about to write; the tag
 // does not exist yet at a cut, and every page comes from docs/, so (2) is for
 // the build. A missing tag is accepted only for the newest listed version (the
@@ -83,6 +86,12 @@ export function archiveErrors(versions, read, filesAt) {
   return errors
 }
 
+/** The slug `docs/` will be cut as: the minor after the newest listed version. */
+export function nextSlug(versions) {
+  const [, major, minor] = /^v(\d+)\.(\d+)/.exec(versions[0].slug)
+  return `v${major}.${Number(minor) + 1}`
+}
+
 function gitFilesAt(tag) {
   const git = (...args) => execFileSync('git', ['-C', site, ...args], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] })
   try {
@@ -97,6 +106,8 @@ function gitFilesAt(tag) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { versions } = await import('../docs-versions.mjs')
   const errors = archiveErrors(versions, (slug) => readSnapshot(join(site, 'src/content/docs', slug)), gitFilesAt)
+  const next = nextSlug(versions)
+  for (const m of newerMarkers(next, readSnapshot(join(site, '../docs')))) errors.push(`docs/${m.page}:${m.line}: marks a release newer than ${next}, so cutting ${next} would fail: ${m.text}`)
   for (const e of errors) console.error(`ARCHIVE ${e}`)
   console.log(`archive: ${versions.length} versions, ${errors.length} problems`)
   process.exitCode = errors.length ? 1 : 0
