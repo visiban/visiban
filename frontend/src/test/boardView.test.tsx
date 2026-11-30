@@ -1161,7 +1161,12 @@ describe('BoardView', () => {
       row.focus()
       fireEvent.keyDown(row, { key: 's' })
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
-      // No dialog target: the shortcut still works.
+      // The panel is modal, so a key from <body> is held back too (#2710).
+      fireEvent.keyDown(document.body, { key: 's' })
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      // Panel closed: the shortcut works.
+      fireEvent.keyDown(row, { key: 'Escape' })
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
       fireEvent.keyDown(document.body, { key: 's' })
       expect(screen.getByTestId('summary-view')).toBeInTheDocument()
     })
@@ -1249,6 +1254,27 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
       expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
       expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+    })
+
+    it.each(['a', 'b', 'c', 'e', 'f', 'h', 's', 'y', '.', '/'])('"%s" does not act on the board while a modal dialog is open (#2710)', (key) => {
+      render(<BoardView {...defaultProps()} />)
+      const modal = document.createElement('div')
+      modal.setAttribute('aria-modal', 'true')
+      document.body.appendChild(modal)
+      try {
+        expect(fireEvent.keyDown(document.body, { key })).toBe(true)
+        expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+        expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+        // The card sheet's own dialog does not count: the board beside it stays usable (#2273).
+        modal.setAttribute('data-shortcut-scope', 'card-sheet')
+        expect(fireEvent.keyDown(document.body, { key: '.' })).toBe(false)
+        fireEvent.keyDown(document.body, { key: '.' })
+        modal.removeAttribute('data-shortcut-scope')
+      } finally {
+        modal.remove()
+      }
+      expect(fireEvent.keyDown(document.body, { key })).toBe(false)
     })
 
     it('S switches to the Summary view', () => {
@@ -1597,7 +1623,8 @@ describe('BoardView', () => {
         mockSavedFilters = [{ id: 5, name: 'High only', state_json: {}, state_version: 1, created_at: '' }]
         mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
         mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card] }) })
-        render(<ToastProvider><BoardView {...defaultProps()} currentUser={{ id: 7 } as never} /></ToastProvider>)
+        // Tour done: its modal would hold the `f` below back (#2710).
+        render(<ToastProvider><BoardView {...defaultProps()} currentUser={{ id: 7, has_completed_tour: true } as never} /></ToastProvider>)
         fireEvent.keyDown(document, { key: 'f' })
       }
       afterEach(() => { mockSavedFilters = [] })
@@ -3829,6 +3856,40 @@ describe('BoardView', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer' }) })
       render(<BoardView currentUser={fakeUser} />)
       expect(screen.getByTestId('swim-20')).toHaveAttribute('data-can-edit', 'false')
+    })
+  })
+
+  describe('`l` is scoped like the other single keys (#2767, #2710)', () => {
+    const lensUser = { ...fakeUser, git_lens_enabled: true } as User
+
+    async function onBoardTabWithLens() {
+      vi.mocked(getLensConnection).mockResolvedValueOnce({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
+      const utils = render(<BoardView currentUser={lensUser} />)
+      await screen.findByTestId('lens-view')
+      fireEvent.keyDown(document.body, { key: 'b' })
+      expect(screen.queryByTestId('lens-view')).not.toBeInTheDocument()
+      return utils
+    }
+
+    it('does not reach the board from inside the card sheet, but does outside it', async () => {
+      const { container } = await onBoardTabWithLens()
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'card-sheet')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      expect(fireEvent.keyDown(inner, { key: 'l' })).toBe(true)
+      expect(screen.queryByTestId('lens-view')).not.toBeInTheDocument()
+      expect(fireEvent.keyDown(document.body, { key: 'l' })).toBe(false)
+      expect(screen.getByTestId('lens-view')).toBeInTheDocument()
+    })
+
+    it('leaves Ctrl/Cmd/Alt+L to the browser when a lens tab exists', async () => {
+      await onBoardTabWithLens()
+      for (const mod of ['metaKey', 'ctrlKey', 'altKey']) {
+        expect(fireEvent.keyDown(document.body, { key: 'l', [mod]: true })).toBe(true)
+      }
+      expect(screen.queryByTestId('lens-view')).not.toBeInTheDocument()
     })
   })
 

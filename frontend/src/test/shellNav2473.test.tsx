@@ -84,6 +84,8 @@ describe('BoardSwitcher (#2473)', () => {
     fireEvent.click(trigger)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const dialog = screen.getByRole('dialog', { name: 'Switch board' })
+    // The board's single-key shortcuts skip this popover (#2710).
+    expect(dialog).toHaveAttribute('data-shortcut-scope', 'popover')
     const combo = within(dialog).getByRole('combobox', { name: 'Find a board' })
     expect(combo).toHaveFocus()
     const list = within(dialog).getByRole('listbox')

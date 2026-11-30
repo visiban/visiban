@@ -37,7 +37,28 @@ describe('KeyboardShortcutsOverlay', () => {
       'Esc | Close the preview and return to the row that opened it',
     ]))
     expect(rows('Lane order and board switcher')).toHaveLength(3)
-    expect(rows('Cards')).toContain('Esc | In an open card, cancel the open edit or prompt, then close the card')
+    expect(rows('Cards')).toEqual(expect.arrayContaining([
+      'Esc | In an open card, cancel the open edit or prompt, then close the card',
+      '⌘Enter | In the override reason box, submit the reason',
+      '⌘Enter | In the bulk-add checklist box, add the items',
+    ]))
+    expect(rows('Command palette')).toContain('⌘Enter | Open a board result in a new tab')
+    expect(rows('Children mode')).toEqual([
+      '↑ ↓ ← → | Move between parents and children',
+      'Home / End | First or last cell in the row; add Ctrl for the whole grid',
+      '⇧Enter | On a parent row, open the parent card',
+      'Esc | Leave the grid',
+    ])
+    expect(rows('Matrix')).toEqual([
+      '↑ ↓ ← → | Move between cells',
+      'Home / End | First or last cell in the row; add ⌘ or Ctrl for the whole grid',
+      'Page Up / Page Down | Move ten rows',
+      'Enter / Space | Open the cell\'s detail',
+    ])
+    expect(rows('History view')).toEqual([
+      '↑ / ↓ | Move between history rows',
+      'Enter | Open the focused row\'s detail',
+    ])
   })
 
   it('scrolls only the list, as a focusable named region (#1455)', () => {

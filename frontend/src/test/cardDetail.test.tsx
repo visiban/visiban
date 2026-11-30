@@ -1,4 +1,5 @@
 import type { MoveOutcome } from '../hooks/useBoard'
+import { isCardSheetKey } from '../utils/keyboard'
 import { StrictMode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -179,6 +180,20 @@ describe('CardDetail', () => {
   it('scopes the sheet root so board single-key shortcuts skip it (#2767)', () => {
     render(<CardDetail {...defaultProps()} />)
     expect(screen.getByRole('dialog').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+  })
+
+  // Without the root's DOM attribute only the capture handler can identify the key, which is
+  // the position of any layer the sheet portals to <body>.
+  it('marks a key that the DOM attribute cannot see, as from a portaled layer (#2710)', () => {
+    render(<CardDetail {...defaultProps()} />)
+    const dialog = screen.getByRole('dialog')
+    dialog.closest('[data-shortcut-scope="card-sheet"]')!.removeAttribute('data-shortcut-scope')
+    let marked = false
+    const listener = (e: KeyboardEvent) => { marked = isCardSheetKey(e) }
+    document.addEventListener('keydown', listener)
+    fireEvent.keyDown(dialog, { key: 'e' })
+    document.removeEventListener('keydown', listener)
+    expect(marked).toBe(true)
   })
 
   it('uses role="dialog" with proper ARIA attributes', () => {

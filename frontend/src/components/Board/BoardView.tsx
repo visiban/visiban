@@ -2364,6 +2364,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       // A modified letter belongs to the browser or OS (Ctrl/Cmd+C, F, S, A, L...), never to a
       // single-key shortcut: without this, copy and find were swallowed on the board (#2710).
       if (inCardSheet || e.metaKey || e.ctrlKey || e.altKey) return;
+      // As in shouldIgnoreGlobalShortcut: with a modal dialog open (shortcuts help, board settings,
+      // export, Analytics drill-down), a single key must not act on the board behind it. The card
+      // sheet and peek are excepted: the board stays usable beside them, so only keys from inside
+      // them are held back (above), and a view key from the board still closes the peek (#2273).
+      const otherModal = Array.from(document.querySelectorAll('[aria-modal="true"]'))
+        .some((el) => !el.closest('[data-shortcut-scope="card-sheet"]'));
+      if (otherModal) return;
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.
         // Reuses setView's replace-history behavior so tab switching doesn't

@@ -23,7 +23,8 @@ Single-letter shortcuts are suppressed when focus is in an input, textarea, sele
 Two more rules:
 
 - **An open card or card peek keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. While focus is inside it, no single-key board shortcut (<kbd>B</kbd> <kbd>S</kbd> <kbd>H</kbd> <kbd>A</kbd> <kbd>L</kbd> <kbd>E</kbd> <kbd>F</kbd> <kbd>C</kbd> <kbd>Y</kbd> <kbd>.</kbd> <kbd>/</kbd>) acts on the board behind it. The card is a modal dialog, so <kbd>?</kbd>, <kbd>[</kbd> and <kbd>G</kbd> <kbd>U</kbd> do not fire there either. Modifier chords still do.
-- **A letter held with Ctrl, ⌘ or Alt is not a Visiban shortcut** <span class="vb-version" title="Added in 1.3">1.3+</span>. Copy, find, select all and your browser's other chords behave as usual on the board.
+- **An open dialog or menu keeps its keys** <span class="vb-version" title="Added in 1.3">1.3+</span>. No single-key board shortcut fires while a dialog is open (the shortcuts overlay, Board settings, export, an Analytics drill-down, the Filter panel), or while focus is in the board switcher or the Lane order popover. The card and card peek follow the rule above. <kbd>Space</kbd> inside a dialog, card or popover presses the focused control instead of arming board panning.
+- **A single-letter shortcut never fires with Ctrl, ⌘ or Alt held** <span class="vb-version" title="Added in 1.3">1.3+</span>. Visiban's own chords, such as <kbd>⌘K</kbd>, <kbd>⌘⇧L</kbd> and <kbd>⌘⇧E</kbd> (<kbd>Ctrl</kbd> on Linux and Windows), still work; copy, find, select all and your browser's other chords behave as usual on the board.
 
 <a id="navigation-works-on-every-authenticated-page"></a>
 
@@ -72,7 +73,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](permissions.md#permission-matrix)) |
 | <kbd>.</kbd> | Open the overflow menu |
-| <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card instead; Space anywhere else pans) |
+| <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card, and Space inside a dialog, card or popover presses the focused control; otherwise Space pans) |
 
 - **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
 - **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
@@ -85,6 +86,8 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In an override reason box, submit the reason and the move or assignment it overrides |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | In the bulk-add checklist box, add the items |
 
 ## Filter panel
 
@@ -181,6 +184,7 @@ Hovering a card never makes it the target. With none of these, typing a card com
 | Key | In the palette |
 |---|---|
 | <kbd>→</kbd> | On a card result: show that card's commands |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | On a board result: open the board in a new tab |
 | <kbd>←</kbd> or <kbd>Backspace</kbd> (empty search) | Go back one level |
 | <kbd>Esc</kbd> | Go back one level; close the palette from the top level |
 
@@ -215,7 +219,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Visiban claims a chord only while its page has focus. These are known default bindings, not tested in each browser and operating system, and an extension or OS shortcut can take a chord before Visiban sees it.
+Visiban claims a chord only while its page has focus. These are known default bindings. They have not been tested in each browser and operating system (tracked in [#2825](https://gitlab.com/visiban/visiban/-/issues/2825)), and an extension or OS shortcut can take a chord before Visiban sees it.
 
 | Chord | Also used by | If it does not reach Visiban |
 |---|---|---|
@@ -224,6 +228,7 @@ Visiban claims a chord only while its page has focus. These are known default bi
 | <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Password manager autofill (for example 1Password) | Use the **Activity** button |
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
+| <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
 
 <kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. No 1.3 shortcut uses <kbd>Alt</kbd> (<kbd>Option</kbd>).
 

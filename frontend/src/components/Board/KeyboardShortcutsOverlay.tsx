@@ -51,6 +51,7 @@ const globalShortcutSection = (): ShortcutSection => ({
 // the same groups; change both together.
 function buildSections(showLens: boolean): ShortcutSection[] {
   const shiftEnter = formatShortcut({ shift: true, key: "Enter" });
+  const modEnter = formatShortcut({ mod: true, key: "Enter" });
   return [
     {
       heading: "Board views",
@@ -85,6 +86,8 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: `Shift+click / ${shiftEnter}`, description: "Show the focused or clicked card's read-only summary (peek)" },
         { key: `Menu / ${formatShortcut({ shift: true, key: "F10" })}`, description: "Open the focused card's action menu" },
         { key: "Esc", description: "In an open card, cancel the open edit or prompt, then close the card" },
+        { key: modEnter, description: "In the override reason box, submit the reason" },
+        { key: modEnter, description: "In the bulk-add checklist box, add the items" },
       ],
     },
     {
@@ -147,7 +150,10 @@ function buildSections(showLens: boolean): ShortcutSection[] {
     },
     {
       heading: "Command palette",
-      rows: [{ key: "→ / ←", description: "Show a card result's actions / go back" }],
+      rows: [
+        { key: "→ / ←", description: "Show a card result's actions / go back" },
+        { key: modEnter, description: "Open a board result in a new tab" },
+      ],
     },
   ];
 }

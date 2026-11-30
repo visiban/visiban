@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within, act } from '@testing-library/react'
+import { render, screen, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
+import { isCardSheetKey } from '../utils/keyboard'
 import CardPeekSheet, { dwellKey } from '../components/Card/CardPeekSheet'
 import type { BoardFull, Card, CardMovement } from '../types'
 
@@ -779,5 +780,19 @@ describe('CardPeekSheet shortcut scope (#2767)', () => {
   it('scopes the peek root so board single-key shortcuts skip it', () => {
     setup()
     expect(screen.getByTestId('card-peek-sheet').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+  })
+
+  // Without the root's DOM attribute only the capture handler can identify the key, which is
+  // the position of any layer the peek portals to <body>.
+  it('marks a key that the DOM attribute cannot see, as from a portaled layer (#2710)', () => {
+    setup()
+    const sheet = screen.getByTestId('card-peek-sheet')
+    sheet.closest('[data-shortcut-scope="card-sheet"]')!.removeAttribute('data-shortcut-scope')
+    let marked = false
+    const listener = (e: KeyboardEvent) => { marked = isCardSheetKey(e) }
+    document.addEventListener('keydown', listener)
+    fireEvent.keyDown(sheet, { key: 'e' })
+    document.removeEventListener('keydown', listener)
+    expect(marked).toBe(true)
   })
 })
