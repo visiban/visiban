@@ -6,11 +6,21 @@ anchor, so nothing a spec writes may read the clock's date instead.
 
 import datetime
 import io
+from unittest import mock
 
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 
+from boards.management.commands._demo_site_connected import DIMENSION_PLANS
 from boards.management.commands.seed_demo_data import DEMO_SITE_BOARDS, Command
-from boards.models import Card, CardMovement, CustomFieldValue
+from boards.models import (
+    Card,
+    CardActivity,
+    CardChecklist,
+    CardDimensionPlan,
+    CardMovement,
+    CustomFieldValue,
+)
 from boards.tests.test_seed_demo_data import _DEMO_SITE_SETTINGS
 
 #: Far from any day the tests run on, so a clock-derived date cannot match.
@@ -41,3 +51,19 @@ class DemoSiteAnchorTests(TestCase):
                     self.assertEqual(stored.value, day(value[1]).isoformat(), (title, name))
                     relative += 1
         self.assertGreater(relative, 0)
+
+    def test_the_connected_layer_is_dated_from_the_given_anchor(self):
+        with mock.patch.object(Command, "_demo_site_anchor", return_value=ANCHOR):
+            call_command("seed_demo_data", demo_site=True, stdout=io.StringIO(), stderr=io.StringIO())
+
+        def day(offset):
+            return ANCHOR.date() + datetime.timedelta(days=offset)
+
+        self.assertEqual(
+            sorted(CardDimensionPlan.objects.values_list("next_action", "target_date")),
+            sorted((action, day(days)) for _name, _column, _value, action, days in DIMENSION_PLANS),
+        )
+        entry = CardActivity.objects.get(event_type=CardActivity.EventType.CHECKLIST_ITEM_DUE_CHANGED)
+        self.assertEqual(entry.to_value, day(5).isoformat())
+        item = CardChecklist.objects.get(card=entry.card, text=entry.item_text)
+        self.assertEqual(item.due_date, day(5))

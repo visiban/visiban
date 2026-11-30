@@ -52,6 +52,7 @@ class ExportOrderingTests(TestCase):
         CardChecklist.objects.create(card=card, text="top", position=0)
         CardChecklist.objects.filter(pk=tied[0].pk).update(is_checked=True)
         stamp = timezone.now() - datetime.timedelta(days=1)
+        comments, activities = [], []
         for body in ("one", "two"):
             comment = CardComment.objects.create(card=card, author=user, body=body)
             CardComment.objects.filter(pk=comment.pk).update(created_at=stamp)
@@ -60,6 +61,13 @@ class ExportOrderingTests(TestCase):
                 event_type="comment_added", to_value=body,
             )
             CardActivity.objects.filter(pk=activity.pk).update(created_at=stamp)
+            comments.append(comment)
+            activities.append(activity)
+        # Rewrite the first of each so that, on Postgres, storage order differs
+        # from id order and only the pk tie-break gives the expected result.
+        # SQLite keeps rows in id order, so it may pass without the tie-break.
+        CardComment.objects.filter(pk=comments[0].pk).update(created_at=stamp)
+        CardActivity.objects.filter(pk=activities[0].pk).update(created_at=stamp)
 
         client = APIClient()
         client.force_authenticate(user)

@@ -908,7 +908,8 @@ BOARDS = [
         "trello": "trello_export.json",
     },
     # The dead-simple first-run board (#2600): one swimlane, the Simple Kanban
-    # template's columns minus Review, ten cards, nothing else. The connected
+    # template's columns minus Review, ten visible cards (archived analytics
+    # history aside) and nothing else on the board. The connected
     # boards (#2598) are appended after it. The reset restarts the id sequences,
     # so the order here is each board's URL and appending keeps Sales Territory
     # (Overlay) at /boards/6. The board list is ordered by -updated_at, and this
