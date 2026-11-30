@@ -235,7 +235,7 @@ find_worktree() {
     | awk '/^worktree /{print substr($0, 10)}' \
     | grep -vxF "${REPO_ROOT}" \
     | grep -E "/${needle}(-|$)" \
-    | head -n1
+    | sed -n '1p'
 }
 
 # ERE matching the files wt itself creates in a worktree (.envrc + the symlinks)
@@ -922,7 +922,7 @@ cmd_stash() {
       # files are left alone, as `git stash create` does not capture them.
       git -C "$CURRENT_TOPLEVEL" reset --hard -q HEAD
       ok "stashed to ${ref} — restore with: scripts/wt stash pop"
-      if [[ -n "$(git -C "$CURRENT_TOPLEVEL" ls-files --others --exclude-standard 2>/dev/null | head -n1)" ]]; then
+      if [[ -n "$(git -C "$CURRENT_TOPLEVEL" ls-files --others --exclude-standard 2>/dev/null | sed -n '1p')" ]]; then
         warn "untracked files were NOT stashed (git stash create does not capture them)"
       fi
       ;;
@@ -1030,7 +1030,7 @@ cmd_doctor() {
 
   if command -v docker >/dev/null 2>&1; then
     local up
-    up="$(docker ps --filter "name=^${COMPOSE_PROJECT_NAME_DEFAULT}-" --format '{{.Names}}' 2>/dev/null | head -3 | tr '\n' ' ' || true)"
+    up="$(docker ps --filter "name=^${COMPOSE_PROJECT_NAME_DEFAULT}-" --format '{{.Names}}' 2>/dev/null | sed -n '1,3p' | tr '\n' ' ' || true)"
     if [[ -n "$up" ]]; then
       ok "  docker stack '${COMPOSE_PROJECT_NAME_DEFAULT}' up: ${up}"
     else

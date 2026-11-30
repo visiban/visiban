@@ -48,7 +48,7 @@ list_ga_desc() {
 # Reads tag names on stdin, prints the latest GA tag.
 pick_latest_ga() {
   local picked
-  picked="$(list_ga_desc | head -n 1)" || true
+  picked="$(list_ga_desc | sed -n '1p')" || true
   [ -n "${picked}" ] || return 1
   printf '%s\n' "${picked}"
 }
@@ -76,7 +76,7 @@ tag_chart_version() {
     git fetch -q --no-tags --depth=1 "${remote}" "refs/tags/${tag}:refs/tags/${tag}" >&2 || return 1
   fi
   git show "${tag}:helm/visiban/Chart.yaml" 2>/dev/null \
-    | sed -n 's/^version:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}.*/\1/p' | head -n 1
+    | sed -n 's/^version:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}.*/\1/p' | sed -n '1p'
 }
 
 # Is one release artifact published? kind = backend | frontend | chart. The
