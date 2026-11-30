@@ -571,14 +571,14 @@ CSV export (`Export CSV` button) is available to any board member whose role mee
 | `label_id` | integer | none | Cards now carrying this label of this board. |
 | `group_by` | `swimlane`, `label` or `custom_field` | none | Break the numbers down (see [Breakdowns](#flow-metric-breakdowns)). On cycle-time, throughput, wip-age, dwell and overview; ignored elsewhere. |
 | `group_by_field_id` | integer | none | A dropdown or checkbox custom field of this board. On cycle-time, throughput, wip-age, dwell and overview it names a card field, is required with `group_by=custom_field` and is refused with any other `group_by`. On `metrics/swimlanes` it names a swimlane field and is honored on its own, with no `group_by`. Ignored on the other endpoints. |
-| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Cap each per-card list at this many entries, `1` or more. On cycle-time, throughput, wip-age, attention and overview; ignored elsewhere, whatever its value. See [Capped lists](#flow-metric-limit). |
+| `limit` | integer or `all` | `all` | *Added in 1.3 (#2429).* Cap each per-card list at this many entries, `1` or more. On cycle-time, throughput, wip-age, attention, overview and, *since 1.3 (#2779)*, the [cumulative-flow `date` drill-down](#flow-metric-day-cards); ignored elsewhere, whatever its value. See [Capped lists](#flow-metric-limit). |
 
 A bad value, or a swimlane or label that is not on this board, returns `400` with `{"detail": "...", "code": "invalid_query_param"}`. A `group_by_field_id` that does not exist, is on another board, or is not a dropdown or checkbox field of the right kind (card field, or swimlane field on `metrics/swimlanes`) gets one and the same `400` (`group_by_field_id: Not a dropdown or checkbox card field on this board.`, or `... swimlane field ...` on `metrics/swimlanes`), so the answer says nothing about the field. A board you cannot access returns `404`.
 
 **Analytics limits** (*added in 1.3*, #2428). These nine endpoints, [`summary`](#get-apiv1boardsidsummary) and [`analytics`](#get-apiv1boardsidanalytics) can also return `503` `analytics_busy` (with `Retry-After: 10`) when no analytics slot comes free in time, `503` `analytics_timeout` (no `Retry-After`) when an admitted request runs past `ANALYTICS_MAX_SECONDS`, and `422` `analytics_too_large` when the request needs more of the board's movement history than one request may hold (`ANALYTICS_MAX_MOVEMENTS`). On `cumulative-flow` and `overview` the cards that rest outside the range are read one at a time and count against a fixed ceiling of four times that setting instead, so an old board's standard range is not refused for its age. The `date` drill-down reads every card of the board whatever the range, and counts each card's few deciding rows against that same ceiling, so a shorter range does not help there. All three bodies are constant; see [Analytics refusals](index.md#analytics-refusals-analytics_busy-analytics_timeout-analytics_too_large). These codes and settings follow the 1.0+ compatibility rules.
 
 <a id="flow-metric-limit"></a>
-**Capped lists** (`limit`, *added in 1.3*, #2429). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list, taken by `cycle-time`, `throughput`, `wip-age`, `attention`, `overview` and [`analytics`](#get-apiv1boardsidanalytics). Its value is a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, every response is exactly what it was before this parameter existed**, so an existing API or MCP client sees no change. An empty `limit=` counts as absent and returns the uncapped response too. Any other value returns `400` (`code: invalid_query_param`, `limit: Must be a positive integer or "all".`).
+**Capped lists** (`limit`, *added in 1.3*, #2429). A per-card list grows with the board: on a board with 12,000 cards in flight, `wip-age` alone is several megabytes. `limit` is an optional cap on each per-card list, taken by `cycle-time`, `throughput`, `wip-age`, `attention`, `overview`, [`analytics`](#get-apiv1boardsidanalytics) and, with `date` only (*added in 1.3*, #2779), [`cumulative-flow`](#flow-metric-day-cards). Its value is a positive integer, or `all` for no cap. **Without `limit`, or with `limit=all`, every response is exactly what it was before this parameter existed**, so an existing API or MCP client sees no change. An empty `limit=` counts as absent and returns the uncapped response too, except on the cumulative-flow `date` drill-down, which refuses it. Any other value returns `400` (`code: invalid_query_param`, `limit: Must be a positive integer or "all".`).
 
 Every number a response states (`sample_size`, `percentiles`, `cycle_time_percentiles`, `wip_count`, `count`, `total`, `median`, the grouping aggregates) is still computed from the whole set. Only the lists shrink:
 
@@ -589,9 +589,10 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 | `throughput` | each period's `card_uids` (and `by_group[].card_uids`) to the first `limit`; `count` is never cut | `sampled` |
 | `attention` | `items` to the first `limit`, in their usual order: cards in progress first, oldest first, then the rest by days without movement, so a card not in progress is cut before any card in progress | `items_total`, `sampled` |
 | `overview` | each section as its own endpoint does | as above, per section |
+| [`cumulative-flow` with `date`](#flow-metric-day-cards) (#2779) | each `columns[]` entry's `card_uids` to the first `limit` | each entry's `card_uids_total`, `sampled` |
 | [`analytics`](#get-apiv1boardsidanalytics) | the `swimlanes` rows to `limit`, the most stalled and hottest kept in board order (#2548), then the shown rows' `stalled_cards` together to `limit`, the longest-unmoved kept | `swimlanes_total`, each row's `stalled_cards_total`, `sampled` |
 
-`sampled` is `true` when a list was actually cut, `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included. Downsampling is deterministic: the same board and query give the same samples. The Analytics page sends `limit=300`. `dwell`, `cumulative-flow`, `swimlanes` and `blocked` have no per-card list to cap and ignore `limit` like any unknown parameter, whatever its value.
+`sampled` is `true` when a list was actually cut, `false` when it fit. `cards` names exactly the cards the cut lists still name, `throughput`'s `by_group[].card_uids` included. Downsampling is deterministic: the same board and query give the same samples. The Analytics page sends `limit=300`, its day drawer included. `dwell`, `swimlanes`, `blocked` and `cumulative-flow` without `date` have no per-card list to cap and ignore `limit` like any unknown parameter, whatever its value.
 
 Response sizes quoted for `limit` are raw JSON bytes. The shipped nginx and Helm frontend configurations gzip `application/json`, so a browser behind them receives much less; daphne itself and the development Vite proxy do not compress, so a development or direct-to-backend client receives the raw size.
 
@@ -745,6 +746,7 @@ The response also carries the done band's rate *(added in 1.3, #2307)*:
 | `completed` | Cards whose first completion (first entry into a done column, the [throughput](../architecture/decisions.md#flow-metric-definitions) definition) falls in the same window as `entered`. A card that moves from one done column to another, or finishes again after a reopen, counts once, so this is not the sum of the done columns' `entered`. |
 | `completed_per_week` | `completed × 7 ÷ (days − 1)`, unrounded: a mean over the range, not throughput's weekly median. `null` with fewer than two whole days. |
 
+<a id="flow-metric-day-cards"></a>
 Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by default), for the cards behind that day's counts instead. A later day returns `400` with `date must be a whole <zone> day before today.`, where `<zone>` is the board's `time_zone` or `UTC`:
 
 ```json
@@ -755,7 +757,42 @@ Add `date=YYYY-MM-DD`, a day before today in the board's time zone (UTC by defau
     { "column_uid": "col0000001", "card_uids": ["3a9f1c2d7e4b8a05"] },
     { "column_uid": null, "card_uids": [] }
   ],
-  "cards": []
+  "cards": [
+    {
+      "uid": "3a9f1c2d7e4b8a05", "id": 42, "title": "Fix login redirect", "archived": false,
+      "assignee": null, "swimlane": { "id": 3, "name": "Platform" }
+    }
+  ]
+}
+```
+
+The drill-down also takes `limit` *(added in 1.3, #2779)*: a positive integer, or `all` (the default) for every card. It is honored only together with `date`; without `date` it is ignored, whatever its value. Without `limit`, or with `limit=all`, the response is the one above, unchanged. With an integer, the response also has:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `columns[].card_uids` | array of strings | At most `limit` uids: the first ones in ascending card `id` order, so the same board and query keep the same cards. |
+| `columns[].card_uids_total` | integer | The band's card count before the cut. On every entry, the `null` band included. |
+| `sampled` | boolean | `true` when any band was cut. |
+
+`cards` then describes only the listed uids. With `date`, a `limit` that is `0`, negative, not an integer, blank or too large for the database returns `400` with `code: "invalid_query_param"` and a `detail` starting `limit: `.
+
+For example, `?date=2026-06-01&limit=1`:
+
+```json
+{
+  "definition": "for each day, the number of cards in each column at the end of that day.",
+  "date": "2026-06-01",
+  "columns": [
+    { "column_uid": "col0000001", "card_uids": ["3a9f1c2d7e4b8a05"], "card_uids_total": 4 },
+    { "column_uid": null, "card_uids": [], "card_uids_total": 0 }
+  ],
+  "cards": [
+    {
+      "uid": "3a9f1c2d7e4b8a05", "id": 42, "title": "Fix login redirect", "archived": false,
+      "assignee": null, "swimlane": { "id": 3, "name": "Platform" }
+    }
+  ],
+  "sampled": true
 }
 ```
 

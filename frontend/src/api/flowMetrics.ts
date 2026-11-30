@@ -14,6 +14,14 @@ import type {
   FlowWipAge,
 } from "../types";
 
+/**
+ * Cancels a request the page no longer wants (#2776): a newer filter, a retry or leaving
+ * the tab supersedes it, so it stops holding a connection and its late answer never lands.
+ */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
 /** The filters every `metrics/*` endpoint accepts (#448). */
 export interface FlowFilters {
   days: number;
@@ -67,10 +75,22 @@ export const getFlowCumulativeFlow = (boardId: number, filters: FlowFilters) =>
     .get<FlowCumulativeFlow>(`/api/v1/boards/${boardId}/metrics/cumulative-flow/`, { params: flowParams(filters) })
     .then((r) => r.data);
 
-export const getFlowCumulativeDay = (boardId: number, filters: FlowFilters, date: string) =>
+/**
+ * The cards behind one day. `limit` caps each band's list (#2779): one day names every card
+ * resting in each band, finished work from any year included, and each band keeps its full
+ * size in `card_uids_total`. Left out, every card is listed, as before.
+ */
+export const getFlowCumulativeDay = (
+  boardId: number,
+  filters: FlowFilters,
+  date: string,
+  limit?: number,
+  { signal }: RequestOptions = {},
+) =>
   client
     .get<FlowCumulativeDayCards>(`/api/v1/boards/${boardId}/metrics/cumulative-flow/`, {
-      params: { ...flowParams(filters), date },
+      params: { ...flowParams(filters), date, ...(limit !== undefined && { limit }) },
+      signal,
     })
     .then((r) => r.data);
 
@@ -104,10 +124,12 @@ export const getFlowOverview = (
   filters: FlowFilters,
   grouping?: FlowGroupingParams,
   limit: number = OVERVIEW_LIST_LIMIT,
+  { signal }: RequestOptions = {},
 ) =>
   client
     .get<FlowOverview>(`/api/v1/boards/${boardId}/metrics/overview/`, {
       params: { ...groupedParams(filters, grouping), limit },
+      signal,
     })
     .then((r) => r.data);
 
@@ -119,6 +141,7 @@ export const getFlowSwimlanes = (
   boardId: number,
   filters: Omit<FlowFilters, 'swimlaneId'>,
   groupByFieldId?: number,
+  { signal }: RequestOptions = {},
 ) =>
   client
     .get<FlowSwimlaneComparison>(`/api/v1/boards/${boardId}/metrics/swimlanes/`, {
@@ -127,5 +150,6 @@ export const getFlowSwimlanes = (
         ...(filters.labelId !== null && { label_id: filters.labelId }),
         ...(groupByFieldId !== undefined && { group_by_field_id: groupByFieldId }),
       },
+      signal,
     })
     .then((r) => r.data)

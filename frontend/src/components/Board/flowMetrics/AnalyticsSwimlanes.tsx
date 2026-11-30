@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
+import { FILTER_DEBOUNCE_MS } from "./useAnalyticsOverviewData";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowSwimlaneComparison, FlowSwimlaneRow } from "../../../types";
 import { CHART_COLORS, CHART_HUE, chartTint } from "../../../utils/chartScale";
@@ -156,6 +157,9 @@ export default function AnalyticsSwimlanes({
   const [failedKind, setFailedKind] = useState<ReturnType<typeof analyticsErrorKind>>("other");
   const [attempt, setAttempt] = useState(0);
   const { days, labelId } = filters;
+  // The attempt the last request was sent for: a first load and a Retry go at once, any other
+  // change waits out FILTER_DEBOUNCE_MS, as on the Overview (#2776).
+  const sentAttempt = useRef<number | null>(null);
   // Both Retry buttons unmount when the reload starts. The root stays mounted through
   // loading, refusal and loaded, so Retry focuses it and focus never drops to <body> (#2428).
   const rootRef = useRef<HTMLDivElement>(null);
@@ -167,17 +171,24 @@ export default function AnalyticsSwimlanes({
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
-    withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId }, groupId ?? undefined), cancelableWait, controller.signal)
-      .then((result) => {
-        if (!current) return;
-        setData(result);
-        setFetched({ days, labelId, swimlaneId: null });
-        setLoading(false);
-      })
-      .catch((error: unknown) => {
-        if (current) { setFailedKind(analyticsErrorKind(error)); setFailed(true); setLoading(false); }
-      });
-    return () => { current = false; controller.abort(); };
+    const send = () => {
+      sentAttempt.current = attempt;
+      // The signal aborts the request itself too, so a superseded one stops holding a connection (#2776).
+      withAnalyticsBusyRetry(() => getFlowSwimlanes(boardId, { days, labelId }, groupId ?? undefined, { signal: controller.signal }), cancelableWait, controller.signal)
+        .then((result) => {
+          if (!current) return;
+          setData(result);
+          setFetched({ days, labelId, swimlaneId: null });
+          setLoading(false);
+        })
+        .catch((error: unknown) => {
+          if (current) { setFailedKind(analyticsErrorKind(error)); setFailed(true); setLoading(false); }
+        });
+    };
+    const immediate = sentAttempt.current === null || sentAttempt.current !== attempt;
+    const timer = immediate ? undefined : setTimeout(send, FILTER_DEBOUNCE_MS);
+    if (immediate) send();
+    return () => { current = false; clearTimeout(timer); controller.abort(); };
     // timeZone is a refetch key only (#2051).
   }, [boardId, days, labelId, groupId, attempt, timeZone]);
 

@@ -748,9 +748,38 @@ describe('the drill-down drawer', () => {
     await userEvent.click(panel.getAllByRole('button', { name: /5 cards$/ })[0])
     const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
     await dialog.findByRole('region', { name: 'Doing' })
-    expect(dayMock).toHaveBeenCalledWith(9, { days: 90, swimlaneId: null, labelId: null }, '2026-06-02')
+    // Capped per band (#2779) and abortable (#2776).
+    expect(dayMock).toHaveBeenCalledWith(9, { days: 90, swimlaneId: null, labelId: null }, '2026-06-02', OVERVIEW_LIST_LIMIT, { signal: expect.any(AbortSignal) })
     expect(dialog.getByRole('region', { name: 'Deleted columns' })).toHaveTextContent('Old archived job')
     expect(dialog.queryByRole('region', { name: 'Done' })).not.toBeInTheDocument()
+  })
+
+  it('lists the first cards of a capped day band, with Show N more and the unlisted count (#2779)', async () => {
+    const many: FlowCard[] = Array.from({ length: 25 }, (_, i) => ({ ...cardA, uid: `c${String(i).padStart(15, '0')}`, id: 100 + i, title: `Card ${i}` }))
+    dayMock.mockResolvedValue({
+      definition: 'd',
+      date: '2026-06-02',
+      columns: [
+        { column_uid: 'col-doing', card_uids: many.map((c) => c.uid), card_uids_total: 400 },
+        { column_uid: 'col-done', card_uids: [], card_uids_total: 0 },
+        { column_uid: null, card_uids: [], card_uids_total: 0 },
+      ],
+      cards: many,
+      sampled: true,
+    })
+    await renderLoaded()
+    await userEvent.click(within(screen.getByTestId('flow-cumulative')).getAllByRole('button', { name: /5 cards$/ })[0])
+    const dialog = within(await screen.findByRole('dialog', { name: /^Cards on/ }))
+    const doing = within(await dialog.findByRole('region', { name: 'Doing' }))
+    // The heading counts the whole band; 20 rows show, then Show 5 more, and the rest are counted.
+    expect(doing.getByRole('heading')).toHaveTextContent('Doing (400)')
+    expect(doing.getAllByRole('listitem')).toHaveLength(20)
+    expect(doing.getByText('375 other cards not listed.')).toBeInTheDocument()
+    await userEvent.click(doing.getByRole('button', { name: 'Show 5 more in Doing' }))
+    expect(doing.getAllByRole('listitem')).toHaveLength(25)
+    expect(doing.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull()
+    // Focus moves to the first revealed row, inside the drawer.
+    expect(doing.getByRole('button', { name: /Card 20/ })).toHaveFocus()
   })
 
   it('does not reopen the drawer when a closed day list answers late', async () => {
@@ -1191,7 +1220,8 @@ describe('one filter selection for the whole Overview (#2261)', () => {
     for (const mock of [cycleMock, throughputMock, cumulativeMock, ageMock, dwellMock, blockedMock]) {
       expect(mock).toHaveBeenLastCalledWith(9, filters)
     }
-    expect(analyticsMock).toHaveBeenLastCalledWith(9, 90, undefined, { swimlaneId: null, labelId: 4 }, OVERVIEW_LIST_LIMIT)
+    // The heatmap loads only with its Table view open (#2778).
+    expect(analyticsMock).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

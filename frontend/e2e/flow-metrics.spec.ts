@@ -192,7 +192,7 @@ async function openAnalytics(page: Page) {
 }
 
 test.describe('flow metrics dashboard', () => {
-  test('names the bottleneck, states the headline numbers, and one filter refetches every panel in two requests', async ({ page }) => {
+  test('names the bottleneck, states the headline numbers, and one filter refetches every panel in one request', async ({ page }) => {
     await openAnalytics(page)
     const bottleneck = page.getByTestId('analytics-bottleneck')
     await expect(bottleneck.getByRole('heading', { name: 'Doing' })).toBeVisible()
@@ -208,9 +208,11 @@ test.describe('flow metrics dashboard', () => {
     })
     await page.getByRole('button', { name: /^Date range/ }).click()
     await page.getByRole('menuitem', { name: 'Last 30 days' }).click()
-    // Every chart comes from one `metrics/overview` request (#2426), not one request per chart.
-    await expect.poll(() => [...requested].sort()).toEqual(['analytics', 'overview'])
+    // Every chart comes from one `metrics/overview` request (#2426), not one request per chart, and the
+    // heatmap's `analytics/` waits for its Table view (#2778).
+    await expect.poll(() => [...requested].sort()).toEqual(['overview'])
     await expect(page.getByTestId('flow-wip-age')).toBeVisible()
+    expect(requested).toEqual(['overview'])
   })
 
   test('keeps Period in the URL (replace) and restores it on reload and from a copied link (#2318)', async ({ page }) => {

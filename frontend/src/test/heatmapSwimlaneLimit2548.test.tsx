@@ -33,6 +33,10 @@ const data = (ids: number[], over: Partial<AnalyticsData> = {}): AnalyticsData =
 const capped = data([2, 3], { swimlanes_total: 4, sampled: true })
 const full = data([1, 2, 3, 4])
 
+// The export fetch is the one sent without `limit`. It still passes an abort signal after it
+// (#2776), so the argument count does not tell the two fetches apart.
+const exportFetches = () => mockGetBoardAnalytics.mock.calls.filter((call) => call[4] === undefined)
+
 function renderTable() {
   const result = render(<AnalyticsView boardId={1} currentUserRole="admin" />)
   const group = screen.getByRole('group', { name: 'How work flows view' })
@@ -116,11 +120,11 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       await screen.findByTestId('dwell-swimlanes-note')
       await user.click(screen.getByRole('button', { name: 'Export CSV' }))
       await vi.waitFor(() => expect(blobs).toHaveLength(1))
-      const exportCalls = mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)
+      const exportCalls = exportFetches()
       expect(exportCalls).toHaveLength(1)
       const exportCall = exportCalls[0]
       const pageCall = mockGetBoardAnalytics.mock.calls[0]
-      expect(exportCall).toHaveLength(4)
+      expect(exportCall[5]).toEqual({ signal: expect.any(AbortSignal) })
       expect(exportCall.slice(0, 4)).toEqual(pageCall.slice(0, 4))
       expect(await read(blobs[0])).toBe(
         'Swimlane,"Current (To Do, days)",Velocity (days),Stalled cards\nLane 1,1,,0\nLane 2,2,,0\nLane 3,3,,0\nLane 4,4,,0',
@@ -153,7 +157,7 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       expect(button).toHaveAttribute('aria-disabled', 'true')
       // Busy label while the fetch is pending; the same button stays mounted.
       expect(button).toHaveTextContent('Exporting…')
-      expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(1)
+      expect(exportFetches()).toHaveLength(1)
       resolveFull(full)
       await vi.waitFor(() => expect(blobs).toHaveLength(1))
       await vi.waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
@@ -185,7 +189,7 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       expect(await screen.findByTestId('export-csv-failed')).toBeInTheDocument()
       expect(button).not.toHaveAttribute('aria-disabled')
       fireEvent.click(button)
-      await vi.waitFor(() => expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(2))
+      await vi.waitFor(() => expect(exportFetches()).toHaveLength(2))
     })
 
     it('shows the timeout copy, with no Try again, when the full export times out', async () => {
@@ -200,7 +204,7 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       expect(failed).toHaveTextContent(analyticsErrorMessage('timeout') as string)
       expect(failed).not.toHaveTextContent('Try again')
       expect(blobs).toHaveLength(0)
-      expect(mockGetBoardAnalytics.mock.calls.filter((call) => call.length < 5)).toHaveLength(1)
+      expect(exportFetches()).toHaveLength(1)
     })
 
     it('retries a busy full export once and exports one CSV', async () => {

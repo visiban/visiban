@@ -63,7 +63,7 @@ describe('Swimlanes view', () => {
     expect(screen.queryByRole('button', { name: /^Swimlane/ })).toBeNull() // no Swimlane filter
     await user.click(screen.getByRole('button', { name: /^Date range/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Last 30 days' }))
-    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 30, labelId: null }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(within(nav).getByRole('link', { name: 'Overview' }))
     await waitFor(() => expect(vi.mocked(getFlowCycleTime).mock.calls.at(-1)?.[1]).toMatchObject({ days: 30 }))
   })
@@ -72,7 +72,7 @@ describe('Swimlanes view', () => {
     const user = await openSwimlanes()
     await user.click(screen.getByRole('button', { name: /^Label/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Urgent' }))
-    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: 4 }, undefined, { signal: expect.any(AbortSignal) }))
     await user.click(screen.getByRole('link', { name: 'Overview' }))
     await waitFor(() => expect(vi.mocked(getFlowCycleTime).mock.calls.at(-1)?.[1]).toMatchObject({ labelId: 4 }))
   })
@@ -178,7 +178,7 @@ describe('Swimlanes view', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Team' }))
     expect(await screen.findByRole('heading', { name: 'Team X' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'No Team' })).toBeInTheDocument()
-    expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: null }, 8)
+    expect(getFlowSwimlanes).toHaveBeenLastCalledWith(9, { days: 90, labelId: null }, 8, { signal: expect.any(AbortSignal) })
   })
 
   it('colors a slower lane\'s trend bars with the warning color even when its trend is steady', async () => {
@@ -353,5 +353,24 @@ describe('splitView', () => {
   })
   it('hides a zero total', () => {
     expect(splitView({ ...base, split_work_days: 0, split_wait_days: 0 })).toBeNull()
+  })
+})
+
+describe('rapid filter changes (#2776)', () => {
+  it('send one request, for the value they settle on, and abort the superseded one', async () => {
+    vi.mocked(getFlowSwimlanes).mockReset()
+    vi.mocked(getFlowSwimlanes).mockResolvedValue(data(lanes))
+    const { rerender } = render(<AnalyticsView {...props} timeZone={null} />)
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Swimlanes' }))
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledTimes(1))
+    const first = vi.mocked(getFlowSwimlanes).mock.calls[0][3]!.signal!
+    for (const timeZone of ['Pacific/Auckland', 'Europe/Paris', 'Asia/Tokyo']) {
+      rerender(<AnalyticsView {...props} timeZone={timeZone} />)
+    }
+    expect(first.aborted).toBe(true)
+    expect(getFlowSwimlanes).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(getFlowSwimlanes).toHaveBeenCalledTimes(2))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(getFlowSwimlanes).toHaveBeenCalledTimes(2)
   })
 })

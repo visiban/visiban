@@ -31,8 +31,12 @@ export type DrillSelection =
   | {
       kind: "cards";
       title: string;
-      /** Null while the list is loading. */
-      groups: { label: string | null; uids: string[] }[] | null;
+      /**
+       * Null while the list is loading. `total` is the group's full size when the response
+       * listed only its first cards (#2779: a capped cumulative-flow day).
+       */
+      /** `key` tells apart groups that share a label (several deleted columns). */
+      groups: { key?: string; label: string | null; uids: string[]; total?: number }[] | null;
       /** Cards the response counted but did not list (#2429: a capped period). */
       more?: number;
       failed?: boolean;
@@ -73,6 +77,8 @@ export interface ColumnDrillCard {
 }
 
 const COLUMN_PREVIEW = 5;
+/** Cards a list group shows before its "Show N more" (#2779). */
+const CARD_GROUP_PREVIEW = 20;
 
 const ownerName = (card: FlowCard | undefined) =>
   card?.assignee ? card.assignee.display_name || card.assignee.username : "Unassigned";
@@ -388,6 +394,67 @@ function ColumnBody({
   );
 }
 
+/**
+ * One group of a card list. Like the column drawer, it shows the first cards and a "Show N more"
+ * for the rest of what was loaded (#2779): a cumulative-flow day can name hundreds of cards per band.
+ * A capped response's unlisted cards are counted under it.
+ */
+function CardGroup({
+  group, cards, onSelectCard,
+}: {
+  group: { label: string | null; uids: string[]; total?: number };
+  cards: Map<string, FlowCard>;
+  onSelectCard: (uid: string) => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const firstRevealed = useRef<HTMLButtonElement>(null);
+  // "Show N more" unmounts on click; hand focus to the first newly revealed row so it stays inside the drawer.
+  useEffect(() => {
+    if (showAll) firstRevealed.current?.focus();
+  }, [showAll]);
+  const shown = showAll ? group.uids : group.uids.slice(0, CARD_GROUP_PREVIEW);
+  const total = group.total ?? group.uids.length;
+  const unlisted = total - group.uids.length;
+  return (
+    <section aria-label={group.label ?? "Cards"} className="flex flex-col gap-1">
+      {group.label && (
+        <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">
+          {group.label} <span className="font-mono normal-case">({total})</span>
+        </h3>
+      )}
+      <ul className="flex flex-col">
+        {shown.map((uid, index) => (
+          <li key={uid}>
+            <button
+              ref={index === CARD_GROUP_PREVIEW ? firstRevealed : undefined}
+              type="button"
+              onClick={() => onSelectCard(uid)}
+              className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              <span className="text-fg-secondary min-w-0 truncate">{cards.get(uid)?.title ?? uid}</span>
+              <span className="text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{ownerName(cards.get(uid))}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!showAll && group.uids.length > CARD_GROUP_PREVIEW && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          // Several bands can each show one: the name says which (it starts with the visible text).
+          aria-label={group.label ? `Show ${group.uids.length - CARD_GROUP_PREVIEW} more in ${group.label}` : undefined}
+          className="self-start text-sm text-info rounded px-2 py-1 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+        >
+          Show {group.uids.length - CARD_GROUP_PREVIEW} more
+        </button>
+      )}
+      {unlisted > 0 && (
+        <p className="text-xs text-fg-tertiary">{pluralize(unlisted, "other card")} not listed.</p>
+      )}
+    </section>
+  );
+}
+
 function CardList({
   selection, cards, onSelectCard, onBeforeRetry,
 }: {
@@ -419,30 +486,11 @@ function CardList({
   return (
     <div className="flex flex-col gap-4">
       {groups.map((group) => (
-        <section key={group.label ?? "cards"} aria-label={group.label ?? "Cards"} className="flex flex-col gap-1">
-          {group.label && (
-            <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">
-              {group.label} <span className="font-mono normal-case">({group.uids.length})</span>
-            </h3>
-          )}
-          <ul className="flex flex-col">
-            {group.uids.map((uid) => (
-              <li key={uid}>
-                <button
-                  type="button"
-                  onClick={() => onSelectCard(uid)}
-                  className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  <span className="text-fg-secondary min-w-0 truncate">{cards.get(uid)?.title ?? uid}</span>
-                  <span className="text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{ownerName(cards.get(uid))}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        // The title is in the key so one list's "Show N more" never carries over to another.
+        <CardGroup key={`${selection.title}|${group.key ?? group.label ?? "cards"}`} group={group} cards={cards} onSelectCard={onSelectCard} />
       ))}
       {(selection.more ?? 0) > 0 && (
-        <p className="text-xs text-fg-tertiary">{pluralize(selection.more ?? 0, "more card")} not listed.</p>
+        <p className="text-xs text-fg-tertiary">{pluralize(selection.more ?? 0, "other card")} not listed.</p>
       )}
     </div>
   );

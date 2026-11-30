@@ -3080,8 +3080,11 @@ export interface FlowCumulativeFlow {
 export interface FlowCumulativeDayCards {
   definition: string;
   date: string;
-  columns: { column_uid: string | null; card_uids: string[] }[];
+  /** `card_uids_total` only with `limit` (#2779): the band's size before `card_uids` was cut to it. */
+  columns: { column_uid: string | null; card_uids: string[]; card_uids_total?: number }[];
   cards: FlowCard[];
+  /** Only with `limit` (#2779): a band's list was cut to it. */
+  sampled?: boolean;
 }
 
 export interface FlowAgeSample {
