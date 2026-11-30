@@ -344,7 +344,7 @@ STUB
   )
 }
 
-# run_e2e — runs release.sh in $E2E; sets E2E_RC and E2E_OUT. Refuses to start unless
+# run_e2e [extra args]  — runs release.sh <version> [extra args] in $E2E; sets E2E_RC and E2E_OUT. Refuses to start unless
 # every networked tool resolves to a stub and origin is the local bare repo.
 run_e2e() {
   local path="$E2E/bin:$PATH" tool
@@ -362,7 +362,7 @@ run_e2e() {
     GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file GIT_TERMINAL_PROMPT=0 \
     E2E_STATE="$E2E/state" E2E_ORIGIN="$E2E/origin.git" E2E_BRANCH="$E2E_BRANCH" \
     RELEASE_ASSUME_YES=1 RELEASE_SKIP_LATEST_CHECK=1 RELEASE_SKIP_CHART_VERSION_CHECK=1 \
-    bash scripts/release.sh "$E2E_VERSION" 2>&1)"
+    bash scripts/release.sh "$E2E_VERSION" "$@" 2>&1)"
   E2E_RC=$?
   set -e
 }
@@ -421,6 +421,22 @@ else
   e2e_fail "an off-main merge commit should stop the release with no tag"
 fi
 rm -rf "$E2E"
+
+# An argument after the version is refused before anything runs (#2824): it used to be
+# dropped, so `release.sh 1.3.0 --dry-run` started a real release. Sealed like the cases
+# above, so a regression here can only release into the fixture.
+for extra in --dry-run --help 9.9.9-rc.2; do
+  make_e2e merged "$SCRIPT"
+  run_e2e "$extra"
+  if [ "$E2E_RC" -eq 2 ] && grep -q "^Usage: " <<<"$E2E_OUT" \
+     && [ -z "$(origin_tag)" ] && [ ! -e "$E2E/state/calls" ] && [ ! -e "$E2E/state/unexpected" ] \
+     && [ -z "$(git -C "$E2E/repo" branch --list "$E2E_BRANCH")" ]; then
+    pass=$((pass + 1))
+  else
+    e2e_fail "an extra argument '$extra' should print usage and release nothing"
+  fi
+  rm -rf "$E2E"
+done
 
 # ─── Mutations: the cases above must be able to fail (#1822) ─────────────────
 MUT="$(mktemp -d)"

@@ -1147,11 +1147,13 @@ fi
 # shellcheck disable=SC2086
 set -- $REST
 
-VERSION="${1:-}"
-if [[ -z "$VERSION" ]]; then
+# Exactly one positional argument: an unrecognized extra (`1.3.0 --dry-run`) must not
+# be dropped and followed by a real release (#2824).
+if [[ $# -ne 1 || -z "$1" ]]; then
   echo "Usage: $0 [-y|--yes] [--summary-file <path>] <version>  (e.g. 0.2.0-beta.1)" >&2
-  exit 1
+  exit 2
 fi
+VERSION="$1"
 
 TAG="v${VERSION}"
 TODAY=$(date +%Y-%m-%d)
