@@ -12,12 +12,37 @@ describe('KeyboardShortcutsOverlay', () => {
     Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
   })
 
-  it('renders shortcuts grouped into four sections', () => {
+  it('groups the shortcuts by surface (#2710)', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    expect(screen.getByRole('heading', { name: 'Navigation' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Board view' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Board actions' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Help' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
+      'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
+    ])
+  })
+
+  it('lists every 1.3 key under its surface (#2710)', () => {
+    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const rows = (heading: string) => Array.from(
+      screen.getByRole('heading', { name: heading }).parentElement!.querySelectorAll('tr'),
+    ).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent).join(' | '))
+    expect(rows('Filters')).toEqual(expect.arrayContaining([
+      'Enter | In the panel\'s search box, add the first match and keep the panel open',
+      '⇧Enter | In the panel\'s search box, add the first match and close the panel',
+      'F | On a panel row or switch, toggle the filter bar',
+    ]))
+    expect(rows('Card Children tab')).toEqual(expect.arrayContaining([
+      'Enter | On a child card, open its board preview in place',
+      'E | Expand or collapse all previews',
+      'O | Inside a preview, open that board',
+      'Esc | Close the preview and return to the row that opened it',
+    ]))
+    expect(rows('Lane order and board switcher')).toHaveLength(3)
+    expect(rows('Cards')).toContain('Esc | In an open card, cancel the open edit or prompt, then close the card')
+  })
+
+  it('scrolls inside the viewport rather than spilling past it (#2710)', () => {
+    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    expect(screen.getByRole('dialog')).toHaveClass('overflow-y-auto', 'max-h-[calc(100vh-2rem)]')
   })
 
   it('lists the board view bindings (B / S / H / A) in the Board view section', () => {
@@ -47,14 +72,14 @@ describe('KeyboardShortcutsOverlay', () => {
     for (const copy of ['Jump to a board or action', 'Open or close the navigation drawer', 'Open the account menu', 'Show this help']) {
       expect(screen.getByText(copy)).toBeInTheDocument()
     }
-    expect(screen.getByText('Board view')).toBeInTheDocument()
+    expect(screen.getByText('Board views')).toBeInTheDocument()
     expect(screen.queryByText(/Open a board to see them here/)).not.toBeInTheDocument()
   })
 
   it('off a board, shows only the Everywhere keys and the board-shortcuts box (#2473)', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} onBoard={false} />)
     expect(screen.getByText('Everywhere')).toBeInTheDocument()
-    expect(screen.queryByText('Board view')).not.toBeInTheDocument()
+    expect(screen.queryByText('Board views')).not.toBeInTheDocument()
     expect(screen.getByText('Board shortcuts.')).toBeInTheDocument()
     expect(screen.getByText(/Filtering, moving cards and switching views have their own keys\. Open a board to see them here\./)).toBeInTheDocument()
   })
@@ -80,7 +105,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getByText('Focus the search box')).toBeInTheDocument()
     expect(screen.getByText('Show this help')).toBeInTheDocument()
-    expect(screen.getByText('Close card or dialog; go back when nothing is open')).toBeInTheDocument()
+    expect(screen.getByText('Close the topmost menu, panel or dialog; go back when nothing is open')).toBeInTheDocument()
   })
 
   it('renders platform-aware chord glyphs on Mac (⌘K, ⌘⇧L)', () => {
@@ -156,7 +181,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getByText("Open the focused card's action menu")).toBeInTheDocument()
     expect(screen.getByText('Menu / ⇧F10')).toBeInTheDocument()
-    expect(screen.getByText("In the command palette, show a card result's actions / go back")).toBeInTheDocument()
+    expect(screen.getByText("Show a card result's actions / go back")).toBeInTheDocument()
     expect(screen.getByText('→ / ←')).toBeInTheDocument()
   })
 })

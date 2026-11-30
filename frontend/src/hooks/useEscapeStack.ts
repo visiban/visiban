@@ -33,14 +33,22 @@ function dispatch(e: KeyboardEvent): void {
  * Return `false` to signal "not handled" and allow the next lower-priority
  * handler to run. Any other return value (including void) consumes the event.
  *
- * Priority conventions (the authoritative, fuller list is in frontend/CLAUDE.md):
+ * Priority conventions. This is the one full list (#2710): add a new tier here, and
+ * if users can tell the difference, to § Escape order in docs/features/keyboard-shortcuts.md.
+ * Element-level onKeyDown handlers that stopPropagation (a child board preview, the matrix
+ * peek, a card's unsaved Next action) consume Escape before this stack sees it.
  *   61 — focused toast in the shared toast region (ToastProvider, #2060); false unless focus is inside it
  *   60 — command palette
  *   59.5 — custom color popover (ColorSwatchPicker, #2095); between the card context menu's 59 and the palette's 60
  *   59 — card context menu, menu and submenu in one entry (CardContextMenu, #2059)
  *   58 — Board Settings member search (BoardSettingsModal, #2036)
  *   57 — inline confirm removing an all-content member's board role (BoardSettingsModal, #1301)
+ *   52-56 — Board Settings webhook confirms and one-time-secret guard (WEBHOOK_ESCAPE)
+ *   51 — the invite form's board picker (EmailInviteForm)
  *   48 — canceling an in-flight load inside a modal (Import Board sample load)
+ *   47 — choice color picker inside Board Settings (ChoiceColorPicker)
+ *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
+ *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036
  *   42 — card-detail block/unblock reason form (CardBlockSection, #1149)
  *   41 — also the field-set editor's Add field menu and Swimlanes dropdown (FIELD_SET_MENU_ESCAPE_PRIORITY, #2570)
  *   40.9 — Board Settings "Let a card's assignee move it anyway" turn-on confirm (#1923): cancels it, else false
@@ -50,11 +58,12 @@ function dispatch(e: KeyboardEvent): void {
  *   40.6 — Board Settings column-policy discard prompt (BoardSettingsPoliciesSection, #2156): cancels the prompt, else false
  *   40.5 — Board Settings Danger Zone delete confirmation (BoardSettingsModal, #2034): swallowed while the request runs, clears a typed name, else false
  *   40 — modals and overlays
+ *   37.5 — parent and child card pickers (PARENT_PICKER_ESCAPE_PRIORITY)
  *   36.5 — the assignee override's reason box in the Move popover and peek sheet (OverrideReasonForm, #1923)
+ *   36 — also a child card's Move popover (CHILD_MOVE_ESCAPE_PRIORITY)
  *   35-39 — card-detail overlays: 35 archive/delete and comment-delete confirms, 36 move popover,
  *           37 relation picker (and bulk-add overlay), 38 MR/PR link editor, 39 multi-select value menu
- *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
- *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036
+ *   34.5 / 34.6 — checklist item controls (ChecklistItemControls)
  *   34 — card-detail inline new-label input (CardDetail, #1972)
  *   33 — RichTextEditor color picker
  *   32 — card-face custom-field quick-edit popover (CustomFieldQuickEditPopover, #1856)
@@ -62,9 +71,14 @@ function dispatch(e: KeyboardEvent): void {
  *   30.5 — field set Maximize layer (FieldSetBlocks, #2570)
  *   30.4 — the Children tab's scoped board (CardChildrenTab, #2209, #2370)
  *   30 — side panels (card detail)
+ *   28 — the number filter's operator menu (NumberFilterEditor)
+ *   27 — saved-filter name input (FilterPanel, SavedFiltersDropdown)
+ *   26 — Filter panel open editor; menus nested in a board popover (Lane filters, Lane order)
  *   25 — dropdowns (SelectDropdown, FilterBar, BulkActionToolbar) — via useDropdownEscape
+ *   24 — the Lane order phone sheet (LaneOrderControl)
  *   21 — inline board text fields (add-card, column/swimlane/board rename, search) — via useInlineEditEscape (#1860)
- *   20 — inline confirmation dialogs (bulk delete confirm)
+ *   20 — inline confirmation dialogs (bulk delete confirm), the navigation drawer (NavDrawer)
+ *        and the connection status popover
  *   19.5 — Activity drawer filter popover (BoardActivityDrawer, #2316): returns false unless open
  *   19 — Activity drawer, Recent and Archived tabs (BoardActivityDrawer, #2274): non-modal, so below dropdowns, the View menu, inline fields and the bulk-delete confirm
  *   18 — movement-history slide-in (above the view-toggle's 15, below menus and dropdowns at 25)
