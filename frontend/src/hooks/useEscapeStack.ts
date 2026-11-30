@@ -33,10 +33,10 @@ function dispatch(e: KeyboardEvent): void {
  * Return `false` to signal "not handled" and allow the next lower-priority
  * handler to run. Any other return value (including void) consumes the event.
  *
- * Priority conventions. This is the one full list (#2710): add a new tier here, and
+ * Priority conventions. This is the authoritative registry (#2710): add a new tier here, and
  * if users can tell the difference, to § Escape order in docs/features/keyboard-shortcuts.md.
  * Element-level onKeyDown handlers that stopPropagation (a child board preview, the matrix
- * peek, a card's unsaved Next action) consume Escape before this stack sees it.
+ * peek, a card's unsaved Next action) consume Escape before this stack sees it (#2826).
  *   61 — focused toast in the shared toast region (ToastProvider, #2060); false unless focus is inside it
  *   60 — command palette
  *   59.5 — custom color popover (ColorSwatchPicker, #2095); between the card context menu's 59 and the palette's 60
@@ -53,6 +53,10 @@ function dispatch(e: KeyboardEvent): void {
  *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
  *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036
  *   42 — card-detail block/unblock reason form (CardBlockSection, #1149)
+ *   41 — above a host at 40: the card-detail custom-field value dropdown (CustomFieldEditRow, #1478), the
+ *        Board Settings Find search (BoardSettingsModal; false when the query is empty), the Child cards
+ *        turn-off confirm (ChildCardsSettings, #2446; false unless open) and the Admin user actions sheet
+ *        (UserActionsSheet)
  *   41 — also the field-set editor's Add field menu and Swimlanes dropdown (FIELD_SET_MENU_ESCAPE_PRIORITY, #2570)
  *   40.9 — Board Settings "Let a card's assignee move it anyway" turn-on confirm (#1923): cancels it, else false
  *   40.8 — field-set editor delete / discard confirms and the nested "Copy a field set" modal (BoardSettingsFieldSetsSection, #2570)

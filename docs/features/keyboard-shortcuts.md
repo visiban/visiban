@@ -198,7 +198,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 
 <kbd>Esc</kbd> closes one level per press. When more than one thing is open, the first row of this list that applies wins.
 
-1. While focus is inside it, a text field or panel that handles <kbd>Esc</kbd> itself: a child board preview, the Matrix cell panel, a card's unsaved **Next action**.
+1. While focus is inside it, a text field or panel that handles <kbd>Esc</kbd> itself: a child board preview, the Matrix cell panel, a card's unsaved **Next action** (tracked in [#2826](https://gitlab.com/visiban/visiban/-/issues/2826)).
 2. A focused notification.
 3. The command palette.
 4. A card's actions menu and the custom color popover.
