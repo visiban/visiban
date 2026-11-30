@@ -410,7 +410,7 @@ removed in 1.1) are listed in the [1.1 upgrade notes](upgrade/1.1.md).
 
 - **Email (SMTP):** [Send email from your instance](email.md), its [environment variables](email.md#environment-variables) and [configuring SMTP from the admin UI](email.md#configuring-smtp-from-the-admin-ui).
 
-<a id="example-gmail-google-workspace"></a>
+<a id="example-gmail-google-workspace"></a><a id="example-gmail--google-workspace"></a>
 <a id="example-amazon-ses"></a>
 <a id="console-backend-development"></a>
 

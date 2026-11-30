@@ -19,12 +19,13 @@ Follow the [standard upgrade steps](#standard-upgrade-steps) on every path, and 
 | 1.0.x | 1.0.x (patch) | Yes — zero-downtime | Nothing extra |
 | 1.0.x | 1.1.x (minor) | Yes — zero-downtime | [Upgrading to 1.1.x](upgrade/1.1.md), for any migration-window exceptions |
 | 1.1.x | 1.2.x (minor) | Yes — zero-downtime | [Upgrading to 1.2.x](upgrade/1.2.md) |
-| 1.2.x | 1.3.x (minor) | Yes — zero-downtime | [Upgrading to 1.3.x](upgrade/1.3.md) |
+| 1.2.x | 1.3.x (minor) | Yes — zero-downtime, except Helm with the Bitnami PostgreSQL subchart | [Upgrading to 1.3.x](upgrade/1.3.md) |
 
 **Yes, but:**
 
 - **1.0.0:** run the `groups/0003_placeholder` SQL fix first; `boards/0005` and `groups/0012` both require stopping backends before migration.
-- **1.2.x:** most changes are additive and need no operator action, but read the `!!!` callouts listed below.
+- **1.1.x to 1.2.x:** most changes are additive and need no operator action, but read the `!!!` callouts listed below.
+- **1.2.x to 1.3.x:** a Helm release that runs the Bitnami PostgreSQL subchart (only a 1.0 or 1.1 chart could render it) needs values changes and a dump and restore with the backend stopped. Any values file with `postgresql.subchartEnabled: true` fails the 1.3 chart render. See [Upgrading to 1.3.x](upgrade/1.3.md#details).
 - **Skipping minor versions** (for example 1.0 → 1.2 directly) is supported. `manage.py migrate` runs all intermediate migrations in sequence.
 
 **Watch out:** for 1.1.x → 1.2.x, read these `!!!` callouts in [Upgrading to 1.2.x](upgrade/1.2.md#details):
@@ -248,7 +249,7 @@ Each release has its own page. Read every page between your current release and 
 | 1.1.x | <a id="upgrading-to-11x"></a>[Upgrading to 1.1.x](upgrade/1.1.md) |
 | 1.0.0 | <a id="upgrading-to-100"></a>[Upgrading to 1.0.0](upgrade/1.0.md) |
 
-<a id="zero-downtime-migration-rules"></a><a id="why-these-rules-exist"></a><a id="rule-1-every-new-column-must-be-nullable-or-have-a-default"></a><a id="rule-2-never-drop-a-column-in-the-same-migration-that-removes-the-orm-reference"></a><a id="rule-3-column-rename-add-copy-drop-across-three-releases"></a><a id="rule-4-every-index-and-constraint-is-built-concurrently"></a>
+<a id="zero-downtime-migration-rules"></a><a id="why-these-rules-exist"></a><a id="rule-1-every-new-column-must-be-nullable-or-have-a-default"></a><a id="rule-1--every-new-column-must-be-nullable-or-have-a-default"></a><a id="rule-2-never-drop-a-column-in-the-same-migration-that-removes-the-orm-reference"></a><a id="rule-2--never-drop-a-column-in-the-same-migration-that-removes-the-orm-reference"></a><a id="rule-3-column-rename-add-copy-drop-across-three-releases"></a><a id="rule-3--column-rename--add--copy--drop-across-three-releases"></a><a id="rule-4-every-index-and-constraint-is-built-concurrently"></a><a id="rule-4--every-index-and-constraint-is-built-concurrently"></a>
 
 **Zero-downtime migration rules** are contributor rules: see [Database migrations](../development/database-migrations.md#zero-downtime-migration-rules).
 
