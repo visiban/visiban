@@ -273,7 +273,8 @@ default:
 # is discarded with the job, so crash durability buys nothing and fsync/WAL flushes
 # are pure test-time cost. Reference with `command: *pg_ci_fast_flags` on the
 # service entry; never use on a job whose database must survive (migration-check,
-# drills, load tests).
+# drills, load tests). The backend-test-pg-matrix jobs get these flags through
+# .pg-ci-test-flags below (#2817).
 .pg-ci-fast-flags: &pg_ci_fast_flags
   - postgres
   - -c
@@ -289,7 +290,8 @@ default:
   - track_activity_query_size=16384
 
 # The flags above plus autovacuum=off, for the pytest jobs (the backend-test
-# shards, backend-test-migrations and backend-test-slow) (#2759). Django's TestCase keeps each
+# shards, backend-test-migrations, backend-test-slow, backend-test-pg-matrix and
+# backend-test-pg-matrix-nightly) (#2759, #2817). Django's TestCase keeps each
 # test's rows in a transaction it rolls back, so an autovacuum ANALYZE that fires
 # mid-test cannot see them and records the tables as empty; the planner then
 # picks nested-loop plans for the rest of the job. Measured on the demo seed
@@ -1435,11 +1437,15 @@ backend-test-pg-matrix:
   services:
     - name: ${DOCKERHUB_MIRROR}/postgres:${PG_MAJOR}-alpine
       alias: postgres
-      # Server defaults otherwise (this matrix tests stock settings); the full
-      # statement text lets pg-activity-watch EXPLAIN a stall (#2536).
+      # Not stock settings, on purpose; everything not listed here is the server
+      # default for that major. fsync, synchronous_commit and full_page_writes
+      # are off (#2817): they govern crash safety only, not query planning or SQL
+      # behavior, so the matrix still catches version-specific migration, SQL and
+      # planner differences, and this database is discarded with the job.
+      # track_activity_query_size lets pg-activity-watch EXPLAIN a stall (#2536).
       # autovacuum=off for the reason on .pg-ci-test-flags (#2759): a mid-test
       # ANALYZE took the [15] leg past this job's timeout on the seed tests.
-      command: ["postgres", "-c", "track_activity_query_size=16384", "-c", "autovacuum=off"]
+      command: *pg_ci_test_flags
     - name: ${DOCKERHUB_MIRROR}/valkey/valkey:8-alpine
       alias: valkey
   variables:
