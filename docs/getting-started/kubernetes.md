@@ -171,7 +171,7 @@ kubectl exec -n visiban deploy/visiban-backend -- \
   python -c "import urllib.request as u; print(u.urlopen(u.Request('http://localhost:8000/api/health/readiness/', headers={'Host': '<your host>'})).read().decode())"
 ```
 
-**Watch out:** `<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart no longer adds `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400. Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`. See [Upgrade notes](../administration/upgrade.md#upgrading-to-12x).
+**Watch out:** `<your host>` is the first entry of `backend.settings.allowedHosts` (for example `boards.example.com`). The chart no longer adds `localhost` to `ALLOWED_HOSTS`, so a request that says `Host: localhost` gets HTTP 400. Adding `localhost` (or `*`, `127.0.0.1`, and the other catch-all or loopback entries) to `allowedHosts` fails the render unless you also set `backend.settings.allowUnsafeHosts=true`. See [Upgrade notes](../administration/upgrade/1.2.md).
 
 ## TLS with cert-manager
 
@@ -399,7 +399,7 @@ That label selector matches the Valkey StatefulSet (`<release>-valkey`) and the 
 For a password-protected Valkey or Redis outside the cluster, see [Password for an external Valkey or Redis](#password-for-an-external-valkey-or-redis).
 
 !!! note "Chart 0.5.0 replaced the Bitnami subchart"
-    Earlier development builds of the 1.2 chart ran Valkey through the Bitnami `valkey` subchart, whose default image was the floating `bitnami/valkey:latest`. See the [upgrade note](../administration/upgrade.md#upgrading-to-12x) for what `helm upgrade` does to an existing install.
+    Earlier development builds of the 1.2 chart ran Valkey through the Bitnami `valkey` subchart, whose default image was the floating `bitnami/valkey:latest`. See the [upgrade note](../administration/upgrade/1.2.md) for what `helm upgrade` does to an existing install.
 
 ## Pod security
 
@@ -724,7 +724,7 @@ helm upgrade visiban helm/visiban \
   --set frontend.image.tag=v1.3.0-alpha.1
 ```
 
-**How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated. The [Upgrade guide](../administration/upgrade.md) has version-specific notes and rollback procedures.
+**How it works:** Each new backend pod runs the `migrate` init container before its application container starts. So migrations apply automatically, and no pod serves traffic against a schema it hasn't migrated. The [Upgrade guide](../administration/upgrade.md) has each release's notes and the rollback procedures. For more than one backend replica, follow the [Zero-Downtime Upgrade Playbook](../administration/zero-downtime-upgrade.md).
 
 !!! warning "Always pin the image tag"
     The chart defaults `backend.image.tag` and `frontend.image.tag` to the current release (for example `v1.0.0`). **Never deploy with `tag: "latest"` or an empty tag.** Pod restarts may silently pull a different image than the one you validated, and a rollback can't recover a known-good state. Pin a specific release tag (`v1.0.0`, `v1.1.0`, etc.), or an image digest (`sha256:...`) for maximum reproducibility. The chart prints a warning in `helm install`/`helm upgrade` output when it detects an unpinned tag.

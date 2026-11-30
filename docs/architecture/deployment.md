@@ -66,7 +66,7 @@ The chart lives in `helm/visiban/` and pulls images from the GitLab container re
 | PostgreSQL | 17 | Built-in StatefulSet using the official `postgres:17` image (default) |
 | Valkey | 8 | Built-in StatefulSet using the official `valkey/valkey:8-alpine` image (the same major as `docker-compose.prod.yml`) |
 
-> **Note (Bitnami PostgreSQL):** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](../administration/upgrade.md#upgrading-to-13x) if a release still runs it.
+> **Note (Bitnami PostgreSQL):** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](../administration/upgrade/1.3.md) if a release still runs it.
 
 > **Note:** Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](../administration/upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`. Coming from a release that used PostgreSQL 16, export your data first: major version upgrades are not performed in-place. See [Upgrading PostgreSQL major versions](#upgrading-postgresql-major-versions).
 
@@ -369,21 +369,13 @@ helm upgrade visiban helm/visiban -f my-values.yaml
 
 Pass your values file on each upgrade. `--reuse-values` starts from the previous
 release's stored values, which lack keys a newer chart added, so it cannot move
-you off the 1.1 chart (see below).
+you off the 1.1 chart.
 
-An install that still uses the default PostgreSQL password (`visiban`, or an empty
-one) must change the database role's password and set `postgresql.auth.password`
-first, or the render fails. See the
-[upgrade guide](../administration/upgrade.md#upgrading-to-12x).
-
-Coming from the 1.1 chart, translate the `redis:` block in your values file to
-`valkey:` (it is not a plain rename: drop `redis.image.tag`, and
-`master.persistence` becomes `primary.persistence`) and upgrade with
-`-f my-values.yaml` instead of `--reuse-values`: the previous release's stored
-values lack the keys 1.2 added, so the render fails. The 1.1
-`redis.enabled` key is still honored as a deprecated alias for `valkey.enabled`
-(removed no earlier than 1.3). See the
-[upgrade guide](../administration/upgrade.md#upgrading-to-12x).
+Read [Upgrading to 1.2](../administration/upgrade/1.2.md#details) before you leave the
+1.1 chart: the placeholder PostgreSQL password fails the render, and the `redis:`
+values block must be translated to `valkey:`. For the full procedure, see
+[Upgrading](../administration/upgrade.md) and the
+[Zero-Downtime Upgrade Playbook](../administration/zero-downtime-upgrade.md).
 
 ### Upgrading PostgreSQL major versions
 

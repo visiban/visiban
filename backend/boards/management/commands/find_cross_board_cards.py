@@ -10,7 +10,7 @@ enforcement, and produced no `CardMovement` audit record.
 This command is read-only: it reports affected cards so operators can decide
 how to repair each one (there is no way to infer the "correct" destination
 column/swimlane automatically). See the "Data integrity check" note under
-upgrading to 1.2 in docs/administration/upgrade.md.
+upgrading to 1.2 in docs/administration/upgrade/1.2.md.
 
 Usage:
     # Report every board:

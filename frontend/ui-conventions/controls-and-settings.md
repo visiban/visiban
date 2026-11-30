@@ -255,7 +255,7 @@ Icon-only buttons that toggle a persistent mode (e.g. focus mode, collapse) must
 - **Board-scoped keys:** `board:{boardId}:{pref-name}` — for preferences that are per-board (hidden columns, filters, column widths)
 - **User-scoped keys:** `user:prefs:{pref-name}` — for preferences that apply across all boards (reading habits, display toggles)
 
-**Renamed keys are not migrated (#1859).** 1.2 renamed the sidebar and theme keys to the `user:prefs:*` form and shipped a one-time read-old, write-new, remove-old shim; 1.3 removed it, along with the old-name fallback in `public/theme-init.js`. A browser upgrading from 1.1 or earlier straight to 1.3 starts with defaults once. When renaming a persisted key in the future, ship a shim for one release cycle, remove it under a tracked issue, and say so in the changelog and `docs/administration/upgrade.md`. Any new persisted key must use the `user:prefs:` / `board:` prefix from the start.
+**Renamed keys are not migrated (#1859).** 1.2 renamed the sidebar and theme keys to the `user:prefs:*` form and shipped a one-time read-old, write-new, remove-old shim; 1.3 removed it, along with the old-name fallback in `public/theme-init.js`. A browser upgrading from 1.1 or earlier straight to 1.3 starts with defaults once. When renaming a persisted key in the future, ship a shim for one release cycle, remove it under a tracked issue, and say so in the changelog and `docs/administration/upgrade/<X.Y>.md`. Any new persisted key must use the `user:prefs:` / `board:` prefix from the start.
 
 Each key in either namespace requires a `load()` function with try/catch + fallback-to-default, and a `save()` function that fails silently.
 

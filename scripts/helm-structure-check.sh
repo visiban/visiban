@@ -1665,7 +1665,7 @@ check_legacy_redis_alias() {
     fail "NOTES.txt warns about the deprecated redis key although redis is not set"
     bad=1
   fi
-  # The 1.1 to 1.2 route the guard and docs/administration/upgrade.md describe,
+  # The 1.1 to 1.2 route the guard and docs/administration/upgrade/1.2.md describe,
   # run on the REAL 1.1 block (scripts/fixtures/helm-v1.1.0-redis-values.yaml,
   # verbatim from v1.1.0 because CI clones lack the tag). A blind rename is
   # wrong: redis.image.tag 7.4.3 would become the nonexistent

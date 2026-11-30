@@ -229,7 +229,7 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 
 > **Changed in 1.3**
 
-Card faces, lane counts and Show chips call a card overdue only once its due day has ended, and never for cards in done columns, even on `UTC`. See the [1.3 upgrade notes](upgrade.md#upgrading-to-13x).
+Card faces, lane counts and Show chips call a card overdue only once its due day has ended, and never for cards in done columns, even on `UTC`. See the [1.3 upgrade notes](upgrade/1.3.md).
 
 **After changing it:**
 
@@ -328,7 +328,7 @@ Once an environment variable name has shipped, it keeps working. When a name is 
 - **How long:** each alias works for at least one minor release after its deprecation, and its removal is announced in the [upgrade guide](upgrade.md) first.
 - **If both names are set,** the new name wins whenever it has a non-empty value. An install that sets only the old name behaves exactly as before.
 
-**Watch out:** the Helm chart sets the new names, so it needs a backend image from the same release. See the [1.2 upgrade notes](upgrade.md#upgrading-to-12x).
+**Watch out:** the Helm chart sets the new names, so it needs a backend image from the same release. See the [1.2 upgrade notes](upgrade/1.2.md).
 
 | Deprecated name | Use instead | Deprecated in | Notes |
 |---|---|---|---|
@@ -345,7 +345,7 @@ Once an environment variable name has shipped, it keeps working. When a name is 
 - **`VISIBAN_MIGRATE_LOCK_TIMEOUT`:** read by `manage.py migrate_with_lock`. The Helm key `backend.migrate.lockTimeout` is unchanged.
 
 Names removed in earlier releases (`OIDC_SECRET` and `ACCOUNT_EMAIL_VERIFICATION`, both
-removed in 1.1) are listed in the [1.1 upgrade notes](upgrade.md#upgrading-to-11x).
+removed in 1.1) are listed in the [1.1 upgrade notes](upgrade/1.1.md).
 
 ---
 

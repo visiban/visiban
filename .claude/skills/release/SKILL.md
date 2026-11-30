@@ -163,11 +163,12 @@ replace the spreadsheet, see the work, ask your own agent, on the record). It co
 
 1. **Headline features**, grouped by the release's theme or roadmap headline.
 2. **Action required**: every change an upgrader must act on (renamed config, refused values,
-   behavior that stops working, required manual steps). Point at the release's section in
-   `docs/administration/upgrade.md` with an **absolute URL** (for 1.2:
-   `https://docs.visiban.com/latest/administration/upgrade/#upgrading-to-12x`; use the
-   equivalent anchor for other releases and verify it exists in `docs/administration/upgrade.md`
-   before linking). Relative paths do not resolve in a Release body.
+   behavior that stops working, required manual steps). Point at the release's own page,
+   `docs/administration/upgrade/<X.Y>.md`, with an **absolute URL** (for 1.3:
+   `https://docs.visiban.com/latest/administration/upgrade/1.3/`; verify the page exists
+   before linking, and add it, with a `docs-site/sidebar.mjs` entry and a row in the
+   "Release-specific upgrade notes" table of `docs/administration/upgrade.md`, if it does not).
+   Relative paths do not resolve in a Release body.
 3. **Upgrade urgency**: one line, for example "Recommended: no data migration risk" or
    "Urgent: fixes a security issue; upgrade soon". Base it on the sections you read, and ask if
    unsure.
@@ -177,13 +178,13 @@ replace the spreadsheet, see the work, ask your own agent, on the record). It co
 Example shape:
 
 ```markdown
-**Visiban 1.2 in short.** Upgrade urgency: recommended, zero-downtime from 1.1.x.
+**Visiban 1.3 in short.** Upgrade urgency: recommended, zero-downtime from 1.2.x.
 
 ### Highlights
 - Replace the spreadsheet: ...
 
 ### Action required
-- ...; see [Upgrading to 1.2.x](https://docs.visiban.com/latest/administration/upgrade/#upgrading-to-12x).
+- ...; see [Upgrading to 1.3.x](https://docs.visiban.com/latest/administration/upgrade/1.3/).
 
 Full detail: [CHANGELOG.md](https://gitlab.com/visiban/visiban/-/blob/main/CHANGELOG.md).
 ```

@@ -41,7 +41,7 @@ The version-string half of a release is enforced by a gate rather than by memory
   tag.
 
     The `/release` skill drafts it (headline features, action-required changes with a link to
-    `docs/administration/upgrade.md`, an upgrade-urgency line), gets it approved, and passes it as
+    `docs/administration/upgrade/<X.Y>.md`, an upgrade-urgency line), gets it approved, and passes it as
     `scripts/release.sh --summary-file <path>` (or `RELEASE_SUMMARY_FILE`). The script refuses a
     stable `X.Y.0` with no file (`RELEASE_SKIP_SUMMARY=1` bypasses it), refuses a missing or
     blank file, and refuses a file for a pre-release.

@@ -54,7 +54,7 @@ backend:
 
 **Watch out:**
 
-- **Namespace quotas:** the default `limits.memory` of `1Gi` means the pod may use up to 1 GiB before it is OOM-killed. If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it, or set `backend.resources.limits.memory: 512Mi`. Requests and scheduling do not depend on the limit. See [Upgrading to 1.3.x](upgrade.md#upgrading-to-13x).
+- **Namespace quotas:** the default `limits.memory` of `1Gi` means the pod may use up to 1 GiB before it is OOM-killed. If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it, or set `backend.resources.limits.memory: 512Mi`. Requests and scheduling do not depend on the limit. See [Upgrading to 1.3.x](upgrade/1.3.md).
 - **Refused requests:** a request that would hold more than `ANALYTICS_MAX_MOVEMENTS` movement rows is refused with `analytics_too_large`, and each process computes at most `ANALYTICS_MAX_CONCURRENT` Analytics requests at once (see [Analytics limits](limits.md#analytics-limits)). If you raise `limits.memory` for a large board, raise `ANALYTICS_MAX_MOVEMENTS` with it, or that board's Analytics stays refused.
 - **Restarts:** `daphne` has no `--max-requests`. If memory keeps climbing between Analytics bursts, restart the backend pods on a schedule, for example `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend` (in-flight requests can be cut and WebSocket clients reconnect). Tuning `MALLOC_ARENA_MAX` or `PYTHONMALLOC` is untested for Visiban, so measure before and after if you try it.
 

@@ -2,7 +2,7 @@
 # at v1.1.0 (git show v1.1.0:helm/visiban/values.yaml, lines 178-202), kept here
 # because CI clones do not carry the tag. scripts/helm-structure-check.sh
 # section 11d translates it by the documented 1.1 to 1.2 instructions
-# (docs/administration/upgrade.md) and proves the result renders (#2002).
+# (docs/administration/upgrade/1.2.md) and proves the result renders (#2002).
 # Built-in Redis subchart (bitnami/redis).
 # Set enabled: false and supply externalRedis.url to use an existing instance.
 redis:

@@ -99,7 +99,7 @@ WARNING: backend.settings.allowedHosts contains {{ $unsafeHosts }}
   The frontend nginx forwards any client Host header, so any client that
   reaches the frontend Service directly is accepted under that Host, which
   allows password-reset link and cache-key poisoning. Remove the entry and
-  allowUnsafeHosts once you no longer need it. See docs/administration/upgrade.md.
+  allowUnsafeHosts once you no longer need it. See docs/administration/upgrade/1.2.md.
 {{- end }}
 
 {{- if and (gt (int .Values.backendReplicaCount) 1) (has "ReadWriteOnce" .Values.backend.mediaPersistence.accessModes) }}
@@ -144,5 +144,5 @@ WARNING: the top-level `redis:` values key is deprecated (#2002). Chart 1.1 used
 it for the Redis subchart; 1.2 renamed the block to `valkey:`. `redis.enabled` is
 still honored as an alias ({{ if include "visiban.valkeyEnabled" . }}bundled Valkey is ON{{ else }}bundled Valkey is OFF, using externalRedis{{ end }}),
 but it will be removed in 1.3 or later. Replace it with `valkey.enabled`.
-See "Helm: values key redis renamed to valkey" in docs/administration/upgrade.md.
+See "Helm: values key redis renamed to valkey" in docs/administration/upgrade/1.2.md.
 {{- end }}

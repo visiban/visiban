@@ -102,7 +102,7 @@ docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py ensure_site_admin
 ```
 
-**The frontend container exits right after upgrading from a pre-1.2 checkout.** The cause is a stale, root-owned `node_modules` volume. See [Upgrading to 1.2.x](../administration/upgrade.md#upgrading-to-12x).
+**The frontend container exits right after upgrading from a pre-1.2 checkout.** The cause is a stale, root-owned `node_modules` volume. See [Upgrading to 1.2.x](../administration/upgrade/1.2.md).
 
 **API calls fail, or the browser console shows a CORS error** (for example `Access to fetch at 'http://...' from origin '...' has been blocked`). The backend is rejecting requests from the address the browser is using. This happens whenever you aren't on `http://localhost:5173`, for example from a LAN IP, a VM hostname, or a different port.
 

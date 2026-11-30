@@ -29,7 +29,7 @@ helm install visiban oci://ghcr.io/visiban/charts/visiban \
 `backend.settings.allowedHosts` must list your real hostnames only: a catch-all
 or loopback entry (`*`, `localhost`, `127.0.0.1`, `[::1]`, ...) fails the render
 unless you set `backend.settings.allowUnsafeHosts=true`. See the upgrade guide
-(`docs/administration/upgrade.md`) for why.
+(`docs/administration/upgrade/1.2.md`) for why.
 
 The chart is Cosign-signed by the release tag pipeline. Verify it before installing.
 `<chart-version>` is the chart's `version:`, not the Visiban release version:
@@ -122,7 +122,7 @@ backend:
       memory: 2Gi
 ```
 
-`daphne` keeps its high-water mark after an Analytics burst (CPython allocator behavior, not a proven leak), so leave headroom above the peak. **Upgrading:** the default `limits.memory` rose from `512Mi` to `1Gi` in 1.3, so a pod may now use up to 1 GiB before it is OOM-killed (requests and scheduling are unchanged). If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it. To keep the old value, set `backend.resources.limits.memory: 512Mi`. See [Upgrade](https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/upgrade.md). The measurements, the CPU note and the restart options are in "Backend memory and CPU sizing" in `docs/administration/configuration.md`.
+`daphne` keeps its high-water mark after an Analytics burst (CPython allocator behavior, not a proven leak), so leave headroom above the peak. **Upgrading:** the default `limits.memory` rose from `512Mi` to `1Gi` in 1.3, so a pod may now use up to 1 GiB before it is OOM-killed (requests and scheduling are unchanged). If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it. To keep the old value, set `backend.resources.limits.memory: 512Mi`. See [Upgrade](https://gitlab.com/visiban/visiban/-/blob/main/docs/administration/upgrade/1.3.md). The measurements, the CPU note and the restart options are in "Backend memory and CPU sizing" in `docs/administration/configuration.md`.
 
 Analytics also has its own per-process limits, `backend.settings.analyticsMaxConcurrent` and `backend.settings.analyticsMaxMovements` (#2428), and a per-request time limit, `backend.settings.analyticsMaxSeconds` (default 45): a request still running past it is answered `503 analytics_timeout`. Keep the slot wait (8 s) plus `analyticsMaxSeconds` under the proxy read timeout in front of the backend (the chart's frontend nginx sets none for `/api/`, so nginx's 60 s default applies; the Compose stack's nginx allows 90 s). If you raise `limits.memory` for a large board, raise `analyticsMaxMovements` with it, or that board's Analytics stays refused with `analytics_too_large`. See "Analytics limits" in `docs/administration/configuration.md`.
 
