@@ -126,7 +126,7 @@ The band is tinted with the lane color and wraps to a second line when it runs o
 
 | Tier | Content | Behavior |
 |---|---|---|
-| Primary | Lane name, health pill | Always visible, including collapsed. The name is truncated only when it alone is wider than the band; everything else wraps first. On a lane showing more than two Band fields the band is one line instead: fields truncate and the name stops at 24rem (#2663). |
+| Primary | Lane name, health pill | Always visible, including collapsed. The name truncates only behind a closed toggle; with the toggle open, or no toggle, it wraps in full (#2747). On a lane showing more than two Band fields the band is one line instead: fields truncate and the name stops at 24rem (#2663). |
 | Secondary | Overdue, stale (and blocked, if a blocked count ever joins the band) | Shown only when nonzero; danger and warning text; survive collapse. |
 | Tertiary | Band fields, lane WIP or weight line, number rollup; the card count only as part of a violated limit | Quiet: neutral text, no hue or glyph. A calm limit line folds away when the lane collapses. A violated limit turns to warning text with the word "over" and survives collapse; `WIP 5 / 4 over` already carries the count, so the count never returns on its own. |
 | On demand | The full lane field grid, drag handle, Focus, the `⋮` lane menu (Edit swimlane…, Change field order…), unset-health icon | The details are behind the "Show N more" toggle, with the admin-only "Manage swimlane fields" link in their footer, on every board (#2658). The controls are revealed on hover and focus, and are always shown on a device with no hover (touch), since there is no hover to reveal them. They keep their space while hidden, so nothing shifts. |
