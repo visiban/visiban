@@ -999,8 +999,9 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
         "wait_share": serializers.FloatField(
             required=False, allow_null=True,
             help_text=(
-                "Σwait_days / Σvalue_days over every sample, 0 to 1 (#2750). Null on a board with no "
-                "sub-columns, while `percentiles.p50` is withheld, or with fewer than 5 samples. Additive."
+                "Σwait_days / Σvalue_days, 0 to 1, over the samples with no gated-stage visit lacking a "
+                "sub-column record (#2750). Null on a board with no sub-columns, while `percentiles.p50` "
+                "is withheld, or with fewer than 5 such samples. Additive."
             ),
         ),
         "wait_part_days": serializers.FloatField(

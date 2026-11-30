@@ -343,6 +343,36 @@ class WaitShareTests(GatedWaitTests):
         waits = sum(s["wait_days"] for s in response["samples"])
         self.assertAlmostEqual(response["wait_share"], round(waits / values, 3))
 
+    def _crosses_with_no_gate_record(self):
+        """Crosses Build as a visit from before the split does: no to_gates_passed, no gate row."""
+        card = self._card("U")
+        t1 = self.t0 + DAY
+        self._move(card, None, self.backlog, self.t0)
+        self._move(card, self.backlog, self.build, t1)
+        self._move(card, self.build, self.done, t1 + 5 * DAY)
+        return card
+
+    def test_cycles_with_no_gate_record_give_no_share(self):
+        for _ in range(5):
+            self._crosses_with_no_gate_record()
+        response = fm.cycle_time(self._flow(), self._range())
+        self.assertIsNotNone(response["percentiles"]["p50"])
+        self.assertIsNone(response["wait_share"])
+        self.assertIsNone(response["wait_part_days"])
+        # The per-sample fields are unchanged by the share's rule.
+        self.assertEqual({s["wait_days"] for s in response["samples"]}, {0.0})
+
+    def test_the_cycle_share_leaves_unrecorded_cycles_out(self):
+        for _ in range(4):
+            self._crosses_reopens_and_recrosses()
+        for _ in range(3):
+            self._crosses_with_no_gate_record()
+        # Seven cycles, four with a record: under the share's own floor.
+        self.assertIsNone(fm.cycle_time(self._flow(), self._range())["wait_share"])
+        self._crosses_reopens_and_recrosses()
+        # Five recorded cycles, each 5 days with 2 waiting; the unrecorded three do not dilute it.
+        self.assertAlmostEqual(fm.cycle_time(self._flow(), self._range())["wait_share"], 0.4)
+
     def test_ungated_board_has_no_share(self):
         SubColumn.objects.all().delete()
         self._five_visits()

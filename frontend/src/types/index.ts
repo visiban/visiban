@@ -2977,7 +2977,7 @@ export interface FlowCycleTime {
   excluded_incomplete_history: number;
   percentiles: FlowPercentiles;
   /**
-   * #2750: Σwait / Σtime over every sample, and p50 times it ("3.1d is waiting"). Null on a board
+   * #2750: Σwait / Σtime over the samples with a sub-column record, and p50 times it ("3.1d is waiting"). Null on a board
    * with no sub-columns, while p50 is withheld or under 5 samples; absent from a server older than 1.3.
    */
   wait_share?: number | null;

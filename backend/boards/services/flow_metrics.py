@@ -1229,8 +1229,9 @@ def _has_gate_evidence(visit, transitions, end, carried):
     which would give the whole visit to the first sub-column and make its
     median the stage's time on every upgraded board. Such a visit is left out
     of the dwell work/wait split, the heatmap wait means and every
-    per-sub-column number ("earlier visits are left out"); the cycle-time
-    split counts it as work. A restore writes no
+    per-sub-column number ("earlier visits are left out"). A cycle-time sample
+    counts its time as work, and the cycle-time ``wait_share`` leaves that
+    sample out. A restore writes no
     ``to_gates_passed`` and resumes the last visit's position, so it carries
     that visit's evidence.
     """
@@ -1807,6 +1808,7 @@ def cycle_time(flow, flow_range):
 
 def _cycle_time(flow, flow_range):
     samples, excluded = [], 0
+    unrecorded = set()  # card uids left out of the share only (#2750)
     for card in flow.cards:
         if card.completion_is_future:
             excluded += 1
@@ -1825,6 +1827,8 @@ def _cycle_time(flow, flow_range):
                     if visit.key not in flow.done_uids
                 )
                 sample["wait_days"], sample["work_days"] = _split(value, wait)
+                if _has_unrecorded_gated_time(flow, card):
+                    unrecorded.add(card.uid)
                 samples.append((card.completion_at, sample))
         elif not (card.created_in_done or card.straight_to_done):
             # Left out only for its history. A card that would have no cycle
@@ -1833,11 +1837,24 @@ def _cycle_time(flow, flow_range):
     response = _duration_response("cycle_time", _ordered_by_end(samples), excluded, flow)
     # Additive (#2750): "Of a typical card's time, 3.1d is waiting." Null on a
     # board with no sub-columns, so an ungated board reads as it did.
-    share = (
-        _wait_share(response["samples"], response["percentiles"]["p50"]) if flow.gate_last else None
-    )
+    # The sample's own wait_days reads 0 for an unrecorded visit, which is unknown rather than no
+    # wait, so the share (and its sample floor) is over the other cycles only.
+    recorded = [s for s in response["samples"] if s["card_uid"] not in unrecorded]
+    share = _wait_share(recorded, response["percentiles"]["p50"]) if flow.gate_last else None
     response["wait_share"], response["wait_part_days"] = share or (None, None)
     return response
+
+
+def _has_unrecorded_gated_time(flow, card):
+    """True when ``card``'s cycle spent time in a gated stage with no sub-column record (#2750)."""
+    return any(
+        visit.key in flow.gate_last
+        and visit.key not in flow.done_uids
+        and visit.wait_spans is None
+        and max(visit.start, card.cycle_start)
+        < (card.completion_at if visit.end is None else min(visit.end, card.completion_at))
+        for visit in card.visits
+    )
 
 
 def _wait_share(samples, p50):
