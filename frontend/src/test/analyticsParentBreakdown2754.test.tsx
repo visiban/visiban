@@ -228,6 +228,31 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
     renderOverview({ filters: { ...FILTERS, parentId: 5 }, onParentRejected })
     await waitFor(() => expect(onParentRejected).toHaveBeenCalledWith(5))
   })
+
+  // A failed refetch keeps the last answers and their filters (#2786), so neither the rejection nor
+  // the "not reflected" note can be read from the filters of the numbers on screen.
+  const refetchWithParent = async (error: unknown, onParentRejected = vi.fn()) => {
+    const view = (filters: typeof FILTERS & { parentId?: number }) => (
+      <AnalyticsOverview boardId={9} swimlanes={[]} labels={[]} filters={filters} onFiltersChange={vi.fn()}
+        headingRef={createRef<HTMLHeadingElement>()} onParentRejected={onParentRejected} />
+    )
+    const { rerender } = render(view(FILTERS))
+    await screen.findByTestId('breakdown-control')
+    await waitFor(() => expect(screen.getByTestId('flow-metrics').querySelector('[aria-busy="true"]')).toBeNull())
+    vi.mocked(getFlowOverview).mockRejectedValueOnce(error)
+    rerender(view({ ...FILTERS, parentId: 5 }))
+  }
+
+  it('hands back a parent refused on a refetch, over the numbers of an earlier load', async () => {
+    const onParentRejected = vi.fn()
+    await refetchWithParent(REJECTION, onParentRejected)
+    await waitFor(() => expect(onParentRejected).toHaveBeenCalledWith(5))
+  })
+
+  it('says the kept numbers do not reflect a Parent filter whose refetch failed', async () => {
+    await refetchWithParent(new Error('offline'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+  })
 })
 
 describe('useFlowParents (#2754)', () => {
