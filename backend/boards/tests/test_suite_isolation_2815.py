@@ -9,10 +9,8 @@ process-wide layer, with its frames still queued. A fresh ``GroupConsumer``
 given such a name received a queued ``board_event`` and died with
 ``ValueError: No handler for message type board_event``.
 
-``backend/conftest.py`` reseeds ``random`` and empties the in-memory layer
-after every test. Each pair below leaves the state behind in its first test
-and checks the second one starts clean; unittest runs a class's tests in name
-order, so ``test_1_*`` always runs first.
+Each test is self-contained: CI's pytest-split shards assign tests one by one,
+so a proof spread over two tests could run them in different processes.
 """
 import random
 
@@ -20,32 +18,33 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.test import SimpleTestCase
 
+from boards.tests.suite_isolation import reset_process_global_state
+
 GROUP = "board_2815"
 
 
-class GlobalRandomIsReseededBetweenTests(SimpleTestCase):
-    after_seed = None
-
-    def test_1_seed_the_global_stream(self):
+class ResetProcessGlobalStateTests(SimpleTestCase):
+    def test_reset_reseeds_a_seeded_global_stream(self):
         random.seed(42)  # what seed_demo_data does
-        type(self).after_seed = random.getstate()
+        seeded = random.getstate()
+        reset_process_global_state()
+        self.assertNotEqual(random.getstate(), seeded)
 
-    def test_2_next_test_does_not_inherit_the_seeded_stream(self):
-        self.assertIsNotNone(self.after_seed, "test_1 must run first")
-        self.assertNotEqual(random.getstate(), self.after_seed)
-
-
-class InMemoryChannelLayerIsEmptiedBetweenTests(SimpleTestCase):
-    def test_1_leave_a_joined_channel_with_a_queued_frame(self):
+    def test_reset_empties_a_layer_left_with_a_joined_channel_and_a_queued_frame(self):
         layer = get_channel_layer()
         name = async_to_sync(layer.new_channel)()
         async_to_sync(layer.group_add)(GROUP, name)
         async_to_sync(layer.group_send)(GROUP, {"type": "board_event", "payload": {}})
-        # Never discarded and never received: a socket left open after its close.
-        self.assertIn(name, layer.groups[GROUP])
+        self.assertIn(name, layer.groups[GROUP])  # precondition: the leak exists
         self.assertIn(name, layer.channels)
 
-    def test_2_next_test_starts_with_an_empty_layer(self):
-        layer = get_channel_layer()
+        reset_process_global_state()
+
+        self.assertIs(get_channel_layer(), layer)  # same cached layer, emptied
         self.assertEqual(layer.groups, {})
         self.assertEqual(layer.channels, {})
+
+
+def test_the_reset_runs_after_every_test(request):
+    """The autouse wiring in backend/conftest.py, which calls the reset above."""
+    assert "_isolate_process_global_state" in request.fixturenames

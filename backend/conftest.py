@@ -17,10 +17,7 @@ opt back in with ``@override_settings(PASSWORD_HASHERS=[...])`` -- see
 below the hasher hook.
 """
 
-import random
-
 import pytest
-from asgiref.sync import async_to_sync
 
 # Test-only hasher: never reachable from a production settings module.
 # PBKDF2 stays second so a fixture carrying a real production hash still verifies
@@ -80,19 +77,18 @@ def _isolate_process_global_state():
     ``InMemoryChannelLayer`` for the whole process. A test that ends with a
     socket still open (a server-side close the test never answers with a
     disconnect, so the consumer's ``group_discard`` never runs) leaves that
-    channel joined to its group, with frames queued for it, for the
-    layer's one-day group expiry. Emptying the layer means no test can receive
-    another test's frames, whatever channel name it is given. Only a layer
-    already built is touched; the Redis layer of a non-test settings module is
-    never flushed.
+    channel joined to its group, with frames queued for it, for the layer's
+    one-day group expiry. Emptying the layer means no test can receive another
+    test's frames, whatever channel name it is given.
+
+    The reset itself is ``boards.tests.suite_isolation.reset_process_global_state``,
+    imported here at teardown (Django is configured by then), so its test can
+    call it directly.
     """
     yield
-    random.seed()
-    from channels.layers import InMemoryChannelLayer, channel_layers
+    from boards.tests.suite_isolation import reset_process_global_state
 
-    for layer in list(channel_layers.backends.values()):
-        if isinstance(layer, InMemoryChannelLayer):
-            async_to_sync(layer.flush)()
+    reset_process_global_state()
 
 
 def migrations_guard_error(items, nomigrations):
