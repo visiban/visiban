@@ -25,16 +25,16 @@
 #
 # `| head` (#2820) is the same race: `head` exits once it has its lines, the
 # producer takes SIGPIPE (141) and the pipeline fails although the output is
-# complete. Every pipe into `head` is rejected, whatever its flags (bare, `-1`,
-# `-n N`, `-c N`), including inside `$(...)`. A `|| true` after the pipeline or
+# complete. A pipe into `head` that the scan sees (see Known misses below) is
+# rejected, whatever its flags (bare, `-1`, `-n N`, `-c N`), including inside
+# `$(...)`. A `|| true` after the pipeline or
 # on the producer does NOT satisfy the gate: it also hides real failures, and
 # telling a harmless guard from a harmful one needs a parser. Use a consumer
 # that reads all of its input:
 #   cmd | sed -n '1p'              # first line;  sed -n '1,20p' for the first 20
 #   cmd | awk 'NR<=20'
 #   grep -m1 PAT <<<"$OUT"         # bash only
-# `head file` and `head -c 300 file` are not pipelines. A pipeline held in a
-# plain quoted string (`bash -c '...'`, a generated script) is not scanned.
+# `head file` and `head -c 300 file` are not pipelines.
 #
 # Scope: tracked *.sh files (plus scripts/wt) that contain a `set ... pipefail`
 # line or a `#!... pipefail` shebang, including helm/visiban/files, repo-root
@@ -44,10 +44,21 @@
 # script lines are POSIX sh there, so the fix is `grep >/dev/null` or `case`,
 # never `<<<` (`sed -n '1p'` is fine there). A YAML item quoted as a whole (`- 'cmd | grep -q x'`) is
 # unwrapped first; a quoted `key: '...'` scalar is not scanned.
-# Quoted text is blanked, but a `$(...)` or backtick substitution inside double
-# quotes is code and is scanned (`x="$(cmd | head -1)"` is the common shape),
-# as is the pipeline that follows a multi-line single-quoted program.
+# Quoted text is blanked, but a `$(...)` or backtick substitution that follows
+# its opening double quote on the same logical line is code and is scanned
+# (`x="$(cmd | head -1)"` is the common shape), as is the pipeline that follows a
+# multi-line single-quoted program.
 # Single-stage `grep -q PAT file` and `grep -q PAT <<<"$x"` are not pipelines.
+#
+# Known misses (tracked in #2821): this is a line-based scan, not a shell
+# parser, so a clean run does not prove there is no such pipeline. It passes:
+#   - a pipe on the closing line of a multi-line double-quoted string or `$(...)`
+#   - a pipe after a `case` pattern's `)` inside a quoted `$(...)`
+#   - a pipe after an ANSI-C string with an escaped quote (`$'don\'t'`)
+#   - `cmd | # comment` with `head` on the next line
+#   - `| env X=1 head`, `| /usr/bin/head`, `| \head`
+#   - a pipeline inside a plain quoted string (`bash -c '...'`, a generated
+#     script)
 #
 # Escape hatches (grep-able, never silent), one per rule so that exempting one
 # never silences the other: `# pipefail-grep-q-exempt: <reason>` (grep -q) and
@@ -153,7 +164,7 @@ find_hits() {
       if (line ~ /^[[:space:]]*#/) next
       # Two readings, either one flags: the line on its own, and the line as
       # the rest of a multi-line single-quoted program (awk, jq, yq) opened
-      # above. The union means a misread quote can add a hit, never hide one.
+      # above. A misread quote can still hide a hit (Known misses, #2821).
       code = unquote(line, 0)
       carried = unquote(line, open_sq); was_open = open_sq; open_sq = OPEN_SQ
       if (was_open) code = code "\n" carried
@@ -276,6 +287,9 @@ if [ "$SELF_TEST" -eq 1 ]; then
   mk hbad23 "$pre"$'x=1 # columns: a |\ncmd | head -1'
   mk hbad24 "$pre"$'x=1 # note \\\ncmd | head -1'
   mk hbad25 "$pre"$'# note \\\ncmd | head -1'
+  mk hbad26 "$pre"'x="$( (cd d && ls) | head -1)"'
+  mk hbad27 "$pre"'cmd | (head -1)'
+  mk hbad28 "$pre"'cmd | command head -1'
   mk hok1 "$pre"$'head -1 "$f"\nx="$(head -c 300 "$f")"\ncmd || head -1 "$f"'
   mk hok2 "$pre"$'cmd | header\ncmd | head.sh\ncmd | head_x\ncmd | head-x\ncmd | ./head'
   mk hok3 "$pre"$'cmd | sed -n \'1p\'\ncmd | awk \'NR<=20\''
@@ -283,13 +297,14 @@ if [ "$SELF_TEST" -eq 1 ]; then
   mk hok5 $'set -eu\ncmd | head -1'
   mk hok6 "$pre"'cmd | head -1 # pipefail-head-exempt: tiny fixed input, reviewed'
   mk hok7 $'# pipefail-head-exempt: reviewed\nset -euo pipefail\ncmd | head -1'
+  mk hok9 "$pre"'echo ok # was: cmd | head -1'
   mk bad17 "$pre"'x="$(cmd | grep -q foo)"'
   mk bad18 $'# pipefail-head-exempt: wrong rule\nset -euo pipefail\necho "$o" | grep -q foo'
   mky yhbad1 .gitlab-ci.yml $'job:\n  script:\n    - kind version && kubectl version 2>/dev/null | head -1 && helm version'
   mky yhbad2 .gitlab-ci.yml $'job:\n  script:\n    - |\n      BIN="$(find /tmp -type f | head -1)"'
   mky yhok1 .gitlab-ci.yml $'job:\n  script:\n    - kubectl version | sed -n \'1p\'\n    - head -5 file'
-  for b in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do expect "hbad$b detected" 1 "$tmp/hbad$b"; done
-  for ok in 1 2 3 4 5 6 7 8; do expect "hok$ok clean" 0 "$tmp/hok$ok"; done
+  for b in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28; do expect "hbad$b detected" 1 "$tmp/hbad$b"; done
+  for ok in 1 2 3 4 5 6 7 8 9; do expect "hok$ok clean" 0 "$tmp/hok$ok"; done
   for b in bad17 bad18 yhbad1 yhbad2; do expect "$b detected" 1 "$tmp/$b"; done
   expect "yhok1 clean" 0 "$tmp/yhok1"
   # The message names the rule that fired.
