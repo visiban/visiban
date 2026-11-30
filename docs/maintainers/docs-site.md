@@ -78,7 +78,7 @@ node scripts/snapshot-from-tag.mjs v1.2.0 v1.2 --replace
 npm run build && npm run check
 ```
 
-This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include the small-screen notes (#2792), three links that were already broken at `v1.0.0`, the `v1.1` release banner, which the `v1.1.0` tag still had at its release-candidate value (rc.3), and the `v1.1` `APP_VERSION` pin, which the tag wrote as `1.1.0`, without the `v`. A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
+This drops fixes made to the snapshot since the cut, so carry them over from the diff, including the install pins a patch release wrote (`APP_VERSION`, `image.tag`). They include the small-screen notes (#2792), three links that were already broken at `v1.0.0`, the `v1.1` release banner, which the `v1.1.0` tag still had at its release-candidate value (rc.3), and the `v1.0` and `v1.1` `APP_VERSION` pins, which the tags wrote without the `v` that image tags carry (`1.0.0`, `1.1.0`). A page that the old snapshot had and the new one lacks needs a rule in `docs-site/public/_redirects`.
 
 ## Checks
 
