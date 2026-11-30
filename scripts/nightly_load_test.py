@@ -39,6 +39,14 @@ cursor page, as a one-board user (#1805).
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
 
+Re-measure on breach (#2726): after the whole first pass, each scenario whose p95
+breached its budget is measured ONCE more; it fails the job only if it breaches on
+both passes. A breach that passes on re-measure prints a loud WARNING and stays in
+the artifact (first-pass figures kept, the second under "remeasure"). Peak-RSS
+violations are never re-measured. Every scenario records the host's load
+("host_load": 1-minute load average before/after, CPU busy fraction) from
+/proc, which inside the CI container is the whole host's; None where there is no /proc.
+
 Usage (CI — nightly-load-test job in .gitlab-ci.yml):
     python scripts/nightly_load_test.py \\
         --base-url http://localhost:8000 \\
@@ -241,6 +249,146 @@ def _pending_memory_budget(name, budgets):
         return None
     ref = entry.get("pending_memory_budget")
     return ref if isinstance(ref, str) and _PENDING_REF.match(ref) else None
+
+
+# --- Host load (#2726) ---------------------------------------------------------------
+# The job's NUC runner runs other jobs at the same time (all three NUC runners carry
+# `nuc`, accept untagged jobs and run jobs concurrently), so a p95 can breach because
+# the host was busy, not because the code got slower. Each scenario therefore records
+# the host's load over its measurement window. /proc/loadavg and /proc/stat are not
+# namespaced: inside the CI docker executor they read the WHOLE HOST, every
+# concurrent job included, which is the point. Where there is no /proc (macOS dev
+# runs) every figure is None and nothing fails.
+
+def _parse_loadavg_1m(text):
+    """The 1-minute load average from the text of /proc/loadavg, or None if unreadable."""
+    try:
+        return float(text.split()[0])
+    except (IndexError, ValueError, AttributeError):
+        return None
+
+
+def _parse_host_cpu_ticks(text):
+    """(busy, total) jiffies from the aggregate ``cpu`` line of /proc/stat, or None.
+
+    The first eight fields (user nice system idle iowait irq softirq steal) are the
+    total; guest and guest_nice are already counted inside user and nice. Busy is
+    total - idle - iowait: a CPU waiting on disk is not doing anyone's work.
+    """
+    try:
+        for line in text.splitlines():
+            fields = line.split()
+            if fields and fields[0] == "cpu":
+                ticks = [int(f) for f in fields[1:9]]
+                if len(ticks) < 5:
+                    return None
+                total = sum(ticks)
+                return total - ticks[3] - ticks[4], total
+    except (ValueError, AttributeError):
+        return None
+    return None
+
+
+def _read_proc_file(proc_root, name):
+    try:
+        with open(os.path.join(proc_root, name), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _host_load_snapshot(proc_root="/proc"):
+    """One reading of the host's 1-minute load average and CPU tick counters (None-safe)."""
+    loadavg = _read_proc_file(proc_root, "loadavg")
+    stat = _read_proc_file(proc_root, "stat")
+    return {
+        "loadavg_1m": _parse_loadavg_1m(loadavg) if loadavg is not None else None,
+        "cpu_ticks": _parse_host_cpu_ticks(stat) if stat is not None else None,
+    }
+
+
+def _host_load_between(before, after):
+    """The ``host_load`` record for one measurement window, from two snapshots.
+
+    cpu_busy_fraction is the host-wide busy share of all CPUs over the window, 0..1;
+    None when either reading is missing or no ticks elapsed.
+    """
+    busy_fraction = None
+    if before.get("cpu_ticks") and after.get("cpu_ticks"):
+        busy = after["cpu_ticks"][0] - before["cpu_ticks"][0]
+        total = after["cpu_ticks"][1] - before["cpu_ticks"][1]
+        if total > 0:
+            busy_fraction = round(min(1.0, max(0.0, busy / total)), 3)
+    return {
+        "loadavg_1m_before": before.get("loadavg_1m"),
+        "loadavg_1m_after": after.get("loadavg_1m"),
+        "cpu_busy_fraction": busy_fraction,
+    }
+
+
+def _format_host_load(host_load):
+    """A short human form of a ``host_load`` record for the job log."""
+    def _num(v):
+        return "n/a" if v is None else f"{v:.2f}"
+    cpu = host_load.get("cpu_busy_fraction")
+    return (f"host load1 {_num(host_load.get('loadavg_1m_before'))}->{_num(host_load.get('loadavg_1m_after'))}"
+            f" cpu {'n/a' if cpu is None else f'{cpu:.0%}'}")
+
+
+def _decide_breaches(p95_first, memory_violations, remeasure):
+    """Final violations after one re-measure of each p95 breach (#2726).
+
+    *p95_first* maps scenario name -> its first-pass p95 violation message, in
+    measurement order. *memory_violations* are the first-pass peak-RSS violations.
+    *remeasure(name)* measures that scenario again and returns its p95 violation
+    message, or None when it is within budget.
+
+    A p95 breach fails the job only if it breaches on BOTH passes: a busy host
+    (another job on the same NUC) inflates a whole stretch of the run, and a second
+    measurement minutes later is usually on a quieter host. Peak RSS is not
+    re-measured and always fails: memory is what the code allocates, not how fast a
+    contended CPU runs it, so a second pass could only hide a real regression.
+
+    Returns (violations, recovered) — recovered names breached once and then passed.
+    """
+    violations = list(memory_violations)
+    recovered = []
+    for name, first in p95_first.items():
+        second = remeasure(name)
+        if second:
+            violations.append(f"{first} (first pass); re-measure: {second}")
+        else:
+            recovered.append(name)
+    return violations, recovered
+
+
+def _remeasure_summary(p95_first, recovered):
+    """The artifact's top-level ``remeasure`` record: what was re-measured and how it ended."""
+    return {
+        "remeasured": list(p95_first),
+        "recovered": list(recovered),
+        "breached_both": [n for n in p95_first if n not in recovered],
+    }
+
+
+def _recovered_warning_lines(results, recovered):
+    """The loud WARNING block for breaches that passed on re-measure; [] when there are none.
+
+    A recovered breach does not fail the job, but it is never silent: both p95s and
+    both host-load readings are printed so contention can be told from a regression.
+    """
+    if not recovered:
+        return []
+    lines = ["\nWARNING — breached on first pass, within budget on re-measure (host contention suspected):"]
+    for name in recovered:
+        first = results[name]
+        second = first.get("remeasure", {})
+        lines.append(
+            f"  - {name}: budget {first.get('budget_p95_ms')}ms; "
+            f"first p95={first.get('p95_ms')}ms [{_format_host_load(first.get('host_load', {}))}]; "
+            f"re-measure p95={second.get('p95_ms')}ms [{_format_host_load(second.get('host_load', {}))}]"
+        )
+    return lines
 
 
 # Scenarios whose peak memory is gated (or pending): every scenario that replays
@@ -1387,6 +1535,105 @@ def _self_test():
             != STATUS_NOT_APPLICABLE:
         failures.append("summary probe: the artifact does not say not-applicable on a small fixture")
 
+    # --- Re-measure on breach (#2726): a p95 breach fails only if it breaches twice;
+    # peak RSS is never re-measured. Checked against the real rule AND two plausible
+    # mutants, which must each turn these checks red.
+    def _decider_failures(decide):
+        out = []
+        first = "flow_dwell: p95=900.0ms exceeds budget 600ms"
+        second = "flow_dwell: p95=800.0ms exceeds budget 600ms"
+        mem = "flow_dwell: peak RSS 600MB exceeds budget 500MB"
+
+        def _stub(answers):
+            calls = []
+
+            def _rm(name):
+                calls.append(name)
+                return answers.get(name)
+            return _rm, calls
+
+        _rm, _calls = _stub({})  # (a) breach, then within budget on re-measure
+        _v, _rec = decide({"flow_dwell": first}, [], _rm)
+        if _v or _rec != ["flow_dwell"] or _calls != ["flow_dwell"]:
+            out.append(f"breach then pass must re-measure once, not fail, and be recovered: {_v}, {_rec}, {_calls}")
+        _rm, _calls = _stub({"flow_dwell": second})  # (b) breach on both passes
+        _v, _rec = decide({"flow_dwell": first}, [], _rm)
+        if len(_v) != 1 or "900.0" not in _v[0] or "800.0" not in _v[0] or _rec:
+            out.append(f"breach on both passes must fail, naming both p95s: {_v}, {_rec}")
+        _rm, _calls = _stub({})  # (c) nothing breached
+        if decide({}, [], _rm) != ([], []) or _calls:
+            out.append(f"nothing breached must re-measure nothing: calls={_calls}")
+        _rm, _calls = _stub({})  # (d) a memory violation alone
+        _v, _rec = decide({}, [mem], _rm)
+        if _v != [mem] or _calls or _rec:
+            out.append(f"a memory violation must never be re-measured and must still fail: {_v}, {_calls}")
+        _rm, _calls = _stub({"b": "b: p95=9ms exceeds budget 5ms"})  # mixed: order and counts
+        _v, _rec = decide({"a": "a: p95=9ms exceeds budget 5ms", "b": "b: p95=8ms exceeds budget 5ms"}, [mem], _rm)
+        if _calls != ["a", "b"] or _rec != ["a"] or len(_v) != 2 or _v[0] != mem:
+            out.append(f"mixed breaches: re-measure each p95 breach once, keep memory: {_v}, {_rec}, {_calls}")
+        return out
+
+    for _f in _decider_failures(_decide_breaches):
+        failures.append(f"_decide_breaches: {_f}")
+
+    def _mut_first_pass_fails(p95_first, memory_violations, remeasure):
+        return list(memory_violations) + list(p95_first.values()), []
+
+    def _mut_remeasures_memory(p95_first, memory_violations, remeasure):
+        v, rec = _decide_breaches(p95_first, [], remeasure)
+        return [m for m in memory_violations if remeasure(m.split(":")[0])] + v, rec
+
+    for _label, _mut in (("failing on a first-pass breach alone", _mut_first_pass_fails),
+                         ("re-measuring peak RSS", _mut_remeasures_memory)):
+        if not _decider_failures(_mut):
+            failures.append(f"re-measure self-test is blind to the mutant {_label!r} (#2726)")
+
+    _summary = _remeasure_summary({"a": "x", "b": "y"}, ["a"])
+    if _summary != {"remeasured": ["a", "b"], "recovered": ["a"], "breached_both": ["b"]}:
+        failures.append(f"_remeasure_summary gave {_summary}")
+    if _remeasure_summary({}, []) != {"remeasured": [], "recovered": [], "breached_both": []}:
+        failures.append("_remeasure_summary must be empty, not absent, when nothing breached")
+    _hl1 = {"loadavg_1m_before": 6.5, "loadavg_1m_after": 7.25, "cpu_busy_fraction": 0.93}
+    _hl2 = {"loadavg_1m_before": 1.0, "loadavg_1m_after": 1.5, "cpu_busy_fraction": 0.2}
+    _warn = _recovered_warning_lines(
+        {"flow_dwell": {"budget_p95_ms": 600, "p95_ms": 900.0, "host_load": _hl1,
+                        "remeasure": {"p95_ms": 500.0, "host_load": _hl2}}}, ["flow_dwell"])
+    _warn_text = "\n".join(_warn)
+    if (len(_warn) != 2 or "WARNING" not in _warn[0] or "host contention suspected" not in _warn[0]
+            or not all(s in _warn_text for s in ("900.0", "500.0", "6.50->7.25", "93%", "1.00->1.50", "20%"))):
+        failures.append(f"recovered WARNING must show both p95s and both host loads: {_warn}")
+    if _recovered_warning_lines({}, []):
+        failures.append("no recovered scenario must print no WARNING block")
+
+    # (e) host load: None-safe without /proc, exact against a fake one, iowait not busy.
+    with tempfile.TemporaryDirectory() as _hp:
+        _absent = _host_load_snapshot(os.path.join(_hp, "no-proc"))
+        _none = _host_load_between(_absent, _absent)
+        if _absent != {"loadavg_1m": None, "cpu_ticks": None} or set(_none.values()) != {None} \
+                or "n/a" not in _format_host_load(_none):
+            failures.append(f"host load with no /proc must be all None and print n/a: {_absent}, {_none}")
+
+        def _write_proc(loadavg, cpu_line):
+            for _n, _t in (("loadavg", loadavg), ("stat", f"{cpu_line}\ncpu0 1 2 3 4 5 6 7 8 0 0\nintr 1\n")):
+                with open(os.path.join(_hp, _n), "w", encoding="utf-8") as fh:
+                    fh.write(_t)
+            return _host_load_snapshot(_hp)
+        # before: busy 150 of 1000; after: busy 950 of 2000, with iowait 50 -> 150.
+        _b = _write_proc("1.50 1.20 1.00 2/300 1234\n", "cpu  100 0 50 800 50 0 0 0 0 0")
+        _a = _write_proc("3.25 1.60 1.10 9/310 1240\n", "cpu  700 0 250 900 150 0 0 0 0 0")
+        _hl = _host_load_between(_b, _a)
+        if _hl != {"loadavg_1m_before": 1.5, "loadavg_1m_after": 3.25, "cpu_busy_fraction": 0.8}:
+            failures.append(f"host load from a fake /proc: {_hl}, expected load 1.5->3.25 and cpu 0.8 "
+                            "(iowait is not busy)")
+        if _host_load_between(_b, _b)["cpu_busy_fraction"] is not None:
+            failures.append("host load with no elapsed CPU ticks must be None, not a division by zero")
+    for _bad in ("", "x y z", None):
+        if _parse_loadavg_1m(_bad) is not None:
+            failures.append(f"_parse_loadavg_1m({_bad!r}) must be None")
+    for _bad in ("", "intr 1 2 3", "cpu a b c d e", "cpu 1 2 3", None):
+        if _parse_host_cpu_ticks(_bad) is not None:
+            failures.append(f"_parse_host_cpu_ticks({_bad!r}) must be None")
+
     if failures:
         print("SELF-TEST FAILED:", file=sys.stderr)
         for f in failures:
@@ -2525,7 +2772,9 @@ def run(args):
             budgets = json.load(fh).get("endpoints", {})
 
     results = {}
-    violations = []
+    p95_violations = {}     # name -> first-pass p95 violation; re-measured once (#2726)
+    memory_violations = []  # peak-RSS violations; never re-measured (see _decide_breaches)
+    samplers = {}           # name -> the exact sample() the first pass ran, for the re-measure
     pending = []
     server_mem = _ServerMemory.from_pid_file(args.server_pid_file)
     if not server_mem.enabled:
@@ -2534,24 +2783,48 @@ def run(args):
         _check_memory_measured(server_mem, budgets)
     _check_analytics_measured(analytics_session, budgets)
 
+    def timed(sample):
+        """Run ``sample()`` (a list of ms) and return (stats entry with its host_load, raw p95)."""
+        host_before = _host_load_snapshot()
+        samples_ms = sample()
+        host_load = _host_load_between(host_before, _host_load_snapshot())
+        p95 = _percentile(samples_ms, 95)
+        return {
+            "n": len(samples_ms),
+            "p50_ms": round(_percentile(samples_ms, 50), 1),
+            "p95_ms": round(p95, 1),
+            "p99_ms": round(_percentile(samples_ms, 99), 1),
+            "mean_ms": round(statistics.mean(samples_ms), 1),
+            "max_ms": round(max(samples_ms), 1),
+            "host_load": host_load,
+        }, p95
+
+    def remeasure(name):
+        """Measure a first-pass p95 breach once more, with the same sample(); p95 only (#2726).
+
+        The scenario's top-level figures stay the first pass; the second goes under
+        ``remeasure`` so a recovered breach is never silently overwritten.
+        """
+        sample, iterations, warmup = samplers[name]
+        print(f"Re-measuring {name} ({iterations} timed, {warmup} warmup) — p95 breached on the first pass...")
+        second, p95 = timed(sample)
+        _budget, within, violation = _evaluate_budget(name, p95, budgets)
+        second["within_budget"] = within
+        results[name]["remeasured"] = True
+        results[name]["remeasure"] = second
+        results[name]["remeasure_outcome"] = "breached" if violation else "recovered"
+        print(f"  p50={second['p50_ms']}ms p95={second['p95_ms']}ms p99={second['p99_ms']}ms "
+              f"(budget {_budget}ms) [{_format_host_load(second['host_load'])}]")
+        return violation
+
     def measure(name, sample, iterations, warmup, extra=None):
         """Run ``sample()`` (a list of ms), then record, print and gate its p95 and peak RSS."""
         print(f"Measuring {name} ({iterations} timed, {warmup} warmup)...")
+        samplers[name] = (sample, iterations, warmup)
         if server_mem.enabled:
             server_mem.reset_peak()
             rss_before = server_mem.read()["rss_mb"]
-        samples_ms = sample()
-        p50 = _percentile(samples_ms, 50)
-        p95 = _percentile(samples_ms, 95)
-        p99 = _percentile(samples_ms, 99)
-        entry = {
-            "n": len(samples_ms),
-            "p50_ms": round(p50, 1),
-            "p95_ms": round(p95, 1),
-            "p99_ms": round(p99, 1),
-            "mean_ms": round(statistics.mean(samples_ms), 1),
-            "max_ms": round(max(samples_ms), 1),
-        }
+        entry, p95 = timed(sample)
         entry.update(extra or {})
         budget_ms, within_budget, violation = _evaluate_budget(name, p95, budgets)
         pending_ref = _pending_budget(name, budgets)
@@ -2562,7 +2835,7 @@ def run(args):
             entry["budget_p95_ms"] = budget_ms
             entry["within_budget"] = within_budget
             if violation:
-                violations.append(violation)
+                p95_violations[name] = violation
         mem_line = ""
         if server_mem.enabled:
             after = server_mem.read()
@@ -2576,14 +2849,15 @@ def run(args):
                 entry["budget_peak_rss_mb"] = mem_budget
                 entry["within_memory_budget"] = mem_within
                 if mem_violation:
-                    violations.append(mem_violation)
+                    memory_violations.append(mem_violation)
             if mem_pending:
                 entry["memory_budget_pending"] = mem_pending
                 pending.append((f"{name} (peak RSS)", mem_pending, entry["peak_rss_mb"]))
             mem_line = f" peak_rss={entry['peak_rss_mb']}MB (+{entry['rss_growth_mb']}MB)"
         results[name] = entry
         print(f"  p50={entry['p50_ms']}ms p95={entry['p95_ms']}ms p99={entry['p99_ms']}ms{mem_line}"
-              + (f" (budget {budget_ms}ms)" if budget_ms is not None else " (no budget — measure-only)"))
+              + (f" (budget {budget_ms}ms)" if budget_ms is not None else " (no budget — measure-only)")
+              + f" [{_format_host_load(entry['host_load'])}]")
         if pending_ref:
             print(f"  PENDING BUDGET: {name} is measured but NOT gated until {pending_ref} "
                   "assigns its budget.")
@@ -2669,12 +2943,17 @@ def run(args):
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
 
+    # Second pass (#2726): only after the whole first pass, so the re-measure is minutes
+    # away from whatever contended the first; once per p95 breach, never for memory.
+    violations, recovered = _decide_breaches(p95_violations, memory_violations, remeasure)
+
     output = {
         "measured_at": datetime.now(timezone.utc).isoformat(),
         "fixture": fixture,
         "iterations": args.iterations,
         "warmup": args.warmup,
         "results": results,
+        "remeasure": _remeasure_summary(p95_violations, recovered),
     }
     if args.output:
         out_path = resolve_within(cli_roots(), args.output)
@@ -2691,6 +2970,9 @@ def run(args):
         what = f"{value}MB" if name.endswith("(peak RSS)") else f"p95={value}ms"
         print(f"\nWARNING: PENDING BUDGET — {name} {what} is not gated; "
               f"{ref} assigns the budget.", file=sys.stderr)
+
+    for line in _recovered_warning_lines(results, recovered):
+        print(line, file=sys.stderr)
 
     if violations:
         print("\nFAIL — budget exceeded:", file=sys.stderr)
