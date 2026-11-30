@@ -1,1 +1,0 @@
-Resolved the four new-code SonarCloud vulnerabilities that were failing the quality gate: board and group join tokens are allowlist-validated before use in join requests, the hosted-demo reset instant is stored in sessionStorage only after being normalized to an ISO timestamp, and the helm structure check's placeholder passwords are a reviewed false positive.
