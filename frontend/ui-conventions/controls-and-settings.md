@@ -60,6 +60,14 @@ When a feature has both a self-service control (Settings) and an admin-initiated
 - **The tab strip scrolls; it never wraps — and the panel is sized so it rarely has to.** The strip is `flex border-b border-line px-6 gap-1 overflow-x-auto` with `shrink-0 whitespace-nowrap` on every tab button, which is what actually prevents a second row of tabs appearing under the border; that guarantee holds at any panel width. The panel's `max-w-2xl` is a separate, weaker call: at `max-w-lg` the seven current labels overflow and the strip scrolls on first open, which reads as a broken tab bar rather than an affordance, and `Members (N)` grows with the member count. So the width buys breathing room, not correctness — do not justify it as a wrapping fix, and if a future change makes the label set short again, narrowing it back is safe.
 - **A board-wide boolean display setting is an admin `Toggle` row with a read-only state line for everyone else (#1418).** Use `flex items-center justify-between py-2 border-b border-line/60` with a `text-sm text-fg` label, a `text-xs text-fg-muted` helper tied to the switch via `aria-describedby`, and a `<label htmlFor>`. Non-admins, or a caller with no write callback, get `text-sm text-fg-secondary` "{Setting}: shown/hidden". Never a native checkbox for a board-level setting.
 
+## Dimension controls in the card-field editor (#2730)
+
+- **A switch whose "off" deletes data confirms in place before the draft changes** (`DimensionSettings`): `InlineConfirm` under the switch, message announced, Escape cancels it (40.75), focus returns to the switch either way. The deletion itself happens on Save, and the message says so. An unsaved "on" turns off with no prompt.
+- **A switch the server would refuse to turn off is `ariaDisabled`, with the reason as visible text in its `aria-describedby`**, naming the stages and the way out. Never let the save fail to say it.
+- **A per-choice setting is a `size="xs"` `SelectDropdown` on the choice row**, named "Resolution for {choice}", and its value travels with the row through rename, reorder and remove.
+- **A setting that blocks another control says why under that control** (the type buttons are disabled while Dimension is on).
+- **A save that will drop another setting says so before Save** (a pin whose new pool is full): a persistent `role="status"` line in `text-warning`.
+
 ## Entry requirements (#1923)
 
 Board settings › Rules & limits › Entry requirements (`BoardSettingsEntryRequirementsSection`): a stage strip of one marker per column, one editor below it, one replace-all save.

@@ -1,0 +1,235 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import BoardSettingsFieldsTab from "../components/Board/BoardSettingsFieldsTab";
+import type { BoardFull, CustomFieldDefinition } from "../types";
+import * as boardsApi from "../api/boards";
+import { announced } from "./confirmAnnouncer";
+
+vi.mock("../api/boards", () => ({
+  createCustomFieldDefinition: vi.fn(),
+  updateCustomFieldDefinition: vi.fn(),
+  deleteCustomFieldDefinition: vi.fn(),
+  reorderCustomFields: vi.fn(),
+  listCustomFieldDefinitions: vi.fn(),
+  getCustomFieldDefinition: vi.fn(),
+}));
+
+function def(overrides: Partial<CustomFieldDefinition> = {}): CustomFieldDefinition {
+  return {
+    id: 1, uid: "cfuid001", name: "Security", field_type: "dropdown", choices: ["Pending", "Approved", "Waived"],
+    position: 0, show_on_card: false, is_required: false, help_text: "",
+    number_prefix: "", number_suffix: "", number_decimals: null, choice_colors: {},
+    threshold_direction: "", threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null,
+    created_at: "2026-01-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+const dimension = (o: Partial<CustomFieldDefinition> = {}) =>
+  def({ is_dimension: true, choice_resolutions: { Approved: "satisfied", Waived: "not_applicable" }, ...o });
+
+function board(fields: CustomFieldDefinition[], extra: { columns?: unknown[]; swimlanes?: unknown[] } = {}): BoardFull {
+  return {
+    id: 1, columns: [], swimlanes: [], cards: [], custom_field_definitions: fields, ...extra,
+  } as unknown as BoardFull;
+}
+
+const update = () => vi.mocked(boardsApi.updateCustomFieldDefinition);
+const body = () => update().mock.calls[0][2] as Record<string, unknown>;
+const toggle = () => screen.getByRole("switch", { name: "Dimension" });
+const save = () => screen.getByRole("button", { name: "Save field" });
+
+async function edit(b: BoardFull, name = "Security") {
+  const user = userEvent.setup();
+  render(<BoardSettingsFieldsTab board={b} isAdmin onFieldsUpdated={vi.fn()} />);
+  await user.click(screen.getByTitle(`Edit ${name}`));
+  return user;
+}
+
+async function pick(user: ReturnType<typeof userEvent.setup>, choice: string, label: string) {
+  await user.click(screen.getByRole("combobox", { name: (n: string) => n.startsWith(`Resolution for ${choice}:`) }));
+  await user.click(screen.getByRole("option", { name: label }));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  update().mockImplementation(async (_b, id, data) => ({ ...def({ id }), ...data }) as CustomFieldDefinition);
+});
+
+describe("Dimension toggle in Card fields (#2730)", () => {
+  it("is offered for dropdown fields only", async () => {
+    const user = await edit(board([def({ name: "Notes", field_type: "text", choices: [], has_values: false })]), "Notes");
+    expect(screen.queryByRole("switch", { name: "Dimension" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Multi-select/ }));
+    expect(screen.queryByRole("switch", { name: "Dimension" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Dropdown/ }));
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(toggle()).toHaveAccessibleDescription(/every choice counts as open, done or not applicable/);
+  });
+
+  it("turns an existing dropdown into a dimension with a resolution per choice", async () => {
+    const user = await edit(board([def()]));
+    expect(screen.queryByRole("combobox", { name: /Resolution for/ })).not.toBeInTheDocument();
+    await user.click(toggle());
+    expect(screen.getByRole("combobox", { name: "Resolution for Pending: Open" })).toBeInTheDocument();
+    await pick(user, "Approved", "Done");
+    await pick(user, "Waived", "Not applicable");
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body()).toMatchObject({
+      is_dimension: true,
+      choice_resolutions: { Approved: "satisfied", Waived: "not_applicable" },
+    });
+    expect(body()).not.toHaveProperty("show_on_card");
+  });
+
+  it("creates a new dropdown as a dimension in one request, and locks the other types while on", async () => {
+    vi.mocked(boardsApi.createCustomFieldDefinition).mockResolvedValue(dimension({ id: 9, name: "Legal" }));
+    const user = userEvent.setup();
+    render(<BoardSettingsFieldsTab board={board([])} isAdmin onFieldsUpdated={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "+ Add field" }));
+    await user.type(screen.getByPlaceholderText("e.g. Sprint"), "Legal");
+    await user.click(screen.getByRole("button", { name: /Dropdown/ }));
+    await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
+    await user.click(toggle());
+    expect(screen.getByRole("switch", { name: "Pin to card face" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: /Text/ })).toBeDisabled();
+    expect(screen.getByText("Only a dropdown can be a dimension. Turn off Dimension to change the type.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "+ Add choice" }));
+    expect(screen.getByRole("combobox", { name: "Resolution for choice 1: Open" })).toBeInTheDocument();
+    // Name, help text, then the one choice row.
+    await user.type(screen.getAllByRole("textbox")[2], "Signed");
+    await pick(user, "Signed", "Done");
+    await user.click(save());
+    await waitFor(() => expect(boardsApi.createCustomFieldDefinition).toHaveBeenCalledTimes(1));
+    expect(boardsApi.createCustomFieldDefinition).toHaveBeenCalledWith(1, expect.objectContaining({
+      field_type: "dropdown", choices: ["Signed"], is_dimension: true, choice_resolutions: { Signed: "satisfied" },
+    }));
+    expect(update()).not.toHaveBeenCalled();
+    // A new "on" is not a saved dimension: nothing to confirm.
+    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+  });
+
+  it("an unsaved dimension turns off again without a confirmation", async () => {
+    const user = await edit(board([def()]));
+    await user.click(toggle());
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body()).not.toHaveProperty("is_dimension");
+    expect(body()).not.toHaveProperty("choice_resolutions");
+  });
+
+  it("turning off a saved dimension confirms first, names what is deleted, and Cancel keeps it", async () => {
+    const user = await edit(board([dimension()]));
+    await user.click(toggle());
+    const confirm = screen.getByRole("group", { name: "Turn off dimension" });
+    expect(confirm).toHaveTextContent("delete every card's dimension plan (owner, next action, target date) for Security, with no history entry. Card values are kept.");
+    expect(confirm).not.toHaveTextContent("Entry requirements");
+    await waitFor(() => expect(announced()).toContain("Turn off dimension?"));
+    expect(document.activeElement).toHaveTextContent("Cancel");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    expect(toggle()).toHaveFocus();
+  });
+
+  it("Escape cancels the confirmation", async () => {
+    const user = await edit(board([dimension()]));
+    await user.click(toggle());
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("confirming sends is_dimension false and no resolutions, and names the stages that require it", async () => {
+    const column = { id: 3, name: "Release", tracks: [], entry_requirements: [{ operator: "satisfied", field_uid: "cfuid001" }] };
+    const user = await edit(board([dimension()], { columns: [column] }));
+    await user.click(toggle());
+    expect(screen.getByRole("group", { name: "Turn off dimension" })).toHaveTextContent("Entry requirements on Release need this dimension to be done");
+    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(toggle()).toHaveFocus();
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body()).toMatchObject({ is_dimension: false });
+    expect(body()).not.toHaveProperty("choice_resolutions");
+  });
+
+  it("is locked with the reason on a stage track", async () => {
+    const column = { id: 3, name: "Review", tracks: [{ field_id: 1 }] };
+    const user = await edit(board([dimension()], { columns: [column] }));
+    expect(toggle()).toHaveAttribute("aria-disabled", "true");
+    expect(toggle()).toHaveAccessibleDescription(/used as a stage track \(Review\)\. Remove it from the stage settings first/);
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+  });
+
+  it("is locked with the reason on a swimlane exception alone", async () => {
+    await edit(board([dimension()], { swimlanes: [{ id: 2, not_applicable_field_ids: [1] }] }));
+    expect(toggle()).toHaveAttribute("aria-disabled", "true");
+    expect(toggle()).toHaveAccessibleDescription(/A swimlane still marks this field not applicable/);
+  });
+
+  it("shows the server's refusal when the lock was not known yet", async () => {
+    update().mockRejectedValue({ response: { data: { is_dimension: ["This field is used as a stage track."] } } });
+    const user = await edit(board([dimension()]));
+    await user.click(toggle());
+    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    await user.click(save());
+    expect(await screen.findByText("This field is used as a stage track.")).toBeInTheDocument();
+  });
+
+  it("keeps a pin when the new pool has room", async () => {
+    const user = await edit(board([def({ show_on_card: true })]));
+    await user.click(toggle());
+    expect(screen.getByRole("switch", { name: "Pin to card face" })).toHaveAttribute("aria-checked", "true");
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body()).toMatchObject({ is_dimension: true });
+    expect(body()).not.toHaveProperty("show_on_card");
+  });
+
+  it("unpins on save, with a notice, when the dimension pool is full; toggling back restores the pin", async () => {
+    const others = [2, 3, 4].map((id) => dimension({ id, uid: `u${id}`, name: `D${id}`, position: id, show_on_card: true }));
+    const user = await edit(board([def({ show_on_card: true }), ...others]));
+    await user.click(toggle());
+    expect(screen.getByText(/3 of 3 dimensions are already pinned, so saving will unpin this field/)).toBeInTheDocument();
+    await user.click(toggle());
+    expect(screen.queryByText(/already pinned, so saving/)).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Pin to card face" })).toHaveAttribute("aria-checked", "true");
+    await user.click(toggle());
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    expect(body()).toMatchObject({ is_dimension: true, show_on_card: false });
+  });
+
+  it("leaving the dimension pool with 2 fields pinned unpins, and re-pinning goes through the swap", async () => {
+    const others = [2, 3].map((id) => def({ id, uid: `u${id}`, name: `P${id}`, position: id, show_on_card: true }));
+    const user = await edit(board([dimension({ show_on_card: true }), ...others]));
+    await user.click(toggle());
+    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    expect(screen.getByText(/2 of 2 fields are already pinned, so saving will unpin this field/)).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
+    await user.click(save());
+    await waitFor(() => expect(update()).toHaveBeenCalledTimes(1));
+    // The held pin is released first; the swap prompt then pins into the plain pool.
+    expect(body()).toMatchObject({ is_dimension: false, show_on_card: false });
+    expect(await screen.findByText("The card face holds 2 fields.")).toBeInTheDocument();
+  });
+
+  it("marks a dimension in the list, for admins and non-admins, and gives non-admins no control", () => {
+    const fields = [dimension(), def({ id: 2, uid: "u2", name: "Size", position: 1 })];
+    const { unmount } = render(<BoardSettingsFieldsTab board={board(fields)} isAdmin onFieldsUpdated={vi.fn()} />);
+    expect(screen.getAllByText("Dimension")).toHaveLength(1);
+    unmount();
+    render(<BoardSettingsFieldsTab board={board(fields)} isAdmin={false} onFieldsUpdated={vi.fn()} />);
+    expect(screen.getAllByText("Dimension")).toHaveLength(1);
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+});
