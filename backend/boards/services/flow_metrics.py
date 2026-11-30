@@ -827,6 +827,9 @@ class BoardFlow:
     # The filter the snapshot was loaded under, for metrics with their own rows.
     swimlane_id: int | None = None
     label_id: int | None = None
+    # One visible parent's children only (#2754); validated by the caller against
+    # ``flow_grouping.visible_parents``, never a raw request value.
+    parent_id: int | None = None
     # Column uids at or past the board's commitment point, or None when the
     # board has none and the ADR's default cycle start applies (#2050).
     committed_uids: set | None = None
@@ -853,22 +856,26 @@ class BoardFlow:
         return key if isinstance(key, str) and key in self.current_uids else None
 
 
-def _base_cards(board, swimlane_id, label_id):
-    """The cards a filter selects, archived ones included: both filters read current state.
+def _base_cards(board, swimlane_id, label_id, parent_id=None):
+    """The cards a filter selects, archived ones included: every filter reads current state.
 
     ADR "Filters": the card's current swimlane and current labels, as the board
-    movements endpoint's ``swimlane_id`` does.
+    movements endpoint's ``swimlane_id`` does, and its current parent (#2754).
+    ``parent_id`` must already be a parent the viewer can open
+    (``flow_grouping.visible_parents``); this function does no access check.
     """
     cards = Card.objects.filter(board=board)
     if swimlane_id is not None:
         cards = cards.filter(swimlane_id=swimlane_id)
     if label_id is not None:
         cards = cards.filter(labels=label_id)
+    if parent_id is not None:
+        cards = cards.filter(parent_link__parent_id=parent_id)
     return cards
 
 
 def load_board_flow(
-    board, *, swimlane_id=None, label_id=None, now=None, columns=None, cards_matching=None,
+    board, *, swimlane_id=None, label_id=None, parent_id=None, now=None, columns=None, cards_matching=None,
     gate_index_as_full=False, on_card_rows=None,
 ):
     """Load and analyze a board's history in a fixed number of queries.
@@ -899,7 +906,7 @@ def load_board_flow(
     done_uids = {c.uid for c in columns if c.is_done}
     committed_uids = committed_column_uids(board, columns)
 
-    selected = _base_cards(board, swimlane_id, label_id)
+    selected = _base_cards(board, swimlane_id, label_id, parent_id)
     if cards_matching is not None:
         selected = selected.filter(cards_matching)
     cards = _card_flows(selected)
@@ -918,7 +925,7 @@ def load_board_flow(
     # full load's index (see ``gate_index_as_full``).
     any_card = bool(cards) or (
         gate_index_as_full and cards_matching is not None
-        and _base_cards(board, swimlane_id, label_id).exists()
+        and _base_cards(board, swimlane_id, label_id, parent_id).exists()
     )
     gate_last = _gate_last_index(board) if any_card else {}
     if gate_last and cards:
@@ -926,7 +933,7 @@ def load_board_flow(
     return BoardFlow(
         board=board, now=now, columns=columns, cards=cards,
         done_uids=done_uids, current_uids={c.uid for c in columns},
-        swimlane_id=swimlane_id, label_id=label_id, committed_uids=committed_uids,
+        swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, committed_uids=committed_uids,
         gate_last=gate_last,
     )
 
@@ -1389,7 +1396,7 @@ def movements_on_board(board, *filters, **lookups):
     )
 
 
-def refuse_if_range_exceeds_budget(board, flow_range, *, swimlane_id=None, label_id=None):
+def refuse_if_range_exceeds_budget(board, flow_range, *, swimlane_id=None, label_id=None, parent_id=None):
     """Raise ``AnalyticsTooLarge`` before a long-window load that the size limit would refuse anyway.
 
     Every movement of the board's cards dated inside ``flow_range`` is a row
@@ -1408,7 +1415,7 @@ def refuse_if_range_exceeds_budget(board, flow_range, *, swimlane_id=None, label
     per row, and a selective filter would walk the whole range for an early
     exit that rarely fires; the streamed count still applies.
     """
-    if swimlane_id is not None or label_id is not None:
+    if swimlane_id is not None or label_id is not None or parent_id is not None:
         return
     counter = analytics_admission.row_counter()
     room = max(0, counter.budget - counter.movements)
@@ -1421,7 +1428,7 @@ def refuse_if_range_exceeds_budget(board, flow_range, *, swimlane_id=None, label
 
 
 def load_recent_dwell(
-    board, flow_range, *, columns, swimlane_id=None, label_id=None, also_matching=None, on_card_rows=None,
+    board, flow_range, *, columns, swimlane_id=None, label_id=None, parent_id=None, also_matching=None, on_card_rows=None,
 ):
     """Only the cards current dwell or a visit closing in ``flow_range`` can come from.
 
@@ -1492,7 +1499,7 @@ def load_recent_dwell(
     )
     if also_matching is None:
         return load_board_flow(
-            board, swimlane_id=swimlane_id, label_id=label_id, now=flow_range.end,
+            board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=flow_range.end,
             columns=columns, cards_matching=relevant, on_card_rows=on_card_rows,
         )
 
@@ -1511,7 +1518,7 @@ def load_recent_dwell(
             on_card_rows(card, rows)
 
     flow = load_board_flow(
-        board, swimlane_id=swimlane_id, label_id=label_id, now=flow_range.end,
+        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=flow_range.end,
         columns=columns, cards_matching=relevant | also_matching, on_card_rows=note,
     )
     if not in_dwell_set:
@@ -1594,7 +1601,7 @@ def can_affect_range(board, boundary):
     )
 
 
-def load_range_flow(board, flow_range, *, now, swimlane_id=None, label_id=None, columns=None):
+def load_range_flow(board, flow_range, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
     """The snapshot cycle time, throughput, dwell, WIP age, attention and swimlanes read (#2425).
 
     Only the cards ``can_affect_range`` keeps, so the cost follows the cards
@@ -1602,12 +1609,12 @@ def load_range_flow(board, flow_range, *, now, swimlane_id=None, label_id=None, 
     number is the same as on an unnarrowed load (``RangeNarrowingEquivalenceTests``).
     """
     return load_board_flow(
-        board, swimlane_id=swimlane_id, label_id=label_id, now=now, columns=columns,
+        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now, columns=columns,
         cards_matching=can_affect_range(board, range_boundary(flow_range, now)), gate_index_as_full=True,
     )
 
 
-def load_cumulative_flow(board, flow_range, *, now, swimlane_id=None, label_id=None, columns=None):
+def load_cumulative_flow(board, flow_range, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
     """The snapshot ``cumulative_flow`` reads: a range load, plus where each skipped card rests (#2425).
 
     A card ``can_affect_range`` skips has every placement dated before the
@@ -1620,9 +1627,9 @@ def load_cumulative_flow(board, flow_range, *, now, swimlane_id=None, label_id=N
     more than a range load: the skipped cards and their deciding rows.
     """
     flow = load_range_flow(
-        board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id, columns=columns,
+        board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, columns=columns,
     )
-    settled = _base_cards(board, swimlane_id, label_id).exclude(
+    settled = _base_cards(board, swimlane_id, label_id, parent_id).exclude(
         can_affect_range(board, range_boundary(flow_range, now)),
     )
     rows = settled.order_by("id").values_list("id", "created_at", "archived_at", "column__uid")
@@ -1661,7 +1668,7 @@ def load_cumulative_flow(board, flow_range, *, now, swimlane_id=None, label_id=N
     return flow
 
 
-def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, columns=None):
+def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
     """The snapshot ``cumulative_flow_cards`` reads for one ``day``'s drill-down (#2444).
 
     Every card the filter selects is loaded, finished work from any year
@@ -1682,7 +1689,7 @@ def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, col
     if columns is None:
         columns = list(Column.objects.filter(board=board).order_by("position"))
     done_uids = {c.uid for c in columns if c.is_done}
-    selected = _base_cards(board, swimlane_id, label_id)
+    selected = _base_cards(board, swimlane_id, label_id, parent_id)
     cards = _card_flows(selected)
     by_id = {card.id: card for card in cards}
     as_of = _midnight(day + datetime.timedelta(days=1), zone_of(board))
@@ -1704,7 +1711,7 @@ def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, col
     return BoardFlow(
         board=board, now=now, columns=columns, cards=cards,
         done_uids=done_uids, current_uids={c.uid for c in columns},
-        swimlane_id=swimlane_id, label_id=label_id, committed_uids=None, gate_last={},
+        swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, committed_uids=None, gate_last={},
     )
 
 
@@ -2421,8 +2428,8 @@ def _block_spans(flow, flow_range):
         .filter(Q(unblocked_at__isnull=True) | Q(unblocked_at__gte=start))
         .exclude(card__isnull=True, unblocked_at__isnull=True)
     )
-    if flow.swimlane_id is not None or flow.label_id is not None:
-        rows = rows.filter(card__in=_base_cards(flow.board, flow.swimlane_id, flow.label_id).order_by().values("id"))
+    if flow.swimlane_id is not None or flow.label_id is not None or flow.parent_id is not None:
+        rows = rows.filter(card__in=_base_cards(flow.board, flow.swimlane_id, flow.label_id, flow.parent_id).order_by().values("id"))
     # Counted as held rows against the request's size limit, like every card-history read (#2428).
     counter = analytics_admission.row_counter()
     blocks = []
@@ -2522,14 +2529,14 @@ def blocked_time(flow, flow_range, intervals=None):
     }
 
 
-def load_live_wip(board, *, swimlane_id=None, label_id=None, now=None):
+def load_live_wip(board, *, swimlane_id=None, label_id=None, parent_id=None, now=None):
     """Only the cards ``blocked_summary`` reads: not archived and not in a done column.
 
     ``_block_intervals`` never reads ``flow.cards``, and ``blocked_now`` counts
     only these cards, so loading the rest could not change the answer.
     """
     return load_board_flow(
-        board, swimlane_id=swimlane_id, label_id=label_id, now=now,
+        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now,
         cards_matching=Q(archived_at__isnull=True) & ~Q(column__is_done=True),
     )
 

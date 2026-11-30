@@ -18,9 +18,11 @@ from boards.tests.test_flow_metrics import ARCHIVED, UNARCHIVED, EndpointFixture
 UTC = datetime.timezone.utc
 
 
-def _full_range_load(board, flow_range, *, now, swimlane_id=None, label_id=None, columns=None):
+def _full_range_load(board, flow_range, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
     """The pre-#2425 load: every card the filter selects, with its whole history."""
-    return fm.load_board_flow(board, swimlane_id=swimlane_id, label_id=label_id, now=now, columns=columns)
+    return fm.load_board_flow(
+        board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now, columns=columns,
+    )
 
 
 class AgedBoardMixin:
@@ -196,8 +198,10 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
         """Every day across the deleted column, the ties and the first history day, under each filter (#2444)."""
         self.aged_board_with_ties()
 
-        def full_day(board, day, *, now, swimlane_id=None, label_id=None, columns=None):
-            return fm.load_board_flow(board, swimlane_id=swimlane_id, label_id=label_id, now=now, columns=columns)
+        def full_day(board, day, *, now, swimlane_id=None, label_id=None, parent_id=None, columns=None):
+            return fm.load_board_flow(
+                board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now, columns=columns,
+            )
 
         # Legacy (deleted) is visited 130 -> 125 days ago; the ties sit 160-190
         # days ago; the oldest history row is 1,150 days ago.

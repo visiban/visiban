@@ -472,6 +472,8 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
     to_date = serializers.DateField(required=False)
     swimlane_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
     label_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
+    # Only one visible parent's children (#2754); see ``validate_parent_id``.
+    parent_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
 
     def _in_bounds(self, value):
         if not _MIN_FLOW_DATE <= value <= _MAX_FLOW_DATE:
@@ -489,6 +491,20 @@ class FlowMetricsQuerySerializer(serializers.Serializer):
     def validate_label_id(self, value):
         if not self.context["board"].labels.filter(pk=value).exists():
             raise serializers.ValidationError("Not a label on this board.")
+        return value
+
+    def validate_parent_id(self, value):
+        """A parent of this board's cards that the caller can open, or the one fixed 400 (#2754).
+
+        Membership in ``flow_grouping.visible_parents``, the set the parent
+        list and the Parent breakdown use, is the only check, so a missing id,
+        a hidden parent (with or without children here), a card that is not a
+        parent, and a parent whose children are on another board all get the
+        same message, which never echoes the id. With no ``user`` in the
+        context the set is empty and every id is refused (#1075).
+        """
+        if value not in flow_grouping.visible_parents(self.context["board"], self.context.get("user")):
+            raise serializers.ValidationError(flow_grouping.PARENT_NOT_ON_BOARD)
         return value
 
     def validate(self, attrs):
@@ -795,7 +811,8 @@ def _heatmap_card(card, rows, *, now, days, period_cutoff, buffer_cutoff, stall_
 
 def _flow_query(serializer_class, request, board, **context):
     """Validated query params, or a 400 in the API-wide bad-parameter shape (#1825)."""
-    serializer = serializer_class(data=request.query_params, context={"board": board, **context})
+    # ``user`` is read by the parent filter's validator (#2754).
+    serializer = serializer_class(data=request.query_params, context={"board": board, "user": request.user, **context})
     if not serializer.is_valid():
         field, errors = next(iter(serializer.errors.items()))
         prefix = "" if field == "non_field_errors" else f"{field}: "
@@ -819,15 +836,19 @@ def _load_range_flow(board, params, now, flow_range):
     """
     return flow_metrics.load_range_flow(
         board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+        parent_id=params.get("parent_id"),
     )
 
 
-def _grouping(board, params, flow):
-    """The card group keys for ``group_by``, or None when the request asked for no breakdown."""
+def _grouping(board, params, flow, user):
+    """The card group keys for ``group_by``, or None when the request asked for no breakdown.
+
+    ``user`` is the viewer: the parent breakdown (#2754) groups only by parents they can open.
+    """
     by = params.get("group_by")
     if by is None:
         return None
-    return flow_grouping.load_grouping(board, flow, by, params.get("group_by_field"))
+    return flow_grouping.load_grouping(board, flow, by, params.get("group_by_field"), user=user)
 
 
 _FLOW_FILTER_PARAMETERS = [
@@ -856,6 +877,15 @@ _FLOW_FILTER_PARAMETERS = [
         name="label_id", type={"type": "integer", "format": "int64", "minimum": 1},
         location=OpenApiParameter.QUERY, required=False,
         description="Only cards now carrying this label of this board.",
+    ),
+    OpenApiParameter(
+        name="parent_id", type={"type": "integer", "format": "int64", "minimum": 1},
+        location=OpenApiParameter.QUERY, required=False,
+        description=(
+            "Added in 1.3 (#2754). Only the cards whose current parent is this card. It must be a parent of "
+            "this board's cards on a board the caller can open (see `metrics/parents`); any other id gets "
+            "the one 400 `parent_id: Not a parent on this board.`"
+        ),
     ),
 ]
 
@@ -904,7 +934,9 @@ _FLOW_400 = OpenApiResponse(
     description=(
         "A filter is malformed or out of range, names a swimlane or label that is not on "
         "this board, or `group_by_field_id` is not a dropdown or checkbox card field of this "
-        "board (`code: invalid_query_param`)."
+        "board (`code: invalid_query_param`). Since 1.3 (#2754) a `parent_id` that is not a parent of "
+        "this board's cards on a board the caller can open gets the one message "
+        "`parent_id: Not a parent on this board.`, whatever the reason."
     ),
     response=_BAD_QUERY_PARAM_SERIALIZER,
 )
@@ -2163,7 +2195,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_cycle_time_payload(flow, flow_range, _grouping(board, params, flow), params.get("limit")))
+            return Response(_cycle_time_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
 
     @extend_schema(
         summary="Per-swimlane cycle time, trend, blocked share and status against the board",
@@ -2224,7 +2256,7 @@ class BoardAnalyticsMixin:
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
             return Response(_throughput_payload(
-                flow, flow_range, params["period"], _grouping(board, params, flow), params.get("limit"),
+                flow, flow_range, params["period"], _grouping(board, params, flow, request.user), params.get("limit"),
             ))
 
     @extend_schema(
@@ -2279,7 +2311,7 @@ class BoardAnalyticsMixin:
             if day is None:
                 flow_range = _flow_range(params, now, board)
                 flow = flow_metrics.load_cumulative_flow(
-                    board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+                    board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
                 )
                 return Response(flow_metrics.cumulative_flow(flow, flow_range))
             # One day's card list names every card resting in each band that day,
@@ -2287,7 +2319,7 @@ class BoardAnalyticsMixin:
             # loaded, but only the few rows that decide where it rests at the end
             # of that day, not its whole history (#2444).
             flow = flow_metrics.load_cumulative_day(
-                board, day, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+                board, day, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
             )
             payload = flow_metrics.cumulative_flow_cards(flow, day, zone=zone)
             _cap_day_bands(payload, params.get("limit"))
@@ -2311,7 +2343,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_wip_age_payload(flow, flow_range, _grouping(board, params, flow), params.get("limit")))
+            return Response(_wip_age_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
 
     @extend_schema(
         summary="Completed dwell time per column, with percentiles",
@@ -2327,7 +2359,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_dwell_payload(flow, flow_range, _grouping(board, params, flow)))
+            return Response(_dwell_payload(flow, flow_range, _grouping(board, params, flow, request.user)))
 
     @extend_schema(
         summary="Blocked time per column and reason, and the cards blocked now",
@@ -2344,7 +2376,7 @@ class BoardAnalyticsMixin:
             # Only live not-done cards: the block rows are their own query, and
             # blocked_now counts only those cards (see load_live_wip).
             flow = flow_metrics.load_live_wip(
-                board, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), now=now,
+                board, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"), now=now,
             )
             return Response(flow_metrics.blocked_summary(flow, _flow_range(params, now, board)))
 
@@ -2363,6 +2395,47 @@ class BoardAnalyticsMixin:
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
             return Response(_attention_payload(board, flow, flow_range, params.get("limit")))
+
+    @extend_schema(
+        summary="The parents of this board's cards that the caller can open",
+        description=(
+            "Added in 1.3 (#2754). The choices for the `parent_id` filter and whether `group_by=parent` has "
+            "anything to show. Only parents on boards the caller can open are listed; a parent on any other "
+            "board is left out, never named or counted. Unarchived parents come first, then archived ones, "
+            "each by title. `term` is the parent boards' singular name for a parent (for example "
+            "`Initiative`) when every listed parent's board uses the same one, else `null` (say `Parent`)."
+        ),
+        responses={
+            200: inline_serializer(
+                name="FlowParentsResponse",
+                fields={
+                    "term": serializers.CharField(allow_null=True),
+                    "parents": inline_serializer(
+                        name="FlowParent",
+                        many=True,
+                        fields={
+                            "id": serializers.IntegerField(),
+                            "title": serializers.CharField(),
+                            "archived": serializers.BooleanField(),
+                        },
+                    ),
+                },
+            ),
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="metrics/parents")
+    def metrics_parents(self, request, pk=None):
+        """No history is replayed: one links read plus the role batch, so no analytics slot."""
+        board, _ = get_board_for_user(pk, request.user, slim=True)
+        parents = flow_grouping.visible_parents(board, request.user)
+        terms = {entry["parent_name_singular"] for entry in parents.values()}
+        ordered = sorted(parents.items(), key=lambda item: (item[1]["archived"], item[1]["title"].casefold(), item[0]))
+        return Response({
+            "term": next(iter(terms)) if len(terms) == 1 and "" not in terms else None,
+            "parents": [
+                {"id": pk_, "title": entry["title"], "archived": entry["archived"]} for pk_, entry in ordered
+            ],
+        })
 
     @extend_schema(
         summary="Every Analytics overview chart from one history load",
@@ -2405,9 +2478,9 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = flow_metrics.load_cumulative_flow(
-                board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"),
+                board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
             )
-            grouping = _grouping(board, params, flow)
+            grouping = _grouping(board, params, flow, request.user)
             limit = params.get("limit")
             return Response({
                 "cycle_time": _cycle_time_payload(flow, flow_range, grouping, limit),

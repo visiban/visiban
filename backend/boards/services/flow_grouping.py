@@ -19,11 +19,20 @@ completion, now) read the swimlane at that instant; a dwell visit, which is
 time, reads the swimlane the card was in when it left the column
 (``CardFlow.lane_before`` the visit's end), counting the whole stay there. Labels and custom fields keep each card's current value, since their
 history is not recorded (#1909).
+
+Parent groups (#2754) are the card's current parent, and only a parent the
+viewer can open (:func:`visible_parents`, which reads through
+``card_links.parents_for_viewer``, the one parent read, Rule 10). A card whose
+parent is on a board the viewer cannot open gets no key at all, exactly like a
+card with no parent: it lands in ``excluded`` ("No parent"). A shared "hidden"
+key or a hashed id would let group sizes reveal which cards share a hidden
+parent (threat model on #2754), so there is none.
 """
 
 import dataclasses
 
-from boards.models import Card, CustomFieldDefinition, CustomFieldValue
+from boards.models import Card, CardParentLink, CustomFieldDefinition, CustomFieldValue
+from boards.services import card_links
 from boards.services import flow_metrics as fm
 
 SWIMLANE = "swimlane"
@@ -31,7 +40,12 @@ LABEL = "label"
 CUSTOM_FIELD = "custom_field"
 # Card ids per key query: under SQLite's bound-parameter limit (32766).
 _ID_CHUNK = 10_000
-GROUP_BY_CHOICES = (SWIMLANE, LABEL, CUSTOM_FIELD)
+PARENT = "parent"
+GROUP_BY_CHOICES = (SWIMLANE, LABEL, CUSTOM_FIELD, PARENT)
+# The one message for every ``parent_id`` that is not a visible parent here
+# (#2754): missing, hidden, not a parent, or a parent of another board's cards.
+# It never echoes the id, so the filter is not an oracle for hidden parents.
+PARENT_NOT_ON_BOARD = "Not a parent on this board."
 # Only types with a small closed set of values make a legible breakdown.
 GROUPABLE_FIELD_TYPES = (CustomFieldDefinition.FieldType.DROPDOWN, CustomFieldDefinition.FieldType.CHECKBOX)
 # The five categorical chart colors (spec "Chart colors"); the rest is "Other".
@@ -59,6 +73,8 @@ class Grouping:
     names: dict
     # key -> tie-break sort value when two groups have as many active cards.
     order: dict
+    # Parent grouping only (#2754): the keys of archived parents, labeled "(archived)" by the client.
+    archived: frozenset = frozenset()
 
     def lane_key(self, lane_id):
         """A swimlane id as a group key, or None for one not on the board (deleted, or unmatched on import)."""
@@ -66,14 +82,72 @@ class Grouping:
         return key if key in self.names else None
 
 
-def load_grouping(board, flow, by, definition=None):
-    """Read the current group keys of every card the flow loaded.
+def visible_parents(board, user, child_ids=None):
+    """``{parent id: entry}`` for the parents of this board's cards that ``user`` can open (#2754).
+
+    The one visible-parent resolver: the Parent breakdown, the ``parent_id``
+    filter's validation and the parent list (``metrics/parents``) all call it,
+    so the menu, the filter and the groups can never disagree about which
+    parents exist. Enterprise code may call it but must not replace it.
+
+    Reads through ``card_links.parents_for_viewer``, which resolves the role
+    on each parent's board for ``user`` on every call and fails closed: with
+    no user, or an anonymous one, every parent is hidden and this returns
+    ``{}`` (#1075). A hidden parent is dropped, never returned with a flag.
+    Archived parents are included (owner decision 2026-11-29); access is
+    unchanged for them. ``child_ids`` narrows the read to those cards (the
+    loaded flow's); by default every card on the board with a parent.
+
+    Each entry is ``{"title", "archived", "parent_name_singular"}``.
+    """
+    if child_ids is None:
+        child_ids = CardParentLink.objects.filter(child__board=board).values_list("child_id", flat=True)
+    entries = card_links.parents_for_viewer(child_ids, user, known_boards=(board,))
+    out = {}
+    for entry in entries.values():
+        if entry.get("hidden", True):
+            continue
+        out[entry["id"]] = {
+            "title": entry["title"],
+            "archived": entry["archived"],
+            "parent_name_singular": entry["board_parent_name_singular"],
+        }
+    return out
+
+
+def parent_keys_by_card(board, flow, user):
+    """``({card id: (key,)}, visible parents)`` for the flow's cards whose parent ``user`` can open."""
+    child_ids = [card.id for card in flow.cards]
+    if not child_ids:
+        return {}, {}
+    entries = card_links.parents_for_viewer(child_ids, user, known_boards=(board,))
+    keys, parents = {}, {}
+    for child_id, entry in entries.items():
+        if entry.get("hidden", True):
+            continue
+        keys[child_id] = (str(entry["id"]),)
+        parents[entry["id"]] = entry
+    return keys, parents
+
+
+def load_grouping(board, flow, by, definition=None, user=None):
+    """Read the current group keys of every card the flow was loaded under.
 
     ADR #1532 "Filters": groups use each card's current labels and field
     value, like the filters do. For a swimlane the current one is recorded
     here, and ``GroupedFlow`` reads the dated one (#2334). ``definition`` is the custom field the
     query serializer already validated against this board; it is not refetched.
+
+    ``user`` is the viewer, read only by the parent grouping (#2754): without
+    one every parent is hidden, so every card is ``excluded`` (fails closed).
     """
+    if by == PARENT:
+        keys_by_card, parents = parent_keys_by_card(board, flow, user)
+        names = {str(pk): entry["title"] for pk, entry in parents.items()}
+        # Ties are ordered over visible parents only: by title, then id.
+        order = {str(pk): (entry["title"].casefold(), pk) for pk, entry in parents.items()}
+        archived = frozenset(str(pk) for pk, entry in parents.items() if entry["archived"])
+        return Grouping(by, None, keys_by_card, names, order, archived)
     # Only the cards the flow loaded are ever looked up, so only their links and
     # values are read (#2783): reading every card the filter selects cost rows
     # that grow with the board's age, outside the request's movement limit.
@@ -175,8 +249,14 @@ class _Slot:
     member_keys: list
     cards: list = dataclasses.field(default_factory=list)
 
+    archived: bool | None = None
+
     def base(self):
-        return {"key": self.key, "name": self.name, "member_keys": list(self.member_keys)}
+        out = {"key": self.key, "name": self.name, "member_keys": list(self.member_keys)}
+        if self.archived is not None:
+            # Parent grouping only (#2754): additive, absent from every other breakdown.
+            out["archived"] = self.archived
+        return out
 
 
 def _rank_groups(flow, flow_range, grouping):
@@ -240,9 +320,13 @@ class GroupedFlow:
         ranked, active_uids = ranking or _rank_groups(flow, flow_range, grouping)
         self.rank = {key: index for index, key in enumerate(ranked)}
         named = ranked if len(ranked) <= MAX_NAMED_GROUPS else ranked[:MAX_NAMED_GROUPS]
-        self.slots = [_Slot(key, grouping.names[key], [key]) for key in named]
+        parent = grouping.by == PARENT
+        self.slots = [
+            _Slot(key, grouping.names[key], [key], archived=(key in grouping.archived) if parent else None)
+            for key in named
+        ]
         if len(ranked) > len(named):
-            self.slots.append(_Slot(None, None, ranked[len(named):]))
+            self.slots.append(_Slot(None, None, ranked[len(named):], archived=False if parent else None))
         slot_of_key = {key: index for index, slot in enumerate(self.slots) for key in slot.member_keys}
         self.slot_of_key = slot_of_key
         self.excluded_cards = []
