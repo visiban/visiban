@@ -44,6 +44,7 @@ from ..serializers import (
     CustomFieldDefinitionSerializer,
     annotate_has_values,
     assert_definition_caps,
+    assert_dimension_can_turn_off,
 )
 from ._helpers import (
     get_board_for_user,
@@ -187,6 +188,10 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 ),
             )
             was_dimension = serializer.instance.is_dimension
+            if was_dimension and not serializer.validated_data.get("is_dimension", True):
+                # Again under the board lock (#2831): a track or a "satisfied"
+                # entry requirement saved after validation would slip past it.
+                assert_dimension_can_turn_off(serializer.instance)
             definition = serializer.save()
             if was_dimension and not definition.is_dimension:
                 # A plan belongs to a dimension (#1922): "one entry per planned

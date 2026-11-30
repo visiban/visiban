@@ -76,8 +76,12 @@ function DimensionBadge() {
   return <span className="w-20 shrink-0"><span className="text-xs text-fg-secondary bg-surface-hover rounded px-1.5 py-0.5 whitespace-nowrap">Dimension</span></span>;
 }
 
-/** Why the server would refuse to turn this saved dimension off (a track or a lane exception), or null. */
-function dimensionLockReason(board: BoardFull, fieldId: number): string | null {
+/**
+ * Why the server would refuse to turn this saved dimension off, or null. Checked in the
+ * server's order: a track, a lane exception, then an entry requirement that it be done (#2831).
+ */
+function dimensionLockReason(board: BoardFull, field: { id: number; uid: string }): string | null {
+  const fieldId = field.id;
   const stages = board.columns.filter((c) => c.tracks?.some((t) => t.field_id === fieldId)).map((c) => c.name);
   if (stages.length > 0) {
     return `This field is used as a stage track (${stages.join(", ")}). Remove it from the stage settings first, then turn off dimension.`;
@@ -87,14 +91,14 @@ function dimensionLockReason(board: BoardFull, fieldId: number): string | null {
   if (lanes.length > 0) {
     return `This field is still marked not applicable for ${lanes.join(", ")}. In a column's stage settings, add it as a track and save, then remove the track and save again.`;
   }
-  return null;
-}
-
-/** Names of the stages whose entry requirements need this dimension to be done. */
-function requirementStagesFor(board: BoardFull, fieldUid: string): string[] {
-  return board.columns
-    .filter((c) => c.entry_requirements?.some((r) => r.operator === "satisfied" && r.field_uid === fieldUid))
+  // Without the dimension a "satisfied" condition could never be met, so the server refuses (#2831).
+  const required = board.columns
+    .filter((c) => c.entry_requirements?.some((r) => r.operator === "satisfied" && r.field_uid === field.uid))
     .map((c) => c.name);
+  if (required.length > 0) {
+    return `Entry requirements on ${required.join(", ")} need this dimension to be done. Change them in Rules & limits first, then turn off dimension.`;
+  }
+  return null;
 }
 
 /** The server's own words for a refused dimension or pin change, or null for any other failure. */
@@ -326,8 +330,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   const dimensionProps = {
     savedDimension: savedIsDimension,
     onDimensionChange: setDimension,
-    dimensionLock: savedIsDimension && savedDefinition ? dimensionLockReason(board, savedDefinition.id) : null,
-    requirementStages: savedDefinition ? requirementStagesFor(board, savedDefinition.uid) : [],
+    dimensionLock: savedIsDimension && savedDefinition ? dimensionLockReason(board, savedDefinition) : null,
     pinChecked: effectivePin,
     pinLocked: isDimensionDraft && !dimensionPinHeld,
     pinNotice,
@@ -950,7 +953,6 @@ interface FieldEditPanelProps {
   savedDimension: boolean;
   onDimensionChange: (next: boolean) => void;
   dimensionLock: string | null;
-  requirementStages: string[];
   /** The pin Save would send, whether a dimension may not set one here, and why a request is dropped. */
   pinChecked: boolean;
   pinLocked: boolean;
@@ -971,7 +973,7 @@ function FieldEditPanel({
   addChoice, removeChoice, updateChoice, moveChoice,
   pasteListOpen, setPasteListOpen, pasteListText, setPasteListText, applyPastedChoices,
   pinnedCount, typeLocked, isNew, formError, saving, onSave, onCancel, onDelete,
-  savedDimension, onDimensionChange, dimensionLock, requirementStages, pinChecked, pinLocked, pinNotice,
+  savedDimension, onDimensionChange, dimensionLock, pinChecked, pinLocked, pinNotice,
 }: FieldEditPanelProps) {
   const isDimension = form.field_type === "dropdown" && form.is_dimension;
   // Only a dropdown can be a dimension, so the other types wait until it is off.
@@ -1034,7 +1036,6 @@ function FieldEditPanel({
           onChange={onDimensionChange}
           saved={savedDimension}
           lockReason={dimensionLock}
-          requirementStages={requirementStages}
           fieldName={form.name.trim() || "this field"}
         />
       )}

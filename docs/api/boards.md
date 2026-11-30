@@ -2912,6 +2912,14 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   or a non-empty map on a type without choices — see [Choice colors](#choice-colors).
   Renaming or removing a choice prunes its color; retyping away from a choice type clears
   the map.
+- `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
+  [dimension](../features/custom-fields.md#turn-a-dimension-off) that a stage still depends
+  on: it is one of the stage's tracks or a swimlane marks it not applicable, or *(since 1.3,
+  #2831)* a column's [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
+  The requirement message names those columns, for example `"Entry requirements on Build,
+  Release need this dimension to be done. Change them in Rules & limits first, then turn
+  off dimension."` The field and its requirements are left unchanged: change or remove the
+  requirement first. An `is_dimension` value equal to the stored one is never refused.
 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin. **Every card's value for that field is deleted

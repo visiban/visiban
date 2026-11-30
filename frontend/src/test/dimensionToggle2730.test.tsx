@@ -176,11 +176,12 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(toggle()).toHaveAttribute("aria-checked", "true");
   });
 
-  it("confirming sends is_dimension false and no resolutions, and names the stages that require it", async () => {
-    const column = { id: 3, name: "Release", tracks: [], entry_requirements: [{ operator: "satisfied", field_uid: "cfuid001" }] };
+  it("confirming sends is_dimension false and no resolutions", async () => {
+    // An "is filled" requirement stays meetable on a plain dropdown, so it does not lock the switch (#2831).
+    const column = { id: 3, name: "Release", tracks: [], entry_requirements: [{ operator: "filled", field_uid: "cfuid001" }] };
     const user = await edit(board([dimension()], { columns: [column] }));
     await user.click(toggle());
-    expect(screen.getByRole("group", { name: "Turn off dimension" })).toHaveTextContent("Entry requirements on Release need this dimension to be done");
+    expect(screen.getByRole("group", { name: "Turn off dimension" })).not.toHaveTextContent("Entry requirements");
     await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
     expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(toggle()).toHaveFocus();
@@ -201,6 +202,38 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
   });
 
+  it("is locked naming the stages whose entry requirements need it done (#2831)", async () => {
+    const satisfied = { operator: "satisfied", field_uid: "cfuid001" };
+    const columns = [
+      { id: 3, name: "Build", tracks: [], entry_requirements: [satisfied] },
+      { id: 4, name: "Test", tracks: [], entry_requirements: [{ operator: "satisfied", field_uid: "other" }] },
+      { id: 5, name: "Release", tracks: [], entry_requirements: [{ operator: "filled", field_uid: "cfuid001" }, satisfied] },
+    ];
+    const user = await edit(board([dimension()], { columns }));
+    expect(toggle()).toHaveAttribute("aria-disabled", "true");
+    expect(toggle()).toHaveAccessibleDescription(
+      /Entry requirements on Build, Release need this dimension to be done\. Change them in Rules & limits first, then turn off dimension\./,
+    );
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("group", { name: "Turn off dimension" })).not.toBeInTheDocument();
+  });
+
+  it("a track's reason comes before an entry requirement's", async () => {
+    const column = { id: 3, name: "Review", tracks: [{ field_id: 1 }], entry_requirements: [{ operator: "satisfied", field_uid: "cfuid001" }] };
+    await edit(board([dimension()], { columns: [column] }));
+    expect(toggle()).toHaveAccessibleDescription(/used as a stage track \(Review\)/);
+    expect(toggle()).not.toHaveAccessibleDescription(/Entry requirements/);
+  });
+
+  it("an entry requirement on a field that is not yet a dimension does not lock turning it on", async () => {
+    const column = { id: 3, name: "Release", tracks: [], entry_requirements: [{ operator: "satisfied", field_uid: "cfuid001" }] };
+    const user = await edit(board([def()], { columns: [column] }));
+    expect(toggle()).not.toHaveAttribute("aria-disabled", "true");
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+  });
+
   it("is locked with the reason on a swimlane exception alone", async () => {
     await edit(board([dimension()], { swimlanes: [{ id: 2, name: "Acme", not_applicable_field_ids: [1] }] }));
     expect(toggle()).toHaveAttribute("aria-disabled", "true");
@@ -214,6 +247,16 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
     await user.click(save());
     expect(await screen.findByText("This field is used as a stage track.")).toBeInTheDocument();
+  });
+
+  it("shows the server's refusal naming the stages when the requirement was not known yet (#2831)", async () => {
+    const refusal = "Entry requirements on Release need this dimension to be done. Change them in Rules & limits first, then turn off dimension.";
+    update().mockRejectedValue({ response: { data: { is_dimension: [refusal] } } });
+    const user = await edit(board([dimension()]));
+    await user.click(toggle());
+    await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    await user.click(save());
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
   });
 
   it("keeps a pin when the new pool has room", async () => {
