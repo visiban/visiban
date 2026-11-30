@@ -29,7 +29,7 @@ The velocity columns count cards by first completion, not moves into done column
 
 The summary response includes an `extension_panels` field (always an empty list in the OSS edition). Enterprise extensions can register additional panels here.
 
-**Panels on the Summary tab <span class="vb-version" title="Added in 1.2">1.2+</span>.** The Summary tab renders `stats` and `table` panels below the swimlane table. See the [extension panel payload](../api/boards.md#extension-panel-payload) for the shape. With no extensions registered, no panel shows.
+**Panels on the Summary tab <span class="vb-version" title="Added in 1.2">1.2+</span>.** The Summary tab renders `stats` and `table` panels below the swimlane table. See the [extension panel payload](../api/boards.md#extension-panel-payload) for the shape. With no extensions registered, the tab shows no panels.
 
 > **Changed in 1.2**
 

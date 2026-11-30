@@ -46,9 +46,9 @@ Changing the commitment point re-measures the board's past, the same way marking
 
 <span class="vb-version" title="Added in 1.3">1.3+</span> In a column split into [sub-columns](breaking-work-down.md), **wait** is the time cards spend in its last sub-column: done with this step and not yet taken by the next. The other sub-columns are **work**. Time in a whole column is its **median time**, never "wait", so the two words do not overlap.
 
-**How the split is worked out.** The median time of a column and the medians of its work and wait cannot be added: each is the middle of a different ordering. So the page splits the median time by a share instead. The server adds up the wait and the total time of the visits that ended in the period and have a sub-column record, and the wait's share of that total times the median is the wait part; the rest is the work part. The two parts always add up to the median time. They are left out while the median is (fewer than 5 visits), while fewer than 5 visits have a sub-column record (so a column split last week does not show a split from one card), and on a column with no sub-columns. Visits that have no sub-column record, from before the column was split or before 1.3, are left out of the share but still count in the median time; `split_sample_size` says how many visits the share is over. Work time includes blocked time, as everywhere else.
+**How the split is worked out.** The median time of a column and the medians of its work and wait cannot be added: each is the middle of a different ordering. So Analytics splits the median time by a share instead. The server adds up the wait and the total time of the visits that ended in the period and have a sub-column record, and the wait's share of that total times the median is the wait part; the rest is the work part. The two parts always add up to the median time. They are left out while the median is (fewer than 5 visits), while fewer than 5 visits have a sub-column record (so a column split last week does not show a split from one card), and on a column with no sub-columns. Visits that have no sub-column record, from before the column was split or before 1.3, are left out of the share but still count in the median time; `split_sample_size` says how many visits the share is over. Work time includes blocked time, as everywhere else.
 
-Where the page shows it:
+Where Analytics shows it:
 
 - **How work flows, Diagram view:** a split column's box adds "of which work 3.6d · wait 2.6d" under its median time, and its squares are grouped by sub-column.
 - **Where the time goes:** the wait part of a split column's segment is **dotted** in the column's own color. Dotted always means wait, hatched always means the bottleneck, and hollow squares always mean over the WIP limit. Each segment's hover text and the bar's screen-reader label carry the numbers, and the legend adds a dotted entry. **What is wait?** under the bar opens a short definition with a link here. Under **Break down by** the per-group bars are not split, because the groups' medians carry no share.
@@ -90,7 +90,7 @@ Analytics includes archived cards as part of the historical record.
 
 > **Changed in 1.3**
 
-**Current** and **In period** follow the [flow metric definitions](../architecture/decisions.md#flow-metric-definitions): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.
+**Current** and **In period** (the [table modes](analytics.md#table-modes-current-vs-in-period)) follow the [flow metric definitions](../architecture/decisions.md#flow-metric-definitions): a stay that began long before the selected period counts, and a column deleted and recreated under the same name does not inherit the old column's history, done flag or blocked time.
 
 ## Terminology
 
