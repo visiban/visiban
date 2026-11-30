@@ -231,7 +231,10 @@ class GroupedFlow:
     """
 
     def __init__(self, flow, flow_range, grouping, anchor=CURRENT, ranking=None):
-        self.flow = flow
+        # A copy with a memo of its own: the request's flow keeps this object in
+        # its memo, and pointing back would be a cycle that holds the whole
+        # history until the cyclic collector runs (#2784).
+        self.flow = dataclasses.replace(flow)
         self.grouping = grouping
         dated = grouping.by == SWIMLANE
         ranked, active_uids = ranking or _rank_groups(flow, flow_range, grouping)

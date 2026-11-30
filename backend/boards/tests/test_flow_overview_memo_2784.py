@@ -1,5 +1,7 @@
 """The overview computes what its sections share once, and returns the same bytes (#2784)."""
 import datetime
+import gc
+import weakref
 from unittest import mock
 
 from django.db import connection
@@ -105,6 +107,17 @@ class OverviewMemoTests(AgedBoardMixin, EndpointFixture):
         empty = flow_grouping.dataclasses.replace(flow, cards=[])
         self.assertEqual(empty.memo, {})
         self.assertEqual(fm.cycle_time(empty, flow_range)["sample_size"], 0)
+
+    def test_a_grouped_flow_is_freed_without_the_cyclic_collector(self):
+        flow = fm.load_board_flow(self.board, now=self.now)
+        flow_range = fm.rolling_range(365, now=self.now, zone=fm.zone_of(self.board))
+        grouping = flow_grouping.load_grouping(self.board, flow, "label")
+        flow_grouping.grouped_flow(flow, flow_range, grouping, flow_grouping.CURRENT)
+        alive = weakref.ref(flow)
+        gc.disable()
+        self.addCleanup(gc.enable)
+        del flow
+        self.assertIsNone(alive())
 
     def test_blocked_card_ids_reads_a_card_the_first_call_did_not_cover(self):
         flow = fm.load_board_flow(self.board, now=self.now)
