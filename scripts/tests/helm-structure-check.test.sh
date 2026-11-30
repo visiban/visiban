@@ -34,8 +34,9 @@ HOOK='templates/tests/api-connection.yaml|s/helm.sh\/hook: test/helm.sh\/hook: p
 case_ "control runs the whole check on the undamaged chart" pass "" "control: the undamaged chart passes"
 # A section that fails only when run alone (hidden dependency on another
 # section's global, an exit) must fail the control, not hide behind run_all_checks.
-# The sabotage dies the way #2819 did (errexit, status 141, no output of its
-# own), and the log must still say what killed it (" && " separates needles).
+# The sabotage dies the way #2819 did (errexit inside a function, status 141,
+# no output of its own), and the log must still say what killed it, which needs
+# the gate's set -E (" && " separates needles).
 case_ "control FAILS when a section fails alone on the undamaged chart, and says why" fail "" \
   "image_pins fail ALONE && output of image_pins, run alone: && image_pins: \`sabotaged= && failed with status 141 (line && image_pins ran alone and reached no pass verdict: exit status 141" image_pins
 case_ "targeted section catches its defect" pass "migrate_placement|hook|$HOOK" "is detected (migrate_placement)"
@@ -110,7 +111,7 @@ pipe_rc() { bash -c 'set -- helm/visiban; . "$0"; set +e; seq 1 300000 | '"$1"' 
 [ "$(pipe_rc first_line)" = 0 ] || { echo "  FAIL: seq | first_line failed under pipefail (status $(pipe_rc first_line)); it must read all of its input"; fail=1; }
 [ "$(bash -c '. "$0"; printf "a\nb\n" | first_line' "$TMP/lib.sh")" = a ] || { echo "  FAIL: first_line does not print the first line"; fail=1; }
 # No early-closing reader may come back into the gate (comment lines exempt).
-if hits="$(grep -nE '\|[[:space:]]*head([[:space:]]|$)' "$GATE" | grep -vE '^[0-9]+:[[:space:]]*#')"; then
+if hits="$(grep -nE '\|[[:space:]]*head([^[:alnum:]_.-]|$)' "$GATE" | grep -vE '^[0-9]+:[[:space:]]*#')"; then
   echo "  FAIL: scripts/helm-structure-check.sh pipes into head, which races SIGPIPE under pipefail (#2819); use first_line:"
   echo "$hits"; fail=1
 fi

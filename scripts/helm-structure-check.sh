@@ -2900,9 +2900,11 @@ selftest_run_case() {
           trap '__sec_rc=$?; [ "$BASH_SUBSHELL" -ne "$sec_level" ] || echo "  ✗ $s: \`$BASH_COMMAND\` failed with status $__sec_rc (line $LINENO)" >&9' ERR
           trap '__sec_rc=$?; [ -f "$secdir/$s.status" ] || echo "  ✗ $s ran alone and reached no pass verdict: exit status $__sec_rc, $FAILURES fail line(s)" >&9' EXIT
           if [ "${SELF_TEST_STANDALONE_SABOTAGE:-}" = "$s" ]; then
-            # Die the way #2819 did: errexit mid-section, status 141, no output.
+            # Die the way #2819 did: errexit inside a function the section
+            # calls (which only set -E lets the ERR trap see), status 141, no output.
             # shellcheck disable=SC2034 # never read: the failing assignment is the point
-            sabotaged="$(exit 141)"
+            __selftest_sabotage() { sabotaged="$(exit 141)"; }
+            __selftest_sabotage
           fi
           "check_$s"
           [ "$FAILURES" -eq 0 ] && echo pass >"$secdir/$s.status"
