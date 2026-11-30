@@ -309,7 +309,7 @@ Parameter forms that no other scenario sends. All run on the load-test board as 
 | `board_movements_exclude_type` | `movements/?exclude_type=archived,unarchived` | [The child board preview's form](#the-child-board-previews-reads-2739) |
 | `board_movements_swimlane` | `movements/?swimlane_id=` | One swimlane out of 200, so most of the newest-first rows don't match |
 
-The grouped, filtered and ranged variants are measured through `metrics/overview/`, the one request the Analytics overview makes, not once per chart endpoint. The `flow_*` ones take the aged iteration count (10 timed, 2 warmup, so p95 is the slowest sample) and are memory-gated; the two movements pages take the same 40 and 5 as the other movements scenarios. This adds 174 requests. The runtime it adds is estimated at one to two minutes on the NUC and has not been measured. The run refuses to start these scenarios if the board has no label or the chosen swimlane has no movements.
+The grouped, filtered and ranged variants are measured through `metrics/overview/`, the one request the Analytics overview makes, not once per chart endpoint. The `flow_*` ones take the aged iteration count (10 timed, 2 warmup, so p95 is the slowest sample) and are memory-gated; the two movements pages take the same 40 and 5 as the other movements scenarios. This adds 174 requests. The runtime it adds is estimated at one to two minutes on the NUC and has not been measured. The whole run fails before timing anything if the board has no label, and fails before these scenarios if the chosen swimlane has no movements.
 
 Not covered, and why:
 
