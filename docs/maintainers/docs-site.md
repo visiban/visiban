@@ -18,8 +18,25 @@ Every other URL mike published (all 22 full-version directories, such as `/v1.2.
 **Where to write:**
 
 - **New and changed docs go in `docs/`,** as before. The build converts them; see `docs-site/scripts/mkdocs-convert.mjs` for the syntax it understands. `!!!` admonitions, `=== "Tab"` blocks, relative `.md` links and `#anchor` links keep working.
-- **A new page needs a sidebar entry** in `docs-site/sidebar.mjs`. `npm run check:sidebar` fails on a page that is missing from it, or listed twice.
+- **A new page needs a sidebar entry** in `docs-site/sidebar.mjs`, or a place on its [`unpublished` list](#unpublished-pages). `npm run check:sidebar` fails on a page that has neither or both, or is listed twice.
 - **A fix to the released docs goes in the snapshot,** `docs-site/src/content/docs/vX.Y/`. Every `main` pipeline rebuilds and republishes `/` and `/vX.Y/` from it, so the fix is live once it merges. Fix `docs/` too if `main` has the same problem.
+
+## Unpublished pages
+
+`unpublished` in `docs-site/sidebar.mjs` lists the pages that stay in `docs/` but are left out of the site. They still render on GitLab, so nothing that names their path has to change.
+
+**A page belongs on the list** when only maintainers or the development harness read it: CI gate internals, runbooks, process records, and design specs. A page stays published when an operator or an outside contributor needs it. The contributor pages are in the sidebar's **Contributing** group.
+
+- An entry is a `docs/` path without `.md`. It covers that page and everything under the directory of the same name.
+- The converter turns a link from a published page into a GitLab file link, so keep writing relative links in `docs/`.
+- A version cut leaves the pages out too. `v1.0` and `v1.1` keep them (`KEEPS_UNPUBLISHED`), as published.
+
+**To unpublish a page:**
+
+1. Add it to `unpublished` and remove its sidebar entry.
+2. Add three rules to `docs-site/public/_redirects`, for `/next/<page>/`, `/<page>/` and `/v1.2/<page>/`, each to the file on GitLab. Repoint any older rule that targets it. `npm run test:versions` fails on a missing rule.
+3. Search for `docs.visiban.com` links to the page and point them at GitLab.
+4. If an archived snapshot from `v1.2` on holds the page, delete it there and from `src/content/versions/<slug>.json`, and relink what pointed at it. `npm run check:links` finds what you missed.
 
 ## Build and preview locally
 
@@ -88,7 +105,7 @@ Two jobs run on every MR that touches `docs/`, `docs-site/` or `.gitlab-ci.yml`,
 - **`npm run check:mdx`:** every page parses as MDX, the way a version cut parses it.
 - **`npm run check:links`:** every internal link and `#anchor` in the built site resolves. `astro build` doesn't check this itself.
 - **`npm run check:version-anchors`:** every anchor mike published for an archived version still resolves. It checks only the versions the build contains (`.stage/built-versions.json`) that mike published. CI doesn't fetch `gh-pages`, so it reads mike's ids from `docs-site/scripts/fixtures/published-anchors-<slug>.json`. Regenerate them after a re-pin, while `gh-pages` still exists (#2731 deletes it): `git fetch origin gh-pages && node scripts/check-version-anchors.mjs --write-fixtures`. `DOCS_ANCHORS_FROM_FIXTURES=1` runs the check the way CI does.
-- **`npm run check:sidebar`:** every page is in the sidebar exactly once.
+- **`npm run check:sidebar`:** every page is in the sidebar exactly once or on the [`unpublished` list](#unpublished-pages), never both.
 - **`npm run check:last-updated`:** the built pages show "Last updated" with the right date. On `/next/` it is the last commit of the page's `docs/` source. On `/` and `/vX.Y/` it is the last commit of the snapshot file, so the cut, or a later re-pin or fix. `build-site.mjs` sets it when it stages the snapshot; the snapshot files themselves record `lastUpdated: false`.
 - **`npm test`:** the version-slug guard, the publish decision and release lookup, the anchor model, the rewrite fact check, the converter, the archive check and the version cut, each with negative controls. The cut suite (`npm run test:cut`) runs the real `cut-version.mjs` on a throwaway copy of the site: a write that fails midway leaves no partial directory, a rerun refuses an existing slug without `--replace`, and the entry added to `docs-versions.mjs` passes the slug and order guard.
 

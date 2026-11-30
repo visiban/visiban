@@ -88,7 +88,7 @@ If adding a new page, add it to `docs-site/sidebar.mjs` in the right group:
 ]),
 ```
 
-`npm run check:sidebar` fails on a page that is missing from the sidebar or listed twice.
+`npm run check:sidebar` fails on a page that is neither in the sidebar nor on its `unpublished` list (internal and maintainer pages, #2797), or is in both, or is listed twice.
 
 ### 6. Cross-check with code
 
@@ -116,4 +116,4 @@ When a feature's *behaviour* changes (not just a field rename), the narrative de
 cd docs-site && npm ci && npm run build && npm run check
 ```
 
-`npm run check` fails on a page that does not parse as MDX, a page missing from the sidebar, a broken internal link or `#anchor`, or a lost published anchor in an archived version. `astro build` alone checks none of these. To fix the released docs between releases, edit the snapshot in `docs-site/src/content/docs/vX.Y/` (see `docs/maintainers/docs-site.md`).
+`npm run check` fails on a page that does not parse as MDX, a page missing from both the sidebar and `unpublished`, a broken internal link or `#anchor`, or a lost published anchor in an archived version. `astro build` alone checks none of these. To fix the released docs between releases, edit the snapshot in `docs-site/src/content/docs/vX.Y/` (see `docs/maintainers/docs-site.md`).

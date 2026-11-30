@@ -3832,7 +3832,7 @@ docs-site-test:
 # docs-site/scripts/build-site.mjs: the newest GA snapshot at / and main's docs/
 # at /next/. Then runs the checks mkdocs --strict used to give us and more:
 # every page parses as MDX (a version cut must never be the first place that
-# fails), every page is in the sidebar, every internal link and #anchor in the
+# fails), every page is in the sidebar or unpublished, every internal link and #anchor in the
 # built site resolves, and every anchor mike published for an archived version
 # still resolves. `pages` publishes the artifact.
 #

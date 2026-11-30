@@ -119,13 +119,13 @@ Key design decisions:
 
 - **Test and build stages run in parallel** — Docker image builds (kaniko `--no-push` verification) don't depend on test results, so they share the `test` stage to avoid sequential waiting.
 - **Security scanners: most block, a few deliberately do not** — see [Which security jobs block a merge](#which-security-jobs-block-a-merge) below. A failing blocking job stops the merge because the GitLab project enforces `only_allow_merge_if_pipeline_succeeds`.
-- **Kaniko for amd64 Docker builds** — no Docker-in-Docker or privileged mode needed, runs on any runner. arm64 release images build on a dedicated Apple Silicon runner instead, since kaniko cannot cross-build — see [CI Runners](/v1.2/maintainers/ci-runners/).
+- **Kaniko for amd64 Docker builds** — no Docker-in-Docker or privileged mode needed, runs on any runner. arm64 release images build on a dedicated Apple Silicon runner instead, since kaniko cannot cross-build — see [CI Runners](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md).
 - **Auto-retry on infrastructure failures** — runner system failures and stuck pods are retried up to 2 times automatically.
 - **Docs versioned with mike** — each release tag publishes a frozen snapshot to docs.visiban.com; stable releases update the `latest` alias, pre-releases update `next`.
 
 ### Which security jobs block a merge
 
-"Blocks" means the job fails the pipeline, and the project setting `only_allow_merge_if_pipeline_succeeds` then prevents the merge. A job with `allow_failure: true` shows a yellow warning instead. Full policy, suppression format, and runbook: [Security Scanners](/v1.2/maintainers/security-scanners/).
+"Blocks" means the job fails the pipeline, and the project setting `only_allow_merge_if_pipeline_succeeds` then prevents the merge. A job with `allow_failure: true` shows a yellow warning instead. Full policy, suppression format, and runbook: [Security Scanners](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md).
 
 | Job | Checks | Runs on | Blocks an MR? | Blocks the nightly schedule? |
 |---|---|---|---|---|

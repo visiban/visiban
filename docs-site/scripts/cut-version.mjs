@@ -11,8 +11,8 @@
 // rebuild from the tag with scripts/snapshot-from-tag.mjs instead. It also
 // refuses pages that mark a release newer than <slug> (scripts/check-archive.mjs).
 //
-// 1. Converts the working tree's docs/ into src/content/docs/<slug>/, with
-//    links under /<slug>/ (atomically, see scripts/write-version.mjs).
+// 1. Converts the working tree's docs/, minus sidebar.mjs's `unpublished`
+//    pages, into src/content/docs/<slug>/, with links under /<slug>/ (atomically, see scripts/write-version.mjs).
 // 2. Records docs-site/sidebar.mjs as src/content/versions/<slug>.json.
 // 3. Adds { slug, label, tag } at the top of docs-versions.mjs, and checks the
 //    list with the slug and order guard.
@@ -30,7 +30,7 @@ import { workingTree } from './source-tree.mjs'
 import { writeVersion, site } from './write-version.mjs'
 import { assertVersions } from './version-slugs.mjs'
 import { newerMarkers } from './check-archive.mjs'
-import { sidebar } from '../sidebar.mjs'
+import { sidebar, isUnpublished } from '../sidebar.mjs'
 
 const args = process.argv.slice(2)
 const replace = args.includes('--replace')
@@ -50,7 +50,7 @@ const listed = versions.some((v) => v.slug === slug)
 if (!listed) assertVersions([{ slug }, ...versions])
 
 const src = workingTree()
-const files = convertTree({ files: src.files, read: src.read, prefix: `/${slug}/`, ref: tag })
+const files = convertTree({ files: src.files, read: src.read, prefix: `/${slug}/`, ref: tag, exclude: isUnpublished })
 const newer = newerMarkers(slug, [...files])
 if (newer.length) {
   for (const m of newer) console.error(`docs/${m.page}:${m.line}: ${m.text}`)

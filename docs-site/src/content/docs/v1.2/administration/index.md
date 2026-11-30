@@ -18,6 +18,6 @@ Guides for running and maintaining a Visiban instance.
 | [Secret Rotation](/v1.2/administration/secret-rotation/) | How to rotate `DJANGO_SECRET_KEY`, `DB_PASSWORD`, and `CORS_ALLOWED_ORIGINS`; admin IP restriction |
 | [Media Storage Security](/v1.2/administration/media-security/) | Attachment upload validation, allowed file types, and S3/GCS bucket hardening |
 | [Verifying Release Images](/v1.2/administration/image-verification/) | Cosign-verifying the release images and Helm chart, and reading each image's per-architecture CycloneDX SBOM |
-| [Container Image Retention](/v1.2/administration/container-image-retention/) | GitLab/GHCR registry cleanup policies, the scheduled release-image survival check, and digest pinning |
+| [Container Image Retention](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md) | GitLab/GHCR registry cleanup policies, the scheduled release-image survival check, and digest pinning |
 | [Demo Data](/v1.2/administration/demo-data/) | How to seed demo boards for development and demos; production risks; cleanup instructions |
 | [Rate Limits](/v1.2/architecture/deployment/#rate-limiting) | Per-client API throttle limits enforced in production |

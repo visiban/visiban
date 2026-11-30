@@ -31,7 +31,7 @@ function tempSite() {
   // The converter's heading ids come from a package (scripts/anchors.mjs), so
   // the copy shares the real node_modules. remove() unlinks it, nothing more.
   symlinkSync(join(here, '../node_modules'), join(site, 'node_modules'), 'dir')
-  writeFileSync(join(site, 'sidebar.mjs'), `export const sidebar = ${JSON.stringify(SIDEBAR)}\n`)
+  writeFileSync(join(site, 'sidebar.mjs'), `export const sidebar = ${JSON.stringify(SIDEBAR)}\nexport const isUnpublished = (p) => /(^|\\/)maintainers\\//.test(p)\n`)
   mkdirSync(join(root, 'docs/getting-started'), { recursive: true })
   writeFileSync(join(root, 'docs/index.md'), '# Home\n\nStart with the [install guide](getting-started/installation.md).\n')
   writeFileSync(join(root, 'docs/getting-started/installation.md'), '# Installation\n\nFirst draft.\n')

@@ -17,7 +17,7 @@
 import { convertTree, navToSidebar } from './mkdocs-convert.mjs'
 import { atRef } from './source-tree.mjs'
 import { writeVersion } from './write-version.mjs'
-import { sidebar as currentSidebar } from '../sidebar.mjs'
+import { sidebar as currentSidebar, isUnpublished, KEEPS_UNPUBLISHED } from '../sidebar.mjs'
 
 const args = process.argv.slice(2)
 const replace = args.includes('--replace')
@@ -27,7 +27,18 @@ if (!ref || !slug) {
   process.exit(2)
 }
 const src = atRef(ref)
-const files = convertTree({ ...src, prefix: `/${slug}/`, ref })
-const sidebar = src.has('mkdocs.yml') ? navToSidebar(src.read('mkdocs.yml')) : currentSidebar
+// v1.0 and v1.1 stay as published; later snapshots leave the unpublished pages
+// out, of the pages and of the sidebar (#2797).
+const exclude = KEEPS_UNPUBLISHED.includes(slug) ? () => false : isUnpublished
+const files = convertTree({ ...src, prefix: `/${slug}/`, ref, exclude })
+const prune = (items) =>
+  items.flatMap((i) => {
+    if (i.items) {
+      const kept = prune(i.items)
+      return kept.length ? [{ ...i, items: kept }] : []
+    }
+    return i.slug && exclude(i.slug) ? [] : [i]
+  })
+const sidebar = prune(src.has('mkdocs.yml') ? navToSidebar(src.read('mkdocs.yml')) : currentSidebar)
 const dest = writeVersion(slug, files, sidebar, { replace })
 console.log(`snapshot ${ref} -> ${dest} (${files.size} files)`)

@@ -41,6 +41,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { headings } from './anchors.mjs'
 import { versions } from '../docs-versions.mjs'
+import { isUnpublished, KEEPS_UNPUBLISHED } from '../sidebar.mjs'
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repo = join(site, '..')
@@ -103,7 +104,8 @@ let missing = 0
 for (const { slug, tag } of toCheck) {
   // The snapshot's source: the whole docs/ tree at the release tag.
   const ref = tag
-  const sources = sourcesAt(ref)
+  // An unpublished page (#2797) is not in the snapshot; it redirects to GitLab.
+  const sources = sourcesAt(ref).filter((p) => KEEPS_UNPUBLISHED.includes(slug) || !isUnpublished(p))
   const recorded = JSON.parse(readFileSync(fixture(slug), 'utf8')).pages
   let total = 0, ok = 0, fromMike = 0, notInTag = 0
   for (const src of sources) {

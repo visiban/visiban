@@ -147,7 +147,7 @@ file's 90-day expiry and is restricted to developers. On failure the job log pri
 Like every bespoke gate script in this repo, it ships a `--self-test` mode
 (`python scripts/nightly_load_test.py --self-test`) that proves the percentile calculation and
 budget-comparison logic still fire on a known-bad and known-good input, run in CI immediately
-before the real invocation — see [CI gate self-tests](/v1.2/development/ci-gates/). It also fails if any scenario
+before the real invocation — see [CI gate self-tests](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md). It also fails if any scenario
 the script measures has no `budget_p95_ms` in the committed baseline, so a new scenario cannot
 silently stay measure-only, unless the entry carries an explicit pending budget (below). The
 `nightly-load-test-selftest` job runs it on merge requests that touch the script or the baseline.
@@ -173,7 +173,7 @@ never produce a violation. When the issue assigns the budget, replace `budget_p9
 scenario) got its budget in [#1808](https://gitlab.com/visiban/visiban/-/issues/1808).
 The `suppressions-check` CI job fails, naming the entry and the issue, if the cited issue
 closes while the entry is still pending ([#1812](https://gitlab.com/visiban/visiban/-/issues/1812);
-see [Suppression markers](/v1.2/development/suppressions/#what-ci-enforces)).
+see [Suppression markers](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/suppressions.md#what-ci-enforces)).
 
 ## The schedule
 
@@ -194,7 +194,7 @@ real ~40% p95 regression on `GET /boards/{id}/full/` had already shipped past it
 `schedule-config-check` job (`scripts/check-pipeline-schedules.sh`) now asserts this
 schedule (and every other `$CI_PIPELINE_SOURCE == "schedule" && $VAR == "true"` rule in
 `.gitlab-ci.yml`) has an active GitLab schedule actually setting its variable, on every
-scheduled pipeline run — see [CI gate self-tests](/v1.2/development/ci-gates/).
+scheduled pipeline run — see [CI gate self-tests](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md).
 :::
 
 <a id="budget-derivation-the-rule"></a>
@@ -223,7 +223,7 @@ budget_p95_ms = ceil(measured_p95_ms * 1.4 / 5) * 5
 :::caution[Budgets are only valid on NUC runners]
 Budgets are absolute milliseconds, so they only hold on the hardware they were measured
 on. The current baseline (job 17304593759, #1767) ran on `runner-04-NUC`; the one before it (job 16796708105, #1233) ran on `gitlab-runner-nuc-2-visiban`, and the job is
-pinned with `tags: [nuc]` (see [CI Runners](/v1.2/maintainers/ci-runners/)). Before the
+pinned with `tags: [nuc]` (see [CI Runners](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md)). Before the
 pin, the 2026-10-08 scheduled run landed on `gitlab-runner-dell-01-visiban` and failed
 `card_timeline`, `notifications_list` and `notifications_unread` by 1.3-1.8x with no
 relevant code change, while every NUC run before it had passed. When re-deriving, take
@@ -817,4 +817,4 @@ GitLab emails every project maintainer who has "Failed pipeline" notifications e
 **Project → Notification settings**) — the same mechanism the nightly CVE scan
 (`backend-dep-scan` / `frontend-dep-scan`, on the separate Nightly schedule) already relies
 on. The load test keeps its own schedule rather than joining that one because its latency
-budgets are noisy on a busy runner — see [Scheduled pipelines](/v1.2/development/ci-gates/#scheduled-pipelines).
+budgets are noisy on a busy runner — see [Scheduled pipelines](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md#scheduled-pipelines).

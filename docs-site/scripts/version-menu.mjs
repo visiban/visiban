@@ -9,6 +9,8 @@
 // Pure functions of (pathname, target, versions): src/components/VersionSelect.astro
 // renders them, and scripts/test-version-slugs.mjs tests them.
 
+import { isUnpublished } from '../sidebar.mjs'
+
 export const NEXT_LABEL = 'next (development)'
 
 /**
@@ -65,9 +67,11 @@ export function hasSource(dir, page, exists) {
 /**
  * has() for versionMenu, from the source trees the builds convert: /next/ from
  * the repo's docs/, each version from its snapshot. `site` is docs-site/.
+ * An unpublished page is in docs/ but not in the /next/ build (#2797).
  */
 export function pageSources(site, exists) {
-  return (source, page) => hasSource(source === 'next' ? `${site}/../docs` : `${site}/src/content/docs/${source}`, page, exists)
+  return (source, page) =>
+    !(source === 'next' && isUnpublished(page)) && hasSource(source === 'next' ? `${site}/../docs` : `${site}/src/content/docs/${source}`, page, exists)
 }
 
 /**
