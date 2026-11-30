@@ -2451,7 +2451,8 @@ def blocked_summary(flow, flow_range, intervals=None):
 def blocked_time_and_summary(flow, flow_range):
     """``(blocked_time, blocked_summary)`` from one read of the blocks, for a caller serving both (MCP).
 
-    Reading twice would also charge the same rows twice against the request's size limit.
+    ``_range_block_spans`` keeps the read on the flow, so the rows are charged
+    once against the request's size limit; this also builds one list for both.
     """
     intervals = list(_block_intervals(flow, flow_range))
     return blocked_time(flow, flow_range, intervals), blocked_summary(flow, flow_range, intervals)
