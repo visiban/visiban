@@ -2807,7 +2807,17 @@ def run(args):
         """
         sample, iterations, warmup = samplers[name]
         print(f"Re-measuring {name} ({iterations} timed, {warmup} warmup) — p95 breached on the first pass...")
-        second, p95 = timed(sample)
+        try:
+            second, p95 = timed(sample)
+        except (RuntimeError, requests.exceptions.RequestException, OSError) as exc:
+            # Fail closed, per scenario: a re-measure that cannot finish (a timeout on the
+            # overloaded host this exists for, a refusal, a dead server) counts as a second
+            # breach, and the remaining re-measures, the artifact and the summary still run.
+            results[name]["remeasured"] = True
+            results[name]["remeasure"] = {"error": str(exc)}
+            results[name]["remeasure_outcome"] = "error"
+            print(f"  re-measure failed: {exc}")
+            return f"{name}: re-measure failed: {exc}"
         _budget, within, violation = _evaluate_budget(name, p95, budgets)
         second["within_budget"] = within
         results[name]["remeasured"] = True
@@ -2943,23 +2953,29 @@ def run(args):
             args.fanout_iterations, args.fanout_warmup, {"requests_per_sample": len(_OVERVIEW_PATHS)},
         )
 
+    def write_output(remeasure_record):
+        output = {
+            "measured_at": datetime.now(timezone.utc).isoformat(),
+            "fixture": fixture,
+            "iterations": args.iterations,
+            "warmup": args.warmup,
+            "results": results,
+            "remeasure": remeasure_record,
+        }
+        if args.output:
+            out_path = resolve_within(cli_roots(), args.output)
+            with open(out_path, "w", encoding="utf-8") as fh:
+                json.dump(output, fh, indent=2)
+            print(f"Wrote results to {out_path}")
+
     # Second pass (#2726): only after the whole first pass, so the re-measure is minutes
     # away from whatever contended the first; once per p95 breach, never for memory.
+    # The first-pass artifact is written before it ("complete": false), so a second pass
+    # that dies some other way still leaves every first-pass figure behind.
+    if p95_violations:
+        write_output({**_remeasure_summary(p95_violations, []), "breached_both": [], "complete": False})
     violations, recovered = _decide_breaches(p95_violations, memory_violations, remeasure)
-
-    output = {
-        "measured_at": datetime.now(timezone.utc).isoformat(),
-        "fixture": fixture,
-        "iterations": args.iterations,
-        "warmup": args.warmup,
-        "results": results,
-        "remeasure": _remeasure_summary(p95_violations, recovered),
-    }
-    if args.output:
-        out_path = resolve_within(cli_roots(), args.output)
-        with open(out_path, "w", encoding="utf-8") as fh:
-            json.dump(output, fh, indent=2)
-        print(f"Wrote results to {out_path}")
+    write_output({**_remeasure_summary(p95_violations, recovered), "complete": True})
 
     if args.measure_only:
         print("\n--measure-only: not evaluating budgets. Use these p95 numbers "
