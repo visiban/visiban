@@ -1,14 +1,9 @@
 ---
-title: "How Visiban is built, deployed, and scaled"
+title: "Architecture"
 lastUpdated: false
 ---
 
-<a id="architecture"></a>
-
-
 Technical documentation for developers and self-hosters.
-
-**Why it matters:** these pages are for developers and self-hosters; the table below says what each covers.
 
 | Document | Description |
 |---|---|

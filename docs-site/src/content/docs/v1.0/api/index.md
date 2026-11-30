@@ -57,13 +57,11 @@ The `data` object contains the serialized resource (card, column, swimlane, etc.
 | `column.created` | A new column is created |
 | `column.updated` | A column's fields are updated |
 | `column.deleted` | A column is deleted |
-| `column.reordered` | Column positions are changed (since 1.1; replaces deprecated `columns.reordered`) |
-| `columns.reordered` | **Deprecated** (removed in 2.0) — plural alias of `column.reordered` |
+| `columns.reordered` | Column positions are changed |
 | `swimlane.created` | A new swimlane is created |
 | `swimlane.updated` | A swimlane's fields are updated |
 | `swimlane.deleted` | A swimlane is deleted |
-| `swimlane.reordered` | Swimlane positions are changed (since 1.1; replaces deprecated `swimlanes.reordered`) |
-| `swimlanes.reordered` | **Deprecated** (removed in 2.0) — plural alias of `swimlane.reordered` |
+| `swimlanes.reordered` | Swimlane positions are changed |
 | `label.created` | A new label is created |
 | `label.updated` | A label's fields are updated |
 | `label.deleted` | A label is deleted |
@@ -91,28 +89,3 @@ Operators and integrators may treat the `/api/v1/` surface as stable for the lif
 - Write endpoints (`POST`, `PUT`, `PATCH`, `DELETE`) require a valid CSRF token or use token-based auth
 - Dates are ISO 8601 strings: `"2026-04-01"`
 - Permission errors return `403 Forbidden`; missing resources return `404 Not Found`
-
-### URL path style
-
-Path segments use `kebab-case` (e.g. `/auth/change-password/`, `/boards/<id>/saved-filters/`, `/boards/<id>/move-group/`). This is the canonical style and the convention you should rely on when writing new integrations.
-
-One legacy endpoint still accepts a `snake_case` alias for backward compatibility:
-
-| Canonical (use this) | Deprecated alias (2.0 removal) |
-|---|---|
-| `PATCH /boards/<id>/swimlanes/<id>/set-collapsed/` | `PATCH /boards/<id>/swimlanes/<id>/set_collapsed/` |
-
-The snake_case path remains routable through every 1.x release. It will be removed in 2.0 after a full minor-release deprecation window.
-
-### Expanding foreign-key fields
-
-Endpoints that return a foreign key as an integer id may also support a nested companion field gated on the `?expand=<name>` query parameter. The default response shape is unchanged; passing `expand` adds a parallel `_detail` field populated with a minimal nested object.
-
-| Endpoint | Expandable field | Query | Default shape | Expanded shape |
-|---|---|---|---|---|
-| `GET /boards/` | `group` | `?expand=group` | `group_detail: null` | `group_detail: { id, name, parent, parent_name, ancestors }` |
-| `GET /boards/<id>/full/` | `group` | `?expand=group` | `group_detail: null` | `group_detail: { id, name, parent, parent_name, ancestors }` |
-
-Multiple expansions may be combined with a comma, e.g. `?expand=group,members`. Unknown values are silently ignored. The original FK id fields (`group`, `group_name`) always remain in the response for backward compatibility.
-
-The `ancestors` field on the expanded `group_detail` payload is root-first and excludes the group itself (callers already have that in `name`). Useful for rendering breadcrumbs without a follow-up request. Added in 1.1 (#845).

@@ -8,10 +8,6 @@ lastUpdated: false
 ### `GET /api/v1/groups/`
 List all groups accessible to the current user.
 
-:::note[Response shape differs from `GET /api/v1/groups/{id}/`]
-The list endpoint uses a leaner `GroupSerializer` that **does not** include the `ancestors` field — only the single-object retrieve endpoint (`GET /api/v1/groups/{id}/`) returns `ancestors`. Clients iterating the list and reading `entry.ancestors` will get `undefined`. Fetch the single group if you need the ancestor chain.
-:::
-
 ### `POST /api/v1/groups/`
 Create a group. Any authenticated user may create a top-level group. Creating a subgroup requires admin of the parent.
 
@@ -46,7 +42,7 @@ Get group details.
 | `shared_labels` | array | Labels shared across all boards in this group |
 | `default_board_member_role` | string | Role assigned to group members on new boards |
 | `allowed_priorities` | array | Priority values permitted on boards in this group. Empty array means all priorities allowed. |
-| `ancestors` | array | Ordered list of ancestor groups from root to immediate parent. Each entry is `{ "id": 1, "name": "Acme Corp" }`. Empty for top-level groups. **Only present on this single-object retrieve endpoint** — the list endpoint (`GET /api/v1/groups/`) omits `ancestors`. |
+| `ancestors` | array | Ordered list of ancestor groups from root to immediate parent. Each entry is `{ "id": 1, "name": "Acme Corp" }`. Empty for top-level groups. |
 | `created_at` | string | ISO 8601 timestamp |
 
 ### `PUT /api/v1/groups/{id}/`
@@ -79,9 +75,7 @@ Remove a member. Requires group admin. Cannot remove a site admin.
 ## Subgroups
 
 ### `GET /api/v1/groups/{id}/subgroups/`
-List direct subgroups of this group that are visible to the requesting user. Requires membership in this group or any ancestor group. Visibility follows the RBAC inheritance model: members of a parent group see all descendant subgroups (not only subgroups they have been added to directly) — see [Role Inheritance](/v1.0/features/rbac/inheritance/#visibility-of-descendant-groups) for the full rule.
-
-**Response** — array of `Group` summary objects (same shape as the list endpoint; `ancestors` is omitted for parity with `GET /api/v1/groups/`).
+List direct subgroups. Requires group membership.
 
 ---
 
@@ -105,7 +99,7 @@ Create a board in this group. Requires group admin. Boards created here inherit 
 ### `GET /api/v1/groups/{id}/descendant-boards/`
 List all boards in this group and all of its descendant subgroups that the requesting user can access. This answers "what boards live anywhere inside this group subtree?" — including boards in deeply nested subgroups. Requires group membership.
 
-**Response** — array of board summary objects (same shape as `GET /api/v1/groups/{id}/boards/`). Each board's `group_detail` is always populated with a `GroupBrief` payload including the `ancestors` chain, so callers can render a full relative breadcrumb without an extra request (#845). `ancestors` is root-first and does **not** include the board's direct parent group — that name is in `group_name`.
+**Response** — array of board summary objects (same shape as `GET /api/v1/groups/{id}/boards/`).
 
 **Errors:** `403 Forbidden` if the caller is not a group member; `404 Not Found` if the group does not exist.
 

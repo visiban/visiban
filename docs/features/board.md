@@ -11,7 +11,7 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Ev
 **Vocabulary:** a **stage** is a column. A column's **Stage** tab holds its [sub-columns and tracks](#sub-columns-and-tracks-13), and a stage split into sub-columns is a **gated stage**.
 
 !!! note "Small screens"
-    Visiban works on phones and tablets: navigation opens in a drawer from the header's menu button at every width, and below 640 px the board shows one column at a time (see [Phone layout](#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](#touch-screens)). Column/swimlane resizing is easiest with a pointer, so a desktop browser is still the best fit for heavy board editing. See [Navigation → Mobile behavior](navigation.md#the-navigation-drawer).
+    Visiban works on phones and tablets <span class="vb-version" title="Added in 1.3">1.3+</span>: navigation opens in a drawer from the header's menu button at every width, and below 640 px the board shows one column at a time (see [Phone layout](#phone-layout)). On a tablet, press and hold a card to drag it (see [Touch screens](#touch-screens)). Column/swimlane resizing is easiest with a pointer, so a desktop browser is still the best fit for heavy board editing. See [Navigation → Mobile behavior](navigation.md#the-navigation-drawer).
 
 ## Board creation
 
@@ -557,6 +557,8 @@ To move a card without dragging, open it and tap **Move** next to the column nam
 On a phone (below 640 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
 
 ### Phone layout
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
 
 > **Changed in 1.3**
 

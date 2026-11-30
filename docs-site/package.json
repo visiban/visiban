@@ -9,8 +9,9 @@
     "preview": "astro preview --outDir dist",
     "cut": "node scripts/cut-version.mjs",
     "snapshot": "node scripts/snapshot-from-tag.mjs",
-    "check": "npm run check:mdx && npm run check:sidebar && npm run check:links && npm run check:version-anchors && npm run check:last-updated && npm run check:banners",
+    "check": "npm run check:archive && npm run check:mdx && npm run check:sidebar && npm run check:links && npm run check:version-anchors && npm run check:last-updated && npm run check:banners",
     "check:mdx": "node scripts/build-site.mjs --stage next && node scripts/measure-mdx-parse.mjs ../docs .stage/next/src/content/docs src/content/docs",
+    "check:archive": "node scripts/check-archive.mjs",
     "check:sidebar": "node scripts/check-sidebar.mjs",
     "check:links": "node scripts/check-links.mjs",
     "check:facts": "node scripts/check-rewrite-facts.mjs",
@@ -24,7 +25,8 @@
     "test:facts": "node scripts/test-rewrite-facts.mjs",
     "test:convert": "node scripts/test-mkdocs-convert.mjs",
     "test:cut": "node scripts/test-cut-version.mjs",
-    "test": "node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs && node scripts/test-cut-version.mjs"
+    "test:archive": "node scripts/test-check-archive.mjs",
+    "test": "node scripts/test-check-archive.mjs && node scripts/test-version-slugs.mjs && node scripts/test-anchor-model.mjs && node scripts/test-rewrite-facts.mjs && node scripts/test-mkdocs-convert.mjs && node scripts/test-cut-version.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "0.41.3",

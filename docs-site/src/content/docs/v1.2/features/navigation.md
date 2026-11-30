@@ -1,104 +1,121 @@
 ---
-title: "Get around with the header and the navigation drawer"
+title: "Navigation"
 lastUpdated: false
 ---
 
-<a id="navigation"></a>
+The application sidebar gives you persistent, at-a-glance access to your full group and board hierarchy. It lives on the left edge of every authenticated page, on desktop-sized viewports. **Why it matters:** with dozens of boards across several workstreams, the sidebar is how you jump between them without hunting through menus.
 
-> **Changed in 1.3**: the persistent left sidebar (and its collapsed icon rail) is gone. Every signed-in page has one header, and navigation opens on demand in a drawer (#2473).
+## What the sidebar shows
 
-Every signed-in page shares one header. Its menu button opens the **navigation drawer**, which lists your boards and groups; the drawer closes again when you pick a destination.
+The sidebar renders sections in this order, omitting any empty section entirely:
 
-**Why it matters:** the board gets the full width of the screen, and the same header works the same way on every page, from a phone to a wide monitor.
+1. **Dashboard** — always present; navigates to `/` and highlights when the current path is `/`.
+2. **Favorite Boards** — boards the current user has starred, in the order they were starred. Only shown when at least one board is starred.
+3. **Favorite Groups** — groups the current user has starred. Only shown when at least one group is starred.
+4. **Recent Boards** — the last 5 boards the current user visited, most recent first. Only shown when at least one board has been visited. See [Recent Boards](#recent-boards) below.
+5. **Groups and their boards** — all top-level groups (groups with no parent). Each group can be expanded to reveal the boards that belong to it. Only direct membership in a group is required to see it here; boards within nested subgroups are not flattened into a parent group's list.
+6. **Personal** — boards that do not belong to any group, collected under a "Personal" heading. Only shown when at least one such board exists.
 
-**How it works:** click the menu button at the left of the header, or press `[` anywhere, to open the drawer. On a board, click the board name in the header to switch boards without opening the drawer.
+A 3D engraved separator (`h-px bg-slate-900` / `h-px bg-slate-600/50`) appears between each pair of visible sections.
 
-**Yes, but:** the drawer does not stay open. There is no pinned or collapsed sidebar option.
+Groups and personal boards load from a single API call on mount (`GET /api/v1/groups/` and `GET /api/v1/boards/`). Favorite boards and groups come from `GET /api/v1/boards/?starred=true` and `GET /api/v1/groups/?starred=true`, re-fetched whenever the star version counter increments — any time a board or group is starred or unstarred.
 
-## The header
+## Recent Boards
 
-Left to right:
+**Recent Boards** tracks the last 5 boards you visited, most recent first, between the Favorites sections and the Groups tree.
 
-1. **Menu button**: the menu icon and the Visiban logo. Opens the navigation drawer (`[`).
-2. **Breadcrumb**: always starts at **Home**, then the group (on a board in a group), then the page. The last item is the page title. On a board, the title is a button that opens the [board switcher](#switch-boards).
-3. **Star and status** on board pages, beside the title.
-4. **Search**: opens the command palette (`⌘K` on macOS, `Ctrl K` on Windows and Linux). On a board it reads "Search cards, people, labels, fields"; everywhere else it reads "Jump to a board or action", because off a board the palette finds boards and actions only.
-5. The page's **primary action**, where a page has one.
-6. **Notifications** and your **account menu**.
+- Visits are recorded automatically whenever you navigate to a board page.
+- The list is stored in `localStorage` under the key `user:prefs:recent-boards` — it persists across page reloads but is device-local and not synced across browsers or devices.
+- Entries are deduplicated: navigating to a board you already visited moves it to the top of the list rather than adding a duplicate.
+- The section is hidden when no boards have been visited yet.
 
-On a phone (below 640 px) the header shows the menu button, the page title, a search icon, notifications and your account menu. Every control is at least 44 px.
-
-## The navigation drawer
-
-The drawer slides in from the left over the page, 300 px wide. It lists:
-
-- **Home**.
-- **Starred**: boards you have starred, each with its status dot.
-- **Groups**: your groups as a tree, each with how many boards it holds.
-- **Personal boards**: boards that are not in a group you can see, with status dots.
-- At the bottom: **Site admin** (site admins only) and **Settings**.
-
-A section with nothing in it is hidden. While your boards load, the sections show placeholder rows.
-
-To close the drawer, press `Escape`, press `[` again, click the X, or click outside it. Focus goes back to the menu button.
-
-## Home
-
-Home (`/`) is a status page, not just a list of boards *(new in 1.3, #2474)*. The header shows **Home**; the page greets you ("Good morning, Jane") and sums up your workspace: how many boards across how many groups, how many boards are at risk, and the stale and blocked cards on the boards that have [auto health](/v1.2/features/health-status/) on. A clause with a count of 0 is left out. The counts are a snapshot from each board's last health calculation, not a weekly total.
-
-- **Jump back in** shows the last three boards you opened *on this device*, with the group (or "Personal"), the status, a stage bar, the card count, stale and blocked counts, and when you opened it. It is stored in this browser only, so it is empty on a new device, and the section is hidden when it has nothing to show.
-- **All boards** lists every board you can open, personal and in groups. Filter by **All**, **Starred**, **Personal** or **At risk** (each shows its count; on a phone the filter is a select). Each row has a star toggle, the name and description, the "Not reviewed in N days" cue, stale and blocked counts, a stage bar (not on a phone), the status, and when the board was last updated. A board without auto health shows "Stale, blocked: no data" rather than 0. The **...** menu has **Move to group** and, if you may delete the board, **Delete**; on a phone it also holds **Star**. **At risk** includes boards whose status is Off track.
-- **Groups** lists the groups you can see with their board and member counts, and the avatars of the first few members (the rest as "+N") *(1.3+, #2487)*.
-- **Needs attention** lists boards and subgroups with stale or blocked cards, or whose health status is overdue for review, worst first (blocked, then stale, then days overdue). It is hidden when nothing needs attention.
-- **The stage bar** *(1.3+, #2483)* shows where a board's cards are: one segment per column that holds cards, sized by its share of the board's cards and filled with the column's color, with the first and last column names at its ends. Cards in a column's sub-columns count toward that column, and archived cards are left out, so the segments add up to the card count. Columns with no cards take no space but are still named in the bar's description for screen readers ("Cards by stage: To Do 2, In Progress 0, Done 6"). A board with no columns has no bar.
-- **Groups** and **Needs attention** show five rows each; **Show all N** under a longer list expands it in place, and **Show fewer** collapses it *(1.3+, #2487)*. On a phone or tablet both sit below **All boards**: Groups, then Needs attention (to be confirmed against the Phone canvas, #2558).
-
-**Import**, **New group** and **New board** sit beside the heading and in the header. In a hosted demo, creating and importing boards is disabled with the reason shown.
-
-**First run.** With no boards and no groups, Home leads with joining a team: **I have an invite link** (paste a link or token), then the options for a board of your own: **Create a board** (pick a template or start from the plain Kanban default) and **Import a board** (Visiban or Trello). Boards you start there are personal. If you are in a group that has no boards yet, you see the normal page with its empty list.
-
-## Switch boards
-
-On a board, the board name in the header opens **Switch board**. Type to filter by name, use the arrow keys to move, `Enter` to open a board, and `Escape` to close. It lists, in order:
-
-1. **Starred** boards.
-2. **Recent on this device**: the last 5 boards you opened in this browser.
-3. The rest of the current board's group (or **Personal boards**, on a personal board).
-
-Each board appears once, in the first list that has it. The board you are on is marked **Current**. If nothing matches, press `⌘K` to search cards and actions too. On a phone the list opens as a sheet from the bottom of the screen.
-
-Board admins rename a board with the **Rename board** (pencil) button beside its name.
-
-## Recent boards
-
-Visiban remembers the last 5 boards you opened, most recent first. The list is stored in this browser under a per-account key (`user:prefs:recent-boards:<user id>`), so it is not synced across devices. Because it holds board and group names, it is cleared when you sign out or your session expires, and one account on a shared browser never sees another account's list. Boards you can no longer open drop off the list.
+In the **collapsed sidebar rail**, the Recent section is represented by a clock icon. Clicking it opens a flyout panel showing the same 5 boards.
 
 ## Starring boards and groups
 
-The star button (☆/★) sits beside the board or group name in the header. Starred groups are not listed in the drawer. Starred boards appear in the drawer's **Starred** section, at the top of the board switcher, under **Starred** on Home, and first in the command palette when you open it with an empty query.
+The star button (☆/★) appears in the **breadcrumb in the top navbar**, right after the board or group name — click it to toggle. Starred boards and groups appear in the **Favorite Boards** and **Favorite Groups** sections at the top of the sidebar. The star updates optimistically and rolls back on failure.
 
-## Keyboard shortcuts
+Starred boards also surface in two more places so they stay one click away from anywhere in the app:
 
-| Key | Action |
+> **Added in 1.1** — the Dashboard Favorite Boards section and command palette starred-boards ranking (#450)
+
+- **Dashboard — Favorite Boards section.** A dedicated section above *My Boards* lists every starred board (personal or grouped) alphabetically. Hidden entirely when no boards are starred, so the Dashboard stays uncluttered for users who haven't starred anything yet.
+- **Command palette default view.** Opening the palette (`⌘K` / `Ctrl+K`) with an empty query lists your starred boards first — alphabetically — followed by your recent visits. A ★ glyph marks the starred rows.
+
+## Collapse and expand
+
+A toggle button sits in the header of the sidebar. Clicking it switches between two states:
+
+| State | Width | Content |
+|---|---|---|
+| Expanded (default) | 220 px | Section headings, group names with expand/collapse chevrons, board names, footer shortcuts |
+| Collapsed (icon rail) | 48 px | One trigger icon per section; no text labels; no footer shortcuts |
+
+In the collapsed state, fixed destinations (Dashboard, Site Admin) render as direct icon links. Variable-length sections (Favorites, Groups, Personal boards) each render as a single trigger icon regardless of how many items the section contains:
+
+| Section | Collapsed icon |
 |---|---|
-| `⌘K` / `Ctrl K` | Jump to a board or action |
-| `[` | Open or close the navigation drawer |
-| `g` then `u` | Open the account menu |
-| `?` | Show the keyboard shortcuts help |
+| Dashboard | Grid (four squares) icon |
+| Favorites | Filled star ★ (yellow) |
+| Groups | Folder icon |
+| Personal boards | Clipboard icon |
 
-These work on every page, except while you are typing in a field. On a board, the help also lists the board's own shortcuts. You can also open the help from the account menu.
+Every icon in the collapsed rail shows a tooltip on hover with the section name. The collapsed state persists across sessions via `localStorage`.
 
-## Account menu
+### Collapsed rail flyout panels
 
-Click your avatar at the right of the header (or press `g` then `u`). The menu shows your name and email (and a **Site admin** chip for site admins), then:
+> **Added in 1.0**
 
-- **Profile & settings**
-- **Site admin** (site admins only)
-- **Keyboard shortcuts**
-- **Help & docs** (opens in a new tab): the docs for the page you are on (a board, a group or the admin panel), or the docs home on any other page. Section headings across the app also carry a small "?" link to the section that explains them.
-- **Theme**: Dark, Light or System. It applies at once and is saved to your account, the same setting as **Settings › Appearance**.
-- **Sign out**
+When the sidebar is collapsed to the 48 px icon rail, clicking a section trigger icon opens a flyout panel to its right with the full, scrollable list of items for that section — so you can browse and navigate without expanding the sidebar.
 
-## Unknown pages
+Three sections produce flyouts:
 
-An address that matches no page shows **Page not found**, with the same header, so the drawer and search still work.
+| Trigger icon | Flyout contents |
+|---|---|
+| Filled star (Favorites) | Starred boards and starred groups, split into labeled sub-sections when both are present |
+| Folder (Groups) | All groups and their boards, flattened in depth-first pre-order with indentation |
+| Clipboard (Personal) | All boards not belonging to any group |
+
+Each flyout panel is 224 px wide (`w-56`), dark-themed (`bg-slate-800`), and scrollable up to 320 px tall (`max-h-80`), with an uppercase muted section header at the top. Items are clickable links that navigate to the board or group and close the flyout.
+
+**Watch out:** only one flyout can be open at a time — opening one closes any other. Flyouts also close on outside click, Escape, or a second click on the same trigger icon.
+
+The active board or group's trigger icon gets the blue active highlight (`text-blue-400 bg-blue-600/20`) even while its flyout is closed, so "you are here" is visible without opening it.
+
+### Groups flyout ordering
+
+The Groups flyout flattens the sidebar tree in depth-first pre-order, matching the expanded sidebar tree: within each group, boards appear before subgroups.
+
+Items are indented by depth in the group hierarchy (`paddingLeft: 12 + depth * 12` pixels). Visual depth is capped at 3 — groups nested deeper are rendered at depth-3 indentation but never omitted. Root-level items (`depth 0`) use brighter text (`text-slate-300`); nested items (`depth > 0`) use slightly muted text (`text-slate-400`).
+
+## localStorage persistence
+
+Two keys are written to `localStorage` to survive page reloads and navigation:
+
+| Key | Type | Description |
+|---|---|---|
+| `user:prefs:sidebar-collapsed` | `"true"` \| `"false"` | Whether the sidebar is in icon-rail mode |
+| `user:prefs:sidebar-groups-expanded` | JSON array of group IDs (numbers) | Which groups have their board list open |
+
+`user:prefs:sidebar-collapsed` is written on every toggle; `user:prefs:sidebar-groups-expanded` on every group expand or collapse. Both are read synchronously during component initialization, so there's no flash of the default state on load.
+
+Before 1.2 these keys were named `sidebar-collapsed` and `sidebar-groups-expanded`. On first load the old value is copied to the new key and the old key is removed; if the new key already exists it wins. The theme preference moved the same way (`visiban-theme` to `user:prefs:theme`, and its `visiban-theme-synced` sentinel to `user:prefs:theme-synced`).
+
+If `user:prefs:sidebar-groups-expanded` can't be parsed as valid JSON, the error is silently caught and the set of expanded groups starts empty.
+
+## Active board highlight
+
+The sidebar reads the current URL via React Router's `useLocation` hook and extracts a board ID from paths matching `/boards/<id>`. The matching board item gets a blue highlight (`bg-blue-600/20 text-blue-400 font-medium`); other board items use muted slate text. The active ID is derived from the route on every render, so navigating away clears the highlight immediately, with no extra state management.
+
+## Mobile behavior
+
+Visiban 1.2 is built for desktop and other wide viewports (1024 px and wider). Small-screen support arrives in 1.3.
+
+## Footer shortcuts
+
+In the sidebar's expanded state, a footer pinned to the bottom offers two quick-action links:
+
+- **New board** — opens the board creation modal directly
+- **New group** — opens the group creation modal directly
+
+Hidden entirely when the sidebar is collapsed to the icon rail.

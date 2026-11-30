@@ -61,7 +61,7 @@ The description is returned as `description` in `GET /api/v1/groups/{id}/` and i
 - **Invite** and **Group settings** (group admins only; on a phone they are in the **⋯** menu);
 - **Boards**, with **Show subgroup boards**. Each row shows the name, description, card count and health status. The **⋯** menu holds **Move to another group** (group admins) and **Delete** (the board's owner or a user with all-content access). A board owner who is not a group admin sees the menu with **Delete** only;
 - **Subgroups**, as cards with board and member counts and the "Not reviewed in N days" cue, plus **+ New subgroup** for group admins;
-- **Members**, a side column (below the content on a phone) that everyone in the group sees, with role chips. **Manage** (group admins only) opens Group settings → Members.
+- **Members**, a side column (below the content on a phone) that everyone in the group sees, with role chips. **Manage** (group admins only) opens Group settings → Members. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
 Group admins reach **Group settings** from the header, or at `/groups/{id}?tab=settings`. It lists six sections, with **Find a setting** above them: **Members**, **Invite links**, **Health status review**, **Board defaults**, **Shared labels** and **Danger zone**. A section has its own address, for example `?tab=settings&section=danger-zone`. People who are not group admins who open a settings link see the group page instead.
 

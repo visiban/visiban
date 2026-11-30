@@ -31,13 +31,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
-:::note[`--build` is required on first install and after pulling updates]
-The `--build` flag tells Docker Compose to build the images before starting containers. It is required the first time you run the stack (no pre-built images exist locally yet) and any time you pull code changes that affect the `Dockerfile` or frontend assets. Omitting it on a fresh clone will fail; omitting it after `git pull` may leave you running stale images.
-:::
-
 Docker Compose starts four services: `db` (Postgres 17), `redis` (Redis 7), `backend` (daphne/ASGI), and `frontend` (Vite dev server).
 
-This setup is for **local development only** — the Vite dev server is not suitable for production. See [Production Deployment](#production-deployment) below for a production deployment.
+This setup is for **local development only** — the Vite dev server is not suitable for production. See [Production with HTTPS](#production-deployment) below for a production deployment.
 
 | Service | URL |
 |---|---|
@@ -88,29 +84,6 @@ docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py ensure_site_admin
 ```
 
-**API calls fail / browser shows a CORS error**
-
-If the browser console shows a CORS error (e.g. `Access to fetch at 'http://...' from origin '...' has been blocked`) it means the backend is rejecting cross-origin requests from the address the browser is using. This happens when you access Visiban from anything other than `http://localhost:5173` — a LAN IP, a VM hostname, a different port, etc.
-
-At startup, the backend logs the active CORS origins. Check what it has:
-
-```bash
-docker compose logs backend | grep "CORS allowed origins"
-```
-
-If the logged origin does not match what your browser shows in the address bar, update `.env`:
-
-```bash
-CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must be the exact origin the browser uses
-ALLOWED_HOSTS=192.168.1.100                       # must include the hostname/IP too
-```
-
-Then restart the backend:
-
-```bash
-docker compose restart backend
-```
-
 ---
 
 ## Local Development
@@ -158,17 +131,17 @@ A template with comments is at `frontend/.env.local.example`.
 | `REDIS_CACHE_URL` | No | Redis DSN for the Django cache — rate limiting, health checks (default: `redis://localhost:6379/1`). In Docker Compose this is set automatically. Use a different database index than `REDIS_URL` to avoid key collisions. |
 | `FRONTEND_URL` | No | Full URL of the React SPA (default: `http://localhost:5173`) — allauth redirects here after OAuth login/logout. **Must be set in production.** |
 | `DEBUG` | No | Set `True` for local dev only |
-| `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`). **Must be set to your actual domain in production** — the default only permits loopback addresses and will cause Django to reject all requests from a real hostname. |
+| `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`) |
 | `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed frontend origins (default: `http://localhost:5173`). Also controls `CSRF_TRUSTED_ORIGINS` unless `CSRF_TRUSTED_ORIGINS` is set explicitly. |
 | `CSRF_TRUSTED_ORIGINS` | No | Override CSRF trusted origins independently of `CORS_ALLOWED_ORIGINS`. Defaults to `CORS_ALLOWED_ORIGINS`. |
 | `SITE_DOMAIN` | No | Public hostname used for OAuth callbacks (default: `localhost:8000`) — must match your OAuth app's redirect URI |
 | `DJANGO_SUPERUSER_USERNAME` | No | Override bootstrap admin username (default: `admin`) |
 | `DJANGO_SUPERUSER_EMAIL` | No | Override bootstrap admin email (default: `admin@localhost`) |
-| `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default — sends verification email but allows login without it), `none` (no verification required, works without SMTP), or `mandatory` (blocks login until email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1 — use `EMAIL_VERIFICATION` only. |
+| `ACCOUNT_EMAIL_VERIFICATION` | No | Email verification mode: `none` (default — no verification required, works without SMTP), `optional` (sends verification email but allows login without it), or `mandatory` (blocks login until email is verified) |
 | `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds (default: `0` in development, `31536000` — 1 year — in production when `DEBUG=false`). **Warning:** setting this incorrectly locks browsers into HTTPS for the full duration with no easy rollback. Set to a small value (e.g. `300`) when first enabling HTTPS, then increase once you confirm everything works. |
 | `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated list of IP addresses (or CIDR blocks) allowed to access `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Set this to your management network range if you need non-loopback access. Also documented in [Secret Rotation](/v1.0/administration/secret-rotation/). |
 | `OIDC_CLIENT_ID` | No | OIDC provider client ID — required when using generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth Setup](/v1.0/getting-started/oauth/). |
-| `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1 — only `OIDC_CLIENT_SECRET` is read. |
+| `OIDC_SECRET` | No | OIDC provider client secret. |
 | `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root — allauth appends `.well-known/openid-configuration` to discover endpoints. |
 | `OIDC_PROVIDER_NAME` | No | Display name shown on the OIDC login button (default: `SSO`). |
 | `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](#tls-modes). |
@@ -212,21 +185,10 @@ Before starting the production stack, confirm each item below. The backend will 
 | Variable | Requirement |
 |---|---|
 | `DB_PASSWORD` | Must be set to a strong, unique password. Docker Compose **will not start** if this variable is missing — there is no insecure default. |
-| `REDIS_PASSWORD` | Must be set to a strong, unique password. The production Redis service starts with `--requirepass` and the backend URLs are built from this value. Docker Compose **will not start** if this variable is missing. Generate with: `openssl rand -base64 32` |
 | `DJANGO_SECRET_KEY` | Must be a long random string. If left as `change-me-in-production` or empty, Django will raise `ImproperlyConfigured` at startup. Generate one with: `python -c "import secrets; print(secrets.token_hex(50))"` |
 | `CORS_ALLOWED_ORIGINS` | Must be set to your production frontend origin (e.g. `https://yourdomain.com`). The default `http://localhost:5173` is only suitable for local development. |
 | `DEBUG` | Must be `false` in production. Running with `DEBUG=true` leaks stack traces to HTTP responses and disables the `DJANGO_SECRET_KEY` guard. |
 | `ALLOWED_HOSTS` | Must include your domain name (e.g. `yourdomain.com`). |
-
-:::caution[`ALLOWED_HOSTS` must be set before going live]
-The codebase default for `ALLOWED_HOSTS` is `localhost,127.0.0.1`. If you deploy without explicitly setting this variable to your real domain, Django will reject every inbound HTTP request with a `400 Bad Request` — the site will be unreachable. Set it to your public hostname before starting the production stack:
-
-```bash
-ALLOWED_HOSTS=yourdomain.com
-```
-
-If you serve the application on a non-standard port or via a load balancer, include the hostname without the port. Django reads the `Host` header, not the port.
-:::
 
 The production stack (`docker-compose.prod.yml`) replaces the Vite dev server with:
 
@@ -270,9 +232,6 @@ sed -i "s|^DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=$(python3 -c 'import secrets; 
 
 # Generate DB_PASSWORD directly into .env
 sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -base64 32)|" .env
-
-# Generate REDIS_PASSWORD directly into .env
-sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(openssl rand -base64 32)|" .env
 ```
 :::
 
@@ -289,9 +248,8 @@ SITE_DOMAIN=yourdomain.com             # required — used for OAuth callback UR
 DATABASE_URL=postgres://visiban:${DB_PASSWORD}@db:5432/visiban
 DB_PASSWORD=<strong password>           # required — used by both Django and Postgres
 
-# Redis (runs inside Docker Compose)
-REDIS_PASSWORD=<strong password>        # required — generate: openssl rand -base64 32
-# REDIS_URL and REDIS_CACHE_URL are built from REDIS_PASSWORD in docker-compose.prod.yml.
+# Redis (runs inside Docker Compose — no change needed)
+# REDIS_URL and REDIS_CACHE_URL are set in docker-compose.prod.yml environment block.
 # Only override here if you use an external Redis.
 
 # TLS mode — choose one: letsencrypt (default), selfsigned, none

@@ -36,7 +36,6 @@ Get board summary. Response includes:
 | `enforce_wip_limits` | boolean | When `true`, card moves that would exceed a column's WIP limit return `409 Conflict` (default: `true` for new boards) |
 | `enforce_wip_hard` | boolean | When `true`, WIP limits cannot be overridden by any role — all users are blocked (default: `false`) |
 | `enforce_weight_limits` | boolean | When `true`, card moves that would exceed a column's weight limit return `409 Conflict` (default: `true` for new boards) |
-| `export_min_role` | string | Minimum role required to export this board. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"` (default: `"viewer"`). Owners and site admins always bypass. Admin-only when writing; sending any other value (including `"site_admin"` or `"owner"`) returns `400 Bad Request`. Added in 1.1 (#843). |
 | `stale_warning_pct` | integer | Warning percentage (0--100) controlling the yellow/green boundary in the analytics heatmap |
 | `is_starred` | boolean | Whether the requesting user has starred this board |
 | `created_at`, `updated_at` | string | ISO 8601 timestamps |
@@ -46,13 +45,13 @@ Get board summary. Response includes:
 ### `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
 Update board fields. Both `PUT` and `PATCH` are accepted — all fields are optional in either case. Requires board admin.
 
-**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`. Board admins may also set `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, and `export_min_role`; non-admins sending these fields receive `403 Forbidden`.
+**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`. Board admins may also set `enforce_wip_limits`, `enforce_weight_limits`, and `enforce_wip_hard`; non-admins sending these fields receive `403 Forbidden`.
 
 ### `DELETE /api/v1/boards/{id}/`
 Delete board. Requires board owner or site admin.
 
 ### `GET /api/v1/boards/{id}/full/`
-Full board state — columns, swimlanes, cards, labels, members, `current_user_role`, and `capabilities`. All objects include their `uid` field. Also includes `share_token` (the board's public share UUID, returned only to `admin` and `site_admin` role members — `null` is returned to lower roles when no share link exists) and `share_token_expires_at` (ISO-8601 timestamp of the share link's expiry, or `null` for no expiry; admin-only, mirrors `share_token` visibility — added in 1.1, #804). The `capabilities` object contains boolean feature flags for enterprise-registered extension points (all `false` in OSS).
+Full board state — columns, swimlanes, cards, labels, members, `current_user_role`, and `capabilities`. All objects include their `uid` field. Also includes `share_token` (the board's public share UUID, returned only to `admin` and `site_admin` role members — `null` is returned to lower roles when no share link exists). The `capabilities` object contains boolean feature flags for enterprise-registered extension points (all `false` in OSS).
 
 ### `POST /api/v1/boards/{id}/star/`
 Star (favorite) a board. Returns `200 OK` with the updated board object (whether or not the board was already starred).
@@ -66,16 +65,7 @@ List only boards the requesting user has starred.
 ### `POST /api/v1/boards/{id}/move-group/`
 Move board to a different group (or `null` for personal).
 
-**Minimum role:** Board owner, board admin, or site admin. The caller must also be a member of the target group.
-
 **Request** `{ "group_id": 5 }` or `{ "group_id": null }`
-
-**Errors**
-
-| Status | Body | Condition |
-|---|---|---|
-| `403 Forbidden` | `{"detail": "..."}` | Caller is not board owner/admin, or is not a member of the target group |
-| `404 Not Found` | `{"detail": "..."}` | Target group does not exist |
 
 ---
 
@@ -214,7 +204,7 @@ Time-in-stage heatmap derived from `CardMovement` records.
 
 A cell is flagged as an outlier (`is_outlier: true`) when its per-swimlane average meets or exceeds the board's `staleness_threshold_days`. Heatmap color-coding uses `staleness_threshold_days` and `stale_warning_pct` to determine green, yellow, and red thresholds (see [Analytics — Color-coding](/v1.0/features/analytics/#color-coding)). Done columns are excluded from dwell-time calculations entirely — cards that have moved into a done column are considered complete and do not accumulate further dwell time in the heatmap. Archived cards contribute their dwell time up to the archive timestamp; active cards accumulate dwell time until they move again. Cards are excluded from stalled detection once archived.
 
-CSV export (`Export CSV` button) is available to any board member whose role meets the board's `export_min_role` threshold. Owners and site admins always bypass.
+CSV export (`Export CSV` button) is available to `member`, `admin`, and `site_admin` roles only.
 
 ---
 
@@ -306,8 +296,7 @@ List all saved filters belonging to the requesting user on this board.
   {
     "id": 1,
     "name": "My urgent cards",
-    "state_json": { "priorities": ["urgent", "high"], "assigneeIds": [3] },
-    "state_version": 1,
+    "state_json": { "priority": ["urgent", "high"], "assignee": [3] },
     "created_at": "2026-03-20T10:00:00Z"
   }
 ]
@@ -317,8 +306,7 @@ List all saved filters belonging to the requesting user on this board.
 |---|---|---|
 | `id` | integer | Filter preset ID |
 | `name` | string | User-defined name (unique per user per board, max 100 characters) |
-| `state_json` | object | Filter state — see [shape](#state_json-shape) below |
-| `state_version` | integer | Schema version of `state_json` (currently `1`; rows predating v1.1 backfill to `1`) |
+| `state_json` | object | Opaque filter state — schema owned by the frontend; stored and returned as-is |
 | `created_at` | string | ISO 8601 timestamp |
 
 ### `POST /api/v1/boards/{id}/saved-filters/`
@@ -329,24 +317,9 @@ Create a new saved filter preset.
 | Field | Required | Description |
 |---|---|---|
 | `name` | ✓ | Filter name (max 100 characters, unique per user per board) |
-| `state_json` | ✓ | Filter state object — see [shape](#state_json-shape) below |
-| `state_version` |  | Schema version the client is writing (positive integer; defaults to `1`). Clients should send `1`; the server accepts higher values unchanged so a mixed-version deploy does not lose the user's save |
+| `state_json` | ✓ | Filter state object (must be a valid JSON object) |
 
-#### `state_json` shape
-
-Top-level keys are validated server-side. Unknown keys are rejected; each known key is type-checked but its values are not semantically validated (the frontend remains responsible for confirming, e.g., that an `assigneeId` corresponds to a real user):
-
-| Key | Type | Notes |
-|---|---|---|
-| `search` | string | Free-text search term |
-| `assigneeIds` | integer[] | User IDs to include |
-| `labelIds` | integer[] | Label IDs to include |
-| `priorities` | string[] | Subset of `low`, `medium`, `high`, `urgent` |
-| `dueDate` | string \| null | One of `overdue`, `today`, `this_week`, `none`, or `null` for "no filter" |
-
-All keys are optional. The total serialized size of `state_json` must not exceed 64 KB.
-
-**Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, a filter with the same name already exists for this user on this board, `state_json` contains unknown keys or wrong-typed values, or `state_version` is not a positive integer.
+**Errors:** `400 Bad Request` if name is empty, exceeds 100 characters, or a filter with the same name already exists for this user on this board.
 
 ### `DELETE /api/v1/boards/{id}/saved-filters/{filter_id}/`
 Delete a saved filter preset. Only the owning user can delete their own filters — attempting to delete another user's filter returns `404 Not Found`.
@@ -358,14 +331,14 @@ Delete a saved filter preset. Only the owning user can delete their own filters 
 ## Export & Import
 
 ### `GET /api/v1/boards/{id}/export/`
-Export the board as CSV. Returns a downloadable `text/csv` file. Requires board membership — non-members receive `403 Forbidden` with body `{"detail": "Board export requires board membership."}`. If the caller is a member but their role is below the board's `export_min_role` threshold, returns `403 Forbidden` with body `{"detail": "...", "code": "export_restricted", "min_role": "<threshold>"}`. Owners and site admins always bypass the threshold.
+Export the board as CSV. Returns a downloadable `text/csv` file. Requires `member` or `admin` role — viewers and collaborators receive `403 Forbidden`.
 
 **CSV columns:** `Card ID`, `Title`, `Description`, `Column`, `Swimlane`, `Priority`, `Assignee`, `Labels`, `Due Date`, `Weight`, `Created At`, `Created By`, `Last Moved At`, `Movement Count`, `Movement History`
 
 `Movement History` is a semicolon-separated list of pipe-delimited records: `<timestamp>|<from_column>|<to_column>|<moved_by>`.
 
 ### `GET /api/v1/boards/{id}/export/?format=json`
-Export the board as JSON. Returns `application/json`. Same permission rules as the CSV variant: requires board membership and meeting the `export_min_role` threshold. Owners and site admins always bypass.
+Export the board as JSON. Returns `application/json`. Requires `member` or `admin` role — viewers and collaborators receive `403 Forbidden`.
 
 **Response shape:**
 
@@ -397,73 +370,8 @@ Export the board as JSON. Returns `application/json`. Same permission rules as t
 }
 ```
 
-### `GET /api/v1/boards/{id}/export-history/`
-Return recent successful board exports for audit purposes (#842). Requires board `admin` or `site_admin` role — other roles (including board owners who are not also admins) receive `403 Forbidden` with body `{"detail": "Export history is restricted to board admins."}`. Failed exports (permission denied, rate limited) are not logged.
-
-**Response** (paginated — standard DRF envelope with `count`, `next`, `previous`, `results`; ordered newest-first)
-
-```json
-{
-  "count": 12,
-  "next": null,
-  "previous": null,
-  "results": [
-    {
-      "id": 42,
-      "actor": { "id": 1, "username": "alice", "display_name": "Alice", "avatar_url": "" },
-      "role_at_export": "member",
-      "export_format": "csv",
-      "row_count": 128,
-      "created_at": "2026-04-22T14:31:02Z"
-    }
-  ]
-}
-```
-
-| Field | Description |
-|---|---|
-| `actor` | The user who performed the export, or `null` if the user has since been deleted. |
-| `role_at_export` | Role the actor held at the moment of export. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"`, `"owner"`, `"site_admin"` — captured at write time, not recomputed on read. |
-| `export_format` | `"csv"` or `"json"`. |
-| `row_count` | Number of cards included in the export. |
-| `created_at` | ISO 8601 timestamp. |
-
 ### `POST /api/v1/boards/import/`
-Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-data` with a `file` field, an optional `name` field to override the board name, and an optional `group_id` field to place the imported board into a group. Creates a new board atomically.
-
-**Permission:** authenticated user. When `group_id` is set, the caller must be an admin of that group (direct or inherited); a non-admin receives `403 Forbidden`.
-
-**Request** (`multipart/form-data`)
-
-| Field | Required | Description |
-|---|---|---|
-| `file` | ✓ | The JSON or CSV export file. Format is detected from the file contents. |
-| `name` | | Override the imported board name. |
-| `group_id` | | Place the imported board into this group. Requires group admin (see Permission above). |
-
-**Response** `201 Created`
-
-Returns the newly created board object, using the same shape as `GET /api/v1/boards/{id}/`:
-
-```json
-{
-  "id": 512,
-  "uid": "bd_1a2b3c4d5e6f7890",
-  "name": "Imported Board",
-  "owner": { "id": 7, "username": "alice", "display_name": "Alice" },
-  "group": null,
-  "created_at": "2026-04-21T14:02:11Z",
-  "updated_at": "2026-04-21T14:02:11Z"
-}
-```
-
-**Errors**
-
-| Status | Body | When |
-|---|---|---|
-| `400 Bad Request` | `{"detail": "..."}` | File is missing, empty, exceeds the upload size limit, is not valid JSON/CSV, or references columns/swimlanes that fail validation. |
-| `401 Unauthorized` | `{"detail": "Authentication credentials were not provided."}` | Caller is not authenticated. |
-| `403 Forbidden` | `{"detail": "..."}` | `group_id` was supplied but the caller is not an admin of that group. |
+Import a board from a Visiban JSON or CSV export file. Accepts `multipart/form-data` with a `file` field, an optional `name` field to override the board name, and an optional `group_id` field to place the imported board into a group (requires group admin). Creates a new board atomically. Requires authentication.
 
 ---
 
@@ -494,38 +402,25 @@ If a token already exists, calling this endpoint immediately invalidates the pre
 
 **Permissions:** board `admin` or `site_admin` only.
 
-**Request (optional)**
-```json
-{
-  "expires_in_days": 7
-}
-```
-
-`expires_in_days` is optional. Allowed values: `7`, `30`, `90`, or `null` (the default — never expires). Any other integer returns `400 Bad Request`. New in 1.1 (#804).
-
 **Response**
 ```json
 {
   "share_token": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "share_url": "https://your-instance.example.com/api/share/3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "share_token_expires_at": "2026-04-28T17:30:00+00:00"
+  "share_url": "https://your-instance.example.com/share/3fa85f64-5717-4562-b3fc-2c963f66afa6"
 }
 ```
 
-`share_token_expires_at` is `null` when no TTL was requested.
-
-**Errors:** `403 Forbidden` if the caller is not a board admin. `400 Bad Request` if `expires_in_days` is not one of the allowed values.
+**Errors:** `403 Forbidden` if the caller is not a board admin.
 
 ### `DELETE /api/v1/boards/{id}/share/`
-Revoke the public share token for the board. Requires board admin. All existing share links immediately return `404 Not Found` after revocation. Both the token and any TTL are cleared.
+Revoke the public share token for the board. Requires board admin. All existing share links immediately return `404 Not Found` after revocation.
 
 **Permissions:** board `admin` or `site_admin` only.
 
 **Response**
 ```json
 {
-  "share_token": null,
-  "share_token_expires_at": null
+  "share_token": null
 }
 ```
 
@@ -622,33 +517,6 @@ Update a swimlane. Requires board admin.
 ### `DELETE /api/v1/boards/{id}/swimlanes/{swimlane_id}/`
 Delete a swimlane. Requires board admin.
 
-### `PATCH /api/v1/boards/{id}/swimlanes/{swimlane_id}/set-collapsed/`
-Toggle the default collapsed state of a swimlane. Requires member role or above (collaborators and viewers are rejected).
-
-This sets the board-wide default for all users — it is a board structure preference, not a per-user setting.
-
-**Minimum role:** member, admin, or site admin
-
-**Request**
-```json
-{ "is_collapsed": true }
-```
-
-**Response** — updated swimlane object (same shape as `GET /api/v1/boards/{id}/swimlanes/{swimlane_id}/`)
-
-**Errors**
-
-| Status | Body | Condition |
-|---|---|---|
-| `400 Bad Request` | `{"is_collapsed": "This field must be a boolean."}` | `is_collapsed` was not a boolean |
-| `403 Forbidden` | `{"detail": "..."}` | Caller is a collaborator or viewer |
-
-A `swimlane.updated` WebSocket event is broadcast to all connected board clients on success.
-
-:::note
-The deprecated snake_case alias `set_collapsed` (with underscore) is retained for 1.x backward compatibility and emits the same response. Prefer the kebab-case form `set-collapsed`. The alias will be removed in 2.0.
-:::
-
 ### `POST /api/v1/boards/{id}/swimlanes/reorder/`
 Reorder swimlanes. Requires board admin.
 
@@ -690,9 +558,7 @@ Returns a read-only board payload identified by its UUID share token. No authent
 
 **Rate limiting:** 120 requests/hour per IP. Exceeding the limit returns `429 Too Many Requests`.
 
-**Errors:**
-- `404 Not Found` if the token is invalid, has been revoked, or does not exist.
-- `410 Gone` if the token's TTL has elapsed (admin set an expiry at enable time and that timestamp has passed). The token is *not* auto-rotated — an admin must disable and re-enable sharing to get a fresh link. Body: `{"detail": "This share link has expired."}`. Added in 1.1 (#804).
+**Errors:** `404 Not Found` if the token is invalid, has been revoked, or does not exist.
 
 **Response**
 ```json

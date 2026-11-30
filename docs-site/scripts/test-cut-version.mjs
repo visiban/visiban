@@ -19,7 +19,7 @@ import { assertVersions, newestGA } from './version-slugs.mjs'
 import { versions as realVersions } from '../docs-versions.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const SCRIPTS = ['cut-version.mjs', 'write-version.mjs', 'mkdocs-convert.mjs', 'anchors.mjs', 'source-tree.mjs', 'version-slugs.mjs']
+const SCRIPTS = ['cut-version.mjs', 'write-version.mjs', 'mkdocs-convert.mjs', 'anchors.mjs', 'source-tree.mjs', 'version-slugs.mjs', 'check-archive.mjs']
 const SIDEBAR = [{ slug: 'index' }, { slug: 'getting-started/installation' }]
 
 function tempSite() {
@@ -46,6 +46,14 @@ function tempSite() {
     // docs-versions.mjs as a fresh import: what astro.config.mjs and the build will read.
     versions: async () => (await import(`${pathToFileURL(join(site, 'docs-versions.mjs')).href}?read=${++imports}`)).versions,
     cut: (...args) => spawnSync(process.execPath, [join(site, 'scripts/cut-version.mjs'), ...args], { cwd: site, encoding: 'utf8' }),
+    // A cut for which `git rev-parse` finds the tag: a stand-in git, so this
+    // runs on the CI image, which has none.
+    cutWithTag: (...args) => {
+      const bin = join(root, 'bin')
+      mkdirSync(bin, { recursive: true })
+      writeFileSync(join(bin, 'git'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      return spawnSync(process.execPath, [join(site, 'scripts/cut-version.mjs'), ...args], { cwd: site, encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } })
+    },
     partials: () => (existsSync(docs) ? readdirSync(docs).filter((n) => n.includes('.partial-')) : []),
     writeVersion: async () => (await import(pathToFileURL(join(site, 'scripts/write-version.mjs')).href)).writeVersion,
     remove: () => rmSync(root, { recursive: true, force: true }),
@@ -162,6 +170,20 @@ await t('a --replace that fails midway leaves the previous version whole', async
   assert.throws(() => writeVersion(NEXT, [['index.md', 'third']], SIDEBAR), /already exists/)
   assert.equal(readFileSync(join(s.docs, NEXT, 'index.md'), 'utf8'), 'first cut')
   assert.throws(() => writeVersion('1.9', [['index.md', 'x']], SIDEBAR), /refusing version slug/)
+})
+
+await t('a cut refuses a tag that already exists, and pages that mark a later release', async (s) => {
+  const listBefore = s.list()
+  const nothingWritten = (r, stderr) => {
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, stderr)
+    assert.ok(!existsSync(join(s.docs, NEXT)))
+    assert.ok(!existsSync(s.json(NEXT)))
+    assert.equal(s.list(), listBefore)
+  }
+  nothingWritten(s.cutWithTag(NEXT, NEXT_TAG), /already exists: .*snapshot-from-tag\.mjs/)
+  writeFileSync(join(s.root, 'docs/index.md'), `# Home\n\nNew in ${major}.${Number(minor) + 2}.\n`)
+  nothingWritten(s.cut(NEXT, NEXT_TAG), /docs\/index\.md:\d+: New in[\s\S]*refusing to cut/)
 })
 
 console.log(`${passed} tests passed`)

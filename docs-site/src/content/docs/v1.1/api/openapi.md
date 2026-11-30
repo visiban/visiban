@@ -62,139 +62,17 @@ kubectl port-forward svc/<release-name>-backend 8000:8000
 
 The CI pipeline runs `manage.py spectacular --validate` on every change to the backend. This catches schema regressions (missing serializers, ambiguous response shapes) before merge.
 
-**Not yet enforced: `--fail-on-warn`.** [#1108](https://gitlab.com/visiban/visiban/-/issues/1108) proposed also running `--fail-on-warn` in CI so the schema cannot regress by acquiring a new warning (as opposed to `--validate` alone, which only catches OpenAPI-document-level errors). As of this writing the codebase carries ~90 unique pre-existing warnings unrelated to any single change — mostly `@action`/APIView endpoints with no declared serializer, and nested viewsets where drf-spectacular cannot resolve `board_pk`-scoped path parameter types without a request. Flipping `--fail-on-warn` on today would fail CI on every branch, not just ones that introduce a new problem. Enforcing it is tracked as a follow-up once that backlog is worked down; until then, treat a clean `--validate --fail-on-warn` run as informative, not a merge gate.
-
-### Fuzz testing the contract against real responses (`backend-schema-fuzz`)
-
-`--validate` only proves the generated *document* is internally well-formed — it has no way
-to know whether a view actually returns what its declared schema says. A view that bypasses
-its serializer (a bare `Response({...})` from an error path, an `@action` method, an admin
-endpoint) can be syntactically valid in the document while describing a response the server
-never sends. [#1080](https://gitlab.com/visiban/visiban/-/issues/1080) closes that gap with a
-second job, `backend-schema-fuzz`, that boots a real backend against seeded demo data
-(`manage.py seed_demo_data`), authenticates as a normal, non-admin board member (see
-`accounts/management/commands/provision_fuzz_token.py` — it refuses to mint a token for a
-superuser/site-admin/`can_access_all_content` account), and drives
-[schemathesis](https://schemathesis.readthedocs.io/) against every operation the schema
-describes, checking `response_schema_conformance`, `status_code_conformance`, and
-`content_type_conformance`.
-
-Runs on any MR touching `backend/**/views/**`, `**/serializers.py`, or `**/urls.py`, and
-always on `main`.
-
-**Error envelope.** Visiban has no custom DRF `EXCEPTION_HANDLER`, so authentication,
-permission, lookup, and throttling failures all render as DRF's default `{"detail": "<message>"}`.
-`visiban/schema_hooks.py` (a drf-spectacular `POSTPROCESSING_HOOKS` entry) documents that
-envelope for 401/403/404/429 on every operation that doesn't already declare a response for
-that status code, so `backend-schema-fuzz` has something to validate a real error response
-against instead of silently skipping an undocumented one. It never overwrites a response an
-operation already declares — the card-mutation 409s (`WipLimitExceeded`, `VersionConflict`,
-etc. — see `boards/services/errors.py`) and the move/comments/checklist/share/members
-`@extend_schema` blocks from #1108 still win.
-
-**Validation errors (`400`).** The same hook documents a `400` on every operation that reads
-client input — one that takes a body (`POST`/`PUT`/`PATCH`) or query parameters — using DRF's validation-error
-shape: an object keyed by field name (or `detail`), or an array of messages
-([#1165](https://gitlab.com/visiban/visiban/-/issues/1165), closing the gap tracked in
-[#1124](https://gitlab.com/visiban/visiban/-/issues/1124)). A path-parameter-only lookup
-cannot answer `400`, so it is not documented there. Because it is a whole-class rule, a new
-write endpoint gets its `400` for free and never needs a per-operation baseline entry.
-
-**Server-layer multipart rejections are filtered, not baselined.** When a request's
-`Content-Type` is `multipart/form-data` but the body is malformed, the ASGI server
-(Twisted, under daphne) answers a bare `400` — no body, no `Content-Type` — before Django or
-DRF runs, so the application cannot shape or document it. Fuzzing sends such bodies at every
-POST, and baselining them one operation at a time made the job's result depend on which
-operation the seed happened to pick. `schemathesis_hooks.py`'s `filter_failure` hook drops
-exactly that shape (status `400`, empty body, no response `Content-Type`, multipart request)
-and nothing else, so an application `400`/`500`, or a bare `400` to a non-multipart body, is
-still reported.
-
-#### A red `backend-schema-fuzz` job is never a flake
-
-The job uses a fresh random seed each run so it keeps exploring new inputs, but a failing
-case is deterministic for its input: a green re-run only means a different seed did not reach
-it. Do **not** retry the job or add a baseline entry to turn it green. (Only runner-infrastructure
-failures are auto-retried, by the pipeline-wide `default:` block.)
-
-1. Read the `FAILURES` section of the job log for the operation, status, and `Test Case ID`.
-2. A **5xx** is an endpoint bug — validation belongs in the serializer and must answer `400`,
-   never raise. An **undocumented 4xx** means declaring the response (`@extend_schema`, or a
-   `schema_hooks.py` rule if it is a whole class). A **schema mismatch** means fixing the
-   serializer or its annotation.
-3. Replay it: the job prints `seed=<n>` at the start and the failure block ends with an
-   `st replay <id>` line. Re-run the job with the pipeline variable `FUZZ_SEED=<n>` to pin the
-   same seed. Locally, boot the app against `seed_demo_data` and run
-   `st run <url>/api/schema/ --seed <n> ...` with the flags from the job.
-
-**Path-parameter seeding.** `backend/schemathesis_hooks.py`, loaded via the job's
-`SCHEMATHESIS_HOOKS` variable, substitutes real ids pulled from `seed_demo_data`'s board for
-`board_pk`/`id`/etc. on nested board-resource routes — otherwise a randomly-generated id
-almost never matches a seeded row, and schemathesis never exercises the operation's real
-200-path logic. [#1125](https://gitlab.com/visiban/visiban/-/issues/1125) extended
-`seed_demo_data` with one Group (owning the demo board), `CustomFieldDefinition`,
-`SavedFilter`, `CardAttachment`, `GroupInviteLink`, and `GroupLabel`, and
-`schemathesis_hooks.py` now maps their path parameters the same way, so these resource
-families are also reachable instead of always 404ing under fuzzing.
-
-**Enforced (`allow_failure: false`) as of [#1120](https://gitlab.com/visiban/visiban/-/issues/1120).**
-Per #1080's own phased plan, the job ran non-blocking for one release to establish a baseline.
-That baseline's findings were triaged in #1120: version-prefix fuzzing noise and an unhandled
-500 on non-numeric board-scoped path parameters were fixed outright (see the `backend-schema-fuzz`
-job comment in `.gitlab-ci.yml` for the mechanism); admin-only 403s were accepted as documented
-residual scope (only 9 operations sit behind `IsSiteAdmin`, all separately covered by
-`accounts/tests/test_admin_api.py` and friends). Seeding real ids for reachability (above) then
-surfaced the schema-accuracy bug #1108 fixed on `CardSerializer` and #1119 is tracking for
-`Group`/`GroupDetail` on several more serializers — filed as
-[#1123](https://gitlab.com/visiban/visiban/-/issues/1123) — plus a structural gap where most
-write endpoints' `400` validation-error response isn't documented at all — filed as
-[#1124](https://gitlab.com/visiban/visiban/-/issues/1124). Neither blocked this flip: both were
-recorded as scoped, justified entries in `backend/schemathesis-baseline.json`
-([schemathesis's baseline mechanism](https://schemathesis.readthedocs.io/) — matched by
-operation + check + failure class, not by the random value generated, so it doesn't need
-touching on every run) alongside #1119's findings. The `400` entries were pruned
-once the generic `400` rule above landed (#1165). #1119 and #1123 are now closed but their
-entries were not pruned; that is tracked in [#1170](https://gitlab.com/visiban/visiban/-/issues/1170)
-(`st run ... --baseline-update --baseline-prune`, from a full-length run — a short run reports
-valid entries as unobserved) so the job resumes catching regressions in that area.
-
-## Versioning
-
-The schema is generated live from whatever code is deployed — `GET /api/schema/` always reflects the exact version running behind it, consistent with the `/api/v1/` URL versioning scheme the REST API itself uses (see [`docs/api/authentication.md`](/v1.1/api/authentication/) for the versioning contract those endpoints follow).
-
-There is currently **no separately downloadable, per-release schema artifact** (e.g. attached to a GitLab release or tagged build). External consumers that generate a typed client — the MCP server's REST-client package (#511) is one known case — must fetch `/api/schema/` from a running instance of the version they target rather than pinning to a static file. Publishing a versioned build artifact on tags was proposal item 3 of #1108 and is intentionally deferred to a follow-up issue; it is release-tooling work (`scripts/release.sh`) rather than a schema-accuracy fix.
-
 ## Adding annotations
 
-For most ViewSet actions, drf-spectacular infers the schema automatically. For custom actions with non-standard request/response shapes, use `@extend_schema` — see `CardViewSet.move`, `.comments`, and `.checklist` in `backend/boards/views/cards.py`, `ColumnViewSet.reorder` / `SwimlaneViewSet.reorder`, and `BoardViewSet.share` / `.members` for worked examples covering inline request/response serializers, per-HTTP-method overrides on a single multi-method action, and documented error responses (#1108):
+For most ViewSet actions, drf-spectacular infers the schema automatically. For custom actions with non-standard request/response shapes, use `@extend_schema`:
 
 ```python
-from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import serializers
+from drf_spectacular.utils import extend_schema
 
-@extend_schema(
-    summary="Move a card to a different column or swimlane",
-    request=inline_serializer(
-        name="CardMoveRequest",
-        fields={"column_id": serializers.IntegerField(), ...},
-    ),
-    responses={200: inline_serializer(name="CardMoveResponse", fields={...})},
-)
+@extend_schema(summary="Move a card to a different column or swimlane")
 @action(detail=True, methods=["post"])
 def move(self, request, ...):
     ...
 ```
-
-When a `@action` accepts more than one HTTP method with different shapes per method (e.g. `GET` returns a list, `POST` returns a single created object), stack multiple `@extend_schema` calls with `methods=[...]` rather than trying to describe both in one block:
-
-```python
-@extend_schema(methods=["GET"], responses=CardCommentSerializer(many=True))
-@extend_schema(methods=["POST"], request=CardCommentSerializer, responses={201: CardCommentSerializer})
-@action(detail=True, methods=["get", "post"])
-def comments(self, request, ...):
-    ...
-```
-
-A `SerializerMethodField` that can return `None`, or a manually-declared nested serializer field on a nullable FK (e.g. `BoardUserSerializer(read_only=True)` on a `null=True` relation), must say so explicitly — add a `-> SomeType | None` return type hint to the `get_*` method, or pass `allow_null=True` to the nested field — otherwise drf-spectacular documents it as always-present and a generated client will reject the very responses the API actually sends (#1108; see `CardSerializer.get_last_moved_at`, `.assignee`, and `CardMovementSerializer.moved_by` in `backend/boards/serializers.py`).
 
 See the [drf-spectacular docs](https://drf-spectacular.readthedocs.io/en/latest/customization.html) for full customization options.

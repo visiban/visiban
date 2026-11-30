@@ -13,7 +13,7 @@ The stack follows one rule: choose the simplest thing that could work correctly 
 
 Visiban is a well-built monolith, containerised, with a clear upgrade path to Kubernetes when scale demands it. There are no microservices, no message queues, and no separate search index in the default deployment. Each of those patterns has a real cost — operational overhead, more failure modes, more moving parts for a self-hoster to manage. None of them was justified at the scale Visiban targets out of the box.
 
-The upgrade path exists. Valkey is already present for WebSocket channel messaging. The Helm chart deploys today what a Kubernetes migration would require. But the complexity is not paid upfront.
+The upgrade path exists. Redis is already present for WebSocket channel messaging. The Helm chart deploys today what a Kubernetes migration would require. But the complexity is not paid upfront.
 
 ---
 
@@ -43,22 +43,6 @@ Two design choices keep the WebSocket layer correct:
 
 - Every board mutation broadcasts to connected clients only after `transaction.on_commit()`. This ensures that clients never receive a real-time event for a write that was later rolled back. Without this guard, a failed transaction could leave clients holding state that does not exist in the database.
 - The server sends a keepalive ping every 30 seconds. NAT gateways and reverse proxies silently drop idle TCP connections on timescales that vary by environment. The ping prevents that; the frontend auto-reconnects on a missed ping.
-
----
-
-## MCP server (in-process, not a REST client)
-
-The MCP server is mounted inside the same ASGI app as Django, at `/mcp`. It is not a separate package that calls the REST API.
-
-An earlier decision (#511, 2026-09-14) went the other way, to keep a single surface and avoid duplicated authorization logic. It was superseded on 2026-09-27, once the reasons behind it had been addressed in-process:
-
-- **One permission path.** MCP tools resolve access with the same `get_board_role()` / `get_board_roles()` helpers the REST views use. There is no second copy of the role precedence ladder to audit or let drift.
-- **One write path.** MCP writes go through the card-mutation service layer and validate with `CardSerializer`, exactly like REST writes, so validation and side effects (movement records, broadcasts) cannot diverge.
-- **No extra process.** A separate package would be one more thing for a self-hoster to deploy, version, and keep in step with the API — the operational cost the guiding principle above avoids.
-
-Token scopes and the instance switch (`MCP_SERVER_ENABLED`, off by default) are enforced server-side, so they apply however the server is transported.
-
-The one deliberate difference is the **read shape**: MCP returns an agent-friendly card representation (assignee email, label names, nested column and swimlane names) rather than the REST payload. Because that shape is hand-written, it needs a parity test so a new `CardSerializer` field is either exposed to agents or explicitly excluded, never silently missing (#1176).
 
 ---
 
@@ -130,21 +114,15 @@ Personal Access Tokens (`vbn_` prefix) are implemented on top of allauth's sessi
 
 ---
 
-## Valkey (replacing Redis)
+## Redis
 
-The deployed service is **Valkey**, not Redis. The rationale covers both why a pub/sub store is in the stack at all and why Valkey specifically.
+Redis is in the stack because Django Channels requires a channel layer backend for WebSocket group messaging. When a card moves on one board, the event needs to be broadcast to all connected clients watching that board — Redis is the pub/sub intermediary that makes that possible across multiple daphne workers.
 
-**Why a pub/sub store:** Django Channels requires a channel layer backend for WebSocket group messaging. When a card moves on one board, the event needs to be broadcast to all connected clients watching that board — the channel layer is the pub/sub intermediary that makes that possible across multiple daphne workers.
+Redis also serves as the Django cache backend, using a separate database index from the channel layer so cache flushes do not disrupt active WebSocket connections.
 
-The channel layer also serves as the Django cache backend, using a separate database index from the channel layer so cache flushes do not disrupt active WebSocket connections.
+The Bitnami Redis subchart in the Helm chart is pinned to a specific version (7.4.3) for reproducibility. Unversioned upstream chart dependencies have caused unexpected breakage in the past when charts are updated between deploys.
 
-**Why Valkey instead of Redis:** Redis 7.4 changed its license from BSD-3 to the Redis Source Available License v2 (RSALv2) and SSPL. Neither license is approved by the Open Source Initiative (OSI). Visiban is Apache-2.0 — an OSI-approved open-source license. Bundling a non-OSI dependency as the default service creates license friction for users and contradicts the project's open-source intent.
-
-Valkey is a BSD-3-licensed fork of Redis created by contributors from AWS, Google, Snap, and others under the Linux Foundation. It is wire-compatible with Redis 7+ (same RESP protocol, same command set), so the switch is a drop-in replacement at the infrastructure layer — no code changes to `channels_redis`, the `redis-py` client, the Django `RedisCache` backend, or any other dependency are required. `REDIS_URL`, `REDIS_CACHE_URL`, and the `redis://` scheme are all unchanged.
-
-The Helm chart runs Valkey as its own StatefulSet on the official `valkey/valkey:8-alpine` image, the same major as `docker-compose.prod.yml`. It first used the Bitnami `valkey` subchart, but pinning the subchart did not pin the image: its default was the floating `bitnami/valkey:latest` (Bitnami no longer publishes versioned tags), so a Helm install could change Valkey major on any pod reschedule (#1200). `scripts/helm-structure-check.sh` now fails any rendered image that is untagged or tagged `latest`.
-
-Persistence is intentionally disabled for the channel layer. A Valkey restart drops in-flight WebSocket messages, but clients reconnect automatically and resync board state from the REST API. The alternative — persisting the channel layer — would complicate the operational model without meaningful benefit: board state is the source of truth in PostgreSQL, not Valkey.
+Persistence is intentionally disabled for the channel layer. A Redis restart drops in-flight WebSocket messages, but clients reconnect automatically and resync board state from the REST API. The alternative — persisting the channel layer — would complicate the operational model without meaningful benefit: board state is the source of truth in PostgreSQL, not Redis.
 
 ---
 

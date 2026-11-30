@@ -5,21 +5,13 @@ lastUpdated: false
 
 Visiban creates notifications for board members when:
 
-- A card is assigned to them (`notif_card_assigned`)
+- A card is assigned to them (`notif_assigned`)
 - They are @mentioned in a comment or card description (`notif_mentioned`)
 - A card they own is moved to a different column or swimlane (`notif_card_moved`)
-- A card they own is due within 24 hours (`notif_due_soon`) — *added in 1.2*
-- A card they own has not moved within the configured staleness window (`notif_stale`) — *added in 1.2; previously gated on `notif_due_soon`*
+- A card they own has not moved within the configured staleness window (`notif_stale`)
 - They are invited to a board (`notif_board_invite`)
 
 Each notification preference can be toggled individually via `PATCH /api/v1/auth/me/`. See [Authentication](/v1.1/api/authentication/).
-
-The first four events can also be delivered by email, controlled by a parallel set of
-fields on the same endpoint — `email_notif_card_assigned`, `email_notif_mentioned`,
-`email_notif_due_soon`, `email_notif_card_moved` — all of which default to `false`.
-An email is a copy of the in-app notification, so an `email_notif_*` field has no effect
-while its `notif_*` counterpart is `false`. See
-[Email notifications](/v1.1/features/notifications/#email-notifications).
 
 ---
 
@@ -62,7 +54,7 @@ Notifications referencing a board the requesting user no longer has access to ar
 | `card_title` | string / null | Card title at notification time (null if card deleted) |
 | `board_id` | integer / null | ID of the related board |
 | `board_name` | string / null | Board name (null if board deleted) |
-| `action_type` | string | Machine-readable event type. One of: `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`, `due_soon` (`due_soon` added in 1.2). Use this for programmatic filtering or i18n instead of parsing `verb`. The set may grow in future releases — clients must treat an unrecognized value as a generic notification (render `verb` as-is) rather than erroring. |
+| `action_type` | string | Machine-readable event type. One of: `assigned`, `mentioned`, `card_moved`, `stale`, `board_invite`. Use this for programmatic filtering or i18n instead of parsing `verb`. |
 | `read` | boolean | Always `false` — this endpoint only returns unread notifications |
 | `created_at` | string | ISO 8601 timestamp |
 

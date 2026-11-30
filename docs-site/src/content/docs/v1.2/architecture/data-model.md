@@ -1,22 +1,12 @@
 ---
-title: "Data model: who owns which tables"
+title: "Data Model"
 lastUpdated: false
 ---
 
-<a id="data-model"></a>
-
-
-Three Django apps own the schema:
-
-- `accounts`: users, tokens, site settings, admin audit
-- `boards`: boards, cards, and everything on them
-- `groups`: the folder hierarchy boards sit in
-
-A fourth, `git_lens`, adds one model but is off by default (see [Issue Board Lens](#git_lens-app-off-by-default) at the bottom of this page).
-
-**Why it matters:** `CardMovement` is the audit trail, and it is append-only. See [Key design decisions](#key-design-decisions).
-
-**Go deeper:** [Core entities](#core-entities) is the field-by-field tree; [Entity details](#entity-details) explains the non-obvious ones.
+Three Django apps own the schema: `accounts` (users, tokens, site settings, admin audit),
+`boards` (boards, cards, and everything on them), `groups` (the folder hierarchy boards sit
+in). A fourth, `git_lens`, adds one model but is off by default — see
+[Issue Board Lens](#git_lens-app-off-by-default) at the bottom of this page.
 
 ## Core entities
 
@@ -86,9 +76,7 @@ Group
  ├── owner → User
  ├── parent → Group (nullable — null = top-level)
  ├── default_board_member_role (str — admin | member | collaborator | viewer; default member; deprecated #1430, no effect)
- ├── allowed_priorities (JSON — empty = all; deprecated #1429, not enforced)
- ├── health_status (str, nullable — on_track | at_risk | off_track; null = inherit from the nearest ancestor group; 1.3+)
- ├── health_review_days (smallint, nullable — review the own status every N days, 1..365; null = off; 1.3+, #2244)
+ ├── allowed_priorities (JSON — empty = all allowed)
  ├── GroupLabel  (name, color — shared label library copied to new boards)
  ├── GroupMembership → User  (role: admin | member | collaborator | viewer)
  ├── GroupInviteLink  (name, token, role, expires_at, single_use, used_at, delivery — link | email, recipient_hash — nullable keyed hash of an emailed invite's address; reserved_for — nullable account awaiting confirmation of the invited address; 1.2+)
@@ -101,31 +89,26 @@ Board
  ├── enforce_wip_limits (bool — block card placement into over-limit columns; default true)
  ├── enforce_wip_hard (bool — hard-block mode with no admin override; default false)
  ├── enforce_weight_limits (bool — block placement or weight increases that exceed column weight budget; default true)
- ├── allow_assignee_override (bool — a card's assignee may force past a Block limit; default false; 1.3+, #1923)
  ├── description (text, optional — board description; blank = no description)
  ├── staleness_threshold_days (int, default 7 — number of days without card movement before a card is considered stale)
  ├── stale_warning_pct (int 0–100 — % of the threshold used before the warning step, for the heatmap and card tint; default 50)
- ├── allowed_priorities (JSON — intended card priorities; deprecated #1429, not enforced, see field-enforcement.md)
+ ├── allowed_priorities (JSON — intended card priorities; not enforced, see field-enforcement.md)
  ├── share_token (UUID, nullable — public read-only share link; null = sharing disabled)
  ├── share_token_hash (str, nullable, unique — SHA-256 of share_token; the share endpoint resolves links by it; never serialized)
  ├── share_token_expires_at (datetime, nullable — null = never expires; past this the share endpoint returns 410)
  ├── share_enabled_by → User (nullable, SET_NULL — the admin who enabled the current share link; never serialized)
  ├── export_min_role (str, default viewer — minimum BoardMembership.Role required to export)
  ├── card_density (str — comfortable | standard | dense; default comfortable for new boards)
- ├── show_wip_at_limit (bool, default false — ambient "at limit" reading on swimlane WIP rows at exactly the limit; the expanded column header ignores it, the collapsed column strip shows a calm `=` cue at the limit, #972)
- ├── show_row_chip_field_names (bool, default true — label pinned swimlane row chips with their field name; no effect on the swimlane band since 1.3, #2303)
- ├── health_status (str, nullable — on_track | at_risk | off_track; null = inherit from its group's chain; 1.3+)
- ├── health_review_days (smallint, nullable — review the own status every N days, 1..365; null = off; 1.3+, #2244)
- ├── default_preset (str, nullable — classic | default; null = no board default; presets are code-defined, #1146; 1.3+)
+ ├── show_wip_at_limit (bool, default false — ambient "WIP n/n" indicator at exactly the limit)
+ ├── show_row_chip_field_names (bool, default true — label pinned swimlane row chips with their field name)
  ├── BoardMembership → User  (role: admin | member | collaborator | viewer)
  ├── BoardFavorite → User  (unique per user+board)
- ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done, policy)
+ ├── Column  (uid, position, color, wip_limit, weight_limit, allow_card_creation, is_done)
  ├── Swimlane  (uid, position, color, is_collapsed)
  ├── Label  (uid, name, color)
- ├── CustomFieldDefinition  (uid, name, field_type, choices_json, show_on_card, is_required, is_dimension + choice_resolutions 1.3+ — max 30/board)
- ├── SwimlaneCustomFieldDefinition  (same shape, one level up — max 30/board (15 before 1.3))
+ ├── CustomFieldDefinition  (uid, name, field_type, choices_json, show_on_card, is_required — max 30/board)
+ ├── SwimlaneCustomFieldDefinition  (same shape, one level up — max 15/board)
  ├── BoardExportLog  (actor, role_at_export, export_format, row_count)
- ├── BoardSettingChange  (actor, setting, old_value, new_value, created_at — audit of enforcement settings; 1.3+)
  └── BoardInviteLink  (token_hash, prefix, role — member | collaborator | viewer, expires_at, single_use, used_at, revoked_at/revoked_by, use_count, delivery — link | email, recipient_hash — nullable keyed hash of an emailed invite's address; reserved_for — nullable account awaiting confirmation of the invited address; 1.2+)
       └── BoardInviteRedemption → User  (role_granted, membership_created, via — join | registration; unique per invite+user)
 
@@ -141,26 +124,19 @@ Card
  ├── weight (int, default 1 — used for column weight budget enforcement)
  ├── position (int — sort order within the cell)
  ├── created_by (→ User, nullable — set to null if the creator account is deleted)
- ├── version (int, default 1 — optimistic concurrency control; incremented by a field update (`update_card`), a block or unblock (`block_card` / `unblock_card`, since 1.3), a dimension plan change (`set_dimension_plan`, since 1.3), a move (`move_card`) or any Django admin change save (`CardAdmin.save_model`, since 1.3, including one that only archives or restores) only — the API's archive/unarchive, comments, attachments, checklists and relations leave it unchanged, and it never decreases; clients send the version they have; 409 returned if the card has been modified in the meantime)
+ ├── version (int, default 1 — optimistic concurrency control; incremented on every mutation; clients send the version they have; 409 returned if the card has been modified in the meantime)
  ├── assignee → User (nullable)
- ├── assigned_by → User (nullable, SET_NULL — who set the current assignee; read-only; 1.3+, #1923)
  ├── labels → Label (M2M)
  ├── archived_at (datetime, nullable — soft-delete timestamp; null = active)
  ├── mentioned_user_ids (JSON — dedup guard for @mention notifications)
- ├── blocked_at (datetime, nullable — when the open manual block started; null = not manually blocked; 1.3+)
- ├── blocked_reason (str, max 500, default "" — the open block's reason; 1.3+)
  ├── CardMovement  (from/to column + swimlane FKs + UIDs + names, moved_by, moved_at, movement_type)
  ├── CardComment  (author, body)
  ├── CardActivity  (event_type, from_value, to_value, actor)
- ├── CardBlock  (blocked_at, blocked_by, reason, unblocked_at, unblocked_by, resolution, column + name + uid at block time, board, card uid/title snapshot; at most one open per card; 1.3+)
- ├── CardGateTransition  (card, board, column + name + uid, sub-column name + uid, kind pass/reopen, from_index, to_index, reason, cause, optional movement, actor, created_at; append-only history of gate crossings; 1.3+)
- ├── CardOverride  (card, board, column + name + uid, kind, trigger, actor_basis, reason, unmet, movement, actor, assigned_by; 1.3+)
- ├── CardChecklist  (text, is_checked, position, created_by, assignee, due_date; assignee and due_date 1.3+)
+ ├── CardChecklist  (text, is_checked, position)
  ├── CardAttachment  (file, filename, size, uploaded_by)
  ├── CustomFieldValue  (field_definition, value — one row per set field, unique per card+definition)
  ├── CardExternalRef  (1:1 — provider, ref, url; a card's link to a PR/MR on an external forge)
- ├── CardRelation  (outgoing_relations / incoming_relations — blocks | relates_to, between two cards on the same board)
- └── CardParentUnlink  (parent, child, unlinked_at — a cross-board parent/child pair that was unlinked; unique per pair; 1.3+)
+ └── CardRelation  (outgoing_relations / incoming_relations — blocks | relates_to, between two cards on the same board)
 
 BoardEvent  (append-only feed of every committed board mutation, #1114)
  ├── board_id (plain int, not a FK — see Entity details)
@@ -185,7 +161,7 @@ SavedFilter
  ├── user → User
  ├── board → Board
  ├── name (str)
- ├── state_json (JSON — serialized FilterState: search, assigneeIds, labelIds, priorities, dueDate, blockedOnly, customFields, visibleCustomFieldFilterIds)
+ ├── state_json (JSON — serialized FilterState: search, assigneeIds, labelIds, priorities, dueDate)
  └── unique_together: (user, board, name)
 
 Notification
@@ -195,7 +171,6 @@ Notification
  ├── verb (str — human-readable summary)
  ├── card → Card (nullable)
  ├── board → Board (nullable)
- ├── mention_source (str, nullable — comment | description; set on mentioned rows since 1.3, #2203)
  └── read (bool)
 ```
 
@@ -203,112 +178,57 @@ Notification
 
 ### User
 
-- **`is_site_admin`** grants access to the Visiban admin panel (user management, site settings). It does **not** grant access to boards or groups.
-- **`can_access_all_content`** grants read/write access to every board and group regardless of membership.
+The `is_site_admin` flag grants access to the Visiban admin panel (user management, site settings). It does **not** grant access to boards or groups. The separate `can_access_all_content` flag grants read/write access to every board and group on the instance regardless of membership. For accounts that are not superusers the two flags are independent and can be combined; superuser status implies both.
 
-For accounts that are not superusers the two flags are independent and can be combined. Superuser status implies both.
+`theme` (`system` / `dark` / `light`, default `system`) is the per-user dark-mode preference; `avatar_url` and `display_name` are both optional and blank by default. `avatar_url` uses `""` rather than `null` as its "no avatar" sentinel — a 1.0 API contract that cannot change without a major version bump.
 
-`theme` (`system` / `dark` / `light`, default `system`) is the per-user dark-mode preference. `avatar_url` and `display_name` are optional and blank by default. `avatar_url` uses `""` rather than `null` as its "no avatar" sentinel, a 1.0 API contract that cannot change without a major version bump.
+`default_board` is a foreign key to `Board` with `on_delete=SET_NULL`. After login, the frontend redirects to this board if set. The frontend verifies access before redirecting to prevent an IDOR leak via a stale FK.
 
-`default_board` is a foreign key to `Board` with `on_delete=SET_NULL`. After login the frontend redirects to it if set, verifying access first to prevent an IDOR leak via a stale FK.
+`close_editor_on_enter` controls whether pressing Enter in the new-card inline editor submits and closes the editor (default true). Shift+Enter always inserts a newline regardless of this setting.
 
-`close_editor_on_enter` (default true) makes Enter submit and close the new-card inline editor. Shift+Enter always inserts a newline.
+The `notif_*` boolean fields store per-user notification preferences. Each flag maps to one `action_type` on the `Notification` model. Defaults follow the principle of least surprise: events directly targeting the user (`card_assigned`, `mentioned`, `board_invite`) are on by default; ambient events (`due_soon`, `card_moved`, `comment_added`) are off by default to avoid noise. Users can change preferences from their profile settings page.
 
-The `notif_*` booleans store per-user notification preferences; each maps to one `action_type` on `Notification`. Events that directly target the user (`card_assigned`, `mentioned`, `board_invite`) default on. Ambient events (`due_soon`, `card_moved`, `comment_added`) default off to avoid noise. Users change them from their profile settings page.
-
-`has_completed_tour` is set to true when the onboarding tour first completes. The frontend reads it on login and skips the tour for returning users.
+`has_completed_tour` is set to true the first time the onboarding tour completes. The frontend reads this field on login and skips the tour for returning users.
 
 ### PersonalAccessToken
 
-Named, revocable API tokens (`vbn_` prefix), capped at 10 per user. Only a SHA-256 hash of the raw value is stored; the plaintext is shown exactly once, at creation. All of a user's tokens are deleted when their password changes.
-
-Since 1.2 (#1110) a token also carries `scopes`: a JSON list drawn from `read`, `write`, `admin`, `mcp:read`, `mcp:write`. Scopes are non-hierarchical (holding `admin` does not imply `read`).
-
-- `scopes=None`: a legacy pre-1.2 token. It carries its owner's full REST authority but can never satisfy an `mcp:*` requirement.
-- `scopes=[]`: an explicit grant of nothing.
-- A new token always gets an explicit list: `read` + `write` by default when the caller omits `scopes`.
+Named, revocable API tokens (`vbn_` prefix), capped at 10 per user. Only a SHA-256 hash of the raw value is stored — the plaintext is shown exactly once, at creation. Since 1.2 (#1110) a token also carries `scopes`: a JSON list drawn from `read`, `write`, `admin`, `mcp:read`, `mcp:write`, non-hierarchical (holding `admin` does not imply `read`). `scopes=None` marks a legacy pre-1.2 token, which carries its owner's full REST authority but can never satisfy an `mcp:*` requirement; `scopes=[]` is an explicit grant of nothing. A new token always gets an explicit list — `read` + `write` by default when the caller omits `scopes`. All of a user's tokens are deleted when their password changes.
 
 <a id="sitesetting-siteemailsetting"></a>
 
 ### SiteSetting / SiteEmailSetting
 
-Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a value that must never reach the audit log (the SMTP password) cannot live next to values that always do.
-
-- `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice. Both are read on nearly every request through a 60-second cache invalidated on write.
-- `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`). The sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.
+Two accounts-app singletons (always `pk=1`, fetched via `.get()`), split so a value that must never reach the audit log — the SMTP password — cannot live next to values that always do. `SiteSetting` holds `registration_mode` (open / invite_only / closed), `uploads_enabled`, and instance-wide `maintenance_mode` plus its notice; both are read on nearly every request through a 60-second cache invalidated on write. `SiteEmailSetting` holds outbound SMTP configuration, gated by `config_source` (`env` or `database`) — the two sources are never merged field-by-field, only switched wholesale, so a half-filled database row cannot silently blend with environment variables.
 
 ### AdminActionLog
 
-Append-only record of a fixed set of instance-wide admin actions (#1126):
-
-- maintenance mode toggled, the maintenance notice changed
-- registration mode changed, uploads toggled
-- outbound-email configuration changes
-- password events: set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands (source `cli`)
-- card-history purges (`card_history.purged`, written by the `purge_card_history` management command with the `--actor` superuser as actor; #1797)
-- *(1.3+)* grants and revokes of `is_site_admin` and `can_access_all_content`, from the admin API, the Django admin and the `set_site_admin`, `ensure_site_admin` and `createsuperuser` commands (#1830)
-
-`actor_id` and `actor_username` are plain columns, not a foreign key. A FK's `on_delete=SET_NULL` would let deleting a user erase who performed a privileged action, the one thing this table exists to answer. There is deliberately no retention pruner; volume is a handful of rows a month. See [Open-core boundary § Audit log](/v1.2/architecture/open-core-boundary/#audit-log-split) for why this stays in OSS rather than the enterprise compliance audit log.
+Append-only record of a fixed, enumerable set of instance-wide admin actions (#1126): maintenance mode toggled, the maintenance notice changed, registration mode changed, uploads toggled, outbound-email configuration changes, and password events (set or disabled for another account in the Django admin, and passwords set by the `ensure_site_admin`, `changepassword` and `provision_fuzz_token` management commands, source `cli`), and card-history purges (`card_history.purged`, written by the `purge_card_history` management command with the `--actor` superuser as actor; #1797). `actor_id` and `actor_username` are plain columns, not a foreign key — a FK's `on_delete=SET_NULL` would let deleting a user erase who performed a privileged action, which is the one thing this table exists to answer. There is deliberately no retention pruner; volume is a handful of rows a month. See [Open-core boundary § Audit log](/v1.2/architecture/open-core-boundary/#audit-log-split) for why this stays in OSS rather than the enterprise compliance audit log.
 
 ### Board
 
-- **`enforce_wip_limits`** (default true) blocks moving, creating, or restoring a card into a column at or over its WIP limit with a 409 (board import is exempt). Board admins can override with `?force=true`; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves. When `enforce_wip_hard` is also true, the limit is a hard stop for all roles including admins, with no override.
-- **`enforce_weight_limits`** (default true) blocks moving, creating, or restoring a card into a column that would exceed its weight budget, and raising a card's weight past it. Board admins can override unless hard mode is active; the card's assignee can too when `allow_assignee_override` is on and they did not assign the card to themselves.
-- **`allow_assignee_override`** (default false, 1.3+, #1923) lets a card's assignee (board role member) force past a Block WIP or weight limit with a reason, unless they assigned the card to themselves or the assigner is unknown. Hard limits stop everyone. See [Force overrides](/v1.2/api/cards/#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
+`enforce_wip_limits` (default true) blocks moving, creating, or restoring a card into a column that is at or over its WIP limit with a 409 response (board import is exempt). Board admins can override with `?force=true`. When `enforce_wip_hard` is also true, the limit becomes a hard stop for all roles including admins — no override is possible.
 
-`stale_warning_pct` (default 50, range 0--100) is the percentage of `staleness_threshold_days` a card has used before it is flagged as approaching stale. It drives the yellow warning band in the analytics heatmap (yellow at this percentage, red at 100%) and the yellow step of the card [aging tint](/v1.2/features/card-history/#card-aging-tint). `0` turns the warning step off. The tint's further steps at 2× and 3× the threshold are fixed in the frontend and not stored.
+`enforce_weight_limits` (default true) blocks moving, creating, or restoring a card into a column that would exceed its weight budget, and raising a card's weight past it. Like WIP limits, board admins can override unless hard mode is active.
 
-`allowed_priorities` is a JSON list of intended priority values; an empty list means all (`low`, `medium`, `high`, `urgent`). It is a deprecated **scaffold** (#1429): stored and returned for API compatibility, but card create and update accept any priority. See [Field Enforcement](/v1.2/architecture/field-enforcement/) (#1429).
+`stale_warning_pct` (default 50, range 0--100) is the percentage of `staleness_threshold_days` a card has used before it is flagged as approaching stale. It drives both the yellow warning band in the analytics heatmap (a cell turns yellow at this percentage and red at 100%) and the yellow step of the card [aging tint](/v1.2/features/card-history/#card-aging-tint). `0` turns the warning step off. The card tint's further steps at 2× and 3× the threshold are fixed in the frontend and are not stored.
 
-**Public sharing:**
+`allowed_priorities` is a JSON list of the priority values intended for cards on this board; an empty list means all priorities (`low`, `medium`, `high`, `urgent`). It is a **scaffold**: stored and returned, but card create and update accept any priority regardless of it — see [Field Enforcement](/v1.2/architecture/field-enforcement/) (#1429).
 
-- `share_token` is a UUID generated when a board admin enables public sharing. While set, the board is readable at `/share/:token` with no login. Setting it to null disables sharing immediately.
-- The share endpoint resolves a presented token by `share_token_hash`, the SHA-256 of the token (the scheme invite links use), never by the stored token, which is kept for the admin-only `share_token` API field. The two are always set and cleared together (#1880). Links enabled before the column existed get their hash from migration `0088`.
-- **Deprecated since 1.2 (#1935):** the `share_token` API field on `GET /boards/{id}/full/`. Clients read the token from the share action's response, once, and `share_link_active` tells an admin whether a link is set. The field, and then the stored column in a separate migration after the code stops referencing it, are removed in 2.0 (#1936).
-- `share_token_expires_at` (nullable) optionally bounds the link: past the timestamp the share endpoint returns `410 Gone` rather than auto-rotating the token.
-- `share_enabled_by` (nullable, since 1.2) records the admin who enabled the current link. The link is cleared when that account is deactivated or deleted, or is no longer a board admin or site admin on the board (#1865). It is never returned by the API.
-- **Yes, but:** `share_enabled_by` is null for links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier). Such a link does not resolve, reads as no link in the admin share fields of `/full/`, and is cleared when opened, until a board admin enables sharing again (#1939).
+`share_token` is a UUID generated when a board admin enables public sharing. When set, the board is accessible at `/share/:token` as a read-only view with no login required. Setting the token to null disables sharing immediately. The share endpoint resolves a presented token by `share_token_hash`, the SHA-256 of the token (the same scheme invite links use), and never by the stored token, which is kept for the admin-only `share_token` API field; the two are always set and cleared together (#1880). That API field on `GET /boards/{id}/full/` is deprecated since 1.2 (#1935): clients read the token from the share action's response, once, and `share_link_active` tells an admin whether a link is set. The field and then the stored column are removed in 2.0 (#1936), the column in a separate migration after the code stops referencing it. Links enabled before the column existed get their hash from migration `0088`. `share_token_expires_at` (nullable) optionally bounds that link: past the timestamp the share endpoint returns `410 Gone` rather than auto-rotating the token. `share_enabled_by` (nullable, since 1.2) records the admin who enabled the current link; the link is cleared when that account is deactivated or deleted, or is no longer a board admin or site admin on the board (#1865). It is null for links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier); such a link does not resolve, reads as no link in the admin share fields of `/full/`, and is cleared when opened, until a board admin enables sharing again (#1939). It is never returned by the API.
 
-- `export_min_role` (default `viewer`) sets the minimum `BoardMembership.Role` required to export the board; owners and site admins always bypass it. It limits only the export action and file formats, not ordinary reads.
-- `card_density` (`comfortable` / `standard` / `dense`, default `comfortable` for new boards) controls how much metadata renders on the card face.
-- `show_wip_at_limit` is purely ambient: it makes a swimlane row's WIP line show an "at limit" reading once the count exactly equals the limit (the expanded column header ignores it; the collapsed column strip shows a calm `=` cue at the limit, #972), and does not affect move enforcement.
-- `show_row_chip_field_names` (default `true`, with a database default too) is display-only (no effect on the swimlane band since 1.3, #2303): when off, pinned swimlane row chips drop their visible `{name}:` label (checkbox fields excepted). Card-face chips are unaffected.
+`export_min_role` (default `viewer`) sets the minimum `BoardMembership.Role` required to export the board; owners and site admins always bypass it. It limits only the export action and file formats, not ordinary reads. `card_density` (`comfortable` / `standard` / `dense`, default `comfortable` for new boards) controls how much metadata renders on the card face. `show_wip_at_limit` is purely ambient — it swaps a column's card count for a "WIP n/n" indicator once the count exactly equals the limit, and does not affect move enforcement. `show_row_chip_field_names` (default `true`, with a database default too) is display-only as well: when off, pinned swimlane row chips drop their visible `{name}:` label (checkbox fields excepted); card-face chips are unaffected.
 
 ### Column
 
-A column becomes a gated stage (1.3, #1102) by having 2 to 4 `SubColumn` rows (`column`, `position`, `name`, `uid`; unique per column on position and name). A card's `gates_passed` is its index into them. `StageTrack` (`column`, `field_definition`, `position`) binds an ordered set of dimension fields to a stage, and `SwimlaneTrackException` (`swimlane`, `field_definition`, `created_by`) exempts a lane from one dimension. `CustomFieldDefinition.is_dimension` and `choice_resolutions` (choice name to `satisfied` or `not_applicable`) say which fields can be tracks and which choices count as resolved. The four tables are written only through the stage action (`services/stages.py`).
-
-`is_done` marks a terminal/completion column (e.g. "Done", "Closed Won"). Done columns are excluded from analytics dwell-time calculations: a card's clock stops when it enters one. Multiple done columns per board are supported.
+`is_done` marks a column as a terminal/completion column (e.g. "Done", "Closed Won"). Columns marked as done are excluded from analytics dwell-time calculations — a card's clock stops when it enters a done column. Multiple done columns per board are supported.
 
 ### Card
 
-`archived_at` is a nullable datetime used for soft-delete. When set, the card is hidden from the board view and drag-and-drop but can be restored from the Archived tab of the Activity drawer. Analytics uses it as the terminal timestamp, so dwell time reflects only the active period. Archived cards are excluded from WIP and weight counts.
+`archived_at` is a nullable datetime used for soft-delete. When set, the card is hidden from the board view and drag-and-drop but can be restored from the Archived panel. Analytics uses `archived_at` as the terminal timestamp so dwell time reflects only the active period. Archived cards are excluded from WIP and weight counts.
 
-`mentioned_user_ids` is a JSON list of user PKs that guards against re-notification for `@mention` references in the description: when the description is edited, only newly mentioned users are notified. The list holds only users who actually received a notification, so a user skipped at the time is still notified by a later mention.
-
-`assigned_by` (1.3+, #1923) is the user who set the current assignee. It is `null` when the card is unassigned or imported, or the assigner was deleted, and a `null` value never qualifies for the assignee override.
-
-### CardBlock
-
-One manual block of a card (#1149, 1.3+), from block to unblock. `unblocked_at` NULL means the block is open; the partial unique constraint `cardblock_one_open_per_card` allows at most one open block per card, and the open block's `blocked_at` / `reason` are mirrored onto `Card.blocked_at` / `Card.blocked_reason` so the board payload needs no join. Both are written together, under the card lock, only by `services.cards.block_card` / `unblock_card` (and the JSON import), so REST and MCP share one path; the REST serializer and the Django admin treat the card fields as read-only.
-
-Its own table rather than `CardMovement` rows: movements feed the dwell and cycle-time math, and a block is not a change of cell. `column` (with `column_name` / `column_uid` snapshots) is where the card sat when blocked, which is how Analytics sums blocked time per column. Like movements (#1469), a hard-deleted card keeps its blocks (`card` is SET_NULL, `card_uid` / `card_title` keep them identifiable); deleting the board removes them.
-
-### CardGateTransition
-
-One crossing of a gate on a card in a gated stage (#1102, 1.3+): `kind` is `pass` or `reopen`, with the `from_index` / `to_index` of `Card.gates_passed`. `cause` is `move` (the move endpoint), `stage_edited` (a stage save removed the card's own sub-column and it fell back) or `import`. A move that crosses gates links its row to the `CardMovement` through the nullable `movement` FK. Like movements, rows snapshot the card, board, column and sub-column names and UIDs so they survive deletion, and are purged by `purge_card_history`. A stage save that only re-indexes a card writes no row.
-
-### CardOverride *(1.3+)*
-
-One soft limit a card was placed past with `force` (#1923): one row per `kind` tripped (`wip`, `weight`; `entry_requirements` and `stage_gates` are reserved). `trigger` is `move`, `create`, `restore` or `weight_update`; `actor_basis` is `admin`, `site_admin` or `assignee`. `reason` is free text, `unmet` holds ids and operators, never field values, and `assigned_by` snapshots the assignment that made an `assignee` basis eligible. Rows are append-only, keep the card's uid and title and survive a card delete; `purge_card_history` deletes them. See [Force overrides](/v1.2/api/cards/#force-overrides-assignee-basis-reasons-and-audit-since-13-1923).
-
-### BoardSettingChange *(1.3+)*
-
-One change to an audited board setting (#1923, #2584): `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, or a swimlane's `limit_enforcement` (`setting` is `swimlane:<uid>:limit_enforcement`). `old_value` and `new_value` are strings (`true` / `false`, the enum value, or empty for null). A board or swimlane created with a non-default value records it as a change from the default. Rows go with the board.
+`mentioned_user_ids` is a JSON list of user PKs. It serves as a re-notification guard for `@mention` references in the card description — when the description is edited, only newly mentioned users receive a notification. This prevents duplicate notifications when an existing mention is left in place. The list holds only users who actually received a notification, so a user skipped at the time is still notified by a later mention.
 
 ### CardMovement
-
-`CardMovement` also records the gate state of a move (1.3, #1102): `from_gates_passed`, `from_gates_open` and `to_gates_passed`, nullable smallints (null where that end is not a gated stage). `entry_unmet` (1.3, #1923) is the nullable JSON Warn record of an entry into a `warn` column: requirement and field uids, operators, operands and names, never a card's value; every reader serves it through `warn_record_items` (#2655).
 
 `movement_type` distinguishes regular workflow moves from system events:
 
@@ -322,7 +242,12 @@ History consumers can filter out system events to focus on workflow transitions.
 
 ### CustomFieldDefinition / CustomFieldValue
 
-Per-board typed metadata on cards (#371); a `Label` is an untyped tag. A `CustomFieldDefinition` is the board-scoped schema: a name, a `field_type` of `text` / `number` / `date` / `dropdown` / `checkbox` / `url` / `multi_select`, and for dropdowns and multi-selects a `choices_json` list. A `CustomFieldValue` is one card's value for one definition, unique per `(card, field_definition)`.
+Per-board typed metadata on cards (#371), where a `Label` is an untyped tag. A
+`CustomFieldDefinition` is the board-scoped schema — a name, a `field_type` of `text` /
+`number` / `date` / `dropdown` / `checkbox` / `url` / `multi_select`, and for dropdowns and
+multi-selects a `choices_json` list;
+a `CustomFieldValue` is one card's value for one definition, unique per
+`(card, field_definition)`.
 
 Three decisions worth knowing before changing either model:
 
@@ -345,157 +270,108 @@ Three decisions worth knowing before changing either model:
 `is_required` exists as a column but is **not enforced**; turning it on would make
 previously valid card writes fail, so it needs a release note, not a quiet change.
 
-Both definition models also carry three display-only number-format columns (#1391): `number_prefix` and `number_suffix` (`varchar(10)`, default `""`) and `number_decimals` (`smallint` with a `>= 0` check, nullable; `NULL` = "as typed", the API caps it at 10).
+Both definition models also carry three display-only number-format columns (#1391):
+`number_prefix` and `number_suffix` (`varchar(10)`, default `""`) and `number_decimals`
+(`smallint` with a `>= 0` check, nullable; `NULL` = "as typed", the API caps it at 10).
+They are typed columns on the *definition*, not on the value — the value stays the plain
+number string, so exports, filtering and the value index are unaffected. They mean
+something only when `field_type` is `number`; the serializer rejects them on any other
+type and resets them when a definition is retyped away from `number` (migration `0065`).
 
-- They live on the *definition*, not the value. The value stays the plain number string, so exports, filtering and the value index are unaffected.
-- They mean something only when `field_type` is `number`. The serializer rejects them on any other type and resets them when a definition is retyped away from `number` (migration `0065`).
+Both definition models also carry `choice_colors` (`jsonb`, `NOT NULL`, default `'{}'`,
+#1391, migration `0066`): a `{choice text: palette key}` map giving dropdown and
+multi-select choices an optional display color. It is a separate column rather than
+objects inside `choices_json`, so `choices` stays the plain string list every client,
+export and template already reads. Values are palette *keys* (`slate`, `blue`, `green`,
+`amber`, `red`, `violet`, `pink`, `teal` — `CHOICE_COLOR_KEYS` in
+`boards/custom_field_types.py`), never hex, so the frontend owns light/dark rendering and
+contrast. The serializer prunes keys that are no longer choices on every write (renaming
+a choice drops its color) and clears the map when a definition is retyped away from a
+choice type.
 
-`custom_field_definitions` (card fields only) also carries five display-only threshold columns (#1122, migration `0101`): `threshold_direction` (`varchar(5)`, database default `""` = off, else `above` / `below`), `threshold_warn` and `threshold_alert` (`double precision`, nullable; number fields), and `threshold_warn_days` and `threshold_alert_days` (`smallint`, nullable; date fields, a signed day offset from today).
-
-- Like the number format, they live on the definition and never touch a value. The card face marks a value that reaches a threshold with a shape and bold weight, never a color.
-- Every rule (direction and values together, strict warn/alert ordering, bounds, the wrong-type 400 and the reset on retype) is enforced in the serializer, not by a database constraint, like the rest of this table. Typed day columns rather than reusing the number pair keep each column's meaning independent of `field_type`.
-- `swimlane_custom_field_definitions` has no threshold columns.
-
-Both definition models also carry `choice_colors` (`jsonb`, `NOT NULL`, default `'{}'`, #1391, migration `0066`): a `{choice text: palette key or hex}` map giving dropdown and multi-select choices an optional display color.
-
-- It is a separate column rather than objects inside `choices_json`, so `choices` stays the plain string list every client, export and template already reads.
-- Values are palette *keys* (`slate`, `blue`, `green`, `amber`, `red`, `violet`, `pink`, `teal`; `CHOICE_COLOR_KEYS` in `boards/custom_field_types.py`) or, since 1.3 (#2096, superseding #1391's "never hex"), a custom `#RRGGBB` hex stored upper-case. The frontend owns light/dark rendering: a key has a recorded pair, and a hex gets one derived by the contrast helper. Widening the accepted values needed no migration.
-- The serializer prunes keys that are no longer choices on every write (renaming a choice drops its color) and clears the map when a definition is retyped away from a choice type.
-
-The same shape exists for swimlanes: `SwimlaneCustomFieldDefinition` / `SwimlaneCustomFieldValue` (#1140), capped at 30 definitions (15 before 1.3) and 3 pinned per board. A swimlane typically represents an account or project, so it carries fewer, richer fields than a card. It is a separate pair of tables rather than a `target_type` discriminator, so existing 1.0 response shapes (`BoardFullSerializer`, the CSV export header, the per-board cap count) never filter for scope. `is_admin_only` (default `true`) restricts a row field's values to board admins, reusing the `SwimlaneSerializer` / `SwimlaneAdminSerializer` split.
+The same shape exists one level up, for swimlanes rather than cards: `SwimlaneCustomFieldDefinition` / `SwimlaneCustomFieldValue` (#1140), capped at 15 definitions and 3 pinned per board — a swimlane typically represents an account or project, so it carries fewer, richer fields than a card. It is a separate pair of tables rather than a `target_type` discriminator on the card-level models, so that existing 1.0 response shapes (`BoardFullSerializer`, the CSV export header, the per-board cap count) never have to filter for scope. `is_admin_only` (default `true`) restricts a row field's values to board admins, reusing the existing `SwimlaneSerializer` / `SwimlaneAdminSerializer` split.
 
 ### CardRelation
 
-A typed, directional link between two cards on the same board (#449): `blocks` or `relates_to`.
-
-- One row per pair: `outgoing_relations` reads it forwards ("blocks"), `incoming_relations` backwards ("blocked by"). Two mirrored rows could drift out of sync.
-- `relates_to` is symmetric and normalized at write time (lower card id becomes `from_card`) so `unique_together` dedupes it.
-- Same-board-only is enforced in the view, not the database (a `CheckConstraint` cannot span a join). A database `CheckConstraint` does block self-relations.
-- Longer cycles (A→B→C→A) are deliberately not detected: nothing in v1 walks the graph as an ordering.
+A typed, directional link between two cards on the same board (#449): `blocks` or `relates_to`. Only one row is stored per pair — `outgoing_relations` reads it forwards ("blocks"), `incoming_relations` reads it backwards ("blocked by") — rather than two mirrored rows, so the pair cannot drift out of sync. `relates_to` is symmetric and normalized at write time (lower card id becomes `from_card`) so `unique_together` actually dedupes it. Same-board-only is enforced in the view, not the database (a `CheckConstraint` cannot span a join); a database `CheckConstraint` does block self-relations. Longer cycles (A→B→C→A) are deliberately not detected — nothing in v1 walks the graph as an ordering.
 
 ### CardExternalRef
 
-A card's one-to-one link to a merge request or pull request on an external forge (#352): `provider` (`gitlab` / `github` / `other`), a freeform `ref` (e.g. `group/proj!45`), and a validated `url`. The API shape `external_ref: {provider, ref, url} | null` is a stable public contract from 1.2; the enterprise auto-link integration reads and writes it. `url` accepts only absolute `http`/`https` URLs with no embedded credentials and no backslashes (browsers treat `\` as `/` while Python's parser does not, which would let one host be stored and a different one rendered).
-
-### CardParentUnlink *(1.3+)*
-
-One row per cross-board parent/child pair (`CardParentLink`) that was unlinked (#2447): `parent`, `child`, `unlinked_at`, unique on the pair. An archived parent gets no new children, but a child it had before may be linked back so an unlink can be undone; the card history stores no reference to the other card, so this table is what answers "was this pair linked before".
-
-- Written when a link is removed and deleted when the same pair is linked again, both under the link write's card locks, so a pair has at most one row and only while it is unlinked.
-- Read only by the link write's archived-parent check and the Link existing picker. It has no API, export, import, event, webhook or MCP surface.
-- Deleting either card removes the row (`CASCADE`).
+A card's one-to-one link to a merge request or pull request on an external forge (#352): `provider` (`gitlab` / `github` / `other`), a freeform `ref` (e.g. `group/proj!45`), and a validated `url`. The API shape `external_ref: {provider, ref, url} | null` is a stable public contract from 1.2 — the enterprise auto-link integration reads and writes it. `url` accepts only absolute `http`/`https` URLs with no embedded credentials and no backslashes (browsers treat `\` as `/` in a URL while Python's parser does not, which would otherwise let one host be stored and a different one rendered).
 
 ### BoardEvent
 
-An append-only, cursor-resumable feed of every committed board mutation (#1114), read via `GET /api/v1/boards/{id}/events/`.
-
-- A row is written in the same transaction as its mutation, so a rolled-back write produces no event.
-- `data` is the WebSocket broadcast payload verbatim, so a consumer can switch between polling and holding a socket open without reconciling two representations.
-- `board_id` and `actor_id` are plain columns, not foreign keys, so deleting a board or user cannot rewrite history a consumer is mid-read of. `board.deleted` is itself an event this table must persist.
-- The only rewrite of a stored row is `purge_card_history`'s redaction (since 1.3, #1816). It sets the card content values in a card event's `data` to `null`, keeping every key, and stamps the nullable `redacted_at` column. A redaction keeps the row so it leaves no gap in the id cursor.
-
-This is the delivery source for OSS webhooks — see [Open-core boundary § Outgoing webhooks](/v1.2/architecture/open-core-boundary/#outgoing-webhooks-oss-vs-webhook-operations-enterprise).
+An append-only, cursor-resumable feed of every committed board mutation (#1114), read via `GET /api/v1/boards/{id}/events/`. A row is written inside the same transaction as the mutation it describes, so a rolled-back write produces no event. `data` is the WebSocket broadcast payload verbatim — a consumer can switch between polling the feed and holding a socket open without reconciling two representations. `board_id` and `actor_id` are plain columns, not foreign keys, so deleting a board or a user cannot rewrite history a consumer is mid-read of; `board.deleted` is itself an event this table must be able to persist. This is the delivery source for OSS webhooks — see [Open-core boundary § Outgoing webhooks](/v1.2/architecture/open-core-boundary/#outgoing-webhooks-oss-vs-webhook-operations-enterprise).
 
 ### BoardExportLog
 
-Records a successful board export (#842): actor, the role they held at export time, format, and row count. Only successful exports are logged, with one exception since 1.3 (#2585): a streamed CSV download is recorded before its first byte is sent, so one that is interrupted partway is logged too, with the board's card count as `row_count`. A denied attempt never reached the data and is not logged. `actor` is `SET_NULL` so the row survives the user's later deactivation, and `role_at_export` is captured verbatim so a later role change doesn't rewrite history.
+Records a successful board export (#842): actor, the role they held at export time, format, and row count. Only successful exports are logged — a denied attempt never reached the data. `actor` is `SET_NULL` so the row survives the user's later deactivation, but `role_at_export` is captured verbatim at write time so a later role change doesn't rewrite history.
 
 ### BoardTemplate
 
-Pre-configured board layouts seeded via a data migration; not user-editable. Selecting one at board creation creates its columns and prompts the user to name the first swimlane using the template's `lane_label` and `lane_placeholder`.
+Templates are pre-configured board layouts seeded via a data migration. They are not user-editable. When a user creates a board and selects a template, the template's columns are created and the user is prompted to name the first swimlane using the template's `lane_label` and `lane_placeholder`.
 
 ### SavedFilter
 
-Saved filters are private to the owning user; there is no sharing across board members. Each stores the full frontend `FilterState` object as JSON. The schema is intentionally unvalidated at the model layer; the frontend validates on load.
+Saved filters are private to the owning user — there is no sharing across board members. Each filter stores the full frontend `FilterState` object as JSON. The schema is intentionally unvalidated at the model layer; the frontend validates on load.
 
 ### Notification
 
-The backend creates notifications on card assignment, @mention, card move, stale card detection, board invite, due date approaching, and comment added. `verb` stores a human-readable summary; `actor` and `action_type` give structured data for grouping, filtering, and future i18n. Clicking one opens the relevant board, and the card detail panel when it is tied to a card.
+Notifications are created by the backend when a relevant event occurs (card assignment, @mention, card move, stale card detection, board invite, due date approaching, comment added). The `verb` field stores a human-readable summary. The `actor` and `action_type` fields provide structured data for grouping, filtering, and future i18n. Clicking a notification navigates to the relevant board and opens the card detail panel when the notification is tied to a card.
 
-The `board_invite` action type is created only when a board admin adds a user directly through `POST /api/v1/boards/{id}/members/`, and only for a new membership, not a role change. Joining through an invite link creates no notification, neither a group invite nor *(1.2+)* a board invite redemption; the joiner is the one acting. It links to the board rather than a card, so the `card` FK is null for this action type.
+The `board_invite` action type is created only when a board admin adds a user directly through `POST /api/v1/boards/{id}/members/` (and only for a new membership, not a role change). Joining through an invite link creates no notification — neither a group invite nor *(1.2+)* a board invite redemption; the joiner is the one acting. The notification links to the board rather than a card; the `card` FK is null for this action type.
 
-Every notification is created through `boards.services.notifications.create_notifications`. After the transaction commits it delivers OSS email for the five events that support it, then sends the `post_notification_created` signal once per row. The funnel exists because three creation sites use `bulk_create`, which sends no `post_save`, so a per-model signal would have missed half the events. It also skips inactive recipients, so no row is created for them. See
+Every notification is created through `boards.services.notifications.create_notifications`,
+which after the transaction commits delivers OSS email for the five events that support it
+and then sends the `post_notification_created` signal once per row. The funnel exists
+because three of the creation sites use `bulk_create`, which sends no `post_save` — so a
+per-model signal would have been invisible to half the events. The funnel also skips inactive recipients, so no row is created for them. See
 [Open core boundary](/v1.2/architecture/open-core-boundary/#oss-extension-points--implementation-status).
 
 ### InviteLink
 
-Site-level registration invite links live in the accounts app and are distinct from `GroupInviteLink` (group membership). The raw token is generated once, returned exactly once at creation, and never stored; only a SHA-256 hash is persisted.
+Site-level registration invite links live in the accounts app and are distinct from `GroupInviteLink` (which controls group membership). The raw token value is generated once and never stored — only a SHA-256 hash is persisted. The raw value is returned exactly once at creation.
 
-**By the numbers:**
+Single-use links are consumed atomically via `select_for_update()` at registration time to prevent race-condition double-use. A soft cap of 50 active shareable links (`delivery = link`) per instance prevents token flood from a compromised admin account. Emailed links (`delivery = email`, #731) are single-use, always expire, and have their own cap of 200 pending per instance; the group equivalent is 5 active shareable links plus 50 pending emailed links per group. The recipient address of an emailed link is never stored.
 
-- Single-use links are consumed atomically via `select_for_update()` at registration time, preventing double-use races.
-- A soft cap of 50 active shareable links (`delivery = link`) per instance limits token flood from a compromised admin account.
-- Emailed links (`delivery = email`, #731) are single-use, always expire, and are capped at 200 pending per instance. The group equivalent is 5 active shareable links plus 50 pending emailed links per group.
-- The recipient address of an emailed link is never stored.
+An emailed site invite is bound to its address the same way as board and group invites: `recipient_hash` is an HMAC of the normalized address keyed from `SECRET_KEY` (`visiban/invite_recipient.py`, #1703), checked inside `consume_invite_token` on the locked row before the invite is consumed. It is NULL for shareable links and for emailed invites minted before the column existed, which redeem as before.
 
-An emailed site invite is bound to its address like board and group invites: `recipient_hash` is an HMAC of the normalized address keyed from `SECRET_KEY` (`visiban/invite_recipient.py`, #1703), checked inside `consume_invite_token` on the locked row before the invite is consumed. It is NULL for shareable links and for emailed invites minted before the column existed, which redeem as before.
-
-A multi-use link guards against repeat redemption by the same person with `InviteLinkRedemption` (#925): a SHA-256 hash of the normalized email per `(invite_link, email_hash)`, under a unique constraint. Single-use links don't need it, since `used_at` already blocks re-use. Storage is hash-only, so an operator asking "who redeemed this link" sees hashes, not addresses.
+A multi-use link needs its own guard against repeat redemption by the same person: `InviteLinkRedemption` (#925) stores a SHA-256 hash of the normalized email per `(invite_link, email_hash)`, enforced with a unique constraint. Single-use links don't need it — the existing `used_at` flag already blocks re-use. Storage is hash-only, so an operator investigating "who redeemed this link" sees hashes, not addresses.
 
 ### BoardInviteLink *(1.2+)*
 
-Board-scoped invites (`vbnb_` tokens, #1444) live in the boards app beside `BoardMembership`.
+Board-scoped invites (`vbnb_` tokens, #1444) live in the boards app beside `BoardMembership`. Like the other two invite kinds, only the SHA-256 of the token is stored. The address an emailed invite went to is not stored either. Instead, an emailed board or group invite keeps `recipient_hash`, an HMAC of the normalized address keyed from `SECRET_KEY` (`visiban/invite_recipient.py`, #1678). Every redemption path compares it with the redeeming account's addresses on the locked invite row, before the invite is consumed. It is NULL for shareable links and for emailed invites minted before the column existed, which redeem as before, and it is never serialized. An invite can grant only `member`, `collaborator` or `viewer` (`BoardInviteLink.GRANTABLE_ROLES`, enforced by `generate()` and again at redemption), never `admin` or the moderator flag, and never group membership. Under `EMAIL_VERIFICATION=mandatory`, a group or board invite used to register with an address that is not yet verified records the new account in `reserved_for` (nullable, partial index, #1704) instead of granting; the membership is granted, and the invite consumed, when that account confirms the invited address.
 
-**Storage:**
+Redemption is serialized by `select_for_update()` on the invite row — in the join view and in the registration validator — and it never edits an existing explicit `BoardMembership`, because an explicit membership overrides an inherited group role rather than adding to it (see [Permissions](/v1.2/features/permissions/)). A pending invite whose sender has been deleted or is no longer a board admin is unusable: the join endpoints answer `410 revoked` and the admin list reports it as `revoked`, without writing to the row. Because nothing is written, the state is reversible — if the sender regains board admin the invite is pending and redeemable again until it expires. An admin who wants it gone for good revokes it with `DELETE /boards/{id}/invite-links/{link_id}/`, which accepts it since `revoked_at` is still NULL.
 
-- Only the SHA-256 of the token is stored, as for the other two invite kinds. The address an emailed invite went to is not stored either.
-- An emailed board or group invite keeps `recipient_hash`, an HMAC of the normalized address keyed from `SECRET_KEY` (`visiban/invite_recipient.py`, #1678). Every redemption path compares it with the redeeming account's addresses on the locked invite row, before the invite is consumed. It is NULL for shareable links and for emailed invites minted before the column existed, which redeem as before. It is never serialized.
+`delivery` is `email` for an emailed invite (always single-use, capped at 50 pending per board) or `link` for a shareable link (#439: optionally multi-use, capped at 5 active per board, and always given an `expires_at` by the API even though the column is nullable). Both caps are checked under a `select_for_update()` on the board row. A multi-use link increments `use_count` once per redeeming user — on the first `BoardInviteRedemption` row for that user — and never stamps `used_at` — the `board_invite_link_used_at_requires_single_use` check constraint forbids it. A shareable link never authorizes a new account on an invite-only site (`board_link_registration_refusal`).
 
-**Grants:**
-
-- An invite can grant only `member`, `collaborator` or `viewer` (`BoardInviteLink.GRANTABLE_ROLES`, enforced by `generate()` and again at redemption). Never `admin`, the moderator flag, or group membership.
-- Under `EMAIL_VERIFICATION=mandatory`, a group or board invite used to register with a not-yet-verified address records the new account in `reserved_for` (nullable, partial index, #1704) instead of granting. The membership is granted, and the invite consumed, when that account confirms the invited address.
-
-**Redemption:**
-
-- It is serialized by `select_for_update()` on the invite row, in the join view and in the registration validator.
-- It never edits an existing explicit `BoardMembership`: an explicit membership overrides an inherited group role rather than adding to it (see [Permissions](/v1.2/features/permissions/)).
-- A pending invite whose sender has been deleted or is no longer a board admin is unusable. The join endpoints answer `410 revoked` and the admin list reports it as `revoked`, without writing to the row. Because nothing is written, it is reversible: if the sender regains board admin, the invite is pending and redeemable again until it expires.
-- To remove it for good, an admin revokes it with `DELETE /boards/{id}/invite-links/{link_id}/`, which accepts it since `revoked_at` is still NULL.
-
-**`delivery`:**
-
-- `email`: always single-use, capped at 50 pending per board.
-- `link` (#439): a shareable link, optionally multi-use, capped at 5 active per board, and always given an `expires_at` by the API even though the column is nullable. A multi-use link increments `use_count` once per redeeming user (on the first `BoardInviteRedemption` row for that user) and never stamps `used_at`; the `board_invite_link_used_at_requires_single_use` check constraint forbids it. A shareable link never authorizes a new account on an invite-only site (`board_link_registration_refusal`).
-- Both caps are checked under a `select_for_update()` on the board row.
-
-`BoardInviteRedemption` records who redeemed which invite, what it granted, and whether a membership was created. It is the durable provenance record; the `member.added` change-feed row also names the invite, but the change feed is pruned after 30 days.
+`BoardInviteRedemption` records who redeemed which invite, what it granted, and whether a membership was created. It is the durable provenance record — the `member.added` change-feed row also names the invite, but the change feed is pruned after 30 days.
 
 ### GroupLabel
 
-A group-level label library (name, color) copied onto every new board created under that group, so related boards start with a consistent label set. Distinct from a board's own `Label` rows, which a board can add to independently afterward.
+A group-level label library (name, color) copied onto every new board created under that group, so related boards start with a consistent label set instead of each admin recreating one. Distinct from a board's own `Label` rows, which a board can add to independently after creation.
 
 ## `git_lens` app (off by default)
 
-A fourth Django app, `git_lens`, is registered only when `GIT_LENS_ENABLED=true` (default `false`). Otherwise its tables, routes, and one model, `LensConnection`, stay dormant. `LensConnection` is a one-to-one link from a `Board` to an external GitHub or GitLab repository (`provider`, `repo_slug`, plus `column_dim` / `swimlane_dim` for how issues map onto the board's grid). It backs the [Issue Board Lens](/v1.2/features/issue-board-lens/): a shareable, read-only board derived from a repo's issues and merge/pull request state. It reuses the host board's RBAC.
+A fourth Django app, `git_lens`, is registered only when `GIT_LENS_ENABLED=true` (default `false`) — its tables, routes, and one model, `LensConnection`, stay entirely dormant otherwise. `LensConnection` is a one-to-one link from a `Board` to an external GitHub or GitLab repository (`provider`, `repo_slug`, plus `column_dim` / `swimlane_dim` for how issues map onto the board's grid), backing the [Issue Board Lens](/v1.2/features/issue-board-lens/) feature: a shareable, read-only board derived from a repo's issues and merge/pull request state. It reuses the host board's RBAC rather than defining its own.
 
 ## Key design decisions
 
-**CardMovement is append-only.** Every column or swimlane change creates a new `CardMovement` row, giving a full audit trail. Application code never edits what a movement records and never deletes one. The only updates are bookkeeping: filling the board and card snapshot columns, re-pointing `board` when the admin moves a card, and nulling `card` when a card is deleted.
+**CardMovement is append-only.** Every time a card changes column or swimlane a new `CardMovement` row is created. Application code never edits what a movement records and never deletes one (the only updates are bookkeeping: filling the board and card snapshot columns, re-pointing `board` when the admin moves a card, and nulling `card` when a card is deleted), providing a full audit trail: since 1.2 (#1469) `CardMovement.save()` refuses to rewrite an existing row, `delete()` on a row always refuses, and the Django admin shows movements read-only. This is a guard against accidental writes, not tamper-proofing — a queryset `update()`/`delete()` or raw SQL bypasses it.
 
-Since 1.2 (#1469) `CardMovement.save()` refuses to rewrite an existing row, `delete()` on a row always refuses, and the Django admin shows movements read-only. **Yes, but:** this guards against accidental writes, not tampering. A queryset `update()`/`delete()` or raw SQL bypasses it.
+**A card's movements outlive the card; a board's do not.** `CardMovement.card` is `on_delete=SET_NULL` (#1469): hard-deleting a card (directly, or by deleting the column or swimlane it is in) keeps its movements, with `card` set to `NULL`. Each row also carries `board` (the board it happened on, `on_delete=CASCADE`) and `card_uid` / `card_title` (the card's uid and title when the row was recorded; rows from before the 1.2 upgrade and imported rows carry them as of the upgrade or import), so a deleted card's history stays on its board's History view under its original uid and title. Deleting the whole board is the explicit destructive act that removes every movement on it, through `board`. The one other way a movement leaves is the superuser-run `purge_card_history` management command (#1797), which deletes matching rows (by default only deleted cards') with a queryset delete and writes a `card_history.purged` `AdminActionLog` entry in the same transaction; see [Card History Retention](/v1.2/administration/card-history-retention/).
 
-**A card's movements outlive the card; a board's do not.** `CardMovement.card` is `on_delete=SET_NULL` (#1469): hard-deleting a card (directly, or by deleting the column or swimlane it is in) keeps its movements, with `card` set to `NULL`. Each row also carries `board` (where it happened, `on_delete=CASCADE`) and `card_uid` / `card_title` (the card's uid and title when the row was recorded; rows from before the 1.2 upgrade and imported rows carry them as of the upgrade or import). A deleted card's history therefore stays on its board's History view under its original uid and title.
-
-**A card's activities outlive it too; its comments do not** (#1799). `CardActivity` follows the same pattern since 1.3: `card` is `SET_NULL` (with the same board-filling `on_delete` as movements), `board` is `CASCADE`, `card_uid` / `card_title` keep the row identifiable, `save()` refuses to rewrite and `delete()` refuses, and the admin is view-only. Every writer in 1.3 records the board and snapshot (`save()` and the manager's `bulk_create` alike); a row written by an older release during a rolling upgrade gets them filled when its card is deleted. `CardComment` is card content, not audit trail: a comment is what a person wrote on the card, not a record of what happened to it, so it is deleted with the card (`CASCADE`), like the description and checklist; the `comment_added` activity row records that it was posted. A deleted card's activities appear on no per-card surface (the timeline and MCP card detail answer 404 once the card is gone); they leave the board only in the JSON export's `deleted_card_history` (#1796).
-
-A movement leaves in two ways:
-
-- Deleting the whole board, the explicit destructive act, removes every movement on it through `board`.
-- The superuser-run `purge_card_history` management command (#1797) deletes matching rows (by default only deleted cards') with a queryset delete and writes a `card_history.purged` `AdminActionLog` entry in the same transaction. Since 1.3 (#1816) the same run and transaction also redact the matching cards' `BoardEvent` rows (see below).
-
-See [Card History Retention](/v1.2/administration/card-history-retention/).
-
-**BoardMembership is explicit per board.** A user can have different roles on different boards. Group membership is inherited automatically (see [Group Inheritance](/v1.2/features/rbac/inheritance/)), but an explicit `BoardMembership` row overrides it. *(1.3+)* A row below `admin` is not written for a user who is an `admin` through the board's group (#1942).
+**BoardMembership is explicit per board.** A user can have different roles on different boards. Group membership is inherited automatically (see [Group Inheritance](/v1.2/features/rbac/inheritance/)) but can be overridden by an explicit `BoardMembership` row.
 
 **Column positions use a two-pass update.** To avoid `unique_together(board, position)` conflicts when reordering, columns are first shifted to high temporary positions, then assigned final positions.
 
 **Card positions are per-cell.** Position is scoped to `(board, column, swimlane)`. When a card moves cells, siblings in both source and target cells are renumbered.
 
-**UIDs are stable external identifiers.** Boards, columns, swimlanes, labels, and cards each carry a `uid`: a 16-character random hex string assigned at creation and never changed or reused. UIDs survive renames and are preserved in `CardMovement` records after the referenced column or swimlane is deleted. They are the canonical key for integrations and webhooks that reference Visiban objects durably. See [Stable UIDs](/v1.2/features/stable-uids/).
+**UIDs are stable external identifiers.** Boards, columns, swimlanes, labels, and cards each carry a `uid` field — a 16-character random hex string assigned at creation and never changed or reused. UIDs survive renames and are preserved in `CardMovement` records even after the referenced column or swimlane is deleted. They are intended as the canonical key for integrations and webhooks that need to reference Visiban objects durably. See [Stable UIDs](/v1.2/features/stable-uids/).
 
-**Soft-delete via `archived_at`.** Cards are never hard-deleted from the board view. Archiving sets `archived_at` and hides the card; restoring clears it. Both create a `CardMovement` record with the matching `movement_type`, so the event appears in the card's history.
+**Soft-delete via `archived_at`.** Cards are never hard-deleted from the board view. Archiving sets `archived_at` and hides the card; restoring clears it. Both operations create a `CardMovement` record with the appropriate `movement_type` so the archive/restore event appears in the card's history.
 
-**Denormalized names and UIDs on CardMovement.** The `from_column_name`, `to_column_name`, `from_swimlane_name`, `to_swimlane_name` fields (and their `*_uid` counterparts) are written at move time, preserving readable history after the referenced column or swimlane is deleted (`on_delete=SET_NULL` on the FK). `card_uid` and `card_title` do the same for the card (#1469); the API serves them only once the card itself is gone.
+**Denormalized names and UIDs on CardMovement.** The `from_column_name`, `to_column_name`, `from_swimlane_name`, `to_swimlane_name` fields (and their `*_uid` counterparts) are written at move time. This preserves human-readable and machine-readable history even after the referenced column or swimlane is deleted (`on_delete=SET_NULL` on the FK). `card_uid` and `card_title` do the same for the card (#1469); the API serves them only once the card itself is gone.
 
-**InviteLink is hash-only.** `InviteLink` (site-level) and `PersonalAccessToken` store only a SHA-256 hash of the raw token. The raw value is returned exactly once at creation and never persisted, like GitHub PATs.
+**InviteLink is hash-only.** Both `InviteLink` (site-level) and `PersonalAccessToken` store only a SHA-256 hash of the raw token. The raw value is returned exactly once at creation and never persisted, following the same pattern as GitHub PATs.

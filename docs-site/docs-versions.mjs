@@ -7,14 +7,17 @@
 //         redirect via public/_redirects.
 // label   what the version dropdown shows.
 // tag     the release tag. mike published that release under /<tag>/.
-// source  the commit the snapshot was converted from, when it is not the tag:
-//         for releases published by mike, the source commit mike LAST deployed
-//         into /<tag>/ (gh-pages: "Deployed <sha> to <tag>"), so the snapshot
-//         is what readers saw and every anchor mike published still resolves.
+//
+// A version's snapshot is always docs/ at its tag (#2791), never a later
+// commit: mike's last deploy into a release came from a newer main, so a
+// snapshot pinned to it described the next release. A release cut with
+// `npm run cut` converts the tree that the tag then records; a rebuild uses
+// scripts/snapshot-from-tag.mjs <tag> <slug> --replace. npm run check:archive
+// fails a snapshot with a page its tag lacks, or a later release's marker.
 //
 // Only GA minors are versions (#2019): a pre-release's docs are superseded by
 // its GA, and its old URLs redirect there. v1.0 was first redirected (#2019) and
-// then backfilled (#2758), from the commit mike last deployed into /v1.0.0/.
+// then backfilled (#2758).
 // The first GA entry is what the site root serves.
 //
 // Order is the dropdown order and is not sorted by anything; the slug guard
@@ -22,7 +25,7 @@
 // A release adds its entry with `npm run cut -- vX.Y vX.Y.0` (scripts/release.sh
 // does it); see docs/maintainers/docs-site.md.
 export const versions = [
-  { slug: 'v1.2', label: 'v1.2', tag: 'v1.2.0', source: '6a3ba968b' },
-  { slug: 'v1.1', label: 'v1.1', tag: 'v1.1.0', source: '5956ff2f' },
-  { slug: 'v1.0', label: 'v1.0', tag: 'v1.0.0', source: '882909db' },
+  { slug: 'v1.2', label: 'v1.2', tag: 'v1.2.0' },
+  { slug: 'v1.1', label: 'v1.1', tag: 'v1.1.0' },
+  { slug: 'v1.0', label: 'v1.0', tag: 'v1.0.0' },
 ]

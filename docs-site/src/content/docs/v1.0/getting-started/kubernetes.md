@@ -78,11 +78,11 @@ helm install visiban helm/visiban \
   --set backend.settings.siteDomain=boards.example.com
 ```
 
-Release-time tasks run automatically:
+Three init containers run automatically on every deploy:
 
-1. **migrate** — applies database migrations. Runs as a Helm `pre-install` / `pre-upgrade` Job (`templates/migrate-job.yaml`) so only **one** pod migrates per release, regardless of `backendReplicaCount`. Inspect with `kubectl get jobs -l app.kubernetes.io/component=migrate` and `kubectl logs job/<release>-visiban-migrate`.
-2. **collectstatic** (init container) — bundles Django static assets.
-3. **bootstrap** (init container, first install only) — creates the initial admin account.
+1. **migrate** — applies database migrations
+2. **collectstatic** — bundles Django static assets
+3. **bootstrap** — creates the initial admin account (first install only)
 
 ### 4. Retrieve the admin password
 
@@ -294,10 +294,6 @@ helm upgrade visiban helm/visiban \
 ```
 
 Init containers run `migrate` before the new backend pod becomes ready, so migrations are applied automatically. See the [Upgrade guide](/v1.0/administration/upgrade/) for version-specific notes and rollback procedures.
-
-:::caution[Always pin the image tag]
-The chart defaults `backend.image.tag` and `frontend.image.tag` to the current release (e.g. `v1.0.0`). **Never deploy with `tag: "latest"` or an empty tag** — pod restarts may silently pull a different image than the one you validated, and rollbacks cannot recover a known-good state. Pin to a specific release tag (`v1.0.0`, `v1.1.0`, etc.), or to an image digest (`sha256:...`) for maximum reproducibility. The chart prints a warning in `helm install` / `helm upgrade` output when it detects an unpinned tag.
-:::
 
 ## Django admin access
 

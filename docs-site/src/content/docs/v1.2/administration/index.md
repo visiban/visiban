@@ -1,13 +1,9 @@
 ---
-title: "Run and maintain your Visiban instance"
+title: "Administration"
 lastUpdated: false
 ---
 
-Find the guide for the admin task in front of you: configure, upgrade, secure, schedule, or demo.
-
-**Why it matters:** start from the table below, then follow the **Go deeper** links on each page.
-
-**Go deeper:** upgrading? Start with [Upgrading](/v1.2/administration/upgrade/). First install or secrets? Start with [Configuration](/v1.2/administration/configuration/).
+Guides for running and maintaining a Visiban instance.
 
 | Guide | Description |
 |---|---|
@@ -15,7 +11,6 @@ Find the guide for the admin task in front of you: configure, upgrade, secure, s
 | [Admin Panel](/v1.2/administration/admin-panel/) | Managing users, registration mode, and instance settings via the `/admin` UI |
 | [Maintenance Mode](/v1.2/administration/maintenance-mode/) | Putting the instance into read-only mode for an upgrade or migration |
 | [Issue Board Lens Usage](/v1.2/administration/issue-board-lens-usage/) | Monitoring the lens's outbound GitHub/GitLab API calls: admin usage report, structured log line, and the limits that bound them |
-| [Back Up and Restore](/v1.2/administration/backup-and-restore/) | Scheduled backups (`scripts/backup.sh`, Compose `backup` profile, Helm `backup.enabled`), off-host copies, restore onto a fresh install, RPO/RTO |
 | [Scheduled Jobs](/v1.2/administration/scheduled-jobs/) | Running the notification scans and retention prunes: Compose `scheduler` profile, Helm CronJobs, or host cron |
 | [Site Admins](/v1.2/administration/site-admins/) | What site admins can do, how to grant and revoke site admin access |
 | [Card History Retention](/v1.2/administration/card-history-retention/) | What a deleted card's movement history keeps and who sees it; erasing it on request with `purge_card_history` |

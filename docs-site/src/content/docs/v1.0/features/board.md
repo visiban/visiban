@@ -3,8 +3,8 @@ title: "Board & Cards"
 lastUpdated: false
 ---
 
-:::note[Desktop only]
-The board view is designed for desktop browsers (1024 px and wider). Below that width, the authenticated app shows a desktop-only notice rather than a degraded layout — drag-and-drop, column resizing, and swimlane resizing require a pointer device and horizontal space that phones and portrait tablets can't provide. A mobile-optimized layout is planned for a future release.
+:::note[Desktop only in 1.0]
+The board view is designed for desktop browsers (1024 px and wider). Mobile viewports are not supported in this release — drag-and-drop, column resizing, and swimlane resizing require a pointer device. Small-screen support arrives in 1.3.
 :::
 
 ## Board creation
@@ -54,7 +54,7 @@ Admins can double-click the swimlane label to open the Edit Swimlane modal.
 
 ### Swimlane focus mode
 
-> **Added in 1.0**
+> **Added in 1.0.0-rc.10** (#340)
 
 Focus mode collapses all other swimlane rows so you can work with a single swimlane without distraction — useful on dense boards with many swimlanes.
 
@@ -119,7 +119,7 @@ When dragging a column, a red **Delete** drop target appears at the right edge o
 
 ### Hard WIP enforcement
 
-> **Added in 1.0**
+> **Added in 1.0.0-rc.10**
 
 By default, WIP limit enforcement is "soft" — board admins can bypass a full column by appending `?force=true` to the move request. The **Enforce WIP hard** board setting removes this override entirely. When enabled:
 
@@ -199,30 +199,10 @@ Right-click any board cell to open an inline card creation input directly in tha
 | `f` | Toggle the filter bar |
 | `/` | Open the filter bar and focus the search input |
 | `?` | Show / hide the keyboard shortcuts overlay |
-| `.` | Open the overflow menu in the board toolbar |
 | `Esc` | Deselect cards / close the card detail panel or any open dialog |
-| `⌘K` / `Ctrl+K` | Open the command palette |
-| `⌘\` / `Ctrl+\` | Toggle the activity drawer |
-| `⌘⇧E` / `Ctrl+Shift+E` | Open the Export board dialog (when export is permitted) |
-| `⌘,` / `Ctrl+,` | Open the Board settings dialog (admins only) |
 | `Space` + drag | Pan the board (see [Board panning](#board-panning)) |
 
-Bare single-key shortcuts (`f`, `/`, `?`, `.`) are ignored when focus is inside an input, textarea, select, or contenteditable element. Modifier-combo shortcuts (`⌘K`, `⌘\`, `⌘⇧E`) fire from any focus location.
-
-### Board toolbar layout
-
-The board toolbar (Row 2) groups controls into three zones plus a pinned trailing cluster:
-
-- **Zone 1** — view tabs (Board / Summary / History / Analytics)
-- **Zone 2** — board controls (Collapse split button, Filters, Layout toggle, Archived)
-- **Zone 3** (wide viewports only) — board tools (Activity drawer, Keyboard shortcuts, Export, Settings)
-- **Trailing cluster** — overflow kebab (`⋮`) and connection status; always visible
-
-The **Collapse** button is a split control: clicking the main segment collapses or expands everything at once (preserving one-click muscle memory), while clicking the chevron opens a menu with granular options to hide or show only swimlanes, only columns, or everything.
-
-The overflow kebab (`⋮`) contains Export, Keyboard shortcuts, and Replay onboarding tour. On viewports below 1024 px, the Layout toggle, Archived, Activity drawer, and Settings fold into the overflow menu as well — the toolbar degrades gracefully without hiding functionality.
-
-On viewports below 768 px (phones and narrow tablets), Zone 2 becomes a horizontally-scrolling strip while the trailing cluster stays pinned to the right edge so the overflow kebab is always reachable.
+Shortcuts are ignored when focus is inside an input, textarea, or select element.
 
 ## Card layout
 
@@ -254,7 +234,7 @@ When all filters are active and no cards match, a **"No cards match"** banner ap
 
 ### Saved filters
 
-> **Added in 1.0**
+> **Added in 1.0.0-rc.10**
 
 You can save the current filter combination under a name and restore it later in one click. Saved filters are stored server-side, so they persist across devices and browsers.
 
@@ -295,7 +275,7 @@ See [Analytics](/v1.0/features/analytics/) for details on the Summary and Analyt
 
 ### History view
 
-> **Added in 1.0**
+> **Added in 1.0.0-rc.10**
 
 The **History** tab in the board toolbar shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page.
 
@@ -333,16 +313,10 @@ Click **Export** in the board toolbar to download the board data:
 - **JSON** (recommended) — full board structure including columns, swimlanes, labels, and cards with comments, checklists, assignee, movement history (History tab), and activity log. Use JSON for backups, migrations, and any situation where full card history must be preserved.
 - **CSV** — one row per card with columns for ID, title, description, column, swimlane, priority, assignee, labels, due date, weight, dates, and movement history. Cards are imported without movement history or activity log. Use CSV when you need the data in a spreadsheet.
 
-> **Added in 1.1** — export permission threshold and audit history (#842, #843)
-
-By default, any board member can export. Admins can raise the threshold per board under **Board Settings → Data → Export permission** to restrict exports to collaborators, members, or admins only. Owners and site admins always bypass the threshold. When a user's role is below the threshold, the **Export** button is hidden and direct API calls return `403 export_restricted`. The export endpoints are:
+Export requires **Member** role or above. Viewers and collaborators cannot export. The export endpoints are:
 
 - `GET /api/v1/boards/{id}/export/` — CSV
 - `GET /api/v1/boards/{id}/export/?format=json` — JSON
-
-#### Export audit history
-
-Every successful export is recorded in an audit log capturing the actor, the role they held at export time, the format (`csv` / `json`), and the number of rows exported. Admins can review the log under **Board Settings → Data → Export history**, or via `GET /api/v1/boards/{id}/export-history/` (admin-only). Failed exports (permission denied, rate limited) are not logged.
 
 ### Import
 
@@ -385,22 +359,9 @@ Admins can manage board members directly from the board toolbar via the **Member
 
 The toolbar shows a pulsing green **Live** dot in the top-right area when the WebSocket connection is active. The dot is static and grey when disconnected. Board state updates automatically when other users move cards or make changes. See [Real-time Updates](/v1.0/features/realtime/).
 
-## Activity drawer
-
-> **Added in 1.1**
-
-A right-hand panel that streams the most recent board events — card moves, creations, and membership changes — as they happen. Open and close it with **⌘\\** (Ctrl+\\ on Linux/Windows) or the activity button in the board toolbar.
-
-The drawer has two filter rows:
-
-- **Kind**: *All*, *Moves* (includes creations), *Members*
-- **Window**: *1h*, *24h*, *7d* — defaults to **24h** so the drawer stays focused on today's activity rather than all history. Widen to **7d** to scan back through the week, or narrow to **1h** for what's happened in the last hour.
-
-The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Open full history →** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](/v1.0/features/card-history/)).
-
 ## Board sharing
 
-> **Added in 1.0**
+> **Added in 1.0.0-rc.10**
 
 Board admins can generate a public read-only link that lets anyone view the board without signing in.
 
@@ -408,14 +369,9 @@ Board admins can generate a public read-only link that lets anyone view the boar
 
 1. Open **Board Settings** and go to the **Sharing** tab.
 2. Toggle **Enable public share link** to the on position.
-3. Optionally set an **expiry** — choose 7 days, 30 days, 90 days, or no expiry. The default is no expiry.
-4. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button.
+3. A URL in the format `https://<host>/share/<token>` is displayed with a **Copy** button.
 
 Share that URL with anyone — recipients do not need a Visiban account.
-
-> **Added in 1.1** — share link expiry options (#804)
-
-When a share link expires, visitors who follow the URL receive a `410 Gone` response and a "This link has expired" page. Toggling sharing back on after expiry generates a new token — the expired token cannot be restored.
 
 ### What the public view shows
 

@@ -1,22 +1,20 @@
 ---
-title: "Run the Visiban project: CI, credentials, and releases"
+title: "Maintainer Runbooks"
 lastUpdated: false
 ---
 
-These runbooks are for whoever runs the project itself: CI infrastructure, credentials, and known failure patterns.
+Operational reference for whoever runs the Visiban project itself — CI infrastructure,
+credentials, and known failure patterns. This is **not** end-user or self-hosted-instance
+documentation; see [Administration](/v1.2/administration/) for that audience.
 
-**Why it matters:** These pages exist because operational facts that only live in a maintainer's personal notes
+These pages exist because operational facts that only live in a maintainer's personal notes
 are invisible to everyone else and nothing forces them to stay current. Point-in-time facts
 belong here, committed and versioned, not in a private notes file.
-
-**Yes, but:** This is **not** end-user or self-hosted-instance
-documentation; see [Administration](/v1.2/administration/) for that audience.
 
 | Guide | Description |
 |---|---|
 | [CI Runners](/v1.2/maintainers/ci-runners/) | Self-hosted runner inventory, which jobs need them and why, the untagged-fallthrough trap |
 | [Tokens and Rotation](/v1.2/maintainers/tokens-and-rotation/) | Every PAT and CI credential: scope, owner, storage, expiry, and how to rotate it |
-| [Renovate](/v1.2/maintainers/renovate/) | Automated dependency-bump MRs: what it covers, the policy, and the one-time bot account, `RENOVATE_TOKEN` and schedule setup |
 | [Known CI Failures](/v1.2/maintainers/known-ci-failures/) | Failure signature → root cause → fix, so the next person greps instead of re-deriving |
 | [Hosted Demo](/v1.2/maintainers/demo-deploy/) | try.visiban.com: where it runs, the out-of-band preconditions CI cannot check, install, tunnel, and the deployment record |
 | [SonarCloud Runbook](/v1.2/maintainers/sonarcloud/) | The nightly `sonar:scan`: `SONAR_TOKEN`, the pipeline schedule, what to do when it is yellow, and the hotspot-review rule |
@@ -25,9 +23,8 @@ documentation; see [Administration](/v1.2/administration/) for that audience.
 
 ## Release checklist
 
-The version-string half of a release is enforced by a gate rather than by memory.
-
-**Watch out:** Do not re-verify these by hand; run the release and read what the gate says.
+The version-string half of a release is enforced by a gate rather than by memory. Do not
+re-verify these by hand; run the release and read what the gate says.
 
 - `scripts/release.sh <version>` rewrites the version-bearing files, including the
   `docs/index.md` banner: the release-candidate banner for RC tags, a pre-release banner for
@@ -39,20 +36,15 @@ The version-string half of a release is enforced by a gate rather than by memory
   (#1269).
 - Roll-up summary for stable feature releases (#1995): a stable `X.Y.0` must open its notes with
   a summary of everything since the last non-bug-fix stable release, not just since the last
-  tag.
-
-    The `/release` skill drafts it (headline features, action-required changes with a link to
-    `docs/administration/upgrade.md`, an upgrade-urgency line), gets it approved, and passes it as
-    `scripts/release.sh --summary-file <path>` (or `RELEASE_SUMMARY_FILE`). The script refuses a
-    stable `X.Y.0` with no file (`RELEASE_SKIP_SUMMARY=1` bypasses it), refuses a missing or
-    blank file, and refuses a file for a pre-release.
-
-    The approved text opens the dated
-    `CHANGELOG.md` section and the GitLab Release body ahead of the assembled fragment notes, goes
-    through the same `confirm_release_notes` gate, and reaches the GitHub Release through the
-    `github-release` job, which reads that dated section. Pre-releases and bug-fix patches are
-    unchanged.
-
+  tag. The `/release` skill drafts it (headline features, action-required changes with a link to
+  `docs/administration/upgrade.md`, an upgrade-urgency line), gets it approved, and passes it as
+  `scripts/release.sh --summary-file <path>` (or `RELEASE_SUMMARY_FILE`). The script refuses a
+  stable `X.Y.0` with no file (`RELEASE_SKIP_SUMMARY=1` bypasses it), refuses a missing or
+  blank file, and refuses a file for a pre-release. The approved text opens the dated
+  `CHANGELOG.md` section and the GitLab Release body ahead of the assembled fragment notes, goes
+  through the same `confirm_release_notes` gate, and reaches the GitHub Release through the
+  `github-release` job, which reads that dated section. Pre-releases and bug-fix patches are
+  unchanged.
 - `helm/visiban/Chart.yaml`: `release.sh` rewrites and stages `appVersion` (bare version, e.g.
   `1.2.0-rc.1`) — you do not bump it by hand, and the `helm-publish` tag job hard-fails if it
   ever differs from the tag. The chart's own `version:` does **not** move with a release: it is
@@ -65,21 +57,13 @@ The version-string half of a release is enforced by a gate rather than by memory
   an already-released version anywhere in `README.md`, `VISIBAN_FEATURES.md` or `docs/`; an
   RC banner on a GA version; stale `APP_VERSION=` / image-tag pins in `README.md` and
   `docs/getting-started/`; and a tag that does not match `frontend/package.json`.
-- A failure means fix the page (there is no allowlist).
-- `New in X` labels are provenance and are intentionally not flagged.
+- A failure means fix the page (there is no allowlist). `New in X` labels are provenance and
+  are intentionally not flagged.
 
-**Yes, but:** Publishing is gated too, with one exception.
-
-On a `v*` tag, every publish job `needs:`
+Publishing is gated too, with one exception. On a `v*` tag, every publish job `needs:`
 `release-main-pipeline-guard`: images, manifests, attestations, the Helm chart and the GitHub
 release. That job refuses unless every check in the tagged commit's own `main` pipeline is
-green, including `allow_failure: true` jobs (#1154).
-
-That includes the versioned docs:
-`main`'s `docs-deploy` skips a version whose tag does not exist yet, so the tag pipeline's
-`docs-deploy` publishes them after the guard (#1997).
-
-A refused tag stays on origin, but
-`main` also requires the tag pipeline's `release-main-pipeline-guard` job to be `success`
-before it deploys that version, so a refusal cannot publish docs from `main` (#2398). If it refuses, see
+green, including `allow_failure: true` jobs (#1154). The exception is the versioned docs:
+`main`'s `docs-deploy` publishes them when the release merge lands, before the tag exists,
+and the guard does not gate that run. If it refuses, see
 [Known CI Failures](/v1.2/maintainers/known-ci-failures/#release-main-pipeline-guard-refuses-to-publish-a-release-tag).

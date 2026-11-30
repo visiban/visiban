@@ -2,15 +2,13 @@
 // Backfill an archived docs version from a git ref (#1271, #2019).
 //
 // Why this exists: releases that shipped under mike have no Starlight
-// snapshot, so they are rebuilt from source. Per the #2019 decision, the ref
-// is the source commit mike LAST deployed into that version (read from the
-// gh-pages commit message "Deployed <sha> to vX.Y.Z"), not the release tag:
-// what mike published is what bookmarks point into, and it can be newer than
-// the tag (v1.1.0's published pages carry headings the v1.1.0 tag lacks).
+// snapshot, so they are rebuilt from source. The ref is the release tag
+// (#2791). Ids that mike's later deploys added are not in the tag;
+// check-version-anchors.mjs reports those without failing.
 //
 // Usage (from docs-site/):
-//   node scripts/snapshot-from-tag.mjs <git-ref> <version-slug> [--replace]
-//   node scripts/snapshot-from-tag.mjs 5956ff2f v1.1 --replace
+//   node scripts/snapshot-from-tag.mjs <tag> <version-slug> [--replace]
+//   node scripts/snapshot-from-tag.mjs v1.1.0 v1.1 --replace
 //
 // Writes src/content/docs/<slug>/ (the whole docs/ tree at the ref, converted
 // by scripts/mkdocs-convert.mjs) and src/content/versions/<slug>.json (the

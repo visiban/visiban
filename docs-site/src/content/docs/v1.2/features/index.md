@@ -1,34 +1,15 @@
 ---
-title: "Find the feature you need"
+title: "Features"
 lastUpdated: false
 ---
 
-<a id="features"></a>
-
-Start with [Board & Cards](/v1.2/features/board/); every other feature builds on the grid.
-
-**Why it matters:** Every card's journey through your pipeline should be visible, measurable, and actionable. This page is a map of the features that make that true.
-
-**Go deeper:** each section below links to the full page.
-
-| If you want to... | Read |
-|---|---|
-| Work a board day to day | [Board & Cards](/v1.2/features/board/) |
-| Choose between a checklist, child cards, sub-columns, tracks and entry criteria | [Breaking work down: which tool?](/v1.2/features/breaking-work-down/) |
-| Look up what a term means (stage settings, track, checklist item, child card, field set...) *(1.3+)* | [Concepts at a glance](/v1.2/features/concepts/) |
-| See who moved what, and when | [Card History](/v1.2/features/card-history/) |
-| Spot bottlenecks and velocity | [Analytics](/v1.2/features/analytics/) |
-| Organize boards and invite a team | [Groups](/v1.2/features/groups/) |
-| See at a glance which workstreams are in trouble *(1.3+)* | [Health Status](/v1.2/features/health-status/) |
-| Control who can do what | [Roles & Permissions](/v1.2/features/rbac/roles/) |
-| Script the API or connect an AI agent | [Personal Access Tokens](/v1.2/features/personal-access-tokens/) · [MCP Server](/v1.2/features/mcp-server/) |
-| Send board changes to Zapier, n8n or your own script | [Webhooks](/v1.2/features/webhooks/) |
+Every card's journey through your pipeline should be visible, measurable, and actionable. This page is a map of the features that make that true.
 
 ---
 
 ## The board
 
-The kanban grid is the heart of Visiban. Columns are pipeline stages; swimlanes are the entities moving through them: customers, projects, epics, or anything else.
+The kanban grid is the heart of Visiban. Columns represent pipeline stages; swimlanes represent the entities moving through them — customers, projects, epics, or anything else.
 
 ```
               Backlog   │  To Do   │  Doing   │   Done
@@ -44,13 +25,9 @@ Cards are dragged between cells. Every move that changes column or swimlane is l
 
 Keyboard shortcuts make common actions instant: `f` toggles the filter bar, `/` focuses search, and `?` shows the full shortcut reference.
 
-**Grid overlays** shade each cell by card count or by how long its cards have been in their column, without hiding or resizing anything, so you can spot hot spots and stuck work at a glance.
+**Grid overlays** shade each cell by card count — without hiding or resizing anything, so you can spot hot spots at a glance.
 
-**Board presets** (1.3+) switch card density and the grid overlay together in one step. **Classic** keeps the board's own density with no overlay, and admins can set a default preset per board.
-
-**Column policies** (1.3+) write down each column's entry criteria and definition of done, shown from the column header, while you drag, and in card detail.
-
-→ [Board & Cards](/v1.2/features/board/) · [Grid overlays](/v1.2/features/board/#grid-overlays) · [Board presets](/v1.2/features/board/#board-presets) · [Column Policies](/v1.2/features/column-policies/)
+→ [Board & Cards](/v1.2/features/board/) · [Grid overlays](/v1.2/features/board/#grid-overlays)
 
 ---
 
@@ -58,9 +35,9 @@ Keyboard shortcuts make common actions instant: `f` toggles the filter bar, `/` 
 
 ## Board creation & templates
 
-When creating a new board you choose from ten purposeful templates (Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, or Infrastructure & DevOps), each pre-seeded with the right columns and a swimlane placeholder. Or start from **Blank Board**, which creates no columns at all so you can build the layout yourself.
+When creating a new board you choose from ten purposeful templates — Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, or Infrastructure & DevOps — each pre-seeded with the right columns and a swimlane placeholder. Or start from **Blank Board**, which creates no columns at all so you can build the layout yourself.
 
-After choosing a template, name the first swimlane using the template's label (e.g. "Account" for Sales Pipeline). You can also mark any newly created board as your **default board** so it opens automatically after login.
+After choosing a template you're prompted to name the first swimlane using the template's label (e.g. "Account" for Sales Pipeline). You can also mark any newly created board as your **default board** so it opens automatically after login.
 
 → [Board & Cards](/v1.2/features/board/)
 
@@ -70,33 +47,17 @@ After choosing a template, name the first swimlane using the template's label (e
 
 > **Added in 1.2** (#1452)
 
-Open **Import** on the Dashboard and pick a ready-made board under **Start from a sample**: Software Development, Sales Overlay, Simple Kanban, Sales Pipeline and more. No file hunting or uploading.
-
-- Samples come from your own server, so they match your installed version.
-- Their dates are moved to the day you import, so the board does not open mostly overdue.
+Instead of finding and uploading a file, open **Import** on the Dashboard and pick a ready-made board under **Start from a sample** — Software Development, Sales Overlay, Simple Kanban, Sales Pipeline and more. Samples come from your own server, so they match your installed version, and their dates are moved to the day you import so the board does not open mostly overdue.
 
 → [Sample Boards](/v1.2/getting-started/sample-boards/)
 
 ---
 
-## Emailed and shareable board invites
-
-> **Added in 1.2**
-
-Board admins can bring people onto a board without knowing their username. **Invite by email** sends a single-use link to one address, bound to that address, with a role of Member, Collaborator or Viewer. **New link** creates a shareable link for several people at once, with a role, an expiry (1, 7 or 30 days) and an optional single-use limit. Neither can grant Admin. Group admins have the same two options for groups.
-
-- A shareable link is shown once, so copy it straight away.
-- Emailed invites need working outbound email.
-
-→ [Board invites by email](/v1.2/features/rbac/managing/#inviting-someone-by-email) · [Board shareable links](/v1.2/features/rbac/managing/#sharing-an-invite-link) · [Group invite links](/v1.2/features/groups/#invite-links) · [Boards API](/v1.2/api/boards/#board-invites)
-
----
-
 ## Card detail
 
-Click any card for its full detail panel (Shift+click opens a read-only summary instead) with:
+Click any card to open a side panel with full context:
 
-- **Priority** — low / medium / high / urgent, shown in the card's accessible name and on the hover peek; only an overdue card has a colored (red) border
+- **Priority** — low / medium / high / urgent, shown as a color-coded left border
 - **Assignee** — any board member; triggers a notification on assignment
 - **Labels** — board-scoped tags for filtering and grouping
 - **Due date** — optional deadline
@@ -105,12 +66,11 @@ Click any card for its full detail panel (Shift+click opens a read-only summary 
 - **Attachments** — upload files directly to a card (up to 10 MB each)
 - **Description** — rich text editor with bold, italic, code, lists, headings, blockquote, and text color; type `@username` to mention a board member and send them a notification
 - **Relations** — link cards as Blocked by / Blocks / Relates to, with a red indicator for unfinished blockers
-- **Blocked state** *(1.3+)* — block a card with a reason; the card shows how long it has been blocked, and Analytics ranks the reasons by days blocked
 - **Pull / merge request** — link a GitHub or GitLab PR/MR to the card
 - **Comments** — threaded discussion visible to collaborators and above
-- **Details · Comments · History tabs** *(1.3+)* — the History tab holds the full movement timeline and activity log, filtered by event type; Details ends with a last-activity line
+- **Activity tab** — full movement timeline and activity log
 
-→ [Card History](/v1.2/features/card-history/) · [Card Descriptions](/v1.2/features/card-descriptions/) · [Card Relations](/v1.2/features/card-relations/) · [Blocked Cards](/v1.2/features/blocked-cards/) · [Pull & Merge Request Links](/v1.2/features/card-links/)
+→ [Card History](/v1.2/features/card-history/) · [Card Descriptions](/v1.2/features/card-descriptions/) · [Card Relations](/v1.2/features/card-relations/) · [Pull & Merge Request Links](/v1.2/features/card-links/)
 
 ---
 
@@ -118,11 +78,11 @@ Click any card for its full detail panel (Shift+click opens a read-only summary 
 
 ## Bulk operations & data portability
 
-Select multiple cards and apply bulk actions (move to a column, assign, set priority, archive, or delete) from a toolbar at the bottom of the board.
+Select multiple cards at once and apply bulk actions — move to a column, assign, set priority, archive, or delete — all from a toolbar that appears at the bottom of the board.
 
-- **Export** your board as CSV or JSON for backup or analysis.
-- **Import** a previously exported board to recreate it with all its structure and cards. Import accepts lowercase and snake_case column headers (e.g. `title`, `due_date`) so files from external tools import cleanly without manual editing.
-- **Coming from Trello?** Import a Trello board JSON export into a new board, with a preview of how lists, labels, checklists, comments, and members will map before anything is created.
+Export your board as CSV or JSON for backup or analysis, or import a previously exported board to recreate it with all its structure and cards. Import accepts lowercase and snake_case column headers (e.g. `title`, `due_date`) so files from external tools import cleanly without manual editing.
+
+Coming from Trello? Import a Trello board JSON export into a new board, with a preview of how lists, labels, checklists, comments, and members will map before anything is created.
 
 → [Board & Cards](/v1.2/features/board/#bulk-card-operations) · [Export & Import](/v1.2/features/board/#export--import) · [Import from Trello](/v1.2/features/trello-import/)
 
@@ -140,7 +100,7 @@ Deleting a card does not erase its movement history: the moves stay in the board
 
 ## Card archiving
 
-Archive a card instead of deleting it: it leaves the active board view, but its full history and movement audit trail stay. Restore it any time from the **Archived** tab of the Activity drawer (press <kbd>Y</kbd>, or board toolbar **View** menu, **Show archived cards**; before 1.3 it was a separate panel). Analytics dwell-time uses `archived_at` as the terminal timestamp, so only the active period is counted.
+Cards can be archived instead of deleted — removing them from the active board view while preserving their full history and movement audit trail. Archived cards can be restored at any time from the **Archived** panel in the board toolbar. Analytics dwell-time uses `archived_at` as the terminal timestamp so only the active period is counted.
 
 → [Card Archiving](/v1.2/features/card-archiving/)
 
@@ -150,8 +110,6 @@ Archive a card instead of deleting it: it leaves the active board view, but its 
 
 ## Analytics & visibility
 
-Analytics is in beta.
-
 Three views are available from the board toolbar:
 
 | View | Best for |
@@ -160,7 +118,7 @@ Three views are available from the board toolbar:
 | **Summary** | Weekly standup — card counts and velocity per swimlane |
 | **Analytics** | Spotting bottlenecks — which stage is slowing things down? |
 
-The **Analytics** view computes average dwell time per stage from historical movement records, highlights outlier cells in red, and lists cards that have been stuck in the same column for too long. *(1.3+)* It also charts cycle time, throughput, cumulative flow and the age of work in progress.
+The **Analytics** view computes median dwell time per stage from historical movement records, highlights outlier cells in red, and lists cards that have been stuck in the same column for too long.
 
 → [Analytics](/v1.2/features/analytics/)
 
@@ -168,14 +126,14 @@ The **Analytics** view computes average dwell time per stage from historical mov
 
 ## Notifications
 
-Visiban surfaces these alerts in the notification bell:
+Visiban surfaces two types of alerts in the notification bell:
 
 - **Assignment** — you're notified when someone assigns a card to you
 - **@mentions** — you're notified when someone mentions you in a card description
 - **Comments** — opt in to be notified when someone comments on a card you created or are assigned to
-- **Staleness** — cards that haven't moved in N days (configurable per board) are tinted on a graduated scale, get a `Stale 41d` status line and trigger a daily digest
+- **Staleness** — cards that haven't moved in N days (configurable per board) are tinted on a graduated scale, get a `Stale · 41d` badge and trigger a daily digest
 
-**Aging tint:** aging cards are tinted on a graduated scale, yellow as they approach the threshold, then orange, red and deep red at 1×, 2× and 3× the threshold. A card idle 150 days no longer looks the same as one idle 15 days. See [Card aging tint](/v1.2/features/card-history/#card-aging-tint).
+Aging cards are tinted on the board on a graduated scale: yellow as they approach the threshold, then orange, red and deep red at 1×, 2× and 3× the threshold. A card idle 150 days no longer looks the same as one idle 15 days. See [Card aging tint](/v1.2/features/card-history/#card-aging-tint).
 
 Five of these events — assigned to me, @mentioned, due date approaching, a watched card moved, and a comment on a watched card — can also be **delivered by email**, off by default, once an administrator configures outgoing SMTP and you turn the per-event toggle on in Settings → Notifications.
 
@@ -185,9 +143,9 @@ Five of these events — assigned to me, @mentioned, due date approaching, a wat
 
 ## Real-time collaboration
 
-When multiple people work on a board at once, changes appear instantly without a page refresh. The toolbar's connection status indicator stays quiet when healthy (a small **Live** dot at wider viewports) and becomes a prominent amber or red pill when the connection is reconnecting, stale, or failed, so a degraded connection is obvious at a glance.
+When multiple people are working on a board simultaneously, changes appear instantly without a page refresh. The connection status indicator in the toolbar stays quiet when healthy — a small **Live** dot at wider viewports — and becomes a prominent amber or red pill when the connection is reconnecting, stale, or failed, so a degraded connection is obvious at a glance.
 
-Powered by Django Channels and Valkey. No configuration is required in the default Docker Compose setup.
+Powered by Django Channels and Valkey — no configuration required in the default Docker Compose setup.
 
 → [Real-time Updates](/v1.2/features/realtime/)
 
@@ -195,9 +153,9 @@ Powered by Django Channels and Valkey. No configuration is required in the defau
 
 ## Real-time group updates
 
-<span class="vb-version" title="Added in 1.1">1.1+</span>
+> **Added in 1.1**
 
-The group detail page auto-refreshes its board list over WebSocket. Boards created, renamed, deleted, or moved into or out of the group by other users appear and disappear in real time, with no manual refresh. A **Live / Reconnecting… / Offline** status indicator uses the board view's connection badge; the group page keeps **Reconnecting…** while it retries, where a board reads **Offline**.
+The group detail page auto-refreshes its board list over WebSocket. Boards created, renamed, deleted, or moved into or out of the group by other users appear and disappear in real time — no manual refresh needed. A **Live / Reconnecting… / Failed** status indicator mirrors the board-view connection badge.
 
 → [Groups — Live board list](/v1.2/features/groups/#live-board-list)
 
@@ -207,7 +165,7 @@ The group detail page auto-refreshes its board list over WebSocket. Boards creat
 
 ## Groups & access control
 
-Boards can be organized into groups and subgroups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Group membership cascades down the hierarchy: add someone to "Acme Corp" and they automatically gain access to all boards in "Engineering", "Backend Team", and every other descendant group.
+Boards can be organized into groups and subgroups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Group membership cascades down the hierarchy — add someone to "Acme Corp" and they automatically gain access to all boards in "Engineering", "Backend Team", and every other descendant group.
 
 ```
 Acme Corp  ← add user here
@@ -229,9 +187,7 @@ Assigning a user **Group Admin** automatically grants them board-admin rights on
 
 The [RBAC guide](/v1.2/features/rbac/) covers this in depth: [role definitions](/v1.2/features/rbac/roles/), [how access inherits down the group hierarchy](/v1.2/features/rbac/inheritance/), and [how to assign or revoke it](/v1.2/features/rbac/managing/).
 
-A board or group admin can also mark a board or group **On track**, **At risk** or **Off track** *(1.3+)*. A group's status carries down to the boards and subgroups that don't set their own.
-
-→ [Groups](/v1.2/features/groups/) · [Health Status](/v1.2/features/health-status/) · [Roles & Permissions](/v1.2/features/rbac/roles/)
+→ [Groups](/v1.2/features/groups/) · [Roles & Permissions](/v1.2/features/rbac/roles/)
 
 ---
 
@@ -247,21 +203,11 @@ Tokens created from 1.2 onward carry explicit **scopes** (`read`, `write`, `admi
 
 ## MCP Server
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
 Connect Claude Desktop, Copilot, or any [Model Context Protocol](https://spec.modelcontextprotocol.io)-compatible AI agent to Visiban so it can read your boards and, with a suitably scoped token, create, move, update, and archive cards. Authenticates with the same Personal Access Token used elsewhere in the API. Off by default; operators enable it with `MCP_SERVER_ENABLED=true`.
 
 → [MCP Server](/v1.2/features/mcp-server/) · [Ask your agent about the demo data](/v1.2/features/mcp-demo-walkthrough/)
-
----
-
-## Webhooks
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
-Board admins can register URLs that receive a signed `POST` for every change on the board, in order, with retry. Each request carries one change-feed event as a viewer sees it, so members' private activity is never sent. Off by default; operators enable it with `WEBHOOKS_ENABLED=true` and start the webhook dispatcher.
-
-→ [Webhooks](/v1.2/features/webhooks/) · [Webhooks API](/v1.2/api/webhooks/)
 
 ---
 
@@ -275,7 +221,7 @@ Every board, column, swimlane, label, and card carries a stable 16-character hex
 
 ## Command palette
 
-<span class="vb-version" title="Added in 1.1">1.1+</span>
+> **Added in 1.1**
 
 Press <kbd>⌘K</kbd> (or <kbd>Ctrl+K</kbd>) from any authenticated page to open the global command palette. Behavior adapts to the current surface:
 
@@ -291,11 +237,11 @@ The palette is the single discoverable surface for cross-board search until the 
 
 ## Navigation
 
-Every signed-in page has one header. Its menu button (or `[`) opens a navigation drawer with Home, your starred boards, your groups as a tree and your personal boards; on a board, the board name in the header opens a board switcher. See [Navigation](/v1.2/features/navigation/).
+The application sidebar gives you persistent access to your full group and board hierarchy from any page. Starred boards and groups appear at the top of the sidebar in dedicated **Favorite Boards** and **Favorite Groups** sections. The sidebar collapses to a 48 px icon rail (with hover tooltips), expands back to 220 px, and remembers both states across reloads via `localStorage`.
 
-Site admins see a **Site admin** link in the navigation drawer and the account menu that opens the administration panel directly. The link is hidden for all other users.
+Site admins see a **Site Admin** link in the sidebar that opens the administration panel directly. The link is hidden for all other users.
 
-Navigation opens in a drawer from the header's menu button at every width; on tablets the board grid scrolls sideways inside its own box, and below 640 px the board shows one column at a time, so the app stays usable on phones and tablets (see [Navigation → Mobile behavior](/v1.2/features/navigation/#the-navigation-drawer)). Public join, share, and account-recovery pages remain accessible on any viewport.
+Visiban 1.2 is built for desktop and other wide viewports (1024 px and wider). Small-screen support arrives in 1.3.
 
 → [Navigation](/v1.2/features/navigation/)
 
@@ -303,9 +249,9 @@ Navigation opens in a drawer from the header's menu button at every width; on ta
 
 ## Site administration
 
-Site admins can manage the instance from the `/admin` panel (accessible from the navigation drawer, the account menu, or directly):
+Site admins can manage the instance from the `/admin` panel (accessible via the sidebar or directly):
 
-- **Registration mode** — open (anyone can sign up), invite-only (only someone with a valid invite link can sign up), or closed (no self-registration; admins create accounts)
+- **Registration mode** — open (anyone can sign up), invite-only (registration disabled; admin creates accounts), or closed
 - **User management** — create accounts, toggle active/site-admin status, and force a password reset on next login
 - **Maintenance mode** — puts the instance into read-only mode for the duration of an upgrade or migration; non-admin writes are rejected while reads keep working
 - **Email (SMTP) configuration** — set up the outgoing mail server for password resets, verification, and notification email straight from the admin UI, no environment variables or restart required
@@ -338,7 +284,7 @@ Usernames are unique regardless of case: if someone is already `alice`, you can'
 
 If your account signs in only with an identity provider, Visiban also emails your current address when another address is added to or confirmed on your account, and when a password is first set on it, from a password reset link or by you while signed in, it emails your account's address and every confirmed address on the account. Neither notice includes the other addresses.
 
-On an instance that requires verified email addresses (`EMAIL_VERIFICATION=mandatory`), a new address doesn't take effect when you save it. Visiban sends a confirmation link to the new address and shows *Waiting for confirmation* under the field; your current address stays in use (for sign-in, password resets, and notification email) until you open the link. If you save another new address before confirming, the most recent request replaces the earlier one. Under the note, **Resend** emails the confirmation link again (at most once every few minutes; the link you already have keeps working), and **Cancel change** withdraws the change so your current address stays and the pending link stops working. If the link says the address is *already in use*, another account has already confirmed it; cancel the change and choose a different address. You also can't remove your email address on such an instance. On instances with the default `optional` policy, the new address takes effect immediately, as before.
+On an instance that requires verified email addresses (`EMAIL_VERIFICATION=mandatory`), a new address doesn't take effect when you save it. Visiban sends a confirmation link to the new address and shows *Waiting for confirmation* under the field; your current address stays in use (for sign-in, password resets, and notification email) until you open the link. If you save another new address before confirming, the most recent request replaces the earlier one. Under the note, **Resend link** emails the confirmation link again (at most once every few minutes; the link you already have keeps working), and **Cancel change** withdraws the change so your current address stays and the pending link stops working. If the link says the address is *already in use*, another account has already confirmed it; cancel the change and choose a different address. You also can't remove your email address on such an instance. On instances with the default `optional` policy, the new address takes effect immediately, as before.
 
 **Appearance** — theme switcher: System (follows OS preference), Dark, or Light. Applied immediately and synced to your account, so it follows you to your other browsers and devices on their next load. See [Appearance](/v1.2/features/appearance/) for the full behavior.
 
@@ -356,7 +302,8 @@ On an instance that requires verified email addresses (`EMAIL_VERIFICATION=manda
 
 ## WIP limits and hard enforcement
 
-WIP limits can now be configured in two modes: **soft** (advisory, admins can override, as can the card's assignee [when enabled](/v1.2/features/board/#letting-a-cards-assignee-move-it-anyway-since-13) and unless they assigned the card to themselves) or **hard** (strict, no override for any role). When hard enforcement is enabled in **Board settings → Rules & limits → Enforce WIP limits → Hard mode (no admin override)**, moves into, new cards in, and restores into a full column are blocked for everyone — including board admins and site admins. The move, create, and restore APIs return `409` with code `wip_hard_blocked`, and the board shows a `⛔` toast rather than the `⚠` used for soft blocks.
+
+WIP limits can now be configured in two modes: **soft** (advisory, admins can override) or **hard** (strict, no override for any role). When hard enforcement is enabled in **Board Settings → Rules → Enforce WIP hard**, moves into, new cards in, and restores into a full column are blocked for everyone — including board admins and site admins. The move, create, and restore APIs return `409` with code `wip_hard_blocked`, and the board shows a `⛔` toast rather than the `⚠` used for soft blocks.
 
 Weight limits work the same way: the corresponding **Enforce weight limits** setting blocks moving, creating, or restoring a card that would push a column's total weight over its budget, and raising a card's weight past it.
 
@@ -378,11 +325,11 @@ Save any combination of filters (search text, assignee, labels, priority, due da
 
 ## Custom fields
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
 Board admins can define up to 30 typed metadata fields per board — text, number, date, dropdown, checkbox, URL, or multi-select — for tracking anything specific to that board's workflow. Up to 2 fields can be pinned to the card face as small chips; checkbox and dropdown chips are editable directly from the card face. Every field also gets its own input in the card detail panel, and the filter bar can filter on any of them.
 
-Boards can also define up to 30 separate fields scoped to **swimlanes** (rows) instead of cards; each swimlane's header band shows the fields you mark **Band** and puts the rest behind a **Show N more** button (on a board set up before 1.3, the first two by field order are Band and the rest Details, with the details limit grown to fit). Swimlane fields are a fully independent per-board schema, managed on their own **Swimlane fields** tab in Board Settings, and each can be marked admin-only so only board admins see its values.
+Boards can also define up to 15 separate fields scoped to **swimlanes** (rows) instead of cards, with up to 8 pinned as chips in the swimlane label panel. Swimlane fields are a fully independent per-board schema, managed on their own **Swimlane fields** tab in Board Settings, and each can be marked admin-only so only board admins see its values.
 
 Admins can also turn off **Show field names on row chips** (Board Settings → Swimlane fields) so each swimlane row chip shows its value alone; the name stays in the tooltip and for screen readers (added in 1.2).
 
@@ -392,9 +339,9 @@ Admins can also turn off **Show field names on row chips** (Board Settings → S
 
 ## Card density
 
-<span class="vb-version" title="Added in 1.1">1.1+</span>
+> **Added in 1.1**
 
-Each board has an admin-controlled **Card density** setting (Comfortable / Standard / Dense) that controls how much metadata appears on the card face. New boards default to Comfortable — one status line, one label, checklist progress, and the assignee avatar. Only an overdue card has a colored (red) border. Dense is a single row (title, short status, first pinned field) and is the default for boards upgraded from 1.0. Boards upgraded automatically are set to Dense; admins can adjust the setting at any time in **Board Settings → Display**.
+Each board has an admin-controlled **Card density** setting (Comfortable / Standard / Dense) that controls how much metadata appears on the card face. New boards default to Comfortable — one urgency badge, one label, checklist progress, and the assignee avatar. Dense reproduces the pre-1.1 layout and is the default for boards upgraded from 1.0. Boards upgraded automatically are set to Dense; admins can adjust the setting at any time in **Board Settings → Display**.
 
 The previous per-user per-field hide toggles (Labels / Due date / Assignee / Priority badge / Last moved) are removed in 1.1. Card density is the single layout knob, and `localStorage` values for the old keys are silently ignored.
 
@@ -405,6 +352,7 @@ Any member can override the board's density for their own view without changing 
 ---
 
 ## Card information at a glance
+
 
 Two new fields are visible directly on the card face without opening the detail panel:
 
@@ -417,6 +365,7 @@ Two new fields are visible directly on the card face without opening the detail 
 
 ## Move to from the card detail panel
 
+
 The card detail panel now includes a **Move to** button in the breadcrumb row. Clicking it opens a popover where you can select a destination column and swimlane without closing the panel and without drag-and-drop. The button shows a first-encounter dot indicator for users who have not yet clicked it; the dot is dismissed permanently on first use.
 
 → [Board & Cards — Cards](/v1.2/features/board/#cards)
@@ -425,9 +374,10 @@ The card detail panel now includes a **Move to** button in the breadcrumb row. C
 
 ## URL-addressable board tabs and card history preference
 
+
 The board sub-navigation tabs (Board, Summary, Analytics, History) now reflect in the URL via a `?view=` search parameter. Tab views can be bookmarked and shared, and the browser Back button skips tab transitions.
 
-Within the card detail Activity tab (now **History**), the **Show full history** toggle now persists across card opens, page refreshes, and sessions via `localStorage`. Users who prefer the expanded view no longer need to re-enable it each time. *(Removed in 1.3: the History tab's event-type filter replaces the toggle, and the stored choice is ignored.)*
+Within the card detail Activity tab, the **Show full history** toggle now persists across card opens, page refreshes, and sessions via `localStorage`. Users who prefer the expanded view no longer need to re-enable it each time.
 
 → [Board & Cards](/v1.2/features/board/) · [Card History](/v1.2/features/card-history/)
 
@@ -437,13 +387,15 @@ Within the card detail Activity tab (now **History**), the **Show full history**
 
 ## Analytics heatmap — absolute threshold coloring
 
-The analytics heatmap colors cells using absolute board-level thresholds instead of relative (median-based) heuristics. Green means well under threshold, yellow means within the warning band, and red means at or above the stale threshold. Both values — `staleness_threshold_days` and `stale_warning_pct` — are configurable per board in **Board Settings → Rules & limits → Card aging settings**.
+
+The analytics heatmap colors cells using absolute board-level thresholds instead of relative (median-based) heuristics. Green means well under threshold, yellow means within the warning band, and red means at or above the stale threshold. Both values — `staleness_threshold_days` and `stale_warning_pct` — are configurable per board in **Board Settings → Card aging settings**.
 
 → [Analytics](/v1.2/features/analytics/#color-coding)
 
 ---
 
 ## Onboarding tour
+
 
 First-time users see an 8-step contextual tooltip walkthrough when they open a board for the first time. The tour introduces swimlanes, card movement, the audit trail, and the filter bar. Completing or skipping the tour sets a persistent server-side flag — the tour never reappears. Site admins can reset the flag for any user from the admin panel.
 
@@ -453,6 +405,7 @@ First-time users see an 8-step contextual tooltip walkthrough when they open a b
 
 ## Board sharing
 
+
 Board admins can generate a public read-only link that lets anyone view the board without a Visiban account. The link serves a static board view showing the full grid (columns, swimlanes, cards) with titles, labels, checklist progress, due dates, weights, and assignee names visible. Editing and commenting are disabled in the public view. Revoking the token immediately invalidates the link.
 
 **Share-link expiry** (added in 1.1) — admins can set an optional TTL of 7 / 30 / 90 days when enabling a share link. Once the link expires, visitors receive a `410 Gone` response. Re-enabling sharing generates a new token; the expired token cannot be restored.
@@ -461,15 +414,17 @@ Board admins can generate a public read-only link that lets anyone view the boar
 
 ---
 
-## Navigation drawer group tree
+## Sidebar explorer tree
 
-The navigation drawer lists your groups as a tree: subgroups appear indented under their parent group, each with the number of boards it holds (1.3+; the persistent sidebar and its expandable tree were removed in #2473).
+
+The expanded sidebar now renders groups and their boards as a recursive tree. Subgroups appear nested under their parent group with indented chevron expand/collapse controls, and boards belonging to subgroups are shown inline under their group. The collapsed icon rail is unchanged — it continues to show one icon per top-level section.
 
 → [Navigation](/v1.2/features/navigation/)
 
 ---
 
 ## Ownership-gated destructive actions
+
 
 Card delete, archive, and comment delete are now ownership-gated for members. A member can only delete or archive cards they created and delete comments they authored. Board admins and members with the **moderator** entitlement can act on any content.
 
@@ -481,13 +436,15 @@ The **moderator** entitlement lets a board admin delegate content-moderation rig
 
 ## Board export and per-board threshold
 
-By default any board member (including Collaborators and Viewers) can export the full CSV or JSON dump. Board admins can restrict exports to a higher minimum role via the `export_min_role` board setting, which limits only the export action and file formats, not ordinary reads. A per-board export history log records every successful export (and, since 1.3, a CSV download interrupted partway) and is visible to board admins.
+
+By default any board member (including Collaborators and Viewers) can export the full CSV or JSON dump. Board admins can restrict exports to a higher minimum role via the `export_min_role` board setting, which limits only the export action and file formats, not ordinary reads. A per-board export history log records every successful export and is visible to board admins.
 
 → [Board & Cards — Export](/v1.2/features/board/#export--import)
 
 ---
 
 ## Invite link improvements
+
 
 Invite links now handle group-access-gated boards correctly. When a new user follows an invite link to a board that is protected by group membership, they see a clear explanation of the pending access request and what to expect next, rather than an error page. The admin panel invite links tab now displays and copies the full join URL (`/join/<token>`) rather than the raw token.
 
@@ -496,6 +453,7 @@ Invite links now handle group-access-gated boards correctly. When a new user fol
 ---
 
 ## OIDC authentication
+
 
 Generic OpenID Connect (OIDC) is configurable via environment variables, making it straightforward to integrate with Keycloak, Authentik, Okta, Dex, or any other standard OIDC identity provider. Set `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_SERVER_URL` to enable it; the provider is only registered when all three are present.
 
@@ -509,7 +467,8 @@ The end-to-end login flow is validated in CI against Keycloak. Other providers (
 
 ## Feature toggles
 
-Site admins can enable or disable specific features instance-wide from **Site admin → General**. Toggling a feature takes effect within approximately 60 seconds and never deletes existing data. The current toggles control file uploads; additional toggles will be added as new gated features are introduced.
+
+Site admins can enable or disable specific features instance-wide from the admin panel Settings tab. Toggling a feature takes effect within approximately 60 seconds and never deletes existing data. The current toggles control file uploads; additional toggles will be added as new gated features are introduced.
 
 → [Feature Toggles](/v1.2/features/feature-toggles/)
 
@@ -518,6 +477,7 @@ Site admins can enable or disable specific features instance-wide from **Site ad
 <a id="ui-polish-wave-1-and-wave-2"></a>
 
 ## UI polish — wave 1 and wave 2
+
 
 A focused set of usability improvements landed across two waves:
 
@@ -531,9 +491,9 @@ A focused set of usability improvements landed across two waves:
 
 ## Issue Board Lens
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Connect a public GitHub or GitLab repository to a board and view its issues as a read-only kanban grid, with the swimlane dimension that native provider boards lack. Columns default to a derived **Pipeline** view (Backlog → To Do → Doing → Review → Done) and can be changed to status labels, Open/Closed, or any label; swimlanes group by milestone, label, or assignee. The lens is off by default; operators enable it with `GIT_LENS_ENABLED=true`.
+Connect a public GitHub or GitLab repository to a board and view its issues as a read-only kanban grid — with the swimlane dimension that native provider boards lack. Columns default to a derived **Pipeline** view (Backlog → To Do → Doing → Review → Done) and can be changed to status labels, Open/Closed, or any label; swimlanes group by milestone, label, or assignee. The lens is off by default; operators enable it with `GIT_LENS_ENABLED=true`.
 
 → [Issue Board Lens](/v1.2/features/issue-board-lens/)
 

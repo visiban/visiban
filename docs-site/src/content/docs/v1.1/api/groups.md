@@ -45,7 +45,7 @@ Get group details.
 | `is_starred` | boolean | Whether the requesting user has starred this group |
 | `shared_labels` | array | Labels shared across all boards in this group |
 | `default_board_member_role` | string | Role assigned to group members on new boards |
-| `allowed_priorities` | array | Priority values permitted on boards in this group. Empty array means all priorities allowed. Duplicate entries are silently de-duplicated (order of first occurrence is kept); a submitted list longer than 100 entries is rejected with `400 Bad Request`. |
+| `allowed_priorities` | array | Priority values permitted on boards in this group. Empty array means all priorities allowed. |
 | `ancestors` | array | Ordered list of ancestor groups from root to immediate parent. Each entry is `{ "id": 1, "name": "Acme Corp" }`. Empty for top-level groups. **Only present on this single-object retrieve endpoint** — the list endpoint (`GET /api/v1/groups/`) omits `ancestors`. |
 | `created_at` | string | ISO 8601 timestamp |
 
@@ -110,7 +110,7 @@ Create a board in this group. Requires group admin. Boards created here inherit 
 |---|---|---|
 | `name` | Yes | Board display name |
 | `description` | No | Optional free-text description |
-| `template` | No | Template slug to pre-populate columns. Valid values match those from `GET /api/v1/boards/templates/` (e.g. `simple_kanban`, `sales_pipeline`, `customer_support`). Default: `simple_kanban`. Omitting the field (or sending `""`/`null`) uses the default; a non-blank slug that doesn't match an active template returns `400 {"code": ["unknown_template"], ...}` — same validation and error shape as `POST /api/v1/boards/` (#1115). |
+| `template` | No | Template slug to pre-populate columns. Valid values match those from `GET /api/v1/boards/templates/` (e.g. `simple_kanban`, `sales_pipeline`, `customer_support`). Default: `simple_kanban`. |
 | `swimlane_name` | No | Label for the swimlane axis (e.g. `"Customer"`, `"Team"`). Defaults to `"General"` |
 
 ### `GET /api/v1/groups/{id}/descendant-boards/`

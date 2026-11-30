@@ -1,13 +1,13 @@
 ---
-title: "Deploy with Docker Compose or Helm"
+title: "Deployment"
 lastUpdated: false
 ---
 
 Two supported paths: Docker Compose for a single server, Helm for Kubernetes. Both run the same images and the same daphne/ASGI backend.
 
-**Why it matters:** Docker Compose is the recommended path for self-hosting a single server; Helm is the path for Kubernetes.
+## Docker Compose (recommended for self-hosting)
 
-**The minimum (Compose):** fill in `DJANGO_SECRET_KEY` and `DATABASE_URL` in `.env` (leave the default for bundled Postgres), then start the stack:
+> **Tested:** The Docker Compose development stack has been verified end-to-end.
 
 ```bash
 cp .env.example .env
@@ -15,28 +15,17 @@ cp .env.example .env
 docker compose up --build
 ```
 
-**Yes, but:** this is the development stack. For production use `docker-compose.prod.yml` ([below](#docker-compose-recommended-for-self-hosting)) or Helm.
+The `docker-compose.yml` starts four services: `db` (Postgres 17), `valkey` (Valkey 8), `backend` (daphne ASGI), and `frontend` (Vite dev server). The backend runs `migrate` and `ensure_site_admin` automatically on startup.
 
-**Go deeper:** [Scaling](/v1.2/architecture/scaling/) for load, [Rate limiting](#rate-limiting) for API limits.
+> **Note:** The backend uses **daphne** (ASGI server) instead of gunicorn to support WebSocket connections for real-time board updates.
 
-## Docker Compose (recommended for self-hosting)
+The backend port (8000) is exposed directly in the dev stack. The Vite dev server on port 5173 does **not** proxy `/api/` requests. Access the [OpenAPI schema](/v1.2/api/openapi/) at `http://localhost:8000/api/schema/swagger-ui/` — the schema endpoints require an authenticated session or PAT, to avoid exposing the full API surface to anonymous callers.
 
-> **Tested:** The Docker Compose development stack has been verified end-to-end.
-
-**How it works:** `docker-compose.yml` starts four services:
-
-- `db`: Postgres 17
-- `valkey`: Valkey 8
-- `backend`: daphne ASGI, not gunicorn, so WebSocket connections work for real-time board updates. It runs `migrate` and `ensure_site_admin` on startup.
-- `frontend`: Vite dev server
-
-**Ports:** the backend (8000) is exposed directly. The Vite dev server on port 5173 does **not** proxy `/api/` requests. The [OpenAPI schema](/v1.2/api/openapi/) is at `http://localhost:8000/api/schema/swagger-ui/`; it requires an authenticated session or PAT (a scoped PAT needs the `read` scope; see [OpenAPI](/v1.2/api/openapi/)), so anonymous callers can't see the full API surface.
-
-**Production:** `docker-compose.prod.yml` adds nginx, TLS via certbot, and a `scheduler` service for daily notification jobs, with no bind-mounted source. See [Installation](/v1.2/getting-started/installation/).
+For a production-oriented Docker Compose stack (nginx, TLS via certbot, a `scheduler` service for daily notification jobs, no bind-mounted source), see `docker-compose.prod.yml` and [Installation](/v1.2/getting-started/installation/).
 
 ## Production Docker images
 
-CI publishes pre-built images to the GitLab container registry. `:latest` is the newest **stable** release: only a stable release-tag pipeline writes it, as a multi-arch (linux/amd64 + linux/arm64) manifest list. A pre-release tag (`-alpha`/`-beta`/`-rc`) publishes its own exact version tag and never touches `:latest`. Every merge to `main` pushes an amd64-only `:main` and short-SHA tag instead (a merge whose `main` pipeline a newer merge superseded gets no short-SHA tag; the newer one moves `:main` forward):
+Pre-built images are published to the GitLab container registry automatically by CI. `:latest` always means the newest **stable** release: it is written only by a stable release-tag pipeline, as a multi-arch (linux/amd64 + linux/arm64) manifest list. A pre-release tag (`-alpha`/`-beta`/`-rc`) publishes its own exact version tag and never touches `:latest`. Every merge to `main` pushes an amd64-only `:main` and short-SHA tag instead:
 
 | Image | Stable release (multi-arch) | Latest `main` build (amd64 only) |
 |---|---|---|
@@ -57,7 +46,7 @@ docker build -f frontend/Dockerfile -t registry.gitlab.com/visiban/visiban/front
 ```
 
 :::note
-The Helm chart runs the backend with **daphne** (ASGI server) by default, like Compose. WebSockets and real-time features need no extra configuration in Kubernetes.
+The Helm chart runs the backend with **daphne** (ASGI server) by default — the same as the Docker Compose stack. WebSocket connections and all real-time features work out of the box in Kubernetes with no extra configuration required.
 :::
 
 <a id="kubernetes-helm"></a>
@@ -66,20 +55,28 @@ The Helm chart runs the backend with **daphne** (ASGI server) by default, like C
 
 > **Tested:** The Helm chart has been deployed and verified on a live Kubernetes cluster.
 
-The chart lives in `helm/visiban/` and pulls images from the GitLab container registry ([Production Docker images](#production-docker-images)). It bundles:
+A Helm chart is included under `helm/visiban/`. Images are pulled from the GitLab container registry — see [Production Docker images](#production-docker-images) above.
+
+The Helm chart bundles the following database and cache dependencies:
 
 | Component | Version | How deployed |
 |---|---|---|
 | PostgreSQL | 17 | Built-in StatefulSet using the official `postgres:17` image (default) |
 | Valkey | 8 | Built-in StatefulSet using the official `valkey/valkey:8-alpine` image (the same major as `docker-compose.prod.yml`) |
 
-> **Note (Bitnami PostgreSQL):** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](/v1.2/administration/upgrade/#upgrading-to-13x) if a release still runs it.
+> **Note (Bitnami PostgreSQL):** The Bitnami `postgresql` subchart is disabled by default (`postgresql.subchartEnabled: false`) because Bitnami no longer publishes versioned Docker Hub tags for older chart releases, which caused image pull failures. The chart deploys PostgreSQL via its own StatefulSet instead. Set `postgresql.subchartEnabled: true` to revert to the Bitnami subchart if needed.
 
-> **Note:** Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](/v1.2/administration/upgrade/#supported-postgresql-versions), which also applies to an `externalDatabase`. Coming from a release that used PostgreSQL 16, export your data first: major version upgrades are not performed in-place. See [Upgrading PostgreSQL major versions](#upgrading-postgresql-major-versions).
+> **Note:** Both the Docker Compose and Kubernetes/Helm stacks run **PostgreSQL 17**. If you are migrating an existing deployment from an older release that used PostgreSQL 16, you must export your data first — PostgreSQL major version upgrades are not performed in-place. See [Upgrading PostgreSQL major versions](#upgrading-postgresql-major-versions).
 
 ### Install
 
-The chart has no subchart dependencies, so there is no `helm dependency update` step.
+```bash
+# The only remaining subchart is the opt-in Bitnami PostgreSQL one
+# (postgresql.subchartEnabled). Valkey is part of the chart itself since 0.5.0.
+helm repo add bitnami https://charts.bitnami.com/bitnami
+helm repo update
+helm dependency update helm/visiban
+```
 
 Create a secret values file (never committed — `values.secret.yaml` is gitignored):
 
@@ -105,7 +102,7 @@ helm install visiban helm/visiban \
 Using `--set secret.djangoSecretKey=...` exposes the value in shell history and the process list. Use a gitignored values file (`-f values.secret.yaml`) or a pre-created Kubernetes Secret (`secret.existingSecret`) instead.
 :::
 
-Then retrieve the one-time admin password:
+After the install, retrieve the one-time admin password:
 
 ```bash
 kubectl exec -n visiban \
@@ -115,7 +112,7 @@ kubectl exec -n visiban \
 
 ### Using an existing Kubernetes Secret
 
-With Sealed Secrets, External Secrets Operator, or Vault, bring your own Secret instead of letting the chart create one:
+For production clusters managed by Sealed Secrets, External Secrets Operator, or Vault, you can bring your own Secret instead of having the chart create one:
 
 ```bash
 # Create the Secret outside Helm (or via your secrets manager)
@@ -141,11 +138,11 @@ helm install visiban helm/visiban \
   --set backend.settings.siteDomain=boards.example.com
 ```
 
-**Required keys:** `django-secret-key`, `database-url`, plus OAuth provider keys (empty strings for unused providers). The PostgreSQL Secret needs a `password` key.
+The existing Secret must contain the same keys the chart expects: `django-secret-key`, `database-url`, plus OAuth provider keys (empty strings for unused providers). The PostgreSQL Secret must contain a `password` key.
 
 ### TLS with cert-manager
 
-With cert-manager and a `letsencrypt-prod` ClusterIssuer installed:
+If cert-manager and a `letsencrypt-prod` ClusterIssuer are installed, enable TLS:
 
 ```bash
 helm install visiban helm/visiban \
@@ -163,7 +160,7 @@ helm install visiban helm/visiban \
 
 ### TLS with self-signed certificates
 
-For staging or internal use, point cert-manager's self-signed issuer at the ingress:
+For staging or internal deployments, use cert-manager's built-in self-signed issuer:
 
 ```yaml
 # self-signed-issuer.yaml
@@ -195,7 +192,7 @@ Browsers will show a certificate warning with self-signed certs. This is expecte
 
 ### Deploying without TLS
 
-If TLS is terminated upstream (e.g. by a cloud load balancer) or not needed (air-gapped network), set `ingress.tls.enabled=false` and enable insecure cookies:
+When TLS is terminated upstream (e.g. by a cloud load balancer) or not needed (air-gapped network), deploy with `ingress.tls.enabled=false` and enable insecure cookies:
 
 ```bash
 helm install visiban helm/visiban \
@@ -230,25 +227,7 @@ If your load balancer or ingress controller terminates TLS and sets `X-Forwarded
 | `backend.settings.frontendUrl` | `https://visiban.example.com` | Full URL of the SPA — allauth redirects here after OAuth login/logout |
 | `backend.settings.siteDomain` | `visiban.example.com` | Public hostname for OAuth callback URLs |
 | `backend.settings.forceInsecureCookies` | `false` | Disable secure cookie flags for plain-HTTP deployments |
-| `backend.settings.mcpServerEnabled` | `false` | Renders `MCP_SERVER_ENABLED=true` so the [MCP server](/v1.2/api/mcp/) is mounted at `/mcp` (added in 1.3) |
-| `backend.settings.gitLensEnabled` | `false` | Renders `GIT_LENS_ENABLED=true`, enabling the [Issue Board Lens](/v1.2/features/issue-board-lens/) (adds the `git_lens` tables; added in 1.3) |
-| `backend.settings.gitLensMaxPages` | unset | `GIT_LENS_MAX_PAGES`: pages of 100 issues one lens refresh may load, `1` to `10`. Unset keeps the backend default of `3` (300 issues). Above `3`, a slow refresh can outlast the frontend nginx's fixed `/api/` read timeout (nginx's 60-second default); see [Configuration](/v1.2/administration/configuration/) (added in 1.3) |
-| `backend.settings.webhooksEnabled` | `false` | Renders `WEBHOOKS_ENABLED=true`, enabling [outbound webhooks](/v1.2/features/webhooks/). Also enable `webhooks.dispatcher.enabled`, or nothing is delivered. Refused together with `demo.enabled` (added in 1.3) |
-| `backend.settings.webhookAllowedPrivateTargets` | `""` | `WEBHOOK_ALLOWED_PRIVATE_TARGETS`: comma-separated private hostnames, IPs or CIDRs webhooks may target (added in 1.3) |
-| `backend.settings.webhookHostMaxPerMinute` | `120` | `WEBHOOK_HOST_MAX_PER_MINUTE`: webhook deliveries per minute to one destination host, shared by every board on the instance; raise it for a hosted receiver many boards use. `0` turns the limit off (added in 1.3; see [Limits and tuning](/v1.2/features/webhooks/#limits-and-tuning)) |
-| `backend.settings.webhookHostMaxConcurrency` | `2` | `WEBHOOK_HOST_MAX_CONCURRENCY`: webhook deliveries in flight at once to one destination host, across dispatchers. `0` turns the limit off (added in 1.3) |
-| `webhooks.dispatcher.enabled` | `false` | Runs the single-replica dispatcher Deployment, `manage.py dispatch_webhooks --loop` (added in 1.3) |
-| `webhooks.dispatcher.interval` | `15` | Seconds between dispatcher runs |
-| `webhooks.dispatcher.resources` | see `values.yaml` | CPU and memory requests and limits for the dispatcher pod |
-| `webhooks.dispatcher.networkPolicy.enabled` | `false` | Renders an egress NetworkPolicy for the dispatcher pod: DNS, the bundled datastores and public addresses only. Needs a CNI that enforces NetworkPolicy (added in 1.3; see [Dispatcher egress policy](/v1.2/features/webhooks/#dispatcher-egress-policy-kubernetes)) |
-| `webhooks.dispatcher.networkPolicy.denyCIDRs` / `denyCIDRsIPv6` | RFC 1918, `100.64.0.0/10`, link-local, loopback; IPv6 ULA, link-local, loopback | Ranges the public-egress rule excludes |
-| `webhooks.dispatcher.networkPolicy.allowedCIDRs` | `[]` | CIDRs allowed even inside a denied range: private webhook targets and external datastores |
 | `backend.settings.numProxies` | unset (renders `2` with the ingress enabled and a `ClusterIP` frontend Service, otherwise the backend default of `1`) | `NUM_PROXIES`: trusted proxy hops that append to `X-Forwarded-For`, so per-client rate limits and the `/admin/` allowlist see the real client address. An explicit value always wins |
-| `backend.settings.shareBoardCacheTtlSeconds` | unset (the backend default of `15`) | `SHARE_BOARD_CACHE_TTL_SECONDS`: seconds the anonymous share-link board view is cached. `0` or a negative value turns the cache off (added in 1.3) |
-| `backendAutoscaling.enabled` | `false` | Renders a backend HorizontalPodAutoscaler (CPU utilization) and omits `replicas` from the Deployment. Tune with `minReplicas` (`2`), `maxReplicas` (`5`) and `targetCPUUtilizationPercentage` (`70`). Needs a metrics server and the media and datastore prerequisites in [Scaling](/v1.2/architecture/scaling/) (added in 1.3) |
-| `backend.terminationGracePeriodSeconds` | unset (Kubernetes' 30s) | Time between SIGTERM and SIGKILL on the backend pod; it bounds the wait but does not make daphne drain WebSockets (added in 1.3) |
-| `backend.preStopSleepSeconds` | unset (no hook) | Sleeps in a preStop hook so the pod leaves the Service endpoints before daphne gets SIGTERM; counts against the grace period (added in 1.3) |
-| `backend.startupProbe.enabled` | `false` | Adds a startupProbe on `/api/health/liveness/` so a slow start is not killed by the liveness probe; `periodSeconds` (`5`) times `failureThreshold` (`30`) is the allowed start time (added in 1.3) |
 | `backend.oauth.oidc.serverUrl` | `""` | OIDC issuer URL (e.g. `https://sso.example.com/realms/my-realm`) — set all three OIDC fields to enable |
 | `backend.oauth.oidc.clientId` | `""` | OIDC client ID |
 | `backend.oauth.oidc.clientSecret` | `""` | OIDC client secret |
@@ -257,17 +236,15 @@ If your load balancer or ingress controller terminates TLS and sets `X-Forwarded
 | `backend.mediaPersistence.size` | `5Gi` | Size of the media PVC |
 | `secret.existingSecret` | `""` | Name of a pre-existing K8s Secret — when set, the chart does not create its own |
 | `secret.djangoSecretKey` | `change-me-in-production` | Django `SECRET_KEY` (ignored when `existingSecret` is set) |
-| `postgresql.auth.existingSecret` | `""` | Name of a pre-existing K8s Secret for the PG password (key: `password`). The bundled PostgreSQL and the backend (via `DATABASE_URL_PASSWORD`) both read the password from it (#1910) |
-| `postgresql.auth.password` | `visiban` | Database password. The default is a placeholder: the render fails until you set your own password, unless `postgresql.auth.existingSecret` supplies it |
+| `postgresql.auth.existingSecret` | `""` | Name of a pre-existing K8s Secret for the PG password (key: `password`) |
+| `postgresql.auth.password` | `visiban` | Database password (ignored when `existingSecret` is set). The default is a placeholder: the render fails until you set your own password (`postgresql.auth.existingSecret` clears it only together with `secret.existingSecret` supplying a matching `database-url`, #1910) |
 | `backend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Backend image tag — bumped by `scripts/release.sh` on every release |
 | `frontend.image.tag` | current release tag (e.g. `vX.Y.Z`) | Frontend image tag — bumped by `scripts/release.sh` on every release |
-| `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` (any [supported major](/v1.2/administration/upgrade/#supported-postgresql-versions)) |
-| `postgresql.subchartEnabled` | `false` | Removed in chart 0.8.0 (#1911). Must stay `false`; `true` fails the render |
+| `postgresql.enabled` | `true` | Use bundled PostgreSQL 17; set `false` to use `externalDatabase` |
+| `postgresql.subchartEnabled` | `false` | Set `true` to use the Bitnami `postgresql` subchart instead of the built-in StatefulSet |
 | `valkey.enabled` | `true` | Use bundled Valkey 8; set `false` to use `externalRedis.url` |
 | `valkey.image.tag` | `8-alpine` | Official `valkey/valkey` image tag. Never `latest` or empty — the chart refuses both |
 | `valkey.primary.persistence.enabled` | `false` | Keep Valkey's AOF in a PVC across restarts. Not needed: Valkey holds only rebuildable data |
-| `valkey.primary.maxmemory` | `128mb` | Valkey memory ceiling (#1130). Empty means no ceiling |
-| `valkey.primary.maxmemoryPolicy` | `volatile-lru` | Eviction policy applied when `maxmemory` is reached |
 | `valkey.auth.enabled` | `false` | Require a password on the bundled Valkey (#1211). Needs exactly one of the two keys below |
 | `valkey.auth.password` | `""` | Chart-managed Valkey password, stored in the `<fullname>-valkey-auth` Secret |
 | `valkey.auth.existingSecret` / `valkey.auth.existingSecretPasswordKey` | `""` / `valkey-password` | A Secret you manage instead, and the key holding the password |
@@ -276,14 +253,7 @@ If your load balancer or ingress controller terminates TLS and sets `X-Forwarded
 | `redis.enabled` | unset | **Deprecated** 1.1 alias for `valkey.enabled`; `false` wins over `valkey.enabled`. Any other `redis.*` key fails the render. Not in `values.yaml`; removed no earlier than 1.3 |
 | `networkPolicy.enabled` | `false` | Create NetworkPolicy resources restricting pod-to-pod traffic |
 
-On Helm installs the frontend's Content-Security-Policy names `ingress.host` for WebSocket connections (`wss://`, plus `ws://` when `ingress.tls.enabled` is `false`), and nothing is added when the ingress is disabled or no host is set, so WebSocket connections then rely on `'self'` (as does reaching the app through a different host name or `kubectl port-forward`); set `ingress.host` if your browser does not map `'self'` to `ws`/`wss`; the frame policy is `X-Frame-Options: DENY` and the referrer policy is `Referrer-Policy: same-origin` (so share and invite tokens in URLs are never sent to another origin), matching the Compose templates.
-
-**How the security headers stay in step.** Visiban ships four nginx configs: the two Compose templates (`nginx/app.conf.template` for HTTPS, `nginx/app-http.conf.template` for plain HTTP), the Helm chart's frontend ConfigMap, and the frontend image's own default config (`frontend/nginx.default.conf`). Each sends its security headers once, at server level, and no `location` declares an `add_header` of its own: nginx inherits `add_header` into a location only when that location declares none, so one header added inside a location drops every security header for the paths it serves. CI checks this:
-
-- The `nginx-security-headers` job checks both templates statically (the full set at server level, no location that drops it, the two templates agreeing apart from HSTS). It then starts each template, and the image config, in `nginx:1.27-alpine` against a stub upstream and asserts the headers on `/`, an SPA route, a static asset, a missing asset, `/api/`, `/accounts/`, `/admin/`, `/static/`, `/media/` and `/mcp` (#1073).
-- The Helm ConfigMap doesn't have its own copy of the rules to check. `scripts/helm-structure-check.sh` compares it against `nginx/app.conf.template` (same Content-Security-Policy, `X-Frame-Options: DENY`, the Referrer-Policy map, no location-level `add_header`) in the `helm-template` job (#1952).
-
-If you maintain your own nginx config, keep the same rule: put a per-path header in a `map` and one server-level `add_header`, or re-declare the whole security-header set in that location.
+On Helm installs the frontend's Content-Security-Policy names `ingress.host` for WebSocket connections (`wss://`, plus `ws://` when `ingress.tls.enabled` is `false`), and nothing is added when the ingress is disabled or no host is set, so WebSocket connections then rely on `'self'` (as does reaching the app through a different host name or `kubectl port-forward`); set `ingress.host` if your browser does not map `'self'` to `ws`/`wss`; the frame policy is `X-Frame-Options: DENY`, matching the Compose templates.
 
 ### Ingress annotations
 
@@ -327,7 +297,7 @@ Requires a CNI plugin that supports NetworkPolicy (Calico, Cilium, Weave, etc.).
 
 The Helm chart runs three init containers on every deploy:
 
-1. **migrate** — `python manage.py migrate_with_lock` (takes a lock so concurrent rollouts do not race, then runs `migrate`). Since 1.2 every index and constraint Visiban adds is built without an `ACCESS EXCLUSIVE` lock, so this init container does not block the running pods it is replacing — see [Database migrations](/v1.2/development/database-migrations/).
+1. **migrate** — `python manage.py migrate --noinput`. Since 1.2 every index and constraint Visiban adds is built without an `ACCESS EXCLUSIVE` lock, so this init container does not block the running pods it is replacing — see [Database migrations](/v1.2/development/database-migrations/).
 2. **collectstatic** — `python manage.py collectstatic --noinput` (populates whitenoise static files)
 3. **bootstrap** — `python manage.py ensure_site_admin` (creates the admin account on first install and writes the one-time password to `/run/visiban/admin_password`)
 
@@ -339,15 +309,15 @@ kubectl exec -n visiban \
   -- cat /run/visiban/admin_password
 ```
 
-See [First Boot](/v1.2/getting-started/first-boot/#kubernetes-helm) for details and password reset instructions.
+See [First Boot](/v1.2/getting-started/first-boot/#kubernetes--helm) for details and password reset instructions.
 
 ### Media persistence
 
-Attachments live on a PersistentVolumeClaim (`<release>-visiban-media`). The backend pod mounts it read-write; the frontend nginx pod mounts it read-only (for X-Accel-Redirect).
+User-uploaded attachments are stored on a PersistentVolumeClaim (`<release>-visiban-media`). Both the backend pod (read-write) and the frontend nginx pod (read-only, for X-Accel-Redirect) mount this volume.
 
-**Watch out:** with the default **ReadWriteOnce (RWO)**, both pods must land on the same node. If they may run on different nodes, use a **ReadWriteMany (RWX)** storage class or add a pod affinity rule to co-locate them.
+If the backend and frontend pods may run on different nodes, use a **ReadWriteMany (RWX)** storage class or add a pod affinity rule to co-locate them. With the default **ReadWriteOnce (RWO)**, both pods must land on the same node.
 
-To use an emptyDir instead (data lost on pod restart):
+To disable the PVC and use an emptyDir instead (data lost on pod restart):
 
 ```bash
 --set backend.mediaPersistence.enabled=false
@@ -355,7 +325,7 @@ To use an emptyDir instead (data lost on pod restart):
 
 ### OpenAPI schema
 
-The nginx ingress proxies `/api/` to the backend, so the schema endpoints work at your ingress host with no extra configuration. Sign in first: they require an authenticated session or PAT (a scoped PAT needs the `read` scope; see [OpenAPI](/v1.2/api/openapi/)).
+The nginx ingress proxies `/api/` to the backend, so the schema endpoints are accessible at your ingress host with no additional configuration — sign in first, since these endpoints require an authenticated session or PAT:
 
 ```
 https://<ingress-host>/api/schema/swagger-ui/
@@ -363,7 +333,7 @@ https://<ingress-host>/api/schema/redoc/
 https://<ingress-host>/api/schema/
 ```
 
-The backend port is **not** exposed outside the cluster. To debug directly:
+The backend port is **not** exposed outside the cluster. For direct backend access during debugging:
 
 ```bash
 kubectl port-forward -n visiban svc/<release-name>-backend 8000:8000
@@ -379,8 +349,8 @@ helm upgrade visiban helm/visiban -f my-values.yaml
 ```
 
 Pass your values file on each upgrade. `--reuse-values` starts from the previous
-release's stored values, which lack keys a newer chart added, so it cannot move
-you off the 1.1 chart (see below).
+release's stored values, so keys that a newer chart added are missing, and it
+cannot be used to move from the 1.1 chart (see below).
 
 An install that still uses the default PostgreSQL password (`visiban`, or an empty
 one) must change the database role's password and set `postgresql.auth.password`
@@ -398,107 +368,69 @@ values lack the keys 1.2 added, so the render fails. The 1.1
 
 ### Upgrading PostgreSQL major versions
 
-The bundled PostgreSQL does not upgrade major versions in place. To move from PostgreSQL 16 to a chart that bundles 17, migrate your data with a dump and restore. The user and database names below are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
+The bundled PostgreSQL subchart does not perform in-place major version upgrades. If you have an existing deployment on PostgreSQL 16 and are upgrading to a chart version that bundles PostgreSQL 17, you must migrate your data manually:
 
-1. **Set the names once, and stop the writers:** scale the backend to zero, and suspend the scheduled-job CronJobs if you enabled them:
+1. **Export data from the running PostgreSQL 16 pod:**
    ```bash
-   NS=visiban
-   RELEASE=visiban
-   BACKEND=visiban-backend   # the backend Deployment (kubectl -n "$NS" get deploy)
-   kubectl -n "$NS" scale deployment/"$BACKEND" --replicas=0
-   for cj in $(kubectl -n "$NS" get cronjob -o name); do
-     kubectl -n "$NS" patch "$cj" -p '{"spec":{"suspend":true}}'
-   done
+   kubectl exec -n visiban visiban-postgresql-0 -- \
+     pg_dump -U visiban visiban > visiban_backup.sql
    ```
 
-2. **Export data from the running PostgreSQL 16 pod.** `--no-owner --no-privileges` keeps the dump restorable as a different database user:
+2. **Delete the existing PersistentVolumeClaim** (this removes the old data volume):
    ```bash
-   kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- \
-     pg_dump --no-owner --no-privileges -U visiban -d visiban > visiban_backup.sql
+   kubectl delete pvc -n visiban data-visiban-postgresql-0
    ```
 
-3. **Verify the dump before deleting anything.** A failed `pg_dump` leaves an empty or truncated file, and the next step deletes the only other copy:
+3. **Upgrade the Helm release** — this provisions a fresh PostgreSQL 17 pod. The
+   new data directory takes its password from `postgresql.auth.password`, which must
+   be your own value (the placeholder fails the render):
    ```bash
-   if [ -s visiban_backup.sql ] && grep -q 'PostgreSQL database dump complete' visiban_backup.sql; then
-     echo "dump OK"
-   else
-     echo "DUMP INCOMPLETE: stop here and fix the dump"
-   fi
-   ```
-   Continue only on `dump OK`.
-
-4. **Delete the StatefulSet and its PersistentVolumeClaim** (this removes the old data volume). Deleting the StatefulSet first lets the claim go away instead of staying in `Terminating` under a running pod; the next upgrade recreates both:
-   ```bash
-   kubectl -n "$NS" delete statefulset "$RELEASE-postgresql"
-   kubectl -n "$NS" delete pvc "data-$RELEASE-postgresql-0"
+   helm upgrade visiban helm/visiban -f my-values.yaml \
+     --set-string postgresql.auth.password="$PG_PASSWORD"
    ```
 
-5. **Upgrade the Helm release with the backend still at zero.** This provisions a fresh PostgreSQL 17 pod, and keeps the backend from migrating and seeding the empty database before the restore. The new data directory takes its password from `postgresql.auth.password`, which must be your own value (the placeholder fails the render):
+4. **Wait for PostgreSQL to become ready**, then restore:
    ```bash
-   helm upgrade "$RELEASE" helm/visiban --namespace "$NS" -f my-values.yaml \
-     --set-string postgresql.auth.password="$PG_PASSWORD" \
-     --set backendReplicaCount=0
-   kubectl -n "$NS" rollout status statefulset/"$RELEASE-postgresql" --timeout=180s
+   kubectl wait pod -n visiban visiban-postgresql-0 --for=condition=Ready --timeout=120s
+   kubectl exec -i -n visiban visiban-postgresql-0 -- \
+     psql -U visiban visiban < visiban_backup.sql
    ```
 
-6. **Restore, then start the backend.** `psql -1 -v ON_ERROR_STOP=1` runs the whole file as one transaction, so a failure rolls everything back and leaves the database empty; `ON_ERROR_STOP` alone would not, because each statement of a plain dump commits on its own. The final upgrade (without `backendReplicaCount=0`) runs only if `psql` exits 0. If it does not, the backend stays at zero: fix the cause and run this block again, which recreates the database first:
+5. **Restart the backend** to re-run migrations:
    ```bash
-   kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- dropdb -U visiban --force --if-exists visiban
-   kubectl -n "$NS" exec "$RELEASE-postgresql-0" -- createdb -U visiban visiban
-   kubectl -n "$NS" exec -i "$RELEASE-postgresql-0" -- \
-     psql -U visiban -d visiban -1 -v ON_ERROR_STOP=1 < visiban_backup.sql \
-     && helm upgrade "$RELEASE" helm/visiban --namespace "$NS" -f my-values.yaml \
-          --set-string postgresql.auth.password="$PG_PASSWORD"
+   kubectl rollout restart deployment -n visiban visiban-backend
    ```
-   The upgrade does not resume CronJobs suspended in step 1; resume each one with `kubectl -n "$NS" patch cronjob <name> -p '{"spec":{"suspend":false}}'`.
 
 ## Scaling out
 
-If a single server shows latency under load, follow the sequence in [Scaling](/v1.2/architecture/scaling/): worker tuning, S3 for attachments, connection pooling, horizontal replicas, read replicas.
+When a single-server deployment starts to show latency under load, see [Scaling](/v1.2/architecture/scaling/) for the recommended sequence — worker tuning, S3 for attachments, connection pooling, horizontal replicas, and read replicas — with concrete guidance on when each step is warranted.
 
 ## Rate limiting
 
-With `DEBUG=False` (production) the API enforces the per-client limits below.
-
-**By the numbers:**
-
-- **Development (`DEBUG=True`):** most scopes rise to 9999/hour, a finite budget rather than true disabling. The public share-link scopes (`share_link`, `share_link_token`) have no development bypass.
-- **`VISIBAN_DISABLE_THROTTLING=True`:** a CI-only switch (used by the schema-fuzz job) that lifts every throttle rate. It requires `DEBUG=True`; the app refuses to start otherwise.
+In production (`DEBUG=False`), the API enforces the following request rate limits per client. In development (`DEBUG=True`), most scopes are raised to 9999/hour, which is a finite budget rather than true disabling; the public share-link scopes (`share_link`, `share_link_token`) have no development bypass. `VISIBAN_DISABLE_THROTTLING=True` is a CI-only switch (used by the schema-fuzz job) that lifts every throttle rate; it requires `DEBUG=True` and the app refuses to start otherwise.
 
 | Scope | Limit | Notes |
 |---|---|---|
 | Anonymous requests | 300 / hour | Applies to unauthenticated API calls |
 | Authenticated users | 5000 / hour | Polling endpoints (notifications, version check) each fire every 15–30 s, so a single active user can reach 500+ per hour |
-| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle wraps only the SPA/API endpoint. The allauth `login_failed` gate below applies on top |
+| Login (`/api/v1/auth/login/`) (1.1+) | 20 / hour per IP | This DRF throttle only wraps the SPA/API endpoint. Alongside it, allauth's own `login_failed` gate (`ACCOUNT_RATE_LIMITS = "10/m/ip,5/300s/key"`) applies to **both** `/api/v1/auth/login/` (the SPA goes through allauth's rate-limited adapter, #1199) and allauth's own HTML view at `/accounts/login/` (which this DRF throttle does not wrap at all — the allauth gate is its only rate limit). That gate is two rates, both enforced everywhere it applies: 10 failed attempts / minute per IP (across any accounts), and 5 failed attempts / 5 min per account (across any IPs) |
 | Password change (`/api/v1/auth/change-password/`, `/api/v1/auth/password/change/`) | 10 / hour per user | One `password_change` bucket shared by both endpoints. Failed current-password checks here also count toward the same per-account and per-IP `login_failed` budgets as sign-in |
-| User search (`/api/v1/users/`) | 30 / minute | Tighter limit to prevent username enumeration |
-| Cross-board card query (`GET /api/v1/cards/`) (1.2+) | 120 / minute per user | `card_query` scope; bounds scraping of a member's whole accessible-card corpus while leaving room for incremental sync |
-| Registration (`/api/v1/auth/registration/`) | 10 / minute per IP | `register` scope; anonymous requests only. Slows invite-token guessing and mass account creation |
-| Choose username (`/api/v1/auth/choose-username/`) | 10 / minute per user | `choose_username` scope; also drawn on by a username or email change through `PATCH /api/v1/auth/me/` and `PUT`/`PATCH /api/v1/auth/user/` |
-| Password reset confirm (`/api/v1/auth/password/reset/confirm/`) | 10 / hour per IP | `password_reset_confirm` scope; prevents token-stuffing |
-| Email-confirm redirect (`/accounts/confirm-email/<key>/`) | 60 / hour per IP | `email_confirm_redirect` scope; generous because the endpoint only redirects |
+| User search (`/api/v1/users/search/`) | 30 / minute | Tighter limit to prevent username enumeration |
 | Invite link redemption (`/api/v1/groups/join/.../` and, 1.2+, `/api/v1/boards/join/.../`) | 10 / hour per IP | Low ceiling to prevent invite token brute-force scanning. One `join_group` bucket shared by group and board join requests, preview and redeem alike |
 
-Exceeding a DRF throttle scope returns `HTTP 429 Too Many Requests`. DRF sets the standard `Retry-After` header (seconds) on the response; clients should wait that long before retrying.
-
-**Login lockout (allauth `login_failed`):** `ACCOUNT_RATE_LIMITS = "10/m/ip,5/300s/key"`. It is not a DRF throttle and applies to **both** `/api/v1/auth/login/` (the SPA goes through allauth's rate-limited adapter, #1199) and allauth's own HTML view at `/accounts/login/`, which the DRF throttle does not wrap at all. The gate is two rates, both enforced everywhere it applies:
-
-- 10 failed attempts / minute per IP (across any accounts)
-- 5 failed attempts / 5 min per account (across any IPs)
-
-**What the client sees:** at login either lockout returns `HTTP 400 Bad Request` with `{"non_field_errors": ["Too many failed login attempts. Try again later."]}`. The wording is identical, so the response doesn't say which rate tripped. The password-change endpoints draw on the same budgets and return `HTTP 429 Too Many Requests`. See [API Authentication](/v1.2/api/authentication/#1-obtain-a-token) for the full set of login error responses.
+Clients that exceed one of the DRF throttle scopes above receive `HTTP 429 Too Many Requests`. The standard `Retry-After` header is not set — clients should implement exponential backoff. Neither `login_failed` lockout above is a DRF throttle, and neither follows this shape: at login either one returns `HTTP 400 Bad Request` with `{"non_field_errors": ["Too many failed login attempts. Try again later."]}` — identical wording, so the response alone doesn't say which rate tripped. On the password-change endpoints, which draw on the same budgets, the lockout returns `HTTP 429 Too Many Requests`. See [API Authentication](/v1.2/api/authentication/#1-obtain-a-token) for the full set of login error responses.
 
 :::note
-These limits suit normal interactive use. For a very large team or frequent automation, monitor request volume and raise the `user` limit in `DEFAULT_THROTTLE_RATES` in `settings.py`.
+These limits are generous for normal interactive use. If you run a very large team or integrate Visiban with automation that makes frequent API calls, monitor your request volume and raise the `user` limit in `DEFAULT_THROTTLE_RATES` in `settings.py` if needed.
 :::
 
 :::note
-The per-IP `login_failed` rate (10 failed attempts/minute) is shared across every account tried from that IP. Behind a shared NAT (an office, a school, a carrier-grade NAT), it can trip for accounts that never failed a login: a correct password from that IP is refused for up to the ~1-minute window. The tradeoff closes the SPA credential-stuffing gap (many accounts, one IP) that the per-account rate alone doesn't cover. It is allauth's own default shape for this rate.
+Because the per-IP `login_failed` rate (10 failed attempts/minute) is shared across every account attempted from that IP, a shared-NAT deployment (an office, a school, a carrier-grade NAT) can trip it on behalf of accounts that never failed a login themselves — a correct password from that IP is refused alongside the ones that were actually wrong, for up to the ~1-minute window. This is the tradeoff for closing the SPA credential-stuffing gap the per-account rate alone doesn't cover (many accounts, one IP); it is allauth's own default shape for this rate.
 :::
 
 :::note
-While the per-account lockout is active, even the **correct** password is refused: the lockout is on the account, not on wrong guesses. A locked-out user waits out the 5-minute window unless they use one of two early-recovery paths (#1203):
+While the per-account login lockout is active, even the **correct** password is refused — the lockout is on the account, not on wrong guesses specifically, so a locked-out legitimate user must wait out the 5-minute window unless they use one of the two early-recovery paths below (#1203).
 
-- **A successful password reset clears it.** The reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) bypasses allauth's own reset flow, so it gets no built-in lockout-clearing. Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly. Since 1.2 (#1206), every attempt naming an existing account, by username or email, counts against one lockout keyed on the account, and that bucket is cleared. The username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
-- **A site admin can clear it directly**, with no reset needed: `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [API Authentication](/v1.2/api/authentication/#1-obtain-a-token) for the endpoint contract.
+- **A successful password reset clears it.** Visiban's reset-confirm endpoint (dj-rest-auth's `PasswordResetConfirmSerializer`) doesn't go through allauth's own reset flow, so it doesn't get allauth's built-in lockout-clearing for free — Visiban's `VisibanPasswordResetConfirmSerializer` clears it explicitly after a successful reset instead. Since 1.2 (#1206), every attempt that names an existing account — by username or by email — counts against one lockout keyed on the account itself, and that is the bucket cleared; the username- and email-string buckets are cleared too, for identifiers that don't resolve to exactly one account and for lockouts recorded before the upgrade.
+- **A site admin can clear it directly**, without the user needing to complete a reset at all — `POST /api/v1/admin/users/{id}/clear-lockout/` (site-admin only). See [API Authentication](/v1.2/api/authentication/#1-obtain-a-token) for the endpoint contract.
 :::

@@ -81,11 +81,11 @@ SAML and ADFS require a separate library (e.g. `python3-saml` or `djangosaml2`) 
 | Google OAuth | OSS | Shipped | `allauth` (already present) |
 | GitHub OAuth | OSS | Shipped | `allauth` (already present) |
 | GitLab OAuth | OSS | Shipped | `allauth` (already present) |
-| Generic OIDC | OSS | Shipped | `allauth` (already present) |
+| Generic OIDC | OSS | Beta (see [#349](https://gitlab.com/visiban/visiban/-/issues/349)) | `allauth` (already present) |
 | SAML 2.0 / ADFS | Enterprise | Planned | separate library required |
 | SCIM directory sync / JIT | Enterprise | Planned | separate library required |
 
-> **OIDC note.** The configuration plumbing (env vars, provider registration, settings guard) is implemented and unit-tested. End-to-end login flow is validated in CI against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end — report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349). The boundary ruling is final; see [Authentication docs](/v1.0/administration/authentication/) for details.
+> **OIDC beta note.** The configuration plumbing (env vars, provider registration, settings guard) is implemented and unit-tested. End-to-end login flow against a real identity provider has not been validated. The boundary ruling is final; see [Authentication docs](/v1.0/administration/authentication/) for the current production-readiness status.
 
 **Issues:** #349 (OIDC implementation), #714 (boundary decision), enterprise #4 (SAML), enterprise — (SCIM)
 

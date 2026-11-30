@@ -172,7 +172,7 @@ The application sidebar gives you persistent access to your full group and board
 
 Site admins see a **Site Admin** link in the sidebar that opens the administration panel directly. The link is hidden for all other users.
 
-The authenticated app is optimized for desktop (1024 px and wider). Below that width, Visiban shows a "use a larger screen" notice instead of a degraded layout. Public join, share, and account-recovery pages remain accessible on any viewport.
+The sidebar is visible only on desktop (1024 px and wider). On mobile, use the top navigation bar instead.
 
 → [Navigation](/v1.0/features/navigation/)
 
@@ -202,7 +202,7 @@ Settings are accessed from the avatar menu in the top-right navbar.
 | Number format | US (1,234.56) · European (1.234,56) · French (1 234,56) · Indian (1,23,456) |
 | Timezone | Any IANA timezone; defaults to browser-detected on first save |
 
-**Appearance** — theme switcher: System (follows OS preference) or Dark. Applied immediately and persisted in `localStorage`.
+**Appearance** — theme switcher: System (follows OS preference), Dark, or Light. Applied immediately and persisted in `localStorage`.
 
 **Notifications** — per-trigger toggles (card assigned, @mentioned, due date warning, card moved, comment added).
 
@@ -338,10 +338,10 @@ Invite links now handle group-access-gated boards correctly. When a new user fol
 ## OIDC authentication
 
 
-Generic OpenID Connect (OIDC) is configurable via environment variables, making it straightforward to integrate with Keycloak, Authentik, Okta, Dex, or any other standard OIDC identity provider. Set `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_SERVER_URL` to enable it; the provider is only registered when all three are present.
+Generic OpenID Connect (OIDC) is now configurable via environment variables, making it straightforward to integrate with Keycloak, Authentik, Okta, Dex, or any other standard OIDC identity provider. Set `OIDC_CLIENT_ID`, `OIDC_SECRET`, and `OIDC_SERVER_URL` to enable it; the provider is only registered when all three are present.
 
-:::note[Validated against Keycloak; community feedback welcome for other providers]
-The end-to-end login flow is validated in CI against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end — report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349).
+:::note[Beta]
+The end-to-end login flow is validated in CI against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested yet — report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349).
 :::
 
 → [Authentication](/v1.0/administration/authentication/#generic-oidc-beta)

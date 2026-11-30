@@ -27,42 +27,6 @@ Changes take effect immediately with no restart required. Existing user sessions
 
 Feature changes take effect within approximately 60 seconds due to server-side caching. Toggling a feature does not delete or alter any existing data.
 
-### Email
-
-> **Added in 1.2**
-
-Configure the SMTP server used for password-reset and email-verification messages, without editing environment variables or restarting the backend. Available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](/v1.1/administration/configuration/#configuring-smtp-from-the-admin-ui).
-
-### Maintenance mode
-
-> **Added in 1.2**
-
-Puts the whole instance into **read-only mode** while you run an upgrade or a migration. It is
-off by default.
-
-| Control | Effect |
-|---|---|
-| **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
-| **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. |
-
-Site admins are exempt and keep full read/write access — signed in through the browser or
-using a personal access token — but still see the notice. The setting lives in the database,
-so it survives a restart, and it takes effect immediately for every worker.
-
-See [Maintenance Mode](/v1.1/administration/maintenance-mode/) for the full runbook: what everyone else sees, the
-exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a
-known limitation on tabs left open in the background.
-
-### Change history
-
-> **Added in 1.2**
-
-Changes to the toggles on this tab — registration mode, file uploads, and maintenance mode —
-are recorded with the admin who made them and when. There is no UI for this yet; read the
-trail from [`GET /api/v1/admin/action-log/`](/v1.1/api/admin/#action-log). See
-[Who turned it on?](/v1.1/administration/maintenance-mode/#who-turned-it-on--the-action-log) for the incident-retro
-walkthrough.
-
 ## Users tab
 
 Lists all accounts on the instance, paginated 50 per page. Use the search bar to filter by username, display name, or email address.
@@ -129,14 +93,6 @@ The `set_site_admin` management command sets **both** flags together for conveni
 #### Force password reset
 
 Sets `must_change_password = true` on the user. The next time they log in, they are presented with a password-change dialog before accessing the application. Useful after a suspected credential compromise.
-
-#### Clear lockout
-
-> **Added in 1.2**
-
-Clears the per-account login lockout (5 failed login attempts within 5 minutes — see [Rate limiting](/v1.1/architecture/deployment/#rate-limiting)) immediately, letting the user log in again without waiting out the rest of the 5-minute window.
-
-A successful password reset already clears this automatically, so **Clear lockout** is for the case where that isn't an option — for example the user contacts support directly instead of using the reset-password flow, or reset emails aren't reaching them. It is safe to click at any time: if the account isn't currently locked out, nothing happens.
 
 ## Invite Links tab
 

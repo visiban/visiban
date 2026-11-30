@@ -1,23 +1,17 @@
 ---
-title: "Import a Trello board in minutes"
+title: "Import from Trello"
 lastUpdated: false
 ---
 
-<a id="import-from-trello"></a>
+> **Added in 1.2**
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
-Export the board from Trello as JSON, click **Import** on the Dashboard or a group page, then **Import a Trello export**. Review the preview, and Visiban creates a **new board** from it.
-
-**Why it matters:** Lists, cards, labels, checklists, comments, and attachment links come across, and a preview shows how they map before anything is created.
+Bring a Trello board into Visiban in a few minutes. You export the board from Trello as a JSON file, upload it, review a preview, and Visiban creates a **new board** from it.
 
 :::note[What is not supported]
 - Importing into an **existing** board. The import always creates a new board.
 - Attachment files. Only attachment links are imported.
 - Jira or other tools. Only Trello JSON exports are supported.
 :::
-
-**By the numbers:** files up to 25 MB by default (administrators can change this with `IMPORT_MAX_SIZE_BYTES`), 5,000 cards, 10 imports per hour. See [Limits](#limits).
 
 ## Export your board from Trello
 
@@ -60,9 +54,7 @@ The review step shows what the import will create. Change any option you like. T
 
 **Members.** See [Member matching and privacy](#member-matching-and-privacy).
 
-Click **Create board**. You see an upload progress bar, then **Creating board…**.
-
-**Watch out:** keep the window open until it finishes. The import runs while you wait (there is no background job yet), so very large boards can take a minute.
+Click **Create board**. You see an upload progress bar, then **Creating board…**. Keep the window open until it finishes. The import runs while you wait (there is no background job yet), so very large boards can take a minute.
 
 ## What gets imported
 
@@ -71,7 +63,7 @@ Click **Create board**. You see an upload progress bar, then **Creating board…
 | Lists | Columns, in the same order. Archived lists are skipped by default. If you include them, they are imported along with their archived cards. |
 | Cards | Cards with the title (up to 500 characters), description, due date, archived state, and original creation time. The due date is imported as a date, in UTC. |
 | Labels | Labels. Each Trello color maps to the closest Visiban color. Unnamed labels are named after their color. Duplicate names get a " (2)" suffix. |
-| Checklists | One checklist per card. Visiban supports one checklist per card, so multiple Trello checklists are combined, and each item is prefixed with `Checklist name: `. New in 1.3: each item keeps its due date and its assigned member (matched like card members, see below). |
+| Checklists | One checklist per card. Visiban supports one checklist per card, so multiple Trello checklists are combined, and each item is prefixed with `Checklist name: `. |
 | Comments | Comments, with their original timestamps, posted under your name with the Trello author's name kept beside it. See [Comment authors](#comment-authors). Comments over 10,000 characters are shortened; card descriptions over 50,000 characters are too. The preview warns when this happens. |
 | Attachments | Links are added to the card description under **Attachments (imported from Trello)**. The files themselves are not copied. |
 | Members | Matched to Visiban users when possible. See below. |
@@ -90,12 +82,10 @@ The preview shows only **how many** members matched, never who. This stops the i
 
 **Add matched members to this board** is off by default.
 
-- **On:** matched users become board members with the Member role. They are assigned to their cards (the first matched Trello member on each card) and to their checklist items. *(1.3+)* Each person added gets a [board invite notification](/v1.2/features/notifications/#board-invite-notifications) saying you added them while importing from Trello, unless they turned board invite notifications off (#2122).
-- **Off:** cards and checklist items are unassigned.
+- **On:** matched users become board members with the Member role. They are assigned to their cards (the first matched Trello member on each card).
+- **Off:** cards are unassigned.
 
-A checklist item assigned to someone who did not match imports unassigned.
-
-Either way, comments are attributed to you (see below). Apart from that board invite notice, importing sends no notifications: nobody is told about the cards, checklist items, comments or @mentions it creates.
+Either way, comments are attributed to you (see below). Importing never sends notifications.
 
 ## Comment authors
 

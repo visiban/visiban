@@ -1,23 +1,15 @@
 ---
-title: "Run your instance from one panel"
+title: "Admin Panel"
 lastUpdated: false
 ---
 
-The admin panel at `/admin` is where site admins manage users, registration, invites, and instance settings.
+The admin panel at `/admin` is the primary interface for managing your Visiban instance. It is only accessible to site admins.
 
-**Why it matters:** Most day-to-day admin work (adding a user, closing sign-ups, revoking a leaked invite, turning on maintenance mode) happens here without a shell.
+## Settings tab
 
-**The big picture:** The panel has two groups of sections. **Instance** holds **General** and **Email**; **People** holds **Users**, **Invite links**, and **Board invites**. Use **Find a setting** above the section list to jump to a setting by name (on a phone the list is a menu). The section is part of the address, so `/admin?tab=users` opens Users; the old `?tab=settings` opens General. It is accessible to site admins only.
-
-**Go deeper:** Every operation also has a [CLI alternative](#cli-alternatives). For the two-flag admin model, see [Site Admins](/v1.2/administration/site-admins/).
-
-## General and Email sections
-
-The **Instance** group controls registration, features, maintenance mode, and outbound email. Switches save as soon as you change them.
+Controls instance-wide registration behavior and feature availability.
 
 ### Registration mode
-
-Set who can create an account. Changes take effect within about 60 seconds, with no restart.
 
 | Mode | Who can create an account |
 |---|---|
@@ -25,7 +17,7 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 | **Invite-only** | Only users with a valid invite link can register — a site invite link, or *(1.2+)* a group invite a site admin emailed (see [Groups](/v1.2/features/groups/#new-users-on-invite-only-instances)) |
 | **Closed** | Nobody — all self-registration disabled |
 
-**Yes, but:** only new sign-ups are gated. Existing user sessions and OAuth-linked accounts are never affected.
+Changes take effect immediately with no restart required. Existing user sessions and OAuth-linked accounts are never affected — only new sign-ups are gated.
 
 ### Features
 
@@ -33,119 +25,73 @@ Set who can create an account. Changes take effect within about 60 seconds, with
 |---|---|---|
 | **File uploads** | On | When turned off, all users (including board admins) receive `403 Forbidden` when attempting to upload an attachment. Existing attachments are preserved and can still be viewed and downloaded. |
 
-**By the numbers:** feature changes take effect within about 60 seconds because of server-side caching. Toggling a feature never deletes or alters existing data.
+Feature changes take effect within approximately 60 seconds due to server-side caching. Toggling a feature does not delete or alter any existing data.
 
-### Email section
+### Email
 
-Open **Instance → Email**. Fields are saved together: change any of them and a Save bar appears with **Discard** and **Save email settings**. A **Currently sending with these settings** pill shows what is live right now.
+> **Added in 1.2**
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
-
-Configure the SMTP server for password-reset and email-verification messages, without editing environment variables or restarting the backend.
-
-*(1.3+)* **Who can change it:** only a superuser. Other site admins can view the settings and send a test email, but the fields are read-only for them. If none of your admins is a superuser, create one with `python manage.py createsuperuser` (see [Site admins](/v1.2/administration/site-admins/)).
-
-**Yes, but:** this is available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](/v1.2/administration/configuration/#configuring-smtp-from-the-admin-ui).
+Configure the SMTP server used for password-reset and email-verification messages, without editing environment variables or restarting the backend. Available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](/v1.2/administration/configuration/#configuring-smtp-from-the-admin-ui).
 
 ### Maintenance mode
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Put the whole instance into **read-only mode** during an upgrade or migration. It is off by default.
+Puts the whole instance into **read-only mode** while you run an upgrade or a migration. It is
+off by default.
 
 | Control | Effect |
 |---|---|
 | **Maintenance mode** toggle | When on, every write from a non-admin is rejected with `503 Service Unavailable`. Reads keep working. |
 | **Message** | Plain-text notice (max 1000 characters) shown to everyone while maintenance mode is on. Leave it blank to use the built-in default. |
 
-**How it works:** site admins are exempt and keep full read/write access (signed in through the browser or using a personal access token), but still see the notice. The setting lives in the database, so it survives a restart, and it takes effect immediately for every worker.
+Site admins are exempt and keep full read/write access — signed in through the browser or
+using a personal access token — but still see the notice. The setting lives in the database,
+so it survives a restart, and it takes effect immediately for every worker.
 
-### Personal access tokens
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
-Set how long the [personal access tokens](/v1.2/features/personal-access-tokens/) people create may live. Both fields are blank by default, which keeps the behavior of earlier releases. Each field saves when you leave it.
-
-| Field | Effect |
-|---|---|
-| **Maximum lifetime** (days, 1-365) | When set, every new token must have an expiry date no more than this many days from today. A token with no expiry, or a later one, is refused. Leave blank for no site maximum: people may then create tokens that never expire, and any expiry they set is still capped at one year. |
-| **Default expiry** (days, 1-365) | The expiry date the token form pre-fills, this many days from today. People can still change it. It cannot be longer than the maximum lifetime. Leave blank to pre-fill nothing. |
-
-**Yes, but:**
-
-- The policy applies to token **creation** only. Tokens that already exist keep the expiry they were created with, including tokens that never expire, and stay valid until they expire or are revoked. To end older long-lived tokens, ask their owners to revoke them; a password change also revokes all of an account's tokens.
-- It covers tokens created in the app and through `POST /api/v1/auth/tokens/`. The `provision_fuzz_token` management command, which an operator runs from a shell for CI, is not subject to it.
-- The default is a form pre-fill only: an API request that leaves out `expires_at` is not given the default. With a maximum set, such a request is refused.
-- Turning on a maximum changes what API clients must send: a script that creates tokens without `expires_at` starts getting `400 Bad Request`.
-
-Changes to either field are recorded in [Change history](#change-history) (`pat_max_lifetime.changed`, `pat_default_lifetime.changed`).
-
-**Go deeper:** [Maintenance Mode](/v1.2/administration/maintenance-mode/) is the full runbook: what everyone else sees, the exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a known limitation on tabs left open in the background.
-
-### Help links
-
-<span class="vb-version" title="Added in 1.3">1.3+</span>
-
-Choose where the app's "?" and "Learn more" links open. By default they open `docs.visiban.com` at the docs for your version. Set **Docs address** to send them to your own copy of the docs instead, for example an internal mirror on an air-gapped network. The field saves when you leave it, and leaving it blank clears it.
-
-| Field | Effect |
-|---|---|
-| **Docs address** | An `http://` or `https://` address, such as `https://docs.example.internal/visiban`. Links use it as given (a trailing slash is ignored) and add the page path, with no version added, so the address should serve one doc set. Blank uses the `VITE_DOCS_BASE_URL` address the image was built with, else `docs.visiban.com`. |
-
-**Yes, but:**
-
-- Anyone who can reach the instance can read this address, signed in or not: it is in every help link and in the public [site configuration](/v1.2/api/authentication/#site-configuration). So it can't contain a user name or password, and it can't have a `?` or `#` part.
-- Open tabs pick up a change the next time they reload site settings: on a page reload, after signing in, or when someone returns to the tab.
-- Changes to this field are recorded in [Change history](#change-history) (`docs_base_url.changed`).
-
-See [In-app help links](/v1.2/administration/configuration/#in-app-help-links) for the build-time alternative.
+See [Maintenance Mode](/v1.2/administration/maintenance-mode/) for the full runbook: what everyone else sees, the
+exempt endpoints that keep you from locking yourself out, the shell break-glass command, and a
+known limitation on tabs left open in the background.
 
 ### Change history
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Changes to the toggles in General (registration mode, file uploads, and maintenance mode) and, *(1.3+)*, to the docs address are recorded with the admin who made them and when.
+Changes to the toggles on this tab — registration mode, file uploads, and maintenance mode —
+are recorded with the admin who made them and when. There is no UI for this yet; read the
+trail from [`GET /api/v1/admin/action-log/`](/v1.2/api/admin/#action-log). See
+[Who turned it on?](/v1.2/administration/maintenance-mode/#who-turned-it-on--the-action-log) for the incident-retro
+walkthrough.
 
-**Yes, but:** there is no UI for this yet. Read the trail from [`GET /api/v1/admin/action-log/`](/v1.2/api/admin/#action-log). See [Who turned it on?](/v1.2/administration/maintenance-mode/#who-turned-it-on--the-action-log) for the incident-retro walkthrough.
+## Users tab
 
-## Users section
-
-Lists all accounts on the instance, 50 per page, with "Showing x–y of N" and **Previous**/**Next** below. Use the search box to filter by username, display name, or email address. The **All**, **Active**, **Deactivated** and **Admins** filters below it narrow the list further, each with the number of matching accounts; on a phone they are a select instead of pills. A deactivated admin counts under both **Deactivated** and **Admins**. The counts follow the search, so with a search typed they count only the matching accounts, and a row that stops matching the selected filter (for example one you just deactivated under **Active**) leaves the list: the page reloads, so it fills up again from the next page, or moves back a page if it was the last row there. A user you add takes its place in the list, which is sorted by username, so it may land on another page; with a search typed or a filter selected it shows up only if it matches them. **Add user** opens the new-account form; **Invite people** opens the email-invite form (see [Inviting by email](#inviting-by-email)). Your own row carries a **You** chip.
+Lists all accounts on the instance, paginated 50 per page. Use the search bar to filter by username, display name, or email address.
 
 ### User status badges
 
 | Badge | Meaning |
 |---|---|
 | **Admin** | User has site admin privileges (`is_site_admin`) |
-| **Superuser** | User is a Django superuser (`is_superuser`). Only another superuser can change a superuser's access or sign-in, so a site admin who is not a superuser sees a note instead of those actions |
 | **All content** | User can read and write every board and group on the instance (`can_access_all_content`) |
 | **Reset req.** | User will be prompted to set a new password on next login |
-| **Deactivated** (status pill) | Account is deactivated — user cannot log in. Active accounts show an **Active** pill |
+| **Inactive** | Account is deactivated — user cannot log in |
 
 ### Actions per user
 
 > **Changed in 1.2** — the less-frequent actions moved into a per-row overflow menu.
 
-Each row shows **Deactivate**/**Reactivate** and **Make admin**/**Demote admin** as inline text buttons, the actions admins reach for most often.
-
-The lower-frequency actions live behind the **More actions** (`⋮`) button at the end of the row, when each applies to that user:
-
-- **Grant all-content**/**Revoke all-content**
-- **Force password reset**
-- **Clear lockout**
-- **Restart onboarding tour**
-
-Deactivating, making or removing an admin, revoking all-content access, and clearing a lockout each open a confirmation under the row. A user who owns boards gets "`<name>` owns N boards. Choose a new owner for each before deactivating." and a **Transfer boards…** button instead.
-
-On a phone the row has only the **More actions** button, which opens a sheet from the bottom of the screen with the user's name and every row action, including **Deactivate** and **Make admin**, then **Cancel**. A confirmation replaces the list inside the sheet; its **Cancel** (or Esc) goes back to the list. For a user who owns boards the item reads **Transfer boards and deactivate…**, with "Choose a new owner for each of their N boards first" under it, and opens the transfer dialog full screen.
-
-Open the menu with a click, or with the keyboard: Tab to the button, Enter/Space/↓ to open, ↑/↓ to move between items, Esc to close. Every item is keyboard-navigable and screen-reader-labeled.
-
-*(1.3+)* **On a superuser account**, a site admin who is not a superuser does not see **Deactivate**, **Reactivate**, **Grant all-content**, **Revoke all-content**, **Force password reset**, or **Clear lockout**, because the API refuses them. The row says "Only a superuser can change this account's access or sign-in." instead. **Make admin** and **Restart onboarding tour** stay where they apply.
+Each row shows **Deactivate**/**Reactivate** and **Make admin**/**Demote admin** as inline
+text buttons — these are the actions admins reach for most often. The remaining, lower-frequency
+actions (**Grant all-content**/**Revoke all-content**, **Force password reset**, **Clear
+lockout**, and **Restart onboarding tour**, when each applies to that user) live behind the
+**More actions** (`⋮`) button at the end of the row. Open it with a click, or reach it with
+the keyboard (Tab to the button, Enter/Space/↓ to open, ↑/↓ to move between items, Esc to
+close) — every item in the menu is a fully keyboard-navigable, screen-reader-labeled control,
+not just a mouse target.
 
 #### Add user
 
-Creates a local account directly.
+Creates a local account directly. Fields:
 
 | Field | Notes |
 |---|---|
@@ -162,33 +108,25 @@ Copy the temporary password before closing the dialog — it is not shown again.
 
 #### Deactivate / Reactivate
 
-Deactivated accounts cannot log in. No data is deleted. Click **Reactivate** to reverse it at any time.
+Deactivated accounts cannot log in. No data is deleted. Can be reversed at any time by clicking **Reactivate**. On a superuser account, **Deactivate** and **Reactivate** are available to superusers only.
 
-- You cannot deactivate your own account from this panel.
-- On a superuser account, **Deactivate** and **Reactivate** are available to, and shown to, superusers only.
+You cannot deactivate your own account from this panel.
 
-**If the user owns any boards**, deactivation first opens a **Transfer boards & deactivate** dialog, because you cannot deactivate a board owner without reassigning ownership. Search for a new owner per board (any existing member counts, direct or through group membership) and confirm. Deactivation and the transfers happen together, atomically.
-
-**What else deactivation does:** it revokes any invite links the departing user created:
-
-- site invite links
-- *(1.2+)* the pending board invites they emailed (each board's admins see those invites move to **Revoked**)
-- their active, unused group invite links (each affected group's admins see them move to **Revoked**)
-
-Consumed single-use links are left as they are.
-
-*(1.2+)* It also turns off any public board share link the user turned on (links turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no admin and stop working at the upgrade instead; see the [upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x)); see [Board sharing](/v1.2/features/board/#when-a-share-link-ends-automatically).
+**If the user owns any boards**, deactivation opens a **Transfer boards & deactivate**
+dialog first — you cannot deactivate a board owner without reassigning ownership.
+Search for a new owner per board (any existing member — a direct board member or one who
+has access through group membership both count) and confirm; deactivation and the ownership
+transfers happen together, atomically. Deactivating the account also revokes any invite links
+the departing user created — site invite links and, *(1.2+)*, the pending board invites they
+emailed (each board's admins see those invites move to **Revoked**) and their active, unused group invite links (each affected group's admins see them move to **Revoked**). Consumed single-use links are left as they are. *(1.2+)* It also turns off any public board share link the user turned on (links turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no admin and stop working at the upgrade instead; see the [upgrade notes](/v1.2/administration/upgrade/#upgrading-to-12x)); see [Board sharing](/v1.2/features/board/#when-a-share-link-ends-automatically).
 
 <a id="make-admin-demote-admin"></a>
 
 #### Make admin / Demote admin
 
-Grants or revokes site admin status.
+Grants or revokes site admin status. You cannot change your own admin status — ask another site admin. **Demote admin** is not shown for an account that is still a superuser (the API refuses it); remove superuser status in the Django admin first. *(1.2+)* **Demote admin** also revokes the unused site invite links that user created; only an active site admin's site invite links create accounts.
 
-- You cannot change your own admin status. Ask another site admin.
-- **Demote admin** is not shown for an account that is still a superuser (the API refuses it). Remove superuser status in the Django admin first.
-- *(1.2+)* **Demote admin** also revokes the unused site invite links that user created; only an active site admin's site invite links create accounts.
-- The last active site admin on the instance cannot be demoted.
+The last active site admin on the instance cannot be demoted.
 
 <a id="grant-all-content-revoke-all-content"></a>
 
@@ -199,47 +137,44 @@ Grants or revokes site admin status.
 Controls the `can_access_all_content` flag independently of admin status (for accounts that are not superusers). When enabled, the user can read and write every board and group on the instance regardless of membership.
 
 - **Grant all-content** gives a user omniscient access without making them a site admin. This is useful for support engineers who need visibility into all boards but should not manage instance settings.
-- *(1.3+)* **Grant all-content** is available to, and shown to, superusers only, on every account (#1830). A site admin who is not a superuser can still **Revoke all-content** from an account that is not a superuser. See [Site Admins](/v1.2/administration/site-admins/#granting-and-revoking-content-access-separately).
-- *(1.3+)* Each grant and revoke, and each **Make admin** and **Demote admin**, is recorded with who did it in the [admin action log](/v1.2/api/admin/#action-log).
+- **Grant all-content** and **Revoke all-content** on a superuser account are available to superusers only.
 - **Revoke all-content** removes that access. The user will only see boards and groups they are explicitly a member of. It is not shown for a superuser account, because superuser status implies all-content access (the API refuses it); remove superuser status in the Django admin first.
 
-**The big picture:** `is_site_admin` (admin panel access) and `can_access_all_content` (board/group omniscience) are independent for accounts that are not superusers. A superuser always has both. See [Site Admins](/v1.2/administration/site-admins/) for a detailed explanation of the two-flag model and examples of common configurations.
+These two flags — `is_site_admin` (admin panel access) and `can_access_all_content` (board/group omniscience) — are independent for accounts that are not superusers (a superuser always has both). See [Site Admins](/v1.2/administration/site-admins/) for a detailed explanation of the two-flag model and examples of common configurations.
 
 :::tip
-The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently for accounts that are not superusers, use the admin panel actions described here. The user form in the [Django admin](/v1.2/administration/django-admin/) doesn't carry either flag; it only sets **Superuser status**, which implies both.
+The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently for accounts that are not superusers, use the admin panel toggles described here, or edit the user directly in the [Django admin](/v1.2/administration/django-admin/) at `/admin/accounts/user/`.
 :::
 
 #### Force password reset
 
-Sets `must_change_password = true` on the user. At their next login, they get a password-change dialog before accessing the application. Use it after a suspected credential compromise. On a superuser account it is available to, and shown to, superusers only.
+Sets `must_change_password = true` on the user. The next time they log in, they are presented with a password-change dialog before accessing the application. Useful after a suspected credential compromise. On a superuser account it is available to superusers only.
 
 #### Restart onboarding tour
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Clears `has_completed_tour` for a user, so they see the [onboarding tour](/v1.2/getting-started/onboarding-tour/) again the next time they open a board. It is the admin-initiated equivalent of the self-service **Restart onboarding tour** button in Settings → Behavior.
-
-It is shown only when the user has already completed the tour, since there is nothing to reset otherwise. No data is changed beyond the flag.
+Clears `has_completed_tour` for a user, so they see the [onboarding tour](/v1.2/getting-started/onboarding-tour/) again the next time they open a board — the admin-initiated equivalent of the self-service **Restart onboarding tour** button in Settings → Behavior. Only shown when the user has already completed the tour — there is nothing to reset otherwise. No data is changed beyond the flag.
 
 #### Clear lockout
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Clears the per-account login lockout immediately, so the user can log in again without waiting out the rest of the 5-minute window. The lockout is 5 failed login or password-change attempts within 5 minutes; see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting). On a superuser account this is available to, and shown to, superusers only.
+Clears the per-account login lockout (on a superuser account this is available to superusers only; 5 failed login or password-change attempts within 5 minutes — see [Rate limiting](/v1.2/architecture/deployment/#rate-limiting)) immediately, letting the user log in again without waiting out the rest of the 5-minute window.
 
-**Yes, but:** a successful password reset already clears the lockout. Use **Clear lockout** when that isn't an option, for example the user contacts support instead of using the reset flow, or reset emails aren't arriving. It is safe at any time: if the account isn't locked out, nothing happens.
+A successful password reset already clears this automatically, so **Clear lockout** is for the case where that isn't an option — for example the user contacts support directly instead of using the reset-password flow, or reset emails aren't reaching them. It is safe to click at any time: if the account isn't currently locked out, nothing happens.
 
-## Invite links section
+## Invite Links tab
 
 > **Added in 1.0**
 
-Create and manage invite links for instance-wide registration. Links matter only when registration mode is **Invite-only** (see [General and Email sections](#general-and-email-sections)), but you can create them in any mode and activate them later.
+The **Invite Links** tab lets site admins create and manage invite links for instance-wide registration. Invite links are only relevant when the instance registration mode is set to **Invite-only** (see [Settings tab](#settings-tab)), but links can be created regardless of the current mode and activated later.
 
-Invite links work for password and OAuth registration (Google, GitHub, GitLab, OIDC). When a new user follows a join link and chooses OAuth, the token is carried through the IdP redirect and consumed on successful signup.
+Invite links work for both password-based and OAuth registration (Google, GitHub, GitLab, OIDC). When a new user follows a join link and chooses OAuth, the token is carried through the IdP redirect automatically and consumed on successful signup.
 
 ### Link list
 
-Each row shows:
+Each row in the list shows:
 
 | Column | Description |
 |---|---|
@@ -251,18 +186,16 @@ Each row shows:
 
 Links that Visiban emailed (see [Inviting by email](#inviting-by-email)) carry an **Emailed** badge and never show a copyable link, because the token exists only in the email.
 
-*(1.3+)* The list shows every active link and only the most recent used, expired, or revoked ones. When older ones are left out, a note above the list says so: "Older used, expired, or revoked links are not shown. N links in total."
-
 ### Creating a new invite link
 
-Select **New link** to open the creation form.
+Click **New invite link** to open the creation dialog. Fields:
 
 | Field | Notes |
 |---|---|
 | **TTL** | Time-to-live for the link — choose from preset durations (1 hour, 24 hours, 7 days, 30 days) or enter a custom value |
 | **Single-use** | When enabled, the link is automatically revoked after the first successful registration |
 
-After you click **Create**, the dialog shows the full join URL (`/join/<token>`) **once**. Copy it immediately. The token prefix stays visible in the list for reference.
+After clicking **Create**, the full join URL (`/join/<token>`) is displayed **once** in the dialog. Copy it immediately — it is not shown again. The token prefix remains visible in the list for reference.
 
 :::caution
 The full join URL is only revealed at creation time. If you close the dialog without copying it, you must revoke the link and create a new one.
@@ -272,40 +205,29 @@ The full join URL is only revealed at creation time. If you close the dialog wit
 
 > **Added in 1.2** (#731)
 
-Under **Users**, select **Invite people**, enter an address and select **Send invite**. Visiban creates a single-use link that expires in 7 days (the API also accepts 1 or 30) and sends it from the instance's sender address. The address is not stored.
+Above the link list, the **Invite by email** section lets you have Visiban email an invite straight to an address: enter it and select **Send invite**. Visiban creates a single-use link that expires in 7 days (the API also accepts 1 or 30) and sends it from the instance's sender address. The address is not stored. Emailed links count toward their own limit of 200 pending, not the 50 shareable links, and can be revoked like any other link. See [Site Admins](/v1.2/administration/site-admins/) for the API and rate-limit details.
 
-Emailed links count toward their own limit of 200 pending, not the 50 shareable links, and can be revoked like any other link. See [Site Admins](/v1.2/administration/site-admins/) for the API and rate-limit details.
-
-**Yes, but:** when emailing isn't possible, the form is replaced by a note. It points to **Site admin → Email** (select it to open the Email section) and reminds you that email invites must be enabled (`INVITE_EMAIL_ENABLED`, see [Configuration](/v1.2/administration/configuration/)). On a demo site the note just says email invites are disabled. You can still create shareable links as usual.
+When emailing isn't possible, the section is replaced by a note that points to **Settings → Email** (select it to open the Settings tab) and reminds you that email invites must be enabled (`INVITE_EMAIL_ENABLED`, see [Configuration](/v1.2/administration/configuration/)). On a demo site the note just says email invites are disabled. You can still create shareable links as usual.
 
 ### Revoking a link
 
 Click **Revoke** on any active link to invalidate it immediately. Revoked links cannot be re-activated. Users who attempt to use a revoked link receive a clear error message.
 
-## Board invites section
+## Board Invites tab
 
-<span class="vb-version" title="Added in 1.2">1.2+</span>
+> **Added in 1.2**
 
-Audit the invites of **every board** on the instance, or revoke a leaked link, without being a member of the board. The tab lists invites board admins emailed and shareable invite links they created. Board admins manage their own board's invites from **Board Settings → Members**.
+The **Board Invites** tab lists the invites of **every board** on the instance — invites board admins emailed and shareable invite links they created — so you can audit them or revoke a leaked link without being a member of the board. Board admins manage their own board's invites from **Board Settings → Members**.
 
-Pick a **Status** (Pending, the default; Used; Expired; Revoked; or All). Each row shows:
+Pick a **Status** (Pending, the default; Used; Expired; Revoked; or All). Each row shows the board, the role the invite grants, how it was delivered (**Email** or **Link**), its status, when it expires, and who created it (**—** when that account was removed). An **Existing accounts only** tag means a new person couldn't create an account from the invite on this site right now — always the case for a shareable link on an invite-only site. The list shows 50 invites per page.
 
-- the board
-- the role the invite grants
-- how it was delivered (**Email** or **Link**)
-- its status
-- when it expires
-- who created it (**—** when that account was removed)
+The tab shows each invite's **stored** status. Unlike the board's own list, it does not check whether the invite's creator is still an admin of the board: an invite whose creator was demoted can show **Pending** here while the board's list shows it as revoked and nobody can join with it. Revoke it here to make that permanent. The **Existing accounts only** tag is likewise a best-effort hint; registration re-checks everything.
 
-An **Existing accounts only** tag means a new person couldn't create an account from the invite on this site right now (always so for a shareable link on an invite-only site). The list shows 50 invites per page.
-
-To stop an invite immediately, select **Revoke** on a pending invite and then **Revoke invite** in the confirmation that opens under it. Anyone with the board open sees it leave their invite list. Used invites can't be revoked. The API is documented in [Admin API — Board invites](/v1.2/api/admin/#board-invites).
-
-**Yes, but:** the tab shows each invite's **stored** status and, unlike the board's own list, does not check whether the creator is still a board admin. An invite whose creator was demoted can show **Pending** here while the board's list shows it revoked and nobody can join with it. Revoke it here to make that permanent. The **Existing accounts only** tag is a best-effort hint; registration re-checks everything.
+Select **Revoke** on a pending invite and then **Confirm** to stop it working immediately. Anyone with the board open sees it leave their invite list. Used invites can't be revoked. The API is documented in [Admin API — Board invites](/v1.2/api/admin/#board-invites).
 
 ## CLI alternatives
 
-All admin-panel operations are also available via management commands, for scripting and automation.
+All admin-panel operations are also available via management commands for scripting and automation:
 
 ```bash
 # Grant site admin

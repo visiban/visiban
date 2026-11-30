@@ -1,24 +1,9 @@
 ---
-title: "Organize boards into groups and subgroups"
+title: "Groups API"
 lastUpdated: false
 ---
 
-Create a group with `POST /api/v1/groups/` and a `name`; list the groups you can reach with `GET /api/v1/groups/`.
-
-```bash
-curl -X POST -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
-  -d '{"name": "Engineering"}' http://localhost:8000/api/v1/groups/
-```
-
-**Why it matters:** group access decides which boards a user sees, and the default member role no longer has any effect.
-
-**By the numbers:** `GET /api/v1/groups/` is paginated: `?offset` defaults to `0`, `?page_size` defaults to `50` (max `200`). Subgroups nest at most 6 levels deep.
-
-**Yes, but:** the list can include groups you have no access to, returned navigation-only with their fields withheld. See [Ancestor groups](#ancestor-groups-navigation-only).
-
-**Go deeper:** [Members](#members), [Boards](#boards), [Invite links](#invite-links), [Shared labels](#group-shared-labels), [Board defaults](#board-defaults), [Join](#join-public).
-
-**The big picture:** groups organize boards into a hierarchy — subgroups, shared members, shared labels, and board defaults. Shared labels are copied onto boards created in the group. `allowed_priorities` is also copied but is deprecated and not enforced ([#1429](https://gitlab.com/visiban/visiban/-/issues/1429)), and the default member role is deprecated and has no effect ([#1430](https://gitlab.com/visiban/visiban/-/issues/1430)).
+Groups organize boards into a hierarchy — subgroups, shared members, shared labels, and board defaults. Shared labels and `allowed_priorities` are copied onto boards created in the group; the default member role is deprecated and has no effect ([#1430](https://gitlab.com/visiban/visiban/-/issues/1430)).
 
 ## Groups
 
@@ -56,7 +41,7 @@ List all groups accessible to the current user: groups they belong to, their sub
 ```
 
 :::note[Response shape differs from `GET /api/v1/groups/{id}/`]
-The list endpoint uses a leaner `GroupSerializer` that **omits** `ancestors`; only the single-object retrieve (`GET /api/v1/groups/{id}/`) returns it, so reading `entry.ancestors` from the list gives `undefined`. Fetch the single group for the ancestor chain.
+The list endpoint uses a leaner `GroupSerializer` that **does not** include the `ancestors` field — only the single-object retrieve endpoint (`GET /api/v1/groups/{id}/`) returns `ancestors`. Clients iterating the list and reading `entry.ancestors` will get `undefined`. Fetch the single group if you need the ancestor chain.
 :::
 
 ### `POST /api/v1/groups/`
@@ -64,7 +49,7 @@ Create a group. Any authenticated user may create a top-level group. Creating a 
 
 > **Added in 1.2**
 
-**Watch out:** A subgroup create that arrives while its parent (or an ancestor of it) is being deleted waits for the delete to finish and then answers the same `400` as for an unknown `parent`, with nothing created; a delete that arrives while the create is in flight waits for it and then deletes the new subgroup with the rest of the tree (#1719).
+A subgroup create that arrives while its parent (or an ancestor of it) is being deleted waits for the delete to finish and then answers the same `400` as for an unknown `parent`, with nothing created; a delete that arrives while the create is in flight waits for it and then deletes the new subgroup with the rest of the tree (#1719).
 
 **Request**
 ```json
@@ -91,27 +76,16 @@ Get group details.
 | `parent_name` | string\|null | Parent group display name (convenience field), or `null` |
 | `owner` | object | `{ "id", "username", "display_name", "avatar_url" }` |
 | `member_count` | integer | Total number of direct members (does not include inherited) |
-| `member_preview` | array | *(1.3+)* Up to the first five direct members by join date, each `{ "id", "username", "display_name", "avatar_url" }` (no email). Read-only. Use `member_count` for the total. Fetched in two bounded queries for the whole list, however many groups it holds (#2487, #2557). |
 | `board_count` | integer | Number of boards directly in this group |
 | `subgroup_count` | integer | Number of direct subgroups |
 | `is_starred` | boolean | Whether the requesting user has starred this group |
 | `shared_labels` | array | Labels shared across all boards in this group |
 | `default_board_member_role` | string | Returned for navigation-only groups as well (see [Ancestor groups](#ancestor-groups-navigation-only)). **Deprecated (#1430).** Has no effect and is kept only for API compatibility; marked `deprecated: true` in the OpenAPI schema. Stored but not read by any code path; group members' board access comes from their group role (scaffold, see [Field Enforcement](/v1.2/architecture/field-enforcement/)) |
-| `allowed_priorities` | array | **Deprecated (#1429).** Kept only for API compatibility and marked `deprecated: true` in the OpenAPI schema; still accepted and returned unchanged, and removed only in a future major release. Advisory: copied onto a board's `allowed_priorities` when the board is created through `POST /groups/{id}/boards/`; it does not restrict card priorities, because the board-level field is deprecated and not enforced either. Duplicate entries are silently de-duplicated (order of first occurrence is kept); a submitted list longer than 100 entries is rejected with `400 Bad Request`. |
+| `allowed_priorities` | array | **Advisory.** Copied onto a board's `allowed_priorities` when the board is created through `POST /groups/{id}/boards/`; it does not restrict card priorities, because the board-level field is not enforced either. Empty array means all priorities allowed. Duplicate entries are silently de-duplicated (order of first occurrence is kept); a submitted list longer than 100 entries is rejected with `400 Bad Request`. |
 | `ancestors` | array | Ordered list of ancestor groups from root to immediate parent. Each entry is `{ "id": 1, "name": "Acme Corp" }`. Empty for top-level groups. **Only present on this single-object retrieve endpoint** — the list endpoint (`GET /api/v1/groups/`) omits `ancestors`. |
 | `created_at` | string | ISO 8601 timestamp |
 | `navigation_only` | boolean | *(1.2+)* `true` when the requesting user has no access to this group itself and it is returned only so navigation (tree, breadcrumbs) keeps working; its fields are withheld. See [Ancestor groups](#ancestor-groups-navigation-only). |
 | `can_place_boards` | boolean | *(1.2+)* `true` when the requesting user may place a board in this group — create one through [`POST /groups/{id}/boards/`](#post-apiv1groupsidboards), move one in with `POST /boards/{id}/move-group/`, or import one into it. See [Board placement](#board-placement-can_place_boards). |
-| `health_status` | string\|null | *(1.3+)* The group's own health status: `"on_track"`, `"at_risk"` or `"off_track"`, or `null` to inherit from the nearest ancestor group that sets one (default: `null`). Writable by a group admin; any other value returns `400 Bad Request`. See [Health Status](/v1.2/features/health-status/). |
-| `effective_health_status` | string\|null | *(1.3+)* Read-only. `health_status` when set, otherwise the `health_status` of the nearest ancestor that sets one (at most six groups up), otherwise `null`. Computed on every read: a change to a group applies at once to every subgroup and board below it that does not set its own value. |
-| `health_status_source` | object\|null | *(1.3+)* Read-only. `{ "id", "name", "changed_at" }` of the ancestor group that supplies `effective_health_status`; `null` when `health_status` is set on this group or nothing applies. `changed_at` (#2242) is when that group's own status was last set, or `null`. |
-| `health_status_changed_at` | string / null | Read-only. When the group's own `health_status` was last set or confirmed (ISO 8601), or `null` if never recorded (including a status set before 1.3's history existed). Added in 1.3 (#2242). |
-| `health_status_changed_by` | object / null | Read-only. Who last set or confirmed it, as `{ "id", "username", "display_name", "avatar_url" }` (the `owner` shape), or `null` for a removed account, an automatic change or no recorded change. Added in 1.3 (#2242). |
-| `health_status_note` | string / null | Read-only. The note given with the last set or confirm (at most 280 characters), or `null`. Added in 1.3 (#2242). |
-| `health_review_days` | integer / null | *(1.3+)* "Review status every N days": `1` to `365`, or `null` for off (default: `null`). Writable by a group admin; `0`, `366` or a non-integer returns `400 Bad Request`. Applies to the group's own status and to the status its subgroups and boards inherit from it. Added in 1.3 (#2244). |
-| `health_review_due_at` | string / null | *(1.3+)* Read-only. When the status shown is due for review (ISO 8601): `health_status_changed_at` + `health_review_days` when the group sets its own status, or the source group's `changed_at` + that group's `health_review_days` when it is inherited. `null` when that setting is off, nothing applies, or the change time was never recorded. A confirm (`POST .../health-status/` with the same value) moves it forward. Added in 1.3 (#2244). |
-
-The health fields are returned on every group payload (list, retrieve, `/subgroups/`, create, update, `board-defaults`, `transfer-ownership`, the invite join response and the `group.created` / `group.updated` events). Changing a group's `health_status` or `health_review_days` sends `group.updated` on that group's channel only. *(1.3, v1 limit)* It sends nothing to the channels of its subgroups or of the boards below it, even though their `effective_health_status` or `health_review_due_at` changes: a client showing one of them sees the new value on its next read. In the web client an open subgroup page shows it after a reload; an open board page after a reload or a reconnect, which refetches the whole board.
 
 #### Board placement (`can_place_boards`)
 
@@ -132,16 +106,14 @@ Placing a board in a group requires the group admin role on that group or on one
 
 > **Added in 1.2**
 
-Group access is inherited downward only: membership in a subgroup grants nothing on its parent. The list and retrieve endpoints still return the ancestors of a user's groups so clients can render the navigation drawer's group tree and breadcrumbs, but a group the user has no access to itself — not a member of it or of one of its ancestors within the 6-level walk — is returned with `navigation_only: true` and these fields withheld (set to empty values):
+Group access is inherited downward only: membership in a subgroup grants nothing on its parent. The list and retrieve endpoints still return the ancestors of a user's groups so clients can render the sidebar tree and breadcrumbs, but a group the user has no access to itself — not a member of it or of one of its ancestors within the 6-level walk — is returned with `navigation_only: true` and these fields withheld (set to empty values):
 
 | Field | Value for a navigation-only group |
 |---|---|
 | `description` | `""` |
 | `member_count`, `board_count`, `subgroup_count` | `0` |
-| `member_preview` | `[]` *(1.3+)* |
 | `shared_labels` | `[]` |
 | `allowed_priorities` | `[]` |
-| `health_status`, `effective_health_status`, `health_status_source`, `health_status_changed_at`, `health_status_changed_by`, `health_status_note`, `health_review_days`, `health_review_due_at` | `null` *(1.3+)* |
 
 `id`, `name`, `parent`, `parent_name`, `owner`, `created_at`, `default_board_member_role`, `is_starred` and (on retrieve) `ancestors` are returned as for a member. `default_board_member_role` is returned intentionally: it is a required enum with no empty value, it is deprecated with no effect, and it is not sensitive. Ownership alone does not count as membership here, the same as for the nested routes and *(1.2+)* the list itself, which no longer returns a group only because the caller owns it (#1829). `owner` (public profile fields only, no email) is returned because clients require it; an ancestor's owner is normally also a member there, but an owner whose membership was removed is still named. Every key stays in the response with a value of its documented type, so existing clients keep parsing it; read `navigation_only` to tell withheld values from real zeros. This matches the nested routes, which already answer `403` to such a user (`/members/`, `/boards/`, `/subgroups/`, `/labels/`, `/descendant-boards/`, `/descendant-boards/paged/`, `/star/`), and the group WebSocket channel, which does not admit them. Users with access to all content always receive every field.
 
@@ -152,7 +124,7 @@ Group access is inherited downward only: membership in a subgroup grants nothing
 ### `PUT /api/v1/groups/{id}/` / `PATCH /api/v1/groups/{id}/`
 Update group fields. Both `PUT` and `PATCH` are accepted. Requires group admin.
 
-**Writable fields:** `name`, `description`, `parent`, `health_status` *(1.3+)*, `default_board_member_role`, `allowed_priorities` (both deprecated). The latter two duplicate what [`PATCH /groups/{id}/board-defaults/`](#board-defaults) does — either endpoint can set them.
+**Writable fields:** `name`, `description`, `parent`, `default_board_member_role`, `allowed_priorities`. The latter two duplicate what [`PATCH /groups/{id}/board-defaults/`](#board-defaults) does — either endpoint can set them.
 
 **Changing `parent`** *(1.2+)*. Sending the group's current `parent` value is not a change and needs nothing beyond group admin. A change is accepted only when, in this order:
 
@@ -174,47 +146,19 @@ Changing `parent` revokes unused invite links in the moved subtree whose creator
 
 An update that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). A `parent` that is deleted meanwhile answers the unknown-parent `400`.
 
-### `POST /api/v1/groups/{id}/health-status/`
-
-*(1.3+, #2242)* Set or confirm the group's own health status. This is the explicit action behind the editor's **Save** and **Confirm status**: it always records a history row, even when `status` equals the current value (a *reconfirm*, which refreshes `health_status_changed_at`), and it is the only write that stores a note. A `PATCH`/`PUT` of `health_status` (and a create, or a Django admin edit) records a row only when the value changes, with no note. Group admin only (`403 Forbidden` otherwise; `404 Not Found` for a group you cannot see).
-
-| Field | Type | Description |
-|---|---|---|
-| `status` | string / null | Required. `"on_track"`, `"at_risk"` or `"off_track"`, or `null` to clear the group's own value (inherit). Clearing when nothing is set here returns `400` (`{"status": ["Nothing set here to confirm."]}`). |
-| `note` | string / null | Optional. The reason, at most 280 characters (`400` if longer). Surrounding whitespace is trimmed, line breaks become spaces, and an empty note is stored as `null`. |
-
-**Response `200 OK`:** the group, with the same fields as a `PATCH` response. Sends `group.updated`, like any group edit.
-
-### `GET /api/v1/groups/{id}/health-history/`
-
-*(1.3+, #2242)* The group's own health status changes, newest first, at most 20 per request. When `has_more` is `true`, repeat the request with `?offset=20`, `?offset=40`, and so on to reach older changes (optional; default 0). Needs access to the group itself (a membership in it or a group above it): a group you see only on the path to one of yours (`navigation_only`), or one you cannot see, answers `404 Not Found`.
-
-```json
-{
-  "results": [
-    {"from_status": "on_track", "to_status": "at_risk", "changed_by": {"id": 3, "username": "priya", "display_name": "Priya", "avatar_url": ""}, "changed_at": "2026-11-14T10:00:00Z", "note": "vendor slipped API delivery", "kind": "manual", "reason": null}
-  ],
-  "has_more": false
-}
-```
-
-A row whose `from_status` equals `to_status` is a reconfirm. A `null` status means "nothing set here" (inherit). `changed_by` is `null` for a removed account or an automatic change. *(1.3+, #2245)* Each row also has `kind` and `reason`, the same fields as the [board health history](/v1.2/api/boards/#get-apiv1boardsidhealth-history). A group's status is never calculated, so a group row is always `kind: "manual"` with `reason: null`. `has_more` is `true` when older changes exist; they are kept (they are deleted only with the group) but this endpoint does not page past the 20 most recent. History is never imported or exported. These endpoints and fields follow the 1.0+ API stability rules: fields may be added, never removed or retyped.
-
 ### `DELETE /api/v1/groups/{id}/`
-Delete a group. Requires the group owner, who must also hold an admin membership on the group itself, or a site admin. *(1.3+)* The owner must hold an admin membership on the group itself; ownership alone, or a membership on a subgroup or an ancestor, is not enough, and the caller gets the same `403`. A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`; a caller who cannot see the group at all gets `404`.
+Delete a group. Requires group owner or site admin. A group member who is not the owner gets `403 Forbidden` with `{"detail": "Only the group owner can delete this group."}`; a caller who cannot see the group at all gets `404`.
 
 > **Added in 1.2**
 
 A delete that arrives while the same group is being deleted, or while an invite to it (or to one of its subgroups) is being redeemed or a board is being placed in it or one of its subgroups, waits for that request to finish. A second delete of the same group then answers `404`, and a delete that waited behind an ownership transfer away from the caller answers `403` (#1638). It also waits for an in-flight write to the group or its subgroups — a subgroup create, an update, a board-defaults or member role change, an invite link create, send or revoke, a label create or update, a star, an ownership transfer, or a board import into the group — and then proceeds against what that write left: it deletes the new or changed rows with the group, detaches an imported board from it (the board itself is kept), and answers `403` if the write was an ownership transfer away from the caller (#1719).
-
-*(1.3+)* Deleting a group deletes its subgroups with it, and the boards in the group and its subgroups become personal boards (`group` becomes `null`). After the delete commits, `group.deleted` is sent on the group's channel and on each ancestor's channel (parent and higher), and on each deleted subgroup's own channel with that subgroup's `id`; each of those boards receives `board.updated` on its [board channel](/v1.2/api/websockets/#board-channel) with `group`, `group_name` and `group_detail` cleared, recorded in its change feed. Before 1.3 only the group's own and its direct parent's `group.deleted` were sent, so open subgroup pages and board pages kept their old group until reloaded (#1742).
 
 ---
 
 ## Members
 
 ### `GET /api/v1/groups/{id}/members/`
-List group members. Requires group membership. Returns every direct and inherited member as one array; under a large root group that is the root's whole membership, so use [`members/paged/`](#get-apiv1groupsidmemberspaged) for bounded pages.
+List group members. Requires group membership.
 
 **Response** — array of member objects:
 
@@ -226,25 +170,6 @@ List group members. Requires group membership. Returns every direct and inherite
 | `joined_at` | string / null | ISO 8601 timestamp of when the membership was created; `null` for inherited members |
 | `is_inherited` | boolean | `true` when the member's access comes from a parent (ancestor) group rather than a direct membership on this group |
 | `inherited_from` | string / null | Display name of the ancestor group that grants access, when `is_inherited` is `true`; `null` otherwise |
-| `has_all_content_access` | boolean | Whether the member has all-content access, which resolves to full access and overrides `role`. Present on every row only when the requesting user is a group admin; omitted otherwise. *(1.3+)* |
-| `is_site_admin` | boolean | Whether the member is a site admin. Only a site admin can change or remove a site admin's membership ([`PATCH`](#patch-apiv1groupsidmembersuser_id) and `DELETE` answer `403` for anyone else), so clients use it to withhold those controls. Present on direct rows (`is_inherited: false`) only when the requesting user is a group admin; omitted on inherited rows and for other readers. *(1.3+, #2164)* |
-
-### `GET /api/v1/groups/{id}/members/paged/`
-
-> **Added in 1.3**
-
-The same members as `GET /api/v1/groups/{id}/members/`, with the same access rule and the same per-row fields (including the admin-only `has_all_content_access` and `is_site_admin`), returned in pages (#1780). Requires group membership.
-
-**Query parameters**
-
-| Param | Notes |
-|---|---|
-| `offset` | Zero-based row offset (default `0`). An invalid or negative value is treated as `0`. |
-| `page_size` | Rows per page (default `50`, max `200`). An invalid, zero or negative value uses the default; a larger value is capped at `200`. |
-
-**Response** — `{count, offset, page_size, results}`, the standard [paginated envelope](/v1.2/api/#pagination).
-
-Rows are ordered direct members first, then inherited members by ancestor distance (nearest first), and by membership `id` within each. A user is listed once: as a direct member if they have a direct row, otherwise from the nearest ancestor whose role grants access. This order differs from the bare list's, which is not guaranteed to be stable. A membership added or removed during a walk shifts the rows after it, as with any offset-paginated endpoint.
 
 ### `PATCH /api/v1/groups/{id}/members/{user_id}/`
 Change a member's role. Requires group admin. Cannot modify the membership of a site admin who is a member of the group. The target must already have a membership in the group (the role of an inactive member can be changed); otherwise the response is the same `404 Not Found` whether the id is unknown, belongs to an inactive user, or belongs to an active user who is not a member.
@@ -259,7 +184,7 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (i
 
 > **Added in 1.2**
 
-Changing a member's role away from `admin` revokes their unused [invite links](#invite-links) in this group and its subgroups that they can no longer administer (for example through another admin membership on an ancestor), and each revoked link emits `invite_link.revoked` on its group's channel. This frees their slots under the 5-active-link cap. *(1.2+)* It also turns off the public [board share links](/v1.2/api/boards/#board-sharing) the member enabled on boards where they are no longer a board admin by another route, and each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](/v1.2/api/websockets/#share-link-events-since-13) event.
+Changing a member's role away from `admin` revokes their unused [invite links](#invite-links) in this group and its subgroups that they can no longer administer (for example through another admin membership on an ancestor), and each revoked link emits `invite_link.revoked` on its group's channel. This frees their slots under the 5-active-link cap. *(1.2+)* It also turns off the public [board share links](/v1.2/api/boards/#board-sharing) the member enabled on boards where they are no longer a board admin by another route, and each affected board receives a `board.updated` event.
 
 > **Added in 1.2**
 
@@ -279,7 +204,7 @@ Setting the owner's role to `admin` is accepted. Only active admins count toward
 A role change that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719). The same `404` answers a role change whose membership was removed while it waited.
 
 ### `DELETE /api/v1/groups/{id}/members/{user_id}/`
-Remove a member. Requires group admin. Cannot remove a site admin who is a member of the group. *(1.2+)* A removal that arrives while the group is being deleted, or while another removal of the same member is in flight, waits for it to finish and then answers `404`, with nothing written. Returns `204` when the membership is removed; *(1.2+)* removing the group owner, or the group's last active admin, returns `400 Bad Request` with the same `{detail, code}` body as `PATCH` above, `code` being `group_owner_protected` or `group_last_admin` (the owner leaves through [Transfer ownership](#transfer-ownership) or by deleting the group); the `400` for the last admin also applies when the remaining admins are deactivated, because only active admins count; with no membership the response is the same `404 Not Found` as for `PATCH`, and an inactive member can be removed. *(1.2+)* The removed member's unused invite links in this group and its subgroups that they can no longer administer are revoked, with an `invite_link.revoked` event per link. *(1.2+)* Removing an admin membership also turns off the public [board share links](/v1.2/api/boards/#board-sharing) the member enabled on boards where they are no longer a board admin by another route, with a `board.updated` event per board and, *(1.3+)* for board admins only, a [`share_link.updated`](/v1.2/api/websockets/#share-link-events-since-13) event per board.
+Remove a member. Requires group admin. Cannot remove a site admin who is a member of the group. *(1.2+)* A removal that arrives while the group is being deleted, or while another removal of the same member is in flight, waits for it to finish and then answers `404`, with nothing written. Returns `204` when the membership is removed; *(1.2+)* removing the group owner, or the group's last active admin, returns `400 Bad Request` with the same `{detail, code}` body as `PATCH` above, `code` being `group_owner_protected` or `group_last_admin` (the owner leaves through [Transfer ownership](#transfer-ownership) or by deleting the group); the `400` for the last admin also applies when the remaining admins are deactivated, because only active admins count; with no membership the response is the same `404 Not Found` as for `PATCH`, and an inactive member can be removed. *(1.2+)* The removed member's unused invite links in this group and its subgroups that they can no longer administer are revoked, with an `invite_link.revoked` event per link. *(1.2+)* Removing an admin membership also turns off the public [board share links](/v1.2/api/boards/#board-sharing) the member enabled on boards where they are no longer a board admin by another route, with a `board.updated` event per board.
 
 *(1.2+)* Deleting a user account removes all of that user's group memberships, so the Django admin's user delete applies the same minimum: it refuses to delete the last active admin of a group, or, in a bulk delete, every active admin of one. See [Django admin](/v1.2/administration/django-admin/).
 
@@ -292,21 +217,6 @@ List direct subgroups of this group that are visible to the requesting user. Req
 
 **Response** — array of `Group` summary objects (same shape as the list endpoint; `ancestors` is omitted for parity with `GET /api/v1/groups/`).
 
-### `GET /api/v1/groups/{id}/subgroups/paged/`
-
-> **Added in 1.3**
-
-The same subgroups as `GET /api/v1/groups/{id}/subgroups/`, with the same access rule and row shape, returned in pages (#1885). Ordered by subgroup `id`, oldest first, so a rename does not move a row and a new subgroup is added at the end.
-
-**Query parameters**
-
-| Param | Notes |
-|---|---|
-| `offset` | Zero-based row offset (default `0`). An invalid or negative value is treated as `0`. |
-| `page_size` | Rows per page (default `50`, max `200`). An invalid, zero or negative value uses the default; a larger value is capped at `200`. |
-
-**Response** — `{count, offset, page_size, results}`, the standard [paginated envelope](/v1.2/api/#pagination).
-
 ---
 
 ## Boards
@@ -318,26 +228,9 @@ A board is listed only when the caller's role on it resolves the same way as for
 
 Pass `?expand=group` to populate `group_detail` on each board (see [Expanding foreign-key fields](/v1.2/api/#expanding-foreign-key-fields)). *(1.2+)* The ancestor chain is resolved with one bulk fetch, so the query count does not grow with the number of boards (#1316).
 
-Returns every listed board as one array. In a flat organization with every board in one group that is every board, so use [`boards/paged/`](#get-apiv1groupsidboardspaged) for bounded pages.
-
-### `GET /api/v1/groups/{id}/boards/paged/`
-
-> **Added in 1.3**
-
-The same boards as `GET /api/v1/groups/{id}/boards/`, with the same access rule, per-board payload and `?expand=group` support, returned in pages (#1784). Ordered by board `id`, oldest first: editing a board does not move it, and a board created in the group is added at the end. A board moved into the group or newly made visible can insert an earlier row; a deletion, a move out, or lost access can skip one.
-
-**Query parameters**
-
-| Param | Notes |
-|---|---|
-| `offset` | Zero-based row offset (default `0`). An invalid or negative value is treated as `0`. |
-| `page_size` | Rows per page (default `50`, max `200`). An invalid, zero or negative value uses the default; a larger value is capped at `200`. |
-
-**Response** — `{count, offset, page_size, results}`, the standard [paginated envelope](/v1.2/api/#pagination).
-
 ### `POST /api/v1/groups/{id}/boards/`
 
-Create a board in this group. Requires group admin. Boards created here inherit the group's `shared_labels` and `allowed_priorities` automatically. The seeded `allowed_priorities` value is deprecated and not enforced on cards (see [Field Enforcement](/v1.2/architecture/field-enforcement/)).
+Create a board in this group. Requires group admin. Boards created here inherit the group's `shared_labels` and `allowed_priorities` automatically. The seeded `allowed_priorities` value is not enforced on cards (see [Field Enforcement](/v1.2/architecture/field-enforcement/)).
 
 > **Added in 1.2**
 
@@ -353,62 +246,6 @@ A create that arrives while the group is being deleted waits for the delete to f
 | `swimlane_name` | No | Label for the swimlane axis (e.g. `"Customer"`, `"Team"`). Defaults to `"General"`; truncated to 255 characters |
 
 Since 1.2, a body that is not a JSON object, or a non-string `swimlane_name`, returns `400 Bad Request` (a non-string `swimlane_name`, and a numeric or boolean body, returned `500` before).
-
-The body is validated by the same serializer as [`POST /api/v1/boards/`](/v1.2/api/boards/#post-apiv1boards), so every writable board field is accepted here, not just the four above. All are optional and take the same defaults and validation as on the board page: `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `health_status` (1.3+) and `default_preset` (1.3+) (field table under [`GET /api/v1/boards/{id}/`](/v1.2/api/boards/#get-apiv1boardsid)). A supplied `allowed_priorities` is overwritten by the group's own list when that list differs from the default four priorities.
-
-The board always lands in the group in the URL. A `group` key in the body is ignored, not validated and not an error (#1655), so a client that echoes a board object back does not get a `400`. To put the board somewhere else, create it with `POST /api/v1/boards/` and a `group`, or use [`POST /api/v1/boards/{id}/move-group/`](/v1.2/api/boards/#post-apiv1boardsidmove-group).
-
-**Response** `201 Created` with the board object, in the same shape as `GET /api/v1/boards/{id}/`. The caller becomes the board's owner and an `admin` member, and the board starts with the template's columns and one swimlane. `group_detail` is `null` (it is only populated with `?expand=group`). `allowed_priorities` is `[]` unless the request supplied a list or the group defines its own. Example:
-
-```json
-{
-  "id": 42,
-  "uid": "3a9f1c2d7e4b8a05",
-  "name": "Q3 Roadmap",
-  "description": "",
-  "owner": { "id": 7, "username": "maya", "display_name": "Maya", "avatar_url": "" },
-  "group": 5,
-  "group_name": "Platform",
-  "group_detail": null,
-  "member_count": 1,
-  "card_count": 0,
-  "archived_card_count": 0,
-  "stage_counts": [
-    { "uid": "8c41e0a9d2f35b76", "name": "Backlog", "color": "#6B7280", "card_count": 0 },
-    { "uid": "e17b3f02c9a4d658", "name": "To Do", "color": "#3B82F6", "card_count": 0 },
-    { "uid": "4d9a6c1e0b7f2385", "name": "Doing", "color": "#F59E0B", "card_count": 0 },
-    { "uid": "b25f8e7a01c3d964", "name": "Review", "color": "#8B5CF6", "card_count": 0 },
-    { "uid": "0f6d3b9c4a8e1275", "name": "Done", "color": "#10B981", "card_count": 0 }
-  ],
-  "staleness_threshold_days": 7,
-  "stale_warning_pct": 50,
-  "allowed_priorities": [],
-  "enforce_wip_limits": true,
-  "enforce_wip_hard": false,
-  "enforce_weight_limits": true,
-  "export_min_role": "viewer",
-  "card_density": "comfortable",
-  "show_wip_at_limit": false,
-  "show_row_chip_field_names": true,
-  "is_starred": false,
-  "created_at": "2026-10-31T14:02:11Z",
-  "updated_at": "2026-10-31T14:02:11Z"
-}
-```
-
-**Errors**
-
-| Status | Body | Condition |
-|---|---|---|
-| `400 Bad Request` | Field-keyed, for example `{"name": ["This field is required."]}` | Missing `name`, or any field fails validation (for example an `export_min_role` or `card_density` outside its allowed values). A body that is not a JSON object, or a non-string `swimlane_name`, also answers `400` (1.2+) |
-| `400 Bad Request` | `{"code": "unknown_template", "detail": "..."}` | `template` is a non-blank value that matches no active template |
-| `401 Unauthorized` | `{"detail": "..."}` | No valid credentials |
-| `403 Forbidden` | `{"detail": "You must be a group member to perform this action."}` | The caller reaches the group only through a descendant subgroup (it is [navigation-only](#ancestor-groups-navigation-only) for them), so they are not a member of it or of an ancestor. Checked before the admin rule below |
-| `403 Forbidden` | `{"detail": "You must be a group admin to perform this action."}` | The caller can see the group but is not an admin of it or of an ancestor group |
-| `403 Forbidden` | `{"detail": "You must change your password before continuing."}` or `{"detail": "You must choose a new username before continuing."}` (no `code`) | The account has a forced password or username change pending (see [Common errors](/v1.2/api/authentication/#common-errors)) |
-| `403 Forbidden` | `{"detail": "This token is missing the required scope: <scope>."}` | The request used a scoped personal access token that lacks the scope needed for a write (see [Scopes](/v1.2/api/authentication/#scopes)) |
-| `404 Not Found` | `{"detail": "Not found."}` | The group does not exist, the caller cannot see it, or it is being deleted |
-| `429 Too Many Requests` | `{"detail": "Request was throttled. ..."}`, `Retry-After` header | The caller's per-user API budget is spent (`user` scope, see [Rate limits](/v1.2/api/#rate-limits)) |
 
 ### `GET /api/v1/groups/{id}/descendant-boards/`
 List all boards in this group and all of its descendant subgroups that the requesting user can access. This answers "what boards live anywhere inside this group subtree?" — including boards in deeply nested subgroups. Requires group membership.
@@ -473,10 +310,7 @@ Upgrade cleanup: on upgrade, unused links whose creator was already deleted or d
 Inherited group-admin rights (which decide whether a link's creator still counts as an admin, and which links are revoked on demotion) are considered only up to 6 ancestor levels; nesting deeper than that is not honored for these checks.
 
 ### `GET /api/v1/groups/{id}/invite-links/`
-List all invite links for this group, as one array. Requires group admin. Consumed single-use links stay listed for audit, and expired links are not removed, so the list grows with use; use [`invite-links/paged/`](#get-apiv1groupsidinvite-linkspaged) for bounded pages.
-
-### `GET /api/v1/groups/{id}/invite-links/paged/`
-*Since 1.3.* The same links and per-row shape as `invite-links/`, in `{count, offset, page_size, results}` pages (`offset` default 0; `page_size` default 50, max 200), ordered by creation time, oldest first, with the link `id` as a tiebreaker. Requires group admin, exactly as the bare list does. The bare `invite-links/` response is unchanged.
+List all invite links for this group. Requires group admin.
 
 ### `POST /api/v1/groups/{id}/invite-links/`
 Create a new invite link. Requires group admin.
@@ -502,7 +336,7 @@ A create that arrives while the group is being deleted waits for the delete to f
 **Response (create only)** — the raw secret is returned once and never again, in a field named `token`:
 
 :::note[Field name differs from site invite links]
-Group and [board](/v1.2/api/boards/#board-invites) invite-link create responses name the secret `token`. The site-wide [`POST /api/v1/admin/invite-links/`](/v1.2/api/admin/#post-apiv1admininvite-links) response names the same kind of value `raw_token`. The names differ for historical reasons and are frozen by the 1.0 API contract: both are stable and will not be renamed before a major version. Read the field that matches the endpoint you called. A consistent alias is planned for the next major version (#1255). The field is present only on this create response, never on list responses.
+Group and [board](/v1.2/api/boards/#board-invites) invite-link create responses name the secret `token`. The site-wide [`POST /api/v1/admin/invite-links/`](/v1.2/api/admin/#post-apiv1admininvite-links) response names the same kind of value `raw_token`. The names differ for historical reasons and are frozen by the 1.0 API contract: both are stable and will not be renamed before a major version. Read the field that matches the endpoint you called. A consistent alias is planned for the next major version (tracked in #1255); until then each endpoint keeps its current name for 1.0 API compatibility. The field is present only on this create response, never on list responses.
 :::
 
 ```json
@@ -587,7 +421,7 @@ The server mints a link with `single_use: true` and `delivery: "email"`, then se
 { "detail": "Invite sent", "sent_to": "new.person@example.org" }
 ```
 
-The response is identical whether the address belongs to a member, a non-member user, or nobody, and the email is always sent, so the endpoint cannot reveal which addresses have accounts. The raw token is **never** returned; it exists only in the email. Under `DEBUG` with console mail delivery the response also carries `"delivery": "console"`.
+The response is identical whether the address belongs to an existing member, an existing user who is not a member, or nobody — and the email is always sent — so this endpoint cannot be used to discover which addresses have accounts. The raw token is **never** returned; it exists only in the email. Under `DEBUG` with console mail delivery the response also carries `"delivery": "console"`.
 
 **Errors**
 
@@ -644,29 +478,26 @@ List only starred groups for the current user.
 ## Transfer ownership
 
 ### `POST /api/v1/groups/{id}/transfer-ownership/`
-Transfer group ownership to another user. Requires the **current owner** (not just admin), who must also hold an admin membership on the group itself. There is no API route for administrators; a superuser can transfer a departed owner's group from the Django admin (see [Transferring a group's ownership](/v1.2/administration/django-admin/#transferring-a-groups-ownership)).
+Transfer group ownership to another user. Requires the **current owner** (not just admin). There is no API route for administrators; a superuser can transfer a departed owner's group from the Django admin (see [Transferring a group's ownership](/v1.2/administration/django-admin/#transferring-a-groups-ownership)).
 
 **Request**
 ```json
 { "new_owner_id": 42, "confirmation": "Engineering" }
 ```
 
-- `new_owner_id` — the user ID of the new owner; must already be a group **admin**, and *(1.3+)* an active account
+- `new_owner_id` — the user ID of the new owner; must already be a group **admin**
 - `confirmation` — must exactly match the group's name (case-sensitive) to prevent accidental transfers
 
-Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit integer range, returns `400 Bad Request` (it returned `500` before). A body that is not a JSON object was already a `400` for the group owner. *(1.3+)* The caller's access is checked first: a caller with no access gets `404` and a non-owner gets `403`, whatever the body.
-
-*(1.3+)* The current owner must hold an admin membership on the group itself; a group whose owner lacks one is repaired by a superuser from the Django admin, as above.
+Since 1.2, a `new_owner_id` that is not an integer, or is beyond the 64-bit integer range, returns `400 Bad Request` (it returned `500` before). A body that is not a JSON object was already a `400`.
 
 The previous owner becomes a regular admin after transfer. Returns the updated group object.
 
 **Error responses**
-- `403 Forbidden` — you are not the current owner, or *(1.3+)* you are the owner but do not hold an admin membership on this group itself
+- `403 Forbidden` — you are not the current owner
 - `400 Bad Request` — request body is not a JSON object
 - `400 Bad Request` — confirmation does not match group name
 - `400 Bad Request` — `new_owner_id` is not a member of this group
 - `400 Bad Request` — `new_owner_id` is a member but not an admin
-- `400 Bad Request` *(1.3+)* — `new_owner_id` is a deactivated account (`New owner must be an active user.`); before 1.3 the transfer succeeded and left the group owned by an account that cannot sign in (#1828)
 - `400 Bad Request` — the group's owner changed while the request was being processed (`Only the group owner can transfer ownership.`)
 - `404 Not Found` *(1.2+)* — the group was deleted while the request waited for it (#1719)
 
@@ -677,12 +508,9 @@ The previous owner becomes a regular admin after transfer. Returns the updated g
 Group labels are a shared label library. When a new board is created inside the group, it inherits the group's labels automatically.
 
 ### `GET /api/v1/groups/{id}/labels/`
-List group shared labels, as one array. Requires group membership. For bounded pages use [`labels/paged/`](#get-apiv1groupsidlabelspaged).
+List group shared labels. Requires group membership.
 
 **Response** `[{ "id": 1, "name": "Bug", "color": "#EF4444" }, ...]`
-
-### `GET /api/v1/groups/{id}/labels/paged/`
-*Since 1.3.* The same labels and per-row shape as `labels/`, in `{count, offset, page_size, results}` pages (`offset` default 0; `page_size` default 50, max 200), ordered by label `id` ascending. Requires group membership, exactly as the bare list does. The bare `labels/` response is unchanged.
 
 ### `POST /api/v1/groups/{id}/labels/`
 Create a group shared label. Requires group admin.
@@ -694,7 +522,7 @@ Create a group shared label. Requires group admin.
 A create that arrives while the group is being deleted waits for the delete to finish and then answers `404`, with nothing written (#1719).
 
 ### `PATCH /api/v1/groups/{id}/labels/{label_id}/`
-Update a group shared label name or color. Requires group admin. `color` must be hex (`#RRGGBB` or `#RGB`) since 1.3; see [Color values](/v1.2/api/boards/#color-values).
+Update a group shared label name or color. Requires group admin.
 
 > **Added in 1.2**
 
@@ -708,14 +536,14 @@ Delete a group shared label. Requires group admin. Does **not** remove the label
 ## Board defaults
 
 ### `PATCH /api/v1/groups/{id}/board-defaults/`
-Update the board defaults for this group. `allowed_priorities` is **deprecated (#1429)**: still accepted, stored and copied onto boards created in the group, but not enforced. `default_board_member_role` is **deprecated (#1430)**: still accepted and stored, but it has no effect. Requires group admin. Only the two fields below are read; any other key in the body is ignored.
+Update the board defaults for this group. `allowed_priorities` is copied onto boards created in the group; `default_board_member_role` is **deprecated (#1430)**: still accepted and stored, but it has no effect. Requires group admin. Only the two fields below are read; any other key in the body is ignored.
 
 **Patchable fields**
 
 | Field | Type | Description |
 |---|---|---|
 | `default_board_member_role` | string | **Deprecated (#1430).** `admin`, `member`, `collaborator`, or `viewer`. Accepted and stored, but has no effect — see the field table above |
-| `allowed_priorities` | array / null | **Deprecated (#1429).** Still accepted and returned, but not enforced on cards; kept only for API compatibility. Advisory: seeds `allowed_priorities` on new boards created in this group (e.g. `["low", "medium", "high"]`); `null` means all — see the field table above |
+| `allowed_priorities` | array / null | **Advisory.** Seeds `allowed_priorities` on new boards created in this group (e.g. `["low", "medium", "high"]`); `null` means all. Not enforced on cards — see the field table above |
 
 **Request**
 ```json
@@ -744,11 +572,11 @@ Resolve an invite token to a group name. No authentication required. Rate-limite
 | `role` | string | Role granted on join: `admin` / `member` / `collaborator` / `viewer` |
 | `can_register` | boolean | **Added in 1.2** (#1481). Whether [`POST /api/v1/auth/registration/`](/v1.2/api/authentication/) would accept this link as `invite_token` under the current registration mode: always `true` in `"open"` mode, always `false` in `"closed"` mode, and in `"invite_only"` mode `true` only for an unused, unexpired emailed single-use invite whose sender is still an active site admin and group admin while email invites are enabled. The value is the same for anonymous and authenticated callers. It is a bare boolean — the reason a link does not qualify is never disclosed. **Advisory only:** it can go stale before the registration request (the sender can lose site admin, the invite can be consumed, the mode can change), and registration re-checks and stays the enforcer. Clients should treat a missing field (older servers) as unknown, not `false`. |
 
-**Disclosure:** `can_register` is visible to anyone holding the token, and its value can hint whether the site is closed, whether the link is an emailed single-use invite, and whether its sender still has admin rights. This is accepted under the endpoint's token-as-capability model (#801): a token holder could learn the same by attempting registration. No reason, registration mode, delivery type or sender is ever returned.
+**Disclosure:** `can_register` is visible to anyone holding the token, and its value can narrow down whether the site is closed, whether the link is an emailed single-use invite, and whether its sender still has admin rights. This is accepted under the token-as-capability model of this endpoint (#801): a token holder could learn the same thing by attempting registration with it. No reason, registration mode, delivery type or sender is ever returned.
 
 `can_register` is present only on `200` responses, never on `404` / `410` bodies. A member previewing their own consumed single-use invite (below) gets `can_register: false` in `"invite_only"` mode. Site invite links (`vbnl_`) are out of scope: they are not group tokens, and the SPA routes them to the registration form without calling this endpoint.
 
-**Errors:** `404 Not Found` (invalid or revoked token, or, *(1.2+)* the link's creator is no longer an active admin of the group — deactivated, removed, demoted or deleted — the same response, with no reason given, reported the same way whatever the link's other state: a link with a gone creator is `404` even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder), `410 Gone` — `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed), `429 Too Many Requests` — `{"detail": "Request was throttled. ..."}` with a `Retry-After` header (the per-IP `join_group` budget, 10/hour, is spent)
+**Errors:** `404 Not Found` (invalid or revoked token, or, *(1.2+)* the link's creator is no longer an active admin of the group — deactivated, removed, demoted or deleted — the same response, with no reason given, reported the same way whatever the link's other state: a link with a gone creator is `404` even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder), `410 Gone` — `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed)
 
 *(1.2+, #1940)* A shareable (`delivery: "link"`) link with the `admin` role answers `404`, the same as a revoked link, and never previews or grants admin. Upgrade revokes the ones created before 1.2; this also covers one reactivated afterward. *(#2006)* An emailed `admin` invite sent before the cap answers `404` too; no invite grants admin. *(#2015)* A link whose stored role is not one of the group roles (only possible through a write outside the API) answers `404` as well.
 
@@ -762,8 +590,6 @@ Join the group with the role configured on the invite link. Requires authenticat
 > **Added in 1.2** (#1678)
 
 An emailed link (`delivery: "email"`) works only for an account with the address it was sent to. Otherwise the response is `403 {"code": "invite_recipient_mismatch", "detail": "This invite was sent to a different email address. ..."}`, nothing is written, and the link is not consumed. The same address rules apply as for [board invites](/v1.2/api/boards/#post-apiv1boardsjointoken): verified addresses, plus the account's `email` unless `EMAIL_VERIFICATION=mandatory`, ignoring case. Shareable links and emailed links sent before upgrading to this version are not checked. Only a keyed fingerprint of the address is stored, and it is never returned.
-
-The framework's own `403`s carry `{"detail": "..."}` with no `code`: a personal access token that lacks the `write` scope, an account with a pending password or username change, or a session request that fails the CSRF check. Clients should branch on `code` only when it is present.
 
 **Response body** — returns the full group object (same shape as `GET /api/v1/groups/{id}/` but using the list serializer, without `ancestors`):
 
@@ -790,7 +616,7 @@ The framework's own `403`s carry `{"detail": "..."}` with no `code`: a personal 
 
 **Note:** Existing memberships are not downgraded — if you already hold a higher role than the link's role, your current role is preserved.
 
-**Errors:** `401 Unauthorized` (not authenticated), `404 Not Found` (invalid or revoked token, or, *(1.2+)* the link's creator is no longer an active admin of the group — deactivated, removed, demoted or deleted — the same response, with no reason given, reported the same way whatever the link's other state: a link with a gone creator is `404` even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder), `410 Gone` — `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member), `429 Too Many Requests` — `{"detail": "Request was throttled. ..."}` with a `Retry-After` header (the per-IP `join_group` budget, 10/hour, shared with the preview above and the board join endpoints, is spent)
+**Errors:** `401 Unauthorized` (not authenticated), `404 Not Found` (invalid or revoked token, or, *(1.2+)* the link's creator is no longer an active admin of the group — deactivated, removed, demoted or deleted — the same response, with no reason given, reported the same way whatever the link's other state: a link with a gone creator is `404` even if it is also expired or consumed. A link with a live creator still answers `410` for expired or consumed, so the two cases remain distinguishable to a token holder), `410 Gone` — `{"detail": "This invite link has expired."}` (past its expiry) or `{"detail": "This invite link has already been used."}` (single-use link already consumed by someone who is not a member)
 
 *(1.2+, #1940)* A shareable (`delivery: "link"`) link with the `admin` role answers `404` and nothing is written, the same as a revoked link. *(#2006)* An emailed `admin` invite sent before the cap is refused the same way. *(#2015)* So is a link whose stored role is outside the group roles; nothing is written and a single-use link stays unconsumed.
 

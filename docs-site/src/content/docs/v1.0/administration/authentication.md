@@ -41,8 +41,8 @@ See the [OAuth Setup](/v1.0/getting-started/oauth/) guide for step-by-step confi
 
 ## Generic OIDC <span style="background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;vertical-align:middle;letter-spacing:0.3px;">BETA</span>
 
-:::note[Validated against Keycloak; community feedback welcome for other providers]
-The end-to-end login flow is validated automatically in CI against a real Keycloak instance via the `oidc-smoke` job (`docker-compose.oidc.yml`). Other providers — Okta, Authentik, Dex, and others — have not been tested end-to-end. You may encounter issues with token exchange, scope mapping, or callback handling specific to your IdP.
+:::note[Beta — validated against Keycloak; community feedback needed for other providers]
+The end-to-end login flow is validated automatically in CI against a real Keycloak instance via the `oidc-smoke` job (`docker-compose.oidc.yml`). **Other providers — Okta, Authentik, Dex, and others — have not been tested.** You may encounter issues with token exchange, scope mapping, or callback handling specific to your IdP.
 
 If you test this against a non-Keycloak provider, please report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349).
 :::
@@ -68,8 +68,8 @@ Set all three of the following environment variables. The provider is only regis
 | `OIDC_SERVER_URL` | Yes | Issuer URL of your IdP — see note below |
 | `OIDC_PROVIDER_NAME` | No | Label shown on the login button (default: `SSO`) |
 
-:::caution[Alias removed in 1.1]
-`OIDC_SECRET` was a deprecated alias for `OIDC_CLIENT_SECRET` that was removed in 1.1. If you are upgrading from 1.0 and had `OIDC_SECRET` set, rename it to `OIDC_CLIENT_SECRET` — OIDC login will silently not activate if only the old name is present.
+:::note[Deprecated alias]
+`OIDC_SECRET` is a deprecated alias for `OIDC_CLIENT_SECRET`, kept for one release cycle. Rename it to `OIDC_CLIENT_SECRET` when you next update your environment. The alias will be removed in 1.1.
 :::
 
 **Example** (`docker-compose.yml` or `.env`):
@@ -155,4 +155,4 @@ SCIM 2.0 directory sync (automatic user provisioning and deprovisioning from you
 
 ## Classification rationale
 
-For the reasoning behind the OSS vs enterprise boundary for these authentication methods, see the [Open-Core Boundary](/v1.0/architecture/open-core-boundary/#oidc-authentication-oss-vs-saml--scim-enterprise) reference page.
+For the reasoning behind the OSS vs enterprise boundary for these authentication methods, see the [Open-Core Boundary](/v1.0/architecture/open-core-boundary/#oidc-authentication-oss-vs-saml-scim-enterprise) reference page.
