@@ -505,7 +505,8 @@ An invalid `days` or `stalled_days` returns `400 Bad Request` with `{"detail": "
     "blocks_per_column": { "Backlog": 0, "In Progress": 2, "Done": 0 },
     "top_reasons": [
       { "reason": "Waiting on customer", "count": 2, "total_days": 3.5, "total_seconds": 302400 }
-    ]
+    ],
+    "reason_count": 1
   }
 }
 ```
@@ -877,7 +878,7 @@ For example, `?date=2026-06-01&limit=1`:
 | `percentiles` | object | `{p50, p85, p95}` of the time those visits spent in this sub-column, in days, under the same sample-size rule; each is `null` when the sample is too small |
 | `blocked_days` | number | *Added in 1.3* (#2757): blocked time in this sub-column inside the range, in days, unrounded. Never subtracted from any time: a block counts in the sub-column the card was in while blocked, so in the last sub-column it is wait and before it work |
 
-Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles. A visit with no gate record (its entering move predates gate recording, 1.3, or came before the stage had sub-columns, and no gate changed during it) has no recorded sub-column, so it is left out of every field but `current_count`, of the stage's `work_percentiles` and `wait_percentiles`, and of the heatmap's `throughput_wait_avg_days_per_column` and `age_wait_avg_days_per_column` means. It still counts in the stage's `percentiles`, and the cycle-time split counts its time as work. `blocked_days` reads the range's block rows (as `metrics/blocked/`): `metrics/overview/` reads them once for both sections, and `metrics/dwell/` on a board with a gated stage makes one more query for them.
+Counts read every card, as WIP and cumulative flow do. Percentiles are per sub-column medians of that sub-column's own time, so they need not add up to the stage's percentiles. A visit with no gate record (its entering move predates gate recording, 1.3, or came before the stage had sub-columns, and no gate changed during it) has no recorded sub-column, so it is left out of every field but `current_count`, of the stage's `work_percentiles` and `wait_percentiles`, and of the heatmap's `throughput_wait_avg_days_per_column` and `age_wait_avg_days_per_column` means. It still counts in the stage's `percentiles`, and the cycle-time split counts its time as work. A card created directly in a gated stage has a gate record (its creation movement's `to_gates_passed` is `0`), so that visit is not left out (*changed in 1.3*, #2822; creations recorded before the change are not rewritten). For a released [planned child](../features/board.md), `percentiles` and `sample_size` of a sub-column leave out its planned time, as the column's do (#2822): a sub-column it left before its release has no sample from that visit. `current_count` and `blocked_days` are not clipped. `blocked_days` reads the range's block rows (as `metrics/blocked/`): `metrics/overview/` reads them once for both sections, and `metrics/dwell/` on a board with a gated stage makes one more query for them.
 
 #### `GET /api/v1/boards/{id}/metrics/blocked/`
 
@@ -1012,7 +1013,12 @@ With neither `moved_after` nor `moved_before`, the full history is returned (no 
       "moved_by": { "id": 3, "username": "alice", "display_name": "Alice Smith", "avatar_url": null },
       "moved_at": "2026-03-25T14:30:00Z",
       "movement_type": "move",
-      "notes": ""
+      "notes": "",
+      "from_gates_passed": null,
+      "from_gates_open": null,
+      "to_gates_passed": null,
+      "entry_unmet": null,
+      "imported_from_username": null
     }
   ]
 }
@@ -1035,6 +1041,8 @@ Each result object fields:
 | `moved_at` | string | ISO 8601 timestamp |
 | `movement_type` | string | One of `move`, `archived`, `unarchived` |
 | `notes` | string | Optional notes recorded at move time |
+| `from_gates_passed`, `from_gates_open`, `to_gates_passed` | integer / null | *Added in 1.3* (#1102). The [gate position](cards.md#new-read-fields) at each end of the movement; `null` where that end's column is not a gated stage. A card's creation movement in a gated stage has `to_gates_passed: 0` (*changed in 1.3*, #2822; earlier rows keep `null`) |
+| `entry_unmet` | array / null | *Added in 1.3* (#2655). The [Warn record](cards.md#entry-requirements-since-13-1923) of unmet entry requirements, or `null` |
 | `imported_from_username` | string / null | *Since 1.2.* `null` unless the record was created by a board import with history; then `moved_by` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
 
 **Errors:** `404 Not Found` if the board does not exist or the caller has no access to it.
@@ -1251,7 +1259,7 @@ Since 1.3 (#1102, #1921), the export carries [gated stages](cards.md#gated-stage
 
 - Each column carries `sub_columns` (the ordered sub-column names; `[]` for a plain column) and `tracks` (the names of the dimension fields bound to the stage, in order). Each swimlane carries `not_applicable_tracks`, the names of the dimension fields the lane is exempt from. Each `custom_fields` entry carries `is_dimension` and `choice_resolutions` (choice name to `satisfied` or `not_applicable`).
 - Each card carries `gates_passed` (its sub-column index, `0` to the column's sub-column count minus one; larger or non-integer values are a `400`) and `gate_transitions`, its gate history oldest first (`{kind, from_index, to_index, column, sub_column, reason, cause, actor, created_at, imported_from_username, movement_index}`). `movement_index` is the position of the movement that caused the transition in the same card's `movements` array, or `null`.
-- Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a gated stage; anything else is a `400`).
+- Each movement carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (integers `0` to `4`, or `null` for a move that did not touch a gated stage; anything else is a `400`). A card creation in a gated stage counts as touching it and carries `to_gates_passed: 0` (since 1.3, #2822); creations recorded before that change export `null`.
 - Since #2655, each movement also carries `entry_unmet`, the [Warn record](cards.md#entry-requirements-since-13-1923) of a move into a Warn column with unmet entry requirements (`null` otherwise). It is informational: its uids name the source board's requirements, so import ignores the key.
 
 On import, `gates_passed` is restored whatever the `history` option. `gate_transitions` are restored only with `history` on, attributed to the importing user with the file's `actor` kept in `imported_from_username`; an unknown `kind` is skipped and an unknown `cause` becomes `import`. A transition is re-linked to its movement through `movement_index`; a `null`, absent or out-of-range index leaves the link empty, because the file has no other safe key.
