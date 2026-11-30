@@ -281,6 +281,21 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(pinSwitch()).toHaveAttribute("aria-checked", "true");
   });
 
+  it("names the full plain pool when an unsaved pin is dropped from a field leaving the dimension pool", async () => {
+    const others = [2, 3].map((id) => def({ id, uid: `u${id}`, name: `P${id}`, position: id, show_on_card: true }));
+    const user = await edit(board([dimension(), ...others]));
+    const turnOff = async () => {
+      await user.click(toggle());
+      await user.click(screen.getByRole("button", { name: "Turn off dimension" }));
+    };
+    await turnOff();
+    await user.click(screen.getByRole("switch", { name: "Pin to card face" }));
+    await user.click(toggle());
+    await turnOff();
+    expect(screen.getByText("2 of 2 fields are already pinned, so saving will not pin this field. Turn Pin to card face on to pick a swap.")).toBeInTheDocument();
+    expect(screen.queryByText(/a dimension is pinned from its row/)).not.toBeInTheDocument();
+  });
+
   it("withdraws the confirmation for good when the field becomes a track meanwhile", async () => {
     const user = userEvent.setup();
     const track = { id: 3, name: "Review", tracks: [{ field_id: 1 }] };

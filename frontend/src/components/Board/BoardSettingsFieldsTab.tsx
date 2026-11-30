@@ -312,9 +312,15 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
 
   let pinNotice: string | null = null;
   if (form.show_on_card && !effectivePin) {
-    if (!savedPinned) pinNotice = "Saving will not pin this field: a dimension is pinned from its row.";
-    else if (isDimensionDraft) pinNotice = `${DIMENSION_PIN_CAP} of ${DIMENSION_PIN_CAP} dimensions are already pinned, so saving will unpin this field from the card. To keep it there, unpin another dimension first.`;
-    else pinNotice = `${PIN_CAP} of ${PIN_CAP} fields are already pinned, so saving will unpin this field from the card. Turn Pin to card face on to pick a swap.`;
+    if (isDimensionDraft) {
+      pinNotice = savedPinned
+        ? `${DIMENSION_PIN_CAP} of ${DIMENSION_PIN_CAP} dimensions are already pinned, so saving will unpin this field from the card. To keep it there, unpin another dimension first.`
+        : "Saving will not pin this field: a dimension is pinned from its row.";
+    } else {
+      // A plain draft only loses its pin when the plain pool is full; an unpinned field has nothing to unpin.
+      const outcome = savedPinned ? "unpin this field from the card" : "not pin this field";
+      pinNotice = `${PIN_CAP} of ${PIN_CAP} fields are already pinned, so saving will ${outcome}. Turn Pin to card face on to pick a swap.`;
+    }
   }
 
   const dimensionProps = {
