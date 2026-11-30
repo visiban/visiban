@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useState } from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -126,6 +127,34 @@ describe('LensView', () => {
       </MemoryRouter>,
     )
     expect(onLaneCountChange).toHaveBeenLastCalledWith(undefined)
+  })
+
+  // #2814: the count used to be reported by a passive effect, a later task than the commit that draws the lanes.
+  // The data arrives from a state update outside act, as a real read does, and the MutationObserver reads the
+  // calls right after that commit's DOM writes.
+  it('reports the lane count in the same commit that draws the lanes (#2814)', async () => {
+    let answer!: (data: unknown) => void
+    mockUseLensData.mockImplementation(function useDeferredLensData() {
+      const [data, setData] = useState<unknown>(null)
+      answer = setData
+      return { data, error: null, loading: data === null, refetching: false, refresh }
+    })
+    const onLaneCountChange = vi.fn()
+    render(
+      <MemoryRouter>
+        <LensView boardId={5} connection={conn} cardLayout="expanded" showFilters={false} onLaneCountChange={onLaneCountChange} />
+      </MemoryRouter>,
+    )
+    const atLanes = new Promise<unknown>((resolve) => {
+      const mo = new MutationObserver(() => {
+        if (!document.querySelector('[aria-label="Collapse v1"]')) return
+        mo.disconnect()
+        resolve(onLaneCountChange.mock.lastCall?.[0])
+      })
+      mo.observe(document.body, { childList: true, subtree: true })
+    })
+    void Promise.resolve().then(() => answer(lensData(['v1', 'v2'])))
+    expect(await atLanes).toBe(2)
   })
 
   it('hides the filter row unless showFilters is set', () => {

@@ -88,6 +88,25 @@ describe('Children mode canvas rules (#2370 fix round B)', () => {
     expect(onBoardTotal).toHaveBeenLastCalledWith(null)
   })
 
+  // #2814: the total used to be reported by a passive effect, which runs in a later task than the commit that draws
+  // the grid. findByRole resolves on that commit, so the assertion above raced it (about 1 run in 60 under load).
+  // A MutationObserver callback runs right after the commit's DOM writes, before any later task, so this fails every
+  // time if the report ever moves back out of the commit.
+  it('reports the board total in the same commit that draws the grid (#2814)', async () => {
+    getChildrenView.mockResolvedValue(view())
+    const onBoardTotal = vi.fn()
+    const atGrid = new Promise<unknown[][]>((resolve) => {
+      const mo = new MutationObserver(() => {
+        if (!document.querySelector('[role="grid"]')) return
+        mo.disconnect()
+        resolve([...onBoardTotal.mock.calls])
+      })
+      mo.observe(document.body, { childList: true, subtree: true })
+    })
+    render(<ChildrenModeView {...base} onBoardTotal={onBoardTotal} />)
+    expect(await atGrid).toEqual([[null], [25]])
+  })
+
   it('drops the band actions and shows idle work on a collapsed lane', async () => {
     getChildrenView.mockResolvedValue(view({ blocked: 0, last_moved_at: '2020-01-01T00:00:00Z' }))
     render(<ChildrenModeView {...base} onFocusLane={vi.fn()} stalenessDays={7} />)
