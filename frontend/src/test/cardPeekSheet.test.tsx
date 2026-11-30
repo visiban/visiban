@@ -677,6 +677,32 @@ describe('CardPeekSheet on a gated stage (#2278)', () => {
     expect(items[1]).not.toHaveAttribute('aria-current')
     expect(list).not.toHaveTextContent('(current)')
   })
+
+  // #2766: a move between sub-columns writes a gate transition and no movement. History lists it
+  // among the column moves; the per-column time (like the drill drawer's) counts the stage once.
+  it('lists sub-column moves between column moves and keeps one time row per stage', async () => {
+    getCardMovements.mockResolvedValue([
+      ...movements,
+      { id: 3, from_column: 2, from_column_name: 'Qualified', to_column: 3, to_column_name: 'Discovery', moved_at: iso(5), movement_type: 'move', from_swimlane: 5, to_swimlane: 5 },
+    ])
+    const gate = (id: number, daysAgo: number, kind: 'pass' | 'reopen', sub: string) => ({
+      id, kind: 'gate', ts: iso(daysAgo), actor: null, event_type: 'gate_passed', imported_from_username: null,
+      data: { id, column: 2, column_name: 'Qualified', sub_column_name: sub, kind, to_index: kind === 'pass' ? 1 : 0, cause: 'move', movement: null, created_at: iso(daysAgo) },
+    })
+    getCardTimeline.mockResolvedValue({ ...emptyTimeline, count: 2, results: [gate(8, 20, 'reopen', 'Doing'), gate(7, 30, 'pass', 'Ready')] })
+    setup({ board: gatedBoard, card: { ...gatedCard, column: 3 } as Card })
+
+    const history = await screen.findByTestId('card-peek-history')
+    const rows = within(history).getAllByRole('listitem').map((r) => r.querySelector('span')?.textContent)
+    expect(rows).toEqual([
+      'Qualified to Discovery',
+      'Moved back to Doing in Qualified',
+      'Moved to Ready in Qualified',
+      'Prospect to Qualified',
+      'Created in Prospect',
+    ])
+    expect(screen.getByRole('img', { name: 'Time in each column: Prospect 14 days, Qualified 34 days, Discovery 5 days' })).toBeInTheDocument()
+  })
 })
 
 // #2391 (owner decision): labels have a visible carrier at Dense, beside the due date.
