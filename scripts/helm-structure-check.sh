@@ -2895,10 +2895,10 @@ selftest_run_case() {
           # set -E carries it into the check function, and the level test keeps
           # it out of command substitutions, which must not gain output. Fd 9
           # is the log whatever the failing command redirected.
-          sec_level="$BASH_SUBSHELL"
+          sec_level="$BASH_SUBSHELL"; __sec_rc=0  # a name no check uses: the trap also runs in substitutions
           set -E
-          trap 'rc=$?; [ "$BASH_SUBSHELL" -ne "$sec_level" ] || echo "  ✗ $s: \`$BASH_COMMAND\` failed with status $rc (line $LINENO)" >&9' ERR
-          trap 'rc=$?; [ -f "$secdir/$s.status" ] || echo "  ✗ $s ran alone and reached no pass verdict: exit status $rc, $FAILURES fail line(s)" >&9' EXIT
+          trap '__sec_rc=$?; [ "$BASH_SUBSHELL" -ne "$sec_level" ] || echo "  ✗ $s: \`$BASH_COMMAND\` failed with status $__sec_rc (line $LINENO)" >&9' ERR
+          trap '__sec_rc=$?; [ -f "$secdir/$s.status" ] || echo "  ✗ $s ran alone and reached no pass verdict: exit status $__sec_rc, $FAILURES fail line(s)" >&9' EXIT
           if [ "${SELF_TEST_STANDALONE_SABOTAGE:-}" = "$s" ]; then
             # Die the way #2819 did: errexit mid-section, status 141, no output.
             # shellcheck disable=SC2034 # never read: the failing assignment is the point
