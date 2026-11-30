@@ -13,11 +13,11 @@
  *
  * Area -> topic -> docs section (#2593). Surfaces: the heading that carries the link.
  *
- *   Analytics        analytics.definitions    features/analytics#flow-metric-definitions  (page title)
+ *   Analytics        analytics.definitions    features/flow-metrics#flow-metric-definitions (page title)
  *                    analytics.bottleneck     features/analytics#bottleneck               (Bottleneck panel)
  *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics#flow-metrics (one per chart; analytics.flow-metrics kept)
  *                    analytics.how-work-flows features/analytics#how-work-flows           ("How work flows" panel heading)
- *                    analytics.work-and-wait  features/analytics#work-and-wait           ("What is wait?" under Where the time goes)
+ *                    analytics.work-and-wait  features/flow-metrics#work-and-wait           ("What is wait?" under Where the time goes)
  *                    analytics.blocked        features/analytics#why-cards-get-blocked   (Why cards get blocked)
  *                    analytics.attention      features/analytics#needs-attention          (Needs attention)
  *   Health status    health.status            features/health-status#the-four-states     (status popover)
@@ -63,7 +63,7 @@ export const HELP_TOPICS = {
     summary: "How Analytics picks the bottleneck column.",
   },
   "analytics.definitions": {
-    path: "features/analytics/",
+    path: "features/flow-metrics/",
     anchor: "flow-metric-definitions",
     subject: "flow metric definitions",
     summary: "What lead time, cycle time, dwell, age and throughput mean.",
@@ -105,7 +105,7 @@ export const HELP_TOPICS = {
     summary: "How the flow row and the time-per-column bar are drawn.",
   },
   "analytics.work-and-wait": {
-    path: "features/analytics/",
+    path: "features/flow-metrics/",
     anchor: "work-and-wait",
     subject: "work and wait in split columns",
     summary: "What counts as wait in a column split into sub-columns, and how the split is worked out.",

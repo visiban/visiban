@@ -109,6 +109,8 @@ export const sidebar = [
           ['blocked-cards', 'Blocked Cards'],
           ['health-status', 'Health Status'],
           ['analytics', 'Analytics'],
+          ['flow-metrics', 'Flow Metrics'],
+          ['analytics-summary', 'Summary View'],
           ['card-history', 'Card History'],
         ]),
       },

@@ -68,7 +68,7 @@ def _is_long_range(flow_range):
 # How many reasons the blocked-time summary's "top reasons" list returns (#1149).
 TOP_BLOCK_REASONS = 10
 
-# Quoted verbatim from the ADR, and by docs/features/analytics.md.
+# Quoted verbatim from the ADR, and by docs/features/flow-metrics.md.
 DEFINITIONS = {
     "lead_time": (
         "the time from when a card was created to its first entry into a done column. "
@@ -1192,7 +1192,7 @@ def _gate_last_index(board):
 
     The stage's current sub-columns decide which one is "last", so time
     recorded before a stage edit is judged against today's last sub-column
-    (documented in docs/features/analytics.md).
+    (documented in docs/features/flow-metrics.md).
     """
     rows = (
         SubColumn.objects.filter(column__board=board)

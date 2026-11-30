@@ -39,7 +39,7 @@ Start with [Board & Cards](board.md); every other feature builds on the grid.
 | **Public share links**<a id="board-sharing"></a> | Let someone view a board without an account | [Board sharing](board-settings.md#board-sharing) |
 | **Card history**<a id="card-history-survives-card-deletion"></a> | See who moved what and when, even after a card is deleted | [Card History](card-history.md) · [Deleted cards](card-history.md#deleted-cards-keep-their-history) · [Retention](../administration/card-history-retention.md) |
 | **Card archiving**<a id="card-archiving"></a> | Clear finished cards without losing their history | [Card Archiving](card-archiving.md) |
-| **Analytics (Beta)**<a id="analytics-visibility"></a><a id="analytics-heatmap-absolute-threshold-coloring"></a> | Find bottlenecks and track velocity | [Analytics](analytics.md) · [Heatmap colors](analytics.md#color-coding) |
+| **Analytics (Beta)**<a id="analytics-visibility"></a><a id="analytics-heatmap-absolute-threshold-coloring"></a> | Find bottlenecks and track velocity | [Analytics](analytics.md) · [Flow metrics](flow-metrics.md) · [Summary view](analytics-summary.md) · [Heatmap colors](analytics.md#color-coding) |
 | **Notifications**<a id="notifications"></a> | Hear about assignments, mentions and stale cards | [Notifications](notifications.md) · [Email](notifications.md#email-notifications) · [Aging tint](card-history.md#card-aging-tint) |
 | **Real-time updates**<a id="real-time-collaboration"></a> | See other people's changes without a refresh | [Real-time Updates](realtime.md) |
 | **Groups**<a id="groups-access-control"></a> | Organize boards and let access inherit down the tree | [Groups](groups.md) |
