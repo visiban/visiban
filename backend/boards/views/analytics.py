@@ -2431,6 +2431,10 @@ class BoardAnalyticsMixin:
         # exit (about 100x slower on a 10k-row board), so it is added only
         # while rollout rows with no board exist; the probe is an index scan on
         # the same index and the common, backfilled case keeps the fast plan.
+        # The probe cannot be retired yet (#2783): migration 0080 backfilled
+        # once, an older release still serving during that upgrade writes NULL
+        # rows after it, only the operator's command fills those, and no
+        # constraint makes the column NOT NULL.
         on_board = Q(board=board)
         if CardMovement.objects.filter(board__isnull=True, card__isnull=False).exists():
             on_board |= Q(board__isnull=True, card__board=board)
@@ -2581,8 +2585,10 @@ class BoardAnalyticsMixin:
         # read the board's whole history. A short page already tells us the
         # total; otherwise a bare COUNT(*) runs (Django drops select_related and
         # ordering from count(), so it touches only the board filter's index).
+        # ``count`` is documented as the exact total, so a full page still
+        # counts; a has-more or cached figure would change what it means (#2783).
         page = list(qs[offset: offset + PAGE_SIZE])
-        if page and len(page) < PAGE_SIZE:
+        if len(page) < PAGE_SIZE and (page or offset == 0):
             total = offset + len(page)
         else:
             total = qs.count()

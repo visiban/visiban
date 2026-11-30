@@ -29,6 +29,8 @@ from boards.services import flow_metrics as fm
 SWIMLANE = "swimlane"
 LABEL = "label"
 CUSTOM_FIELD = "custom_field"
+# Card ids per key query: under SQLite's bound-parameter limit (32766).
+_ID_CHUNK = 10_000
 GROUP_BY_CHOICES = (SWIMLANE, LABEL, CUSTOM_FIELD)
 # Only types with a small closed set of values make a legible breakdown.
 GROUPABLE_FIELD_TYPES = (CustomFieldDefinition.FieldType.DROPDOWN, CustomFieldDefinition.FieldType.CHECKBOX)
@@ -65,14 +67,18 @@ class Grouping:
 
 
 def load_grouping(board, flow, by, definition=None):
-    """Read the current group keys of every card the flow was loaded under.
+    """Read the current group keys of every card the flow loaded.
 
     ADR #1532 "Filters": groups use each card's current labels and field
     value, like the filters do. For a swimlane the current one is recorded
     here, and ``GroupedFlow`` reads the dated one (#2334). ``definition`` is the custom field the
     query serializer already validated against this board; it is not refetched.
     """
-    cards = fm._base_cards(board, flow.swimlane_id, flow.label_id).values("id")
+    # Only the cards the flow loaded are ever looked up, so only their links and
+    # values are read (#2783): reading every card the filter selects cost rows
+    # that grow with the board's age, outside the request's movement limit.
+    card_ids = [card.id for card in flow.cards]
+    chunks = [card_ids[start : start + _ID_CHUNK] for start in range(0, len(card_ids), _ID_CHUNK)]
     keys_by_card = {}
     if by == SWIMLANE:
         lanes = list(board.swimlanes.values_list("id", "name", "position"))
@@ -84,8 +90,12 @@ def load_grouping(board, flow, by, definition=None):
                 keys_by_card[card.id] = (key,)
         return Grouping(by, None, keys_by_card, names, order)
     if by == LABEL:
-        rows = Card.labels.through.objects.filter(card_id__in=cards, label__board=board).values_list(
-            "card_id", "label_id", "label__name",
+        rows = (
+            row
+            for chunk in chunks
+            for row in Card.labels.through.objects.filter(card_id__in=chunk, label__board=board).values_list(
+                "card_id", "label_id", "label__name",
+            )
         )
         names, order, keys = {}, {}, {}
         for card_id, label_id, name in rows:
@@ -106,8 +116,12 @@ def load_grouping(board, flow, by, definition=None):
                 valid.append(choice)
         names = {key: key for key in valid}
     order = {key: index for index, key in enumerate(valid)}
-    rows = CustomFieldValue.objects.filter(field_definition=definition, card_id__in=cards).values_list(
-        "card_id", "value",
+    rows = (
+        row
+        for chunk in chunks
+        for row in CustomFieldValue.objects.filter(field_definition=definition, card_id__in=chunk).values_list(
+            "card_id", "value",
+        )
     )
     for card_id, value in rows:
         # A value that is not (or no longer) a choice has no group: excluded,
