@@ -69,7 +69,7 @@ Chart rows are two equal columns from `lg` and one column below, and a chart fra
 ## Bottleneck panel
 
 - Eyebrow "Bottleneck", then the column name as the panel heading.
-- One sentence built from returned numbers: median wait in the column, its share of the cycle, queue size at the start and end of the period, the WIP limit when one is set, and cards arriving and leaving per week.
+- One sentence built from returned numbers: median time in the column (called "median wait" before #2750), its share of the cycle, queue size at the start and end of the period, the WIP limit when one is set, and cards arriving and leaving per week.
 - Two buttons: a primary button that opens the column drawer ("See the N cards"), and "Open on board".
 - The panel uses the warning border, because a named bottleneck is a system signal.
 - **No bottleneck returned:** heading "Too early to say" or "No bottleneck", with the reason. See [States](#states).
@@ -110,7 +110,7 @@ One row, left to right, inside a box that scrolls sideways when the panel is nar
     - column name
     - one square per card in the column now; squares beyond the WIP limit are hollow
     - "N of limit", plus "M over limit" when over
-    - median wait
+    - median time (was "median wait", #2750)
     - queue change over the period ("Queue +7 since Aug 16" or "Queue steady")
 - The bottleneck column box has the warning border.
 - A final connector and a **Done** box with the number finished in the period.
@@ -165,7 +165,7 @@ One list that replaces the stalled-cards table.
 Opens from a column box or from the bottleneck panel's primary button. Reuse `FlowDrillDrawer`.
 
 - Heading: column name, and "N cards in this column now, limit L".
-- Three figures: in column against the limit, median wait, cards past the 85th percentile.
+- Three figures: in column against the limit, median time (was "median wait", #2750), cards past the 85th percentile.
 - The oldest card expanded: title, age, swimlane and blocked state, a bar of its time by column, one sentence naming the time in this column, and an "Open card" button that opens the card detail (`onOpenCard`).
 - The screenshot also shows a "Movement history" button. Do not build it; "Open card" already leads there.
 - The remaining cards, oldest first. Five show at first; a "Show N more" button reveals the rest. The screenshot shows this as plain text.
