@@ -53,9 +53,9 @@ export function buildColumnSelection(
     name,
     limit: effectiveLimit(columns.find((c) => c.uid === uid)?.wip_limit, filtered),
     count: wipCount(wipAge, uid),
-    medianWait: dwellColumn?.percentiles.p50 ?? null,
+    medianTime: dwellColumn?.percentiles.p50 ?? null,
     // Gated stages (#2752, #2753): the work and wait medians, over visits with a gate record only, so
-    // not parts of `medianWait` (every visit), and each sub-column's figures.
+    // not parts of `medianTime` (every visit), and each sub-column's figures.
     ...(dwellColumn?.work_percentiles && dwellColumn.wait_percentiles && {
       split: { work: dwellColumn.work_percentiles.p50, wait: dwellColumn.wait_percentiles.p50 },
     }),

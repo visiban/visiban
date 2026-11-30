@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Column, FlowBlocked, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
 import { wipCount } from "./flowRowData";
 import { blockedTimeText } from "./BlockedSection";
-import { PERCENTILE_APPEARS_AT, cardsPastP85, columnsOverLimit, dayUnit, formatNumber, isTinyDays, pluralize } from "./flowFormat";
+import { PERCENTILE_APPEARS_AT, cardsPastP85, columnsOverLimit, dayUnit, formatDays, formatNumber, isTinyDays, pluralize } from "./flowFormat";
 
 interface Props {
   cycle: FlowCycleTime | undefined;
@@ -79,6 +79,10 @@ function CycleTile({ cycle }: { cycle: FlowCycleTime }) {
       {p85 === null
         ? `Median of ${pluralize(n, "card")}. The 85% figure appears at ${PERCENTILE_APPEARS_AT.p85}.`
         : `Half finish within this. 85% within ${formatNumber(p85)} ${days(p85)}. Based on ${pluralize(n, "card")}.`}
+      {/* #2750: only on a board with split columns; the server withholds it with the median. */}
+      {cycle.wait_part_days != null && (
+        <span className="block" data-testid="cycle-waiting">{` Of a typical card's time, ${formatDays(cycle.wait_part_days)} is waiting.`}</span>
+      )}
     </Tile>
   );
 }

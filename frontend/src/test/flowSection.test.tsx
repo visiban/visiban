@@ -91,7 +91,7 @@ describe('the flow row and time bar (#2262)', () => {
     const review = boxes[1]
     expect(review).toHaveTextContent('Review')
     expect(review).toHaveTextContent('9 of 5, 4 over limit')
-    expect(review).toHaveTextContent('6.2d median wait')
+    expect(review).toHaveTextContent('6.2d median time')
     expect(review).toHaveTextContent('Queue +7 since Aug 16')
     expect(review.className).toContain('border-warning')
     // Hover adds a ring, never a fill: a fill drops fg-tertiary and danger text under 4.5:1 (#2311).
@@ -193,12 +193,12 @@ describe('the flow row and time bar (#2262)', () => {
     expect(region.className).toContain('focus:ring-2')
   })
 
-  it('names each box with its count, median wait and queue change', () => {
+  it('names each box with its count, median time and queue change', () => {
     render(<Harness />)
     const review = screen.getAllByTestId('flow-column-box')[1]
     // The box is named by its own text, so every figure on screen is in the name (WCAG 2.5.3, #2787).
     expect(review).not.toHaveAttribute('aria-label')
-    for (const text of ['9 of 5, 4 over limit', '6.2d median wait', 'Queue +7 since Aug 16', 'Show its cards']) {
+    for (const text of ['9 of 5, 4 over limit', '6.2d median time', 'Queue +7 since Aug 16', 'Show its cards']) {
       expect(review).toHaveTextContent(text)
     }
   })
@@ -280,7 +280,7 @@ describe('the flow row and time bar (#2262)', () => {
 
   it('handles withheld numbers', () => {
     const row = buildFlowRow({ ...cumulative, columns: [col('ready', 'Ready', { start_count: null, end_count: null, entered_per_week: null })] }, undefined, undefined, [])
-    expect(row[0]).toMatchObject({ medianWait: null, queueDelta: null, enteredPerWeek: null, count: 0, limit: null })
+    expect(row[0]).toMatchObject({ medianTime: null, queueDelta: null, enteredPerWeek: null, count: 0, limit: null })
   })
 })
 
@@ -359,11 +359,11 @@ describe('the column drawer (#2262)', () => {
   const selection = buildColumnSelection('review', { cumulative, dwell, wipAge, columns })
 
   it('builds the figures from the responses', () => {
-    expect(selection).toMatchObject({ name: 'Review', limit: 5, count: 9, medianWait: 6.2, pastP85: 7 })
+    expect(selection).toMatchObject({ name: 'Review', limit: 5, count: 9, medianTime: 6.2, pastP85: 7 })
     expect(selection.cards).toHaveLength(7)
     expect(selection.cards[0].days).toBe(19)
     expect(buildColumnSelection('missing', { cumulative: undefined, dwell: undefined, wipAge: undefined, columns: [] }))
-      .toMatchObject({ name: 'this column', count: 0, medianWait: null, pastP85: null })
+      .toMatchObject({ name: 'this column', count: 0, medianTime: null, pastP85: null })
   })
 
   function Host({ onOpenCard = () => {}, pick = selection }: { onOpenCard?: (id: number) => void; pick?: DrillSelection }) {
