@@ -177,6 +177,14 @@ class BoardFlowMetricsTests(McpFlowFixture):
             self.call("aging_cards", board_id=self.board.id)
         self.assertEqual(spy.call_args.kwargs["zone"], zoneinfo.ZoneInfo("Pacific/Kiritimati"))
 
+    def test_both_blocked_shapes_come_from_one_read_of_the_blocks(self):
+        # Two reads would charge the same rows twice against the size limit (#2775, #2428).
+        with mock.patch.object(flow_metrics, "_block_spans", wraps=flow_metrics._block_spans) as spy:
+            result = self.call("board_flow_metrics", board_id=self.board.id)
+        self.assertEqual(spy.call_count, 1)
+        self.assertIn("blocked", result)
+        self.assertIn("blocked_summary", result)
+
     def test_payload_keys_are_a_subset_of_rest_and_carry_no_per_card_lists(self):
         self.seed_completed()
         result = self.call("board_flow_metrics", board_id=self.board.id)

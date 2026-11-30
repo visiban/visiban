@@ -1641,6 +1641,15 @@ LOGGING = {
             "level": env("WEBHOOK_LOG_LEVEL", default="INFO"),
             "propagate": False,
         },
+        # Analytics admission (#2428): one line per request with its outcome,
+        # INFO when served and WARNING when refused or failed (#2780). Ids,
+        # counts and fixed codes only. Configured explicitly for the same reason
+        # as git_lens.outbound.
+        "boards.services.analytics_admission": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         # urllib3's connection logs print the request URL, at DEBUG and at
         # WARNING, and for a Slack or Zapier webhook the URL is the credential.
         # Pinned above both so no receiver response or root-level override can
