@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
-import { FILTER_DEBOUNCE_MS } from "./useAnalyticsOverviewData";
+import { FILTER_DEBOUNCE_MS, UNAPPLIED_NOTE } from "./useAnalyticsOverviewData";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowSwimlaneComparison, FlowSwimlaneRow } from "../../../types";
 import { CHART_COLORS, CHART_HUE, chartTint } from "../../../utils/chartScale";
@@ -279,7 +279,7 @@ export default function AnalyticsSwimlanes({
         <div className={`flex flex-col gap-4 min-w-0 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {failed && (
             <div role="alert" className="text-sm text-fg-secondary flex flex-wrap items-center gap-3">
-              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.
+              {analyticsErrorMessage(failedKind) ?? "Could not refresh swimlanes."} The numbers below are from the last load.{fetched && (fetched.days !== days || fetched.labelId !== labelId) ? UNAPPLIED_NOTE : ""}
               {analyticsErrorRetryable(failedKind) && <button type="button" onClick={retry} className="min-h-6 px-3 text-sm rounded border border-line-strong text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Retry
               </button>}

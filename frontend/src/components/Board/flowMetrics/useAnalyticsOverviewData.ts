@@ -30,6 +30,9 @@ export interface OverviewResults {
  */
 export const FILTER_DEBOUNCE_MS = 250;
 
+/** Added to a stale failure line when the filter bar no longer matches the numbers kept on screen (#2786). */
+export const UNAPPLIED_NOTE = " They do not reflect your latest filter change.";
+
 /**
  * The seven flow charts of the Overview, in one `metrics/overview` request per filter change
  * (#2261), which loads the board's history once rather than once per chart (#2426). The charts

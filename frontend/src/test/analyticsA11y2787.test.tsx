@@ -33,6 +33,8 @@ describe('WIP age dots are one tab stop (#2787)', () => {
     draw(data, onSelect)
     expect(screen.getByRole('group', { name: /arrow keys/ })).toBeInTheDocument()
     expect(stops()).toEqual([dot('old')])
+    // A focus ring of its own size, apart from the past-P85 ring.
+    expect(dot('old').querySelector('[data-focus-ring]')).toHaveAttribute('r', '11')
     dot('old').focus()
     const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key })
     press('ArrowRight'); expect(dot('young')).toHaveFocus()

@@ -11,7 +11,8 @@ vi.mock('../api/flowMetrics', async () => ({
   getFlowSwimlanes: vi.fn(),
 }))
 
-import { getFlowCycleTime, getFlowSwimlanes, getFlowThroughput } from '../api/flowMetrics'
+import { getBoardAnalytics } from '../api/boards'
+import { getFlowCumulativeDay, getFlowCumulativeFlow, getFlowCycleTime, getFlowSwimlanes, getFlowThroughput } from '../api/flowMetrics'
 
 const none = { p50: null, p85: null, p95: null }
 const finished = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString()
@@ -75,6 +76,9 @@ describe('swimlane row window (#2786)', () => {
 })
 
 describe('a failed Overview refetch (#2786)', () => {
+  // `restoreAllMocks` leaves a `vi.fn` mock's value in place: put the stub's empty chart back.
+  afterEach(() => { vi.mocked(getFlowCumulativeFlow).mockResolvedValue({ definition: 'd', columns: [], days: [], bottleneck_column_uid: null } as never) })
+
   it('keeps the last load on screen under an alert with Retry', async () => {
     const user = userEvent.setup()
     render(<AnalyticsView {...props} />)
@@ -83,13 +87,42 @@ describe('a failed Overview refetch (#2786)', () => {
     vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
     await pickDays(user, 'Last 30 days')
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Could not refresh analytics. The numbers below are from the last load.')
+    expect(alert).toHaveTextContent('Could not refresh analytics. The numbers below are from the last load. They do not reflect your latest filter change.')
     // The charts are still drawn, and the period named is the one they were computed for.
     expect(screen.getByRole('button', { name: /^Old card/ })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Throughput' })).toBeInTheDocument()
     expect(screen.getByText(/Roadmap/).textContent).toBe(titleRow)
+    // A retry that fails the same way takes the line away and puts it back, so it is announced again.
+    vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(alert))
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('fetches what sits beside the kept charts for the filters they were computed for', async () => {
+    vi.mocked(getBoardAnalytics).mockResolvedValue({ days: 90, columns: [], done_columns: [], swimlanes: [], stalled_threshold_days: 7, staleness_threshold_days: 7, stale_warning_pct: 50 } as never)
+    vi.mocked(getFlowCumulativeFlow).mockResolvedValue({
+      definition: 'd', bottleneck_column_uid: null, columns: [{
+        column_uid: 'a', column_name: 'Doing', is_done: false, start_count: 1, end_count: 1, entered: 0, left: 0, entered_per_week: 0, left_per_week: 0,
+      }],
+      days: [{ date: '2026-06-01', counts: { a: 1 } }],
+    } as never)
+    vi.mocked(getFlowCumulativeDay).mockResolvedValue({ definition: 'd', date: '2026-06-01', columns: [], cards: [] } as never)
+    const user = userEvent.setup()
+    render(<AnalyticsView {...props} />)
+    await screen.findByRole('button', { name: /^Old card/ })
+    vi.mocked(getFlowThroughput).mockRejectedValueOnce(new Error('network'))
+    await pickDays(user, 'Last 30 days')
+    await screen.findByRole('alert')
+    await user.click(screen.getAllByRole('button', { name: 'table' }).find((b) => b.closest('[role="group"]')?.getAttribute('aria-label') === 'How work flows view')!)
+    await waitFor(() => expect(getBoardAnalytics).toHaveBeenCalled())
+    expect(vi.mocked(getBoardAnalytics).mock.calls.at(-1)?.[1]).toBe(90)
+    const cumulative = screen.getByRole('region', { name: 'Cumulative flow' })
+    await user.click(within(cumulative).getByRole('button', { name: 'table' }))
+    await user.click(within(cumulative).getByRole('button', { name: /Jun 1/ }))
+    await waitFor(() => expect(getFlowCumulativeDay).toHaveBeenCalled())
+    expect(vi.mocked(getFlowCumulativeDay).mock.calls.at(-1)?.[1]).toMatchObject({ days: 90 })
   })
 
   it('has nothing to keep on a first load: each panel fails in its own frame', async () => {

@@ -120,7 +120,7 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
     <>
     <ChartFrame
       labelledBy={labelledBy}
-      hitsLabel="Chart marks, use the arrow keys to move between cards"
+      hitsLabel="Chart marks, use the arrow keys, Home and End to move between cards"
       margin={{ right: REFERENCE_LABEL_MARGIN }}
       xTicks={({ x0, x1 }) => {
         const width = bandwidth(x0, x1);

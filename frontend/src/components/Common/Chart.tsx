@@ -224,6 +224,13 @@ export function ChartPointHit({ x, y, label, onSelect, tabbable = false, color =
         cx={x} cy={y} r={8} fill="none" stroke={CHART_COLORS[color as ChartColor] ?? color} strokeWidth={2}
         className="opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity motion-reduce:transition-none"
       />
+      {markId !== undefined && (
+        // A roving stop's focus must show on a mark that already wears a ring this size (past P85, #2787).
+        <circle
+          data-focus-ring cx={x} cy={y} r={11} fill="none" stroke="rgb(var(--fg))" strokeWidth={2}
+          className="opacity-0 group-focus:opacity-100"
+        />
+      )}
     </g>
   );
 }

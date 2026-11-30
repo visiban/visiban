@@ -42,18 +42,20 @@ function Squares({ column, alpha }: { column: FlowRowColumn; alpha: number }) {
   const { filled, drawn, hidden } = squareCounts(column);
   const breaks = subColumnBreaks(column);
   return (
-    <div className="flex flex-wrap items-center gap-1" aria-hidden="true">
+    // Each square is hidden, not the row: "+N more" is text on screen, so it belongs in the box's name (#2787).
+    <div className="flex flex-wrap items-center gap-1">
       {Array.from({ length: drawn }, (_, i) => [
-        breaks.has(i) ? <span key={`gap-${i}`} data-testid="flow-sub-column-gap" className="w-1.5" /> : null,
+        breaks.has(i) ? <span key={`gap-${i}`} data-testid="flow-sub-column-gap" className="w-1.5" aria-hidden="true" /> : null,
         i < filled ? (
           <span
             key={i}
+            aria-hidden="true"
             data-testid="flow-square"
             className="w-3 h-3 rounded-sm bg-surface"
             style={column.bottleneck ? { backgroundImage: HATCH } : { background: chartTint(alpha) }}
           />
         ) : (
-          <span key={i} data-testid="flow-square-over" className="w-3 h-3 rounded-sm border-2 border-danger" />
+          <span key={i} aria-hidden="true" data-testid="flow-square-over" className="w-3 h-3 rounded-sm border-2 border-danger" />
         ),
       ])}
       {hidden > 0 && <span data-testid="flow-squares-more" className="text-xs text-fg-tertiary">+{hidden} more</span>}

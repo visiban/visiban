@@ -22,7 +22,7 @@ import { getBoardAnalytics } from "../../../api/boards";
 import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
 import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
-import { useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
+import { UNAPPLIED_NOTE, useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
 import { useAnalyticsHeatmapData } from "./useAnalyticsHeatmapData";
 import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
@@ -132,9 +132,12 @@ export default function AnalyticsOverview({
   const [mode, setModeState] = useState<ViewMode>(() => loadViewMode(boardId));
   const overview = useAnalyticsOverviewData(boardId, filters, attempt, grouping, timeZone);
   const { results, fetchedFilters, loading } = overview;
+  // After a failed refetch the charts on screen are still the last load's, so everything fetched beside
+  // them (the table's rows, a day's cards, an export) asks for those filters, not the selection (#2786).
+  const dataFilters = overview.stale && fetchedFilters ? fetchedFilters : filters;
   // The heatmap loads only while the "How work flows" Table view is open (#2778), after the Overview's own request.
   const tableOpen = views.flow === "table";
-  const heatmap = useAnalyticsHeatmapData(boardId, filters, { wanted: tableOpen, paused: loading, attempt, timeZone });
+  const heatmap = useAnalyticsHeatmapData(boardId, dataFilters, { wanted: tableOpen, paused: loading, attempt, timeZone });
   // The heatmap's failure joins the page's failure line (and its Retry) only while its view is open.
   const heatmapError = tableOpen ? heatmap.result?.error : undefined;
   const failed = overview.failed || heatmapError !== undefined;
@@ -153,7 +156,7 @@ export default function AnalyticsOverview({
 
   const {
     drill, setDrill, cards, closeDrill, selectCycleSample, selectThroughputSample, selectAgeSample, selectDay,
-  } = useFlowDrill(boardId, filters, { cycle, throughput, cumulative, wipAge, attention }, timeZone);
+  } = useFlowDrill(boardId, dataFilters, { cycle, throughput, cumulative, wipAge, attention }, timeZone);
   // Instants (a completion, a transition, an axis tick) read in the board zone; bucket days stay UTC labels (#2051).
   const zone = resolveZone(timeZone ?? "UTC");
 
@@ -180,7 +183,16 @@ export default function AnalyticsOverview({
   // The empty block follows the data on screen, so its chips and copy follow the filters that data was fetched
   // for, not the live selection: otherwise a pending refetch would show the wrong state.
   const shownFilters = fetchedFilters ?? filters;
+  // The filter bar can name a selection the kept numbers were never computed for.
+  const unapplied = shownFilters.days !== filters.days || shownFilters.swimlaneId !== filters.swimlaneId || shownFilters.labelId !== filters.labelId;
   // Board-wide WIP-limit wording follows the same fetched filters: the dimmed data on screen was not narrowed by the live selection.
+  // The empty block's chips are built from the filters on screen. Apply only what a chip changed, so
+  // after a failed refetch it does not undo the newer selection in the filter bar (#2786).
+  const changeFromShown = (next: FlowFilters) => onFiltersChange({
+    days: next.days === shownFilters.days ? filters.days : next.days,
+    swimlaneId: next.swimlaneId === shownFilters.swimlaneId ? filters.swimlaneId : next.swimlaneId,
+    labelId: next.labelId === shownFilters.labelId ? filters.labelId : next.labelId,
+  });
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null;
   const narrowed = isNarrowed(shownFilters);
   const empty = cycle && throughput && cumulative && wipAge ? isEmpty(cycle, throughput, cumulative, wipAge) : false;
@@ -296,11 +308,12 @@ export default function AnalyticsOverview({
       <p role="status" className="sr-only">
         {status}
       </p>
-      {failed && (
+      {/* Gone while reloading, so a Retry that fails the same way is announced again (#2786). */}
+      {failed && !loading && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm text-danger-on-tint" role="alert">
             {overview.stale
-              ? `${analyticsErrorMessage(failedKind) ?? "Could not refresh analytics."} The numbers below are from the last load.`
+              ? `${analyticsErrorMessage(failedKind) ?? "Could not refresh analytics."} The numbers below are from the last load.${unapplied ? UNAPPLIED_NOTE : ""}`
               : analyticsErrorMessage(failedKind) ?? "Some panels failed to load."}
           </p>
           {/* Too much history is not retried: the same request would be refused again (#2428). */}
@@ -324,7 +337,7 @@ export default function AnalyticsOverview({
         // the charts, which is safe because it follows the data itself, not a sibling's state.
         <div aria-busy={busy} className={`min-w-0 transition-opacity motion-reduce:transition-none ${busy ? "opacity-60" : ""}`}>
           {narrowed
-            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={onFiltersChange} onBeforeChange={() => headingRef?.current?.focus()} />
+            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onBeforeChange={() => headingRef?.current?.focus()} />
             : <NoHistoryState onGoToBoard={onGoToBoard} />}
         </div>
       ) : (
