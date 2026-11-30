@@ -609,7 +609,7 @@ Only Ubuntu 26.04 has been checked.
 
 The check was made on 2026-11-30 with Ubuntu 26.04.1 LTS, kernel `7.0.0-44-generic`, AppArmor parser 5.0.2, k3s `v1.36.2+k3s1`, Visiban `v1.3.0-alpha.1`, and `values-demo.yaml`.
 
-**Not checked:** whether the backend, frontend, and Valkey containers also have signals denied, for example on shutdown.
+**Not known:** whether the backend, frontend, and Valkey containers also have signals denied on shutdown or restart. See [what the workaround check showed](#apparmor-ubuntu-2604-workaround).
 
 ### Confirm it
 
@@ -646,12 +646,23 @@ These commands assume the release and namespace are both `visiban`. The PostgreS
     kubectl exec -n visiban visiban-postgresql-0 -c postgresql -- cat /proc/self/attr/current
     ```
 
-    An affected container's label contains `cri-containerd.apparmor.d//&unconfined`.
+    On a containerd version without the fix, an affected container's label contains `cri-containerd.apparmor.d//&unconfined`. The label alone doesn't show the problem: the [containerd fix](#upstream-fix-status) allows signals to this stacked label instead of removing it, so the label still appears on fixed versions. The `DENIED` line in step 3 is the sign.
 
-### Candidate workaround (not confirmed on a node)
+<a id="apparmor-ubuntu-2604-workaround"></a>
 
-!!! warning "Render-tested only"
-    This override has been checked only with `helm template`. Nobody has confirmed on an Ubuntu 26.04 node that it fixes the restart loop.
+### Workaround (confirmed on one setup)
+
+The override below was confirmed on 2026-11-30 on one setup: Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart `0.8.0-alpha.1`, and `values-demo.yaml`. With it applied:
+
+- The PostgreSQL container's AppArmor label read `unconfined`.
+- The PostgreSQL pod was `1/1` with no restarts, and the release reached `deployed`.
+- Both `helm test` suites passed.
+- The backend egress restriction still applied: the backend was denied, while an unlabeled control pod connected.
+
+No `DENIED` entries from the release's backend, frontend, or Valkey containers were seen in the kernel log in the minutes after install. Their shutdown and restart paths have not been exercised.
+
+!!! warning "Not confirmed"
+    `values-demo.yaml` turns PostgreSQL persistence off. The override is not confirmed with persistence on (a PersistentVolumeClaim), or when you upgrade an existing release. Other platforms are untested.
 
 Run the PostgreSQL container without an AppArmor profile:
 
@@ -671,7 +682,10 @@ postgresql:
 - Kubernetes 1.30 or later, for the `appArmorProfile` field.
 - A namespace that allows it. The `baseline` and `restricted` Pod Security Standards reject an `Unconfined` AppArmor profile.
 
-**Apply it:** on a new install, add `-f apparmor-override.yaml` to the `helm install` command in [step 3](#3-install). On an existing release:
+**Apply it:** on a new install, add `-f apparmor-override.yaml` to the `helm install` command in [step 3](#3-install). On an existing release, use `helm upgrade`.
+
+!!! danger "With persistence off, this upgrade can erase the database"
+    The override changes the PostgreSQL pod template, so the `helm upgrade` itself can make the StatefulSet replace the pod. With persistence off, the database is on an `emptyDir` volume and is erased with the pod. Back up anything you need first.
 
 ```bash
 helm upgrade visiban helm/visiban --namespace visiban --reuse-values \
@@ -686,7 +700,7 @@ A StatefulSet may not replace a pod that never became ready. If the PostgreSQL p
 kubectl delete pod -n visiban visiban-postgresql-0
 ```
 
-Then run the label check above and `helm test`. If it works, or doesn't, please report it on the [issue tracker](https://gitlab.com/visiban/visiban/-/issues).
+Then run the label check above, which should now read `unconfined`, and run `helm test`. If it works, or doesn't, please report it on the [issue tracker](https://gitlab.com/visiban/visiban/-/issues).
 
 ### Upstream fix status
 
@@ -694,9 +708,11 @@ Checked on 2026-11-30: **no released containerd or k3s version containing a fix 
 
 - containerd tracks the problem in [containerd#14485](https://github.com/containerd/containerd/issues/14485). The fix, [containerd#14487](https://github.com/containerd/containerd/pull/14487), merged to the main branch on 2026-11-16.
 - It is backported to the 2.3 branch ([containerd#14590](https://github.com/containerd/containerd/pull/14590)), and to the 2.4 and 2.0 branches; no backport to the 2.2 branch was found. The newest releases then (v2.4.2, v2.3.7, v2.2.10, v2.0.14) predate it. Release preparation for v2.3.8, which lists the fix, was [still open](https://github.com/containerd/containerd/pull/14656).
-- [k3s#13625](https://github.com/k3s-io/k3s/issues/13625) is closed, but the newest stable k3s releases found (`v1.37.2+k3s1` and `v1.36.6+k3s1`) embed containerd 2.3.7. A k3s maintainer noted there that a newer containerd release is likely needed.
+- [k3s#13625](https://github.com/k3s-io/k3s/issues/13625) is closed, but it was closed before a fix existed. The newest stable k3s releases found (`v1.37.2+k3s1` and `v1.36.6+k3s1`) embed containerd 2.3.7. A k3s maintainer wrote there that k3s will update when a newer containerd release, likely v2.3.8, is available.
 
-Check the release notes of your containerd or k3s version for containerd#14487 or its backport before you rely on an upgrade. If you applied the override, remove it once your nodes run a fixed version.
+Check the release notes of your containerd or k3s version for containerd#14487 or its backport before you rely on an upgrade.
+
+**After you upgrade containerd or k3s to a fixed version, reboot the node.** containerd doesn't reload its default AppArmor profile if a profile with that name is already loaded, so after an in-place upgrade the old rules stay in effect. If you applied the override, remove it only after the reboot. Removing it changes the PostgreSQL pod template again, so with persistence off it can also erase the database. The reboot step comes from reading the [containerd source](https://github.com/containerd/containerd/blob/release/2.3/contrib/apparmor/apparmor.go); it has not been tested on a node.
 
 ## Upgrading
 
