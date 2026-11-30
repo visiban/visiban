@@ -1,5 +1,5 @@
 import HelpLink from "../../Common/HelpLink";
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { FlowAttention, FlowAttentionItem } from "../../../types";
 import { PanelPlaceholder } from "./FlowChartPanels";
 import { dayUnit, formatDays, formatNumber } from "./flowFormat";
@@ -45,7 +45,7 @@ function reasonText(item: FlowAttentionItem, p85: number | null, stalledDays: nu
  * oldest first, from `metrics/attention` so the page's filters apply. Five rows
  * show first; "All N cards" (or "Show first N cards" when capped) expands the list in place, 25 per page.
  */
-export default function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Props) {
+function AttentionSection({ attention, swimlanes, columns = [], onOpenCard }: Props) {
   const data = attention?.data;
   if (!data) return <PanelPlaceholder title="Needs attention" failed={attention?.error !== undefined} height="h-24" />;
   return <NeedsAttention data={data} swimlanes={swimlanes} columns={columns} onOpenCard={onOpenCard} />;
@@ -160,3 +160,6 @@ function NeedsAttention({ data, swimlanes, columns, onOpenCard }: Omit<Props, "a
     </section>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(AttentionSection);

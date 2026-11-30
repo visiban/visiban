@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { FlowBlocked } from "../../../types";
 import { formatBlockedDuration } from "../../../utils/blockedState";
 import { blockedSubtitle } from "./flowFormat";
@@ -25,7 +26,7 @@ interface Props {
  * period it shows an empty state that names the next action (#2457), and
  * Cycle time keeps its half width.
  */
-export default function BlockedSection({ blocked, days }: Props) {
+function BlockedSection({ blocked, days }: Props) {
   const data = blocked?.data;
   if (!data) return <PanelPlaceholder title="Why cards get blocked" failed={blocked?.error !== undefined} height="h-24" />;
   if (data.total.blocks === 0 && data.reasons.length === 0) {
@@ -81,3 +82,6 @@ export default function BlockedSection({ blocked, days }: Props) {
     </section>
   );
 }
+
+// Memoized (#2786): a board update re-renders the page around it.
+export default memo(BlockedSection);

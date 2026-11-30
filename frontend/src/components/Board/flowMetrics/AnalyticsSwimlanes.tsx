@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
@@ -104,7 +104,8 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function LaneRow({ row, scale, boardMedian, onOpen }: {
+// Memoized (#2786): a board update re-renders the view around up to hundreds of rows and their bars.
+const LaneRow = memo(function LaneRow({ row, scale, boardMedian, onOpen }: {
   row: FlowSwimlaneRow; scale: number; boardMedian: number | null; onOpen: (id: number) => void;
 }) {
   const status = statusText(row);
@@ -148,7 +149,7 @@ function LaneRow({ row, scale, boardMedian, onOpen }: {
       </div>
     </li>
   );
-}
+});
 
 /**
  * The Swimlanes view (#2267): one row per swimlane, ranked by how long work

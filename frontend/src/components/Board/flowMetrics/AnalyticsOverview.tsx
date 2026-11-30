@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
@@ -77,6 +77,21 @@ function isEmpty(cycle: FlowCycleTime, throughput: FlowThroughput, cumulative: F
   );
 }
 
+/** The same value while its content is the same: a board update hands down new arrays (#2786). */
+function useSameContent<T>(value: T): T {
+  const key = JSON.stringify(value);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the value's identity
+  return useMemo(() => value, [key]);
+}
+
+/** `fn` under one identity for the component's life, or undefined when there is none (#2786). */
+function useStableCallback<A extends unknown[]>(fn: ((...args: A) => void) | undefined) {
+  const latest = useRef(fn);
+  useLayoutEffect(() => { latest.current = fn; });
+  const [stable] = useState(() => (...args: A) => latest.current?.(...args));
+  return fn ? stable : undefined;
+}
+
 const PANELS = ["throughput", "cycle", "flow", "cumulative", "age"] as const;
 
 /** Two equal columns from `lg`, one below; every child may shrink (no sideways page scroll). */
@@ -111,9 +126,13 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
  * keeps the previous answers on screen, dimmed, until the new ones are in.
  */
 export default function AnalyticsOverview({
-  boardId, filters, onFiltersChange, swimlanes, labels, columns = [], currentUserRole = null,
-  onOpenCard, onGoToBoard, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone,
+  boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
+  onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone,
 }: Props) {
+  const swimlanes = useSameContent(swimlanesProp);
+  const columns = useSameContent(columnsProp);
+  const onOpenCard = useStableCallback(onOpenCardProp);
+  const onGoToBoard = useStableCallback(onGoToBoardProp);
   const [ownBreakdown, setOwnBreakdown] = useState<Breakdown>(NO_BREAKDOWN);
   const breakdown = breakdownProp ?? ownBreakdown;
   // Which group is isolated (its index in the response's groups); changing the breakdown clears it.
@@ -160,10 +179,10 @@ export default function AnalyticsOverview({
   // Instants (a completion, a transition, an axis tick) read in the board zone; bucket days stay UTC labels (#2051).
   const zone = resolveZone(timeZone ?? "UTC");
 
-  const setMode = (next: ViewMode) => {
+  const setMode = useCallback((next: ViewMode) => {
     saveViewMode(boardId, next);
     setModeState(next);
-  };
+  }, [boardId]);
 
   // One handler per panel for the page's life: a new closure each render would defeat the panels' memo (#2786).
   const [viewHandlers] = useState(() => Object.fromEntries(
@@ -173,8 +192,6 @@ export default function AnalyticsOverview({
     view: views[panel] ?? ("chart" as ChartPanelView),
     onViewChange: viewHandlers[panel],
   });
-
-  const openColumn = (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered));
 
   // Period-labelled copy names the period the numbers on screen were fetched for, not the live selection.
   const shownDays = (fetchedFilters ?? filters).days;
@@ -195,6 +212,10 @@ export default function AnalyticsOverview({
   });
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null;
   const narrowed = isNarrowed(shownFilters);
+  const openColumn = useCallback(
+    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered)),
+    [setDrill, cumulative, dwell, wipAge, columns, filtered],
+  );
   const empty = cycle && throughput && cumulative && wipAge ? isEmpty(cycle, throughput, cumulative, wipAge) : false;
   // The legend and colors follow the grouping on screen (the data's), not the live selection, like every other fetched-state label.
   const legendGrouping = (cycle?.grouping ?? throughput?.grouping ?? wipAge?.grouping ?? dwell?.grouping) ?? null;
