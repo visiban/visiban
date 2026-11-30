@@ -1,12 +1,49 @@
 // The docs sidebar for the current tree (#2019). It replaces mkdocs.yml's nav:
-// every page under docs/ appears here exactly once (`npm run check:sidebar`
-// fails otherwise, as mkdocs warned about a page missing from its nav).
+// every page under docs/ either appears here exactly once or is on the
+// `unpublished` list below (`npm run check:sidebar` fails otherwise, as mkdocs
+// warned about a page missing from its nav).
 //
 // Order is task order, in the shape of Blueprint's docs site: start here,
-// install, use the product, run it, integrate with it, then how it is built
-// and maintained. Slugs are docs/ paths without `.md` (an index.md is its
+// install, use the product, run it, integrate with it, how it is built, and
+// last how to contribute. Slugs are docs/ paths without `.md` (an index.md is its
 // directory). A version cut (scripts/cut-version.mjs) records this sidebar in
 // src/content/versions/<slug>.json, so an archived version keeps its own.
+// Pages that stay in docs/ (and render on GitLab) but are left out of the site
+// (#2797): internal process and maintainer pages. An entry is a docs/ path
+// without `.md`; it covers that page and everything under the directory of the
+// same name. The converter turns links to them into GitLab file links, and each
+// needs a redirect in public/_redirects (`npm run test:versions` checks that).
+// See docs/maintainers/docs-site.md for when a page belongs here.
+export const unpublished = [
+  'maintainers',
+  'administration/container-image-retention',
+  'development/analytics-redesign',
+  'development/api-compat-gate',
+  'development/board-redesign',
+  'development/ci-gates',
+  'development/cost-ledger',
+  'development/dependency-lock',
+  'development/docs-style-smart-brevity',
+  'development/help-link-anchors',
+  'development/kaizen-fastpath-proposal',
+  'development/kaizen-yield-watch',
+  'development/mutation-testing',
+  'development/rbac-and-broadcast-gates',
+  'development/serializer-ts-parity',
+  'development/sonarcloud',
+  'development/suppressions',
+  'development/wave-budget-stop',
+]
+
+/** Whether a path (`docs/` prefix, extension and `index` optional) is unpublished. */
+export function isUnpublished(path) {
+  const p = path.replace(/^docs\//, '').replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '').replace(/\/+$/, '')
+  return unpublished.some((u) => p === u || p.startsWith(`${u}/`))
+}
+
+// Releases whose snapshot keeps the unpublished pages: they stay as published.
+export const KEEPS_UNPUBLISHED = ['v1.0', 'v1.1']
+
 const pages = (dir, entries) => entries.map(([page, label]) => ({ slug: page ? `${dir}/${page}` : dir, label }))
 
 export const sidebar = [
@@ -97,7 +134,6 @@ export const sidebar = [
       ['card-history-retention', 'Card History Retention'],
       ['django-admin', 'Django Admin'],
       ['media-security', 'Media Storage Security'],
-      ['container-image-retention', 'Container Image Retention'],
       ['image-verification', 'Verifying Release Images'],
       ['secret-rotation', 'Secret Rotation'],
       ['backup-and-restore', 'Back Up and Restore'],
@@ -143,58 +179,26 @@ export const sidebar = [
     ]),
   },
   {
-    label: 'Development',
-    collapsed: true,
-    items: pages('development', [
-      ['testing', 'Testing'],
-      ['a11y-axe', 'Accessibility Scans (axe-core)'],
-      ['mutation-testing', 'Mutation Testing Baseline'],
-      ['database-migrations', 'Database Migrations'],
-      ['upgrade-drills', 'Upgrade Drills & PostgreSQL Matrix'],
-      ['dependency-lock', 'Backend Dependency Lock'],
-      ['ci-gates', 'CI Gate Self-Tests'],
-      ['serializer-ts-parity', 'Serializer ↔ TypeScript Parity'],
-      ['help-link-anchors', 'Help Link Anchor Check'],
-      ['api-compat-gate', 'API Compatibility Gate'],
-      ['rbac-and-broadcast-gates', 'RBAC & Broadcast Gates'],
-      ['suppressions', 'Suppression Markers'],
-      ['security-invariants', 'Security Invariants'],
-      ['card-detail-extensions', 'Card-Detail Extensions'],
-      ['authorization-entry-points', 'Authorization Entry Points'],
-      ['sonarcloud', 'SonarCloud'],
-      ['kaizen-yield-watch', 'Kaizen Yield Watch'],
-      ['kaizen-fastpath-proposal', 'Kaizen Fast-Path Proposal'],
-      ['cost-ledger', 'MR Cost Ledger'],
-      ['wave-budget-stop', '/wave Budget Stop'],
-      ['websocket-event-contract', 'WebSocket Event Contract'],
-      ['nightly-load-test', 'Nightly Load Test'],
-      ['load-test-version-benchmarks', 'Load Test Version Benchmarks'],
-      ['docs-style-smart-brevity', 'Docs Style (Smart Brevity)'],
-      ['analytics-redesign', 'Analytics Redesign Spec'],
-      ['board-redesign', 'Board Redesign Spec'],
-    ]),
-  },
-  {
-    label: 'Maintainers',
-    collapsed: true,
-    items: pages('maintainers', [
-      ['', 'Overview'],
-      ['docs-site', 'Docs Site'],
-      ['ci-runners', 'CI Runners'],
-      ['tokens-and-rotation', 'Tokens and Rotation'],
-      ['renovate', 'Renovate'],
-      ['known-ci-failures', 'Known CI Failures'],
-      ['demo-deploy', 'Hosted Demo'],
-      ['sonarcloud', 'SonarCloud Runbook'],
-      ['security-deferred-label', 'Deferred Security Follow-ups'],
-      ['security-scanners', 'Security Scanners'],
-    ]),
-  },
-  {
     label: 'About',
     items: [
       { slug: 'getting-started/why-visiban', label: 'Why Visiban' },
       { slug: 'changelog', label: 'Changelog' },
     ],
+  },
+  {
+    label: 'Contributing',
+    collapsed: true,
+    items: pages('development', [
+      ['testing', 'Testing'],
+      ['a11y-axe', 'Accessibility Scans (axe-core)'],
+      ['database-migrations', 'Database Migrations'],
+      ['security-invariants', 'Security Invariants'],
+      ['authorization-entry-points', 'Authorization Entry Points'],
+      ['websocket-event-contract', 'WebSocket Event Contract'],
+      ['card-detail-extensions', 'Card-Detail Extensions'],
+      ['upgrade-drills', 'Upgrade Drills & PostgreSQL Matrix'],
+      ['nightly-load-test', 'Nightly Load Test'],
+      ['load-test-version-benchmarks', 'Load Test Version Benchmarks'],
+    ]),
   },
 ]

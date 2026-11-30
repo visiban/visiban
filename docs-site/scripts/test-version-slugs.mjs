@@ -6,6 +6,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SLUG_PATTERN, assertVersions, newestGA } from './version-slugs.mjs'
+import { sidebarProblems } from './check-sidebar.mjs'
+import { convertTree } from './mkdocs-convert.mjs'
+import { workingTree } from './source-tree.mjs'
+import { isUnpublished } from '../sidebar.mjs'
 import { versions } from '../docs-versions.mjs'
 import { releasedVersions, buildEnv, setFrontmatter } from './build-site.mjs'
 import { shownDate } from './check-last-updated.mjs'
@@ -94,9 +98,65 @@ t('public/_redirects sends /latest/* to /:splat, permanently', () => {
   assert.deepEqual(rules(redirects).find(([from]) => from === '/latest/*'), ['/latest/*', '/:splat', '301'])
 })
 
-t('public/_redirects never redirects /next/ (negative control: the spike rule)', () => {
-  assert.ok(!rules(redirects).some(([from]) => from.startsWith('/next')))
-  assert.ok(rules('/next/*   /:splat   302\n').some(([from]) => from.startsWith('/next')))
+// /next/ is a real build: only an unpublished page (#2797) redirects out of it.
+const strayNext = (text) =>
+  rules(text).filter(([from, to]) => from.startsWith('/next') && !(isUnpublished(from.slice('/next/'.length)) && to.startsWith('https://gitlab.com/')))
+
+t('public/_redirects redirects /next/ only for unpublished pages (negative control: the spike rule)', () => {
+  assert.deepEqual(strayNext(redirects), [])
+  assert.equal(strayNext('/next/*   /:splat   302\n').length, 1)
+  assert.equal(strayNext('/next/features/board/ https://gitlab.com/x 302\n').length, 1)
+})
+
+t('every unpublished page redirects to its GitLab file from /next/, / and /v1.2/ (#2797)', () => {
+  const hidden = workingTree().files.filter((p) => p.endsWith('.md') && isUnpublished(p))
+  assert.ok(hidden.length > 0)
+  const byFrom = new Map()
+  for (const [from, to] of rules(redirects)) {
+    assert.ok(!byFrom.has(from), `${from} has two rules; only the first applies`)
+    byFrom.set(from, to)
+  }
+  for (const file of hidden) {
+    const slug = file.slice('docs/'.length, -'.md'.length).replace(/\/index$/, '')
+    for (const prefix of ['/next/', '/', '/v1.2/']) {
+      const to = byFrom.get(`${prefix}${slug}/`) ?? ''
+      assert.ok(to.startsWith('https://gitlab.com/visiban/visiban/-/blob/') && to.endsWith(`/${file}`), `${prefix}${slug}/ -> ${to || 'no rule'}`)
+    }
+  }
+  // No older rule may land on a page the site no longer builds.
+  for (const [from, to] of rules(redirects)) {
+    const m = /^\/(?:next|v1\.2)\/(.+)\/$/.exec(to)
+    if (m) assert.ok(!isUnpublished(m[1]), `${from} -> ${to} is unpublished`)
+  }
+  // GitLab Pages reads only the first 64 KiB and 1000 rules.
+  assert.ok(Buffer.byteLength(redirects) < 64 * 1024)
+  assert.ok(rules(redirects).length < 1000)
+})
+
+t('check:sidebar takes each page listed once or unpublished, never neither or both (#2797)', () => {
+  const list = ['maintainers']
+  const excluded = (p) => p === 'maintainers' || p.startsWith('maintainers/')
+  const run = (pages, slugs) => sidebarProblems(pages, slugs, list, excluded)
+  assert.deepEqual(run(['index', 'maintainers', 'maintainers/x'], ['index']), [])
+  assert.deepEqual(run(['index', 'new', 'maintainers'], ['index']), ['NOT IN SIDEBAR: docs/new.md'])
+  assert.deepEqual(run(['index', 'maintainers'], ['index', 'maintainers']), ['BOTH IN SIDEBAR AND UNPUBLISHED: maintainers'])
+  assert.deepEqual(run(['index', 'maintainers'], ['index', 'index']), ['LISTED 2 TIMES: index'])
+  assert.deepEqual(run(['index'], ['index']), ['UNPUBLISHED ENTRY MATCHES NO PAGE: maintainers'])
+})
+
+t('an unpublished page is not built, and a link to it becomes a GitLab link (#2797)', () => {
+  const docs = {
+    'docs/index.md': '# Home\n\n[runners](maintainers/ci-runners.md#setup) [build](development/testing.md)\n',
+    'docs/maintainers/ci-runners.md': '# Runners\n',
+    'docs/development/testing.md': '# Testing\n',
+  }
+  const out = convertTree({ files: Object.keys(docs), read: (p) => docs[p], prefix: '/next/', exclude: isUnpublished })
+  assert.deepEqual([...out.keys()].sort(), ['development/testing.md', 'index.md'])
+  assert.match(out.get('index.md'), /\(https:\/\/gitlab\.com\/visiban\/visiban\/-\/blob\/main\/docs\/maintainers\/ci-runners\.md#setup\)/)
+  assert.match(out.get('index.md'), /\(\/next\/development\/testing\/\)/)
+  // A name that only starts like an entry stays published (negative control).
+  assert.ok(!isUnpublished('docs/development/sonarcloud-notes.md'))
+  assert.ok(isUnpublished('docs/development/board-redesign/board-peek.png'))
 })
 
 t('every mike version directory redirects to its minor', () => {
@@ -351,6 +411,13 @@ t('version menu: page sources map a path to .md, .mdx or index files', () => {
   pageSources('/s', (f) => (seen.push(f), false))('next', 'a/')
   pageSources('/s', (f) => (seen.push(f), false))('v1.1', 'a/')
   assert.ok(seen.includes('/s/../docs/a.md') && seen.includes('/s/src/content/docs/v1.1/a.md'))
+})
+
+t('version menu: /next/ has no unpublished page, whatever docs/ holds (#2797)', () => {
+  const has = pageSources('/s', () => true)
+  assert.ok(!has('next', 'maintainers/ci-runners/'))
+  assert.ok(has('next', 'development/testing/'))
+  assert.ok(has('v1.1', 'maintainers/ci-runners/')) // v1.0 and v1.1 stay as published
 })
 
 t('version menu: the build reads DOCS_VERSIONS like astro.config.mjs', () => {

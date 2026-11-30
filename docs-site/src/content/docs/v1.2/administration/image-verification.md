@@ -22,8 +22,8 @@ signature and attestation tags, so they are kept as long as the image
 ([#1541](https://gitlab.com/visiban/visiban/-/issues/1541)).
 A nightly CI job, `check-release-attestations`, re-verifies the newest signed releases' signatures and SBOM
 attestations on both registries (releases cut before image signing shipped are skipped unless backfilled) so a sweep or delete does not go unnoticed. See
-[CI gate self-tests](/v1.2/development/ci-gates/).
-See [Container image retention](/v1.2/administration/container-image-retention/#signature-and-sbom-attestation-tags-1153).
+[CI gate self-tests](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/development/ci-gates.md).
+See [Container image retention](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md#signature-and-sbom-attestation-tags-1153).
 
 There is no key to download. A signature is valid when its Sigstore certificate says it was
 issued to Visiban's GitLab CI pipeline. Every command below pins that identity:
@@ -69,7 +69,7 @@ too, so the same check also works against a single-platform digest (see below). 
 if your admission controller or pull policy resolves images to a platform digest.
 
 To pin a deployment to what you verified, record the digest and deploy by `@sha256:...`. See
-[Container image retention → Digest pinning](/v1.2/administration/container-image-retention/#digest-pinning).
+[Container image retention → Digest pinning](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md#digest-pinning).
 
 ## Verify and read an image's SBOM
 
@@ -162,7 +162,7 @@ wider regexp also accepts any later run of the backfill job on `main`. Accepting
 release would widen what you trust for no benefit, which is why it is not the default.
 
 Charts published at or before `v1.2.0-alpha.2` are unsigned (#1284). See
-[Known CI failures](/v1.2/maintainers/known-ci-failures/) if verification fails for a version
+[Known CI failures](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/known-ci-failures.md) if verification fails for a version
 you expect to be signed.
 
 ## What this does not cover

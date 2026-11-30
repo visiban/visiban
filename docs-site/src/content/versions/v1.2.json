@@ -276,36 +276,8 @@
           "label": "Testing"
         },
         {
-          "slug": "development/mutation-testing",
-          "label": "Mutation Testing Baseline"
-        },
-        {
           "slug": "development/database-migrations",
           "label": "Database Migrations"
-        },
-        {
-          "slug": "development/dependency-lock",
-          "label": "Backend Dependency Lock"
-        },
-        {
-          "slug": "development/ci-gates",
-          "label": "CI Gate Self-Tests"
-        },
-        {
-          "slug": "development/serializer-ts-parity",
-          "label": "Serializer ↔ TypeScript Parity"
-        },
-        {
-          "slug": "development/api-compat-gate",
-          "label": "API Compatibility Gate"
-        },
-        {
-          "slug": "development/rbac-and-broadcast-gates",
-          "label": "RBAC & Broadcast Gates"
-        },
-        {
-          "slug": "development/suppressions",
-          "label": "Suppression Markers"
         },
         {
           "slug": "development/security-invariants",
@@ -314,18 +286,6 @@
         {
           "slug": "development/authorization-entry-points",
           "label": "Authorization Entry Points"
-        },
-        {
-          "slug": "development/sonarcloud",
-          "label": "SonarCloud"
-        },
-        {
-          "slug": "development/kaizen-yield-watch",
-          "label": "Kaizen Yield Watch"
-        },
-        {
-          "slug": "development/kaizen-fastpath-proposal",
-          "label": "Kaizen Fast-Path Proposal"
         },
         {
           "slug": "development/websocket-event-contract",
@@ -393,10 +353,6 @@
           "label": "Media Storage Security"
         },
         {
-          "slug": "administration/container-image-retention",
-          "label": "Container Image Retention"
-        },
-        {
           "slug": "administration/image-verification",
           "label": "Verifying Release Images"
         },
@@ -411,43 +367,6 @@
         {
           "slug": "administration/zero-downtime-upgrade",
           "label": "Zero-Downtime Upgrade Playbook"
-        }
-      ]
-    },
-    {
-      "label": "Maintainers",
-      "items": [
-        {
-          "slug": "maintainers",
-          "label": "Overview"
-        },
-        {
-          "slug": "maintainers/ci-runners",
-          "label": "CI Runners"
-        },
-        {
-          "slug": "maintainers/tokens-and-rotation",
-          "label": "Tokens and Rotation"
-        },
-        {
-          "slug": "maintainers/known-ci-failures",
-          "label": "Known CI Failures"
-        },
-        {
-          "slug": "maintainers/demo-deploy",
-          "label": "Hosted Demo"
-        },
-        {
-          "slug": "maintainers/sonarcloud",
-          "label": "SonarCloud Runbook"
-        },
-        {
-          "slug": "maintainers/security-deferred-label",
-          "label": "Deferred Security Follow-ups"
-        },
-        {
-          "slug": "maintainers/security-scanners",
-          "label": "Security Scanners"
         }
       ]
     },

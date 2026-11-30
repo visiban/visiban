@@ -175,13 +175,15 @@ const shimLine = /^\s*<a id="[^"]*"><\/a>\s*$/
  * ref     git ref the blob links point at ('main', a tag, a sha)
  * edit    true: each page gets an editUrl pointing at its docs/ source
  * lastUpdated  optional (path) => ISO date for the page's front matter
+ * exclude      optional (path) => true for a page or asset to leave out
+ *              (sidebar.mjs `unpublished`); links to it become GitLab links
  *
  * Returns Map<content-relative path, string | Buffer>.
  */
-export function convertTree({ files, read, prefix, ref = 'main', edit = false, lastUpdated }) {
-  const pages = files.filter((p) => p.startsWith('docs/') && p.endsWith('.md'))
+export function convertTree({ files, read, prefix, ref = 'main', edit = false, lastUpdated, exclude = () => false }) {
+  const pages = files.filter((p) => p.startsWith('docs/') && p.endsWith('.md') && !exclude(p))
   const inScope = new Set(pages)
-  const assets = files.filter((p) => p.startsWith('docs/') && IMAGE.test(p))
+  const assets = files.filter((p) => p.startsWith('docs/') && IMAGE.test(p) && !exclude(p))
   const raw = new Map(pages.map((p) => [p, String(read(p)).replace(/\r\n/g, '\n')]))
   const blob = (p) => `${REPO_URL}/-/blob/${ref}/${p}`
 

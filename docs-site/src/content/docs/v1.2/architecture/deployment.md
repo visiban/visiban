@@ -35,7 +35,7 @@ Pre-built images are published to the GitLab container registry automatically by
 Each `main` merge also pushes a short-SHA tag (e.g. `registry.gitlab.com/visiban/visiban/backend:a1b2c3d4`) for rollback.
 
 :::caution[GitLab-registry `:main` and short-SHA tags are amd64-only and unvetted]
-The GitLab-registry `:main` and short-SHA tags built on `main` are **linux/amd64 only** and have not been through a release's gates. Use `:latest` or a pinned release tag (for example `v1.2.0`) for anything you run in production; both are multi-arch, so they work on arm64 hosts (Apple Silicon, Graviton, Raspberry Pi). GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](/v1.2/administration/container-image-retention/#gitlab-registry-latest-is-stable-only-main-publishes-main).
+The GitLab-registry `:main` and short-SHA tags built on `main` are **linux/amd64 only** and have not been through a release's gates. Use `:latest` or a pinned release tag (for example `v1.2.0`) for anything you run in production; both are multi-arch, so they work on arm64 hosts (Apple Silicon, Graviton, Raspberry Pi). GHCR's `ghcr.io/visiban/visiban/backend:latest` / `frontend:latest` behave the same way. Before 1.2, GitLab `:latest` tracked `main` builds; if you relied on that, switch to `:main`. See [Container image retention](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/administration/container-image-retention.md#gitlab-registry-latest-is-stable-only-main-publishes-main).
 :::
 
 To build images manually:

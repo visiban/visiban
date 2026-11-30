@@ -222,7 +222,7 @@ The chart **refuses to render** a demo that could publish a credential, reach ou
 - **The fence is the control.** `DEMO_MODE` arms `DemoModeMiddleware` (see [Threat model](#threat-model)). The chart's job is to guarantee that the variable reaches every container that imports Django settings: the backend and its init containers, the seed and reset pods, and scheduled jobs.
 - **`helm test` proves it after every deploy.** Through the frontend Service, the path a visitor's request takes, it signs in with the published credential (expects `200`), creates a board (expects `403` with `demo_read_only` in the body; a `403` from a permission check does not count), moves a seeded card (expects `200`), and checks that `site-config` publishes `demo_next_reset_at` if and only if the reset runs. It does not check the tunnel or anything else in front of the frontend.
 - **The reset is containment, not a control.** The seed hook (post-install and post-upgrade) and the reset CronJob run the same pod: `migrate_with_lock`, then `seed_demo_data --force --wipe --demo-site --reset-database`. Every run signs every visitor out and re-applies the published password, so the login hint never points at a dead account. The CronJob runs with `concurrencyPolicy: Forbid`. A failed run keeps its Job for `kubectl logs` and leaves the previous data up. It is never a readiness signal, so a failed reset cannot take the demo down. The seed runs in its own pod, and demo mode has no shared media volume. The one small attachment the base demo board seeds therefore has no file on the serving pod, and downloading it answers `404`.
-- **Egress is denied at the pod.** A NetworkPolicy limits the backend, the seed and reset pods and the scheduled-job pods to DNS and the release's own PostgreSQL and Valkey. That closes, at the network layer, every outbound path a visitor could reach through the app: the lens, mail, and any future call site. It is only real if the cluster's CNI enforces NetworkPolicy. CI proves it on Calico. On your cluster, check it yourself (see the maintainer runbook's [enforcement check](/v1.2/maintainers/demo-deploy/#2-networkpolicy-is-enforced-on-the-node)).
+- **Egress is denied at the pod.** A NetworkPolicy limits the backend, the seed and reset pods and the scheduled-job pods to DNS and the release's own PostgreSQL and Valkey. That closes, at the network layer, every outbound path a visitor could reach through the app: the lens, mail, and any future call site. It is only real if the cluster's CNI enforces NetworkPolicy. CI proves it on Calico. On your cluster, check it yourself (see the maintainer runbook's [enforcement check](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md#2-networkpolicy-is-enforced-on-the-node)).
 
 ### Preconditions outside the chart
 
@@ -234,7 +234,7 @@ These cannot be expressed in values, and no CI job can verify them:
 - **The host must not run CI jobs** (TruePPM ADR-1197 D10).
 - **Kubernetes 1.27 or later**, for the CronJob `timeZone` field.
 
-The runbook for try.visiban.com itself, including the deployment record, is [Hosted Demo](/v1.2/maintainers/demo-deploy/).
+The runbook for try.visiban.com itself, including the deployment record, is [Hosted Demo](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md).
 
 ## Ask your own agent about the demo data
 
@@ -281,7 +281,7 @@ with transaction.atomic():
 
 ## GitLab CI setup for automated demo refresh
 
-The `seed-demo-data` GitLab CI job refreshes the demo board on demand. It is manual-only and runs from `main` pipelines; there is no weekly schedule. The public demo at try.visiban.com runs from the Helm chart's demo mode instead (see [Demo deployment](/v1.2/maintainers/demo-deploy/)), so this job is only needed for a separate Compose-based demo environment. It requires three GitLab CI/CD variables to be configured before it will work.
+The `seed-demo-data` GitLab CI job refreshes the demo board on demand. It is manual-only and runs from `main` pipelines; there is no weekly schedule. The public demo at try.visiban.com runs from the Helm chart's demo mode instead (see [Demo deployment](https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md)), so this job is only needed for a separate Compose-based demo environment. It requires three GitLab CI/CD variables to be configured before it will work.
 
 ### Required GitLab CI/CD variables
 

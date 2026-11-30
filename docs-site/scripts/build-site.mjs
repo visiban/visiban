@@ -22,6 +22,7 @@ import { workingTree, lastCommitDates, repo } from './source-tree.mjs'
 import { site } from './write-version.mjs'
 import { assertVersions, newestGA } from './version-slugs.mjs'
 import { versions } from '../docs-versions.mjs'
+import { isUnpublished } from '../sidebar.mjs'
 import { publishDecision } from './publish-decision.mjs'
 import { appVersion, readLookup, unpublished } from './release-lookup.mjs'
 
@@ -57,7 +58,7 @@ function stageNext() {
   rmSync(join(site, '.stage/next'), { recursive: true, force: true })
   cpSync(join(site, 'src/content.config.ts'), join(out, 'content.config.ts'))
   const src = workingTree()
-  const files = convertTree({ ...src, prefix: '/next/', ref: 'main', edit: true })
+  const files = convertTree({ ...src, prefix: '/next/', ref: 'main', edit: true, exclude: isUnpublished })
   // The "unreleased" banner is src/overrides/NextBanner.astro, not front
   // matter: a front-matter banner here would render as a second banner.
   for (const [rel, content] of files) write(join(out, 'content/docs', rel), content)
