@@ -38,7 +38,7 @@ t('a planted 1.3+ badge in a v1.2 fixture fails the check; the same fixture with
 t('every marker form is caught, and only when it is newer', () => {
   const hits = (text) => newerMarkers('v1.2', [['a.md', text]]).length
   for (const s of ['new in 1.3', 'New in **1.3**', 'Since 1.3', 'since v1.3.0', 'Changed in 1.3', 'Added in Visiban 1.3', 'introduced in 1.10', '(1.3+, #2370)', '**1.3+**', 'Visiban 2.0+', '>1.3+<',
-    'Optional, 1.3+. Narrows', '*1.3+*', '_1.3+_', 'Available in 1.3+', '| 1.3+ |', '1.3+ only', 'since version 1.3', 'New in version 1.3',
+    'Optional, 1.3+. Narrows', '*1.3+*', '_1.3+_', 'Available in 1.3+', 'In 1.3+, you can', '| 1.3+ |', '1.3+ only', 'since version 1.3', 'New in version 1.3',
     'available from Visiban 1.3', '| a card (*1.3*) |', '(*1.3*, see below)', '**off** (*1.3, #2446*).', '*(1.3, v1 limit)*', '(read-only; 1.3+)', '## Sub-columns and tracks (1.3)', '## Gated stages (1.3, #1102)']) {
     assert.equal(hits(s), 1, s)
   }

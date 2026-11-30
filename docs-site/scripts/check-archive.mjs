@@ -38,7 +38,7 @@ const MARKERS = [
   /(?:\(|>|\*\*|\bVisiban\s+)v?(\d+)\.(\d+)(?:\.\d+)?\+/g,
   // "*1.3+*", "| 1.3+ |", "Optional, 1.3+", "in 1.3+". One-digit minors only:
   // a table cell "| 1.25+ |" is a requirement.
-  /(?:^|[|,;*_]|\b(?:in|from)\s)\s*v?(\d+)\.(\d)(?:\.\d+)?\+/g,
+  /(?:^|[|,;*_]|\b(?:in|from)\s)\s*v?(\d+)\.(\d)(?:\.\d+)?\+/gi,
   // "(*1.3*)", "(*1.3, #2446*)", "*(1.3, v1 limit)*"
   /(?:\(\*{1,2}|\*{1,2}\()v?(\d+)\.(\d+)(?=[*),])/g,
   // "## Field sets (1.3)", "## Gated stages (1.3, #1102)"
