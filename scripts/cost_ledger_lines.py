@@ -83,7 +83,8 @@ TURNS_RE = re.compile(r"^\s*(?:[-*]\s*)?turns:\s*(\d+)\s*$", re.I)
 SUBAGENT_TOKENS_RE = re.compile(r"^\s*(?:[-*]\s*)?subagent-tokens:\s*(\d+)\s*$", re.I)
 # est-cost-usd (macrodream/blueprint#364): a list-price ESTIMATE, its own line, never mixed with `cost: usd`.
 # A `+` after the figure and an `excludes <model>[, <model>]` tail mark a partial total: a model with no
-# price row was left out (trueppm#5059).
+# price row was left out (trueppm#5059). A `+` with no `excludes` tail is the same lower bound for the
+# orchestrator side: its transcript could not be read, so only the subagents are priced (#2810).
 EST_COST_RE = re.compile(
     r"^\s*(?:[-*]\s*)?est-cost-usd:\s*(\d+(?:\.\d+)?)(\+)?"
     r"(?:\s*\(prices\s+\d{4}-\d{2}-\d{2}(?:,\s*excludes\s+[0-9A-Za-z][0-9A-Za-z._:-]{0,63}"

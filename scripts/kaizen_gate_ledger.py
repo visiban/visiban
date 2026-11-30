@@ -159,7 +159,7 @@ EXCLUSION_TEXT = {
     "mixed_records": "legacy and windowed records: partial",
     "unparsed_record": "a record did not parse",
     "no_usd": "a record with no USD total",
-    "partial_usd": "a record with a partial USD total (a model with no price row)",
+    "partial_usd": "a record with a partial USD total (a model with no price row, or an unreadable orchestrator transcript)",
 }
 
 _COST_TABLE = []
@@ -206,7 +206,8 @@ def record_cost(own, foreign=0):
     tok = [r["total"].get(("tok", "all")) for r in recs]
     if any(v is None for v in usd):
         return None, None, len(recs), "no_usd"
-    # A `N+` record (a model with no price row) is a lower bound; summing it understates the MR.
+    # A `N+` record (a model with no price row, or an unreadable orchestrator transcript, #2810) is a lower bound;
+    # summing it understates the MR.
     if any(r["total"].get(("partial", "all")) for r in recs):
         return None, None, len(recs), "partial_usd"
     total_usd = float(sum(usd, decimal.Decimal(0)))
