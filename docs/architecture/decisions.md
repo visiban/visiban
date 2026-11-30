@@ -715,6 +715,39 @@ Under A, the `card-archiving.md` sentence would instead read: "Comments, attachm
 
 <a id="group-membership-board-frames"></a>
 
+## Registry retention and release image tags
+
+**Status:** Accepted. Tracking: #1074, #1190, #1196, #1409, #1541; open follow-ups #1541, #1650, #1651.
+
+The current policy and procedures are in [Container image retention](../administration/container-image-retention.md).
+
+### Why the policy is watched
+
+An audit of another project found a GitLab cleanup policy that matched every tag and protected none. Its daily sweep deleted released images weeks after release, so neither a pinned install nor a rollback was possible. The publish jobs had passed, and nothing in the repository recorded the policy. The same audit found a production Compose file defaulting to the mutable `latest` tag, which cannot be verified against a signature or rolled back.
+
+So Visiban records its policy in the repository, checks that released images still pull (`check-release-images`), signs release digests, and makes `APP_VERSION` [required](../administration/upgrade.md#upgrading-to-12x).
+
+### What the keep-regex protects
+
+- **Release tags**, anchored to a strict semver shape. The earlier unanchored `v.*` also retained the per-arch working tags forever. The anchored form was applied through the API with the native arm64 work, on a branch that never merged, so the setting changed before the documentation did.
+- **`latest`**, explicitly. It survived only because every `main` merge re-pushed it, which fails once `main` is idle for 90 days. `main` builds now go to `:main`, so nothing else would keep `latest` alive. Before that split, GitLab `:latest` was an unreleased amd64-only build that disagreed with GHCR.
+- **Cosign `.sig`/`.att` tags**, exactly that shape. No signed release had reached 90 days when this was added, so nothing was lost.
+- **Not `MAJOR.MINOR` aliases.** This reads as an accident of the anchoring, not a recorded choice.
+
+### Per-arch tags are left to each registry
+
+Deleting them right after manifest assembly was rejected. On GHCR a version delete removes the platform manifest, breaking `docker pull` and orphaning its signature and SBOM. Pushing a throwaway manifest onto the tag and deleting that leaves untagged platform manifests, which a common cleanup workflow would delete. A manifest-level delete on GitLab has the same effect. Only GitLab's tag delete removes a tag alone, and the existing cleanup policy already does that without giving the tag pipeline a registry-delete credential.
+
+`main` stays amd64-only because arm64 builds would serialize every merge through one runner, a cost nobody has measured.
+
+### Not yet verified
+
+- That a signed release older than 90 days still verifies on the GitLab registry. The first, `v1.2.0-beta.1`, reaches that age around 2027-01-10.
+- That GitLab garbage collection keeps manifests an index references. The first real sweep is expected around 2026-12-28; check it by 2026-12-14.
+- A safe way to remove per-arch tag names on GHCR.
+
+---
+
 ## Board-channel frames for a group join or group role change
 
 **Status:** Proposed, owner decision pending (#1743). This record proposes and decides nothing. Until the owner rules, a group join and a group role change send no frame on the board channel, as described below. The ruling is recorded as a dated note under this record, never as a silent rewrite.
