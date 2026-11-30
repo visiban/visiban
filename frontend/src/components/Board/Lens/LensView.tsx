@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import Spinner from "../../Common/Spinner";
 import { useLensData } from "../../../hooks/useLensData";
@@ -134,7 +134,8 @@ export default function LensView({ boardId, connection, cardLayout, showFilters,
     () => new Set((data?.swimlanes ?? []).map((s) => s.key)),
     [data],
   );
-  useEffect(() => { onLaneCountChange?.(data && laneKeys.size > 0 ? laneKeys.size : undefined); }, [data, laneKeys, onLaneCountChange]);
+  // Layout effect: the toolbar count must draw in the same frame as the lanes (#2814).
+  useLayoutEffect(() => { onLaneCountChange?.(data && laneKeys.size > 0 ? laneKeys.size : undefined); }, [data, laneKeys, onLaneCountChange]);
   const rawFocus = searchParams.get("lens_focus");
   const focusKey = rawFocus && laneKeys.has(rawFocus) ? rawFocus : null;
   // "*" is the collapse-all sentinel set by the Row-2 Collapse button (which has

@@ -377,8 +377,10 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   }, []);
 
   const boardTotal = head ? shownInProgress(head.board_total) : null;
-  useEffect(() => { onBoardTotal?.(boardTotal); }, [boardTotal, onBoardTotal]);
-  useEffect(() => () => onBoardTotal?.(null), [onBoardTotal]);
+  // Layout effects (#2814): the board header's "N in progress" commits in the same paint as the grid it counts. A
+  // passive effect runs after that paint for a read's update, so the header drew a frame late and popped in.
+  useLayoutEffect(() => { onBoardTotal?.(boardTotal); }, [boardTotal, onBoardTotal]);
+  useLayoutEffect(() => () => onBoardTotal?.(null), [onBoardTotal]);
 
   // Escape leaves the grid (board tier, below the View menu's 25): focus goes to the lane's collapse button.
   useEscapeStack(() => {
