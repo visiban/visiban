@@ -1804,6 +1804,9 @@ def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None
     # Imported here: the views package imports DRF view machinery MCP does not otherwise need at import time.
     from boards.views.analytics import _attention_payload
 
+    # A direct caller's None means the cap, never "no limit": the payload's cut is what bounds it.
+    if limit is None:
+        limit = _ATTENTION_MAX_ROWS
     user = get_current_user()
     try:
         board, _role = _resolve_board(user, board_id)

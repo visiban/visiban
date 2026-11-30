@@ -230,7 +230,8 @@ export default function AnalyticsOverview({
       ...(parentId != null && { parentId }),
     });
   };
-  const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null;
+  // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
+  const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
   const openColumn = useCallback(
     (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered)),
@@ -271,7 +272,7 @@ export default function AnalyticsOverview({
     && heatmapFilters.labelId === shownFilters.labelId && heatmap.fetchedTimeZone === timeZone ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
   // A failure belongs to the filters and board zone it was raised for: new ones make it stale (#2548, #2051).
-  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${timeZone}`;
+  const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${timeZone}`;
   // The heatmap on screen may show only some swimlanes (#2548); the CSV is every
   // swimlane, so a capped response is fetched again without `limit`, for the
   // filters the rows on screen were fetched for.
@@ -336,6 +337,7 @@ export default function AnalyticsOverview({
         breakdownFields={fields}
         parentTerm={parentTerm}
         parents={parents.status === "ready" ? parents.data : undefined}
+        onBeforeParentClear={() => headingRef?.current?.focus()}
         actions={canExport && settled ? (
           <>
           {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}

@@ -28,6 +28,8 @@ interface Props {
    * More than five makes the menu searchable; archived parents go last, under "Archived".
    */
   parents?: FlowParents;
+  /** Runs before Clear removes its own line, so the page can move focus to a stable target (#2754). */
+  onBeforeParentClear?: () => void;
   /** Right-aligned page actions, such as Export CSV. */
   actions?: ReactNode;
 }
@@ -38,7 +40,7 @@ interface Props {
  */
 export default function AnalyticsFilterBar({
   filters, onFiltersChange, swimlanes, labels, showSwimlane = true, actions,
-  breakdown, onBreakdownChange, breakdownFields = [], parentTerm, parents,
+  breakdown, onBreakdownChange, breakdownFields = [], parentTerm, parents, onBeforeParentClear,
 }: Props) {
   const parentList = parents?.parents ?? [];
   const term = parents?.term ?? "Parent";
@@ -87,6 +89,10 @@ export default function AnalyticsFilterBar({
           selected={shownParent ? shownParent.id : null}
           onChange={(parentId) => onFiltersChange({ ...filters, parentId })}
           searchLabel={parentList.length > 5 ? `Search ${plural}` : undefined}
+          // Titles are free text: the trigger truncates and shows the full title on hover.
+          className="max-w-[16rem]"
+          labelClassName="truncate min-w-0"
+          triggerTitle={shownParent?.title}
           portalMenu
         />
       )}
@@ -104,9 +110,9 @@ export default function AnalyticsFilterBar({
           </span>
           <button
             type="button"
-            onClick={() => onFiltersChange({ ...filters, parentId: null })}
+            onClick={() => { onBeforeParentClear?.(); onFiltersChange({ ...filters, parentId: null }); }}
             aria-label={`Clear filter: ${shownParent.title}`}
-            className="text-sm text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="min-h-6 max-sm:min-h-11 px-1 text-sm text-info underline hover:no-underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             Clear
           </button>

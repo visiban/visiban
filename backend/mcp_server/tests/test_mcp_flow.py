@@ -620,6 +620,10 @@ class LabelFilterAndAttentionTests(McpFlowFixture):
             with self.subTest(limit=bad):
                 refused = self.call("needs_attention", board_id=self.board.id, limit=bad)
                 self.assertIn("limit", refused["error"]["errors"])
+        # A direct caller's None is the cap (#1075 absent input): the cut fields stay in the payload.
+        capped = self.call("needs_attention", board_id=self.board.id, limit=None)
+        self.assertEqual(capped["items_total"], 2)
+        self.assertFalse(capped["sampled"])
         bad_window = self.call("needs_attention", board_id=self.board.id, window_days=366)
         self.assertIn("window_days", bad_window["error"]["errors"])
 

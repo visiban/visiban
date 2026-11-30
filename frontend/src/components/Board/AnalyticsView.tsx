@@ -118,6 +118,7 @@ export default function AnalyticsView({
   const swimlaneId = swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null;
   const labelId = labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null;
   const { days } = urlFilters;
+  const headingRef = useRef<HTMLHeadingElement>(null);
   // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
   const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
   const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
@@ -137,12 +138,17 @@ export default function AnalyticsView({
   const filters = useMemo<FlowFilters>(
     () => ({ days, swimlaneId, labelId, ...(parentId !== null && { parentId }) }), [days, swimlaneId, labelId, parentId],
   );
-  const dropParent = useCallback(() => { setFetched(null); setFilters((current) => ({ ...current, parentId: null })); }, [setFilters]);
+  // Both unmount the state whose button was pressed: focus moves to the page heading first.
+  const dropParent = useCallback(() => {
+    headingRef.current?.focus();
+    setFetched(null);
+    setFilters((current) => ({ ...current, parentId: null }));
+  }, [setFilters]);
   const clearAll = useCallback(() => {
+    headingRef.current?.focus();
     setFetched(null);
     setFilters({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null });
   }, [setFilters]);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const view = parseAnalyticsTab(urlParams);
   const setView = useCallback((next: "overview" | "swimlanes") => updateUrl((p) => writeAnalyticsTab(p, next)), [updateUrl]);
   const swimlaneSort = parseSwimlaneSort(urlParams);
@@ -210,6 +216,7 @@ export default function AnalyticsView({
             onFetchedFilters={reportFetched}
             timeZone={timeZone}
             parents={parents.status === "ready" ? parents.data : undefined}
+            onParentRejected={rejectParent}
           />
         ) : (
         <AnalyticsOverview

@@ -109,7 +109,22 @@ describe('Searchable menu (#2754)', () => {
     await userEvent.clear(box)
     await userEvent.type(box, 'zzz')
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0)
-    expect(screen.getByText('No matches')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('No matches')
+    // The first Escape clears the query, the second closes the menu.
+    await userEvent.keyboard('{Escape}')
+    expect(box).toHaveValue('')
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+
+  it('goes from the trigger into the box with ArrowDown', async () => {
+    render(<SingleSelectDropdown label="All" ariaLabel="Initiative" options={options} selected={null} onChange={vi.fn()} searchLabel="Search initiatives" portalMenu />)
+    const trigger = screen.getByRole('button', { name: /Initiative/ })
+    await userEvent.click(trigger)
+    trigger.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('searchbox', { name: 'Search initiatives' })).toHaveFocus()
   })
 
   it('has no box without a searchLabel', async () => {
@@ -163,6 +178,7 @@ describe('Break down by parent (#2754): the control and the Parent filter', () =
     expect(screen.getByTestId('analytics-parent-showing')).toHaveTextContent('Showing Billing v2·15 cards')
     await userEvent.click(screen.getByRole('button', { name: 'Clear filter: Billing v2' }))
     expect(onFiltersChange).toHaveBeenCalledWith({ ...FILTERS, parentId: null })
+    expect(screen.getByRole('button', { name: /^Initiative/ })).toHaveAttribute('title', 'Billing v2')
   })
 
   it('names the parent in the no-match state and removes it from there', async () => {
@@ -232,6 +248,7 @@ describe('Parent filter on the page (#2754)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show all initiatives' }))
     expect(await screen.findByTestId('flow-metrics')).toBeInTheDocument()
     expect(screen.queryByTestId('flow-parent-unavailable')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Analytics' })).toHaveFocus()
   })
 
   it('offers the chip and Clear all filters in that state', async () => {
@@ -247,6 +264,13 @@ describe('Parent filter on the page (#2754)', () => {
     vi.mocked(getFlowOverview).mockRejectedValueOnce(REJECTION)
     renderAt('a_parent=1')
     expect(await screen.findByTestId('flow-parent-unavailable')).toHaveTextContent('This parent isn’t on this board')
+  })
+
+  it('switches to that state when the server refuses the parent on the Swimlanes view', async () => {
+    vi.mocked(getFlowParents).mockReturnValue(new Promise(() => {}))
+    vi.mocked(getFlowSwimlanes).mockRejectedValueOnce(REJECTION)
+    renderAt('a_parent=1&a_tab=swimlanes')
+    expect(await screen.findByTestId('flow-parent-unavailable')).toBeInTheDocument()
   })
 
   it('filters a visible parent on the Overview and the Swimlanes view', async () => {

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
-import { useDropdownEscape } from "../../hooks/useDropdownEscape";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { MENU_ITEM_FOCUS_RING } from "./menuItemFocusRing";
 import SelectedCheck from "./SelectedCheck";
 
@@ -226,11 +226,20 @@ export default function SingleSelectDropdown<T extends string | number>({
 
   const { moreBelow, onScroll } = useOverflowFade(listRef, [open, itemCount]);
 
-  useDropdownEscape(open, () => setOpen(false), triggerRef, escapePriority);
+  // useDropdownEscape's behavior, plus (#2754) a first Escape that only clears a typed search.
+  useEscapeStack(() => {
+    if (!open) return false;
+    if (query !== "") { setQuery(""); return; }
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, escapePriority ?? 25);
 
+  // The search box takes focus once the menu is placed: a portaled menu is `visibility: hidden`
+  // until `top` is measured, and a browser ignores focus() on a hidden element.
+  const placed = open && (!portalMenu || top !== null);
   useEffect(() => {
-    if (open && searchLabel !== undefined) searchRef.current?.focus();
-  }, [open, searchLabel]);
+    if (placed && searchLabel !== undefined) searchRef.current?.focus({ preventScroll: true });
+  }, [placed, searchLabel]);
 
   useEffect(() => {
     if (!open) return;
@@ -263,7 +272,7 @@ export default function SingleSelectDropdown<T extends string | number>({
       return;
     }
     if (e.key === "ArrowDown") {
-      itemRefs.current[0]?.focus();
+      (searchRef.current ?? itemRefs.current[0])?.focus();
       e.preventDefault();
     }
   };
@@ -337,7 +346,7 @@ export default function SingleSelectDropdown<T extends string | number>({
                   <span className="block text-xs text-fg-tertiary">{opt.description}</span>
                 </span>
               ) : (
-                <span className="min-w-0">{opt.label}</span>
+                <span className="min-w-0 break-words">{opt.label}</span>
               )}
               {opt.icon && <span className="ml-auto self-center shrink-0">{opt.icon}</span>}
             </span>
@@ -427,7 +436,7 @@ export default function SingleSelectDropdown<T extends string | number>({
         </div>
       ))}
       {searchLabel !== undefined && options.length === 0 && (
-        <p className="px-3 py-1.5 text-sm text-fg-tertiary">No matches</p>
+        <p role="status" className="px-3 py-1.5 text-sm text-fg-tertiary">No matches</p>
       )}
       {groupRuns.length === 0
         ? options.map((opt, optIndex) => renderOption(opt, optIndex, actions.length + optIndex > 0))

@@ -257,3 +257,6 @@ class McpLinkParityTests(_LinkedBoards, TestCase):
             self._assert_no_link_keys(snapshot, "MCP board_snapshot")
             aging = self._call(tools.aging_cards, board_id=board.pk)
             self._assert_no_link_keys(aging, "MCP aging_cards")
+            # #2789: the attention tool's card directory is an MCP card shape too.
+            attention = self._call(tools.needs_attention, board_id=board.pk)
+            self._assert_no_link_keys(attention, "MCP needs_attention")

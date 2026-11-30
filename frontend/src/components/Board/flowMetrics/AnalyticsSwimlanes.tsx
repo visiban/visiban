@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { getFlowSwimlanes } from "../../../api/flowMetrics";
-import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
+import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, isParentRejection, withAnalyticsBusyRetry } from "../../../api/analyticsErrors";
 import { FILTER_DEBOUNCE_MS, UNAPPLIED_NOTE } from "./useAnalyticsOverviewData";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowParents, FlowSwimlaneComparison, FlowSwimlaneRow } from "../../../types";
@@ -31,6 +31,8 @@ interface Props {
   onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
   /** The parents the viewer can open (#2754): the Parent filter narrows this view too (2026-11-29 decision). */
   parents?: FlowParents;
+  /** Called with the filtered parent's id when the server refuses it (the one `parent_id` 400, #2754). */
+  onParentRejected?: (parentId: number) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
 }
@@ -158,7 +160,7 @@ const LaneRow = memo(function LaneRow({ row, scale, boardMedian, onOpen }: {
  * takes. Status, trend and percentiles come from the server; this draws them.
  */
 export default function AnalyticsSwimlanes({
-  boardId, filters, onFiltersChange, labels, swimlaneFields = [], sort, onSortChange, groupId, onGroupChange, onOpenSwimlane, onFetchedFilters, timeZone, parents,
+  boardId, filters, onFiltersChange, labels, swimlaneFields = [], sort, onSortChange, groupId, onGroupChange, onOpenSwimlane, onFetchedFilters, timeZone, parents, onParentRejected,
 }: Props) {
   const [data, setData] = useState<FlowSwimlaneComparison | null>(null);
   // What the rows on screen were fetched for, and when they arrived (#2786).
@@ -195,7 +197,10 @@ export default function AnalyticsSwimlanes({
           setLoading(false);
         })
         .catch((error: unknown) => {
-          if (current) { setFailedKind(analyticsErrorKind(error)); setFailed(true); setLoading(false); }
+          if (!current) return;
+          // A parent hidden or moved after the page read the list: the page's "isn't on this board" state.
+          if (parentId !== null && isParentRejection(error)) { onParentRejected?.(parentId); return; }
+          setFailedKind(analyticsErrorKind(error)); setFailed(true); setLoading(false);
         });
     };
     const immediate = sentAttempt.current === null || sentAttempt.current !== attempt;
@@ -203,6 +208,7 @@ export default function AnalyticsSwimlanes({
     if (immediate) send();
     return () => { current = false; clearTimeout(timer); controller.abort(); };
     // timeZone is a refetch key only (#2051).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onParentRejected is the page's stable state setter; it is not a refetch key
   }, [boardId, days, labelId, parentId, groupId, attempt, timeZone]);
 
   // Layout effect: the title row must name the period in the same frame as its numbers (#2814).
@@ -244,7 +250,8 @@ export default function AnalyticsSwimlanes({
   return (
     <div ref={rootRef} tabIndex={-1} className="flex flex-col gap-4 min-w-0 focus:outline-none" data-testid="analytics-swimlanes">
       <div className="flex flex-wrap items-center gap-2 min-w-0">
-        <AnalyticsFilterBar filters={filters} onFiltersChange={onFiltersChange} swimlanes={[]} labels={labels} showSwimlane={false} parents={parents} />
+        <AnalyticsFilterBar filters={filters} onFiltersChange={onFiltersChange} swimlanes={[]} labels={labels} showSwimlane={false} parents={parents}
+          onBeforeParentClear={() => rootRef.current?.focus()} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {swimlaneFields.length > 0 && (
             <SingleSelectDropdown
