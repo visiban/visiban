@@ -366,6 +366,8 @@ class ToolDiscoveryTests(McpTestCase):
                 "set_dimension_plan",
                 # #1151
                 "board_flow_metrics", "aging_cards",
+                # #2789
+                "needs_attention",
             },
         )
 

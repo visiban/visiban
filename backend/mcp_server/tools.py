@@ -1517,6 +1517,10 @@ _AGING_MAX_ROWS = 100
 # One message for a swimlane that does not exist and one that belongs to
 # another board: a distinct message would confirm that a guessed id exists.
 _SWIMLANE_NOT_ON_BOARD = "No swimlane with this id on this board."
+# Same rule for a label (#2789): one message for missing and for another board's.
+_LABEL_NOT_ON_BOARD = "No label with this id on this board."
+# ``needs_attention``'s default and largest ``limit``: the list is per card, so it is capped like ``aging_cards``.
+_ATTENTION_MAX_ROWS = 100
 
 
 def _is_int(value):
@@ -1524,7 +1528,7 @@ def _is_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _flow_args_errors(board, *, window_days=None, swimlane_id=None, percentile=None):
+def _flow_args_errors(board, *, window_days=None, swimlane_id=None, label_id=None, percentile=None, limit=None):
     """``{argument: [message]}`` for out-of-range flow arguments, bounded like REST."""
     errors = {}
     if window_days is not None and not (
@@ -1539,10 +1543,18 @@ def _flow_args_errors(board, *, window_days=None, swimlane_id=None, percentile=N
             board.swimlanes.filter(pk=swimlane_id).exists()
         ):
             errors["swimlane_id"] = [_SWIMLANE_NOT_ON_BOARD]
+    if label_id is not None:
+        # REST's ``validate_label_id`` rule (#2789): a label of this board only.
+        if not (_is_int(label_id) and 1 <= label_id <= MAX_DB_INT) or not (
+            board.labels.filter(pk=label_id).exists()
+        ):
+            errors["label_id"] = [_LABEL_NOT_ON_BOARD]
+    if limit is not None and not (_is_int(limit) and 1 <= limit <= _ATTENTION_MAX_ROWS):
+        errors["limit"] = [f"Must be a whole number from 1 to {_ATTENTION_MAX_ROWS}."]
     return errors
 
 
-def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
+def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None, label_id=None):
     """Cycle and lead time, weekly throughput, WIP per column and blocked time for a board.
 
     Every board role may call it. Only cycle time, lead time (#2756) and throughput are the REST
@@ -1555,8 +1567,8 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
     rounded to 0.1, keyed by column name, reasons ranked by block count).
     ``blocked_summary`` is the REST ``metrics/blocked`` response itself (by
     column uid, unrounded, reasons ranked by time), so an MCP client can rank
-    reasons the way the Analytics page does (#2297). Both are cut by ``swimlane_id`` like the rest, because
-    ``_block_spans`` reads the flow's swimlane (#2280). Percentiles stay
+    reasons the way the Analytics page does (#2297). Both are cut by ``swimlane_id`` and ``label_id``
+    (#2789) like the rest, because ``_block_spans`` reads the flow's filters (#2280). Percentiles stay
     ``null`` below the service's sample-size rule, and throughput counts whole
     ISO weeks only, dropping the partial week at each end of the window, so a
     short window yields few or no weeks (under five, the weekly median is
@@ -1565,7 +1577,7 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
     user = get_current_user()
     try:
         board, _role = _resolve_board(user, board_id)
-        errors = _flow_args_errors(board, window_days=window_days, swimlane_id=swimlane_id)
+        errors = _flow_args_errors(board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id)
         if errors:
             raise ValidationFailed(errors)
     except (CardServiceError, ValidationFailed) as exc:
@@ -1581,7 +1593,9 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
             # Range-bounded like REST's metrics/* endpoints (#2445): every number here
             # (cycle time, throughput, WIP, both blocked shapes) is the same as on a
             # whole-history load (RangeNarrowingServiceTests, BoardFlowMetricsAgedTests).
-            flow = flow_metrics.load_range_flow(board, flow_range, now=now, swimlane_id=swimlane_id)
+            flow = flow_metrics.load_range_flow(
+                board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
+            )
 
             cycle = flow_metrics.cycle_time(flow, flow_range)
             lead = flow_metrics.lead_time(flow, flow_range)
@@ -1592,6 +1606,7 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None):
             return {
                 "window_days": window_days,
                 "swimlane_id": swimlane_id,
+                "label_id": label_id,
                 "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
                 "cycle_time": {
                     "definition": cycle["definition"],
@@ -1659,12 +1674,14 @@ def _aging_sub_columns(board, page):
     return found
 
 
-def aging_cards(*, board_id, percentile=85):
+def aging_cards(*, board_id, percentile=85, swimlane_id=None, label_id=None):
     """Cards that have sat in their current column longer than its historical *percentile* dwell.
 
     The threshold per column is the nearest-rank *percentile* of the dwell of
     visits that closed in the last 90 days (``completed_dwell``, REST's default
-    dwell range), board-wide. A column under the service's sample-size rule has
+    dwell range), over the same cards the list is drawn from: board-wide, or
+    only the cards now in ``swimlane_id`` / carrying ``label_id`` (#2789), the
+    cut the REST heatmap applies to both its history and its current stays. A column under the service's sample-size rule has
     ``threshold_days: null`` and flags nothing, so an empty ``cards`` list is not
     proof that nothing is aging: read ``columns``. Done columns and archived
     cards never appear.
@@ -1672,7 +1689,7 @@ def aging_cards(*, board_id, percentile=85):
     user = get_current_user()
     try:
         board, _role = _resolve_board(user, board_id)
-        errors = _flow_args_errors(board, percentile=percentile)
+        errors = _flow_args_errors(board, percentile=percentile, swimlane_id=swimlane_id, label_id=label_id)
         if errors:
             raise ValidationFailed(errors)
     except (CardServiceError, ValidationFailed) as exc:
@@ -1688,6 +1705,7 @@ def aging_cards(*, board_id, percentile=85):
             # visit or a visit closing in the history range, not the whole board's past.
             flow = flow_metrics.load_recent_dwell(
                 board, history_range, columns=list(Column.objects.filter(board=board).order_by("position")),
+                swimlane_id=swimlane_id, label_id=label_id,
             )
             history = flow_metrics.completed_dwell(flow, history_range)
             by_column: dict[str, list] = {}
@@ -1726,6 +1744,8 @@ def aging_cards(*, board_id, percentile=85):
             )
             return {
                 "percentile": percentile,
+                "swimlane_id": swimlane_id,
+                "label_id": label_id,
                 "history_days": _AGING_HISTORY_DAYS,
                 "columns": [
                     {
@@ -1763,6 +1783,59 @@ def aging_cards(*, board_id, percentile=85):
                     }
                     for _, card, sample, threshold in page
                 ],
+            }
+    except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
+        return _error_payload(exc)
+
+
+def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None, limit=_ATTENTION_MAX_ROWS):
+    """The Analytics page's Needs attention list: cards blocked, past the cycle-time p85, or stalled (#2789).
+
+    It is the REST ``metrics/attention`` response for ``days=window_days`` and
+    the same filters, built by the same function (``_attention_payload`` in
+    ``boards/views/analytics.py``) from the same range-bounded loader, so MCP
+    and REST list the same cards in the same order; the numbers are never
+    recomputed here. ``limit`` is REST's (the list's own order, so the cut drops
+    cards not in progress first) and is capped at 100 like ``aging_cards``.
+    The one change is the card directory's ``assignee``: MCP's user shape
+    (``_serialize_user``, username and display name), never REST's id and
+    avatar, so the tool is no broader than the other MCP tools (Rule 10).
+    """
+    # Imported here: the views package imports DRF view machinery MCP does not otherwise need at import time.
+    from boards.views.analytics import _attention_payload
+
+    user = get_current_user()
+    try:
+        board, _role = _resolve_board(user, board_id)
+        errors = _flow_args_errors(
+            board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
+        )
+        if errors:
+            raise ValidationFailed(errors)
+    except (CardServiceError, ValidationFailed) as exc:
+        return _error_payload(exc)
+
+    try:
+        with analytics_slot(user, board_id=board.pk, endpoint="mcp_needs_attention", wait=False):
+            now = timezone.now()
+            flow_range = flow_metrics.rolling_range(window_days, now=now, zone=flow_metrics.zone_of(board))
+            # REST's metrics/attention loader (``_load_range_flow``), with the same filters.
+            flow = flow_metrics.load_range_flow(
+                board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
+            )
+            payload = _attention_payload(board, flow, flow_range, limit)
+            for entry in payload["cards"]:
+                assignee = entry.get("assignee")
+                entry["assignee"] = (
+                    {"username": assignee["username"], "display_name": assignee["display_name"]}
+                    if assignee else None
+                )
+            return {
+                "window_days": window_days,
+                "swimlane_id": swimlane_id,
+                "label_id": label_id,
+                "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
+                **payload,
             }
     except (AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge) as exc:
         return _error_payload(exc)

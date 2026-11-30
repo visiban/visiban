@@ -248,7 +248,7 @@ def _throttled(*, compute=False, as_resource=False):
     every wrapped call; the compute bucket (``throttling.check_compute``) is
     ADDITIONAL and only checked when ``compute=True``, for the calls #1177
     names as expensive (``list_cards``, ``board_snapshot``, ``board_flow_metrics``,
-    ``aging_cards``). A compute-bucket
+    ``aging_cards``, and ``needs_attention`` from #2789). A compute-bucket
     call spends a unit from both buckets, never one or the other.
 
     For a tool, the wrapper also passes every result (the denial included)
@@ -471,30 +471,31 @@ def build_mcp_server():
         name="board_flow_metrics",
         description=(
             "Flow metrics for a board over the last window_days (1-365, default 90, the REST default), optionally cut "
-            "to one swimlane_id: cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
+            "to one swimlane_id and/or one label_id (cards now in that swimlane / carrying that label): cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
             "blocked (blocked days in total, per column, and top reasons). A percentile is null "
             "below the sample-size rule (p50 needs 5 samples, p85 7, p95 20) and throughput counts "
             "whole Mon-Sun weeks only, so a short window can have a null median or no weeks: null "
             "means too little data, not zero. For a board with a gated stage it also returns split_work_days, "
             "split_wait_days (the stage's last sub-column) and split_finished, null with no gated stage or under 5 cards. "
-            "A planned child's planned time is not counted in cycle or lead time, and it stays in wip. Cycle time and throughput equal the REST metrics endpoints for the same days and swimlane; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
+            "A planned child's planned time is not counted in cycle or lead time, and it stays in wip. Cycle time and throughput equal the REST metrics endpoints for the same days, swimlane and label; WIP and blocked time come from the same flow service (no REST twin for per-column WIP). "
             "Any board role; requires mcp:read."
         ),
     )
     @_throttled(compute=True)
     async def board_flow_metrics(
-        board_id: int, window_days: int = 90, swimlane_id: int | None = None,
+        board_id: int, window_days: int = 90, swimlane_id: int | None = None, label_id: int | None = None,
     ) -> _TOOL_RESULT:
         return await request_sync_to_async(tools.board_flow_metrics)(
-            board_id=board_id, window_days=window_days, swimlane_id=swimlane_id,
+            board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id,
         )
 
     @mcp.tool(
         name="aging_cards",
         description=(
             "Cards whose time in their current column exceeds the given percentile (1-99, default "
-            "85) of that column's dwell time over the last 90 days, worst first, at most 100 "
+            "85) of that column's dwell time over the last 90 days, optionally cut to one swimlane_id and/or one label_id "
+            "(threshold and list both read the same cards), worst first, at most 100 "
             "(total/truncated say if more). Each card has value_days (time in its column), threshold_days, column, "
             "swimlane, assignee (username), blocked and sub_column (uid, name, is_wait; null outside a gated stage). "
             "A planned child is never listed, and a released one is measured from its release. A column with too few finished stays has "
@@ -503,9 +504,32 @@ def build_mcp_server():
         ),
     )
     @_throttled(compute=True)
-    async def aging_cards(board_id: int, percentile: int = 85) -> _TOOL_RESULT:
+    async def aging_cards(
+        board_id: int, percentile: int = 85, swimlane_id: int | None = None, label_id: int | None = None,
+    ) -> _TOOL_RESULT:
         return await request_sync_to_async(tools.aging_cards)(
-            board_id=board_id, percentile=percentile,
+            board_id=board_id, percentile=percentile, swimlane_id=swimlane_id, label_id=label_id,
+        )
+
+    @mcp.tool(
+        name="needs_attention",
+        description=(
+            "The Analytics page's Needs attention list for a board: live cards outside done that are blocked, "
+            "in progress longer than the cycle-time p85 of the last window_days (1-365, default 90), or stalled "
+            "(not moved for longer than the board's staleness threshold). Optionally cut to one swimlane_id and/or "
+            "one label_id. items carry card_uid, column_uid, age_days, unmoved_days, reasons and block_reason, "
+            "in progress first by age; cards names each listed card (id, title, swimlane, assignee username). "
+            "At most limit items (1-100, default 100); items_total and sampled say if more. Equals the REST "
+            "metrics/attention response for the same days and filters. Any board role; requires mcp:read."
+        ),
+    )
+    @_throttled(compute=True)
+    async def needs_attention(
+        board_id: int, window_days: int = 90, swimlane_id: int | None = None, label_id: int | None = None,
+        limit: int = 100,
+    ) -> _TOOL_RESULT:
+        return await request_sync_to_async(tools.needs_attention)(
+            board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
         )
 
     # ── Resources (#513) — board:// and card://, all board roles ──

@@ -188,9 +188,9 @@ These responses come from the MCP SDK rather than from a Visiban tool, so a clie
 | Bucket | Applies to | Default | Setting |
 |---|---|---|---|
 | Baseline (read) | Every tool call and every resource read | `300/min` per token | `MCP_THROTTLE_READ_RATE` |
-| Compute | `list_cards`, `board_flow_metrics`, `aging_cards` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
+| Compute | `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
 
-A call to `list_cards`, `board_flow_metrics`, `aging_cards` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
+A call to `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
 
 **Watch out:** There is no `DEBUG`-time bypass: unlike the REST throttle rates, these apply in local development too, since a runaway agent loop is exactly what the compute bucket exists to catch.
 
@@ -397,9 +397,9 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 | `invalid_version` | Reserved: `version` (on `move_card` and `update_card` since 1.3) is schema-typed as an integer, so this is not currently reachable. The supplied `version` is not an integer. |
 | `invalid_position` | Reserved: `position` is schema-typed as an integer, so this is not currently reachable. The supplied move `position` is not an integer. |
 | `invalid_gates_passed` | `move_card`: `gates_passed` (since 1.3) is not an integer, is negative, or is past the target stage's last sub-column. |
-| `analytics_busy` | `board_flow_metrics` and `aging_cards`. *Added in 1.3* (#2428). No analytics slot is free on this server right now (`ANALYTICS_MAX_CONCURRENT`). The tools never wait for one: call again in a few seconds. `{"code": "analytics_busy", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
-| `analytics_timeout` | `board_flow_metrics` and `aging_cards`. *Added in 1.3*. The call ran longer than one analytics request may on this server (`ANALYTICS_MAX_SECONDS`) and was stopped. Calling again with the same arguments most likely takes as long; an administrator raises the limit. `{"code": "analytics_timeout", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
-| `analytics_too_large` | `board_flow_metrics` and `aging_cards`. *Added in 1.3* (#2428). The request needs more of the board's movement history than one analytics request may hold (`ANALYTICS_MAX_MOVEMENTS`). Calling again does not help; an administrator raises the limit. `{"code": "analytics_too_large", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
+| `analytics_busy` | `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3* (#2428). No analytics slot is free on this server right now (`ANALYTICS_MAX_CONCURRENT`). The tools never wait for one: call again in a few seconds. `{"code": "analytics_busy", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
+| `analytics_timeout` | `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3*. The call ran longer than one analytics request may on this server (`ANALYTICS_MAX_SECONDS`) and was stopped. Calling again with the same arguments most likely takes as long; an administrator raises the limit. `{"code": "analytics_timeout", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
+| `analytics_too_large` | `board_flow_metrics`, `aging_cards` and `needs_attention`. *Added in 1.3* (#2428). The request needs more of the board's movement history than one analytics request may hold (`ANALYTICS_MAX_MOVEMENTS`). Calling again does not help; an administrator raises the limit. `{"code": "analytics_too_large", "detail": "..."}`. These codes and settings follow the 1.0+ compatibility rules. |
 | `card_creation_not_allowed` | `create_card` targeted a column that has card creation turned off. Carries a `column` message instead of `detail`: `{"column": "Card creation is not allowed in this column.", "code": "card_creation_not_allowed"}`. |
 | `container_changed` | Reserved: no MCP tool deletes containers. A column, swimlane, or board kept gaining cards while it was being locked for deletion; nothing was deleted. Retry. |
 | `links_changed` | Reserved: no MCP tool deletes cards. A card's parent/child links kept changing while it was being locked; nothing was written. Retry. Added in 1.3 (#2409). |
@@ -501,7 +501,7 @@ With `include_meta: true`, an object instead (and no in-band notice, since the d
 
 > **Added in 1.3** (#1151)
 
-Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](../features/analytics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days` and `swimlane_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
+Flow metrics for one board over a rolling window, from the same service as the REST [`metrics/*` endpoints](../features/analytics.md) (ADR #1532; both default to 90 days): cycle time and throughput equal `GET /boards/{id}/metrics/cycle-time` and `/throughput` for the same `days`, `swimlane_id` and `label_id`; WIP counts and the `blocked` block come from the same service but are not those REST responses; `blocked_summary` is.
 
 **Yes, but:** WIP has no REST endpoint of its own (the closest is `metrics/wip-age/`'s `columns[].wip_count`).
 
@@ -509,9 +509,9 @@ The `blocked` block follows the window and `swimlane_id` (since #2280), but it h
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](#rate-limiting).
 
-**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`, the REST `days` default); `swimlane_id` (integer, optional, must belong to the board).
+**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`, the REST `days` default); `swimlane_id` (integer, optional, must belong to the board); `label_id` (integer, optional, must belong to the board; *new in 1.3*, #2789): only cards now carrying that label, the REST `label_id` filter.
 
-**Watch out:** A value that reaches the tool out of range, or a swimlane that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane of another board and a nonexistent swimlane get the same message.
+**Watch out:** A value that reaches the tool out of range, or a swimlane or label that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane or label of another board and a nonexistent one get the same message.
 
 **Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
@@ -519,7 +519,7 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 | Key | Shape |
 |---|---|
-| `window_days`, `swimlane_id` | The arguments applied. |
+| `window_days`, `swimlane_id`, `label_id` | The arguments applied (`label_id` *new in 1.3*, #2789; `null` when not given). |
 | `window` | `{start, end}`, ISO 8601 UTC timestamps: `[now − window_days × 24h, now)`, elapsed time, the same in every board time zone. |
 | `cycle_time` | `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`. Days; cards that completed in the window. Each percentile is `null` below its sample-size floor (5, 7, 20). |
 | `lead_time` | *New in 1.3* (#2756). `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`: from when a card was created to its first entry into a done column, for the cards whose first completion falls in the window, with the same sample-size floors as `cycle_time`. The per-card `samples` are left out. |
@@ -535,20 +535,36 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 > **Added in 1.3** (#1151)
 
-Cards that have been in their current column longer than the given percentile of how long cards stayed in that column. The history is the stays that ended in the last 90 days (`history_days`, REST's default dwell range), board-wide. The 90-day history is elapsed time, `[now − 90 × 24h, now)`, the same in every board time zone, like the REST sample window for completed dwell. Done columns and archived cards never appear. All board roles; `mcp:read`; compute bucket.
+Cards that have been in their current column longer than the given percentile of how long cards stayed in that column. The history is the stays that ended in the last 90 days (`history_days`, REST's default dwell range), over the same cards the list is drawn from: board-wide, or only the cards now in `swimlane_id` or carrying `label_id` when either is given (*new in 1.3*, #2789), as the REST heatmap cuts both its history and its current stays. The 90-day history is elapsed time, `[now − 90 × 24h, now)`, the same in every board time zone, like the REST sample window for completed dwell. Done columns and archived cards never appear. All board roles; `mcp:read`; compute bucket.
 
-**Arguments:** `board_id` (integer, required); `percentile` (integer 1 to 99, default `85`). A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
+**Arguments:** `board_id` (integer, required); `percentile` (integer 1 to 99, default `85`); `swimlane_id` and `label_id` (integers, optional, each must belong to the board; *new in 1.3*, #2789). A swimlane or label of another board and a nonexistent one get the same `validation_error` message. A high percentile needs many samples: above 95 a column almost always has a `null` threshold.
 
 **Errors:** besides `board_not_found` and `validation_error`, *since 1.3* (#2428) `analytics_busy`, `analytics_timeout` and `analytics_too_large` (see [Tool errors](#tool-errors)). The tool is refused at once when no analytics slot is free; it never waits.
 
-**Returns:** `{percentile, history_days, columns, total, truncated, limit, cards}`.
+**Returns:** `{percentile, swimlane_id, label_id, history_days, columns, total, truncated, limit, cards}` (`swimlane_id` and `label_id` echo the filters, `null` when not given; *new in 1.3*).
 
 - `columns`: one row per not-done column, `{column_id, column_uid, column_name, sample_size, threshold_days}`. `threshold_days` is `null` when the column has too few finished stays (fewer than 5, or too few for that percentile), and such a column flags nothing. An empty `cards` array therefore does not prove nothing is aging; read `columns`.
 - `cards`: worst first (`value_days` divided by threshold, then card id), at most `limit` (100). Each is `{id, uid, title, column: {id, uid, name}, swimlane: {id, name} | null, assignee: {username, display_name} | null, value_days, threshold_days, blocked, sub_column}`. `sub_column` (*new in 1.3*, #2751) is `{uid, name, is_wait}` for the card's sub-column in a gated stage, `null` outside one. `value_days` is the time in the card's current column, in days (ADR #1532 current dwell). `blocked` is the card's current blocked state, manual or by relation.
 - A planned child is never aging, and a released child is measured from its release (*1.3*, #2755).
 - `total` is the number flagged before the cap; `truncated` is `true` when `total` exceeds `limit`.
 
-Both flow tools follow the [stability rules](#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
+### `needs_attention`
+
+> **Added in 1.3** (#2789)
+
+The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (not moved for longer than the board's staleness threshold). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
+
+**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
+
+**Errors:** `board_not_found`, `validation_error`, and `analytics_busy`, `analytics_timeout`, `analytics_too_large` (see [Tool errors](#tool-errors)). It never waits for an analytics slot.
+
+**Returns:** `{window_days, swimlane_id, label_id, window, definition, stalled_threshold_days, cycle_time_percentiles, items, items_total, sampled, cards}`.
+
+- `items`: `{card_uid, column_uid, swimlane_id, age_days, unmoved_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
+- `items_total` is the number listed before the cut; `sampled` is `true` when it exceeds `limit`.
+- `cards`: one `{uid, id, title, archived, assignee, swimlane: {id, name}}` per listed item. `assignee` is the MCP user shape `{username, display_name}` or `null`, never REST's user id and avatar.
+
+The three flow tools follow the [stability rules](#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
 
 ### `create_card`
 
@@ -695,7 +711,7 @@ The same "raise, don't return" rule applies to a throttled resource read — see
 
 The MCP surface is a public contract from 1.2 and follows the same compatibility rules as the REST API from 1.0 onward. It is **not** experimental.
 
-- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
+- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`, `needs_attention`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
 - **Argument schemas** change additively only: new arguments are optional with a sensible default, and an existing argument is never removed, renamed, made required, or given a different type.
 - **Results and error payloads** only gain fields; existing fields keep their name and type. The error `code` values listed under [Tool errors](#tool-errors) are never removed.
 - A tool or resource that must go away is marked deprecated here for at least one minor release, and removal needs a major version bump.
@@ -707,4 +723,4 @@ The MCP surface is a public contract from 1.2 and follows the same compatibility
 
 ## Roadmap
 
-Phase 1 covers connectivity, authentication, board discovery, full card CRUD, and the `board://`/`card://` resources (this release). A full setup guide is tracked separately. The read-only flow-metrics tools (`board_flow_metrics`, `aging_cards`) are part of the OSS core since 1.3; OAuth 2.1 is planned for the Enterprise edition.
+Phase 1 covers connectivity, authentication, board discovery, full card CRUD, and the `board://`/`card://` resources (this release). A full setup guide is tracked separately. The read-only flow-metrics tools (`board_flow_metrics`, `aging_cards`, `needs_attention`) are part of the OSS core since 1.3; OAuth 2.1 is planned for the Enterprise edition.
