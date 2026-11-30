@@ -1169,6 +1169,8 @@ backend-test-slow:
         - backend/boards/sample_boards/**/*
         - backend/boards/seed_data/**/*
         - backend/boards/services/sample_boards.py
+        # Importing a sample moves its dates through this (#2774).
+        - backend/boards/services/date_shift.py
         - backend/**/models.py
         - backend/**/migrations/**/*
         - backend/setup.cfg
