@@ -24,7 +24,7 @@ Visiban publishes `backend` and `frontend` images to **two** registries on every
 **Yes, but:**
 
 - **Swept** means `keep_n: 10` / `older_than: 90d`.
-- **Kept** means no automated retention: the tag stays until someone deletes it by hand.
+- **Kept** means until someone deletes it by hand.
 - **`MAJOR.MINOR`:** the pushed tag has no `v` prefix, so the keep-regex does not match it. No record says that is intended.
 
 ## GitLab container registry
@@ -47,7 +47,7 @@ glab api "projects/visiban%2Fvisiban" | jq '.container_expiration_policy'
 }
 ```
 
-A tag matching `name_regex_keep` is **never** swept, whatever its age. The regex is matched against the whole tag name; `\z` anchors the true end of the string (in Ruby, `$` also matches before a newline).
+A tag whose whole name matches `name_regex_keep` is **never** swept. Keep the `\z` anchor (in Ruby, `$` also matches before a newline).
 
 <a id="1190-update-latest-added-to-the-keep-regex"></a>
 <a id="1541-update-cosign-sigatt-tags-added-to-the-keep-regex"></a>
@@ -106,7 +106,7 @@ Each release pushes `<tag>-amd64` and `<tag>-arm64` to both registries so `manif
 
 GHCR has **no per-package automatic retention setting** on any GitHub plan, so only a workflow that deletes package versions can sweep it. The only GitHub Actions workflow, `.github/workflows/issue-bridge.yml`, deletes none (checked 2026-09-27).
 
-The package list and manual deletions were **not** checked: the `gh` token lacked `read:packages` (`gh api orgs/visiban/packages` → 403). To check:
+Packages and manual deletions were **not** checked (the `gh` token lacked `read:packages`, so `gh api orgs/visiban/packages` gave 403). To check:
 
 ```bash
 # Re-authenticate gh with package read access, then list:
@@ -121,7 +121,7 @@ If you add a GHCR retention workflow, record its keep-rule here: whether it prot
 
 ## The scheduled check: `check-release-images`
 
-`scripts/check-release-images.sh` runs on every scheduled CI pipeline. It fails if the newest released `vX.Y.Z` `backend` or `frontend` image is missing from **either** `${CI_REGISTRY_IMAGE}` or `ghcr.io/visiban/visiban`.
+`scripts/check-release-images.sh` runs on every scheduled pipeline and fails if the newest released `vX.Y.Z` `backend` or `frontend` image is missing from **either** `${CI_REGISTRY_IMAGE}` or `ghcr.io/visiban/visiban`.
 
 - **Not `allow_failure`:** a documented version that cannot be pulled is a release defect.
 - **Every required architecture:** a manifest that does not cover every entry in `RELEASE_REQUIRED_ARCHES` (default `amd64 arm64`) is reported `ARCH-MISSING` and fails the job.
@@ -155,15 +155,13 @@ If you add a GHCR retention workflow, record its keep-rule here: whether it prot
 
 - **`:latest`:** a pre-release tag (`-alpha`/`-beta`/`-rc`) never touches it.
 - **`:<short-sha>`:** a merge whose pipeline a newer merge superseded gets none.
-- **Retention:** `:main` can be swept after a long idle period; the next merge recreates it. Pin nothing to it.
+- **Retention:** `:main` can be swept after a long idle period, so pin nothing to it.
 
-If you tracked GitLab `:latest` to follow `main`, switch to `:main`. To build arm64 on `main` too, change the `rules:` of the `*-docker-push-arm64`, `arm64-runner-preflight` and manifest jobs in `.gitlab-ci.yml`; every merge then queues on the single arm64 runner.
+If you tracked GitLab `:latest` to follow `main`, switch to `:main`. To build arm64 on `main`, change the `rules:` of the `*-docker-push-arm64`, `arm64-runner-preflight` and manifest jobs in `.gitlab-ci.yml`; merges then queue on the one arm64 runner.
 
 ## Digest pinning
 
-`docker-compose.prod.yml` and the Helm chart select images by **tag** (`APP_VERSION`, and `tag:` in `values.yaml`). A registry lets a tag be recreated; a **digest** (`sha256:...`) cannot change. Pin by digest for the strongest guarantee that you run the bytes that were built.
-
-Release signatures and SBOM attestations target digests too.
+`docker-compose.prod.yml` (`APP_VERSION`) and the Helm chart (`tag:` in `values.yaml`) select images by **tag**, which a registry lets someone recreate. A **digest** (`sha256:...`) cannot change, and release signatures and SBOM attestations target digests.
 
 ### Finding the digest for a release
 
