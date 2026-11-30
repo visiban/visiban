@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { ReactNode } from "react";
 import type {
   FlowAgeSample, FlowCard, FlowGroupBase, FlowCumulativeFlow, FlowCycleTime, FlowCycleTimeSample, FlowThroughput, FlowThroughputSample, FlowWipAge,
@@ -16,7 +16,9 @@ import ThroughputChart from "./ThroughputChart";
 import WipAgeChart from "./WipAgeChart";
 
 /**
- * The four flow charts of the Analytics tab (#448), each a `ChartPanel`. They
+ * The four flow charts of the Analytics tab (#448), each a `ChartPanel`. Each is
+ * memoized (#2786): every board update re-renders the page around them, so keep
+ * their props stable (data, strings and callbacks that survive a render). They
  * moved here unchanged from the dashboard (#2261) so the page can place each
  * in its own row.
  */
@@ -68,7 +70,7 @@ export const LEAD_TIME_COPY = "Lead time runs from when a card is created to Don
 
 const compact = (notes: (string | null)[]) => notes.filter((note): note is string => note !== null);
 
-export function CycleTimePanel({
+export const CycleTimePanel = memo(function CycleTimePanel({
   data, cards, days, onSelect, view, onViewChange, noun: groupNoun, isolated, timeZone = "UTC", fetchedAt,
 }: PanelViewProps & BreakdownProps & {
   data: FlowCycleTime; cards: Map<string, FlowCard>; days: number;
@@ -146,9 +148,9 @@ export function CycleTimePanel({
       {(labelledBy) => <CycleTimeChart data={shown} cards={cards} days={days} fetchedAt={fetchedAt} labelledBy={labelledBy} onSelect={select} isolated={isolated} timeZone={timeZone} measure={lead ? "lead time" : "cycle time"} />}
     </ChartPanel>
   );
-}
+});
 
-export function ThroughputPanel({
+export const ThroughputPanel = memo(function ThroughputPanel({
   data, onSelect, view, onViewChange, noun, isolated,
 }: PanelViewProps & BreakdownProps & { data: FlowThroughput; onSelect: (s: FlowThroughputSample) => void }) {
   const groups = data.grouping?.groups ?? [];
@@ -196,9 +198,9 @@ export function ThroughputPanel({
       {(labelledBy) => <ThroughputChart data={data} labelledBy={labelledBy} onSelect={onSelect} isolated={isolated} />}
     </ChartPanel>
   );
-}
+});
 
-export function CumulativeFlowPanel({
+export const CumulativeFlowPanel = memo(function CumulativeFlowPanel({
   data, onSelectDay, view, onViewChange,
 }: PanelViewProps & { data: FlowCumulativeFlow; onSelectDay: (date: string) => void }) {
   type Day = FlowCumulativeFlow["days"][number];
@@ -233,9 +235,9 @@ export function CumulativeFlowPanel({
       {(labelledBy) => <CumulativeFlowChart data={data} labelledBy={labelledBy} onSelectDay={onSelectDay} />}
     </ChartPanel>
   );
-}
+});
 
-export function WipAgePanel({
+export const WipAgePanel = memo(function WipAgePanel({
   data, cards, onSelect, view, onViewChange, noun, isolated,
 }: PanelViewProps & BreakdownProps & { data: FlowWipAge; cards: Map<string, FlowCard>; onSelect: (s: FlowAgeSample) => void }) {
   const groups = data.grouping?.groups ?? [];
@@ -290,7 +292,7 @@ export function WipAgePanel({
       {(labelledBy) => <WipAgeChart data={data} cards={cards} labelledBy={labelledBy} onSelect={onSelect} isolated={isolated} />}
     </ChartPanel>
   );
-}
+});
 
 
 /** The color note names only the colors on screen: orange (past P50), red (past P85), or both. */

@@ -62,8 +62,9 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
   useEffect(() => { closeDrill(); }, [filters, timeZone, closeDrill]);
   useEffect(() => cancelDrillRetry, [cancelDrillRetry]);
 
+  // The four selectors are stable for the same data: the chart panels are memoized on them (#2786).
   // ``measure`` (#2756): a lead-time sample starts at creation, so its facts say so.
-  const selectCycleSample = (sample: FlowCycleTimeSample, measure: "cycle" | "lead" = "cycle") =>
+  const selectCycleSample = useCallback((sample: FlowCycleTimeSample, measure: "cycle" | "lead" = "cycle") =>
     setDrill({
       kind: "card",
       uid: sample.card_uid,
@@ -74,16 +75,16 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
         { label: "Finished", value: formatDate(sample.end, zone) },
         ...(sample.reopened ? [{ label: "Reopened", value: "Yes, after finishing" }] : []),
       ],
-    });
+    }), [zone]);
 
-  const openCards = (title: string, uids: string[], more = 0) =>
-    setDrill({ kind: "cards", title, groups: [{ label: null, uids }], ...(more > 0 && { more }) });
+  const openCards = useCallback((title: string, uids: string[], more = 0) =>
+    setDrill({ kind: "cards", title, groups: [{ label: null, uids }], ...(more > 0 && { more }) }), []);
 
   // A capped response (#2429) keeps each period's whole count but lists only the first cards.
-  const selectThroughputSample = (sample: FlowThroughputSample) =>
-    openCards(`Finished the week of ${formatDate(sample.start)}`, sample.card_uids, sample.count - sample.card_uids.length);
+  const selectThroughputSample = useCallback((sample: FlowThroughputSample) =>
+    openCards(`Finished the week of ${formatDate(sample.start)}`, sample.card_uids, sample.count - sample.card_uids.length), [openCards]);
 
-  const selectAgeSample = (sample: FlowAgeSample) => {
+  const selectAgeSample = useCallback((sample: FlowAgeSample) => {
     const names = new Map(wipAge?.columns.map((c) => [c.column_uid, c.column_name]));
     const p85 = wipAge?.cycle_time_percentiles.p85 ?? null;
     setDrill({
@@ -100,7 +101,7 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
         days: entry.value_days,
       })),
     });
-  };
+  }, [wipAge]);
 
   const selectDay = useCallback((date: string) => {
     drillRequest.current += 1;

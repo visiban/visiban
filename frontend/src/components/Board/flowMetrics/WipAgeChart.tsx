@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ChartFrame, ChartPointHit, ChartReferenceLines, REFERENCE_LABEL_MARGIN } from "../../Common/Chart";
+import type { ChartGeometry } from "../../Common/Chart";
 import { CHART_COLORS, axisTicks, linearScale, neutralTint, niceCeil } from "../../../utils/chartScale";
 import type { FlowAgeSample, FlowCard, FlowWipAge } from "../../../types";
 import { cardGroupColor, markOpacityAttr } from "./breakdown";
@@ -17,6 +18,15 @@ const COLUMN_LABEL_WIDTH = 88;
 const MAX_RING_LABELS = 8;
 
 const shorten = (text: string, limit: number) => (text.length > limit ? `${text.slice(0, limit - 1)}…` : text);
+
+/** `compute`, run once for each geometry object it is asked about. */
+function oncePerGeometry<T>(compute: (geometry: ChartGeometry) => T) {
+  const seen = new WeakMap<ChartGeometry, T>();
+  return (geometry: ChartGeometry) => {
+    if (!seen.has(geometry)) seen.set(geometry, compute(geometry));
+    return seen.get(geometry) as T;
+  };
+}
 
 interface Placed {
   sample: FlowAgeSample;
@@ -79,7 +89,7 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
       ?.focus();
   };
 
-  const place = (x0: number, x1: number, y0: number, y1: number): Placed[] => {
+  const place = ({ x0, x1, y0, y1 }: ChartGeometry): Placed[] => {
     const width = bandwidth(x0, x1);
     const y = linearScale([0, top], [y1, y0]);
     const seen = new Map<string, number>();
@@ -99,6 +109,9 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
       };
     });
   };
+
+  // `marks` and `hits` are drawn from the same geometry object: place the dots once for both (#2786).
+  const placeOnce = oncePerGeometry(place);
 
   // Tier swatches only for tiers with a mark on screen, and none under a breakdown (marks then take group colors).
   const drawn = new Set(plotted.map((sample) => ageMarkColor(sample, zones)));
@@ -123,7 +136,7 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
       }}
       marks={(geometry) => {
         const y = linearScale([0, top], [geometry.y1, geometry.y0]);
-        const placed = place(geometry.x0, geometry.x1, geometry.y0, geometry.y1);
+        const placed = placeOnce(geometry);
         const named = new Set(
           placed.filter((p) => p.pastP85).sort((a, b) => a.y - b.y).slice(0, MAX_RING_LABELS).map((p) => p.sample.card_uid),
         );
@@ -173,7 +186,7 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
         );
       }}
       hits={(geometry) =>
-        place(geometry.x0, geometry.x1, geometry.y0, geometry.y1).map(({ sample, x, y }) => (
+        placeOnce(geometry).map(({ sample, x, y }) => (
           <ChartPointHit
             key={sample.card_uid}
             x={x}

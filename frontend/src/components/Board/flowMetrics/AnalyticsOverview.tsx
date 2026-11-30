@@ -77,6 +77,8 @@ function isEmpty(cycle: FlowCycleTime, throughput: FlowThroughput, cumulative: F
   );
 }
 
+const PANELS = ["throughput", "cycle", "flow", "cumulative", "age"] as const;
+
 /** Two equal columns from `lg`, one below; every child may shrink (no sideways page scroll). */
 function ChartRow({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">{children}</div>;
@@ -160,9 +162,13 @@ export default function AnalyticsOverview({
     setModeState(next);
   };
 
-  const panelView = (panel: string) => ({
+  // One handler per panel for the page's life: a new closure each render would defeat the panels' memo (#2786).
+  const [viewHandlers] = useState(() => Object.fromEntries(
+    PANELS.map((panel) => [panel, (view: ChartPanelView) => setViews((current) => ({ ...current, [panel]: view }))]),
+  ) as Record<(typeof PANELS)[number], (view: ChartPanelView) => void>);
+  const panelView = (panel: (typeof PANELS)[number]) => ({
     view: views[panel] ?? ("chart" as ChartPanelView),
-    onViewChange: (view: ChartPanelView) => setViews((current) => ({ ...current, [panel]: view })),
+    onViewChange: viewHandlers[panel],
   });
 
   const openColumn = (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered));

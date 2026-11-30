@@ -25,7 +25,7 @@ describe('WIP age dots are one tab stop (#2787)', () => {
   const data = age(['Doing', 'Review'], [['young', 0, 1], ['old', 0, 9], ['review', 1, 4]])
   const draw = (value = data, onSelect = vi.fn()) =>
     render(<><span id="l">WIP</span><WipAgeChart data={value} cards={new Map()} labelledBy="l" onSelect={onSelect} /></>)
-  const dot = (uid: string) => screen.getByRole('button', { name: new RegExp(`^${uid},`) })
+  const dot = (uid: string) => screen.getByRole('button', { name: (name) => name.startsWith(`${uid},`) })
   const stops = () => screen.getAllByRole('button').filter((el) => el.getAttribute('tabindex') === '0')
 
   it('arrow keys, Home and End walk the dots by column, oldest first, and Enter opens one', () => {
