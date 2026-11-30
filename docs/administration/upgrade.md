@@ -586,8 +586,10 @@ Read the notes for every version between your current release and the target bef
               && helm upgrade "$RELEASE" helm/visiban --namespace "$NS" -f my-values.yaml
             ```
 
-!!! note "`purge_card_history` also redacts the change feed"
+!!! note "`purge_card_history` also erases activity history and redacts the change feed"
     Since 1.3, a `purge_card_history` run also redacts the purged cards' content in the board change feed: in `card.created`, `card.updated`, `card.unarchived` and `card.moved` events the content values become `null`, every key stays, and the event's new `redacted_at` field is set (#1816). Migration `boards/0093` adds that column to `board_events`. It is nullable with no default or index, so on PostgreSQL it changes the catalog only and does not rewrite or scan the table. To redact the feed for cards you purged with 1.2, run the same `purge_card_history` command again: their events are matched even though their movement records are gone. See [Card History Retention](card-history-retention.md#what-the-purge-redacts-in-the-change-feed).
+
+    **Check scripts that pass `--include-live-cards`.** Since 1.3 the command also erases the card's activity trail (field changes, checklist and block events, and the record that a comment was posted), and with this flag a live card's [timeline](../api/cards.md#timeline) loses those entries. In 1.2 it never touched activity records (#1799). Comments themselves are not purged. See [Purging retained history](card-history-retention.md#purging-retained-history).
 
 !!! note "Board and group health status (#1133)"
     Migrations `boards/0096` and `groups/0024` each add one column, `health_status`, to `boards` and `groups`. Both are nullable with no default and no index, so on PostgreSQL they change the catalog only and do not rewrite or scan either table. Existing boards and groups start with no status (`null`), which shows nothing. The API adds `health_status`, `effective_health_status` and `health_status_source` to every board and group payload; nothing was removed or retyped. See [Health Status](../features/health-status.md).
@@ -617,6 +619,32 @@ Read the notes for every version between your current release and the target bef
     - **What changes.** Only cells (a column and swimlane pair) where two live cards share a position. In those, cards keep their order (by position, then by creation order for the cards that shared one), and each card moves only as far as it must: `0, 1, 1, 2, 5` becomes `0, 1, 2, 3, 5`. Archived cards and every other cell are untouched. The output ends with the number of cells repaired and cards renumbered.
     - **Safe on a live instance.** Each cell is repaired in its own short transaction under the same locks a card move takes, so it waits for, and is never overwritten by, a concurrent move. A cell that stays busy is reported as skipped; run the command again to retry it. Running it again after a clean run repairs nothing.
     - **No live update.** It sends no board events, because what users see does not change. An open board picks up the new positions on its next load.
+
+!!! note "Helm: `postgresql.auth.existingSecret` now supplies the backend's database password"
+    Since 1.3 the chart reads the backend's database password from that Secret's `password` key (as `DATABASE_URL_PASSWORD`) and renders `database-url` without a password (#1910). Before, the backend connected with `postgresql.auth.password`. Installs that do not set `postgresql.auth.existingSecret` render as before.
+
+    - **Before upgrading**, make sure the Secret's `password` matches the live database password. PostgreSQL applies its password only when it first initializes its data directory, so a Secret that has drifted will stop the backend from connecting. Align them with `ALTER ROLE`, or update the Secret.
+    - `postgresql.auth.password` is now unused and is not checked against the placeholder.
+    - If you also set `secret.existingSecret`, its `database-url` is used as is and must carry the password. See [Using a pre-existing Secret](../getting-started/kubernetes.md#using-a-pre-existing-secret).
+
+!!! note "API clients: summary velocity, cycle time and Analytics dwell numbers are counted differently"
+    Since 1.3 these fields keep their names but count differently (#448), so expect a step in any chart or alert built on them.
+
+    - **[Summary](../api/boards.md#get-apiv1boardsidsummary) `velocity_7d`, `velocity_30d`, `done_30d`** count cards by first completion, archived since or not, instead of counting moves into done columns. A card that bounces between done columns counts once.
+    - **Summary `avg_cycle_days`** is the mean cycle time of cards first completed in the last 30 days, starting at a card's first move out of its creation column. Before, it started at creation (lead time).
+    - **[Analytics](../api/boards.md#get-apiv1boardsidanalytics) `throughput_avg_days_per_column` and `age_avg_days_per_column`** are computed per visit to a column. A swimlane-only move no longer splits a visit or resets a card's age.
+
+!!! note "The site admin invite-link list returns only the 50 most recent past links"
+    Since 1.3, [`GET /api/v1/admin/invite-links/`](../api/admin.md#get-apiv1admininvite-links) returns every pending link plus the 50 most recent revoked, used or expired ones (#1966). Before, it returned every link. Older links stay in the database, so a script or audit that needs the full history can no longer read it here. The board invite list already had this limit. Both now send `X-Total-Count` and `X-Truncated` (#1885).
+
+!!! note "Cache-only sessions: a cache outage now answers `503 session_unavailable`, not `401`"
+    This applies only with `SESSION_ENGINE=django.contrib.sessions.backends.cache`. Since 1.3, a request that uses the session cookie during a cache outage gets `503` with `code: "session_unavailable"` and `Retry-After: 10`, and the cookie is kept (#2143). Clients and monitors that treat `401` as the sign of an outage, or sign in again on it, should retry on this `503` instead. See [Session unavailable](../api/index.md#session-unavailable-503).
+
+!!! note "Groups nested deeper than 6 levels: some are no longer listed"
+    Trees this deep can exist only if they predate the creation depth cap. Since 1.3 a group 6 levels below a user's membership is no longer listed for that user, and fetching it answers `404`, which matches the access that membership grants (#2080). To restore it, give the user a membership on a group closer to it. Separately, moving or importing a board into a visible grandparent group you do not administer now answers `403` instead of `404`.
+
+!!! note "Deleting a group or transferring it needs an admin membership on the group"
+    Since 1.3 the owner of a group must also hold an admin membership on that group itself to delete it or transfer its ownership (#2114). A normally created group already satisfies this. If an owner's membership row is missing or is not admin, a superuser repairs it by transferring ownership in the Django admin; that offers only the group's other active members, so add one first if there is none.
 
 ### Upgrading to 1.2.x
 
@@ -672,7 +700,7 @@ Read the notes for every version between your current release and the target bef
     Since 1.3 the command also clears checklist item assignees on the same terms, records each cleared assignee in the card's History (with no acting user), and sends `card.updated` for every card it changed, so open boards update without a reload (#2200, #1744). Cards that are archived, and their checklist items, are left alone.
 
 !!! warning "Helm: the placeholder PostgreSQL password fails the render"
-    As a deliberate default change before 1.2 GA, `helm install`, `helm upgrade` and `helm template` now **fail** while the bundled PostgreSQL (`postgresql.enabled=true`, the default) has an empty or placeholder (`visiban`) `postgresql.auth.password`. The check is skipped when `postgresql.auth.existingSecret` is set, because the password then comes from that Secret. Earlier chart versions refused the placeholder only with `postgresql.subchartEnabled=true` (#1864). That subchart mode never rendered with the chart's values and was removed in chart 0.8.0; see "Helm: the Bitnami PostgreSQL subchart is removed" under [Upgrading to 1.3.x](#upgrading-to-13x) (#1911).
+    As a deliberate default change before 1.2 GA, `helm install`, `helm upgrade` and `helm template` now **fail** while the bundled PostgreSQL (`postgresql.enabled=true`, the default) has an empty or placeholder (`visiban`) `postgresql.auth.password`. In 1.2 the check is skipped only when both `postgresql.auth.existingSecret` and `secret.existingSecret` are set (1.3 changes this; see [Upgrading to 1.3.x](#upgrading-to-13x)). Earlier chart versions refused the placeholder only with `postgresql.subchartEnabled=true` (#1864). That subchart mode never rendered with the chart's values and was removed in chart 0.8.0; see "Helm: the Bitnami PostgreSQL subchart is removed" under [Upgrading to 1.3.x](#upgrading-to-13x) (#1911).
 
     **Who is affected.** Installs that never set `postgresql.auth.password`. An external database (`postgresql.enabled=false`) and installs that already set their own password are not affected. If you are affected, `helm upgrade` stops before anything is applied and the running release keeps serving.
 
@@ -710,7 +738,7 @@ Read the notes for every version between your current release and the target bef
 
     **Rollback.** If the upgrade fails, restore the previous password with `ALTER ROLE <username> PASSWORD '<previous>'`; the existing pods keep working. The same applies if you use `helm upgrade --atomic` (which rolls the release back on failure) or run `helm rollback` later: both put the chart-managed `database-url` back to the old password, so change the role back to match first.
 
-    **`postgresql.auth.existingSecret`** now supplies the backend's database password as well as PostgreSQL's: the chart sets `DATABASE_URL_PASSWORD` from that Secret's `password` key and renders `database-url` without a password, so `postgresql.auth.password` is unused and is not checked against the placeholder. If you also set `secret.existingSecret`, its `database-url` is used as is and must carry the password (see [Kubernetes](../getting-started/kubernetes.md#using-a-pre-existing-secret)). The new variable is optional; installs that do not set `postgresql.auth.existingSecret` render exactly as before (#1910). PostgreSQL applies its password only when it first initializes its data directory, so an existing install that sets `postgresql.auth.existingSecret` and whose Secret has drifted from the live database password used to connect with `postgresql.auth.password` and will now connect with the Secret's value: align the Secret with the live database password (`ALTER ROLE`, or update the Secret) BEFORE upgrading.
+    **`postgresql.auth.existingSecret`** does not feed the backend's database URL in 1.2: the chart builds it from `postgresql.auth.password`. It clears the check only together with `secret.existingSecret` supplying a matching `database-url` (see [Kubernetes](../getting-started/kubernetes.md#using-a-pre-existing-secret)). 1.3 changes this (#1910).
 
 !!! note "Deactivate-user `transfers` errors are now keyed by item index"
     On `POST /api/v1/admin/users/{id}/deactivate/`, a `400` for a malformed `transfers` item now returns `transfers` as an object keyed by zero-based item index, listing only the invalid items, for example `{"transfers": {"1": {"board_id": ["A valid integer is required."]}}}`. Through 1.2.0-beta.1 it was an array with one entry per item, with `{}` for valid items. Valid requests and every other endpoint are unchanged.
