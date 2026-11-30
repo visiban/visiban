@@ -4,7 +4,11 @@ The threat model on #2754 sets the rules pinned here: a parent on a board the
 viewer cannot open gets no group key (its children count as "No parent" with
 the cards that have none), and every bad ``parent_id`` gets one fixed 400.
 """
+from unittest import mock
+
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIRequestFactory
 
 from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Swimlane
@@ -266,3 +270,53 @@ class ParentAbsentInputTests(ParentFixture):
         absent = FlowMetricsQuerySerializer(data={"parent_id": self.billing.id}, context={"board": self.board})
         self.assertFalse(absent.is_valid())
         self.assertEqual(absent.errors["parent_id"], [flow_grouping.PARENT_NOT_ON_BOARD])
+
+
+class VisibleParentsReadTests(ParentFixture):
+    """``visible_parents`` reads one child per parent, not every child (#2754 perf)."""
+
+    def every_child(self):
+        return list(CardParentLink.objects.filter(child__board=self.board).values_list("child_id", flat=True))
+
+    def test_one_child_per_parent_gives_the_same_entries_as_every_child(self):
+        billing = self.parent(self.open_board, "Billing v2")
+        mobile = self.parent(self.open_board, "Mobile", archived=True)
+        secret = self.parent(self.hidden_board, "Secret")
+        for _ in range(3):
+            self.done_child(billing)
+        Card.objects.filter(pk=self.done_child(billing).pk).update(archived_at=self.now)
+        self.done_child(mobile)
+        self.done_child(secret)
+        by_one = flow_grouping.visible_parents(self.board, self.user)
+        self.assertEqual(by_one, flow_grouping.visible_parents(self.board, self.user, child_ids=self.every_child()))
+        self.assertEqual(set(by_one), {billing.id, mobile.id})
+        # Live children only, on this board, whichever child names the parent.
+        self.assertEqual(by_one[billing.id]["card_count"], 3)
+        self.assertEqual(by_one[mobile.id]["card_count"], 1)
+
+    def test_the_read_does_not_grow_with_children_per_parent(self):
+        billing = self.parent(self.open_board, "Billing v2")
+        mobile = self.parent(self.open_board, "Mobile")
+        secret = self.parent(self.hidden_board, "Secret")
+        for parent in (billing, mobile, secret):
+            self.done_child(parent)
+        real = flow_grouping.card_links.parents_for_viewer
+        asked = []
+
+        def spy(child_ids, *args, **kwargs):
+            ids = list(child_ids)
+            asked.append(len(ids))
+            return real(ids, *args, **kwargs)
+
+        with mock.patch.object(flow_grouping.card_links, "parents_for_viewer", spy):
+            with CaptureQueriesContext(connection) as few:
+                flow_grouping.visible_parents(self.board, self.user)
+            for _ in range(5):
+                self.done_child(billing)
+                self.done_child(secret)
+            with CaptureQueriesContext(connection) as many:
+                flow_grouping.visible_parents(self.board, self.user)
+        # One child id per parent, hidden ones included: the read is the same
+        # whatever parent a request asks about.
+        self.assertEqual(asked, [3, 3])
+        self.assertEqual(len(many), len(few))

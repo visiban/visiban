@@ -31,6 +31,8 @@ parent (threat model on #2754), so there is none.
 
 import dataclasses
 
+from django.db.models import Min
+
 from boards.models import Card, CardParentLink, CustomFieldDefinition, CustomFieldValue
 from boards.services import card_links
 from boards.services import flow_metrics as fm
@@ -96,13 +98,20 @@ def visible_parents(board, user, child_ids=None):
     ``{}`` (#1075). A hidden parent is dropped, never returned with a flag.
     Archived parents are included (owner decision 2026-11-29); access is
     unchanged for them. ``child_ids`` narrows the read to those cards (the
-    loaded flow's); by default every card on the board with a parent.
+    loaded flow's); by default one child per parent on the board, so the read
+    does not grow with a parent's children (an entry's fields, ``card_count``
+    included, are the parent's, the same whichever child names it). The read
+    is the same for every requested ``parent_id``: it is never narrowed to the
+    one asked for, so its timing says nothing about hidden parents.
 
     Each entry is ``{"title", "archived", "parent_name_singular", "board_id", "card_count"}``;
     ``card_count`` is the parent's live children on this board.
     """
     if child_ids is None:
-        child_ids = CardParentLink.objects.filter(child__board=board).values_list("child_id", flat=True)
+        child_ids = (
+            CardParentLink.objects.filter(child__board=board)
+            .order_by().values("parent_id").annotate(child=Min("child_id")).values_list("child", flat=True)
+        )
     entries = card_links.parents_for_viewer(child_ids, user, known_boards=(board,))
     out = {}
     for entry in entries.values():
