@@ -86,7 +86,8 @@ def test_ci_backend_test_shards_keep_each_class_on_one_shard():
 
     Each shard that ran any of the class's tests re-ran its setUpTestData, so
     the demo-site seed classes paid one 15-60 s seed per shard. Contiguous
-    chunks keep a class (and so its seed) on one shard.
+    chunks keep a class (and so its seed) on one shard, or two when a
+    chunk boundary falls inside it.
     """
     job = _ci_job("backend-test")
     assert "--splitting-algorithm duration_based_chunks" in job

@@ -905,8 +905,6 @@ class SeedDemoSiteTests(TestCase):
             ).exists()
         )
 
-
-
     @pytest.mark.slow
     def test_seeds_seven_showcase_boards_plus_the_trello_import(self):
         _seed(demo_site=True)
@@ -920,9 +918,6 @@ class SeedDemoSiteTests(TestCase):
             self.assertEqual(board.columns.count(), len(self.spec(name)["columns"]), name)
             self.assertTrue(board.columns.filter(is_done=True).exists(), name)
             self.assertGreater(board.labels.count(), 0, name)
-
-
-
 
     def test_reseed_revokes_existing_account_credentials(self):
         """#1600: re-seeding an existing demo account revokes its PATs and DRF Token.
@@ -966,9 +961,6 @@ class SeedDemoSiteTests(TestCase):
         self.assertFalse(showcase.is_site_admin)
         self.assertTrue(showcase.check_password("test-visitor-pw-1"))
         self.assertFalse(User.objects.filter(username="visitor").exists())
-
-
-
 
     def test_refuses_without_separate_admin_password(self):
         with override_settings(DEMO_ADMIN_PASSWORD=""):
