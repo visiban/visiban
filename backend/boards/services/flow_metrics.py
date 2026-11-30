@@ -2112,12 +2112,9 @@ def sub_column_flow(flow, flow_range):
             continue
         if not flow_range.contains(visit.end) or not visit.measured or visit.value_days(flow.now) is None:
             continue
-        seconds: dict = {}
-        for begin, end, sub_uid in visit.sub_spans:
-            seconds[sub_uid] = seconds.get(sub_uid, 0.0) + (end - begin).total_seconds()
-        for sub_uid, total in seconds.items():
-            if sub_uid in samples[visit.key] and total > 0:
-                samples[visit.key][sub_uid].append(total / SECONDS_PER_DAY)
+        for sub_uid, days in _sub_column_days(visit):
+            if sub_uid in samples[visit.key]:
+                samples[visit.key][sub_uid].append(days)
     return {
         uid: [
             {
@@ -2135,6 +2132,72 @@ def sub_column_flow(flow, flow_range):
         ]
         for uid, stage in stages.items()
     }
+
+
+def _sub_column_days(visit):
+    """``(sub-column uid, days)`` for each sub-column the visit spent time in (#2752).
+
+    A visit that returned to a sub-column is one sample of its total time
+    there. The drawer's and the heatmap's per-sub-column medians both read
+    this, so they cannot count a stay differently.
+    """
+    seconds: dict = {}
+    for begin, end, sub_uid in visit.sub_spans or ():
+        seconds[sub_uid] = seconds.get(sub_uid, 0.0) + (end - begin).total_seconds()
+    return [(sub_uid, total / SECONDS_PER_DAY) for sub_uid, total in seconds.items() if total > 0]
+
+
+def stage_sub_columns(flow):
+    """``{column uid: [{sub_column_uid, name, is_wait}]}`` for the gated stages, in board order (#2764)."""
+    return {
+        uid: [
+            {"sub_column_uid": sub_uid, "name": name, "is_wait": sub_uid == stage.last_uid}
+            for sub_uid, name in zip(stage.order, stage.names)
+        ]
+        for uid, stage in flow.gate_last.items()
+    }
+
+
+def _sub_column_medians(flow, visits):
+    """``{swimlane id: {column uid: {sub-column uid: {median_days, sample_size}}}}`` (#2764).
+
+    Only sub-columns with at least one sample get an entry, so a heatmap row
+    grows with what its lane holds, not with the board's stage setup (#2548).
+    ``median_days`` is None under the percentile sample-size rule, as in the
+    column drawer.
+    """
+    samples: dict = {}
+    if not flow.gate_last:
+        return samples
+    for card, visit in visits:
+        stage = flow.gate_last.get(visit.key)
+        if stage is None or not visit.measured or visit.value_days(flow.now) is None:
+            continue
+        for sub_uid, days in _sub_column_days(visit):
+            if sub_uid in stage.uids:
+                by_column = samples.setdefault(card.swimlane_id, {}).setdefault(visit.key, {})
+                by_column.setdefault(sub_uid, []).append(days)
+    result: dict = {}
+    for swimlane_id, columns in samples.items():
+        for column_uid, subs in columns.items():
+            entries = result.setdefault(swimlane_id, {}).setdefault(column_uid, {})
+            for sub_uid, values in subs.items():
+                median = percentile(sorted(values), 50)
+                entries[sub_uid] = {
+                    "median_days": None if median is None else round(median, 1),
+                    "sample_size": len(values),
+                }
+    return result
+
+
+def completed_sub_column_medians_by_swimlane(flow, flow_range):
+    """Per-sub-column medians of the heatmap's In period mode: the drawer's samples, per swimlane (#2764)."""
+    return _sub_column_medians(flow, _completed_visits(flow, flow_range))
+
+
+def current_sub_column_medians_by_swimlane(flow):
+    """The same for the Current mode: open visits' time in each sub-column so far (#2764)."""
+    return _sub_column_medians(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
 
 
 def _sub_column_blocked_seconds(flow, flow_range, stages):
