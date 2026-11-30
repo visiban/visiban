@@ -404,7 +404,7 @@ export default function ActivityTabPanel({
                         {label}: {itemList}
                       </span>
                       {attribution && (
-                        <span className="text-xs text-fg-tertiary ml-auto shrink-0 max-w-full truncate" title={attribution}>{attribution}</span>
+                        <span className="text-xs text-fg-tertiary ml-auto shrink-0 max-w-full break-words" title={attribution}>{attribution}</span>
                       )}
                     </div>
                     <time
@@ -454,7 +454,7 @@ export default function ActivityTabPanel({
                   <div className={`absolute -left-[1.375rem] top-1 w-3 h-3 rounded-full border-2 border-line-subtle shadow ${dot}`} />
                   <div className="bg-surface border border-line rounded-lg px-3 py-2.5 flex flex-col gap-1 shadow-sm">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm text-fg-secondary truncate" title={movementEntryNote(m) ? `${description} · ${movementEntryNote(m)}` : description}>
+                      <span className="text-sm text-fg-secondary min-w-0 break-words" title={movementEntryNote(m) ? `${description} · ${movementEntryNote(m)}` : description}>
                         {description}
                         {m.from_swimlane_name && m.to_swimlane_name && m.from_swimlane_name !== m.to_swimlane_name && (
                           <span className="text-xs text-fg-tertiary ml-1">
@@ -471,7 +471,7 @@ export default function ActivityTabPanel({
                         )}
                       </span>
                       {attribution && (
-                        <span className="text-xs text-fg-tertiary ml-auto shrink-0 max-w-full truncate" title={attribution}>{attribution}</span>
+                        <span className="text-xs text-fg-tertiary ml-auto shrink-0 max-w-full break-words" title={attribution}>{attribution}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -499,8 +499,8 @@ export default function ActivityTabPanel({
             const assignerSuffix = timelineEntry.kind === "gate"
               ? ""
               : overrideAssignerSuffix(timelineEntry.event_type, timelineEntry.data);
-            // The row shows a capped name (a 150-char name cannot shrink or wrap);
-            // the tooltip keeps the full description.
+            // The row shows a capped name (`overrideAssignerSuffix`) beside the reason,
+            // which wraps (#2747); the tooltip keeps the full description.
             const descriptionMain = assignerSuffix ? description.slice(0, -assignerSuffix.length) : description;
             const rowSuffix = assignerSuffix
               ? overrideAssignerSuffix(timelineEntry.event_type, timelineEntry.data, true)
@@ -512,16 +512,16 @@ export default function ActivityTabPanel({
                   <div className="flex items-center gap-2 flex-wrap">
                     {assignerSuffix ? (
                       <span className="flex min-w-0 items-baseline text-sm text-fg-secondary" title={description}>
-                        <span className="truncate">{descriptionMain}</span>
+                        <span className="min-w-0 break-words">{descriptionMain}</span>
                         <span className="shrink-0 whitespace-pre">{rowSuffix}</span>
                       </span>
                     ) : (
-                      <span className="text-sm text-fg-secondary truncate" title={description}>
+                      <span className="text-sm text-fg-secondary min-w-0 break-words" title={description}>
                         {description}
                       </span>
                     )}
                     {attribution && (
-                      <span className="text-xs text-fg-tertiary ml-auto shrink-0 max-w-full truncate" title={attribution}>{attribution}</span>
+                      <span className="text-xs text-fg-tertiary ml-auto shrink-0 max-w-full break-words" title={attribution}>{attribution}</span>
                     )}
                   </div>
                   <time

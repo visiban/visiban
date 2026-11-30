@@ -215,6 +215,10 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
   // is one line (a value may be truncated), so opening it wraps the values in full (#2668).
   const showFieldToggle = laneToggleState(moreCount, teamRows, bandFields.length).show;
 
+  // #2747: a lane with no toggle has nothing to open, so its name and email always wrap; otherwise
+  // they would be readable through a hover-only `title` alone.
+  const fullIdentity = fieldsOpen || !showFieldToggle;
+
   // Status counts for the band's trailing stats and the collapsed strip's squares.
   const doneColumnIds = new Set(columns.filter((c) => c.is_done).map((c) => c.id));
   const statusOf = (card: Card): CardBoardStatus => cardBoardStatus(card, doneColumnIds.has(card.column));
@@ -431,7 +435,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
               // fields and stats to a second line.
               // #2722: opening the band toggle lifts the cap and wraps, so the full name is readable
               // without hover.
-              className={`min-w-0 p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${fieldsOpen ? "break-words" : "truncate"} ${oneLine && !fieldsOpen ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
+              className={`min-w-0 p-0.5 -m-0.5 text-[17px] font-semibold text-fg ${fullIdentity ? "break-words" : "truncate"} ${oneLine && !fieldsOpen ? "max-w-[min(100%,24rem)]" : "max-w-full"}`}
               title={isAdmin ? undefined : swimlane.name}
               data-testid="swimlane-name"
             >
@@ -440,7 +444,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
                 <button
                   type="button"
                   ref={renameTriggerRef}
-                  className={`block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fieldsOpen ? "break-words" : "truncate"}`}
+                  className={`block max-w-full text-left font-semibold cursor-text rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${fullIdentity ? "break-words" : "truncate"}`}
                   title={`${swimlane.name} (click to rename)`}
                   onClick={(e) => { e.stopPropagation(); startRenaming(); }}
                 >
@@ -451,7 +455,7 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
               )}
             </span>
           )}
-          {!collapsed && isAdmin && swimlane.contact_email && <span className={`text-xs text-fg-secondary min-w-0 ${fieldsOpen ? "break-all" : "truncate max-w-48"}`} title={swimlane.contact_email} data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
+          {!collapsed && isAdmin && swimlane.contact_email && <span className={`text-xs text-fg-secondary min-w-0 ${fullIdentity ? "break-all" : "truncate max-w-48"}`} title={swimlane.contact_email} data-testid="swimlane-contact-email">{swimlane.contact_email}</span>}
 
           {/* Health status (#2243), after the name. Collapsed: shape only. The stop on
               double-click is required: the band's double-click opens the edit modal for

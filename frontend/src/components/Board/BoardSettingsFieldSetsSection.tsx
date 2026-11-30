@@ -334,10 +334,10 @@ export default function BoardSettingsFieldSetsSection({ board, isAdmin, onFieldS
                     <svg className={`w-3.5 h-3.5 shrink-0 text-fg-faint transition-transform ${open ? "" : "-rotate-90"}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                       <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                     </svg>
-                    <span className="min-w-0 truncate">{label}</span>
+                    <span className="min-w-0 break-words">{label}</span>
                   </button>
                 ) : (
-                  <p className="flex-1 min-w-0 truncate text-sm text-fg" title={title}>{label}</p>
+                  <p className="flex-1 min-w-0 break-words text-sm text-fg" title={title}>{label}</p>
                 )}
                 {isAdmin && set && (
                   <>

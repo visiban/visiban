@@ -66,7 +66,7 @@ function BlockedSection({ blocked, days }: Props) {
         {reasons.map((r) => (
           <li key={r.reason} className="min-w-0">
             <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="text-fg truncate min-w-0" title={r.reason}>{r.reason}</span>
+              <span className="text-fg break-words min-w-0" title={r.reason}>{r.reason}</span>
               <span className="font-mono text-fg-secondary shrink-0">{blockedTimeText(r.days)} · {r.blocks}</span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-surface-hover" aria-hidden="true">

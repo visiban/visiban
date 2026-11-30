@@ -197,7 +197,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
             <tbody>
               {data.swimlanes.map(sw => (
                 <tr key={sw.id} className="border-t border-line">
-                  <td className="py-1.5 pr-4 font-medium text-fg sticky left-0 bg-surface max-w-[12rem] truncate" title={sw.name}>
+                  <td className="py-1.5 pr-4 font-medium text-fg sticky left-0 bg-surface max-w-[12rem] break-words" title={sw.name}>
                     {sw.name}
                   </td>
                   {activeCols.map(col => {

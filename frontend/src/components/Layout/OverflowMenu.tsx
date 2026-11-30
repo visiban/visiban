@@ -287,7 +287,7 @@ export default function OverflowMenu({
                 {item.icon}
               </span>
             )}
-            <span className="flex-1 text-left truncate" title={item.label}>{item.label}</span>
+            <span className="flex-1 text-left min-w-0 break-words" title={item.label}>{item.label}</span>
             {item.shortcut && (
               <kbd
                 className="bg-surface-hover text-fg-secondary text-xs font-mono px-1.5 py-0.5 rounded border border-line-strong flex-shrink-0"

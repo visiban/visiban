@@ -34,9 +34,8 @@ export function MaintenanceBanner({ message, isSiteAdmin }: MaintenanceBannerPro
           here would give the app two different renderings of one meaning. */}
       <span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>
       <span className="font-medium shrink-0">Maintenance mode is active.</span>
-      {/* truncate is CSS-only, so the full notice stays in the DOM for screen
-          readers even when it is visually clipped; title exposes it on hover. */}
-      <span className="truncate min-w-0 flex-1" title={message}>
+      {/* #2747: the notice wraps, so touch and phone users can read all of it. */}
+      <span className="break-words min-w-0 flex-1" title={message}>
         {message}
       </span>
       {isSiteAdmin && (

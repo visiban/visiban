@@ -384,8 +384,8 @@ export default function FieldSetBlocks(props: Props) {
                     <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
                   </svg>
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold text-fg truncate" title={block.name}>{block.name}</span>
-                    {subtitle && <span className="block text-xs text-fg-muted truncate" title={subtitle}>{subtitle}</span>}
+                    <span className="block text-[15px] font-semibold text-fg break-words" title={block.name}>{block.name}</span>
+                    {subtitle && <span className="block text-xs text-fg-muted break-words" title={subtitle}>{subtitle}</span>}
                   </span>
                 </button>
                 <Progress {...prog} id={ids.prog} />
@@ -464,7 +464,7 @@ function FieldSetMaximized({ layerRef: ref, anchor, blocks, index, cardTitle, va
       <div className="flex items-center gap-3 px-5 py-3 border-b border-line flex-wrap">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-fg-muted truncate" title={`${cardTitle} › Field sets`}>{cardTitle} › Field sets</p>
-          <h2 id="field-set-max-title" title={block.name} className="text-base font-semibold text-fg truncate">{block.name}</h2>
+          <h2 id="field-set-max-title" title={block.name} className="text-base font-semibold text-fg break-words">{block.name}</h2>
         </div>
         <Progress {...prog} id="field-set-max-prog" position={`${index + 1} of ${blocks.length} ${blocks.length === 1 ? "set" : "sets"}`} />
         {navBtn("Previous field set", index - 1, "M12.7 4.3l1.4 1.4L9.8 10l4.3 4.3-1.4 1.4L7 10z")}

@@ -73,7 +73,7 @@ function StaticCardItem({ card, labels }: StaticCardItemProps) {
               </span>
             )}
             {card.assignee && (
-              <span className="text-xs text-fg-tertiary shrink-0 truncate max-w-[5rem]" title={card.assignee.display_name}>
+              <span className="text-xs text-fg-tertiary min-w-0 break-words max-w-[5rem]" title={card.assignee.display_name}>
                 {card.assignee.display_name}
               </span>
             )}
@@ -124,7 +124,7 @@ function StageDetail({ column, cards }: { column: PublicColumn; cards: PublicCar
                 data-testid="share-sub-column-header"
                 className={`flex-1 min-w-0 px-2 py-1 flex items-center gap-1 text-xs text-fg-tertiary ${i > 0 ? "border-l border-dashed border-line-boundary" : ""}`}
               >
-                <span className="truncate flex-1" title={sub.name}>{sub.name}</span>
+                <span className="min-w-0 break-words flex-1" title={sub.name}>{sub.name}</span>
                 <span className="shrink-0" aria-hidden="true">{count}</span>
                 <span className="sr-only">{`, ${count} ${count === 1 ? "card" : "cards"}`}</span>
               </li>
@@ -157,7 +157,7 @@ function StaticColumnHeader({ column, cardCount, cards }: { column: PublicColumn
     <div className="bg-surface min-w-0">
       <div className="px-2 py-2 flex items-center gap-1.5 min-w-0">
         <span className="color-dot w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: column.color }} />
-        <span className="text-sm font-medium text-fg truncate flex-1" title={column.name}>{column.name}</span>
+        <span className="text-sm font-medium text-fg min-w-0 break-words flex-1" title={column.name}>{column.name}</span>
         <span className="text-xs text-fg-muted shrink-0">{cardCount}</span>
       </div>
       <StageDetail column={column} cards={cards} />

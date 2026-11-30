@@ -1888,6 +1888,19 @@ describe('lane toggle rule and untruncated names (#2723, #2722)', () => {
     expect(email.className).toContain('break-all')
     expect(email.className).not.toContain('truncate')
   })
+
+  it.each([true, false])('a lane with no toggle wraps its name and email outright (#2747, admin: %s)', (isAdmin) => {
+    renderRow(makeSwimlane({ custom_field_values: [{ field_definition: 1, value: 'Diane' }] }), bandDefs(1), false, { isAdmin })
+    expect(screen.queryByTestId('swimlane-fields-toggle')).toBeNull()
+    const name = screen.getByTestId('swimlane-name')
+    expect(name.className).toContain('break-words')
+    expect(name.className).not.toContain('truncate')
+    if (!isAdmin) return
+    expect(name.querySelector('button')!.className).not.toContain('truncate')
+    const email = screen.getByTestId('swimlane-contact-email')
+    expect(email.className).toContain('break-all')
+    expect(email.className).not.toContain('truncate')
+  })
 })
 
 // #2722 — the Swimlane fields name wraps instead of truncating, in the editable list and the read-only list.

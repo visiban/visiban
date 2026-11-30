@@ -273,7 +273,7 @@ export default function MultiSelectDropdown({
           className="rounded accent-primary pointer-events-none shrink-0"
         />
         <span className="min-w-0">
-          <span className="block truncate" title={entry}>{entry}</span>
+          <span className="block break-words" title={entry}>{entry}</span>
           {optionHint?.(entry) && <span className="block text-xs text-fg-muted">{optionHint(entry)}</span>}
         </span>
       </div>

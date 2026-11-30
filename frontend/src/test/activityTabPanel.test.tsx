@@ -112,7 +112,7 @@ describe("ActivityTabPanel", () => {
     // The suffix is its own non-truncating span; the reason truncates beside it.
     expect(suffix).toHaveClass("shrink-0");
     expect(suffix).not.toHaveClass("truncate");
-    expect(suffix.previousElementSibling).toHaveClass("truncate");
+    expect(suffix.previousElementSibling).toHaveClass("break-words", "min-w-0");
     expect(suffix.previousElementSibling).toHaveTextContent(reason);
     // The tooltip still carries the full text.
     expect(suffix.parentElement).toHaveAttribute("title", expect.stringContaining("Assigned by Bo Lead"));

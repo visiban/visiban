@@ -34,7 +34,7 @@ export default function LaneFieldGrid({ id, laneColor, fields, userDateFormat, d
     >
       {fields.map(({ def, value }) => (
         <div key={def.id} className="flex items-baseline gap-2 min-w-0 py-0.5">
-          <dt className="w-36 shrink-0 text-sm text-fg-secondary line-clamp-2 break-words" title={def.name}>
+          <dt className="w-36 shrink-0 text-sm text-fg-secondary break-words" title={def.name}>
             {def.is_admin_only && <AdminOnlyFieldGlyph />}
             {def.name}
           </dt>

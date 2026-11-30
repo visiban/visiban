@@ -404,7 +404,7 @@ export default function HealthStatusPopover({
             <p className="text-sm font-medium text-fg">Health status</p>
             <HelpLink topic="health.status" />
           </div>
-          <p className="text-xs text-fg-tertiary mt-0.5 truncate" title={stateLine(fields, entityKind, parentName)}>
+          <p className="text-xs text-fg-tertiary mt-0.5 break-words" title={stateLine(fields, entityKind, parentName)}>
             {stateLine(fields, entityKind, parentName)}
           </p>
           {attributionLine && (
@@ -425,7 +425,7 @@ export default function HealthStatusPopover({
             </p>
           )}
           {detailed && health_status !== null && health_status_note && (
-            <p className="text-xs text-fg-secondary break-words line-clamp-3 mt-1" title={health_status_note}>
+            <p className="text-xs text-fg-secondary break-words mt-1" title={health_status_note}>
               {health_status_note}
             </p>
           )}

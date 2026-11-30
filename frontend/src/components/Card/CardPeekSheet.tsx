@@ -520,7 +520,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
       )}
       <div className={`flex h-full min-h-0 flex-col overflow-hidden ${anchored ? "rounded-[7px]" : ""}`}>
       <div className="flex items-start justify-between gap-2 px-4 pt-4">
-        <p className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-fg-tertiary" title={lane?.name ?? undefined}>{lane?.name ?? ""}</p>
+        <p className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-fg-tertiary" title={lane?.name ?? undefined}>{lane?.name ?? ""}</p>
         <div className="flex items-center gap-1 -mt-2 -mr-2">
         {!fullscreen && <CardSheetDockToggle docked={dockedPref} onToggle={setDockedPref} />}
         <button
