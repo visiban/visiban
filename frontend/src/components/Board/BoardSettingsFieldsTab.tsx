@@ -31,6 +31,7 @@ import SelectDropdown from "../Common/SelectDropdown";
 import { resolveChoiceColor } from "../../constants/choiceColors";
 import { typeLockedMessage } from "../../constants/customFields";
 import { isImeComposing } from "../../utils/imeComposition";
+import { ownResolution } from "../../utils/choiceResolution";
 
 interface Props {
   board: BoardFull;
@@ -82,8 +83,9 @@ function dimensionLockReason(board: BoardFull, fieldId: number): string | null {
     return `This field is used as a stage track (${stages.join(", ")}). Remove it from the stage settings first, then turn off dimension.`;
   }
   // Removing a track keeps its swimlane exceptions; saving it as a track again clears them.
-  if (board.swimlanes.some((l) => l.not_applicable_field_ids?.includes(fieldId))) {
-    return "A swimlane still marks this field not applicable. In stage settings, add it as a track and save, then remove the track and save again.";
+  const lanes = board.swimlanes.filter((l) => l.not_applicable_field_ids?.includes(fieldId)).map((l) => l.name);
+  if (lanes.length > 0) {
+    return `This field is still marked not applicable for ${lanes.join(", ")}. In a column's stage settings, add it as a track and save, then remove the track and save again.`;
   }
   return null;
 }
@@ -126,7 +128,10 @@ interface FormState {
   choice_colors: Record<string, string>;
   /** #1122: threshold marking; sent only for number and date fields. */
   thresholds: ThresholdDraft;
+  /** What the user asked for; what Save sends is derived by `effectivePin` (#2730). */
   show_on_card: boolean;
+  /** The pin switch was used since Dimension last changed, so an "on" is a request for a swap. */
+  pin_chosen: boolean;
   /** #1921 / #2730: whether the dropdown is a dimension. */
   is_dimension: boolean;
   /** Parallel to `choices`: each row's resolution, `null` when it has none (reads as open). */
@@ -134,11 +139,11 @@ interface FormState {
 }
 
 function emptyForm(): FormState {
-  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, show_on_card: false, is_dimension: false, choice_states: [] };
+  return { name: "", field_type: "text", choices: [], help_text: "", number_format: EMPTY_NUMBER_FORMAT, choice_colors: {}, thresholds: EMPTY_THRESHOLD_DRAFT, show_on_card: false, pin_chosen: false, is_dimension: false, choice_states: [] };
 }
 
 function formFromDefinition(d: CustomFieldDefinition): FormState {
-  return { name: d.name, field_type: d.field_type, choices: [...d.choices], help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), show_on_card: d.show_on_card, is_dimension: isDimensionField(d), choice_states: d.choices.map((c) => d.choice_resolutions?.[c] ?? null) };
+  return { name: d.name, field_type: d.field_type, choices: [...d.choices], help_text: d.help_text, number_format: numberFormatDraftFrom(d), choice_colors: { ...(d.choice_colors ?? {}) }, thresholds: thresholdDraftFrom(d), show_on_card: d.show_on_card, pin_chosen: false, is_dimension: isDimensionField(d), choice_states: d.choices.map((c) => ownResolution(d.choice_resolutions, c) ?? null) };
 }
 
 const TYPE_LOCKED_MESSAGE = typeLockedMessage("cards");
@@ -287,38 +292,39 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
   const savedDefinition = fields.find((f) => f.id === editingId);
   const savedIsDimension = savedDefinition !== undefined && isDimensionField(savedDefinition);
 
-  /** Whether the pin pool a field would move into has no room (#1922: two separate pools). */
-  const poolFull = (dimension: boolean) =>
-    dimension ? dimensionPinnedCount >= DIMENSION_PIN_CAP : pinnedCount >= PIN_CAP;
-
-  /**
-   * Turning dimension on or off moves a pinned field to the other pin pool. When that pool is full the
-   * pin switch turns off here, with a notice, so Save never sends a pin the server would refuse. An
-   * unpinned dimension cannot be newly pinned from the editor (#1922).
+  /*
+   * Turning dimension on or off moves a pinned field to the other pin pool (#1922). The user's pin
+   * request is kept in the form and the pin Save sends is derived from it on every render, so
+   * unpinning another field while the editor is open gives the pin back (#2730).
    */
-  const setDimension = (next: boolean) => {
-    const savedPinned = savedDefinition?.show_on_card === true;
-    setForm((f) => {
-      let pinned: boolean;
-      if (next === savedIsDimension) pinned = savedPinned;
-      else if (next) pinned = f.show_on_card && savedPinned && !poolFull(true);
-      else pinned = f.show_on_card && !poolFull(false);
-      return { ...f, is_dimension: next, show_on_card: pinned };
-    });
-  };
+  const isDimensionDraft = form.field_type === "dropdown" && form.is_dimension;
+  const savedPinned = savedDefinition?.show_on_card === true;
+  const poolChangedDraft = savedDefinition !== undefined && isDimensionDraft !== savedIsDimension;
+  const poolFull = isDimensionDraft ? dimensionPinnedCount >= DIMENSION_PIN_CAP : pinnedCount >= PIN_CAP;
+  const noRoom = poolChangedDraft && poolFull;
+  // A dimension cannot be newly pinned from the editor; a saved pin can be kept while its pool has room.
+  const dimensionPinHeld = savedPinned && !noRoom;
+  const effectivePin = isDimensionDraft
+    ? form.show_on_card && dimensionPinHeld
+    : form.show_on_card && !(noRoom && !form.pin_chosen);
 
-  const pinPoolNotice = savedDefinition?.show_on_card && form.is_dimension !== savedIsDimension && !form.show_on_card && poolFull(form.is_dimension)
-    ? form.is_dimension
-      ? `${DIMENSION_PIN_CAP} of ${DIMENSION_PIN_CAP} dimensions are already pinned, so saving will unpin this field from the card. To keep it there, unpin another dimension first.`
-      : `${PIN_CAP} of ${PIN_CAP} fields are already pinned, so saving will unpin this field from the card. Turn Pin to card face on to pick a swap.`
-    : null;
+  const setDimension = (next: boolean) => setForm((f) => ({ ...f, is_dimension: next, pin_chosen: false }));
+
+  let pinNotice: string | null = null;
+  if (form.show_on_card && !effectivePin) {
+    if (!savedPinned) pinNotice = "Saving will not pin this field: a dimension is pinned from its row.";
+    else if (isDimensionDraft) pinNotice = `${DIMENSION_PIN_CAP} of ${DIMENSION_PIN_CAP} dimensions are already pinned, so saving will unpin this field from the card. To keep it there, unpin another dimension first.`;
+    else pinNotice = `${PIN_CAP} of ${PIN_CAP} fields are already pinned, so saving will unpin this field from the card. Turn Pin to card face on to pick a swap.`;
+  }
 
   const dimensionProps = {
     savedDimension: savedIsDimension,
     onDimensionChange: setDimension,
     dimensionLock: savedIsDimension && savedDefinition ? dimensionLockReason(board, savedDefinition.id) : null,
     requirementStages: savedDefinition ? requirementStagesFor(board, savedDefinition.uid) : [],
-    pinPoolNotice,
+    pinChecked: effectivePin,
+    pinLocked: isDimensionDraft && !dimensionPinHeld,
+    pinNotice,
   };
 
   const handlePin = (def: CustomFieldDefinition) => {
@@ -474,7 +480,7 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         // At the cap the pin goes through the swap prompt (the editor's "you'll
         // pick a swap" hint), never a PATCH the server refuses (#2193).
         let swapFor: number | null = null;
-        if (form.show_on_card) {
+        if (effectivePin) {
           if (pinnedCount >= PIN_CAP) swapFor = created.id;
           else {
             try {
@@ -496,14 +502,14 @@ export default function BoardSettingsFieldsTab({ board, isAdmin, onFieldsUpdated
         // saving an existing field could not unpin, re-pin or pin it. Sent only
         // when it changed, so a plain rename never touches the pin.
         const current = fields.find((f) => f.id === editingId);
-        const pinChanged = current !== undefined && form.show_on_card !== current.show_on_card;
+        const pinChanged = current !== undefined && effectivePin !== current.show_on_card;
         // Turning dimension on or off moves the field to the other pin pool (#2730).
         const poolChanged = current !== undefined && isDimension !== isDimensionField(current);
-        const needsSwap = !isDimension && form.show_on_card && (pinChanged || poolChanged) && pinnedCount >= PIN_CAP;
+        const needsSwap = !isDimension && effectivePin && (pinChanged || poolChanged) && pinnedCount >= PIN_CAP;
         // Before a swap, a field that already holds a pin releases it: its new pool has no room yet.
         const pinBody = needsSwap
           ? current?.show_on_card ? { show_on_card: false } : {}
-          : pinChanged ? { show_on_card: form.show_on_card } : {};
+          : pinChanged ? { show_on_card: effectivePin } : {};
         const updated = await updateCustomFieldDefinition(board.id, editingId, {
           name,
           field_type: form.field_type,
@@ -941,8 +947,10 @@ interface FieldEditPanelProps {
   onDimensionChange: (next: boolean) => void;
   dimensionLock: string | null;
   requirementStages: string[];
-  /** Set when saving would drop the field's pin because its new pin pool is full. */
-  pinPoolNotice: string | null;
+  /** The pin Save would send, whether a dimension may not set one here, and why a request is dropped. */
+  pinChecked: boolean;
+  pinLocked: boolean;
+  pinNotice: string | null;
   /** The field has values, so every other type is disabled (#2202). */
   typeLocked: boolean;
   isNew: boolean;
@@ -959,16 +967,14 @@ function FieldEditPanel({
   addChoice, removeChoice, updateChoice, moveChoice,
   pasteListOpen, setPasteListOpen, pasteListText, setPasteListText, applyPastedChoices,
   pinnedCount, typeLocked, isNew, formError, saving, onSave, onCancel, onDelete,
-  savedDimension, onDimensionChange, dimensionLock, requirementStages, pinPoolNotice,
+  savedDimension, onDimensionChange, dimensionLock, requirementStages, pinChecked, pinLocked, pinNotice,
 }: FieldEditPanelProps) {
   const isDimension = form.field_type === "dropdown" && form.is_dimension;
   // Only a dropdown can be a dimension, so the other types wait until it is off.
   const typeHeldByDimension = isDimension && !typeLocked;
   const pastedCount = pasteListOpen ? pastedChoicesToAdd(pasteListText, form.choices).length : 0;
   const inputClasses = "bg-surface border border-line rounded px-3 py-1.5 text-sm text-fg-secondary focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent w-full";
-  // A track cannot be newly pinned, but one the server already holds pinned (API-created) can be switched off.
-  const trackCannotPin = isDimension && !form.show_on_card;
-  const atPinCap = pinnedCount >= PIN_CAP && !form.show_on_card && !isDimension;
+  const atPinCap = pinnedCount >= PIN_CAP && !pinChecked && !isDimension;
   // The type button that raised the "Change type" prompt is the trigger focus returns to (#1367).
   const typeTriggerRef = useConfirmFocusReturn(pendingTypeChange);
   useConfirmAnnouncement(
@@ -1018,12 +1024,6 @@ function FieldEditPanel({
         </p>
       )}
 
-      {typeHeldByDimension && (
-        <p id="card-field-type-dimension" className="text-xs text-fg-muted mb-3 max-w-prose">
-          Only a dropdown can be a dimension. Turn off Dimension to change the type.
-        </p>
-      )}
-
       {form.field_type === "dropdown" && (
         <DimensionSettings
           checked={form.is_dimension}
@@ -1033,6 +1033,14 @@ function FieldEditPanel({
           requirementStages={requirementStages}
           fieldName={form.name.trim() || "this field"}
         />
+      )}
+
+      {typeHeldByDimension && (
+        <p id="card-field-type-dimension" className="text-xs text-fg-muted mb-3 max-w-prose">
+          {dimensionLock
+            ? "The type stays Dropdown while this field is a dimension."
+            : "Only a dropdown can be a dimension. Turn off Dimension to change the type."}
+        </p>
       )}
 
       {form.field_type === "multi_select" && (
@@ -1088,16 +1096,18 @@ function FieldEditPanel({
                       choice_colors: withChoiceColor(f.choice_colors, choice, key),
                     }))}
                   />
+                  {/* On a phone a dimension's resolution sits under the name, which would otherwise collapse (#2730). */}
+                  <div className="flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                   <input
                     type="text"
                     value={choice}
                     onChange={(e) => updateChoice(i, e.target.value)}
-                    className="bg-surface border border-line rounded px-2 py-1 text-xs text-fg-secondary flex-1 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    className="bg-surface border border-line rounded px-2 py-1 text-xs text-fg-secondary w-full min-w-0 sm:flex-1 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   />
                   {isDimension && (
                     <SelectDropdown<DimensionResolution>
                       size="xs"
-                      className="shrink-0"
+                      className="w-full sm:w-36 shrink-0 [&>button]:w-full [&>button]:justify-between"
                       ariaLabel={choice.trim() ? `Resolution for ${choice.trim()}` : `Resolution for choice ${i + 1}`}
                       value={form.choice_states[i] ?? "open"}
                       options={RESOLUTION_OPTIONS}
@@ -1107,6 +1117,7 @@ function FieldEditPanel({
                       }))}
                     />
                   )}
+                  </div>
                   <button type="button" onClick={() => removeChoice(i)} aria-label={choice.trim() ? `Remove choice ${choice.trim()}` : `Remove choice ${i + 1}`} className="text-fg-muted hover:text-danger text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded">✕</button>
                 </>
               )}
@@ -1116,8 +1127,8 @@ function FieldEditPanel({
           {form.choices.some((c) => resolveChoiceColor(draftChoiceColor(form.choice_colors, c)) !== null) && (
             <p className="text-xs text-fg-muted mb-1.5">Renaming a choice resets its color.</p>
           )}
-          {isDimension && (
-            <p className="text-xs text-fg-muted mb-1.5">Renaming a choice keeps its done/open setting for the choice itself, but cards that already hold the old name read as open until their value is updated. Removing a choice drops its setting.</p>
+          {isDimension && !isNew && (
+            <p className="text-xs text-fg-muted mb-1.5">A renamed choice keeps its setting, but cards that already hold the old name read as open until their value is updated. Removing a choice drops its setting.</p>
           )}
           <div className="flex items-center gap-3">
             <button onClick={addChoice} className="text-xs text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">+ Add choice</button>
@@ -1149,13 +1160,13 @@ function FieldEditPanel({
       )}
 
       <div className="flex items-center gap-2 mb-1 pt-2 border-t border-line">
-        <Toggle checked={form.show_on_card} ariaDisabled={trackCannotPin} onChange={(v) => setForm((f) => ({ ...f, show_on_card: v }))} aria-label="Pin to card face" aria-describedby={trackCannotPin ? "track-pin-reason-edit" : undefined} />
+        <Toggle checked={pinChecked} ariaDisabled={pinLocked} onChange={(v) => setForm((f) => ({ ...f, show_on_card: v, pin_chosen: true }))} aria-label="Pin to card face" aria-describedby={pinLocked ? "track-pin-reason-edit" : undefined} />
         <span className="text-xs text-fg-secondary">Pin to card face</span>
-        {trackCannotPin && <span id="track-pin-reason-edit" className="text-xs text-fg-muted ml-1">{DIMENSION_EDITOR_PIN_REASON}</span>}
+        {pinLocked && <span id="track-pin-reason-edit" className="text-xs text-fg-muted ml-1">{DIMENSION_EDITOR_PIN_REASON}</span>}
         {atPinCap && <span className="text-xs text-fg-muted ml-1">2 of 2 pinned — you'll pick a swap.</span>}
       </div>
 
-      <p className="text-xs text-warning" role="status" aria-live="polite" aria-atomic="true">{pinPoolNotice}</p>
+      <p className="text-xs text-warning" role="status" aria-live="polite" aria-atomic="true">{pinNotice}</p>
 
       <p className="text-xs min-h-4 mt-2" role="status" aria-live="polite" aria-atomic="true">
         {formError && <span className="text-danger">{formError}</span>}

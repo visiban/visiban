@@ -66,7 +66,7 @@ When a feature has both a self-service control (Settings) and an admin-initiated
 - **A switch the server would refuse to turn off is `ariaDisabled`, with the reason as visible text in its `aria-describedby`**, naming the stages and the way out. Never let the save fail to say it.
 - **A per-choice setting is a `size="xs"` `SelectDropdown` on the choice row**, named "Resolution for {choice}", and its value travels with the row through rename, reorder and remove.
 - **A setting that blocks another control says why under that control** (the type buttons are disabled while Dimension is on).
-- **A save that will drop another setting says so before Save** (a pin whose new pool is full): a persistent `role="status"` line in `text-warning`.
+- **A save that will drop another setting says so before Save** (a pin whose new pool is full): a persistent `role="status"` line in `text-warning`. Derive the dropped state from the user's request and the current pool at render and save time, never freeze it at toggle time. A confirmed destructive draft change keeps a warning line until Save.
 
 ## Entry requirements (#1923)
 

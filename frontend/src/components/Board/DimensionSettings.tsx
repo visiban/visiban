@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ToggleField } from "../Common/Toggle";
 import { InlineConfirm } from "../Page/parts";
 import { useConfirmAnnouncement } from "../../hooks/useConfirmAnnouncement";
@@ -27,7 +27,6 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
   const [confirming, setConfirming] = useState(false);
   // Only a saved dimension that is still on can be locked: an unsaved "on" must stay reversible.
   const locked = lockReason !== null && saved && checked;
-  // A track bound while the prompt is open (another admin) withdraws it.
   const showConfirm = confirming && checked && !locked;
 
   const message = [
@@ -43,6 +42,11 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
     setConfirming(false);
     document.getElementById(`${id}-switch`)?.querySelector<HTMLElement>("[role='switch']")?.focus();
   };
+  // A track bound while the prompt is open (another admin) withdraws it for good.
+  useEffect(() => {
+    if (confirming && locked) close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- close only reads the stable id and setter
+  }, [confirming, locked]);
   useEscapeStack(() => {
     if (!showConfirm) return false;
     close();
@@ -65,6 +69,10 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
           }}
         />
       </div>
+      {/* The deletion happens on Save, so it stays said until then (#2730). */}
+      <p role="status" className="text-xs text-warning mt-1 empty:mt-0">
+        {saved && !checked ? "Saving deletes every card's dimension plan for this field." : ""}
+      </p>
       {locked && <p id={reasonId} className="text-xs text-fg-secondary mt-1">{lockReason}</p>}
       {showConfirm && (
         <div className="mt-2">

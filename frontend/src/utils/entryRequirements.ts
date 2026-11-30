@@ -15,6 +15,7 @@ import type {
   EntryEnforcement, Swimlane,
 } from "../types";
 import { ENTRY_MODE_LABEL } from "./entryRequirementsEditor";
+import { ownResolution } from "./choiceResolution";
 
 /** Field types a set-complete requirement ignores: a checkbox has no "unfilled" state. */
 const SET_COMPLETE_IGNORED_TYPES = new Set(["checkbox"]);
@@ -86,7 +87,7 @@ export function conditionMet({
   if (operator === "satisfied") {
     if (lane_not_applicable) return true;
     if (value === null || value === undefined) return false;
-    const resolution = (choice_resolutions ?? {})[value] ?? "open";
+    const resolution = ownResolution(choice_resolutions, value) ?? "open";
     return resolution === "satisfied" || resolution === "not_applicable";
   }
   if (operator === "set_complete") {

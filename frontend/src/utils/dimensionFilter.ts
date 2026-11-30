@@ -1,4 +1,5 @@
 import type { Card, CustomFieldDefinition, Swimlane } from "../types";
+import { ownResolution } from "./choiceResolution";
 
 /**
  * Dimension filters (#2653): a dimension field's Resolution, Unassigned and
@@ -76,7 +77,7 @@ export function dimensionFilterResolution(
   if (lane?.not_applicable_field_ids?.includes(fieldId)) return "not_applicable";
   const value = card.custom_field_values.find((v) => v.field_definition === fieldId)?.value ?? "";
   if (value === "") return "not_set";
-  const mapped = ctx.definitions.find((d) => d.id === fieldId)?.choice_resolutions?.[value];
+  const mapped = ownResolution(ctx.definitions.find((d) => d.id === fieldId)?.choice_resolutions, value);
   return mapped === "satisfied" ? "done" : mapped === "not_applicable" ? "not_applicable" : "open";
 }
 
