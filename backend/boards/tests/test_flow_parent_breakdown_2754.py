@@ -7,7 +7,7 @@ the cards that have none), and every bad ``parent_id`` gets one fixed 400.
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIRequestFactory
 
-from boards.models import Board, BoardMembership, Card, CardParentLink, Column, Swimlane
+from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Swimlane
 from boards.services import flow_grouping
 from boards.views.analytics import FlowMetricsQuerySerializer
 
@@ -127,9 +127,32 @@ class ParentFilterTests(ParentFixture):
         # Owner decision 2026-11-29: the filter narrows the Swimlanes comparison too.
         resp = self.client.get(self.url("swimlanes"), {"parent_id": billing.id})
         self.assertEqual(resp.status_code, 200, resp.content)
+        lane_row = next(row for row in resp.json()["swimlanes"] if row["id"] == self.lane.id)
+        self.assertEqual(lane_row["finished"], 2)
+        self.assertEqual(resp.json()["board"]["finished"], 2)
         overview = self.client.get(self.url("overview"), {"parent_id": billing.id})
         self.assertEqual(overview.status_code, 200, overview.content)
         self.assertEqual(overview.json()["cycle_time"]["sample_size"], 2)
+
+    def test_blocked_reads_only_the_parents_children(self):
+        # The closed blocks are read by their own query (``_block_spans``), not
+        # from the loaded cards, so the filter must reach that query too.
+        billing = self.parent(self.open_board, "Billing v2")
+        child = self.path(self.backlog, 40, self.doing, 35)
+        CardParentLink.objects.create(parent=billing, child=child)
+        stranger = self.path(self.backlog, 40, self.doing, 35)
+        for card, reason in ((child, "Child"), (stranger, "Not a child")):
+            CardBlock.objects.create(
+                card=card, board=self.board, column=self.doing, column_name="Doing", column_uid=self.doing.uid,
+                reason=reason, blocked_at=self.ago(20), unblocked_at=self.ago(5),
+            )
+        unfiltered = self.client.get(self.url("blocked")).json()
+        self.assertEqual(unfiltered["total"]["blocks"], 2)
+        resp = self.client.get(self.url("blocked"), {"parent_id": billing.id})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        body = resp.json()
+        self.assertEqual([r["reason"] for r in body["reasons"]], ["Child"])
+        self.assertEqual(body["total"]["blocks"], 1)
 
     def test_a_visible_parent_with_no_cards_in_range_is_200(self):
         quiet = self.parent(self.open_board, "Quiet")
