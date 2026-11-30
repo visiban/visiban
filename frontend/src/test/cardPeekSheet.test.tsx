@@ -774,3 +774,10 @@ describe('CardPeekSheet — hard refusal focus (#2608)', () => {
     expect(focused).toBe(screen.getByRole('button', { name: 'Move card' }))
   })
 })
+
+describe('CardPeekSheet shortcut scope (#2767)', () => {
+  it('scopes the peek root so board single-key shortcuts skip it', () => {
+    setup()
+    expect(screen.getByTestId('card-peek-sheet').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+  })
+})

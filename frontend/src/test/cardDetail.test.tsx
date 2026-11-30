@@ -176,6 +176,11 @@ describe('CardDetail', () => {
     expect(screen.getByDisplayValue('Test Card')).toBeInTheDocument()
   })
 
+  it('scopes the sheet root so board single-key shortcuts skip it (#2767)', () => {
+    render(<CardDetail {...defaultProps()} />)
+    expect(screen.getByRole('dialog').closest('[data-shortcut-scope="card-sheet"]')).not.toBeNull()
+  })
+
   it('uses role="dialog" with proper ARIA attributes', () => {
     render(<CardDetail {...defaultProps()} />)
     const dialog = screen.getByRole('dialog')

@@ -1212,6 +1212,45 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
     })
 
+    it.each(['e', 'f', 'h', 'a', 's', 'b', 'y', 'c', '.', '/'])('"%s" does not reach the board from inside the card sheet, but does outside it (#2767)', (key) => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'card-sheet')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      inner.focus()
+      expect(fireEvent.keyDown(inner, { key })).toBe(true)
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('analytics-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+      expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+      // Positive control: the same key outside the sheet is handled (preventDefault).
+      expect(fireEvent.keyDown(document.body, { key })).toBe(false)
+    })
+
+    it('the modifier chords still work from inside the card sheet (#2767)', () => {
+      const { container } = render(<BoardView {...defaultProps()} />)
+      const scope = document.createElement('div')
+      scope.setAttribute('data-shortcut-scope', 'card-sheet')
+      const inner = document.createElement('button')
+      scope.appendChild(inner)
+      container.appendChild(scope)
+      expect(fireEvent.keyDown(inner, { key: 'E', metaKey: true, shiftKey: true })).toBe(false)
+    })
+
+    it.each(['a', 'b', 'c', 'e', 'f', 'h', 'l', 's', 'y', '.'])('leaves Ctrl/Cmd/Alt+%s on the board to the browser (#2710)', (key) => {
+      render(<BoardView {...defaultProps()} />)
+      for (const mod of ['metaKey', 'ctrlKey', 'altKey']) {
+        expect(fireEvent.keyDown(document.body, { key, [mod]: true })).toBe(true)
+      }
+      expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('movement-history-view')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
+      expect(screen.getByTestId('col-10')).toHaveAttribute('data-collapsed', 'false')
+    })
+
     it('S switches to the Summary view', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.queryByTestId('summary-view')).not.toBeInTheDocument()
