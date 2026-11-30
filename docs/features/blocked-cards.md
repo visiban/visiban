@@ -8,7 +8,7 @@ Open a card and click **Block…** in its header. Say what it is waiting on, the
 
 **Why it matters:** "waiting on the customer" or "vendor outage" is not another card, so a [relation](card-relations.md) cannot say it. A block records who blocked the card, when, and why, so you can see how long work sat blocked, in which column, and for which reasons.
 
-**How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics.md).
+**How it works:** a card is either blocked or not. Each block is kept in the card's history with its reason, its start and end, and the column the card was in, so blocked time can be ranked by reason in [Analytics](analytics.md). Moving a card to a done column does not unblock it, but Analytics does not count the block while the card is there (see [Why cards get blocked](analytics.md#why-cards-get-blocked)).
 
 **Yes, but:** blocking does not stop anyone from moving or editing the card, and it is never set or cleared automatically. Unblock it when the wait is over.
 
