@@ -240,7 +240,7 @@ describe('what the failure line and its controls say and do (#2786)', () => {
 
 describe('the flow column box name (#2787)', () => {
   it('includes the "+N more" that is on screen', () => {
-    const column = { uid: 'a', name: 'Doing', count: MAX_SQUARES + 7, limit: null, bottleneck: false, enteredPerWeek: null, note: '', medianWait: null, queueDelta: null, subColumns: [] }
+    const column = { uid: 'a', name: 'Doing', count: MAX_SQUARES + 7, limit: null, bottleneck: false, enteredPerWeek: null, note: '', medianTime: null, queueDelta: null, subColumns: [] }
     render(<FlowRow columns={[column as never]} cumulative={{ days: [], columns: [] } as never} throughput={undefined} days={90} onOpenColumn={() => {}} />)
     expect(screen.getByRole('button', { name: /Doing.*\+7 more.*Show its cards/ })).toBeInTheDocument()
   })
