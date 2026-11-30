@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { FlowFilters } from "../../../api/flowMetrics";
+import type { FlowParents } from "../../../types";
 import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
 import ActiveMark from "../../Common/ActiveMark";
 import type { Breakdown } from "./breakdown";
@@ -22,6 +23,11 @@ interface Props {
    * cards have a parent the viewer can open (#2754); undefined leaves the entry out.
    */
   parentTerm?: string;
+  /**
+   * The parents the viewer can open (#2754), for the Parent filter; omitted or empty, no filter.
+   * More than five makes the menu searchable; archived parents go last, under "Archived".
+   */
+  parents?: FlowParents;
   /** Right-aligned page actions, such as Export CSV. */
   actions?: ReactNode;
 }
@@ -32,8 +38,13 @@ interface Props {
  */
 export default function AnalyticsFilterBar({
   filters, onFiltersChange, swimlanes, labels, showSwimlane = true, actions,
-  breakdown, onBreakdownChange, breakdownFields = [], parentTerm,
+  breakdown, onBreakdownChange, breakdownFields = [], parentTerm, parents,
 }: Props) {
+  const parentList = parents?.parents ?? [];
+  const term = parents?.term ?? "Parent";
+  const plural = (parents?.term_plural ?? "Parents").toLowerCase();
+  const anyArchived = parentList.some((p) => p.archived);
+  const shownParent = filters.parentId == null ? undefined : parentList.find((p) => p.id === filters.parentId);
   return (
     <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Filters">
       {/* The default is not an active filter: it keeps the neutral trigger. */}
@@ -63,10 +74,44 @@ export default function AnalyticsFilterBar({
         onChange={(labelId) => onFiltersChange({ ...filters, labelId })}
         portalMenu
       />
+      {parentList.length > 0 && (
+        <SingleSelectDropdown
+          label={`All ${plural}`}
+          ariaLabel={term}
+          options={parentList.map((p) => ({
+            value: p.id,
+            label: p.archived ? `${p.title} (archived)` : p.title,
+            // Headings show only with two groups, so a list with no archived parent has none.
+            ...(anyArchived && { group: p.archived ? "Archived" : (parents?.term_plural ?? "Parents") }),
+          }))}
+          selected={shownParent ? shownParent.id : null}
+          onChange={(parentId) => onFiltersChange({ ...filters, parentId })}
+          searchLabel={parentList.length > 5 ? `Search ${plural}` : undefined}
+          portalMenu
+        />
+      )}
       {breakdown && onBreakdownChange && (
         <BreakdownControl breakdown={breakdown} onChange={onBreakdownChange} fields={breakdownFields} parentTerm={parentTerm} />
       )}
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
+      {shownParent && (
+        // Its own line under the controls (design States 11): what the page is narrowed to.
+        <p className="basis-full flex flex-wrap items-center gap-x-2 text-sm text-fg-secondary min-w-0" data-testid="analytics-parent-showing">
+          <span className="min-w-0 break-words">
+            {"Showing "}<span className="font-medium text-fg">{shownParent.archived ? `${shownParent.title} (archived)` : shownParent.title}</span>
+            <span className="text-fg-faint select-none mx-1" aria-hidden="true">·</span>
+            {`${shownParent.card_count} ${shownParent.card_count === 1 ? "card" : "cards"}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => onFiltersChange({ ...filters, parentId: null })}
+            aria-label={`Clear filter: ${shownParent.title}`}
+            className="text-sm text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            Clear
+          </button>
+        </p>
+      )}
     </div>
   );
 }

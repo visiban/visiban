@@ -106,3 +106,12 @@ export async function withAnalyticsBusyRetry<T>(
     return request();
   }
 }
+
+/**
+ * True for the one 400 a `parent_id` that is not a visible parent here gets (#2754): the
+ * parent was hidden, archived away or moved after the page read the parent list.
+ */
+export function isParentRejection(error: unknown): boolean {
+  const response = (error as { response?: { status?: number; data?: { detail?: unknown } } } | null)?.response;
+  return response?.status === 400 && typeof response.data?.detail === "string" && response.data.detail.startsWith("parent_id:");
+}

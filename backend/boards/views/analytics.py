@@ -1862,6 +1862,10 @@ class BoardAnalyticsMixin:
             (dwell, velocity, stalled cards, blocked time) to the cards the flow service's
             ``_base_cards`` selects, so the filter means what it does on ``metrics/*``.
             An id from another board gets the same 400 as a nonexistent one.
+          - No ``parent_id`` (#2754), deliberately: the Parent filter lives on ``metrics/*``,
+            whose one ``visible_parents`` check is the only place a hidden parent is refused.
+            A second validator here would be one more place the #1104 rule could drift; the
+            page says the heatmap Table view and Export are not narrowed by Parent.
 
         ``age_avg_days_per_column`` (current dwell) and
         ``throughput_avg_days_per_column`` (completed dwell) are visits from the
@@ -2403,13 +2407,16 @@ class BoardAnalyticsMixin:
             "anything to show. Only parents on boards the caller can open are listed; a parent on any other "
             "board is left out, never named or counted. Unarchived parents come first, then archived ones, "
             "each by title. `term` is the parent boards' singular name for a parent (for example "
-            "`Initiative`) when every listed parent's board uses the same one, else `null` (say `Parent`)."
+            "`Initiative`) when every listed parent's board uses the same one, else `null` (say `Parent`); "
+            "`term_plural` is the same for the plural (`Initiatives`, else `null`: say `Parents`). "
+            "`card_count` is the parent's live children on this board."
         ),
         responses={
             200: inline_serializer(
                 name="FlowParentsResponse",
                 fields={
                     "term": serializers.CharField(allow_null=True),
+                    "term_plural": serializers.CharField(allow_null=True),
                     "parents": inline_serializer(
                         name="FlowParent",
                         many=True,
@@ -2417,6 +2424,7 @@ class BoardAnalyticsMixin:
                             "id": serializers.IntegerField(),
                             "title": serializers.CharField(),
                             "archived": serializers.BooleanField(),
+                            "card_count": serializers.IntegerField(),
                         },
                     ),
                 },
@@ -2429,11 +2437,18 @@ class BoardAnalyticsMixin:
         board, _ = get_board_for_user(pk, request.user, slim=True)
         parents = flow_grouping.visible_parents(board, request.user)
         terms = {entry["parent_name_singular"] for entry in parents.values()}
+        # The plural reads only the boards of listed parents, which the caller can open.
+        plurals = set(
+            Board.objects.filter(pk__in={entry["board_id"] for entry in parents.values()})
+            .values_list("parent_name_plural", flat=True)
+        ) if parents else set()
         ordered = sorted(parents.items(), key=lambda item: (item[1]["archived"], item[1]["title"].casefold(), item[0]))
         return Response({
             "term": next(iter(terms)) if len(terms) == 1 and "" not in terms else None,
+            "term_plural": next(iter(plurals)) if len(plurals) == 1 and "" not in plurals else None,
             "parents": [
-                {"id": pk_, "title": entry["title"], "archived": entry["archived"]} for pk_, entry in ordered
+                {"id": pk_, "title": entry["title"], "archived": entry["archived"], "card_count": entry["card_count"]}
+                for pk_, entry in ordered
             ],
         })
 

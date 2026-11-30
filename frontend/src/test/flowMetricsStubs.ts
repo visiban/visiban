@@ -64,6 +64,6 @@ export function withOverview<T extends ChartGetters>(mod: T) {
     }))
   })
   // The Overview reads the parent list once (#2754); none by default, so Break down by has no Parent entry.
-  const getFlowParents = vi.fn(() => Promise.resolve({ term: null, parents: [] }))
+  const getFlowParents = vi.fn(() => Promise.resolve({ term: null, term_plural: null, parents: [] }))
   return { getFlowParents, ...mod, getFlowOverview }
 }

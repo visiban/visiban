@@ -119,21 +119,22 @@ A board with more than 100 swimlanes shows 100 rows at a time (*new in 1.3*, #27
 One filter bar drives every panel on the page, the heatmap, stalled and blocked sections included; no panel has a period control of its own.
 
 - **Date range:** the last 30, 90, 180 or 365 days. **90 by default**, because a weekly median needs five whole weeks and percentiles need enough finished cards.
-- **Parent** (*new in 1.3*, #2754, API only so far): `parent_id` on any `metrics/*` endpoint, the Swimlanes comparison included, narrows the numbers to one parent's children. Only a parent you can open is accepted; any other id, whatever the reason, gets the one error `parent_id: Not a parent on this board.`
+- **Parent** (*new in 1.3*, #2754): on a board whose cards have a parent you can open, a filter named after the parent boards' term (for example **Initiative**) narrows the Overview and the Swimlanes view to one parent's children. Archived parents come last, under **Archived**, and with more than five parents the menu has a search box. While it is set, a line under the filter bar reads, for example, "Showing Billing v2 · 15 cards" (the parent's cards on this board), with **Clear**. A shared link to a parent that is not one of this board's parents you can open shows one state, "This initiative isn't on this board", whatever the reason, with **Show all initiatives** and **Clear all filters**; it never names the parent. In the API, `parent_id` on any `metrics/*` endpoint does the same; any id that is not such a parent gets the one error `parent_id: Not a parent on this board.` The older `analytics/` endpoint, which feeds the **How work flows** Table view and **Export CSV**, deliberately takes no `parent_id`, so those two are not narrowed by Parent.
 - **Swimlane** and **Label:** use each card's current swimlane and labels. The Swimlane filter selects the cards in that swimlane now, even when a breakdown or the Swimlanes view counts some of their work under another swimlane (see [Break down by](#break-down-by)).
 
 ### Share a view by its URL
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Period, Swimlane, Label, **Break down by**, **Group lanes by**, **Sort** and the Overview/Swimlanes choice are kept in the page's URL, beside `?view=analytics`. Reload the page, or send the address to a teammate, and they see the same view. Changing a filter replaces the current history entry, so Back still leaves the Analytics tab rather than stepping through every filter you tried.
+Period, Swimlane, Label, Parent, **Break down by**, **Group lanes by**, **Sort** and the Overview/Swimlanes choice are kept in the page's URL, beside `?view=analytics`. Reload the page, or send the address to a teammate, and they see the same view. Changing a filter replaces the current history entry, so Back still leaves the Analytics tab rather than stepping through every filter you tried.
 
 | Parameter | Values | Left out when |
 |---|---|---|
 | `a_days` | `30`, `90`, `180`, `365` | 90 (the default) |
 | `a_swimlane` | a swimlane id on this board | no swimlane filter |
 | `a_label` | a label id on this board | no label filter |
-| `a_by` | `swimlane`, `label` or `field_<id>` (a dropdown or checkbox card field) | **None** |
+| `a_parent` | a parent card id (*new in 1.3*, #2754) | no parent filter |
+| `a_by` | `swimlane`, `label`, `parent` or `field_<id>` (a dropdown or checkbox card field) | **None** |
 | `a_tab` | `swimlanes` | **Overview** |
 | `a_group` | A swimlane custom field id (Swimlanes view, Group lanes by) | **None** |
 | `a_sort` | `fastest`, `blocked`, `name` or `board` (Swimlanes view, Sort) | **Slowest first** |

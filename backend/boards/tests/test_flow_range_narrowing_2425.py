@@ -10,7 +10,9 @@ filter and grouping, and the old history is really left out.
 import datetime
 from unittest import mock
 
-from boards.models import CardBlock, CardMovement, Card, Column, Label, SubColumn
+from boards.models import (
+    Board, BoardMembership, CardBlock, CardMovement, Card, CardParentLink, Column, Label, SubColumn, Swimlane,
+)
 from boards.services import flow_metrics as fm
 from boards.tests import test_flow_metrics
 from boards.tests.test_flow_metrics import ARCHIVED, UNARCHIVED, EndpointFixture, FlowFixture
@@ -47,10 +49,21 @@ class AgedBoardMixin:
         self.path(self.backlog, 95, self.doing, 92, self.done, 90.25, archived=90.2)
         cards["wip"].labels.add(self.label)
         cards["recent"].labels.add(self.label)
+        # One parent (#2754) on a board the viewer can open, over the labeled cards and the
+        # imported one, so a parent_id filter narrows to a slice no other filter selects.
+        initiatives = Board.objects.create(name="Initiatives", owner=self.user)
+        BoardMembership.objects.create(board=initiatives, user=self.user, role="viewer")
+        self.initiative = Card.objects.create(
+            board=initiatives, title="Billing v2", created_by=self.user, position=0,
+            column=Column.objects.create(board=initiatives, name="Todo", position=0),
+            swimlane=Swimlane.objects.create(board=initiatives, name="Main", position=0),
+        )
         # Imported long ago with no creation row, archived without an event.
         imported = self.card(self.done, created=500, archived=400)
         self.row(imported, self.doing, self.done, 450)
         cards["imported_old"] = imported
+        for child in [*self.board.cards.filter(labels=self.label), imported]:
+            CardParentLink.objects.create(parent=self.initiative, child=child)
         # Created recently by an import but archived "before" it (bad data).
         odd = self.card(self.backlog, created=3, archived=300)
         cards["created_recent_archived_old"] = odd
@@ -183,7 +196,10 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
                 "to_date": (today - datetime.timedelta(days=200)).isoformat(),
             },
         ]
-        filters = [{}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)}]
+        filters = [
+            {}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)},
+            {"parent_id": str(self.initiative.pk)},
+        ]
         for metric, variants in self.METRIC_PARAMS.items():
             for variant in variants:
                 for window in ranges:
@@ -207,7 +223,10 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
         # days ago; the oldest history row is 1,150 days ago.
         spans = [range(122, 134), range(158, 193), range(1148, 1153), (1, 2, 90, 91, 230, 240, 241, 350)]
         days = sorted({self.now.date() - datetime.timedelta(days=d) for span in spans for d in span})
-        filters = [{}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)}]
+        filters = [
+            {}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)},
+            {"parent_id": str(self.initiative.pk)},
+        ]
         nonempty = 0
         for day in days:
             for flt in filters:
@@ -231,7 +250,10 @@ class RangeNarrowingEquivalenceTests(AgedBoardMixin, EndpointFixture):
              "to_date": (today - datetime.timedelta(days=1000)).isoformat()},
         ]
         for window in windows:
-            for flt in ({}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)}):
+            for flt in (
+                {}, {"swimlane_id": str(self.other_lane.pk)}, {"label_id": str(self.label.pk)},
+                {"parent_id": str(self.initiative.pk)},
+            ):
                 with self.subTest(params={**window, **flt}):
                     self.assert_same("cumulative-flow", {**window, **flt})
 

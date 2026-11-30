@@ -67,33 +67,38 @@ interface NoMatchProps {
   onClearAll: () => void;
   /** Runs before a change that unmounts the pressed button, so focus can move to a stable target. */
   onBeforeChange?: () => void;
+  /** The filtered parent's title (#2754), for its chip; only a parent the viewer can open is filtered. */
+  parentTitle?: string;
 }
 
-/** True when the page is empty under a swimlane or label filter, or a period shorter than the default. */
+/** True when the page is empty under a swimlane, label or parent filter, or a period shorter than the default. */
 export const isNarrowed = (filters: FlowFilters) =>
-  filters.swimlaneId !== null || filters.labelId !== null || filters.days < DEFAULT_DAYS;
+  filters.swimlaneId !== null || filters.labelId !== null || filters.parentId != null || filters.days < DEFAULT_DAYS;
 
 /**
  * "Filters match nothing" (#2264): a sentence naming the active filters, a
  * removable chip per filter, "Show last 90 days" when the period is shorter,
  * and "Clear all filters". No "would match N cards" count (spec decision).
  */
-export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: change, onClearAll, onBeforeChange }: NoMatchProps) {
+export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: change, onClearAll, onBeforeChange, parentTitle }: NoMatchProps) {
   const onFiltersChange = (next: FlowFilters) => {
     onBeforeChange?.();
     change(next);
   };
   const swimlane = filters.swimlaneId === null ? null : swimlanes.find((s) => s.id === filters.swimlaneId)?.name ?? "this swimlane";
   const label = filters.labelId === null ? null : labels.find((l) => l.id === filters.labelId)?.name ?? "this label";
+  const parent = filters.parentId == null ? null : parentTitle ?? "this parent";
   const shortPeriod = filters.days < DEFAULT_DAYS;
   const periodLabel = RANGES.find((r) => r.value === filters.days)?.label ?? `Last ${filters.days} days`;
   const subject = [
     swimlane !== null ? `in the ${swimlane} swimlane` : null,
     label !== null ? `with the label ${label}` : null,
+    parent !== null ? `under ${parent}` : null,
   ].filter((part): part is string => part !== null).join(" ");
   const chips: { key: string; text: string; remove: () => void }[] = [];
   if (swimlane !== null) chips.push({ key: "swimlane", text: swimlane, remove: () => onFiltersChange({ ...filters, swimlaneId: null }) });
   if (label !== null) chips.push({ key: "label", text: label, remove: () => onFiltersChange({ ...filters, labelId: null }) });
+  if (parent !== null) chips.push({ key: "parent", text: parent, remove: () => onFiltersChange({ ...filters, parentId: null }) });
   if (shortPeriod) chips.push({ key: "period", text: periodLabel, remove: () => onFiltersChange({ ...filters, days: DEFAULT_DAYS }) });
   return (
     <div
@@ -134,6 +139,50 @@ export function NoMatchState({ filters, swimlanes, labels, onFiltersChange: chan
         >
           Clear all filters
         </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A shared link to a parent that is not a visible parent of this board's cards (#2754, design
+ * States 9). One state for every cause (deleted, moved, archived away, or on a board the viewer
+ * cannot open), so it never says which: no title, id, board or request-access link.
+ */
+export function ParentUnavailableState({ term, plural, onShowAll, onClearAll }: {
+  /** The parent boards' term ("Initiative"), else "Parent". */
+  term: string;
+  /** Lowercase plural ("initiatives"). */
+  plural: string;
+  /** Drops only the parent filter. */
+  onShowAll: () => void;
+  /** Drops every filter. */
+  onClearAll: () => void;
+}) {
+  const noun = term.toLowerCase();
+  return (
+    <div
+      className="bg-surface border border-line rounded-lg p-8 flex flex-col items-center gap-3 text-center min-w-0"
+      data-testid="flow-parent-unavailable"
+    >
+      <h2 className="text-xl font-semibold text-fg">{`This ${noun} isn\u2019t on this board`}</h2>
+      <p className="max-w-md text-sm text-fg-secondary">{`The link filters to a ${noun} with no cards on this board that you can see.`}</p>
+      <ul className="flex flex-wrap justify-center gap-2" aria-label="Active filters">
+        <li>
+          <button
+            type="button"
+            onClick={onShowAll}
+            aria-label={`Remove filter: ${term}`}
+            className="inline-flex items-center gap-1.5 min-h-6 max-w-full px-2.5 py-1 text-xs rounded-full border border-line-strong bg-sunken text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            <span className="min-w-0 max-w-[16rem] truncate">{term}</span>
+            <span aria-hidden="true">×</span>
+          </button>
+        </li>
+      </ul>
+      <div className="flex flex-col items-center gap-2">
+        <button type="button" onClick={onShowAll} className={PRIMARY_BUTTON}>{`Show all ${plural}`}</button>
+        <button type="button" onClick={onClearAll} className={SECONDARY_BUTTON}>Clear all filters</button>
       </div>
     </div>
   );

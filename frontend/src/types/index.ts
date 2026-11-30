@@ -2911,7 +2911,10 @@ export type FlowGroupBy = "swimlane" | "label" | "custom_field" | "parent";
  */
 export interface FlowParents {
   term: string | null;
-  parents: { id: number; title: string; archived: boolean }[];
+  /** The plural ("Initiatives"), or null when the boards differ or set none: say "Parents". */
+  term_plural: string | null;
+  /** `card_count`: the parent's live children on this board. */
+  parents: { id: number; title: string; archived: boolean; card_count: number }[];
 }
 
 /**

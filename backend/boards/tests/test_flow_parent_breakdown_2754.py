@@ -21,7 +21,9 @@ GROUPED = ("cycle-time", "throughput", "wip-age", "dwell")
 class ParentFixture(GroupingFixture):
     def setUp(self):
         super().setUp()
-        self.open_board = Board.objects.create(name="Initiatives", owner=self.user, parent_name_singular="Initiative")
+        self.open_board = Board.objects.create(
+            name="Initiatives", owner=self.user, parent_name_singular="Initiative", parent_name_plural="Initiatives",
+        )
         BoardMembership.objects.create(board=self.open_board, user=self.user, role="viewer")
         stranger = User.objects.create_user(username="parent_stranger", password="pw")
         self.hidden_board = Board.objects.create(name="Secret plans", owner=stranger, parent_name_singular="Epic")
@@ -179,28 +181,32 @@ class ParentListTests(ParentFixture):
         secret = self.parent(self.hidden_board, "Secret")
         for parent in (zeta, alpha, done, secret):
             self.done_child(parent)
+        self.done_child(zeta)
         resp = self.client.get(self.url_parents())
         self.assertEqual(resp.status_code, 200, resp.content)
         body = resp.json()
         self.assertEqual(
             body["parents"],
             [
-                {"id": alpha.id, "title": "Alpha", "archived": False},
-                {"id": zeta.id, "title": "zeta", "archived": False},
-                {"id": done.id, "title": "Done one", "archived": True},
+                {"id": alpha.id, "title": "Alpha", "archived": False, "card_count": 1},
+                {"id": zeta.id, "title": "zeta", "archived": False, "card_count": 2},
+                {"id": done.id, "title": "Done one", "archived": True, "card_count": 1},
             ],
         )
         # The hidden board's "Epic" never reaches the term.
         self.assertEqual(body["term"], "Initiative")
+        self.assertEqual(body["term_plural"], "Initiatives")
         self.assertNotIn("Secret", str(body))
 
     def test_term_is_null_when_visible_parent_boards_disagree_or_have_none(self):
-        self.assertEqual(self.client.get(self.url_parents()).json(), {"term": None, "parents": []})
+        self.assertEqual(self.client.get(self.url_parents()).json(), {"term": None, "term_plural": None, "parents": []})
         second = Board.objects.create(name="Themes", owner=self.user, parent_name_singular="Theme")
         BoardMembership.objects.create(board=second, user=self.user, role="viewer")
         self.done_child(self.parent(self.open_board, "A"))
         self.done_child(self.parent(second, "B"))
-        self.assertIsNone(self.client.get(self.url_parents()).json()["term"])
+        body = self.client.get(self.url_parents()).json()
+        self.assertIsNone(body["term"])
+        self.assertIsNone(body["term_plural"])
 
     def test_non_member_gets_the_404_of_a_missing_board(self):
         outsider = User.objects.create_user(username="parents_outsider", password="pw")

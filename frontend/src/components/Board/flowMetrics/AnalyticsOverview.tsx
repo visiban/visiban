@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import { getFlowParents } from "../../../api/flowMetrics";
 import type { FlowFilters } from "../../../api/flowMetrics";
 import type { Column, CustomFieldDefinition, FlowCumulativeFlow, FlowCycleTime, FlowThroughput, FlowWipAge } from "../../../types";
 import type { ChartPanelView } from "../../Common/Chart";
@@ -16,6 +15,8 @@ import {
   CumulativeFlowPanel, CycleTimePanel, PanelPlaceholder, RegionSlot, ThroughputPanel, WipAgePanel,
 } from "./FlowChartPanels";
 import { NoHistoryState, NoMatchState, isNarrowed } from "./FlowEmptyStates";
+import { parentTermOf } from "./useFlowParents";
+import type { FlowParentsState } from "./useFlowParents";
 import FlowDrillDrawer from "./FlowDrillDrawer";
 import FlowSection from "./FlowSection";
 import { resolveZone } from "./flowFormat";
@@ -27,7 +28,7 @@ import { DEFAULT_DAYS } from "./useAnalyticsFilters";
 import { UNAPPLIED_NOTE, useAnalyticsOverviewData } from "./useAnalyticsOverviewData";
 import { useAnalyticsHeatmapData } from "./useAnalyticsHeatmapData";
 import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
-import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
+import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, isParentRejection, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { useFlowDrill } from "./useFlowDrill";
 
 interface Props {
@@ -57,6 +58,10 @@ interface Props {
   onBreakdownChange?: (breakdown: Breakdown) => void;
   /** Reports the filters the numbers on screen were fetched for, and when they arrived, so the page's title row names that period. */
   onFetchedFilters?: (filters: FlowFilters | null, fetchedAt: number | null) => void;
+  /** The parents the viewer can open (#2754), read once by the page: the Parent filter and breakdown entry. */
+  parents?: FlowParentsState;
+  /** Called with the filtered parent's id when the server refuses it (the one `parent_id` 400, #2754). */
+  onParentRejected?: (parentId: number) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
 }
@@ -130,6 +135,7 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
 export default function AnalyticsOverview({
   boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
   onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone,
+  parents = { status: "loading" }, onParentRejected,
 }: Props) {
   const swimlanes = useSameContent(swimlanesProp);
   const columns = useSameContent(columnsProp);
@@ -146,14 +152,7 @@ export default function AnalyticsOverview({
   const fields = useMemo(() => breakdownFields(customFields), [customFields]);
   // "Break down by" > Parent (#2754): offered only when a card here has a parent the viewer can
   // open. A failed read leaves the entry out; the rest of the page does not depend on it.
-  const [parentTerm, setParentTerm] = useState<string | undefined>(undefined);
-  useEffect(() => {
-    const controller = new AbortController();
-    getFlowParents(boardId, { signal: controller.signal })
-      .then((data) => setParentTerm(data.parents.length > 0 ? data.term ?? "Parent" : undefined))
-      .catch(() => setParentTerm(undefined));
-    return () => controller.abort();
-  }, [boardId]);
+  const parentTerm = parentTermOf(parents);
   const bKey = breakdownKey(breakdown);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- bKey is the breakdown's identity; the object is rebuilt only when it changes
   const grouping = useMemo(() => breakdownParams(breakdown), [bKey]);
@@ -163,6 +162,13 @@ export default function AnalyticsOverview({
   const [mode, setModeState] = useState<ViewMode>(() => loadViewMode(boardId));
   const overview = useAnalyticsOverviewData(boardId, filters, attempt, grouping, timeZone);
   const { results, fetchedFilters, loading } = overview;
+  // A parent hidden or moved after the page read the list: the server's one 400 (#2754) hands the
+  // page to its "isn't on this board" state rather than a failure line. Read from the requested
+  // filters once the request ends: after a failed refetch `fetchedFilters` stays the last load's (#2786).
+  const rejectedParent = !loading && filters.parentId != null && overview.errors.some((error) => isParentRejection(error)) ? filters.parentId : null;
+  useEffect(() => {
+    if (rejectedParent !== null) onParentRejected?.(rejectedParent);
+  }, [rejectedParent, onParentRejected]);
   // After a failed refetch the charts on screen are still the last load's, so everything fetched beside
   // them (the table's rows, a day's cards, an export) asks for those filters, not the selection (#2786).
   const dataFilters = overview.stale && fetchedFilters ? fetchedFilters : filters;
@@ -209,16 +215,21 @@ export default function AnalyticsOverview({
   // for, not the live selection: otherwise a pending refetch would show the wrong state.
   const shownFilters = fetchedFilters ?? filters;
   // The filter bar can name a selection (or a breakdown) the kept numbers were never computed for.
-  const differs = (shown: FlowFilters) => shown.days !== filters.days || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId;
+  const differs = (shown: FlowFilters) => shown.days !== filters.days || shown.swimlaneId !== filters.swimlaneId || shown.labelId !== filters.labelId
+    || (shown.parentId ?? null) !== (filters.parentId ?? null);
   const unapplied = differs(shownFilters) || JSON.stringify(overview.fetchedGrouping) !== JSON.stringify(grouping);
   // Board-wide WIP-limit wording follows the same fetched filters: the dimmed data on screen was not narrowed by the live selection.
   // The empty block's chips are built from the filters on screen. Apply only what a chip changed, so
   // after a failed refetch it does not undo the newer selection in the filter bar (#2786).
-  const changeFromShown = (next: FlowFilters) => onFiltersChange({
-    days: next.days === shownFilters.days ? filters.days : next.days,
-    swimlaneId: next.swimlaneId === shownFilters.swimlaneId ? filters.swimlaneId : next.swimlaneId,
-    labelId: next.labelId === shownFilters.labelId ? filters.labelId : next.labelId,
-  });
+  const changeFromShown = (next: FlowFilters) => {
+    const parentId = (next.parentId ?? null) === (shownFilters.parentId ?? null) ? filters.parentId : next.parentId;
+    onFiltersChange({
+      days: next.days === shownFilters.days ? filters.days : next.days,
+      swimlaneId: next.swimlaneId === shownFilters.swimlaneId ? filters.swimlaneId : next.swimlaneId,
+      labelId: next.labelId === shownFilters.labelId ? filters.labelId : next.labelId,
+      ...(parentId != null && { parentId }),
+    });
+  };
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null;
   const narrowed = isNarrowed(shownFilters);
   const openColumn = useCallback(
@@ -241,7 +252,7 @@ export default function AnalyticsOverview({
     }
     // Only the table's refetch failed: the charts are current, its rows are not.
     if (!overview.failed && analytics) {
-      return `${lead} The table's rows are from the last load.${heatmap.fetchedFilters && differs(heatmap.fetchedFilters) ? UNAPPLIED_NOTE : ""}`;
+      return `${lead} The table's rows are from the last load.${heatmap.fetchedFilters && differs({ ...heatmap.fetchedFilters, parentId: filters.parentId }) ? UNAPPLIED_NOTE : ""}`;
     }
     return own ?? "Some panels failed to load.";
   };
@@ -324,6 +335,7 @@ export default function AnalyticsOverview({
         onBreakdownChange={setBreakdown}
         breakdownFields={fields}
         parentTerm={parentTerm}
+        parents={parents.status === "ready" ? parents.data : undefined}
         actions={canExport && settled ? (
           <>
           {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
@@ -385,7 +397,8 @@ export default function AnalyticsOverview({
         // the charts, which is safe because it follows the data itself, not a sibling's state.
         <div aria-busy={busy} className={`min-w-0 transition-opacity motion-reduce:transition-none ${busy ? "opacity-60" : ""}`}>
           {narrowed
-            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })} onBeforeChange={() => headingRef?.current?.focus()} />
+            ? <NoMatchState filters={shownFilters} swimlanes={swimlanes} labels={labels} onFiltersChange={changeFromShown} onClearAll={() => onFiltersChange({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null })}
+                parentTitle={parents.status === "ready" ? parents.data.parents.find((p) => p.id === shownFilters.parentId)?.title : undefined} onBeforeChange={() => headingRef?.current?.focus()} />
             : <NoHistoryState onGoToBoard={onGoToBoard} />}
         </div>
       ) : (

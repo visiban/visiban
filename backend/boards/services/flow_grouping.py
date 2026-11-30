@@ -98,7 +98,8 @@ def visible_parents(board, user, child_ids=None):
     unchanged for them. ``child_ids`` narrows the read to those cards (the
     loaded flow's); by default every card on the board with a parent.
 
-    Each entry is ``{"title", "archived", "parent_name_singular"}``.
+    Each entry is ``{"title", "archived", "parent_name_singular", "board_id", "card_count"}``;
+    ``card_count`` is the parent's live children on this board.
     """
     if child_ids is None:
         child_ids = CardParentLink.objects.filter(child__board=board).values_list("child_id", flat=True)
@@ -111,6 +112,9 @@ def visible_parents(board, user, child_ids=None):
             "title": entry["title"],
             "archived": entry["archived"],
             "parent_name_singular": entry["board_parent_name_singular"],
+            "board_id": entry["board_id"],
+            # The parent's live children on this board (the filter's "Showing <title> · N cards").
+            "card_count": entry["siblings_total"],
         }
     return out
 

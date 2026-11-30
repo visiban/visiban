@@ -11,7 +11,9 @@ import type { AnalyticsUrlSource } from "./flowMetrics/analyticsUrlState";
 import { breakdownFields, breakdownFromParam, breakdownToParam } from "./flowMetrics/breakdown";
 import type { Breakdown } from "./flowMetrics/breakdown";
 import { formatDate, resolveZone } from "./flowMetrics/flowFormat";
-import { useAnalyticsFilters } from "./flowMetrics/useAnalyticsFilters";
+import { DEFAULT_DAYS, useAnalyticsFilters } from "./flowMetrics/useAnalyticsFilters";
+import { ParentUnavailableState } from "./flowMetrics/FlowEmptyStates";
+import { parentPluralOf, useFlowParents } from "./flowMetrics/useFlowParents";
 
 const DAY_MS = 86_400_000;
 
@@ -116,7 +118,30 @@ export default function AnalyticsView({
   const swimlaneId = swimlanes.some((s) => s.id === urlFilters.swimlaneId) ? urlFilters.swimlaneId : null;
   const labelId = labels.some((l) => l.id === urlFilters.labelId) ? urlFilters.labelId : null;
   const { days } = urlFilters;
-  const filters = useMemo<FlowFilters>(() => ({ days, swimlaneId, labelId }), [days, swimlaneId, labelId]);
+  // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
+  const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
+  const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
+  // The Parent filter (#2754). A parent the list does not hold, or that the server refused after the
+  // list was read, is not sent: the page shows its one "isn't on this board" state instead. While the
+  // list loads (or if it failed) the id is sent, and the server's one 400 decides.
+  const parents = useFlowParents(boardId);
+  const urlParentId = urlFilters.parentId ?? null;
+  const [rejectedParent, setRejectedParent] = useState<number | null>(null);
+  // The refused request's period is on no numbers now: the title row goes back to the selection.
+  const rejectParent = useCallback((id: number) => { setFetched(null); setRejectedParent(id); }, []);
+  const parentUnavailable = urlParentId !== null && (
+    rejectedParent === urlParentId
+    || (parents.status === "ready" && !parents.data.parents.some((p) => p.id === urlParentId))
+  );
+  const parentId = parentUnavailable ? null : urlParentId;
+  const filters = useMemo<FlowFilters>(
+    () => ({ days, swimlaneId, labelId, ...(parentId !== null && { parentId }) }), [days, swimlaneId, labelId, parentId],
+  );
+  const dropParent = useCallback(() => { setFetched(null); setFilters((current) => ({ ...current, parentId: null })); }, [setFilters]);
+  const clearAll = useCallback(() => {
+    setFetched(null);
+    setFilters({ days: DEFAULT_DAYS, swimlaneId: null, labelId: null });
+  }, [setFilters]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const view = parseAnalyticsTab(urlParams);
   const setView = useCallback((next: "overview" | "swimlanes") => updateUrl((p) => writeAnalyticsTab(p, next)), [updateUrl]);
@@ -131,9 +156,6 @@ export default function AnalyticsView({
     const value = breakdownToParam(next);
     if (value === null) p.delete(ANALYTICS_PARAM.by); else p.set(ANALYTICS_PARAM.by, value);
   }), [updateUrl]);
-  // The title row names the period of the numbers on screen, not the live selection (it lags during a refetch).
-  const [fetched, setFetched] = useState<{ filters: FlowFilters; at: number | null } | null>(null);
-  const reportFetched = useCallback((filters: FlowFilters | null, at: number | null) => setFetched(filters ? { filters, at } : null), []);
   // One update: the Overview mounts already filtered to the lane, never unfiltered first.
   const openSwimlane = useCallback((swimlaneId: number) => {
     // One URL write for both, so the Overview never mounts unfiltered.
@@ -166,7 +188,14 @@ export default function AnalyticsView({
             </a>
           ))}
         </nav>
-        {view === "swimlanes" ? (
+        {parentUnavailable ? (
+          <ParentUnavailableState
+            term={parents.status === "ready" ? parents.data.term ?? "Parent" : "Parent"}
+            plural={parentPluralOf(parents)}
+            onShowAll={dropParent}
+            onClearAll={clearAll}
+          />
+        ) : view === "swimlanes" ? (
           <AnalyticsSwimlanes
             boardId={boardId}
             filters={filters}
@@ -180,6 +209,7 @@ export default function AnalyticsView({
             onOpenSwimlane={openSwimlane}
             onFetchedFilters={reportFetched}
             timeZone={timeZone}
+            parents={parents.status === "ready" ? parents.data : undefined}
           />
         ) : (
         <AnalyticsOverview
@@ -198,6 +228,8 @@ export default function AnalyticsView({
           headingRef={headingRef}
           onFetchedFilters={reportFetched}
           timeZone={timeZone}
+          parents={parents}
+          onParentRejected={rejectParent}
         />
         )}
         <p className="text-xs text-fg-tertiary">
