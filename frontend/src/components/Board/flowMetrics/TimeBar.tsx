@@ -59,9 +59,9 @@ export interface TimeBarGroup {
 function GroupedTimeBars({ columns, groups, isolated }: { columns: FlowRowColumn[]; groups: TimeBarGroup[]; isolated: number | null }) {
   const rows = groups.map((group, gi) => {
     const segments = columns
-      .map((column, index) => ({ column, index, wait: group.medians.get(column.uid) ?? null }))
-      .filter((s): s is { column: FlowRowColumn; index: number; wait: number } => s.wait !== null && s.wait > 0);
-    return { group, gi, segments, omitted: columns.filter((c) => group.medians.get(c.uid) == null).length, total: segments.reduce((sum, s) => sum + s.wait, 0) };
+      .map((column, index) => ({ column, index, time: group.medians.get(column.uid) ?? null }))
+      .filter((s): s is { column: FlowRowColumn; index: number; time: number } => s.time !== null && s.time > 0);
+    return { group, gi, segments, omitted: columns.filter((c) => group.medians.get(c.uid) == null).length, total: segments.reduce((sum, s) => sum + s.time, 0) };
   });
   const longest = Math.max(0, ...rows.map((r) => r.total));
   return (
@@ -85,22 +85,22 @@ function GroupedTimeBars({ columns, groups, isolated }: { columns: FlowRowColumn
                   className="flex h-8 rounded gap-px bg-surface bg-clip-padding min-w-[8rem]"
                   style={{ width: `${(total / longest) * 100}%` }}
                   role="img"
-                  aria-label={`${group.name}, median days in each column: ${segments.map((s) => `${s.column.name} ${formatDays(s.wait)}`).join(", ")}. Sum of medians ${formatDays(total)}${omitted > 0 ? `, ${omittedNote(omitted)}` : ""}.`}
+                  aria-label={`${group.name}, median days in each column: ${segments.map((s) => `${s.column.name} ${formatDays(s.time)}`).join(", ")}. Sum of medians ${formatDays(total)}${omitted > 0 ? `, ${omittedNote(omitted)}` : ""}.`}
                 >
-                  {segments.map(({ column, index, wait }) => (
+                  {segments.map(({ column, index, time }) => (
                     <div
                       key={column.uid}
                       data-testid="time-segment"
                       data-bottleneck={column.bottleneck ? "true" : "false"}
-                      title={`${column.name} ${formatDays(wait)}`}
+                      title={`${column.name} ${formatDays(time)}`}
                       className="flex items-center justify-center min-w-0 overflow-hidden bg-surface"
                       style={{
-                        flexGrow: wait,
+                        flexGrow: time,
                         flexBasis: 0,
                         backgroundImage: column.bottleneck ? HATCH : `linear-gradient(${chartTint(columnAlpha(index, columns.length))}, ${chartTint(columnAlpha(index, columns.length))})`,
                       }}
                     >
-                      {wait / total >= MIN_LABEL_SHARE && <span className="text-xs font-semibold bg-surface text-fg rounded px-1 shadow-sm">{wait.toFixed(1)}</span>}
+                      {time / total >= MIN_LABEL_SHARE && <span className="text-xs font-semibold bg-surface text-fg rounded px-1 shadow-sm">{time.toFixed(1)}</span>}
                     </div>
                   ))}
                 </div>

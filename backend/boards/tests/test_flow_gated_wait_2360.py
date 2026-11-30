@@ -352,6 +352,16 @@ class WaitShareTests(GatedWaitTests):
         self._move(card, self.build, self.done, t1 + 5 * DAY)
         return card
 
+    def test_dwell_split_sample_size_counts_only_recorded_visits(self):
+        self._five_visits()
+        for _ in range(3):
+            self._crosses_with_no_gate_record()
+        columns = {c["column_uid"]: c for c in fm.completed_dwell(self._flow(), self._range())["columns"]}
+        build = columns[self.build.uid]
+        self.assertEqual(build["split_sample_size"], 5)
+        self.assertEqual(build["sample_size"], 8)
+        self.assertAlmostEqual(build["wait_share"], 0.4)
+
     def test_cycles_with_no_gate_record_give_no_share(self):
         for _ in range(5):
             self._crosses_with_no_gate_record()

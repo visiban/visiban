@@ -76,6 +76,26 @@ describe('Where the time goes: the sum of medians is not a silent total (#2293)'
   })
 })
 
+describe('Where the time goes: the work and wait split under a breakdown (#2750)', () => {
+  const columns = [col('a', 5, { split: { work: 3, wait: 2 } }), col('b', 5)]
+
+  it('draws the dots, their legend entry and "What is wait?" on the All cards bar', () => {
+    render(<TimeBar columns={columns} />)
+    expect(screen.getByTestId('time-segment-wait')).toBeInTheDocument()
+    expect(screen.getByTestId('time-legend-wait')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'What is wait?' })).toBeInTheDocument()
+  })
+
+  it('draws none of them over the group bars, whose medians carry no split', () => {
+    const groups = [{ name: 'Platform', color: 'red', medians: new Map<string, number | null>([['a', 5], ['b', 5]]) }]
+    render(<TimeBar columns={columns} groups={groups} />)
+    expect(screen.getByTestId('time-bar-groups')).toBeInTheDocument()
+    expect(screen.queryByTestId('time-legend-wait')).toBeNull()
+    expect(screen.queryByTestId('time-segment-wait')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'What is wait?' })).toBeNull()
+  })
+})
+
 describe('time bar surfaces (#2311)', () => {
   it('uses the panel surface for the grouped bar gutter too', () => {
     const groups = [{ name: 'Platform', color: 'red', medians: new Map<string, number | null>([['a', 5], ['b', 5]]) }]

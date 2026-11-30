@@ -234,12 +234,12 @@ export function bottleneckSentence(
   },
 ): string {
   const parts: string[] = [];
-  const wait = dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null;
-  if (wait === null) {
+  const time = dwell?.columns.find((c) => c.column_uid === uid)?.percentiles.p50 ?? null;
+  if (time === null) {
     parts.push("The median time here is not available yet.");
   } else {
-    const share = shareOfCycle(wait, cycle?.percentiles.p50 ?? null);
-    parts.push(`Cards spend ${daysText(wait)} here${share === null ? "" : `, ${shareOfCyclePhrase(share)}`}.`);
+    const share = shareOfCycle(time, cycle?.percentiles.p50 ?? null);
+    parts.push(`Cards spend ${daysText(time)} here${share === null ? "" : `, ${shareOfCyclePhrase(share)}`}.`);
   }
   const band = cumulative?.columns.find((c) => c.column_uid === uid);
   if (band && band.start_count !== null && band.end_count !== null) {
