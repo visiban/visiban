@@ -24,7 +24,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     const rows = (heading: string) => Array.from(
       screen.getByRole('heading', { name: heading }).parentElement!.querySelectorAll('tr'),
-    ).map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent).join(' | '))
+    ).map((tr) => Array.from(tr.querySelectorAll('th, td')).map((td) => td.textContent).join(' | '))
     expect(rows('Filters')).toEqual(expect.arrayContaining([
       'Enter | In the panel\'s search box, add the first match and keep the panel open',
       '⇧Enter | In the panel\'s search box, add the first match and close the panel',
@@ -40,9 +40,21 @@ describe('KeyboardShortcutsOverlay', () => {
     expect(rows('Cards')).toContain('Esc | In an open card, cancel the open edit or prompt, then close the card')
   })
 
-  it('scrolls inside the viewport rather than spilling past it (#2710)', () => {
+  it('scrolls only the list, as a focusable named region (#1455)', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    expect(screen.getByRole('dialog')).toHaveClass('overflow-y-auto', 'max-h-[calc(100vh-2rem)]')
+    const region = screen.getByRole('region', { name: 'Shortcut list' })
+    expect(region).toHaveClass('overflow-y-auto', 'scroll-pb-8')
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(region).not.toContainElement(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('table', { name: 'Filters' })).toBeInTheDocument()
+  })
+
+  it('focuses an overflowing list and shows the fade (#1455)', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+    const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    expect(screen.getByRole('region', { name: 'Shortcut list' })).toHaveFocus()
+    expect(container.querySelector('.bg-gradient-to-t')).not.toBeNull()
+    height.mockRestore()
   })
 
   it('lists the board view bindings (B / S / H / A) in the Board view section', () => {
@@ -156,11 +168,11 @@ describe('KeyboardShortcutsOverlay', () => {
 
   it('widens the key column to w-24 to fit multi-glyph chords', () => {
     const { container } = render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    const firstKeyCell = container.querySelector('td.w-24')
+    const firstKeyCell = container.querySelector('th.w-24')
     expect(firstKeyCell).not.toBeNull()
     // The old w-12 width would truncate ⌘⇧L / Ctrl+Shift+L — the audit
     // widened the column so the new longer chords don't clip.
-    expect(container.querySelector('td.w-12')).toBeNull()
+    expect(container.querySelector('th.w-12')).toBeNull()
   })
 
   it('renders in a fixed overlay container', () => {

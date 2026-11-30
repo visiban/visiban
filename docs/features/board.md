@@ -675,7 +675,7 @@ Right-click a card to act on it without opening it: show its read-only summary (
 | `⌘⇧L` / `Ctrl+Shift+L` | Toggle card layout between Expanded and Compact |
 | `Space` + drag | Pan the board (see [Board panning](#board-panning)) |
 
-Bare single-key shortcuts (`f`, `/`, `?`, `.`, `b`, `s`, `h`, `a`, `l`, `e`, `c`, `y`) are ignored when focus is inside an input, textarea, select, or contenteditable element. Modifier-combo shortcuts (`⌘K`, `⌘\`, `⌘⇧E`, `⌘,`, `⌘⇧L`) fire from any focus location. The in-app overlay (`?`) is the source of truth if this list drifts.
+Bare single-key shortcuts (`f`, `/`, `?`, `.`, `b`, `s`, `h`, `a`, `l`, `e`, `c`, `y`) are ignored when focus is inside an input, textarea, select, or contenteditable element. `⌘K` and `⌘\` also fire from a text field; `⌘⇧E`, `⌘,` and `⌘⇧L` do not. Since 1.3, the bare keys also do nothing while focus is in an open card or card peek, or when held with Ctrl, ⌘ or Alt. The full list, by surface, is in [Keyboard shortcuts](keyboard-shortcuts.md). The in-app overlay (`?`) is the source of truth if this list drifts.
 
 ### Board toolbar layout
 

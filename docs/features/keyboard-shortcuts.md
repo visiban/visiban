@@ -39,13 +39,6 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 | <kbd>?</kbd> | Show the shortcuts overlay |
 | <kbd>Esc</kbd> | Close the topmost menu, panel or dialog; go back when nothing is open ([order](#escape-order)) |
 
-On a board, two more navigation keys apply:
-
-| Shortcut | Action |
-|---|---|
-| <kbd>/</kbd> | Focus the search box (opens the filter bar if closed) |
-| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Open board settings (admins only) |
-
 - **Command palette:** the single cross-route entry point. Off a board it searches boards and actions only ("Jump to a board or action"); on a board it also searches the board's cards ("Search cards, boards, actions…").
 - **`[`** opens the drawer from anywhere except a text field, an open menu or filter panel, or another dialog, which keep the key. With the drawer open, `[` (or Escape) closes it and returns focus to the menu button.
 - **Board presets** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Apply preset: Classic** and **Apply preset: Default** (not the one already in use), and **Reset to preset: …** when the active preset is modified. They do exactly what the toolbar [Preset dropdown](board.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens). They are not listed while the palette is acting on a card. No new shortcut key.
@@ -65,7 +58,35 @@ On a board, two more navigation keys apply:
 
 View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to the `?view=` URL param with replace-history semantics, so the browser Back button skips tab transitions.
 
-## Filters
+## Board actions
+
+| Shortcut | Action |
+|---|---|
+| <kbd>/</kbd> | Focus the search box (opens the filter bar if closed) |
+| <kbd>⌘,</kbd> / <kbd>Ctrl+,</kbd> | Open board settings (admins only) |
+| <kbd>F</kbd> | Toggle the filter bar |
+| <kbd>E</kbd> | Collapse or expand every swimlane and column |
+| <kbd>C</kbd> | Collapse the hovered swimlane |
+| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
+| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
+| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer |
+| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](permissions.md#permission-matrix)) |
+| <kbd>.</kbd> | Open the overflow menu |
+| <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card instead; Space anywhere else pans) |
+
+- **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
+- **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
+
+## Cards
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](board.md#card-actions-menu) |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
+| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
+| <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
+
+## Filter panel
 
 | Shortcut | Action |
 |---|---|
@@ -141,26 +162,6 @@ The switcher shows a <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> hint for the command pa
 
 The rows are a single <kbd>Tab</kbd> stop. Closing the detail panel returns focus to the row that opened it, so <kbd>Enter</kbd> reopens it.
 
-## Board actions
-
-| Shortcut | Action |
-|---|---|
-| <kbd>F</kbd> | Toggle the filter bar |
-| <kbd>E</kbd> | Collapse or expand every swimlane and column |
-| <kbd>C</kbd> | Collapse the hovered swimlane |
-| <kbd>Y</kbd> | Toggle the Archived tab of the Activity drawer *(1.3+; earlier versions toggle a separate panel)* |
-| <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Switch card layout (compact ↔ expanded) |
-| <kbd>⌘\\</kbd> / <kbd>Ctrl+\\</kbd> | Toggle the activity drawer |
-| <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Export the board (if your role meets the board's [export threshold](permissions.md#permission-matrix)) |
-| <kbd>.</kbd> | Open the overflow menu |
-| <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](board.md#card-actions-menu) |
-| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
-| <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
-| <kbd>Space + drag</kbd> | Pan the board with the mouse (Space on a focused card opens the card instead; Space anywhere else pans) |
-
-- **`E`** toggles all columns and all swimlanes together: if everything is expanded, it collapses both; otherwise it expands both. The **View** menu shows the key on its **Swimlanes** (**Collapse all** / **Expand all**) and **Columns** (**Hide all** / **Show all**) groups, which act on each set separately. Screen readers announce the result: "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" for `E`, "Collapsed all N lanes" / "Expanded all N lanes" for the swimlane items, and "Hid all N columns" / "Showed all N columns" for the column items.
-- **`F` and `⌘⇧L` / `Ctrl+Shift+L`** also work on the [Issue Board Lens](issue-board-lens.md) tab, since the lens shares the board's toolbar and its filter-row and card-layout shortcuts.
-
 ## Card actions in the command palette
 
 <a id="card-actions-in-the-command-palette"></a>
@@ -187,18 +188,13 @@ Commands ending in **…** open a second list (columns, people, priorities). **B
 
 No new single-letter shortcut was added for card actions: block a card with <kbd>Menu</kbd> → **Block card…**, or <kbd>⌘K</kbd>, type "bl", <kbd>Enter</kbd>.
 
-## Help
-
-| Shortcut | Action |
-|---|---|
-| <kbd>?</kbd> | Show this help overlay |
-| <kbd>Esc</kbd> | Close the topmost layer; go back when nothing is open |
+<a id="help"></a>
 
 ## Escape order
 
 <kbd>Esc</kbd> closes one level per press. When more than one thing is open, the first row of this list that applies wins.
 
-1. A text field or panel that handles <kbd>Esc</kbd> itself: a child board preview, the Matrix cell panel, a card's unsaved **Next action**.
+1. While focus is inside it, a text field or panel that handles <kbd>Esc</kbd> itself: a child board preview, the Matrix cell panel, a card's unsaved **Next action**.
 2. A focused notification.
 3. The command palette.
 4. A card's actions menu and the custom color popover.

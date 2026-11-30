@@ -45,8 +45,11 @@ function dispatch(e: KeyboardEvent): void {
  *   57 — inline confirm removing an all-content member's board role (BoardSettingsModal, #1301)
  *   52-56 — Board Settings webhook confirms and one-time-secret guard (WEBHOOK_ESCAPE)
  *   51 — the invite form's board picker (EmailInviteForm)
+ *   50 — default for SelectDropdown
+ *   49 — dropdowns in the Board Settings invite panel (BoardSettingsModal)
  *   48 — canceling an in-flight load inside a modal (Import Board sample load)
  *   47 — choice color picker inside Board Settings (ChoiceColorPicker)
+ *   45 / 46 — swimlane field and default-team dropdowns (SwimlaneFieldEditRow, SwimlaneDefaultTeamSection)
  *   44 — default for text/URL custom-field inputs (CustomFieldValueInput, #2036)
  *   43 — card title input (CardDetail) and @-mention popup (MentionTextarea), #2036
  *   42 — card-detail block/unblock reason form (CardBlockSection, #1149)
