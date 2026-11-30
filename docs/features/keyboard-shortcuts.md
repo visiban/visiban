@@ -215,7 +215,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-Visiban claims a chord only while its page has focus. These overlaps come from browser, extension and OS documentation; they were not tested on every platform, and an extension or OS shortcut can take a chord before Visiban sees it.
+Visiban claims a chord only while its page has focus. These are known default bindings, not tested in each browser and operating system, and an extension or OS shortcut can take a chord before Visiban sees it.
 
 | Chord | Also used by | If it does not reach Visiban |
 |---|---|---|
@@ -225,7 +225,7 @@ Visiban claims a chord only while its page has focus. These overlaps come from b
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
 
-<kbd>Shift+Enter</kbd> and <kbd>Shift+F10</kbd> have no conflicting browser or OS default. No 1.3 shortcut uses <kbd>Alt</kbd> (<kbd>Option</kbd>).
+<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. No 1.3 shortcut uses <kbd>Alt</kbd> (<kbd>Option</kbd>).
 
 ## Accessibility
 
