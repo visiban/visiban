@@ -270,6 +270,18 @@ class SubColumnBlockedTests(_GatedBoard, TestCase):
         # visit, and the legacy visit has no recorded sub-column.
         self.assertAlmostEqual(doing["blocked_days"], 2.0)
 
+    def test_a_block_split_by_a_done_stretch_counts_each_piece_once(self):
+        t = self.t0 + DAY
+        card = self._card("reopened", column=self.build, gates=0)
+        self._move(card, None, self.build, t, to_gates=0)
+        self._move(card, self.build, self.done, t + 2 * DAY)
+        self._move(card, self.done, self.build, t + 5 * DAY, to_gates=0)
+        self._move(card, self.build, self.backlog, t + 7 * DAY)
+        # One day before Done and one after the reopen; the three in Done add nothing.
+        self._block(card, t + DAY, t + 6 * DAY)
+        doing = self._subs()[self.build.uid]["sub_columns"][0]
+        self.assertAlmostEqual(doing["blocked_days"], 2.0)
+
     def test_no_blocks_gives_zero(self):
         self._finished("F", 1, 1, 1, self.t0 + DAY)
         self.assertEqual([s["blocked_days"] for s in self._subs()[self.build.uid]["sub_columns"]], [0, 0, 0])
@@ -283,9 +295,12 @@ class SubColumnBlockedTests(_GatedBoard, TestCase):
         with CaptureQueriesContext(connection) as ctx:
             fm.column_dwell(flow, flow_range)
             fm.blocked_summary(flow, flow_range)
-        block_reads = [q for q in ctx.captured_queries if "card_blocks" in q["sql"]]
-        self.assertEqual(len(block_reads), 1)
-        self.assertEqual(len(ctx.captured_queries), 1)
+        # One block read, and the one Done-transition read it makes (#2775), which
+        # names card_blocks only in its subquery. A second section adds neither.
+        sql = [q["sql"] for q in ctx.captured_queries]
+        self.assertEqual(len([q for q in sql if "card_movements" in q]), 1, sql)
+        self.assertEqual(len([q for q in sql if "card_movements" not in q and "card_blocks" in q]), 1, sql)
+        self.assertEqual(len(sql), 2, sql)
 
     def test_an_ungated_board_reads_no_block_rows_for_dwell(self):
         SubColumn.objects.filter(column=self.build).delete()

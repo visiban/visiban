@@ -533,6 +533,27 @@ people or tabs open Analytics at once, expect a "busy" message, and raise
 `ANALYTICS_MAX_CONCURRENT`
 together with the pod's CPU and memory.
 
+### The analytics log line
+
+*New in 1.3* (#2780). Each Analytics computation (REST or MCP), served or
+refused by these limits, writes one line to the server's console from the
+`boards.services.analytics_admission` logger:
+
+```
+analytics.replay user_id=7 board_id=3 endpoint=metrics_overview movements=1200 streamed=0 duration_ms=840 outcome=ok
+```
+
+A served request logs at `INFO`; every other outcome logs at `WARNING`.
+`duration_ms` includes any wait for a slot.
+
+| `outcome` | What happened | What to tune |
+|---|---|---|
+| `ok` | The request was computed. | Nothing. Use `movements` and `streamed` to [size your pod](#sizing-analytics-for-your-pod). |
+| `busy` | Refused with `503` `analytics_busy`: no slot became free, 4 requests were already waiting, or this user already had 2 running or waiting (both fixed). | `ANALYTICS_MAX_CONCURRENT`, with the CPU and memory to match. |
+| `too_large` | Refused with `422` `analytics_too_large`: the request passed the row limit. | `ANALYTICS_MAX_MOVEMENTS`, with the pod's memory limit. |
+| `timeout` | Stopped with `503` `analytics_timeout` after running too long. | `ANALYTICS_MAX_SECONDS`. |
+| `error` | Any other exception ended the request. | Not a limit: look for the matching error in the server log. |
+
 ---
 
 ## Comment and checklist limits

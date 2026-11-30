@@ -323,8 +323,8 @@ costs more than it saves). Tool calls are not the ledger's `turns:` unit; keep t
 
 **These numbers are PROVISIONAL.** They are judgment, not derived from this repo's ledger. The
 evidence is one 2026-11-08 wave on the cross-session cost-ledger work (#2157): an Opus
-implementer ran 117 turns at an average of 269k context ($18.16), while a fresh fix agent capped
-at 40 tool calls did a later fix round in 11 calls (about $0.30) and passed its re-check with 0
+implementer ran 117 turns at an average of 269k context (USD 18.16), while a fresh fix agent capped
+at 40 tool calls did a later fix round in 11 calls (about USD 0.30) and passed its re-check with 0
 findings; a `completeness-check` pass ran 61 tool calls. Recalibrate from the per-role tool
 calls and minutes in the Step 7 report once enough waves have reported them. The
 `budget-exceeded:` line shows where a budget binds, not whether it is too loose.
@@ -662,8 +662,10 @@ Every agent finishes by, in order:
    - **A line the measuring cannot print is not sent**, and the reason goes in `## Notes`: it
      fails closed (an agent id with no transcript, a session that does not resolve; for
      `est-cost-usd:`, a stale, missing or rowless price table, fast mode, a non-global
-     `inference_geo` or non-standard `service_tier`), and stderr says why. Never type an estimate
-     into a measured line. A branch whose agents ran in another session is still measured:
+     `inference_geo` or non-standard `service_tier`), and stderr says why. An orchestrator window
+     with no usage prints no `orchestrator-tokens:` line, while `est-cost-usd:` still prices the
+     subagents; an unreadable orchestrator transcript makes it `<N.NN>+ (prices YYYY-MM-DD)`, a
+     lower bound (#2810). Send both unchanged. Never type an estimate into a measured line. A branch whose agents ran in another session is still measured:
      `--measure`, the hook and `--round` also count another session's subagent whose home (where
      its Edit/Write calls land, else its `cd` targets, never its brief) is this branch's worktree,
      over that session's own watermark, and never that session's orchestrator, whose spend stays

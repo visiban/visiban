@@ -3,7 +3,9 @@
 ``fixtures/analytics_2427_pinned.json`` was generated from the pre-change ``analytics()``
 (``boards/views/analytics.py`` at origin/main, before #2427) with the pinned clock ``NOW``
 below, by running this module's ``_pinned_responses()`` against that code. It must keep
-passing on both the old and the new view.
+passing on both the old and the new view. The ``blocked`` sections were updated for #2775:
+two blocks no longer count. Both are recorded against Done on cards now in Done, and the
+fixture's moves carry no source column, so no entry into Done can be told from them.
 """
 import datetime
 import json
@@ -84,8 +86,9 @@ class AnalyticsSingleHistoryTests(_Shape):
 
         #2427 released the flow history before the heatmap read the window's
         cards and movements again; #2451 removed that second read. One
-        ``load_board_flow``, one top-level query on the movements table, and
-        no correlated movement subquery on the card read.
+        ``load_board_flow``, one history read on the movements table, and
+        no correlated movement subquery on the card read. The only other
+        top-level movements query is the blocked cards' moves into and out of done (#2775).
         """
         self._archived_history_fixture()
         with mock.patch.object(flow_metrics, "load_board_flow", wraps=flow_metrics.load_board_flow) as load, \
@@ -94,7 +97,8 @@ class AnalyticsSingleHistoryTests(_Shape):
         self.assertEqual(load.call_count, 1)
         table = CardMovement._meta.db_table
         reads = [q["sql"] for q in ctx.captured_queries if q["sql"].split(" FROM ", 1)[-1].startswith(f'"{table}"')]
-        self.assertEqual(len(reads), 1, reads)
+        done_entry_reads = [sql for sql in reads if CardBlock._meta.db_table in sql]
+        self.assertEqual((len(reads), len(done_entry_reads)), (2, 1), reads)
         card_table = Card._meta.db_table
         # The card read carries the planned-link subqueries in its select list (#2554), so find the
         # outer read by its own FROM clause, not by the first " FROM " in the text.
