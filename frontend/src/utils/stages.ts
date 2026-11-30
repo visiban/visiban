@@ -189,6 +189,19 @@ export function isDimensionField(def: Pick<CustomFieldDefinition, "is_dimension"
 }
 
 /**
+ * True when a field present in both lists was turned into a dimension or back (#2830). The server then
+ * changes data on the cards (turn-off deletes plans, turn-on starts sending `dimension_states`) with no
+ * card frame, so the board must be re-read. A new or deleted field is not a flip.
+ */
+export function dimensionFlagChanged(
+  prev: Pick<CustomFieldDefinition, "id" | "is_dimension">[],
+  next: Pick<CustomFieldDefinition, "id" | "is_dimension">[],
+): boolean {
+  const was = new Map(prev.map((d) => [d.id, isDimensionField(d)]));
+  return next.some((d) => was.has(d.id) && was.get(d.id) !== isDimensionField(d));
+}
+
+/**
  * A field pinned as a value chip: `show_on_card` and not a dimension. A pinned
  * dimension is a state chip from its own pool (#1922), so every consumer of
  * "the board's pinned fields" (key facts, the view menu's "On the card" list,

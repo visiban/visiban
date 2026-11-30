@@ -1504,3 +1504,48 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
     spy.mockRestore()
   })
 })
+
+describe('BoardView — a dimension turned off or on re-reads the board (#2830)', () => {
+  // The server deletes plans on turn-off and sends `dimension_states` on turn-on, with no card frame.
+  // The definitions change through custom_field.updated or the Fields tab's own save; both land here
+  // as a new `board.custom_field_definitions`.
+  const defs = (list: { id: number; name?: string; is_dimension?: boolean }[]) =>
+    list.map((d) => ({ uid: `cf${d.id}`, name: `F${d.id}`, field_type: 'dropdown', choices: [], position: d.id, ...d })) as unknown as BoardFull['custom_field_definitions']
+
+  async function change(before: Parameters<typeof defs>[0], after: Parameters<typeof defs>[0], nextBoardId = 1) {
+    const ctx = makeContext({ board: makeBoard({ custom_field_definitions: defs(before) }) })
+    mockBoardContextValue = ctx
+    const view = render(<BoardView />)
+    await act(async () => {})
+    mockBoardContextValue = { ...ctx, board: makeBoard({ id: nextBoardId, custom_field_definitions: defs(after) }) }
+    view.rerender(<BoardView />)
+    await act(async () => {})
+    return ctx.silentReload
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('re-reads once when a dimension is turned off', async () => {
+    const reload = await change([{ id: 1, is_dimension: true }], [{ id: 1, is_dimension: false }])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-reads once when a field is turned into a dimension', async () => {
+    const reload = await change([{ id: 1 }], [{ id: 1, is_dimension: true }])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a rename', [{ id: 1, is_dimension: true }], [{ id: 1, name: 'Renamed', is_dimension: true }]],
+    ['a new dimension field', [], [{ id: 1, is_dimension: true }]],
+    ['a reorder', [{ id: 1, is_dimension: true }, { id: 2 }], [{ id: 2 }, { id: 1, is_dimension: true }]],
+  ])('does not re-read for %s', async (_what, before, after) => {
+    expect(await change(before, after)).not.toHaveBeenCalled()
+  })
+
+  it('does not compare one board with another', async () => {
+    expect(await change([{ id: 1, is_dimension: true }], [{ id: 1 }], 2)).not.toHaveBeenCalled()
+  })
+})

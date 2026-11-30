@@ -86,7 +86,7 @@ export default function DimensionMatrixView({
     labels: filters.labelIds,
     priorities: filters.priorities,
   }), [shownIds, dims, sortGroup, seg, filters]);
-  const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0);
+  const { status, rows, data, moreStatus, loadMore, retry } = useDimensionMatrix(board.id, query, refreshKey, allDims.length > 0, allDims.map((d) => d.id).join(","));
   // Frozen per read: ages must not shift between renders of one answer (and memoized rows must not all re-render).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is the trigger: a fresh answer takes a fresh "now"
   const now = useMemo(() => nowProp ?? Date.now(), [nowProp, data]);

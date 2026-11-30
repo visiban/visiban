@@ -184,6 +184,20 @@ describe('dimensionMatrix utils (#1924)', () => {
 })
 
 describe('DimensionMatrixView (#1924)', () => {
+  it('re-reads in place when the set of dimensions changes (#2830)', async () => {
+    const handlers = { onOpenCard: vi.fn(), onBackToCards: vi.fn(), onSetUpDimensions: vi.fn(), onClearFilters: vi.fn() }
+    const board = makeBoard()
+    const view = render(<DimensionMatrixView board={board} isAdmin={false} filters={filters} now={NOW} {...handlers} />)
+    expect(await screen.findByText('Fix login')).toBeInTheDocument()
+    expect(getDimensionMatrix).toHaveBeenCalledTimes(1)
+    const fewer = { ...board, custom_field_definitions: board.custom_field_definitions.map((d) => (d.id === 12 ? { ...d, is_dimension: false } : d)) }
+    view.rerender(<DimensionMatrixView board={fewer} isAdmin={false} filters={filters} now={NOW} {...handlers} />)
+    await waitFor(() => expect(getDimensionMatrix).toHaveBeenCalledTimes(2))
+    // In place: the loaded rows stay on screen while it re-reads, and the page size is the loaded count.
+    expect(screen.getByText('Fix login')).toBeInTheDocument()
+    expect(qs()).toBe('group=column&page_size=2')
+  })
+
   it('renders the table from the endpoint response', async () => {
     renderMatrix()
     expect(await screen.findByText('Fix login')).toBeInTheDocument()

@@ -1872,9 +1872,10 @@ def assert_dimension_can_turn_off(definition):
     list, so the 400 body has the same shape whether it is raised during
     validation or under the lock in the view (the web app shows the message
     as is). Called from :func:`validate_dimension` and again
-    by the update view under the board lock, since a stage or an entry
-    requirement saved between validation and the write would otherwise slip
-    past.
+    by the update view under the board lock, since an entry requirement saved
+    between validation and the write would otherwise slip past. The second
+    call also sees a stage track committed in that window, but the stage save
+    takes no board lock, so a concurrent one is not serialized.
 
     A swimlane's not-applicable exception does not lock the switch on its own
     (#2832): one with no track is a leftover nothing can edit, and the update

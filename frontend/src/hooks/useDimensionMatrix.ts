@@ -23,9 +23,10 @@ export interface DimensionMatrixState {
 /**
  * One matrix read per query (#1924): a changed sort, group, segment or filter re-reads page one, aborting the
  * read in flight so a slow old answer never overwrites a newer one. `refreshKey` re-reads in place (live updates).
- * `enabled: false` (a board with no dimensions) reads nothing.
+ * `enabled: false` (a board with no dimensions) reads nothing. `schemaKey` names the board's dimensions: a
+ * dimension turned off or on sends no card event, so a change re-reads in place like `refreshKey` (#2830).
  */
-export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshKey = 0, enabled = true): DimensionMatrixState {
+export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshKey = 0, enabled = true, schemaKey = ""): DimensionMatrixState {
   const key = matrixQueryParams(query).toString();
   const [status, setStatus] = useState<MatrixStatus>("loading");
   const [rows, setRows] = useState<DimensionMatrixRow[]>([]);
@@ -83,7 +84,7 @@ export function useDimensionMatrix(boardId: number, query: MatrixQuery, refreshK
         if (!ctrl.signal.aborted) setStatus("error");
       });
     return () => ctrl.abort();
-  }, [boardId, key, refreshKey, attempt, enabled]);
+  }, [boardId, key, refreshKey, schemaKey, attempt, enabled]);
 
   const loadMore = useCallback(() => {
     const cursor = data?.next_cursor;

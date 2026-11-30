@@ -95,7 +95,7 @@ import {
 } from "../../utils/cardActions";
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
-import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors } from "../../utils/stages";
+import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
 import LensView from "./Lens/LensView";
@@ -1335,6 +1335,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     silentReload,
     activeCard !== null || activeColumn !== null || activeSwimlane !== null,
   );
+  // #2830: turning a dimension off or on changes plans and `dimension_states` on the cards with no card
+  // frame. Watching the definitions covers every path that applies them: another user's
+  // `custom_field.updated`, this tab's Fields tab save, and the replay over a `/full/` snapshot.
+  const dimensionDefsRef = useRef({ boardId: board.id, defs: board.custom_field_definitions });
+  useEffect(() => {
+    const prev = dimensionDefsRef.current;
+    dimensionDefsRef.current = { boardId: board.id, defs: board.custom_field_definitions };
+    if (prev.boardId === board.id && dimensionFlagChanged(prev.defs, board.custom_field_definitions)) reconnectResync();
+  }, [board.id, board.custom_field_definitions, reconnectResync]);
   // Cards in a done column carry no `column_entered_at`, and no card event follows a
   // change to the column's flag, so the dwell overlay (#459) would leave a column blank
   // after it stops being done. Nothing else reads the field, so with the overlay off this

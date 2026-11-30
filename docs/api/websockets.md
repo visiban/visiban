@@ -238,7 +238,7 @@ payload carries the card's `custom_field_values`. Since 1.3 (#2651) it also carr
 | Event | Trigger | `data` shape |
 |---|---|---|
 | `custom_field.created` | New custom field definition created | Full `CustomFieldDefinitionSerializer` object |
-| `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). The payload is the full definition after the change, with no previous values | Full `CustomFieldDefinitionSerializer` object |
+| `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). The payload is the full definition after the change, with no previous values. *(since 1.3)* When `is_dimension` changes, cards change too (turning it off deletes their dimension plans; turning it on adds `dimension_states`) and no `card.*` event says so: re-read the board (#2830) | Full `CustomFieldDefinitionSerializer` object |
 | `custom_field.deleted` | Definition deleted (and every card value with it). When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3, #2275) | `{ "custom_field_uid": <string> }` |
 | `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<CustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
 
