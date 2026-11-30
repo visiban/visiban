@@ -379,6 +379,40 @@ def _timed(sample):
     }, p95
 
 
+def _gate_scenario(name, sampler, entry, p95, budgets, p95_violations, memory_violations, samplers, pending):
+    """Gate one first-pass measurement and record what the second pass needs (#2726).
+
+    Records *sampler* (``(sample, iterations, warmup)``) for the re-measure, adds the
+    budget fields to *entry* and appends to *p95_violations*, *memory_violations* and
+    *pending*. Peak RSS is gated only when *entry* carries ``peak_rss_mb``. Module-level,
+    not inside ``run()``, so the self-test can drive it without a server.
+    Returns (budget_ms, pending_ref) for the job log.
+    """
+    samplers[name] = sampler
+    budget_ms, within_budget, violation = _evaluate_budget(name, p95, budgets)
+    pending_ref = _pending_budget(name, budgets)
+    if pending_ref:
+        entry["budget_pending"] = pending_ref
+        pending.append((name, pending_ref, entry["p95_ms"]))
+    if budget_ms is not None:
+        entry["budget_p95_ms"] = budget_ms
+        entry["within_budget"] = within_budget
+        if violation:
+            p95_violations[name] = violation
+    if "peak_rss_mb" in entry:
+        mem_budget, mem_within, mem_violation = _evaluate_memory_budget(name, entry["peak_rss_mb"], budgets)
+        mem_pending = _pending_memory_budget(name, budgets)
+        if mem_budget is not None:
+            entry["budget_peak_rss_mb"] = mem_budget
+            entry["within_memory_budget"] = mem_within
+            if mem_violation:
+                memory_violations.append(mem_violation)
+        if mem_pending:
+            entry["memory_budget_pending"] = mem_pending
+            pending.append((f"{name} (peak RSS)", mem_pending, entry["peak_rss_mb"]))
+    return budget_ms, pending_ref
+
+
 def _remeasure_one(name, samplers, results, budgets, timed):
     """Measure a first-pass p95 breach once more, with the same sample(); p95 only (#2726).
 
@@ -855,7 +889,9 @@ def _self_test():
             failures.append("_ServerMemory misreads the status, or a None pid is not disabled")
     # from_pid_file (#2430): non-Linux and an unwritable clear_refs disable measurement with
     # a NOTE; a wrong PID on Linux still fails now, not after the seeding.
+    import ast
     import contextlib
+    import inspect
     import io
     with tempfile.TemporaryDirectory() as work:
         pid_file = os.path.join(work, "server.pid")
@@ -1675,9 +1711,44 @@ def _self_test():
         failures.append(f"a breached and a failed re-measure must both fail the job: {_v}, {_rec}")
     if [w.get("complete") for w in _writes] != [False, True] or _writes[-1].get("breached_both") != ["over", "err"]:
         failures.append(f"second pass must write a partial then a complete artifact: {_writes}")
-    # run() itself needs a live server, so check only that it still goes through the second pass.
-    if "_second_pass" not in run.__code__.co_names:
-        failures.append("run() no longer calls _second_pass: first-pass breaches are not re-measured")
+    # The first-pass gate feeding the real second pass: a stub that breaches both
+    # budgets every time must still fail the run, on latency and on memory.
+    _gb = {"slow": {"budget_p95_ms": 600, "budget_peak_rss_mb": 500}}
+    _p95v, _memv, _smp, _pend = {}, [], {}, []
+    _sampler = (lambda: [900.0] * 5, 5, 1)
+    _entry, _p95 = _timed(_sampler[0])
+    _entry["peak_rss_mb"] = 600.0
+    _gate_scenario("slow", _sampler, _entry, _p95, _gb, _p95v, _memv, _smp, _pend)
+    if _smp != {"slow": _sampler} or list(_p95v) != ["slow"] or len(_memv) != 1 or _pend:
+        failures.append(f"_gate_scenario must record sampler and both breaches: {_smp}, {_p95v}, {_memv}, {_pend}")
+    else:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _v, _rec = _second_pass(_p95v, _memv, _smp, {"slow": _entry}, _gb, lambda record: None)
+        if len(_v) != 2 or "peak RSS" not in _v[0] or "re-measure" not in _v[1] or _rec:
+            failures.append(f"a breach on both passes plus a memory breach must fail the run: {_v}, {_rec}")
+
+    # run() itself needs a live server, so its wiring is checked on its syntax tree.
+    _nodes = list(ast.walk(ast.parse(inspect.getsource(run))))
+    _state = ["p95_violations", "memory_violations", "samplers"]
+
+    def _args_of(call):
+        return [a.id for a in call.args if isinstance(a, ast.Name)]
+
+    def _calls_to(func):
+        return [n for n in _nodes if isinstance(n, ast.Call) and getattr(n.func, "id", None) == func]
+
+    if not any(set(_state) <= set(_args_of(c)) for c in _calls_to("_gate_scenario")):
+        failures.append(f"run() must gate each scenario into {_state} via _gate_scenario")
+    _decisions = [n for n in _nodes if isinstance(n, ast.Assign) and n.value in _calls_to("_second_pass")]
+    if (len(_decisions) != 1 or _args_of(_decisions[0].value)[:3] != _state
+            or ast.unparse(_decisions[0].targets[0]).strip("()") != "violations, recovered"):
+        failures.append(f"run() must assign violations, recovered = _second_pass({', '.join(_state)}, ...)")
+    _stores = [n.id for n in _nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    if any(_stores.count(name) != 1 for name in _state + ["violations"]):
+        failures.append(f"run() must bind each of {_state} and violations exactly once")
+    if not any(isinstance(n, ast.If) and ast.unparse(n.test) == "violations"
+               and any(ast.unparse(b) == "return 1" for b in n.body) for n in _nodes):
+        failures.append("run() must return 1 when the second pass leaves violations")
 
     _summary = _remeasure_summary({"a": "x", "b": "y"}, ["a"])
     if _summary != {"remeasured": ["a", "b"], "recovered": ["a"], "breached_both": ["b"]}:
@@ -2877,40 +2948,20 @@ def run(args):
     def measure(name, sample, iterations, warmup, extra=None):
         """Run ``sample()`` (a list of ms), then record, print and gate its p95 and peak RSS."""
         print(f"Measuring {name} ({iterations} timed, {warmup} warmup)...")
-        samplers[name] = (sample, iterations, warmup)
         if server_mem.enabled:
             server_mem.reset_peak()
             rss_before = server_mem.read()["rss_mb"]
         entry, p95 = _timed(sample)
         entry.update(extra or {})
-        budget_ms, within_budget, violation = _evaluate_budget(name, p95, budgets)
-        pending_ref = _pending_budget(name, budgets)
-        if pending_ref:
-            entry["budget_pending"] = pending_ref
-            pending.append((name, pending_ref, entry["p95_ms"]))
-        if budget_ms is not None:
-            entry["budget_p95_ms"] = budget_ms
-            entry["within_budget"] = within_budget
-            if violation:
-                p95_violations[name] = violation
         mem_line = ""
         if server_mem.enabled:
             after = server_mem.read()
             entry["peak_rss_mb"] = round(after["hwm_mb"], 1)
             entry["rss_growth_mb"] = round(after["hwm_mb"] - rss_before, 1)
-            mem_budget, mem_within, mem_violation = _evaluate_memory_budget(
-                name, entry["peak_rss_mb"], budgets
-            )
-            mem_pending = _pending_memory_budget(name, budgets)
-            if mem_budget is not None:
-                entry["budget_peak_rss_mb"] = mem_budget
-                entry["within_memory_budget"] = mem_within
-                if mem_violation:
-                    memory_violations.append(mem_violation)
-            if mem_pending:
-                entry["memory_budget_pending"] = mem_pending
-                pending.append((f"{name} (peak RSS)", mem_pending, entry["peak_rss_mb"]))
             mem_line = f" peak_rss={entry['peak_rss_mb']}MB (+{entry['rss_growth_mb']}MB)"
+        budget_ms, pending_ref = _gate_scenario(
+            name, (sample, iterations, warmup), entry, p95, budgets,
+            p95_violations, memory_violations, samplers, pending)
         results[name] = entry
         print(f"  p50={entry['p50_ms']}ms p95={entry['p95_ms']}ms p99={entry['p99_ms']}ms{mem_line}"
               + (f" (budget {budget_ms}ms)" if budget_ms is not None else " (no budget — measure-only)")
