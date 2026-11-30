@@ -8,6 +8,7 @@ import FlowRow, { squareCounts } from "./FlowRow";
 import { buildFlowRow } from "./flowRowData";
 import { cumulativeFlowSummary } from "./flowFormat";
 import type { AnalyticsData, ViewMode } from "./heatmap";
+import { parentNotAppliedNote } from "./heatmap";
 import { colorOfGroup, groupName } from "./breakdown";
 import TimeBar from "./TimeBar";
 import type { TimeBarGroup } from "./TimeBar";
@@ -40,6 +41,12 @@ interface Props {
   breakdownNoun?: string;
   /** The viewer can export the heatmap, so its cap note may point at Export CSV (#2548). */
   canExport?: boolean;
+  /**
+   * The parent term ("Initiative") while a Parent filter is set (#2754). The
+   * Table view reads the older ``analytics/`` endpoint, which takes no
+   * ``parent_id``, so it says on the page that it is not narrowed.
+   */
+  parentFilterTerm?: string;
 }
 
 /** Names only the shapes on screen: hollow squares when a column is over its limit, the warning connectors when a bottleneck is drawn. */
@@ -59,12 +66,15 @@ function Loading({ failed }: { failed: boolean }) {
     : <div aria-hidden="true" className="h-40 rounded bg-surface-hover animate-pulse motion-reduce:animate-none" />;
 }
 
-function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Props, "analytics" | "mode" | "onModeChange"> & { days: number; canExport: boolean }) {
+function TableBody({ analytics, mode, onModeChange, days, canExport, parentFilterTerm }: Pick<Props, "analytics" | "mode" | "onModeChange" | "parentFilterTerm"> & { days: number; canExport: boolean }) {
   const data = analytics?.data?.swimlanes ? analytics.data : null;
   if (data) {
     return (
       <div className="flex flex-col gap-3 min-w-0">
         <ViewModeToggle mode={mode} onChange={onModeChange} />
+        {parentFilterTerm && (
+          <p className="text-sm text-fg-tertiary" data-testid="table-parent-note">{parentNotAppliedNote("This table", parentFilterTerm)}</p>
+        )}
         <DwellTable data={data} mode={mode} days={days} canExport={canExport} />
       </div>
     );
@@ -93,7 +103,7 @@ function TableBody({ analytics, mode, onModeChange, days, canExport }: Pick<Prop
  * period; its period, swimlane and label come from the page's filter bar.
  */
 function FlowSection({
-  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays,
+  analytics, cumulative, dwell, wipAge, throughput, columns, mode, onModeChange, view, onViewChange, filters, filtered = false, settled, onOpenColumn, isolated = null, breakdownNoun, canExport = false, analyticsDays, parentFilterTerm,
 }: Props) {
   const grouping = dwell?.grouping;
   const groups: TimeBarGroup[] | undefined = grouping && grouping.groups.length > 0
@@ -113,7 +123,7 @@ function FlowSection({
       help="analytics.how-work-flows"
       view={view}
       onViewChange={onViewChange}
-      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} />}
+      table={<TableBody analytics={analytics} mode={mode} onModeChange={onModeChange} days={analyticsDays ?? filters.days} canExport={canExport} parentFilterTerm={parentFilterTerm} />}
     >
       {() => cumulative ? (
         <div className="flex flex-col gap-5 min-w-0">

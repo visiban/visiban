@@ -211,6 +211,17 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
     }
   })
 
+  it('says on the page that Export CSV is not narrowed by an active Parent filter', async () => {
+    const { unmount } = renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) }, filters: { ...FILTERS, parentId: 1 } })
+    const button = await screen.findByRole('button', { name: 'Export CSV' })
+    expect(screen.getByTestId('export-csv-parent-note')).toHaveTextContent('Export CSV is not narrowed by the Initiative filter.')
+    expect(button).toHaveAccessibleDescription('Export CSV is not narrowed by the Initiative filter.')
+    unmount()
+    renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) } })
+    expect(await screen.findByRole('button', { name: 'Export CSV' })).not.toHaveAccessibleDescription()
+    expect(screen.queryByTestId('export-csv-parent-note')).toBeNull()
+  })
+
   it('hands a parent the server refused back to the page', async () => {
     vi.mocked(getFlowOverview).mockRejectedValueOnce(REJECTION)
     const onParentRejected = vi.fn()

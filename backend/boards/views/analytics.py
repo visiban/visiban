@@ -1862,10 +1862,12 @@ class BoardAnalyticsMixin:
             (dwell, velocity, stalled cards, blocked time) to the cards the flow service's
             ``_base_cards`` selects, so the filter means what it does on ``metrics/*``.
             An id from another board gets the same 400 as a nonexistent one.
-          - No ``parent_id`` (#2754), deliberately: the Parent filter lives on ``metrics/*``,
-            whose one ``visible_parents`` check is the only place a hidden parent is refused.
-            A second validator here would be one more place the #1104 rule could drift. So the
-            heatmap Table view and Export CSV are not narrowed by Parent (analytics.md says so).
+          - No ``parent_id`` (#2754): #2754 scoped the Parent filter to ``metrics/*`` and left
+            this endpoint unchanged. Adding it would not need a second check: this endpoint
+            reuses ``FlowMetricsQuerySerializer``'s validators, so it would reuse
+            ``validate_parent_id`` too. Until then the heatmap Table view and Export CSV are
+            not narrowed by Parent, and each says so on the page while one is set (and
+            analytics.md).
 
         ``age_avg_days_per_column`` (current dwell) and
         ``throughput_avg_days_per_column`` (completed dwell) are visits from the
