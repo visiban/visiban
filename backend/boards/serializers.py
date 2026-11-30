@@ -60,7 +60,7 @@ from .models import (
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
-    CardGateTransition, StageTrack, SubColumn, SwimlaneTrackException,
+    CardGateTransition, StageTrack, SubColumn,
     validate_external_ref_ref, validate_external_ref_url,
 )
 from .custom_field_types import (
@@ -1874,7 +1874,11 @@ def assert_dimension_can_turn_off(definition):
     as is). Called from :func:`validate_dimension` and again
     by the update view under the board lock, since a stage or an entry
     requirement saved between validation and the write would otherwise slip
-    past (both of those saves take the board lock too).
+    past.
+
+    A swimlane's not-applicable exception does not lock the switch on its own
+    (#2832): one with no track is a leftover nothing can edit, and the update
+    view deletes it with the flag.
 
     * A track binding on a non-dimension field would fail every later stage
       save of that column (``services.stages._clean_tracks``).
@@ -1885,10 +1889,7 @@ def assert_dimension_can_turn_off(definition):
       would be a hidden data change. The message names the stages so the
       admin knows which requirements to change first.
     """
-    if (
-        StageTrack.objects.filter(field_definition=definition).exists()
-        or SwimlaneTrackException.objects.filter(field_definition=definition).exists()
-    ):
+    if StageTrack.objects.filter(field_definition=definition).exists():
         raise serializers.ValidationError({
             "is_dimension": [
                 "This field is used as a stage track. Remove it from the stage "

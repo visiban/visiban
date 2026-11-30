@@ -481,7 +481,7 @@ You can also create a dimension from [Stage settings](board.md#sub-columns-and-t
 
 Turning **Dimension** off asks you to confirm, because saving then deletes every card's [dimension plan](#dimension-plans-owner-next-action-target-date) for the field and writes no history entry. Card values are kept. Since 1.3 (#2831) you also cannot turn it off while a stage's [entry requirement](entry-requirements.md) needs the dimension to be done, since no card could meet that requirement afterwards: the switch stays on and names the stages, so change those requirements in **Rules & limits** first.
 
-You cannot turn it off while the field is a stage track; the switch stays on and says why. Remove the track in the stage settings first. A swimlane's "not applicable" mark can outlive its track and also holds the switch: add the field as a track and save, then remove the track and save again.
+You cannot turn it off while the field is a stage track; the switch stays on and says why. Remove the track in the stage settings first. Removing a field's last track also removes its swimlane "not applicable" marks (#2832).
 
 Dimensions are what a stage's **tracks** are: a board admin binds dimension fields to a column as its tracks, and can mark a dimension not applicable for a whole swimlane. A lane's not-applicable mark overrides each card's own value for display, and the card's value is kept. Tracks count toward the 30-fields-per-board limit. [Turning a dimension off](#turn-a-dimension-off) deletes its plans, the same as deleting the field.
 

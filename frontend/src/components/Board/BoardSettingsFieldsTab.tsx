@@ -78,18 +78,14 @@ function DimensionBadge() {
 
 /**
  * Why the server would refuse to turn this saved dimension off, or null. Checked in the
- * server's order: a track, a lane exception, then an entry requirement that it be done (#2831).
+ * server's order: a track, then an entry requirement that it be done (#2831). A swimlane
+ * exception left without a track does not lock it (#2832).
  */
 function dimensionLockReason(board: BoardFull, field: { id: number; uid: string }): string | null {
   const fieldId = field.id;
   const stages = board.columns.filter((c) => c.tracks?.some((t) => t.field_id === fieldId)).map((c) => c.name);
   if (stages.length > 0) {
     return `This field is used as a stage track (${stages.join(", ")}). Remove it from the stage settings first, then turn off dimension.`;
-  }
-  // Removing a track keeps its swimlane exceptions; saving it as a track again clears them.
-  const lanes = board.swimlanes.filter((l) => l.not_applicable_field_ids?.includes(fieldId)).map((l) => l.name);
-  if (lanes.length > 0) {
-    return `This field is still marked not applicable for ${lanes.join(", ")}. In a column's stage settings, add it as a track and save, then remove the track and save again.`;
   }
   // Without the dimension a "satisfied" condition could never be met, so the server refuses (#2831).
   const required = board.columns

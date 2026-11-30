@@ -2366,6 +2366,8 @@ The `column.updated` socket event carries the column with its `policy`, like eve
 ### `DELETE /api/v1/boards/{id}/columns/{col_id}/`
 Delete a column. Requires board admin.
 
+*(1.3+, #2832)* Swimlane not-applicable exceptions for a dimension that only this column tracked are deleted with it, and each affected lane emits `swimlane.updated`.
+
 Since 1.2, if cards keep being created in, or moved into, the column during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry (#1602). A create or move targeting the column mid-delete waits for the delete, then returns `404`.
 
 *(1.3+, #2500)* Deleting the first column also sends `card.children_bulk_changed` to each parent board whose cards have live children in the column that becomes first (the deleted column's own children are deleted with it); deleting any other column sends none. See [WebSockets](websockets.md).
@@ -2914,12 +2916,14 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   the map.
 - `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
   [dimension](../features/custom-fields.md#turn-a-dimension-off) that a stage still depends
-  on: it is one of the stage's tracks or a swimlane marks it not applicable, or *(since 1.3,
+  on: it is one of the stage's tracks, or *(since 1.3,
   #2831)* a column's [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
   The requirement message names those columns, for example `"Entry requirements on Build,
   Release need this dimension to be done. Change them in Rules & limits first, then turn
   off dimension."` The field and its requirements are left unchanged: change or remove the
-  requirement first. An `is_dimension` value equal to the stored one is never refused.
+  requirement first. *(since 1.3, #2832)* A swimlane not-applicable exception left on a field
+  that no stage tracks no longer refuses the change; it is deleted with the flag, and the
+  lane emits `swimlane.updated`. An `is_dimension` value equal to the stored one is never refused.
 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin. **Every card's value for that field is deleted

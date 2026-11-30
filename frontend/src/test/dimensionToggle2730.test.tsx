@@ -234,10 +234,11 @@ describe("Dimension toggle in Card fields (#2730)", () => {
     expect(toggle()).toHaveAttribute("aria-checked", "true");
   });
 
-  it("is locked with the reason on a swimlane exception alone", async () => {
-    await edit(board([dimension()], { swimlanes: [{ id: 2, name: "Acme", not_applicable_field_ids: [1] }] }));
-    expect(toggle()).toHaveAttribute("aria-disabled", "true");
-    expect(toggle()).toHaveAccessibleDescription(/still marked not applicable for Acme\./);
+  it("is not locked by a swimlane exception left without a track (#2832)", async () => {
+    const user = await edit(board([dimension()], { swimlanes: [{ id: 2, name: "Acme", not_applicable_field_ids: [1] }] }));
+    expect(toggle()).not.toHaveAttribute("aria-disabled", "true");
+    await user.click(toggle());
+    expect(screen.getByRole("group", { name: "Turn off dimension" })).toBeInTheDocument();
   });
 
   it("shows the server's refusal when the lock was not known yet", async () => {

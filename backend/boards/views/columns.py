@@ -214,7 +214,12 @@ class ColumnViewSet(viewsets.ModelViewSet):
             # (#2371): the history note, before SET_NULL clears the field.
             from ..services.planned_children import clear_for_deleted_column
             clear_for_deleted_column(instance, actor=self.request.user)
+            # The CASCADE removes this stage's tracks, so their lane
+            # exceptions may be left with no track at all (#2832).
+            from ..services.stages import clear_orphan_lane_exceptions, record_lane_updates
+            tracked = list(instance.stage_tracks.values_list("field_definition_id", flat=True))
             instance.delete()
+            record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), self.request.user.id)
             announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
             _broadcast.record_board_event(board_id, _broadcast.EVT_COLUMN_DELETED, {"column_uid": column_uid}, actor_id=self.request.user.id)
             publish_blocked_peers(peers, self.request, boards=[board])
@@ -231,8 +236,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
             "and a card follows its own "
             "sub-column to its new index without a gate transition. Removing a sub-column moves each card past it back one, recording "
             "a `stage_edited` gate transition; the response's `remapped` lists them. "
-            "`tracks` is the ordered list of dimension field ids; removing one unbinds it "
-            "only. `not_applicable` replaces the lane exceptions for this stage's tracks."
+            "`tracks` is the ordered list of dimension field ids; removing one keeps the "
+            "field and card values, and deletes the field's lane exceptions if no other "
+            "stage tracks it. `not_applicable` replaces the lane exceptions for this stage's tracks."
         ),
         request=inline_serializer(
             name="ColumnStage",

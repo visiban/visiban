@@ -492,7 +492,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
               <button type="button" className={`${LINK_BUTTON} shrink-0`} disabled={!existingPick} onClick={addExistingTrack}>Add</button>
             </div>
           )}
-          <p className="mt-1 text-xs text-fg-tertiary">Removing a track only takes it off this stage. The field and its values stay. Renaming a track renames its field everywhere it is used.</p>
+          <p className="mt-1 text-xs text-fg-tertiary">Removing a track only takes it off this stage. The field and its values stay; its swimlane exceptions are removed unless another stage tracks it. Renaming a track renames its field everywhere it is used.</p>
         </section>
 
         {tracks.length > 0 && (

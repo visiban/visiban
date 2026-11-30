@@ -32,6 +32,7 @@ from visiban.permissions import (
 
 from visiban.request_shape import id_in_db_range, require_json_object
 
+from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
 from ..models import (
@@ -202,6 +203,14 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 # stops a stale plan from reappearing if the flag is turned
                 # back on. The cascade on field delete covers the other exit.
                 CardDimensionPlan.objects.filter(field_definition=definition).delete()
+            orphan_lane_ids = []
+            if was_dimension and not definition.is_dimension:
+                # No track is left (asserted above), so any lane exception
+                # still naming the field is a leftover from before #2832 or
+                # from an import: it has no meaning on a plain dropdown.
+                exceptions = SwimlaneTrackException.objects.filter(field_definition=definition)
+                orphan_lane_ids = list(exceptions.values_list("swimlane_id", flat=True))
+                exceptions.delete()
             payload = CustomFieldDefinitionSerializer(definition).data
             board_id = definition.board_id
             # record_board_event, not a bare on_commit broadcast: it persists a
@@ -211,6 +220,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 board_id, _broadcast.EVT_CUSTOM_FIELD_UPDATED, payload,
                 actor_id=self.request.user.id,
             )
+            record_lane_updates(board_id, orphan_lane_ids, self.request.user.id)
 
     def perform_destroy(self, instance):
         board = self._require_admin()
