@@ -46,7 +46,7 @@ Copy `.env.example` to `.env` in the repository root and fill in the values belo
 | `GITLAB_CLIENT_ID` / `GITLAB_CLIENT_SECRET` | GitLab OAuth — leave blank to disable | *optional* |
 | `ALLOWED_HOSTS` | Comma-separated list of hostnames the backend will accept. Defaults to `localhost,127.0.0.1`. Must include your LAN IP or hostname if you access Visiban from another machine or a non-localhost address. | `localhost,127.0.0.1` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of origins allowed to make API requests. Must match the exact origin your browser uses (scheme + host + port). Defaults to `http://localhost:5173`. Also controls `CSRF_TRUSTED_ORIGINS` unless that is set separately. | `http://localhost:5173` |
-| `SILENCED_SYSTEM_CHECKS` | Comma-separated Django system-check IDs to silence, for warnings you have reviewed and accepted (for example `accounts.W001,accounts.W002`, the IDs named in `manage.py check` hints). Empty by default, so nothing is silenced. Helm: `backend.settings.silencedSystemChecks` (with `--set`, escape commas as `\,` or use a values file). | *empty* |
+| `SILENCED_SYSTEM_CHECKS` | *(1.3+)* Comma-separated Django system-check IDs to silence, for warnings you have reviewed and accepted (for example `accounts.W001,accounts.W002`, the IDs named in `manage.py check` hints). Empty by default, so nothing is silenced. Helm: `backend.settings.silencedSystemChecks` (with `--set`, escape commas as `\,` or use a values file). | *empty* |
 | `VITE_API_URL` | Frontend env var for `npm run dev` — create `frontend/.env.local` (gitignored) and set to `http://localhost:8000`. Leave empty for Docker builds; the frontend falls back to `window.location.origin` and relies on nginx to proxy `/api/` and `/ws/`. | `http://localhost:8000` |
 
 Valkey has no authentication in development, so no variable is needed.
@@ -112,7 +112,7 @@ Create a server-side `.env` file alongside `docker-compose.prod.yml`:
 | `DATABASE_URL_PASSWORD` | Optional (#1910). Not set under Compose, or by default under Helm. The Helm chart sets it from the `password` key of the Secret named by `postgresql.auth.existingSecret`, and renders `DATABASE_URL` without a password. The backend percent-encodes it into `DATABASE_URL`, so any character is safe. The chart does not set it when `secret.existingSecret` supplies a complete `database-url`. It refuses to start if `DATABASE_URL` already carries a password too, because the two would compete. |
 | `DJANGO_SECRET_KEY` | Production Django signing key — must be unique and kept secret |
 | `DOMAIN` | Your domain name for Nginx and Certbot, e.g. `app.visiban.com` |
-| `SILENCED_SYSTEM_CHECKS` | Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W001,accounts.W002`. Empty by default. |
+| `SILENCED_SYSTEM_CHECKS` | *(1.3+)* Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W001,accounts.W002`. Empty by default. |
 | `CERTBOT_EMAIL` | Email address for Let's Encrypt expiry notifications |
 | OAuth variables | As in the local dev table above — only needed for providers you enable |
 
@@ -131,7 +131,7 @@ An example file is included at `helm/visiban/values.secret.yaml.example`. Copy i
 | `postgresql.auth.existingSecret` | Name of a pre-existing K8s Secret for the PG password (key: `password`). The bundled PostgreSQL and the backend (via `DATABASE_URL_PASSWORD`) both read the password from it, so `postgresql.auth.password` is unused (#1910) |
 | `postgresql.auth.password` | PostgreSQL password, used to build the chart-managed `database-url`. An empty or placeholder (`visiban`) value fails the render; set your own password. Not used, and not checked, when `postgresql.auth.existingSecret` is set |
 | `backend.settings.frontendUrl` | Full URL of the SPA — allauth redirects here after OAuth login/logout |
-| `backend.settings.silencedSystemChecks` | Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W002` (becomes `SILENCED_SYSTEM_CHECKS`). With `--set`, escape commas (`a\,b`) or use a values file; otherwise Helm splits on the comma and fails with `key "W001" has no value` |
+| `backend.settings.silencedSystemChecks` | *(1.3+)* Optional. Comma-separated Django system-check IDs to silence, e.g. `accounts.W002` (becomes `SILENCED_SYSTEM_CHECKS`). With `--set`, escape commas (`a\,b`) or use a values file; otherwise Helm splits on the comma and fails with `key "W001" has no value` |
 | `backend.settings.siteDomain` | Public hostname for OAuth callback URLs |
 | `backend.oauth.google.*` | Google OAuth credentials |
 | `backend.oauth.github.*` | GitHub OAuth credentials |
@@ -373,7 +373,7 @@ Two API throttle scopes bound the endpoints that resolve or contact a destinatio
 |---|---|---|
 | `INSTANCE_TIMEZONE` | IANA time zone name (for example `America/Los_Angeles` or `Asia/Tokyo`) that decides what "today" is for the date-based card signals: **overdue** everywhere it shows: the card list filter, the auto health count, and the card face's overdue badge, border, status line and Show chips (the web app reads the zone from `GET /api/v1/auth/site-config/`, so both sides turn a card overdue at the same midnight, *changed in 1.3*, #2313; see [Overdue](../features/board.md#overdue)), the `notify_due_soon` job's due-soon window, and [auto health status](../features/health-status.md). Due dates are plain dates, so without a zone a card turns overdue at midnight UTC. An unknown name stops the server at startup with a clear error rather than falling back to UTC. Does not change timestamps, the scheduler's clock (see [Scheduled jobs](scheduled-jobs.md)) or Django's `TIME_ZONE`. Helm: `backend.settings.instanceTimezone`. *(new in 1.3)* | `UTC` |
 
-Existing installs are unaffected until you set it, with one exception: the card list's `?overdue=` filter used the host's local date (`date.today()`) and now uses the instance zone, so on a host whose own zone is not UTC its day boundary moves to UTC until you set this. After changing it, the next auto health run
+Left unset, it is `UTC`, and the card list's `?overdue=` filter is unchanged: it already used the UTC date. What the board shows does change on upgrade, even on `UTC` (*changed in 1.3*, #2313): card faces, lane counts and Show chips call a card overdue only once its due day has ended, not from the midnight that starts it, and no longer do so for cards in done columns. See the [1.3 upgrade notes](upgrade.md#upgrading-to-13x). After changing it, the next auto health run
 (or a board admin's **Recompute now**) applies the new day boundary. Changing it does not move the scheduled jobs: auto health runs at 02:00 UTC by default, which is 18:00 or 19:00 the previous day in Los Angeles and about 11 hours after local midnight in Tokyo, so a card that turns overdue at local midnight is not counted until the next auto run. Also set Helm `scheduledJobs.timeZone` to the same zone, or on Compose move `SCHEDULE_COMPUTE_HEALTH` and `SCHEDULE_NOTIFY_DUE_SOON` to the UTC times just after local midnight and in the local morning. See [Scheduled jobs](scheduled-jobs.md).
 
 ## Import limits
