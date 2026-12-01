@@ -3859,7 +3859,7 @@ describe('BoardView', () => {
         } as unknown as DragEndEvent)
       })
       expect(screen.getByTestId('delete-done-column-analytics-warning')).toHaveTextContent(
-        'Analytics will stop counting the cards finished here, so past throughput, cycle time, velocity and cumulative flow will change.',
+        'Analytics will stop counting the cards finished here, so past throughput, cycle time and cumulative flow will change.',
       )
       expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
     })

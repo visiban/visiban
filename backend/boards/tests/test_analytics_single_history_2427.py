@@ -86,6 +86,7 @@ class AnalyticsSingleHistoryTests(_Shape):
         # The sub-column medians are additive too (#2764): empty on this ungated board.
         for body in got.values():
             self.assertEqual(body.pop("sub_columns"), {})
+            body.pop("age_excluded_incomplete_history", None)  # additive (#2834), not in the 2427 pin
             for lane in body["swimlanes"]:
                 self.assertEqual(lane.pop("age_sub_column_medians"), {})
                 self.assertEqual(lane.pop("throughput_sub_column_medians"), {})

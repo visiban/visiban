@@ -234,6 +234,8 @@ export const getBoardSummary = (id: number, { signal }: { signal?: AbortSignal }
 export interface BoardAnalyticsFilters {
   swimlaneId?: number | null
   labelId?: number | null
+  /** #2754: one visible parent's children; the server refuses any other id with the one fixed 400. */
+  parentId?: number | null
 }
 
 export const getBoardAnalytics = (
@@ -256,6 +258,7 @@ export const getBoardAnalytics = (
         ...(limit !== undefined && { limit }),
         ...(filters.swimlaneId != null && { swimlane_id: filters.swimlaneId }),
         ...(filters.labelId != null && { label_id: filters.labelId }),
+        ...(filters.parentId != null && { parent_id: filters.parentId }),
       },
     })
     .then((r) => r.data);

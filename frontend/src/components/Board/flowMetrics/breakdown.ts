@@ -53,9 +53,13 @@ export function breakdownFields<T extends Pick<CustomFieldDefinition, "field_typ
     .sort((a, b) => a.position - b.position);
 }
 
-/** What the color means, as a noun phrase: "swimlane", "label" or the field's name. */
-export function breakdownNoun(grouping: Pick<FlowGrouping<FlowGroupBase>, "by" | "field_id">, fieldName?: string): string {
+/**
+ * What the color means, as a noun phrase: "swimlane", "label", the field's name, or the parent
+ * boards' term ("initiative"; "parent" when they differ or have none, #2754).
+ */
+export function breakdownNoun(grouping: Pick<FlowGrouping<FlowGroupBase>, "by" | "field_id">, fieldName?: string, parentTerm?: string): string {
   if (grouping.by === "custom_field") return fieldName ?? "field";
+  if (grouping.by === "parent") return (parentTerm ?? "Parent").toLowerCase();
   return grouping.by;
 }
 

@@ -13,7 +13,7 @@ from rest_framework.test import APIRequestFactory
 
 from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Swimlane
 from boards.services import flow_grouping
-from boards.views.analytics import FlowMetricsQuerySerializer
+from boards.views.analytics import AnalyticsFilterQuerySerializer, FlowMetricsQuerySerializer
 
 from .test_flow_metrics import GroupingFixture
 
@@ -51,6 +51,30 @@ class ParentFixture(GroupingFixture):
         resp = self.client.get(self.url(metric), {"parent_id": parent_id})
         self.assertEqual(resp.status_code, 400, resp.content)
         return resp.json()
+
+    def bad_parent_cases(self):
+        """The five ``parent_id`` values every endpoint refuses with one body (#2754 threat model)."""
+        hidden_here = self.parent(self.hidden_board, "Hidden with children here")
+        self.done_child(hidden_here)
+        hidden_elsewhere = self.parent(self.hidden_board, "Hidden, no children here")
+        not_a_parent = self.done_child(None)
+        elsewhere_board = Board.objects.create(name="Another child board", owner=self.user)
+        BoardMembership.objects.create(board=elsewhere_board, user=self.user, role="admin")
+        visible_elsewhere = self.parent(self.open_board, "Children on another board")
+        col = Column.objects.create(board=elsewhere_board, name="C", position=0)
+        lane = Swimlane.objects.create(board=elsewhere_board, name="L", position=0)
+        foreign_child = Card.objects.create(
+            board=elsewhere_board, column=col, swimlane=lane, title="x", created_by=self.user, position=0,
+        )
+        CardParentLink.objects.create(parent=visible_elsewhere, child=foreign_child)
+        missing = Card.objects.order_by("-pk").first().pk + 10_000
+        return {
+            "missing": missing,
+            "hidden, children here": hidden_here.id,
+            "hidden, no children here": hidden_elsewhere.id,
+            "not a parent": not_a_parent.id,
+            "children on another board": visible_elsewhere.id,
+        }
 
 
 class ParentBreakdownTests(ParentFixture):
@@ -166,27 +190,7 @@ class ParentFilterTests(ParentFixture):
         self.assertEqual(body["sample_size"], 0)
 
     def test_every_bad_parent_id_is_one_body(self):
-        hidden_here = self.parent(self.hidden_board, "Hidden with children here")
-        self.done_child(hidden_here)
-        hidden_elsewhere = self.parent(self.hidden_board, "Hidden, no children here")
-        not_a_parent = self.done_child(None)
-        elsewhere_board = Board.objects.create(name="Another child board", owner=self.user)
-        BoardMembership.objects.create(board=elsewhere_board, user=self.user, role="admin")
-        visible_elsewhere = self.parent(self.open_board, "Children on another board")
-        col = Column.objects.create(board=elsewhere_board, name="C", position=0)
-        lane = Swimlane.objects.create(board=elsewhere_board, name="L", position=0)
-        foreign_child = Card.objects.create(
-            board=elsewhere_board, column=col, swimlane=lane, title="x", created_by=self.user, position=0,
-        )
-        CardParentLink.objects.create(parent=visible_elsewhere, child=foreign_child)
-        missing = Card.objects.order_by("-pk").first().pk + 10_000
-        cases = {
-            "missing": missing,
-            "hidden, children here": hidden_here.id,
-            "hidden, no children here": hidden_elsewhere.id,
-            "not a parent": not_a_parent.id,
-            "children on another board": visible_elsewhere.id,
-        }
+        cases = self.bad_parent_cases()
         for metric in ("cycle-time", "attention", "swimlanes", "overview"):
             bodies = {name: self.bad_parent_body(metric, pk) for name, pk in cases.items()}
             with self.subTest(metric=metric):
@@ -271,6 +275,19 @@ class ParentAbsentInputTests(ParentFixture):
         self.assertFalse(absent.is_valid())
         self.assertEqual(absent.errors["parent_id"], [flow_grouping.PARENT_NOT_ON_BOARD])
 
+    def test_the_heatmap_filter_serializer_refuses_without_a_user_and_raises_without_a_board(self):
+        # analytics/ (#2754) takes parent_id through its own serializer: hold it to the same rule.
+        request = APIRequestFactory().get("/")
+        populated = AnalyticsFilterQuerySerializer(
+            data={"parent_id": self.billing.id}, context={"board": self.board, "user": self.user, "request": request},
+        )
+        self.assertTrue(populated.is_valid(), populated.errors)
+        absent = AnalyticsFilterQuerySerializer(data={"parent_id": self.billing.id}, context={"board": self.board})
+        self.assertFalse(absent.is_valid())
+        self.assertEqual(absent.errors["parent_id"], [flow_grouping.PARENT_NOT_ON_BOARD])
+        with self.assertRaises(KeyError):
+            AnalyticsFilterQuerySerializer(data={"parent_id": self.billing.id}).is_valid()
+
 
 class VisibleParentsReadTests(ParentFixture):
     """``visible_parents`` reads one child per parent, not every child (#2754 perf)."""
@@ -320,3 +337,86 @@ class VisibleParentsReadTests(ParentFixture):
         # whatever parent a request asks about.
         self.assertEqual(asked, [3, 3])
         self.assertEqual(len(many), len(few))
+
+
+class HeatmapParentFilterTests(ParentFixture):
+    """``analytics/`` (the heatmap Table view and Export CSV) takes the same ``parent_id`` (#2754)."""
+
+    def heatmap(self, **params):
+        return self.client.get(f"/api/v1/boards/{self.board.pk}/analytics/", params)
+
+    def doing_count(self, body):
+        lane = next(row for row in body["swimlanes"] if row["id"] == self.lane.id)
+        return lane["throughput_card_count_per_column"][self.doing.name]
+
+    def test_the_parent_id_heatmap_query_count_does_not_grow_with_parents_or_children(self):
+        billing = self.parent(self.open_board, "Billing v2")
+        self.done_child(billing)
+
+        def queries():
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.heatmap(parent_id=billing.id)
+            self.assertEqual(resp.status_code, 200, resp.content)
+            return len(ctx.captured_queries)
+
+        queries()  # warm any first-request reads
+        few = queries()
+        for i in range(4):
+            sibling = self.parent(self.open_board, f"Sibling {i}")
+            self.done_child(sibling)
+            self.done_child(billing)
+        self.done_child(self.parent(self.hidden_board, "Hidden"))
+        self.assertEqual(queries(), few)
+
+    def test_parent_id_narrows_the_heatmap_to_one_parents_children(self):
+        billing = self.parent(self.open_board, "Billing v2")
+        other = self.parent(self.open_board, "Mobile")
+        for _ in range(2):
+            self.done_child(billing)
+        self.done_child(other)
+        self.done_child(None)
+        everything = self.heatmap()
+        self.assertEqual(everything.status_code, 200, everything.content)
+        self.assertEqual(self.doing_count(everything.json()), 4)
+        narrowed = self.heatmap(parent_id=billing.id)
+        self.assertEqual(narrowed.status_code, 200, narrowed.content)
+        self.assertEqual(self.doing_count(narrowed.json()), 2)
+        self.assertEqual(self.doing_count(self.heatmap(parent_id=other.id).json()), 1)
+
+    def test_every_bad_parent_id_is_the_one_body_and_never_names_a_hidden_parent(self):
+        cases = self.bad_parent_cases()
+        bodies = {}
+        for name, pk in cases.items():
+            resp = self.heatmap(parent_id=pk)
+            self.assertEqual(resp.status_code, 400, (name, resp.content))
+            bodies[name] = resp.json()
+        self.assertEqual(len({str(body) for body in bodies.values()}), 1, bodies)
+        only = next(iter(bodies.values()))
+        self.assertEqual(only["detail"], "parent_id: Not a parent on this board.")
+        self.assertNotIn("Hidden", str(only))
+        for pk in cases.values():
+            self.assertNotIn(str(pk), str(only))
+
+
+class NoParentBarTests(ParentFixture):
+    """``excluded_percentiles`` on the cycle-time grouping draws "No initiative" (#2754)."""
+
+    def test_cards_with_no_or_a_hidden_parent_share_the_excluded_percentiles(self):
+        secret = self.parent(self.hidden_board, "Hidden")
+        billing = self.parent(self.open_board, "Billing v2")
+        self.done_child(billing)
+        for _ in range(3):
+            self.done_child(None, days=4)
+        for _ in range(2):
+            self.done_child(secret, days=4)
+        grouping = self.get("cycle-time", group_by="parent")["grouping"]
+        self.assertEqual(grouping["excluded"], 5)
+        self.assertIsNotNone(grouping["excluded_percentiles"]["p50"])
+        self.assertNotIn("Hidden", str(grouping))
+        self.assertEqual([g["name"] for g in grouping["groups"]], ["Billing v2"])
+
+    def test_under_five_excluded_samples_the_percentiles_are_withheld(self):
+        self.done_child(None)
+        grouping = self.get("cycle-time", group_by="parent")["grouping"]
+        self.assertEqual(grouping["excluded"], 1)
+        self.assertIsNone(grouping["excluded_percentiles"]["p50"])

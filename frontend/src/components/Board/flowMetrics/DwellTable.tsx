@@ -3,6 +3,7 @@ import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
 import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
+import { excludedNote } from "./flowFormat";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -176,7 +177,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                     </th>
                   );
                 })}
-                <th scope="col" rowSpan={headRows} className="pb-2 px-3 font-medium text-center">Velocity</th>
+                <th scope="col" rowSpan={headRows} className="pb-2 px-3 font-medium text-center">Days first to last move</th>
               </tr>
               {anyOpen && (
                 <tr className="text-xs text-fg-tertiary">
@@ -278,6 +279,10 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
               ? "Each sub-column shows its own median time, from stays with a sub-column record, so they need not add up to the column's average. A median needs at least 5 stays; fewer shows —."
               : "Each sub-column shows its own median time so far, from cards with a sub-column record, so they need not add up to the column's average. A count is the cards now in the column that have spent time in that sub-column, not the cards in it now. A median needs at least 5 cards; fewer shows —."}
           </p>
+        )}
+        {/* "No exclusion is silent" (ADR #1532): Age mode names the cards it could not measure (#2834). */}
+        {mode === "age" && excludedNote(data.age_excluded_incomplete_history ?? 0) && (
+          <p className="text-xs text-fg-tertiary" data-testid="dwell-age-excluded">{excludedNote(data.age_excluded_incomplete_history ?? 0)}</p>
         )}
         <HeatmapLegend />
         {doneCols.size > 0 && (

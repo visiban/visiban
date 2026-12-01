@@ -33,6 +33,16 @@ export const WIDE_MIN_PX = 880;
 
 export const WRITE_ROLES = new Set(["member", "admin", "site_admin"]);
 
+/**
+ * #2754 (owner decision 2026-11-29): the links from a parent card to its child boards' Analytics,
+ * filtered to this parent. Pass only child boards the viewer can open (the children read already
+ * leaves the others out): none gives no link, one links straight to its Analytics, several are
+ * listed by board name. Analytics is readable by every board role, so an openable board is enough.
+ */
+export function childAnalyticsLinks(boards: readonly { id: number; name: string }[], parentId: number): { boardId: number; boardName: string; href: string }[] {
+  return boards.map((b) => ({ boardId: b.id, boardName: b.name, href: `/boards/${b.id}?view=analytics&a_parent=${parentId}` }));
+}
+
 export interface ChildrenState {
   data: CardChildrenRead | null;
   error: boolean;

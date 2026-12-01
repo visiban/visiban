@@ -27,7 +27,7 @@ import OverrideReasonForm from "../Board/OverrideReasonForm";
 import AddChildDialog from "./AddChildDialog";
 import ChildCardPicker from "./ChildCardPicker";
 import { linkableCapLine, linkableChildBoards } from "./childBoardOptionsCap";
-import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
+import { CHILDREN_BOARD_ESCAPE_PRIORITY, CHILD_MOVE_ESCAPE_PRIORITY, WIDE_MIN_PX, WRITE_ROLES, childAnalyticsLinks, describeChildrenChange, moveTargetState, type ChildrenState } from "./cardChildren";
 
 /** Per-browser dismissal of the one-time "clicking a child shows its board here" note (#2737). */
 const CLICK_NOTE_KEY = "visiban:children-click-note-dismissed";
@@ -830,6 +830,24 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {inRouter
           ? <Link to={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</Link>
           : <a href={historyUrl} className={`${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`}>Movement history of these children</a>}
+        {/* #2754: the child board's Analytics filtered to this parent; one board links straight, several are listed, none shows nothing. */}
+        {(() => {
+          const links = data?.visible && childBoard && children.length > 0 ? childAnalyticsLinks([childBoard], cardId) : [];
+          const cls = `${tgt} self-start inline-flex items-center min-w-0 max-w-full [overflow-wrap:anywhere] text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const anchor = (href: string, text: string) => (inRouter
+            ? <Link to={href} className={cls} data-testid="children-analytics-link">{text}</Link>
+            : <a href={href} className={cls} data-testid="children-analytics-link">{text}</a>);
+          if (links.length === 0) return null;
+          if (links.length === 1) return anchor(links[0].href, "Flow analytics of these children");
+          return (
+            <div className="flex flex-col gap-1">
+              <p id={`${previewId}-analytics-links`} className="text-sm text-fg-secondary">Flow analytics of these children</p>
+              <ul aria-labelledby={`${previewId}-analytics-links`} className="flex flex-col gap-1">
+                {links.map((link) => <li key={link.boardId} className="min-w-0">{anchor(link.href, link.boardName)}</li>)}
+              </ul>
+            </div>
+          );
+        })()}
         {/* Tab stop 8 (#2370): the parent's whole lane in Children mode on this board. */}
         {lane && board.cards_can_have_children === true && (() => {
           const href = `/boards/${board.id}?show=children&lane=${lane.id}`;

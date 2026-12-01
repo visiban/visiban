@@ -10,6 +10,8 @@ import GroupLegend from "./GroupLegend";
 import AttentionSection from "./AttentionSection";
 import BlockedSection from "./BlockedSection";
 import BottleneckPanel from "./BottleneckPanel";
+import ParentBreakdownPanel from "./ParentBreakdownPanel";
+import { bottleneckParentLine } from "./parentBreakdown";
 import { buildColumnSelection } from "./columnDrill";
 import {
   CumulativeFlowPanel, CycleTimePanel, PanelPlaceholder, RegionSlot, ThroughputPanel, WipAgePanel,
@@ -21,7 +23,7 @@ import FlowDrillDrawer from "./FlowDrillDrawer";
 import FlowSection from "./FlowSection";
 import { resolveZone } from "./flowFormat";
 import { getBoardAnalytics } from "../../../api/boards";
-import { exportCsv, loadViewMode, parentNotAppliedNote, rowsCapped, saveViewMode } from "./heatmap";
+import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
 import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
 import { DEFAULT_DAYS } from "./useAnalyticsFilters";
@@ -230,6 +232,11 @@ export default function AnalyticsOverview({
       ...(parentId != null && { parentId }),
     });
   };
+  // "Cycle time by <term>" (#2754): a parent's name narrows the Overview to its children.
+  const selectParent = useCallback((parentId: number) => {
+    headingRef?.current?.focus();
+    onFiltersChange({ days: filters.days, swimlaneId: filters.swimlaneId, labelId: filters.labelId, parentId });
+  }, [filters.days, filters.swimlaneId, filters.labelId, onFiltersChange, headingRef]);
   // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
@@ -253,26 +260,24 @@ export default function AnalyticsOverview({
     }
     // Only the table's refetch failed: the charts are current, its rows are not.
     if (!overview.failed && analytics) {
-      return `${lead} The table's rows are from the last load.${heatmap.fetchedFilters && differs({ ...heatmap.fetchedFilters, parentId: filters.parentId }) ? UNAPPLIED_NOTE : ""}`;
+      return `${lead} The table's rows are from the last load.${heatmap.fetchedFilters && differs(heatmap.fetchedFilters) ? UNAPPLIED_NOTE : ""}`;
     }
     return own ?? "Some panels failed to load.";
   };
   // The legend and colors follow the grouping on screen (the data's), not the live selection, like every other fetched-state label.
   const legendGrouping = (cycle?.grouping ?? throughput?.grouping ?? wipAge?.grouping ?? dwell?.grouping) ?? null;
   const legendGroups = legendGrouping && legendGrouping.groups.length > 0 ? legendGrouping.groups : null;
-  const noun = legendGrouping ? breakdownNoun(legendGrouping, customFields.find((f) => f.id === legendGrouping.field_id)?.name) : undefined;
+  const noun = legendGrouping ? breakdownNoun(legendGrouping, customFields.find((f) => f.id === legendGrouping.field_id)?.name, parentTerm) : undefined;
   // Isolation is an index into the groups on screen: drop it when the groups themselves change (a filter can reorder them).
   const groupSignature = legendGroups?.map((g) => g.key ?? "other").join("|") ?? "";
   useEffect(() => { setIsolated(null); }, [groupSignature]);
   const canExport = currentUserRole === "admin" || currentUserRole === "site_admin";
-  // The Table view and Export CSV read the older analytics/ endpoint, which takes
-  // no parent_id (#2754), so while a Parent filter is set each says so on the page.
-  const parentFilterTerm = shownFilters.parentId != null ? parentTerm ?? "Parent" : undefined;
   // The rows on screen can be exported as they are when they were fetched for the filters on screen, in the board's zone.
   const heatmapFilters = heatmap.fetchedFilters;
   const exportable = analytics?.swimlanes?.length && heatmapFilters !== null
     && heatmapFilters.days === shownFilters.days && heatmapFilters.swimlaneId === shownFilters.swimlaneId
-    && heatmapFilters.labelId === shownFilters.labelId && heatmap.fetchedTimeZone === timeZone ? analytics : null;
+    && heatmapFilters.labelId === shownFilters.labelId
+    && (heatmapFilters.parentId ?? null) === (shownFilters.parentId ?? null) && heatmap.fetchedTimeZone === timeZone ? analytics : null;
   const [exportFailed, setExportFailed] = useState<AnalyticsErrorKind | "empty" | null>(null);
   // A failure belongs to the filters and board zone it was raised for: new ones make it stale (#2548, #2051).
   const shownKey = `${shownFilters.days}|${shownFilters.swimlaneId}|${shownFilters.labelId}|${shownFilters.parentId ?? ""}|${filters.days}|${filters.swimlaneId}|${filters.labelId}|${filters.parentId ?? ""}|${timeZone}`;
@@ -305,7 +310,7 @@ export default function AnalyticsOverview({
     try {
       // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
       const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
-        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId },
+        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null },
         undefined, { signal: controller.signal },
       ), cancelableWait, controller.signal) as AnalyticsData | null;
       if (controller.signal.aborted) return;
@@ -345,11 +350,9 @@ export default function AnalyticsOverview({
           <>
           {exportFailed === "empty" && <span aria-hidden="true" className="text-sm text-fg-tertiary" data-testid="export-csv-empty">{exportFailedMessage(exportFailed)}</span>}
           {exportFailed !== null && exportFailed !== "empty" && <span role="alert" className="text-sm text-danger-on-tint" data-testid="export-csv-failed">{exportFailedMessage(exportFailed)}</span>}
-          {parentFilterTerm && <span id="export-csv-parent-note" className="text-sm text-fg-tertiary" data-testid="export-csv-parent-note">{parentNotAppliedNote("Export CSV", parentFilterTerm)}</span>}
           <button
             type="button"
             onClick={() => { void exportHeatmap(exportable); }}
-            aria-describedby={parentFilterTerm ? "export-csv-parent-note" : undefined}
             aria-disabled={exporting || undefined}
             aria-busy={exporting || undefined}
             className="text-sm px-3 py-1.5 rounded border border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
@@ -423,6 +426,7 @@ export default function AnalyticsOverview({
                   failed={settled && !cumulative}
                   onOpenColumn={openColumn}
                   onGoToBoard={onGoToBoard}
+                  parentLine={bottleneckParentLine(wipAge, cumulative?.bottleneck_column_uid ?? null)}
                 />
               </RegionSlot>
               <RegionSlot busy={busy} className="lg:col-span-3">
@@ -451,6 +455,11 @@ export default function AnalyticsOverview({
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>
+            {cycle?.grouping?.by === "parent" && (
+              <RegionSlot busy={busy}>
+                <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} onSelectParent={selectParent} activeParentId={shownFilters.parentId ?? null} isolated={isolated} />
+              </RegionSlot>
+            )}
           </AnalyticsQuestion>
           <AnalyticsQuestion id="stuck" title="Where is work stuck?" hint="Which columns queue, and which in-progress cards are getting old.">
             <RegionSlot busy={busy || (tableOpen && heatmap.loading && heatmap.result !== undefined)}>
@@ -472,7 +481,6 @@ export default function AnalyticsOverview({
                 isolated={isolated}
                 breakdownNoun={noun}
                 canExport={canExport}
-                parentFilterTerm={parentFilterTerm}
               />
             </RegionSlot>
             <ChartRow>

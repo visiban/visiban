@@ -103,6 +103,11 @@ export interface AnalyticsData {
   stale_warning_pct: number;
   /** Additive (#1149); absent from a server that predates it. */
   blocked?: BlockedSummary;
+  /**
+   * Additive (#2834): cards whose current stay Age mode cannot measure (missing or broken
+   * history, or restored from the archive with no record). Absent from an older server.
+   */
+  age_excluded_incomplete_history?: number;
   /** Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut, or `swimlanes` was (#2548). */
   sampled?: boolean;
   /**
@@ -237,8 +242,3 @@ export function exportCsv(data: AnalyticsData, mode: ViewMode) {
 
 /** A heatmap cell tier: red, yellow or green (#2331). */
 export type HeatLevel = "high" | "warning" | "ok";
-
-/** The on-page note for a view the Parent filter does not narrow (#2754): it reads analytics/, which takes no parent_id. */
-export function parentNotAppliedNote(subject: string, term: string): string {
-  return `${subject} is not narrowed by the ${term} filter.`;
-}

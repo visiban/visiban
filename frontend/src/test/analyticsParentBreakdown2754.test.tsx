@@ -14,6 +14,7 @@ import {
   breakdownFromParam, breakdownKey, breakdownParams, breakdownToParam, groupName,
 } from '../components/Board/flowMetrics/breakdown'
 import { isParentRejection } from '../api/analyticsErrors'
+import { getBoardAnalytics } from '../api/boards'
 import client from '../api/client'
 import type { FlowParents } from '../types'
 
@@ -27,7 +28,7 @@ vi.mock('../api/flowMetrics', async () => {
   })
 })
 
-import { getFlowOverview, getFlowParents, getFlowSwimlanes } from '../api/flowMetrics'
+import { getFlowCumulativeFlow, getFlowCycleTime, getFlowOverview, getFlowParents, getFlowSwimlanes, getFlowWipAge } from '../api/flowMetrics'
 
 const FILTERS = { days: 90, swimlaneId: null, labelId: null }
 const REJECTION = { response: { status: 400, data: { detail: 'parent_id: Not a parent on this board.', code: 'invalid_query_param' } } }
@@ -211,15 +212,24 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
     }
   })
 
-  it('says on the page that Export CSV is not narrowed by an active Parent filter', async () => {
-    const { unmount } = renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) }, filters: { ...FILTERS, parentId: 1 } })
+  it('narrows Export CSV by an active Parent filter, with no "not narrowed" note left on the page', async () => {
+    vi.mocked(getBoardAnalytics).mockResolvedValue({ swimlanes: [] } as never)
+    renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) }, filters: { ...FILTERS, parentId: 1 } })
     const button = await screen.findByRole('button', { name: 'Export CSV' })
-    expect(screen.getByTestId('export-csv-parent-note')).toHaveTextContent('Export CSV is not narrowed by the Initiative filter.')
-    expect(button).toHaveAccessibleDescription('Export CSV is not narrowed by the Initiative filter.')
-    unmount()
-    renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) } })
-    expect(await screen.findByRole('button', { name: 'Export CSV' })).not.toHaveAccessibleDescription()
-    expect(screen.queryByTestId('export-csv-parent-note')).toBeNull()
+    expect(button).not.toHaveAccessibleDescription()
+    expect(screen.queryByText(/not narrowed by/)).toBeNull()
+    await userEvent.click(button)
+    await waitFor(() => expect(vi.mocked(getBoardAnalytics)).toHaveBeenCalled())
+    expect(vi.mocked(getBoardAnalytics).mock.calls[0][3]).toEqual({ swimlaneId: null, labelId: null, parentId: 1 })
+  })
+
+  it('sends parent_id to analytics/ only when a parent is set', async () => {
+    const api = await vi.importActual<typeof import('../api/boards')>('../api/boards')
+    await api.getBoardAnalytics(9, 30, undefined, { swimlaneId: null, labelId: null, parentId: 5 })
+    await api.getBoardAnalytics(9, 30, undefined, { swimlaneId: null, labelId: null, parentId: null })
+    const calls = vi.mocked(client.get).mock.calls.filter(([url]) => String(url).endsWith('/analytics/'))
+    expect((calls[0][1] as { params: Record<string, unknown> }).params.parent_id).toBe(5)
+    expect((calls[1][1] as { params: Record<string, unknown> }).params).not.toHaveProperty('parent_id')
   })
 
   it('hands a parent the server refused back to the page', async () => {
@@ -252,6 +262,35 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
   it('says the kept numbers do not reflect a Parent filter whose refetch failed', async () => {
     await refetchWithParent(new Error('offline'))
     expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+  })
+})
+
+describe('Break down by parent (#2754): the Overview draws what the grouping answers', () => {
+  const percentiles = { p50: 4, p85: null, p95: null }
+  const group = { key: '1', name: 'Billing v2', member_keys: ['1'], archived: false, sample_size: 6 }
+  const parentGrouping = <G,>(groups: G[]) => ({ by: 'parent' as const, field_id: null, excluded: 0, overlapping: false, groups })
+
+  it('renders the parent panel and the Bottleneck parent line, and a parent name filters the page', async () => {
+    vi.mocked(getFlowCycleTime).mockResolvedValueOnce({
+      definition: 'd', sample_size: 6, excluded_incomplete_history: 0, percentiles, samples: [], cards: [],
+      grouping: parentGrouping([{ ...group, percentiles }]),
+    })
+    vi.mocked(getFlowCumulativeFlow).mockResolvedValueOnce({
+      definition: 'd', days: [], bottleneck_column_uid: 'col',
+      columns: [{ column_uid: 'col', column_name: 'Review', start_count: null, end_count: null, entered_per_week: null, left_per_week: null }],
+    } as never)
+    vi.mocked(getFlowWipAge).mockResolvedValueOnce({
+      definition: 'd', sample_size: 1, excluded_incomplete_history: 0, cycle_time_percentiles: percentiles, columns: [], cards: [],
+      samples: [{ card_uid: 'c1', column_uid: 'col', value_days: 1, start: '', dwell_by_column: [], is_blocked: false, blocked_days: 0, group_keys: ['1'] }],
+      grouping: parentGrouping([group]),
+    } as never)
+    const onFiltersChange = vi.fn()
+    render(<AnalyticsOverview boardId={9} swimlanes={[]} labels={[]} filters={FILTERS} onFiltersChange={onFiltersChange}
+      headingRef={createRef<HTMLHeadingElement>()} />)
+    const panel = await screen.findByTestId('parent-breakdown')
+    expect(screen.getByTestId('bottleneck-parent-line')).toHaveTextContent('The 1 waiting card belongs to Billing v2.')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Billing v2' }))
+    expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ parentId: 1 }))
   })
 })
 

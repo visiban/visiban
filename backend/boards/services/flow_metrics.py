@@ -2229,17 +2229,31 @@ def _sub_column_blocked_seconds(flow, flow_range, stages):
     return blocked
 
 
+def current_dwell_excluded(flow, live_outside_done_only=False):
+    """How many open stays current dwell cannot measure (#2788, #2834).
+
+    An unmeasured open visit, plus a live card restored from the archive with
+    no record of it (``_restored_without_record``). ``current_dwell`` reports
+    this as ``excluded_incomplete_history``; the heatmap's Age mode reports
+    the same count without building the samples.
+
+    ``live_outside_done_only`` (the heatmap, #2834) counts only live cards whose
+    current column is not done: those are the cards every heatmap load holds,
+    so the count does not move with which done cards the period happens to
+    load, and a card sitting in Done is never "left out of Age mode".
+    """
+    excluded = sum(
+        1 for card, visit in _dwell_visits(flow)
+        if visit.is_open and not visit.measured
+        and (not live_outside_done_only or (card.archived_at is None and card.column_uid not in flow.done_uids))
+    )
+    return excluded + sum(1 for card in flow.cards if _restored_without_record(card, flow))
+
+
 def current_dwell(flow):
     """Open visits, measured now. A snapshot: no range."""
-    open_visits, excluded = [], 0
-    for card, visit in _dwell_visits(flow):
-        if not visit.is_open:
-            continue
-        if visit.measured:
-            open_visits.append((card, visit))
-        else:
-            excluded += 1
-    excluded += sum(1 for card in flow.cards if _restored_without_record(card, flow))
+    open_visits = [(card, visit) for card, visit in _dwell_visits(flow) if visit.is_open and visit.measured]
+    excluded = current_dwell_excluded(flow)
     blocked = blocked_card_ids(flow, [card for card, _ in open_visits])
     samples = [
         {

@@ -30,7 +30,7 @@ export interface FlowFilters {
   labelId: number | null;
   /**
    * #2754 — only one parent's children. Optional so a caller that never filters by parent
-   * (the heatmap's `analytics`, which takes no `parent_id`) need not name it.
+   * need not name it. `metrics/*` and the heatmap's `analytics` both take it.
    */
   parentId?: number | null;
 }
