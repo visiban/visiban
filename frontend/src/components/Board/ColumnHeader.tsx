@@ -286,7 +286,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
         )}
         <span
-          className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center"
+          className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center pointer-events-none"
           style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
           title={column.name}
         >

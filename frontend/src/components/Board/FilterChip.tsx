@@ -56,7 +56,7 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
       style={{ maxWidth: CHIP_MAX_WIDTH_PX }}
       className={`inline-flex items-center gap-1 bg-primary-emphasis/10 text-info-on-tint border border-info/40 rounded-full px-2 py-0.5 max-sm:min-h-11 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface ${onEdit ? "cursor-pointer" : ""}`}
       onKeyDown={handleKeyDown}
-      onClick={onEdit ? (e) => onEdit(e.currentTarget) : undefined}
+      onClick={onEdit ? (e) => onEdit(e.currentTarget) : onDismiss}
       data-lane-chip={dataLaneChip ? "" : undefined}
       data-chip-field={field || undefined}
     >

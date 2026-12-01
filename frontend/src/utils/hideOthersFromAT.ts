@@ -11,7 +11,7 @@
  * skipped whole, but descended into so its live-region-free branches are still hidden. Hidden
  * nodes are reference-counted in a module-level map, so overlapping overlays that close out of
  * order still restore the original `aria-hidden` only when the last one releases. Nodes added
- * while the sheet is open stay exposed.
+ * outside any hidden branch while the sheet is open stay exposed.
  */
 const LIVE = '[aria-live], [role="status"], [role="alert"], [role="log"]';
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "TEMPLATE"]);

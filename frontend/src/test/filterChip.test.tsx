@@ -13,6 +13,24 @@ const fakeUser: User = {
 }
 
 describe('FilterChip', () => {
+  it('a remove-only chip dismisses on a plain click, the screen-reader double-tap (#2839)', async () => {
+    const user = userEvent.setup()
+    const onDismiss = vi.fn()
+    const { container } = render(<FilterChip label="Bug" onDismiss={onDismiss} />)
+    await user.click(container.querySelector<HTMLElement>('[role="button"]')!)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('an editable chip opens its editor on click and does not dismiss (#2839)', async () => {
+    const user = userEvent.setup()
+    const onDismiss = vi.fn()
+    const onEdit = vi.fn()
+    const { container } = render(<FilterChip label="Bug" onDismiss={onDismiss} onEdit={onEdit} />)
+    await user.click(container.querySelector<HTMLElement>('[role="button"]')!)
+    expect(onEdit).toHaveBeenCalledTimes(1)
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
   it('lets Escape from the × button reach the Escape stack', async () => {
     const user = userEvent.setup()
     const onLower = vi.fn()
