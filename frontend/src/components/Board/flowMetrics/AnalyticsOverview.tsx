@@ -267,7 +267,7 @@ export default function AnalyticsOverview({
   // The legend and colors follow the grouping on screen (the data's), not the live selection, like every other fetched-state label.
   const legendGrouping = (cycle?.grouping ?? throughput?.grouping ?? wipAge?.grouping ?? dwell?.grouping) ?? null;
   const legendGroups = legendGrouping && legendGrouping.groups.length > 0 ? legendGrouping.groups : null;
-  const noun = legendGrouping ? breakdownNoun(legendGrouping, customFields.find((f) => f.id === legendGrouping.field_id)?.name) : undefined;
+  const noun = legendGrouping ? breakdownNoun(legendGrouping, customFields.find((f) => f.id === legendGrouping.field_id)?.name, parentTerm) : undefined;
   // Isolation is an index into the groups on screen: drop it when the groups themselves change (a filter can reorder them).
   const groupSignature = legendGroups?.map((g) => g.key ?? "other").join("|") ?? "";
   useEffect(() => { setIsolated(null); }, [groupSignature]);
@@ -457,7 +457,7 @@ export default function AnalyticsOverview({
             </ChartRow>
             {cycle?.grouping?.by === "parent" && (
               <RegionSlot busy={busy}>
-                <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} onSelectParent={selectParent} />
+                <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} onSelectParent={selectParent} activeParentId={shownFilters.parentId ?? null} isolated={isolated} />
               </RegionSlot>
             )}
           </AnalyticsQuestion>

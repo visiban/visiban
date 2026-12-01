@@ -17,6 +17,8 @@ export interface ParentBreakdownRow {
   parentId: number | null;
   /** The dot color; null draws the hollow "No initiative" dot. */
   color: string | null;
+  /** The row's index in the response's groups, for legend isolation; null for "No <term>", which is in no group. */
+  groupIndex: number | null;
 }
 
 /** "No initiative" from the term "Initiative"; "No parent" without one. */
@@ -33,7 +35,7 @@ export function parentBreakdownRows(grouping: FlowGrouping<FlowCycleTimeGroup>, 
   const median = (g: FlowCycleTimeGroup) => (g.sample_size >= PARENT_MIN_FINISHED ? g.percentiles.p50 : null);
   const named: ParentBreakdownRow[] = groups.flatMap((g, index) => (g.key === null ? [] : [{
     id: g.key, kind: "parent" as const, label: groupName(g), finished: g.sample_size, p50: median(g),
-    parentId: Number(g.key), color: colorOfGroup(groups, index),
+    parentId: Number(g.key), color: colorOfGroup(groups, index), groupIndex: index,
   }]));
   const measured = named.filter((r) => r.p50 !== null).sort((a, b) => (b.p50 ?? 0) - (a.p50 ?? 0));
   const tooFew = named.filter((r) => r.p50 === null).sort((a, b) => b.finished - a.finished);
@@ -43,12 +45,12 @@ export function parentBreakdownRows(grouping: FlowGrouping<FlowCycleTimeGroup>, 
     const other = groups[otherIndex];
     rows.push({
       id: "other", kind: "other", label: `Other · ${other.member_keys.length}`, finished: other.sample_size, p50: median(other),
-      parentId: null, color: colorOfGroup(groups, otherIndex),
+      parentId: null, color: colorOfGroup(groups, otherIndex), groupIndex: otherIndex,
     });
   }
   if (grouping.excluded > 0) {
     const p50 = grouping.excluded >= PARENT_MIN_FINISHED ? grouping.excluded_percentiles?.p50 ?? null : null;
-    rows.push({ id: "none", kind: "none", label: noParentLabel(term), finished: grouping.excluded, p50, parentId: null, color: null });
+    rows.push({ id: "none", kind: "none", label: noParentLabel(term), finished: grouping.excluded, p50, parentId: null, color: null, groupIndex: null });
   }
   return rows;
 }
@@ -61,7 +63,8 @@ export function parentBreakdownRows(grouping: FlowGrouping<FlowCycleTimeGroup>, 
  */
 export function bottleneckParentLine(wipAge: FlowWipAge | undefined, columnUid: string | null): string | null {
   const grouping = wipAge?.grouping;
-  if (!wipAge || !grouping || grouping.by !== "parent" || columnUid === null) return null;
+  // A downsampled list (`limit`) is a subset, so its shares could name the wrong parent.
+  if (!wipAge || !grouping || grouping.by !== "parent" || columnUid === null || wipAge.sampled) return null;
   const waiting = wipAge.samples.filter((s) => s.column_uid === columnUid);
   if (waiting.length === 0) return null;
   const counts = new Map<string | null, number>();

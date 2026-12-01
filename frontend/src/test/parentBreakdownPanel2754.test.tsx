@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import ParentBreakdownPanel from '../components/Board/flowMetrics/ParentBreakdownPanel'
 import { bottleneckParentLine, noParentLabel, parentBreakdownRows } from '../components/Board/flowMetrics/parentBreakdown'
 import BottleneckPanel from '../components/Board/flowMetrics/BottleneckPanel'
+import { breakdownNoun } from '../components/Board/flowMetrics/breakdown'
+import { ISOLATED_OPACITY } from '../utils/chartScale'
 import type { FlowCycleTimeGroup, FlowGrouping, FlowWipAge } from '../types'
 
 const pct = (p50: number | null) => ({ p50, p85: null, p95: null })
@@ -52,6 +54,31 @@ describe('Cycle time by parent (#2754): the rows', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Billing v2' }))
     expect(onSelectParent).toHaveBeenCalledWith(1)
   })
+
+  it('names the parent the page is already filtered to as plain text, with no "Select a name" hint (ux-review)', () => {
+    render(<ParentBreakdownPanel grouping={grouping()} term="Initiative" onSelectParent={vi.fn()} activeParentId={1} />)
+    expect(screen.queryByRole('button', { name: 'Billing v2' })).toBeNull()
+    expect(screen.getByText('Billing v2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mobile offline mode' })).toBeInTheDocument()
+    expect(screen.queryByText(/Select a name/)).toBeNull()
+  })
+
+  it('dims the marks of every row but the isolated group, No initiative included, and never the text (ux-review)', () => {
+    const rows = parentBreakdownRows(grouping(), 'Initiative')
+    expect(rows.map((r) => r.groupIndex)).toEqual([1, 0, 3, 2, 4, null])
+    render(<ParentBreakdownPanel grouping={grouping()} term="Initiative" onSelectParent={vi.fn()} isolated={1} />)
+    const [mobile, billing] = screen.getAllByTestId('parent-breakdown-row')
+    const dot = (row: HTMLElement) => row.querySelector('span[aria-hidden="true"]') as HTMLElement
+    expect(dot(mobile).style.opacity).toBe('')
+    expect(dot(billing).style.opacity).toBe(String(ISOLATED_OPACITY))
+    expect(within(screen.getAllByTestId('parent-breakdown-row')[5]).getByTestId('parent-breakdown-hollow-dot').style.opacity).toBe(String(ISOLATED_OPACITY))
+    expect(within(billing).getByRole('button', { name: 'Billing v2' }).style.opacity).toBe('')
+  })
+
+  it('names the breakdown by the parent boards\' term everywhere else on the page (ux-review)', () => {
+    expect(breakdownNoun({ by: 'parent', field_id: null }, undefined, 'Initiative')).toBe('initiative')
+    expect(breakdownNoun({ by: 'parent', field_id: null })).toBe('parent')
+  })
 })
 
 function wip(keys: (string[] | undefined)[], by: 'parent' | 'label' = 'parent'): FlowWipAge {
@@ -81,6 +108,10 @@ describe('the Bottleneck panel parent line (#2754)', () => {
     expect(bottleneckParentLine(wip([['1']]), null)).toBeNull()
     expect(bottleneckParentLine(wip([['1']]), 'other')).toBeNull()
     expect(bottleneckParentLine(undefined, 'col')).toBeNull()
+  })
+
+  it('is left out when the waiting cards were downsampled, since a subset could name the wrong parent (security-review)', () => {
+    expect(bottleneckParentLine({ ...wip([['1'], ['1'], []]), sampled: true } as FlowWipAge, 'col')).toBeNull()
   })
 
   it('shows the line in the panel only when given one', () => {
