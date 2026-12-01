@@ -8,7 +8,7 @@ To try Visiban, run `docker compose up --build`. To run it for real, use `init-p
 
 - **Try it locally:** four containers, a dev server, and `localhost` defaults.
 - **Run it in production:** released images pinned by `APP_VERSION`, nginx, and Let's Encrypt or your own TLS. Three steps.
-- <a id="kubernetes-helm"></a>**On Kubernetes?** Skip this page and use [Kubernetes (Helm)](kubernetes.md). The chart has been deployed and verified on a live cluster. Install values and upgrade steps are in [Deployment: Kubernetes / Helm](../architecture/deployment.md#kubernetes-helm).
+- <a id="kubernetes-helm"></a>**On Kubernetes?** Skip this page and use [Kubernetes (Helm)](kubernetes.md). The chart has been deployed and verified on a live cluster. Install values and upgrade steps are in [Key Helm values](kubernetes.md#key-helm-values) and [Upgrading](kubernetes.md#upgrading).
 
 <a id="hardware-requirements"></a>
 
@@ -391,7 +391,7 @@ docker compose -f docker-compose.prod.yml exec backend cat /tmp/visiban_admin_pa
 **Go deeper:** [First boot](first-boot.md) covers the password, registration modes, and inviting your team.
 
 !!! tip "Sample data"
-    The backend image ships the sample board JSON files. To try Visiban with a populated board, use **Import** on the dashboard and pick one under **Start from a sample**, or download a file from [`backend/boards/sample_boards/`](https://gitlab.com/visiban/visiban/-/tree/main/backend/boards/sample_boards) and use **Dashboard → Import**. See [Sample boards](sample-boards.md).
+    The backend image ships the sample boards: **Import** on the dashboard → **Start from a sample**. See [Sample boards](sample-boards.md).
 
 ## Keep it running
 

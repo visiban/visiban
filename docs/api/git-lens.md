@@ -511,7 +511,7 @@ hours, plus the static limits that bound them. This is operational telemetry, no
 counters are approximate, cache-backed, bucketed hourly, and retained for 24 hours — they are not
 attributed to individual users and reset if the cache is flushed or restarted.
 
-See [Issue Board Lens Usage](../administration/issue-board-lens-usage.md) for what each outcome
+See [Monitoring outbound API usage](../features/issue-board-lens.md#monitoring-outbound-api-usage) for what each outcome
 means and how to interpret the report; this page only documents the response shape.
 
 **Permissions:** Site admin only. This route carries the same permission chain as every other

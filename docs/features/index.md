@@ -462,7 +462,7 @@ Card delete, archive, and comment delete are now ownership-gated for members. A 
 
 The **moderator** entitlement lets a board admin delegate content-moderation rights to a specific member without granting them full admin access.
 
-→ [Board Permissions](permissions.md#moderator-entitlement)
+→ [Roles & Permissions](rbac/roles.md#moderator-entitlement)
 
 ---
 
@@ -489,7 +489,7 @@ Generic OpenID Connect (OIDC) is configurable via environment variables, making 
 !!! info "Validated against Keycloak; community feedback welcome for other providers"
     The end-to-end login flow is validated in CI against Keycloak. Other providers (Okta, Authentik, Dex) have not been tested end-to-end — report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349).
 
-→ [Authentication](../administration/authentication.md#generic-oidc)
+→ [Authentication](../getting-started/oauth.md#generic-oidc)
 
 ---
 

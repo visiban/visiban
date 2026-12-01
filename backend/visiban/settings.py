@@ -1367,7 +1367,7 @@ SPECTACULAR_SETTINGS["VERSION"] = APP_VERSION or "dev"
 # on, the public /api/v1/auth/site-config/ endpoint publishes the demo login
 # credentials so the login page can show them — that publication is the whole
 # point of a public demo, so ONLY ever enable this on a throwaway instance with
-# its own database (see docs/administration/demo-data.md; the supported deploy
+# its own database (see docs/administration/demo-mode.md; the supported deploy
 # is the Helm chart's `demo:` mode, #1180). The credentials come from env,
 # never from source; the seeder (`seed_demo_data --demo-site`) reads the same
 # variables so what is published always matches what was seeded.

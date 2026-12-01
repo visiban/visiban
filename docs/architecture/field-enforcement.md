@@ -55,7 +55,7 @@ Classified from a code review on 2026-10-04; see the tracking issues for known g
 |---|---|---|
 | `Column.allow_card_creation` | `create_card()` in `boards/services/cards.py` (REST and MCP) | Board import creates cards directly, which is expected because import builds the board. Creating a card in the Django admin is checked by `CardAdminForm` (#1428) |
 | `Column.is_done` | Cycle-time and throughput analytics | Shapes metrics only. It is not a write rule and does not read as one |
-| `BoardMembership.role` | `get_board_role()` / `get_board_roles()` in `boards/permissions.py`, shared by REST, WebSocket, and MCP | The per-action matrix is in [Permissions](../features/permissions.md) |
+| `BoardMembership.role` | `get_board_role()` / `get_board_roles()` in `boards/permissions.py`, shared by REST, WebSocket, and MCP | The per-action matrix is in [Roles & Permissions](../features/rbac/roles.md#permission-table) |
 | `BoardMembership.is_moderator` | `can_modify_others_content()` in `boards/permissions.py`, called by the card service and the comment, attachment, and checklist views | Field visibility on `member.*` events is gated separately by `moderator_field_visible()` |
 | `GroupMembership.role` | Inherited into board roles through `get_board_role()` (nearest ancestor wins; explicit board membership overrides) | — |
 | `Board.share_token_expires_at` | `boards/views/share.py` returns `410 Gone` after expiry | — |

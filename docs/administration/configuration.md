@@ -84,7 +84,7 @@ Pass sensitive values via a gitignored `values.secret.yaml` file — **never via
 
 An example file is included at `helm/visiban/values.secret.yaml.example`. Copy it to `values.secret.yaml`, fill in values, and pass it with `-f`:
 
-**Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](../architecture/deployment.md#using-an-existing-kubernetes-secret).
+**Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](../getting-started/kubernetes.md#using-a-pre-existing-secret).
 
 | Key | Description |
 |---|---|
@@ -156,7 +156,7 @@ Per-IP rate limits (the login throttle, the anonymous request ceiling, allauth's
 - The value must equal the number of trusted proxy hops that append to `X-Forwarded-For`.
 - Each proxy (including the ingress controller) must be configured to preserve and append the upstream header; check your controller's forwarded-header settings in its documentation.
 
-The hosted demo behind a Cloudflare Tunnel uses `2` (Cloudflare appends the visitor, then the frontend nginx appends the tunnel pod). See [Public demo mode](demo-data.md#public-demo-mode-helm).
+The hosted demo behind a Cloudflare Tunnel uses `2` (Cloudflare appends the visitor, then the frontend nginx appends the tunnel pod). See [Public demo mode](demo-mode.md).
 
 ---
 
@@ -183,7 +183,7 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 **Yes, but:**
 
 - **`GIT_LENS_ENABLED`:** the lens is a read-only board built from a public GitHub or GitLab repository's issues. While off, there is no Lens tab, no Lens settings, and no related API surface.
-- **`GIT_LENS_OUTBOUND_LOG_LEVEL`:** the record is one line per request. Set `WARNING` to silence it without affecting the usage report. See [Issue Board Lens Usage](issue-board-lens-usage.md).
+- **`GIT_LENS_OUTBOUND_LOG_LEVEL`:** the record is one line per request. Set `WARNING` to silence it without affecting the usage report. See [Issue Board Lens Usage](../features/issue-board-lens.md#monitoring-outbound-api-usage).
 - **`GIT_LENS_MAX_PAGES`:** see [Lens page cap](#lens-page-cap).
 - **`MCP_SERVER_ENABLED`:** AI agents reach boards through it with a personal access token. While off, `/mcp` returns `404 Not Found` and the MCP SDK is never imported.
 - **`MCP_ALLOWED_HOSTS`:** comma-separated, checked against the `Host` header as DNS-rebinding protection. Set it explicitly when `ALLOWED_HOSTS` is `*`, because a wildcard cannot serve as the allowlist. When set, it takes precedence over `ALLOWED_HOSTS`. See [MCP Server API](../api/mcp.md).
@@ -198,7 +198,7 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 `GIT_LENS_MAX_PAGES` sets how many pages of 100 issues one lens refresh may load, so `3` is 300 issues. Helm: `backend.settings.gitLensMaxPages`.
 
 - **Bounds:** values below `1` are treated as `1` and values above `10` as `10` (1,000 issues); a non-number falls back to `3`.
-- **Provider traffic:** every extra page is one more GitHub or GitLab request per refresh, and anonymous GitLab reads count against your instance's own IP, so the per-fetch bound in the [usage report](issue-board-lens-usage.md#why-the-traffic-is-bounded) grows with it.
+- **Provider traffic:** every extra page is one more GitHub or GitLab request per refresh, and anonymous GitLab reads count against your instance's own IP, so the per-fetch bound in the [usage report](../features/issue-board-lens.md#why-the-traffic-is-bounded) grows with it.
 - **Duration:** the fetch runs inside the viewer's request, one page after another. A 10-page refresh normally takes a few seconds but can take up to 160 seconds when every request to the provider times out, so keep your proxy and worker timeouts above the time a refresh takes at the value you choose.
 
 !!! warning "A value above 3 needs a proxy that allows a longer read"
@@ -272,7 +272,7 @@ If `DEMO_LOGIN_USERNAME` or `DEMO_LOGIN_PASSWORD` is set while `DEMO_MODE` is of
 !!! danger "The credentials are public by design"
     When `DEMO_MODE` is on, `DEMO_LOGIN_USERNAME` and `DEMO_LOGIN_PASSWORD` are returned to anyone by `GET /api/v1/auth/site-config/`. Enable it only on a dedicated, throwaway instance with its own database, no SSO or real SMTP, and a scheduled reset. Never enable it on an instance with real data.
 
-See [Demo data](demo-data.md#hosted-demo-instance) for seeding, and [Public demo mode](demo-data.md#public-demo-mode-helm) for the Helm deployment that sets all of these.
+See [Demo data](demo-data.md#hosted-demo-instance) for seeding, and [Public demo mode](demo-mode.md) for the Helm deployment that sets all of these.
 
 ## Variables documented on other pages
 

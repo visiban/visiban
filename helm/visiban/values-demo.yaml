@@ -2,7 +2,7 @@
 #
 # A fragment layered on values.yaml, like values-dev.yaml and values-prod.yaml.
 # The runbook is docs/maintainers/demo-deploy.md; the operator guide is
-# "Public demo mode" in docs/administration/demo-data.md. In short:
+# "Public demo mode" in docs/administration/demo-mode.md. In short:
 #
 #     helm upgrade --install visiban-demo ./helm/visiban \
 #       --namespace visiban-demo --create-namespace \

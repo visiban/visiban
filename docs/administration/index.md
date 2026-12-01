@@ -30,8 +30,9 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 | [Scheduled Jobs](scheduled-jobs.md) | Notification scans and retention prunes, including the Compose `scheduler` profile |
 | [Sizing](sizing.md) | Memory, CPU, database pool, PostgreSQL locks and Valkey |
 | [Card History Retention](card-history-retention.md) | What deleted cards keep, and erasing it with `purge_card_history` |
-| [Issue Board Lens Usage](issue-board-lens-usage.md) | Outbound GitHub and GitLab API traffic from the lens |
+| [Issue Board Lens Usage](../features/issue-board-lens.md#monitoring-outbound-api-usage) | Outbound GitHub and GitLab API traffic from the lens |
 | [Demo Data](demo-data.md) | Seeding and removing demo boards |
+| [Public Demo Mode (Helm)](demo-mode.md) | Running a public, read-mostly demo with the chart |
 | [Django Admin](django-admin.md) | Direct record editing at `/admin/` (trailing slash) |
 
 ## Secure

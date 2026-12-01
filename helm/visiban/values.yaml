@@ -762,7 +762,7 @@ webhooks:
 # such as try.visiban.com. OFF by default, and nothing below renders unless
 # `demo.enabled` is true, so `helm upgrade` on an existing release changes
 # nothing. Start from values-demo.yaml rather than switching this on by hand,
-# and read "Public demo mode" in docs/administration/demo-data.md first.
+# and read "Public demo mode" in docs/administration/demo-mode.md first.
 #
 # `demo.enabled` renders DEMO_MODE=true on every backend container, which arms
 # the write fence (DemoModeMiddleware, #1179): every unsafe request is refused
