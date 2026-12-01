@@ -336,6 +336,25 @@ class HeatmapParentFilterTests(ParentFixture):
         lane = next(row for row in body["swimlanes"] if row["id"] == self.lane.id)
         return lane["throughput_card_count_per_column"][self.doing.name]
 
+    def test_the_parent_id_heatmap_query_count_does_not_grow_with_parents_or_children(self):
+        billing = self.parent(self.open_board, "Billing v2")
+        self.done_child(billing)
+
+        def queries():
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.heatmap(parent_id=billing.id)
+            self.assertEqual(resp.status_code, 200, resp.content)
+            return len(ctx.captured_queries)
+
+        queries()  # warm any first-request reads
+        few = queries()
+        for i in range(4):
+            sibling = self.parent(self.open_board, f"Sibling {i}")
+            self.done_child(sibling)
+            self.done_child(billing)
+        self.done_child(self.parent(self.hidden_board, "Hidden"))
+        self.assertEqual(queries(), few)
+
     def test_parent_id_narrows_the_heatmap_to_one_parents_children(self):
         billing = self.parent(self.open_board, "Billing v2")
         other = self.parent(self.open_board, "Mobile")
