@@ -7,6 +7,8 @@ again:
 
 * every board with 3+ lanes: at least 3 lanes with a status verdict, at
   least 2 with a trend, and a non-zero blocked share in at least half its lanes;
+* a board with one or two lanes (#2774): every lane has a verdict and a trend,
+  and at least one lane has a non-zero blocked share;
 * every gated stage (a column with sub-columns) reports a work/wait split;
 * the generic demo board: a lane median in every lane.
 """
@@ -63,6 +65,11 @@ class FloorAssertions:
             self.assertGreaterEqual(verdicts, 3, (board.name, finished))
             self.assertGreaterEqual(trends, 2, (board.name, finished))
             self.assertGreaterEqual(blocked, math.ceil(lanes / 2), board.name)
+        else:
+            self.assertGreater(lanes, 0, board.name)
+            self.assertEqual(verdicts, lanes, (board.name, finished))
+            self.assertEqual(trends, lanes, (board.name, finished))
+            self.assertGreaterEqual(blocked, 1, board.name)
         for name, row in gated_stage_waits(client, board).items():
             # Additive #2360 fields: null for a stage with no sub-columns, and a
             # withheld p50 under the 5-sample floor. A wait of zero everywhere

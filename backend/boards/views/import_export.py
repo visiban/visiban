@@ -472,6 +472,19 @@ def _deleted_card_history_export(board, exported_uids=frozenset()):
 _EXPORT_CHUNK_SIZE = 500
 
 
+# Explicit export ordering (#2774): none of these relations has a model
+# ordering, so without it two exports of the same board may differ in key or
+# list order. A stable order is what lets a later exporter of the gallery
+# samples (#2774, not built yet) compare its output with committed files.
+def _by_definition(rows):
+    """Card values or plans in their field definition's ``(position, id)`` order."""
+    return sorted(rows, key=lambda r: (r.field_definition.position, r.field_definition_id))
+
+
+def _label_order(label):
+    return (label.name, label.pk)
+
+
 def _iter_export_cards(queryset):
     """Yield the export's cards in ``(position, id)`` order, one chunk at a time (#1962)."""
     return _iter_export_rows(queryset, ("position", "id"))
@@ -4668,7 +4681,7 @@ class BoardImportExportMixin:
             """
             return {
                 row.field_definition.name: row.value
-                for row in card.custom_field_values.all()
+                for row in _by_definition(card.custom_field_values.all())
             }
 
         def _dimension_plans_by_name(card):
@@ -4683,7 +4696,7 @@ class BoardImportExportMixin:
                     "next_action": plan.next_action,
                     "target_date": plan.target_date.isoformat() if plan.target_date else None,
                 }
-                for plan in card.dimension_plans.all()
+                for plan in _by_definition(card.dimension_plans.all())
             }
 
         def _custom_values_changed_at_by_name(card):
@@ -4692,7 +4705,7 @@ class BoardImportExportMixin:
                 row.field_definition.name: (
                     row.value_changed_at.isoformat() if row.value_changed_at else None
                 )
-                for row in card.custom_field_values.all()
+                for row in _by_definition(card.custom_field_values.all())
             }
 
         if export_format == "json":
@@ -4740,7 +4753,7 @@ class BoardImportExportMixin:
             _listed_team_user_ids = _get_assignable_member_ids(board, site_admin_ids=())
             # From the prefetch cache: no query.
             column_names_by_id = {col.pk: col.name for col in columns}
-            labels = board.labels.all()
+            labels = sorted(board.labels.all(), key=_label_order)
             # Manual block history (#1149): JSON only, so the CSV branch does
             # not pay for queries it never reads. On the queryset, so it runs
             # per chunk like the other prefetches.
@@ -4777,7 +4790,7 @@ class BoardImportExportMixin:
                     "swimlane": card.swimlane.name,
                     "priority": card.priority,
                     "assignee": card.assignee.username if card.assignee else None,
-                    "labels": [lb.name for lb in card.labels.all()],
+                    "labels": [lb.name for lb in sorted(card.labels.all(), key=_label_order)],
                     "due_date": card.due_date.isoformat() if card.due_date else None,
                     "weight": card.weight,
                     "position": card.position,
@@ -4807,7 +4820,7 @@ class BoardImportExportMixin:
                             # Additive (#1702); null unless the comment was imported.
                             "imported_from_username": c.imported_from_username,
                         }
-                        for c in sorted(card.comments.all(), key=lambda c: c.created_at)
+                        for c in sorted(card.comments.all(), key=lambda c: (c.created_at, c.pk))
                     ],
                     "checklist": [
                         {
@@ -4817,7 +4830,7 @@ class BoardImportExportMixin:
                             "assignee": item.assignee.username if item.assignee else None,
                             "due_date": item.due_date.isoformat() if item.due_date else None,
                         }
-                        for item in sorted(card.checklist_items.all(), key=lambda i: i.position)
+                        for item in sorted(card.checklist_items.all(), key=lambda i: (i.position, i.pk))
                     ],
                     "movements": [
                         _movement_export_entry(mv)
@@ -4825,7 +4838,7 @@ class BoardImportExportMixin:
                     ],
                     "activities": [
                         _activity_export_entry(act)
-                        for act in sorted(card.activities.all(), key=lambda a: a.created_at)
+                        for act in sorted(card.activities.all(), key=lambda a: (a.created_at, a.pk))
                     ],
                     # Manual blocked state (#1149). Additive, like
                     # custom_field_values: schema_version stays 2, and an

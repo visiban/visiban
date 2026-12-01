@@ -223,7 +223,7 @@ def _build_overlay(cmd, board, cards, users, anchor):
         for name, value in values.items():
             definition = definitions[name]
             rows.append(CustomFieldValue(
-                card=card, field_definition=definition, value=cmd._demo_site_field_value(definition, value),
+                card=card, field_definition=definition, value=cmd._demo_site_field_value(definition, value, anchor.date()),
             ))
         # Weight is the deal size, as on the sample's own cards.
         weight = _weight_for(int(values["Deal value"]))
@@ -484,7 +484,7 @@ DIMENSION_PLANS = (
 )
 
 
-def _seed_dimension_plans(board, users, acts):
+def _seed_dimension_plans(board, users, acts, anchor):
     """Plan an open dimension on a card in each tracked stage (#1922), with its history (#2703).
 
     The rows ``set_dimension_plan`` writes for a first plan: one per part, from
@@ -502,7 +502,7 @@ def _seed_dimension_plans(board, users, acts):
             raise RuntimeError(f"No open {name} card in {column} to carry a dimension plan.")
         card, actor = row.card, (users["maya"], users["jordan"])[n % 2]
         owner = (users["jordan"], users["maya"])[n % 2]
-        target = (timezone.localdate() + datetime.timedelta(days=days)).isoformat()
+        target = (anchor.date() + datetime.timedelta(days=days)).isoformat()
         planned_at = min(_at(card, 0.65), acts.latest)
         plan = CardDimensionPlan.objects.create(
             card=card, field_definition=row.field_definition, owner=owner,
@@ -517,7 +517,7 @@ def _seed_dimension_plans(board, users, acts):
             acts.add(card, event_type, planned_at, actor, "", new, item_text=name)
 
 
-def _seed_vocabulary(seeded, users, acts):
+def _seed_vocabulary(seeded, users, acts, anchor):
     """Seed every activity type the trail and the links do not (#2607), on cards in their own history window."""
     ET = CardActivity.EventType
     admin, maya, jordan = users["admin"], users["maya"], users["jordan"]
@@ -580,7 +580,7 @@ def _seed_vocabulary(seeded, users, acts):
     if item is None:
         raise RuntimeError("The Software Team board has no unchecked checklist item to carry the activity vocabulary.")
     card = item.card
-    due = timezone.localdate() + datetime.timedelta(days=5)
+    due = anchor.date() + datetime.timedelta(days=5)
     CardChecklist.objects.filter(pk=item.pk).update(assignee=maya, due_date=due)
     acts.add(card, ET.CHECKLIST_ITEM_ASSIGNED, _at(card, 0.5), admin, "", maya.username, item_text=item.text)
     acts.add(card, ET.CHECKLIST_ITEM_DUE_CHANGED, _at(card, 0.52), admin, "", due.isoformat(), item_text=item.text)
@@ -615,8 +615,8 @@ def seed_connected(cmd, seeded, users, anchor):
     acts = _Activities()
     _seed_entry_requirement_cases(board, new, users, acts)
     _link_boards(seeded, users, acts)
-    _seed_vocabulary(seeded, users, acts)
-    _seed_dimension_plans(board, users, acts)
+    _seed_vocabulary(seeded, users, acts, anchor)
+    _seed_dimension_plans(board, users, acts, anchor)
     acts.flush()
 
     names = {name: seeded[name][0] for name in seeded}

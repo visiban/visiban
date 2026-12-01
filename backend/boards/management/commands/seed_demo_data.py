@@ -990,6 +990,9 @@ class Command(BaseCommand):
                     board=main, user=user, defaults=self._demo_site_membership(key),
                 )
 
+        # One instant for the whole run, passed down rather than re-read, so a
+        # caller can date a board from a fixed day instead (#2774).
+        anchor = self._demo_site_anchor()
         seeded = {}
         for spec in DEMO_SITE_BOARDS:
             if Board.objects.filter(name=spec["name"]).exists():
@@ -1000,21 +1003,21 @@ class Command(BaseCommand):
             if "sample" in spec:
                 board, cards = self._import_demo_site_sample(spec, users)
             elif "trello" in spec:
-                board, cards = self._import_demo_site_trello(spec, users)
+                board, cards = self._import_demo_site_trello(spec, users, anchor)
             else:
-                board, cards = self._create_demo_site_board(spec, users)
+                board, cards = self._create_demo_site_board(spec, users, anchor)
             seeded[spec["name"]] = (board, cards)
             self.stdout.write(self.style.SUCCESS(f"Seeded '{spec['name']}': {len(cards)} cards."))
         # The flagship overlay board, the links between boards and the rest of the
         # activity vocabulary (#2598, #2599, #2607). Builds on the boards above.
-        connected.seed_connected(self, seeded, users, self._demo_site_anchor())
+        connected.seed_connected(self, seeded, users, anchor)
         # The overlay's stages are split into sub-columns after its sample is
         # imported, so its history cards get their gate passes here (#2759).
         for spec in DEMO_SITE_BOARDS:
             if "sample" in spec and spec["name"] in seeded:
                 add_history_gates(seeded[spec["name"]][0], actor=users["admin"])
         self._create_demo_site_saved_filters(seeded, users["visitor"])
-        n = self._create_demo_site_notifications(seeded, users)
+        n = self._create_demo_site_notifications(seeded, users, anchor)
         if n:
             self.stdout.write(self.style.SUCCESS(f"Seeded {n} notifications for the published visitor."))
         connected.keep_overlay_board_first(seeded)
@@ -1104,7 +1107,7 @@ class Command(BaseCommand):
         # SiteSetting.save() invalidates the cached reads of both values.
         setting.save()
 
-    def _create_demo_site_board(self, spec, users):
+    def _create_demo_site_board(self, spec, users, anchor):
         admin = users["admin"]
         board = Board.objects.create(
             name=spec["name"], description=spec["description"], owner=admin, staleness_threshold_days=7,
@@ -1135,9 +1138,8 @@ class Command(BaseCommand):
             for name, color in spec["labels"]
         }
 
-        anchor = self._demo_site_anchor()
         cards = self._seed_spec_cards(board, spec["cards"], columns, lanes, labels, users, anchor)
-        self._add_demo_site_extras(board, spec, cards, lanes, users)
+        self._add_demo_site_extras(board, spec, cards, lanes, users, anchor)
         self._add_demo_site_structure(board, spec, columns, cards, users, anchor)
         # Last, once each card is in its final state (#1889): every label,
         # weight, checklist item and comment it holds gets the activity the
@@ -1161,18 +1163,16 @@ class Command(BaseCommand):
 
     @staticmethod
     def _add_demo_site_analytics_history(board, users, anchor):
-        """Finished, archived cards for the Analytics tab (#2759), on boards with 3+ lanes.
+        """Finished, archived cards for the Analytics tab (#2759), on every board (#2774).
 
         The cards a showcase board shows are too few to give a lane a verdict
         or a trend; this adds about 180 days of finished work behind them
-        (see ``_analytics_history``). Boards with fewer lanes (the Simple
-        Kanban board) stay as written: the Swimlanes tab has nothing to
-        compare there. Written last, so the cards above keep their history.
+        (see ``_analytics_history``). A board with one or two lanes gets it too.
+        Written last, so the cards above keep their history.
         """
-        if board.swimlanes.count() >= 3:
-            # The visitor is every visitor at once, so it is never the assignee.
-            people = [u for key, u in users.items() if key != "visitor"]
-            add_analytics_history(board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people)
+        # The visitor is every visitor at once, so it is never the assignee.
+        people = [u for key, u in users.items() if key != "visitor"]
+        add_analytics_history(board, key=board.name, actor=users["admin"], anchor=anchor, assignees=people)
 
     def _seed_spec_cards(self, board, card_specs, columns, lanes, labels, users, anchor, start_idx=0):
         """Create cards from spec tuples with their history and comments; return ``{title: Card}``.
@@ -1183,7 +1183,7 @@ class Command(BaseCommand):
         already holds some. Does not write the activity trail: the caller does
         that last, once each card is in its final state.
         """
-        today = timezone.localdate()
+        today = anchor.date()
         visitor_name = users["visitor"].username
         admin = users["admin"]
         positions = dict(
@@ -1283,7 +1283,9 @@ class Command(BaseCommand):
                 for n, card in enumerate(stage_cards):
                     CustomFieldValue.objects.update_or_create(
                         card=card, field_definition=definitions[dim_name],
-                        defaults={"value": self._demo_site_field_value(definitions[dim_name], choices[n % len(choices)])},
+                        defaults={"value": self._demo_site_field_value(
+                            definitions[dim_name], choices[n % len(choices)], anchor.date(),
+                        )},
                     )
 
         # Field sets (#2570): display grouping only.
@@ -1409,7 +1411,7 @@ class Command(BaseCommand):
         cards = {card.title: card for card in board.cards.order_by("id")}
         return board, cards
 
-    def _import_demo_site_trello(self, spec, users):
+    def _import_demo_site_trello(self, spec, users, anchor):
         """Create a demo board by importing a Trello export (#1908).
 
         Goes through the real Trello importer (``import_trello``), so the
@@ -1454,8 +1456,12 @@ class Command(BaseCommand):
             BoardMembership.objects.get_or_create(board=board, user=user, defaults=self._demo_site_membership(key))
 
         self._complete_trello_history(board, admin)
+        # The importer marks no column done, and Analytics counts finished work
+        # only in a done column (#2774), so the seed marks Done as an admin would.
+        if not Column.objects.filter(board=board, name="Done").update(is_done=True):
+            raise CommandError(f"The Trello export {spec['trello']!r} has no 'Done' list.")
         cards = {card.title: card for card in board.cards.order_by("id")}
-        self._add_demo_site_analytics_history(board, users, self._demo_site_anchor())
+        self._add_demo_site_analytics_history(board, users, anchor)
         return board, cards
 
     def _complete_trello_history(self, board, admin):
@@ -1525,7 +1531,7 @@ class Command(BaseCommand):
             )
         return created_age
 
-    def _add_demo_site_extras(self, board, spec, cards, lanes, users):
+    def _add_demo_site_extras(self, board, spec, cards, lanes, users, anchor):
         """Custom fields, row fields, checklists, relations and MR/PR links (#1363).
 
         Everything is read from the board spec, so a typo in a card title or
@@ -1545,7 +1551,7 @@ class Command(BaseCommand):
                 definition = definitions[name]
                 CustomFieldValue.objects.create(
                     card=cards[title], field_definition=definition,
-                    value=self._demo_site_field_value(definition, value),
+                    value=self._demo_site_field_value(definition, value, anchor.date()),
                 )
 
         # Same shape as _create_swimlane_custom_fields on the generic board: a
@@ -1567,7 +1573,7 @@ class Command(BaseCommand):
                 definition = row_definitions[name]
                 SwimlaneCustomFieldValue.objects.create(
                     swimlane=lanes_by_name[lane_name], field_definition=definition,
-                    value=self._demo_site_field_value(definition, value),
+                    value=self._demo_site_field_value(definition, value, anchor.date()),
                 )
 
         for title, items in spec["checklists"].items():
@@ -1603,17 +1609,17 @@ class Command(BaseCommand):
             link.save()
 
     @staticmethod
-    def _demo_site_field_value(definition, value):
+    def _demo_site_field_value(definition, value, today):
         """Return the stored form of one spec value, validated like an API write.
 
         Runs the API's own normalizer (#1389) so a URL, number, date or
         multi-select value the API would refuse fails the seed instead of
         reaching the demo, and a multi-select list is stored in its canonical
         JSON encoding. A ``days_from_today(n)`` marker becomes an ISO date
-        relative to the day of the reset.
+        relative to ``today``, the anchor's date.
         """
         if isinstance(value, tuple) and value[:1] == ("days_from_today",):
-            value = (timezone.localdate() + datetime.timedelta(days=value[1])).isoformat()
+            value = (today + datetime.timedelta(days=value[1])).isoformat()
         try:
             return _normalize_custom_field_value(definition, value)
         except DRFValidationError as exc:
@@ -1647,7 +1653,7 @@ class Command(BaseCommand):
                 raise CommandError(f"Demo saved filter {name!r} is invalid: {exc.detail}") from None
             SavedFilter.objects.create(user=visitor, board=board, name=name, state_json=state_json)
 
-    def _create_demo_site_notifications(self, seeded, users):
+    def _create_demo_site_notifications(self, seeded, users, anchor):
         """Seed the published visitor's inbox (#1363); return the row count.
 
         Every actor and timestamp is derived from the seeded card (see the
@@ -1656,7 +1662,6 @@ class Command(BaseCommand):
         does not notify anyone about their own action.
         """
         visitor = users["visitor"]
-        anchor = self._demo_site_anchor()
         ActionType = Notification.ActionType
         count = 0
         for board_name, title, action_type, assigned_by in DEMO_SITE_VISITOR_NOTIFICATIONS:
