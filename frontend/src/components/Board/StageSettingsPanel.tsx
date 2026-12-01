@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Card, Column, CustomFieldDefinition, Swimlane } from "../../types";
+import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../../types";
 import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition, type StageSettingsBody, type StageSubColumnCardCount } from "../../api/boards";
 import { cardSubColumnIndex, stageSubColumns } from "../../utils/stages";
 import HelpLink from "../Common/HelpLink";
@@ -41,6 +41,8 @@ interface Props {
   /** Every board column, for the warning that removing a field's last track re-applies
    *  other stages' entry requirements to its "not applicable" lanes (#2836). Absent, no warning. */
   columns?: Column[];
+  /** The board's field sets: a requirement in a lane-scoped set re-applies only in its lanes. */
+  fieldSets?: CustomFieldSet[];
   /** Cards on the board (or in this column), for the "N cards will move" summary. */
   cards?: Pick<Card, "column" | "gates_passed">[];
   /** Called with the saved column (and the server's `remapped` list) on success. */
@@ -59,7 +61,7 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `row-${++rowSeq}`;
 
-export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, cards, onSaved, onCancel, footerTarget }: Props) {
+export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, fieldSets, cards, onSaved, onCancel, footerTarget }: Props) {
   const uid = useId();
   const initialSubs = useMemo(() => stageSubColumns(column), [column]);
   const [subs, setSubs] = useState<SubRow[]>(() => initialSubs.map((s) => ({ key: nextKey(), id: s.id, name: s.name })));
@@ -274,7 +276,10 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     swimlanes,
     keptFieldIds: new Set(tracks.flatMap((t) => (t.fieldId === undefined ? [] : [t.fieldId]))),
     fieldName: (id) => definitions.find((d) => d.id === id)?.name,
-  }) : []), [column, columns, swimlanes, tracks, definitions]);
+    definitions,
+    fieldSets,
+  }) : []), [column, columns, swimlanes, tracks, definitions, fieldSets]);
+  const reappliedId = `${uid}-reapplied`;
 
   const canSave = subError === null && trackError === null && !saving;
   // The fieldset and Save are disabled while saving, which drops focus to the body; after a failed
@@ -357,6 +362,7 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
         ref={saveRef}
         onClick={() => void save()}
         disabled={!canSave}
+        aria-describedby={reapplied.length > 0 ? reappliedId : undefined}
         className="text-sm px-3 py-1.5 max-sm:min-h-11 rounded bg-button-primary text-on-primary hover:bg-button-primary-hover disabled:opacity-50 disabled:cursor-not-allowed font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
       >{saving ? "Saving…" : "Save stage"}</button>
     </div>
@@ -477,8 +483,10 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
           </ul>
           {trackError && <p id={`${uid}-trackerr`} className="mt-1 text-xs text-danger" role="alert">{trackError}</p>}
           {reapplied.length > 0 && (
-            <ul data-testid="stage-reapplied-requirements" className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
-              {reapplied.map((w) => <li key={w.fieldId}>{reappliedRequirementLine(w)}</li>)}
+            <ul id={reappliedId} data-testid="stage-reapplied-requirements" className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
+              {reapplied.map((w) => (
+                <li key={w.fieldId} className="flex gap-2"><span aria-hidden="true" className="shrink-0">⚠</span><span>{reappliedRequirementLine(w)}</span></li>
+              ))}
             </ul>
           )}
           <div className="mt-2 flex items-center gap-2">

@@ -1,5 +1,6 @@
 // Stage settings constants and error mapping (#2278), kept out of the panel so it exports only a component.
-import type { Column, Swimlane } from "../types";
+import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from "../types";
+import { appliesInLane, requirementLaneIds } from "./entryRequirements";
 
 export const SUB_COLUMN_MIN = 2;
 export const SUB_COLUMN_MAX = 4;
@@ -49,7 +50,7 @@ export interface ReappliedRequirementWarning {
  * column list or a lane's `not_applicable_field_ids` the client lacks (a
  * public share) simply yields no warning; the server stays the authority.
  */
-export function requirementsReappliedByTrackRemoval({ column, columns, swimlanes, keptFieldIds, deleting = false, fieldName }: {
+export function requirementsReappliedByTrackRemoval({ column, columns, swimlanes, keptFieldIds, deleting = false, fieldName, definitions, fieldSets }: {
   column: Column;
   columns: Column[];
   swimlanes: Swimlane[];
@@ -58,23 +59,37 @@ export function requirementsReappliedByTrackRemoval({ column, columns, swimlanes
   deleting?: boolean;
   /** The field's live name (a rename reaches the definitions, not the track copy). */
   fieldName?: (fieldId: number) => string | undefined;
+  /** With `fieldSets`, resolve a requirement's field-set lane scope; without them every requirement applies in every lane. */
+  definitions?: CustomFieldDefinition[];
+  fieldSets?: CustomFieldSet[];
 }): ReappliedRequirementWarning[] {
   const board = [...columns.map((c) => (c.id === column.id ? column : c))].sort((a, b) => a.position - b.position);
   const out: ReappliedRequirementWarning[] = [];
   for (const track of [...(column.tracks ?? [])].sort((a, b) => a.position - b.position)) {
     if (keptFieldIds.has(track.field_id)) continue;
     if (board.some((c) => c.id !== column.id && (c.tracks ?? []).some((t) => t.field_id === track.field_id))) continue;
-    const lanes = [...swimlanes]
+    const marked = [...swimlanes]
       .sort((a, b) => a.position - b.position)
-      .filter((l) => (l.not_applicable_field_ids ?? []).includes(track.field_id))
-      .map((l) => l.name);
-    if (lanes.length === 0) continue;
-    const stages = board
+      .filter((l) => (l.not_applicable_field_ids ?? []).includes(track.field_id));
+    if (marked.length === 0) continue;
+    // A requirement applies in a lane only when its field set's scope says so (server `applies_in_lane`).
+    const ctx = { customFieldDefinitions: definitions ?? [], customFieldSets: fieldSets ?? [] };
+    const reapplyingStages = board
       .filter((c) => !(deleting && c.id === column.id))
       .filter((c) => c.entry_enforcement === "block" || c.entry_enforcement === "hard")
-      .filter((c) => (c.entry_requirements ?? []).some((r) => r.operator === "satisfied" && r.field_uid === track.field_uid))
-      .map((c) => c.name);
-    if (stages.length === 0) continue;
+      .map((c) => {
+        const reqs = (c.entry_requirements ?? []).filter((r) => r.operator === "satisfied" && r.field_uid === track.field_uid);
+        const stageLanes = marked.filter((l) => reqs.some((r) => {
+          const laneIds = requirementLaneIds(r, ctx);
+          return appliesInLane({ set_scope: laneIds === null ? null : "swimlanes", set_lane_ids: laneIds ?? [], lane_id: l.id });
+        }));
+        return { name: c.name, lanes: stageLanes };
+      })
+      .filter((st) => st.lanes.length > 0);
+    if (reapplyingStages.length === 0) continue;
+    const laneIds = new Set(reapplyingStages.flatMap((st) => st.lanes.map((l) => l.id)));
+    const lanes = marked.filter((l) => laneIds.has(l.id)).map((l) => l.name);
+    const stages = reapplyingStages.map((st) => st.name);
     out.push({ fieldId: track.field_id, fieldName: fieldName?.(track.field_id) ?? track.name, lanes, stages });
   }
   return out;
@@ -88,7 +103,7 @@ function joinNames(names: string[]): string {
 /** One sentence per field, for the Stage tab and the column delete confirmation (#2836). */
 export function reappliedRequirementLine(w: ReappliedRequirementWarning): string {
   const one = w.lanes.length === 1;
-  const marks = one ? `mark on swimlane ${w.lanes[0]} is` : `marks on swimlanes ${joinNames(w.lanes)} are`;
+  const marks = one ? `mark on swimlane ${w.lanes[0]} will be` : `marks on swimlanes ${joinNames(w.lanes)} will be`;
   return `No stage will track ${w.fieldName}, so its "not applicable" ${marks} removed. `
     + `The entry requirements on ${joinNames(w.stages)} that need ${w.fieldName} done will then apply to cards in ${one ? "that swimlane" : "those swimlanes"}.`;
 }

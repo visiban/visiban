@@ -469,9 +469,21 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
     expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
     expect(screen.getByTestId('stage-reapplied-requirements')).toHaveTextContent(
-      'No stage will track Technical, so its "not applicable" mark on swimlane APAC is removed. '
+      'No stage will track Technical, so its "not applicable" mark on swimlane APAC will be removed. '
       + 'The entry requirements on Ship that need Technical done will then apply to cards in that swimlane.',
     )
+  })
+
+  it('ties Save stage to the warning with aria-describedby only while it shows (#2836)', () => {
+    renderPanel({ columns: [column, ship] })
+    const save = screen.getByRole('button', { name: 'Save stage' })
+    expect(save).not.toHaveAttribute('aria-describedby')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    const list = screen.getByTestId('stage-reapplied-requirements')
+    expect(list.id).not.toBe('')
+    expect(save).toHaveAttribute('aria-describedby', list.id)
+    expect(list.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠')
+    expect(list).not.toHaveAttribute('role')
   })
 
   it('shows no warning without the column list', () => {

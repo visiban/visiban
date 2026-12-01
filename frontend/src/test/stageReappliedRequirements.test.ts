@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from '../utils/stageSettings'
-import type { Column, Swimlane } from '../types'
+import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
 
 // #2836: removing a field's last stage track deletes its lane exceptions
 // (#2832), so a Block or Hard "is satisfied" requirement applies there again.
@@ -63,17 +63,37 @@ describe('requirementsReappliedByTrackRemoval (#2836)', () => {
   })
 })
 
+describe('requirementsReappliedByTrackRemoval: field-set lane scope (#2836)', () => {
+  const defs = [{ id: 41, uid: 'f41', field_set: 5 }] as unknown as CustomFieldDefinition[]
+  const setOf = (swimlanes: number[]) => [{ id: 5, uid: 's5', scope: 'swimlanes', swimlanes }] as unknown as CustomFieldSet[]
+
+  it('says nothing when the field set excludes every marked lane', () => {
+    expect(run({ definitions: defs, fieldSets: setOf([9]) })).toEqual([])
+  })
+
+  it('still warns for a marked lane inside the set, naming only those lanes', () => {
+    expect(run({ definitions: defs, fieldSets: setOf([7, 9]) })).toEqual([
+      { fieldId: 41, fieldName: 'Legal', lanes: ['APAC'], stages: ['Ship', 'Release'] },
+    ])
+  })
+
+  it('treats an all-lanes set like an ungrouped field', () => {
+    const all = [{ id: 5, uid: 's5', scope: 'all', swimlanes: [] }] as unknown as CustomFieldSet[]
+    expect(run({ definitions: defs, fieldSets: all })[0].lanes).toEqual(['APAC', 'EMEA'])
+  })
+})
+
 describe('reappliedRequirementLine (#2836)', () => {
   it('reads in the singular for one lane and one stage', () => {
     expect(reappliedRequirementLine({ fieldId: 41, fieldName: 'Legal', lanes: ['APAC'], stages: ['Ship'] })).toBe(
-      'No stage will track Legal, so its "not applicable" mark on swimlane APAC is removed. '
+      'No stage will track Legal, so its "not applicable" mark on swimlane APAC will be removed. '
       + 'The entry requirements on Ship that need Legal done will then apply to cards in that swimlane.',
     )
   })
 
   it('lists several lanes and stages', () => {
     expect(reappliedRequirementLine({ fieldId: 41, fieldName: 'Legal', lanes: ['APAC', 'EMEA', 'US'], stages: ['Ship', 'Release'] })).toBe(
-      'No stage will track Legal, so its "not applicable" marks on swimlanes APAC, EMEA and US are removed. '
+      'No stage will track Legal, so its "not applicable" marks on swimlanes APAC, EMEA and US will be removed. '
       + 'The entry requirements on Ship and Release that need Legal done will then apply to cards in those swimlanes.',
     )
   })

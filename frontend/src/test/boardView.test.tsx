@@ -3867,11 +3867,15 @@ describe('BoardView', () => {
         } as unknown as DragEndEvent)
       })
       expect(screen.getByTestId('delete-column-reapplied-requirements')).toHaveTextContent(
-        `No stage will track Legal, so its "not applicable" mark on swimlane ${base.swimlanes[0].name} is removed. `
+        `No stage will track Legal, so its "not applicable" mark on swimlane ${base.swimlanes[0].name} will be removed. `
         + `The entry requirements on ${other.name} that need Legal done will then apply to cards in that swimlane.`,
       )
       // A warning, not a refusal: the empty column still deletes with one click.
       expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+      // The action it warns about points at the list (#2836).
+      const list = screen.getByTestId('delete-column-reapplied-requirements')
+      expect(screen.getByRole('button', { name: 'Delete' })).toHaveAttribute('aria-describedby', list.id)
+      expect(list.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠')
     })
 
     it('warns that deleting a done column changes past analytics, without refusing (#2788)', () => {
@@ -3892,6 +3896,8 @@ describe('BoardView', () => {
         'Analytics will stop counting the cards finished here, so past throughput, cycle time and cumulative flow will change.',
       )
       expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+      // No consequence warning here, so nothing for Delete to point at (#2836).
+      expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveAttribute('aria-describedby')
     })
   })
 
