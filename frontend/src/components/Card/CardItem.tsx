@@ -315,7 +315,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const labelLimit = density === "standard" ? 2 : 1;
   // useDraggable must be called unconditionally (hook rules). When readOnly,
   // we do not attach its ref or event listeners so the card is non-draggable.
-  const draggable = useDraggable({ id: card.id, disabled: readOnly });
+  // role="group", not dnd-kit's default "button" (#2560): the face holds the selection checkbox,
+  // Show summary, More actions, quick-edit chips and the MR/PR link, and a button's children are
+  // presentational, so axe `nested-interactive` (WCAG 4.1.2) failed. The root stays a tab stop.
+  const draggable = useDraggable({ id: card.id, disabled: readOnly, attributes: { role: "group" } });
   const { attributes, listeners, setNodeRef, isDragging } = draggable;
   const [hovered, setHovered] = useState(false);
   const bodyId = useId();
@@ -849,7 +852,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       {...attributes}
       {...listeners}
       // Sanctioned exception to the "no bare onKeyDown on a div" rule (frontend/CLAUDE.md): this
-      // forwards the dnd-kit KeyboardSensor listener, and the div already has role="button" and
+      // forwards the dnd-kit KeyboardSensor listener, and the div already has role="group" and
       // tabIndex from dnd-kit `attributes`. Behavior is identical to the spread; restating it
       // makes the keyboard handler visible to static analysis (S1082) (#1376).
       onKeyDown={(e) => {
@@ -863,7 +866,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
           return;
         }
         // Enter or Space on the focused card itself opens it (Shift: the peek, #2358). The div is
-        // role="button", so the browser never turns the key into a click; keys typed
+        // not a native button, so the browser never turns the key into a click; keys typed
         // in a child control (checkbox, menu button, inputs) have another target.
         if (!readOnly && onClick && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
@@ -894,10 +897,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       // drag-overlay copy has none, so it never matches.
       data-card-id={overlay ? undefined : card.id}
       aria-current={current ? "true" : undefined}
-      // The selection checkbox is a child of this role="button" root, so its aria-label ("Select
-      // card <title>") would otherwise lead the card's own name. Naming the root from the body
-      // keeps the name what it is without onSelect; the checkbox keeps its own name.
-      aria-labelledby={onSelect ? bodyId : undefined}
+      // role="group" takes no name from its content, so the name comes from the body. That also
+      // keeps the sibling controls' labels ("Select card <title>", ⋯) out of the card's name.
+      aria-labelledby={bodyId}
       data-no-pan
       data-tour-step="card"
       // A selected card drops its bg-primary-emphasis/20 fill while an aging tint is shown:

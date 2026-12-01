@@ -4,11 +4,11 @@ import { publishActivePreset } from '../boardPresets/activePresetStore'
 import CardItem from '../components/Card/CardItem'
 import type { Card } from '../types'
 
-// Enter or Space on the focused card opens it (#2273): the card is a div role=button, so the browser never turns the key into a click.
+// Enter or Space on the focused card opens it (#2273): the card is a focusable div, not a native button, so the browser never turns the key into a click.
 
 const dnd = vi.hoisted(() => ({ isDragging: false, onMouseDown: vi.fn() }))
 vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: { role: 'button', tabIndex: 0 }, listeners: { onMouseDown: dnd.onMouseDown }, setNodeRef: () => {}, isDragging: dnd.isDragging }),
+  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: { onMouseDown: dnd.onMouseDown }, setNodeRef: () => {}, isDragging: dnd.isDragging }),
 }))
 
 function makeCard(overrides: Partial<Card> = {}): Card {

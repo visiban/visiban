@@ -4,7 +4,7 @@ import CardItem from '../components/Card/CardItem'
 import type { Card } from '../types'
 
 vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: { role: 'button' }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+  useDraggable: () => ({ attributes: { role: 'group' }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
 }))
 
 vi.mock('../components/Common/Avatar', () => ({
@@ -32,7 +32,7 @@ const SOON = '2026-10-05T12:00:00Z'
 const manual = { is_blocked: true, blocked_at: '2026-10-01T00:00:00Z', blocked_reason: 'Waiting' }
 
 function face() {
-  return screen.getByRole('button', { name: /Tint card/ })
+  return screen.getByRole('group', { name: /Tint card/ })
 }
 
 describe('CardItem — urgency border tint (#977)', () => {

@@ -8,7 +8,7 @@ import type { Card } from '../types'
 
 const dnd = vi.hoisted(() => ({ isDragging: false }))
 vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: { role: 'button', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: dnd.isDragging }),
+  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: dnd.isDragging }),
 }))
 
 function makeCard(overrides: Partial<Card> = {}): Card {
