@@ -185,7 +185,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                       <th scope="col" className="py-1 px-3 font-medium text-center">Average</th>
                       {openSubs(col).map(sub => (
                         <th key={sub.sub_column_uid} scope="col" className="py-1 px-3 font-medium text-center min-w-[90px]">
-                          <span className="block max-w-[12rem] truncate mx-auto" title={sub.name}>{sub.name}</span>
+                          <span className="block max-w-[12rem] break-words mx-auto" title={sub.name}>{sub.name}</span>
                           {sub.is_wait && <span className="block uppercase tracking-wide">Wait</span>}
                         </th>
                       ))}
