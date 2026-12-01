@@ -713,6 +713,7 @@ class LabelFilterAndAttentionTests(McpFlowFixture):
             "reversed": ({"from_date": good["to_date"], "to_date": good["from_date"]}, "from_date"),
             "too long": ({"from_date": "2020-01-01", "to_date": "2026-01-01"}, "to_date"),
             "not a date": ({"from_date": "yesterday"}, "from_date"),
+            "iso week date": ({"from_date": "2026-W01-1"}, "from_date"),
             "compact iso": ({"from_date": "20260101"}, "from_date"),
             "not a string": ({"to_date": 20260101}, "to_date"),
             "out of bounds": ({"from_date": "1900-01-01", "to_date": "1900-02-01"}, "from_date"),
@@ -775,6 +776,30 @@ class FlowToolsTransportTests(McpTestCase):
                 result = self._result(body)
                 self.assertFalse(result["isError"])
                 self.assertNotIn("error", result["structuredContent"]["result"])
+
+    def test_date_range_is_advertised_and_reaches_the_tool(self):
+        # The transport wiring, not ``tools.*`` directly: a server.py that dropped from_date would fail here.
+        _, body = self.client_.post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, token=self.raw_token)
+        listed = {t["name"]: t for t in _parse_sse(body)["result"]["tools"]}
+        for name in ("board_flow_metrics", "needs_attention"):
+            with self.subTest(tool=name):
+                self.assertIn("from_date", listed[name]["inputSchema"]["properties"])
+                self.assertIn("to_date", listed[name]["inputSchema"]["properties"])
+                # window_days defaults to null in the schema; the description says what null means.
+                self.assertIn("null", listed[name]["description"])
+        status, body = self._tools_call(
+            "board_flow_metrics", self.raw_token,
+            {"board_id": self.board.id, "from_date": "2026-01-01", "to_date": "2026-01-31"},
+        )
+        result = self._result(body)["structuredContent"]["result"]
+        self.assertNotIn("error", result)
+        self.assertEqual((result["from_date"], result["to_date"]), ("2026-01-01", "2026-01-31"))
+        _, body = self._tools_call(
+            "needs_attention", self.raw_token, {"board_id": self.board.id, "from_date": "2026-01-01", "to_date": "2026-01-31"},
+        )
+        result = self._result(body)["structuredContent"]["result"]
+        self.assertNotIn("error", result)
+        self.assertEqual((result["from_date"], result["to_date"]), ("2026-01-01", "2026-01-31"))
 
     def test_a_domain_error_is_an_error_result(self):
         status, body = self._tools_call("aging_cards", self.raw_token, {"board_id": self.board.id, "percentile": 100})

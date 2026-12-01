@@ -41,6 +41,7 @@ major version bump.
 """
 import datetime
 import logging
+import re
 
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -1587,7 +1588,8 @@ def _flow_date_range(board, *, window_days, from_date, to_date, now):
             continue
         try:
             # ``fromisoformat`` also takes ``20260101``; REST's DateField takes only YYYY-MM-DD.
-            if not (isinstance(value, str) and len(value) == 10):
+            # Python 3.11+ also takes ISO week dates (``2026-W01-1``, 10 characters); REST rejects them.
+            if not (isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value, flags=re.ASCII)):
                 raise ValueError
             parsed[name] = datetime.date.fromisoformat(value)
         except ValueError:

@@ -470,7 +470,7 @@ def build_mcp_server():
     @mcp.tool(
         name="board_flow_metrics",
         description=(
-            "Flow metrics for a board over the last window_days (1-365, default 90, the REST default) or over from_date/to_date "
+            "Flow metrics for a board over the last window_days (1-365; omit it, or send null, for 90, the REST default) or over from_date/to_date "
             "(YYYY-MM-DD, inclusive, in the board's time zone, at most 366 days; not with window_days), optionally cut "
             "to one swimlane_id and/or one label_id (cards now in that swimlane / carrying that label): cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
@@ -519,7 +519,7 @@ def build_mcp_server():
         name="needs_attention",
         description=(
             "The Analytics page's Needs attention list for a board: live cards outside done that are blocked, "
-            "in progress longer than the cycle-time p85 of the last window_days (1-365, default 90) or of from_date/to_date "
+            "in progress longer than the cycle-time p85 of the last window_days (1-365; omit it, or send null, for 90) or of from_date/to_date "
             "(YYYY-MM-DD, at most 366 days; not with window_days), or stalled "
             "(not moved for longer than the board's staleness threshold). Optionally cut to one swimlane_id and/or "
             "one label_id. items carry card_uid, column_uid, age_days, unmoved_days, reasons and block_reason, "
