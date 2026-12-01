@@ -89,7 +89,8 @@ interface Props {
 /** #2696 — a bar chip or "+N more" opening the panel; a new `seq` is a new request. */
 export interface FilterPanelRequest {
   seq: number;
-  target: "editor" | "active";
+  /** "saved" (#2744): the Saved pill whose id is `rowId`, from the bar's "+N more" saved filters. */
+  target: "editor" | "active" | "saved";
   rowId: string;
   /** Esc closes the panel back to this element (the chip) rather than to the Filters button. */
   returnTo: HTMLElement | null;
@@ -652,6 +653,10 @@ export default function FilterPanel({
     if (!pendingFocus || !open || !anchor) return;
     const rowId = pendingFocus.rowId as RowId;
     setPendingFocus(null);
+    if (pendingFocus.target === "saved") {
+      panelRef.current?.querySelector<HTMLElement>(`[data-saved-id="${pendingFocus.rowId}"]`)?.focus();
+      return;
+    }
     if (pendingFocus.target === "editor" && rowId !== "blocked") setExpanded(rowId);
     rowButton(rowId)?.focus();
   }, [pendingFocus, open, anchor]);
@@ -988,6 +993,7 @@ export default function FilterPanel({
                       <button
                         type="button"
                         aria-pressed={applied}
+                        data-saved-id={sf.id}
                         onClick={() => { onLoadSaved(sf); close(); triggerRef.current?.focus(); }}
                         className={`inline-flex items-center gap-1 max-w-[210px] text-xs rounded-full border px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${applied ? "bg-primary-emphasis/10 text-info-on-tint border-info/40 font-semibold" : "text-fg border-line-boundary hover:bg-surface-hover"}`}
                       >

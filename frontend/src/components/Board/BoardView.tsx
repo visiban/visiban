@@ -82,6 +82,7 @@ import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
 import { useFilterUndo } from "../../hooks/useFilterUndo";
 import { useAppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import FilterResultCount from "./FilterResultCount";
+import FilterBarReveal from "./FilterBarReveal";
 import FilterChipEditor, { type ChipEditorRequest } from "./FilterChipEditor";
 import { addedValues, recordRecent } from "../../utils/filterRecent";
 import { captureMenuAnchor } from "../../utils/menuAnchor";
@@ -4028,8 +4029,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       )}
 
       {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
-      {showFilters && !childrenMode && (
-        <>
+      {/* #2744 — shown and hidden with a 150ms height animation; Children mode drops it at once. */}
+      {!childrenMode && (
+        <FilterBarReveal shown={showFilters}>
           {/* Preset tab pills — one-click load of saved filters, above the chip row */}
           {savedFilters.length > 0 && (
             <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0">
@@ -4049,13 +4051,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   savedFiltersDropdownTriggerRef.current?.click();
                 }}
                 hasActiveFilters={activeCount > 0}
+                onShowMore={(id, from) => requestPanel("saved", String(id), from)}
               />
             </div>
           )}
           {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lane filters popover is portaled (#2697) and lifts its own controls. */}
           {/* #2697 — on a phone the bar is one line: the saved-filters menu, controls and chips scroll sideways together
               and the hide chevron stays fixed at the right edge, outside the scroller. */}
-          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-start max-sm:items-center gap-2 flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
             <div data-filter-bar-scroll className="contents max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:flex-1 max-sm:min-w-0 max-sm:overflow-x-auto">
             <SavedFiltersDropdown
               boardId={board.id}
@@ -4116,7 +4119,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onClose={closeChipEditor}
             />
           )}
-        </>
+        </FilterBarReveal>
       )}
       {/* Always-mounted live region (text swapped inside) so the notice is announced reliably;
           margins live on the inner div so the empty wrapper takes no layout space. */}
