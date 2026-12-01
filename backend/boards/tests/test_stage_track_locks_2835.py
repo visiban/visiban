@@ -13,11 +13,13 @@ PostgreSQL only (row locks are not observable on SQLite).
 """
 
 import threading
+from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import patch
 
+from django.contrib.admin.sites import AdminSite
 from django.db import connection, connections
-from django.test import TransactionTestCase
+from django.test import RequestFactory, TransactionTestCase
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -25,6 +27,7 @@ from boards.models import (
     Board, BoardMembership, Column, CustomFieldDefinition, StageTrack, Swimlane,
     SwimlaneTrackException,
 )
+from boards.admin import ColumnAdmin
 from boards.tests.lock_wait import assert_blocked_on_lock
 
 HOLD_TIMEOUT = 10.0
@@ -148,6 +151,40 @@ class TrackFieldLockTests(TransactionTestCase):
         self.assertFalse(
             SwimlaneTrackException.objects.filter(field_definition=self.legal).exists(),
         )
+
+    def _admin_delete(self, column, *, bulk):
+        """The Django admin's column delete (single or bulk action), as a thread's callable."""
+        request = RequestFactory().post("/admin/boards/column/")
+        request.user = self.user
+        admin = ColumnAdmin(Column, AdminSite())
+        if bulk:
+            admin.delete_queryset(request, Column.objects.filter(pk=column.pk))
+        else:
+            admin.delete_model(request, Column.objects.get(pk=column.pk))
+        return SimpleNamespace(status_code=204)
+
+    def test_admin_column_delete_locks_the_track_fields(self):
+        # Removing lock_track_fields from ColumnAdmin.delete_model lets the save run
+        # to its own cleanup while the delete still holds nothing: no wait, test fails.
+        self._track_both_and_exempt()
+        statuses = self._race(
+            "boards.services.stages.clear_orphan_lane_exceptions",
+            lambda: self._admin_delete(self.build, bulk=False),
+            lambda: self._save_tracks(self.ship, []),
+        )
+        self.assertEqual(statuses, (204, 200))
+        self.assertFalse(SwimlaneTrackException.objects.filter(field_definition=self.legal).exists())
+
+    def test_admin_bulk_column_delete_locks_the_track_fields(self):
+        # Same for ColumnAdmin.delete_queryset (the "delete selected" action).
+        self._track_both_and_exempt()
+        statuses = self._race(
+            "boards.services.stages.clear_orphan_lane_exceptions",
+            lambda: self._admin_delete(self.build, bulk=True),
+            lambda: self._save_tracks(self.ship, []),
+        )
+        self.assertEqual(statuses, (204, 200))
+        self.assertFalse(SwimlaneTrackException.objects.filter(field_definition=self.legal).exists())
 
     def test_stage_save_adding_a_track_waits_for_a_switch_off(self):
         # The switch-off is paused after its under-lock check found no track.
