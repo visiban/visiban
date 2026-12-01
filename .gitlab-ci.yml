@@ -3552,8 +3552,11 @@ frontend-lint:
     # from eslint loading the full working tree. --max-warnings 15 matches the
     # sast job allowance for pre-existing react-hooks/exhaustive-deps warnings.
     - npm run lint -- src/ --max-warnings 15
-    - npx tsc -p tsconfig.app.json --noEmit
-    - npx tsc -p tsconfig.e2e.json --noEmit
+    # tsc gets its own, larger cap: the app project needs about 1.25 GB when
+    # unconstrained and hit "heap limit" at 1024 (exit 134) on both dell and nuc
+    # runners (!2234). ESLint above stays on the job-wide 1024.
+    - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.app.json --noEmit
+    - NODE_OPTIONS="--max-old-space-size=1536" npx tsc -p tsconfig.e2e.json --noEmit
 
 # The type-aware half of the Sonar-mirroring lint rules (#2527):
 # @typescript-eslint/no-floating-promises (typescript:S9383), configured in
