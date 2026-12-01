@@ -3,7 +3,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import CardChildrenTab from '../components/Card/CardChildrenTab'
-import { childrenCount, describeChildrenChange, moveTargetState, useCardChildren, type ChildrenState } from '../components/Card/cardChildren'
+import { childAnalyticsLinks, childrenCount, describeChildrenChange, moveTargetState, useCardChildren, type ChildrenState } from '../components/Card/cardChildren'
 import { ToastContext } from '../contexts/useToast'
 import { ToastProvider } from '../contexts/ToastContext'
 import ChildCardPicker from '../components/Card/ChildCardPicker'
@@ -931,6 +931,21 @@ describe('Children tab remainder (#2209 slice 3)', () => {
   it('links Movement history to the child board History with Parent = this card', () => {
     renderTab(state({ data: read(kids) }))
     expect(screen.getByRole('link', { name: 'Movement history of these children' })).toHaveAttribute('href', '/boards/7?view=history&parent=5')
+  })
+
+  it('links to the child board Analytics filtered to this parent, and not without visible children (#2754)', () => {
+    const { unmount } = renderTab(state({ data: read(kids) }))
+    expect(screen.getByRole('link', { name: 'Flow analytics of these children' })).toHaveAttribute('href', '/boards/7?view=analytics&a_parent=5')
+    unmount()
+    // A child board the viewer cannot open (the count-only read): no link, and nothing names the board.
+    renderTab(state({ data: { count: 3, visible: false, offset: 0, limit: 50, results: [] } }))
+    expect(screen.queryByTestId('children-analytics-link')).toBeNull()
+  })
+
+  it('childAnalyticsLinks: none, one straight link, several listed (#2754)', () => {
+    expect(childAnalyticsLinks([], 5)).toEqual([])
+    expect(childAnalyticsLinks([{ id: 7, name: 'Delivery' }], 5)).toEqual([{ boardId: 7, boardName: 'Delivery', href: '/boards/7?view=analytics&a_parent=5' }])
+    expect(childAnalyticsLinks([{ id: 7, name: 'A' }, { id: 8, name: 'B' }], 5).map((l) => l.href)).toEqual(['/boards/7?view=analytics&a_parent=5', '/boards/8?view=analytics&a_parent=5'])
   })
 
   it('focuses the child a Back link returns to', async () => {
