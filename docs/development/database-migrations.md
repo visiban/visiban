@@ -10,13 +10,79 @@ Build every new index and constraint with `visiban.db_operations`, because `migr
 **The big picture:** PostgreSQL offers a way out, and Visiban requires it. Everything below follows from the rule that `migrate` must never block the product.
 
 !!! info "Related rules"
-    This covers **index and constraint** safety and the
-    [data-backfill recipe](#backfilling-a-column-with-runpython). The adjacent column rules — every new
+    This page covers **index and constraint** safety and the
+    [data-backfill recipe](#backfilling-a-column-with-runpython). The adjacent column rules (every new
     column nullable or defaulted, never drop a column in the migration that removes the ORM
-    reference, rename = add + copy + drop across three releases — live in
-    [Upgrading Visiban](../administration/upgrade.md#zero-downtime-migration-rules). They
-    serve the same zero-downtime goal; only the index and constraint rules on this page are
+    reference, rename = add + copy + drop across three releases) are under
+    [Zero-downtime migration rules](#zero-downtime-migration-rules). They
+    serve the same zero-downtime goal; only the index and constraint rules are
     machine-enforced.
+
+---
+
+## Zero-downtime migration rules
+
+Visiban enforces strict migration authoring rules that make the [standard upgrade sequence](../administration/upgrade.md#standard-upgrade-steps) safe. Use them to evaluate whether a third-party migration or a local customization is safe to run without downtime.
+
+### Why these rules exist
+
+Between [running migrations and restarting the services](../administration/upgrade.md#standard-upgrade-steps), two versions of the application code run against the same database schema: the old code reading the migrated schema, and the new code starting up against it. For zero-downtime upgrades to work, the schema after migration must be fully compatible with both versions simultaneously.
+
+Four patterns break this compatibility — or block the upgrade outright — and are therefore prohibited:
+
+### Rule 1 — Every new column must be nullable or have a default
+
+A `NOT NULL` column without a default added to an existing table blocks any `INSERT` from the old code that does not know about the new column. The old container cannot supply a value for a column it does not know about.
+
+**Safe:** `null=True` or a `db_default=` value on the field (use `db_default=` alongside `default=`: on PostgreSQL a plain Python `default=` is dropped from the database after `AddField`, so old pods can still fail; see [A NOT NULL column with a default](#a-not-null-column-with-a-default)). The old code omits the column from its `INSERT`; PostgreSQL fills in `NULL` or the default.
+
+**Unsafe:** `NOT NULL` with no `db_default=`, even if the field has a Python-level `default=` (PostgreSQL drops that after `AddField`). Every `INSERT` from the old code fails with a constraint violation.
+
+If a column genuinely must be `NOT NULL` with no default, the migration must be split across releases:
+
+1. Release N: add the column as nullable.
+2. Backfill data in a separate, batched data migration (see [Backfilling a column with RunPython](#backfilling-a-column-with-runpython)).
+3. Release N+1: add the `NOT NULL` constraint as a separate migration.
+
+### Rule 2 — Never drop a column in the same migration that removes the ORM reference
+
+When a field is removed from a Django model, the ORM stops referencing it. If the column is also dropped in the same migration, the old code will crash on startup trying to `SELECT` a column that no longer exists.
+
+**Safe sequence:**
+
+1. Release N: remove the field from the model. Do **not** drop the column in the migration — Django will generate `migrations.RemoveField()`, which does drop the column. Replace the `RemoveField` with a no-op (or a `SeparateDatabaseAndState` operation) so the column is retained in the database but ignored by the ORM.
+2. Release N+1: drop the column for real.
+
+### Rule 3 — Column rename = add + copy + drop across three releases
+
+Renaming a column in a single migration causes the old code to fail on every query that references the old name.
+
+**Safe sequence:**
+
+1. Release N: add the new column (nullable), start populating it alongside the old one.
+2. Release N+1: switch all reads and writes to the new column. Retain the old column.
+3. Release N+2: drop the old column.
+
+### Rule 4 — Every index and constraint is built concurrently
+
+The first three rules keep the *schema* compatible across the upgrade window. This one keeps
+`migrate` itself from being the outage.
+
+A plain `CREATE INDEX` or `ALTER TABLE ... ADD CONSTRAINT` holds an `ACCESS EXCLUSIVE` lock on its table for the entire build. Every read and every write to that table blocks until it finishes. On `cards` that is the whole product, and on a large instance an index build is minutes, not milliseconds.
+
+Since 1.2, every index Visiban adds is built with `CREATE INDEX CONCURRENTLY` and every check
+constraint is added `NOT VALID` and validated separately. Neither takes a lock that blocks
+readers or writers, so the [migrate step of an upgrade](../administration/upgrade.md#3-run-migrations) can run while the old containers are still
+serving traffic. A CI gate fails the build on any migration that regresses to the blocking
+form — the rest of this page covers the pattern and the authoring rules.
+
+!!! note "Migrations added before 1.2"
+    Fourteen migrations predate this rule and still build their indexes with a lock. If you are
+    replaying them against an already-populated database — the restore-then-migrate case, for
+    example loading a pre-1.1 dump into a 1.2 deployment — you can build those indexes by hand
+    with `CONCURRENTLY` first and then `migrate --fake` past them. The full list and the exact
+    procedure are in
+    [Database migrations](#the-pre-1081-migrations-decision-and-reasoning).
 
 ---
 
@@ -602,7 +668,7 @@ size and disk, so time the backfill on a production-sized snapshot before you re
 - **No wasted writes:** a 12,000-row run with `BATCH_SIZE` 5000 updated exactly as many rows as
   it filled, confirming no `NULL`-to-`NULL` rewrites.
 
-Operators: see the [1.3 upgrade note](../administration/upgrade.md#upgrading-to-13x).
+Operators: see the [1.3 upgrade note](../administration/upgrade/1.3.md).
 
 ---
 
@@ -861,7 +927,7 @@ matches, and it's on you to make that true.
     anything else.
 
 This procedure is the reason
-[#860's upgrade playbook](../administration/upgrade.md#zero-downtime-migration-rules) can
+[#860's upgrade playbook](#zero-downtime-migration-rules) can
 describe a genuine zero-downtime path across the whole migration history, including the
 fourteen above, without any of them changing.
 
@@ -893,12 +959,12 @@ installs have already run them; these are documented instead.
   migrations restored the database default (`accounts/0038` and `boards/0072`), so a 1.2 GA
   install has it. Both migrations first shipped in `1.2.0-beta.2`, so only an install that
   ran `1.2.0-beta.1` or a 1.2 alpha and has not yet applied them lacks the default, which matters only if an old-release pod inserts rows during the
-  rollout. See the [upgrade guide](../administration/upgrade.md#12-migrations-and-database-defaults).
+  rollout. See the [upgrade guide](../administration/upgrade/1.2.md#12-migrations-and-database-defaults).
 - **`RunPython` UPDATE shares a transaction with `ADD COLUMN`.** `accounts/0030` updates
   `users` in the same transaction as its column additions, so the UPDATE runs while
   `ACCESS EXCLUSIVE` is held. (`accounts/0036` is a standalone `RunPython` with no schema
   change; it only row-locks superuser rows, which is negligible.) Fine for typical sizes; see the
-  [upgrade guide](../administration/upgrade.md#upgrading-to-12x) for very large installs.
+  [upgrade guide](../administration/upgrade/1.2.md) for very large installs.
 - **`boards/0054` overwrites system template columns** by slug, and its reverse restores
   constants rather than prior database values. See the upgrade guide. The forward step
   writes its `NEW_COLUMNS` literals over `BoardTemplate.columns_json` for each slug it lists,

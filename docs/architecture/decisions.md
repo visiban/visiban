@@ -504,7 +504,7 @@ The persona panel estimated "about 5-6 cards per column" at Comfortable. That wa
 **B. Default new boards to Standard.** Change `default="comfortable"` to `"standard"` in `models.py:214`, with an `AlterField` migration. A default-only change on a field with no `db_default` is expected to emit no SQL, which `sqlmigrate` and `migration-check` confirm at implementation. Existing boards keep their stored value.
 - *For:* restores the 1.2 Comfortable card's height for new boards. Agrees with the **Default** preset's Standard ruling (#871). Shows the due date, a second label, weight and attachments on the face.
 - *Against:* new boards lose the subtitle on the face, the redesign's most visible card element. Departs from the reference face. Moves the board default away from the tier the redesign was drawn, reviewed and screenshot-tested at (`e2e/board-redesign.spec.ts` captures Comfortable).
-- *Backward compatibility:* a changed default for an API field. Clients that create boards without `card_density` get Standard. That is not a breaking change under the rules in `CLAUDE.md` (no field removed or retyped), but it changes behavior for existing installs, so it needs a `changed` changelog fragment and a note in `docs/administration/upgrade.md`.
+- *Backward compatibility:* a changed default for an API field. Clients that create boards without `card_density` get Standard. That is not a breaking change under the rules in `CLAUDE.md` (no field removed or retyped), but it changes behavior for existing installs, so it needs a `changed` changelog fragment and a note in the release page under `docs/administration/upgrade/`.
 
 **B2. Also move existing Comfortable boards to Standard.** Rejected. The server cannot tell a defaulted board from one an admin set to Comfortable (see above), so a data migration would overwrite deliberate choices on every install. That breaks the rule against changing behavior for existing installs, and no evidence asks for it.
 
@@ -531,7 +531,7 @@ Why A over B:
 
 - **Either option:** update or delete the "Open for the owner: the default card density for new boards (#2433)" line in `docs/development/board-redesign.md` § Decisions so it does not go stale. The A line below replaces it; under B, replace it with the B outcome.
 - **A:** add a dated note under this record ("Decided \<date\>: Comfortable stays the default; see #2433"), change **Status** to Accepted, and add one line to `docs/development/board-redesign.md` § Decisions: "Decided in #2433: Comfortable stays the default card density for new boards; measured heights are in Technology Decisions." No code, changelog or upgrade note.
-- **B:** a separate implementation MR with: `models.py:214` default and `help_text`, and the migration; `seed_demo_data.py:1093`; `frontend/ui-conventions/cards.md` § Card density table ("Default for") and the blocked-indicator note at line 697 ("`comfortable` is the default for every board created since 1.1"); `docs/features/board.md:376–378`; `docs/features/index.md:383`; `docs/architecture/data-model.md:110` and `:267`; `docs/api/boards.md:78`; a `changed` fragment in `changelog.d/`; a 1.3 note in `docs/administration/upgrade.md`; and the `e2e/board-redesign.spec.ts` captures if the sample board stops naming its density. Gates: `migration-check`, `regression-check`, `api-docs`.
+- **B:** a separate implementation MR with: `models.py:214` default and `help_text`, and the migration; `seed_demo_data.py:1093`; `frontend/ui-conventions/cards.md` § Card density table ("Default for") and the blocked-indicator note at line 697 ("`comfortable` is the default for every board created since 1.1"); `docs/features/board.md:376–378`; `docs/features/index.md:383`; `docs/architecture/data-model.md:110` and `:267`; `docs/api/boards.md:78`; a `changed` fragment in `changelog.d/`; a 1.3 note in `docs/administration/upgrade/1.3.md`; and the `e2e/board-redesign.spec.ts` captures if the sample board stops naming its density. Gates: `migration-check`, `regression-check`, `api-docs`.
 
 **Aside, true under either option:** the `card_density` `help_text` (`models.py:215–225`) still describes the 1.1 tiers ("``dense`` shows everything"), which the redesign no longer matches. It is a source change, so it is out of scope for this docs-only record.
 
@@ -698,7 +698,7 @@ Why C:
   - The guard in each handler, checked on the card row read under a lock, not on the earlier lookup, so an archive that commits between the lookup and the lock is still refused (the pattern `delete_card` uses at `services/cards.py:2984`). What that takes differs by handler (see the paragraph under the table): comment create, attachment upload, and checklist create and edit already hold `lock_card_for_write`, which returns the locked row (`services/cards.py:2181–2184`); each needs to keep that row and check its `archived_at`. The helper itself should not change: it has 11 callers outside tests (5 in `views/cards.py`, 5 in `services/cards.py`, 1 in `admin.py`), and some lock archived cards on purpose (`unarchive_card`, and `archive_card`'s no-op on an already-archived card); checklist reorder takes no card lock today and needs one added before its `bulk_update`; relation create's own `select_for_update()...values_list("pk")` reads only ids and needs to read `archived_at` for the URL card, and it runs only when `connection.features.has_select_for_update` (`views/cards.py:2802`), so the other branch's existence check (`:2829`) needs the guard too; the parent link create's `_lock_endpoints` returns only board ids and needs the same; `set_needed` already holds `lock_card_row`, which returns `archived_at`, so it needs only the check. Under B, each removal handler needs the same treatment. The guard denies when it cannot read the card (#1075): a missing row stays `404`.
   - A test per endpoint and role (the table above as the test plan), next to the active-card case, and one that a removal still works (C).
   - The text below in `docs/features/card-archiving.md` and `docs/api/cards.md`: the five POST and PATCH sections (comment create, attachment upload, relation create, checklist create and checklist edit), plus the reorder section, and the parent link `POST` and Needed sections.
-  - A `changed` fragment in `changelog.d/` and a 1.3 note in `docs/administration/upgrade.md`.
+  - A `changed` fragment in `changelog.d/` and a 1.3 note in `docs/administration/upgrade/1.3.md`.
   - Gates: `regression-check`, `rbac-check`, `security-review`, `api-docs`.
 
 **Docs text pending the ruling (option C).** Not published; true only once the implementation MR lands. For `docs/features/card-archiving.md`, after the **Permission** line:
@@ -714,6 +714,52 @@ Under A, the `card-archiving.md` sentence would instead read: "Comments, attachm
 ---
 
 <a id="group-membership-board-frames"></a>
+
+## Registry retention and release image tags
+
+**Status:** Accepted. Tracking: #1074, #1190, #1196, #1409, #1541; open follow-ups #1541, #1650, #1651.
+
+The current policy and procedures are in [Container image retention](../administration/container-image-retention.md).
+
+### Why the policy is watched
+
+An audit of another project found a GitLab cleanup policy that matched every tag and protected none. Its daily sweep deleted released images weeks after release, so neither a pinned install nor a rollback was possible. The publish jobs had passed, and nothing in the repository recorded the policy. The same audit found a production Compose file defaulting to the mutable `latest` tag, which cannot be verified against a signature or rolled back.
+
+So Visiban records its policy in the repository, checks that released images still pull (`check-release-images`), signs release digests, and makes `APP_VERSION` [required](../administration/upgrade/1.2.md).
+
+### What the keep-regex protects
+
+- **Release tags**, anchored to a strict semver shape. The earlier unanchored `v.*` also retained the per-arch working tags forever. The anchored form was applied through the API with the native arm64 work, on a branch that never merged, so the setting changed before the documentation did.
+- **`latest`**, explicitly. It survived only because every `main` merge re-pushed it, which fails once `main` is idle for 90 days. `main` builds now go to `:main`, so nothing else would keep `latest` alive. Before that split, GitLab `:latest` was an unreleased amd64-only build that disagreed with GHCR.
+- **Cosign `.sig`/`.att` tags**, exactly that shape. No signed release had reached 90 days when this was added, so nothing was lost.
+- **Not `MAJOR.MINOR` aliases.** This reads as an accident of the anchoring, not a recorded choice.
+
+### Per-arch tags are left to each registry
+
+Deleting them right after manifest assembly was rejected. On GHCR a version delete removes the platform manifest, breaking `docker pull` and orphaning its signature and SBOM. Pushing a throwaway manifest onto the tag and deleting that leaves untagged platform manifests, which a common cleanup workflow would delete. A manifest-level delete on GitLab has the same effect. Only GitLab's tag delete removes a tag alone, and the existing cleanup policy already does that without giving the tag pipeline a registry-delete credential.
+
+`main` stays amd64-only because arm64 builds would serialize every merge through one runner, a cost nobody has measured.
+
+### Not yet verified
+
+- That a signed release older than 90 days still verifies on the GitLab registry. The first, `v1.2.0-beta.1`, reaches that age around 2027-01-10 (#1541).
+- That GitLab garbage collection keeps manifests an index references. The first real sweep is expected around 2026-12-28 (#1651, due 2026-12-28).
+- A safe way to remove per-arch tag names on GHCR (#1650).
+
+---
+
+## Public demo mode
+
+**Status:** Accepted. Tracking: #1034, #1179, #1180, #1199, #1206, #1907.
+
+Settings and operation are in [Demo data](../administration/demo-data.md#hosted-demo-instance).
+
+- **A deployment mode, not a role.** `POST /api/v1/boards/` and `POST /api/v1/groups/{id}/boards/` make any authenticated caller the ADMIN of the board they create, so a published credential of any role is one request from owning something. The middleware refuses by default, so a route added later stays refused until someone allows it.
+- **No account lockout for the published login.** Anyone knows the password, so anyone could send five wrong ones and lock every visitor out, repeatably (`accounts.serializers.LoginSerializer` makes the exemption).
+- **A whole-database reset.** Deleting boards leaves sessions and some tables behind (`BoardEvent.board_id` is deliberately not a foreign key), so a per-row reset would leak rows across resets.
+- **No MCP and no tokens on the hosted demo.** Publishing a credential on a public site is a security decision the project chose not to make.
+
+---
 
 ## Board-channel frames for a group join or group role change
 

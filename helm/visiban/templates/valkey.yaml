@@ -24,7 +24,7 @@ Names are chosen for a non-breaking `helm upgrade` from the subchart:
 
 Valkey holds only ephemeral data in Visiban (the Channels layer on db 0, the
 Django cache on db 1 — no sessions, no queue), so the switch loses nothing that
-is not rebuilt on its own. See docs/administration/upgrade.md.
+is not rebuilt on its own. See docs/administration/upgrade/1.2.md.
 */}}
 {{- if include "visiban.valkeyEnabled" . }}
 {{- $persist := .Values.valkey.primary.persistence }}

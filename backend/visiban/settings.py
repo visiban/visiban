@@ -614,7 +614,7 @@ if ATTACHMENT_MAX_PER_CARD < 0 or ATTACHMENT_MAX_BYTES_PER_CARD < 0:
 # `analytics_too_large` (rows a pass folds and drops card by card count
 # against a fixed multiple of it, analytics_admission.STREAMED_ROWS_MULTIPLE). Size a pod as: baseline memory + ANALYTICS_MAX_CONCURRENT
 # x one request's peak at ANALYTICS_MAX_MOVEMENTS < the pod's memory limit
-# (docs/administration/configuration.md). Unlike the ATTACHMENT_MAX_* quotas,
+# (docs/administration/limits.md). Unlike the ATTACHMENT_MAX_* quotas,
 # 0 is not "no limit": there is no off switch, and 0, a negative number or a
 # non-integer stops startup. Blank keeps the default. ANALYTICS_MAX_SECONDS
 # bounds how long one admitted request runs (deadline checks between queries
@@ -711,7 +711,7 @@ BOARD_EVENT_RETENTION_DAYS = env.int("BOARD_EVENT_RETENTION_DAYS", default=30)
 # value at read time, so a settings override cannot fail a public request.
 SHARE_BOARD_CACHE_TTL_SECONDS = env.int("SHARE_BOARD_CACHE_TTL_SECONDS", default=15)
 
-# Outbound webhooks (#863) — docs/administration/configuration.md#webhooks.
+# Outbound webhooks (#863) — docs/administration/limits.md#webhooks.
 # Off by default. When on, board admins can register signed outbound POSTs for
 # their board's change feed; `manage.py dispatch_webhooks` delivers them.
 # Refused while DEMO_MODE is on (system check webhooks.E001).

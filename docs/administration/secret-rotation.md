@@ -38,7 +38,7 @@ Django uses `SECRET_KEY` to sign cookies, sessions, CSRF tokens, and password re
 
     To decouple the two, set a dedicated `VISIBAN_SECRET_ENCRYPTION_KEY` **before** you
     first store an SMTP password. See
-    [Configuration → Email](configuration.md#email-smtp).
+    [Email](email.md).
 
 !!! warning "Rotating this key also invalidates every stored webhook *(1.3+)*"
 

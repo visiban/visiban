@@ -259,7 +259,7 @@ which signed the web app user out until they signed in again (#2143). The browse
 The Analytics endpoints (`summary`, `analytics` and every `metrics/*` except
 [`metrics/parents`](boards.md#get-apiv1boardsidmetricsparents), see
 [Boards](boards.md#flow-metrics)) are admitted through an operator-configurable
-concurrency limit and size limit ([Analytics limits](../administration/configuration.md#analytics-limits)).
+concurrency limit and size limit ([Analytics limits](../administration/limits.md#analytics-limits)).
 These codes and settings follow the 1.0+ compatibility rules.
 
 When no slot comes free within a few seconds (or the server already has its

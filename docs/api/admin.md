@@ -231,7 +231,7 @@ opaque string rather than failing on it.
 > **Added in 1.2**
 
 DB-backed outbound SMTP configuration. See
-[Configuration → Email](../administration/configuration.md#email-smtp) for the operator
+[Email](../administration/email.md) for the operator
 guide.
 
 ### `GET /api/v1/admin/email-settings/`
@@ -534,7 +534,7 @@ Clearing `is_site_admin` revokes the user's unused site invite links. Site invit
 
 Deactivate a user account and transfer ownership of any boards they own to other members.
 
-**Watch out:** Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](boards.md#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](groups.md) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](boards.md#board-sharing) the user enabled, and each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade.md#upgrading-to-12x), #1939).
+**Watch out:** Deactivation also deletes the user's personal access tokens and API auth token, revokes the user's unused site invite links and *(1.2+)* their pending [board invites](boards.md#board-invites) (`revoked_by` is the caller; each board gets an `invite_link.revoked` event) and *(1.2+)* their active, unused [group invite links](groups.md) (each affected group receives an `invite_link.revoked` event). Consumed single-use links are left as they are. *(1.2+)* It also turns off every public [board share link](boards.md#board-sharing) the user enabled, and each affected board receives a `board.updated` event and, *(1.3+)* for board admins only, a [`share_link.updated`](websockets.md#share-link-events-since-13) event. Links enabled before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier), record no enabler and no longer resolve from the upgrade on, whoever is deactivated ([upgrade notes](../administration/upgrade/1.2.md), #1939).
 
 *(1.3+)* Each board whose ownership the `transfers` list moves receives a `board.updated` event on its [board channel](websockets.md#board-channel) with the new `owner`, recorded in the board's change feed, and a board in a group also receives it on that [group's channel](websockets.md#group-channel-since-11), so open board pages and group board lists show the new owner without a reload. Before 1.3 the transfer sent no event (#1741).
 

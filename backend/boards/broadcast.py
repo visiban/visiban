@@ -414,7 +414,7 @@ def persist_board_event(
 
     The lock is one lock-table entry per distinct board per transaction, so a
     transaction that writes events on thousands of boards needs a larger
-    ``max_locks_per_transaction`` (see docs/administration/configuration.md).
+    ``max_locks_per_transaction`` (see docs/administration/sizing.md).
     ``board.deleted`` takes no lock. It is only ever written by the transaction
     that deletes its board. Once that commits, no reader can open the board's
     feed: the REST feed answers ``404`` and the board's webhooks are deleted

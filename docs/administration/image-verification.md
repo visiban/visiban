@@ -15,11 +15,13 @@ Run `cosign verify` against any release image or the Helm chart to confirm Visib
 
 **How it works:** signatures and attestations are stored in the same registry as the image, so each registry carries its own copy. Verify against the registry you actually pull from.
 
+- **Tag names:** cosign stores them as tags named `sha256-<64 hex>.sig` and `sha256-<64 hex>.att`, one per signed or attested digest.
 - **GHCR** keeps its copies indefinitely.
-- **The GitLab registry's** cleanup policy keep-regex protects signature and attestation tags, so they are kept as long as the image ([#1541](https://gitlab.com/visiban/visiban/-/issues/1541)).
+- **The GitLab registry's** cleanup policy keep-regex protects exactly that tag shape (`sha256-`, 64 lowercase hex characters, `.sig` or `.att`), so they are kept as long as the image. Other `sha256-*` tags are not protected.
 - **A nightly CI job,** `check-release-attestations`, re-verifies the newest signed releases' signatures and SBOM attestations on both registries (releases cut before image signing shipped are skipped unless backfilled), so a sweep or delete does not go unnoticed. See [CI gate self-tests](../development/ci-gates.md).
+- **If one is deleted,** the backfill job can re-attach it, under a [different identity](#older-releases).
 
-**Go deeper:** [Container image retention](container-image-retention.md#signature-and-sbom-attestation-tags-1153).
+**Go deeper:** [Container image retention](container-image-retention.md#signature-and-sbom-attestation-tags).
 
 A signature is valid when its Sigstore certificate says it was issued to Visiban's GitLab CI pipeline. Every command below pins that identity:
 
@@ -117,7 +119,7 @@ Maintainers can bring a published release up to the same bar without re-cutting 
 
 In the other direction, the tag pipeline's attest jobs skip a digest **only** if it already carries a signature or SBOM from a release tag pipeline. A backfill (`main`) signature does not satisfy them, so the tag job signs anyway. On GHCR, every release cut after this feature shipped therefore verifies with the tag-only `IDENTITY`, even if the backfill job touched those digests first.
 
-**Exception: a GitLab registry release whose signatures were re-attached.** The GitLab registry's cleanup keep-regex protects signature and attestation tags ([#1541](https://gitlab.com/visiban/visiban/-/issues/1541)), so tag-pipeline signatures are not swept. If they are deleted anyway (for example by hand) and the backfill job re-attaches them, the new copies on `registry.gitlab.com/visiban/visiban` carry the `@refs/heads/main` identity. The tag-only `IDENTITY` and the exact-release form then **fail** for that release on that registry; use the backfill regexp below. The same release on GHCR still verifies with the tag-only identity, because GHCR never sweeps.
+**Exception: a GitLab registry release whose signatures were re-attached.** The GitLab registry's cleanup keep-regex protects signature and attestation tags, so tag-pipeline signatures are not swept. If they are deleted anyway (for example by hand) and the backfill job re-attaches them, the new copies on `registry.gitlab.com/visiban/visiban` carry the `@refs/heads/main` identity. The tag-only `IDENTITY` and the exact-release form then **fail** for that release on that registry; use the backfill regexp below. The same release on GHCR still verifies with the tag-only identity, because GHCR never sweeps.
 
 A backfilled release's certificate identity ends in `@refs/heads/main` rather than
 `@refs/tags/v…`, because a released tag cannot be re-run without moving it. The tag-only

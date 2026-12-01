@@ -124,6 +124,9 @@ export const sidebar = [
     items: pages('administration', [
       ['', 'Overview'],
       ['configuration', 'Configuration'],
+      ['email', 'Email'],
+      ['limits', 'Limits'],
+      ['sizing', 'Sizing'],
       ['site-admins', 'Site Admins'],
       ['admin-panel', 'Admin Panel'],
       ['maintenance-mode', 'Maintenance Mode'],
@@ -138,6 +141,10 @@ export const sidebar = [
       ['secret-rotation', 'Secret Rotation'],
       ['backup-and-restore', 'Back Up and Restore'],
       ['upgrade', 'Upgrading'],
+      ['upgrade/1.3', 'Upgrade to 1.3'],
+      ['upgrade/1.2', 'Upgrade to 1.2'],
+      ['upgrade/1.1', 'Upgrade to 1.1'],
+      ['upgrade/1.0', 'Upgrade to 1.0'],
       ['zero-downtime-upgrade', 'Zero-Downtime Upgrade Playbook'],
     ]),
   },
@@ -189,6 +196,7 @@ export const sidebar = [
     label: 'Contributing',
     collapsed: true,
     items: pages('development', [
+      ['local-configuration', 'Local Configuration'],
       ['testing', 'Testing'],
       ['a11y-axe', 'Accessibility Scans (axe-core)'],
       ['database-migrations', 'Database Migrations'],

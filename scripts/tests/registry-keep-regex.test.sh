@@ -9,10 +9,8 @@
 #   * LIVE  — the recorded-policy JSON block (the one carrying `next_run_at`)
 #             directly under "## GitLab container registry", before its first
 #             `###` subsection;
-#   * #1541 — the PUT body in "### #1541 update"; it set the live policy, so it
-#             must equal LIVE;
-#   * #1190 — the PUT body in "### #1190 update" (historical);
-#   * `v.*` — the unanchored form named in "### History" (historical).
+#   * APPLY — the PUT body in "### Apply the policy"; it is the command that
+#             sets the live policy, so it must equal LIVE.
 #
 # LIVE is checked against the tag shapes the release pipeline actually pushes:
 #
@@ -24,12 +22,9 @@
 #     and SBOM attestations of those digests (#1153), ARE kept (#1541), and
 #     nothing looser than that exact shape.
 #
-# The historical regexes are checked for why each was replaced: #1190 kept
-# releases and `latest` but not `.sig`/`.att`; `v.*` also kept per-arch tags.
-#
 # Negative controls re-run the checks on mutated copies of the page and assert
 # they go red: a live block without the `.sig`/`.att` alternative, an
-# unanchored live block, and a #1190 PUT body loosened to `v.*`.
+# unanchored live block, and an APPLY body loosened to `v.*`.
 #
 # It also checks that .gitlab-ci.yml still names the per-arch tags with the
 # `-amd64` / `-arm64` suffix, so the sample tags below cannot silently stop
@@ -58,9 +53,7 @@ CI = open(ci_path, encoding="utf-8").read()
 KEEP_RE = r'"name_regex_keep":\s*"((?:[^"\\]|\\.)*)"'
 JSON_BLOCK = re.compile(r"```json\n(.*?)\n```", re.S)
 H_GITLAB = "## GitLab container registry"
-H_1190 = "### #1190 update: `latest` added to the keep-regex"
-H_1541 = "### #1541 update: cosign `.sig`/`.att` tags added to the keep-regex"
-H_HISTORY = "### History: the semver-anchored form predates #1190"
+H_APPLY = "### Apply the policy"
 
 
 def section(doc, heading):
@@ -157,28 +150,8 @@ def evaluate(doc, ci):
     for t in COSIGN:
         check(f"live: cosign tag {t!r} is kept (#1541)", kept(LIVE, t))
 
-    # Historical regexes, and why each was replaced.
-    put1541 = put_body_regexes(doc, H_1541)
-    check("#1541 PUT body equals the live regex (it set the live policy)",
-          put1541 == [live])
-    put1190 = put_body_regexes(doc, H_1190)
-    check("#1190 section has exactly one PUT body regex", len(put1190) == 1)
-    if len(put1190) == 1:
-        R1190 = compile_gitlab(put1190[0])
-        for t in RELEASES + ["latest"]:
-            check(f"#1190: release/latest tag {t!r} was kept", kept(R1190, t))
-        for t in PER_ARCH:
-            check(f"#1190: per-arch tag {t!r} was NOT kept", not kept(R1190, t))
-        for t in COSIGN:
-            check(f"#1190: cosign tag {t!r} was NOT kept (why #1541 replaced it)",
-                  not kept(R1190, t))
-    hist = section(doc, H_HISTORY)
-    check("History section still names the unanchored `v.*` form",
-          "`v.*`" in hist)
-    VSTAR = compile_gitlab("v.*")
-    for t in PER_ARCH[:2]:
-        check(f"`v.*`: per-arch tag {t!r} was kept (why it was anchored)",
-              VSTAR.fullmatch(t) is not None)
+    apply = put_body_regexes(doc, H_APPLY)
+    check("apply command PUT body equals the live regex", apply == [live])
 
     return done()
 
@@ -203,26 +176,28 @@ def control(desc, mutated, marker):
 
 ctl_passed = ctl_failed = 0
 lb = live_block(DOC) or ""
-put1190_raw = []
-for b in re.findall(r"```bash\n(.*?)\n```", section(DOC, H_1190), re.S):
-    put1190_raw += re.findall(KEEP_RE, b)
+live_raw = re.findall(KEEP_RE, lb)
+apply_sec = section(DOC, H_APPLY)
 controls = []
-if lb and put1190_raw:
+if len(live_raw) == 1 and len(put_body_regexes(DOC, H_APPLY)) == 1:
+    def with_regex(text, value):
+        return re.sub(KEEP_RE, lambda m: f'"name_regex_keep": "{value}"', text)
+
+    no_cosign = live_raw[0].replace(r"|sha256-[0-9a-f]{64}\\.(sig|att)", "")
     controls = [
         ("live block without the .sig/.att alternative",
-         DOC.replace(lb, re.sub(KEEP_RE, lambda m: f'"name_regex_keep": "{put1190_raw[0]}"', lb), 1),
+         DOC.replace(lb, with_regex(lb, no_cosign), 1),
          "live: cosign tag"),
         ("unanchored live block",
-         DOC.replace(lb, re.sub(KEEP_RE, lambda m: '"name_regex_keep": "v.*"', lb), 1),
+         DOC.replace(lb, with_regex(lb, "v.*"), 1),
          "live: per-arch working tag"),
-        ("#1190 PUT body loosened to v.*",
-         DOC.replace(f'"name_regex_keep": "{put1190_raw[0]}"', '"name_regex_keep": "v.*"', 1)
-         if DOC.count(f'"name_regex_keep": "{put1190_raw[0]}"') == 1 else DOC,
-         "#1190: per-arch tag"),
+        ("apply command body loosened to v.*",
+         DOC.replace(apply_sec, with_regex(apply_sec, "v.*"), 1),
+         "apply command PUT body"),
     ]
 else:
     ctl_failed += 1
-    print("  FAIL: negative controls could not locate the live or #1190 block")
+    print("  FAIL: negative controls could not locate the live or apply block")
 for desc, mutated, marker in controls:
     p, f = control(desc, mutated, marker)
     ctl_passed += p

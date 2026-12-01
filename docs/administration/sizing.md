@@ -1,0 +1,197 @@
+# Size the backend, database and Valkey
+
+The Helm defaults fit a small team: raise backend memory before a large board with long history opens Analytics.
+
+**Why it matters:** An undersized backend pod is OOM-killed, which drops every WebSocket.
+
+**The big picture:** [backend memory and CPU](#backend-memory-and-cpu-sizing), [database connection pool](#database-connection-pool), [PostgreSQL lock table](#postgresql-lock-table-and-the-change-feed), [Valkey](#valkey-memory-limit-and-eviction). Per-request bounds are in [Limits](limits.md).
+
+## Backend memory and CPU sizing
+
+Opening Analytics on a big board is the request that pushes the backend past its memory limit.
+
+**By the numbers:**
+
+- The chart sets `backend.resources` to `requests: 100m / 256Mi` and `limits: 500m / 1Gi`.
+- Idle, the backend uses about 115 MB.
+- One Analytics overview on a 12k-card board peaked at 551 MB of process memory, and on a 2.4k-card board with three years of history it peaked at 1.1 GB.
+
+!!! warning "512 MB is too small for an old, large board"
+    A 512 MB backend limit is too small for a board with about three years of history and 12k active cards. On such a board, one cumulative-flow day drill-down (`?date=`) peaked at 676-720 MB of process memory. The chart's default `limits.memory` is `1Gi`.
+
+### Suggested memory tiers
+
+Use these as a starting point for `backend.resources.limits.memory`, and raise it if the pod restarts with `OOMKilled`.
+
+| Tier | Suggested `limits.memory` | Suggested `requests.memory` |
+|---|---|---|
+| Small | `512Mi` | `256Mi` (the default) |
+| Medium | `1Gi` (the default) | `512Mi` |
+| Large | `2Gi` | `1Gi` |
+
+**Yes, but:**
+
+- **Small:** up to about 2.4k active cards and under a year of history. `1Gi` also works.
+- **Medium:** up to about 12k active cards with under a year of history, or about 2.4k active with 1 to 2 years of history, or about 12k active with 3 years of history at `ANALYTICS_MAX_CONCURRENT=1`.
+- **Large:** larger than that, or `ANALYTICS_MAX_MOVEMENTS` raised or `ANALYTICS_MAX_CONCURRENT` above 1. The highest process peak measured was 1,956 MB, so this tier leaves only about 190 MB over that burst peak.
+- **How solid they are:** apart from the 3-year, 12k-card board (peak 720 MB, which fits `1Gi`), the tiers are interpolated from the [earlier peaks](#earlier-measurements), not measured per tier. Process memory for 12k cards with a year of history was never measured.
+
+```yaml
+backend:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+```
+
+**CPU:** the [earlier latencies](#earlier-measurements) are from a laptop on a full core. The default `cpu: 500m` limit roughly doubles the wall time of a heavy request. Raise `limits.cpu` if Analytics on a large board feels slow. If you enable `backendAutoscaling`, keep `requests.cpu` set, because the autoscaler needs it.
+
+!!! warning "Memory is not given back after a burst"
+    `daphne` keeps its high-water mark. After a burst of Analytics requests the process does not give the memory back: it sat at 703 MB before the next burst after a 1,128 MB peak, and at 1,407 MB after a 1,956 MB peak. A pod that survived one heavy open starts the next one closer to its limit. This is CPython allocator behavior (arenas and fragmentation), not a leak in Visiban code, and it was not proven to grow without bound. Leave headroom above the peak, not just above idle.
+
+**Watch out:**
+
+- **Namespace quotas:** the default `limits.memory` of `1Gi` means the pod may use up to 1 GiB before it is OOM-killed. If the namespace has a ResourceQuota on `limits.memory` or a LimitRange max below `1Gi`, raise it, or set `backend.resources.limits.memory: 512Mi`. Requests and scheduling do not depend on the limit. See [Upgrading to 1.3.x](upgrade/1.3.md).
+- **Refused requests:** a request that would hold more than `ANALYTICS_MAX_MOVEMENTS` movement rows is refused with `analytics_too_large`, and each process computes at most `ANALYTICS_MAX_CONCURRENT` Analytics requests at once (see [Analytics limits](limits.md#analytics-limits)). If you raise `limits.memory` for a large board, raise `ANALYTICS_MAX_MOVEMENTS` with it, or that board's Analytics stays refused.
+- **Restarts:** `daphne` has no `--max-requests`. If memory keeps climbing between Analytics bursts, restart the backend pods on a schedule, for example `kubectl -n <namespace> rollout restart deployment -l app.kubernetes.io/instance=<release>,app.kubernetes.io/component=backend` (in-flight requests can be cut and WebSocket clients reconnect). Tuning `MALLOC_ARENA_MAX` or `PYTHONMALLOC` is untested for Visiban, so measure before and after if you try it.
+
+### Measured on a 3-year board
+
+The current code was measured on 2026-11-25, over three runs (the third is job 18367981631):
+
+- **Fixture:** `seed_demo_data --scale 100 --aged-generations 12`, which gave 11,990 active and 143,880 archived cards (12 generations, about 3 years).
+- **Setup:** the NUC runner, `daphne`, `DEBUG=False`, `ANALYTICS_MAX_CONCURRENT=1`.
+
+| Request | Result |
+|---|---|
+| `metrics/cumulative-flow/?date=` drill-down | Peak process memory 676-720 MB |
+| `metrics/cumulative-flow/` (no `date`) | Refused with `422 analytics_too_large` |
+| `metrics/overview/?days=90` | Refused with `422` |
+| Concurrent Analytics opens | Peak process memory 572 MB |
+
+**Yes, but:**
+
+- **Drill-down:** 720 MB on the first run, 678 MB on the second (10 requests, about 5.1-5.8 s each, 218,843 streamed rows) and 676 MB on the third.
+- **Refusals:** 150,001 held movements is over `ANALYTICS_MAX_MOVEMENTS=150000`. The overview is refused on the same count.
+- **Concurrent opens:** from the third run.
+- **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.
+- **Known limits on a board that old:** see [Known limits on old boards](../features/analytics.md#known-limits-on-old-boards).
+
+### Earlier measurements
+
+These are upper-bound figures for the current Overview. They were measured on 2026-11-20 on code that sent 8 requests per Analytics overview open (`analytics/?days=90`, `analytics/?days=365`, the `metrics/*` endpoints and `summary`). Opening the overview now sends only `metrics/overview/?days=90` (`analytics/?days=90` is sent when the Table view opens or Export CSV is clicked).
+
+| Largest board | Cards / movements | Largest single request (peak Python allocation) | Overview, 8 requests serial |
+|---|---|---|---|
+| 2.4k active, 80 days of history | 2,395 / 24,919 | `analytics/?days=365`: 0.49 s, 29 MB | 1.4 s |
+| 2.4k active, plus 1 year archived | 11,947 / 124,255 | `analytics/?days=365`: 1.95 s, 137 MB | 4.6 s |
+| 2.4k active, plus 3 years archived | 31,051 / 322,927 | `metrics/*`: 1.4-1.6 s, 186 MB | 10.0 s |
+| 12k active, 80 days of history | 12,058 / 124,374 | `analytics/?days=365`: 2.26 s, 144 MB | 7.4 s |
+| 12k active, plus 1 year archived | 60,262 / 621,534 | `analytics/?days=365`: 9.58 s, 691 MB | 22.9 s |
+
+**Yes, but:**
+
+- Process memory is higher than the Python allocation in the table: about 115 MB idle, plus the request, plus memory the process keeps.
+- These numbers come from a local run (Apple Silicon laptop, PostgreSQL 17, `DEBUG=False`, an aged copy of the demo seed), before the current code and the [Analytics limits](limits.md#analytics-limits). Current code should shrink most of these numbers. Treat them as a floor, not a guarantee, and re-measure on your own data.
+
+**Go deeper:** [Helm chart README](https://gitlab.com/visiban/visiban/-/blob/main/helm/visiban/README.md#backend-sizing), [Kubernetes install](../getting-started/kubernetes.md).
+
+## Database connection pool
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+By default each HTTP request opens and closes its own PostgreSQL connection. Set `DATABASE_POOL=true` to have each backend process share a [psycopg connection pool](https://www.psycopg.org/psycopg3/docs/advanced/pool.html) instead, which removes the connect and authentication cost per request.
+
+| Variable | Description | Default |
+|---|---|---|
+| `DATABASE_POOL` | Enables the connection pool | `false` |
+| `DATABASE_POOL_MIN_SIZE` | Connections each process keeps open | `2` |
+| `DATABASE_POOL_MAX_SIZE` | Most connections each process opens | `10` |
+
+**Yes, but:**
+
+- **`DATABASE_POOL`:** applies only to PostgreSQL; with another engine it is ignored with a warning. Visiban sets `CONN_MAX_AGE=0` for you when the pool is on, as Django requires. Helm: `backend.settings.dbPool.enabled`.
+- **`DATABASE_POOL_MIN_SIZE`:** must be at least 1. Helm: `backend.settings.dbPool.minSize`.
+- **`DATABASE_POOL_MAX_SIZE`:** must be at least `DATABASE_POOL_MIN_SIZE`. Helm: `backend.settings.dbPool.maxSize`.
+
+**When the pool is full:** a request needs a connection for as long as its view runs, on its own thread. When more than `DATABASE_POOL_MAX_SIZE` requests are in flight in one process, the extra ones queue for a free connection and raise `PoolTimeout` (a `500`) after the 30-second default timeout of psycopg_pool's `ConnectionPool`. Raise `DATABASE_POOL_MAX_SIZE` before `max_connections` is the limit you hit, or add replicas.
+
+**Health checks:** with the pool on, Visiban also enables Django's `CONN_HEALTH_CHECKS`, so a connection that died (PostgreSQL restart or failover) is replaced instead of being handed to a request.
+
+**Sizing:** the pool is per process, so the worst case is `DATABASE_POOL_MAX_SIZE` x processes per replica x replicas. Keep that below PostgreSQL's `max_connections` (default 100), leaving headroom for migrations and admin sessions, or put pgBouncer in front.
+
+- The migrate init container, the CronJobs and the scheduler inherit the same environment, so each of them also opens up to `DATABASE_POOL_MIN_SIZE` connections while it runs; count them too.
+- The migration lock connection deliberately bypasses the pool.
+- See [Scaling](../architecture/scaling.md).
+
+## PostgreSQL lock table and the change feed
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A transaction that writes [change feed](../api/events.md) events holds one PostgreSQL advisory lock per board it writes events on, until it commits. The lock lets feed readers tell that no lower event id is still committing. Writers never wait for each other on it.
+
+**By the numbers:** PostgreSQL keeps every session's locks in one shared table of `max_locks_per_transaction × (max_connections + max_prepared_transactions)` entries: 6,400 at the defaults (64 × 100).
+
+- An ordinary write uses one or two entries.
+- The largest case in the product is deactivating or deleting an account that has pending invite links on many boards, which uses one entry per such board.
+- Deleting boards, including a bulk delete in the Django admin, uses none for the deleted boards themselves, plus one per other board where a deleted card was blocking a card (that card gets a `card.updated`).
+
+A single transaction therefore only nears the limit when it writes events on thousands of boards. If a write fails with `out of shared memory` and the hint `You might need to increase max_locks_per_transaction`, raise `max_locks_per_transaction` in `postgresql.conf` (or the chart's PostgreSQL configuration) and restart PostgreSQL.
+
+## Valkey memory limit and eviction
+
+Valkey holds only short-lived state, and every key is written with a TTL. Nothing in Valkey is a system of record: PostgreSQL is.
+
+- **Channels layer** (db 0): WebSocket groups.
+- **Django cache** (db 1): rate-limit counters, single-use WebSocket tickets, Git lens fetch locks, filter caches and, if you set a cache `SESSION_ENGINE`, sessions.
+
+Without a ceiling, Valkey grows until the container or pod is OOM-killed, which drops every WebSocket connection. Visiban therefore ships a ceiling and an eviction policy in all three deployments:
+
+| Deployment | Ceiling | Policy | How to change it |
+|---|---|---|---|
+| Development `docker-compose.yml` | `256mb` | `volatile-lru` | Edit the `valkey` service `command` |
+| Production `docker-compose.prod.yml` | `256mb` | `volatile-lru` | Set `VALKEY_MAXMEMORY` in `.env` (for example `512mb`) |
+| Helm chart | `128mb` (pod limit is `192Mi`) | `volatile-lru` | `valkey.primary.maxmemory` and `valkey.primary.maxmemoryPolicy` |
+
+**Why `volatile-lru` and not `allkeys-lru`.** `volatile-lru` evicts only keys that carry a TTL and returns an error on a write that would need to evict a key without one. Today that is the same set of keys, but it means a future key that must not disappear (a lock or counter written without an expiry) is never silently dropped. `noeviction` is the wrong choice here: at the ceiling it would make every Channels and cache write fail, which is an outage rather than a degraded cache.
+
+**What eviction costs.** Keys go in least-recently-used order, so under sustained pressure an idle user's cache entry, ticket or counter can be evicted early. The effects are small and self-healing:
+
+- A cache miss recomputes.
+- A WebSocket reconnects with a fresh ticket.
+- A rate-limit window restarts.
+- A cache-backed session signs the user out.
+
+If `evicted_keys` in `valkey-cli INFO stats` keeps rising, raise the ceiling rather than the policy. Keep the ceiling below the container or pod memory limit, because AOF rewrites and client buffers need headroom.
+
+Under Helm, a `maxmemory` line in `valkey.commonConfiguration` comes after the chart's own and wins. Set `valkey.primary.maxmemory` to an empty string to remove the ceiling. For an external Valkey or Redis (`externalRedis`), set `maxmemory` and `maxmemory-policy volatile-lru` on that server yourself.
+
+### If Valkey goes down
+
+A Valkey outage does not take the app offline. The readiness probe stays `200` and reports `{"status": "degraded"}`, so pods stay in the Service.
+
+> **Changed in 1.3**
+
+- **Ordinary REST requests keep working.** The global `anon` and `user` rate limits fail open: they are not enforced until Valkey returns. Maintenance mode, registration mode and the uploads toggle are read from the database instead.
+- **The Git lens board fails closed** (experimental, `GIT_LENS_ENABLED`): it returns `503` with `code: "lens_unavailable"` and makes no GitHub or GitLab request until Valkey returns, because its fetch budgets and lock live in Valkey.
+- **Security rate limits fail closed.** Login (including the failed-login lockout), registration, password change and reset, user search, invite-link and share-link redemption, and the other endpoints with their own limit return `500` until Valkey returns, rather than run without brute-force protection. With the default database session engine, signed-in users keep their sessions.
+- **Realtime updates stop** until Valkey returns.
+
+Alert on Valkey's own metrics or on the `Readiness degraded: cache` and `Cache unreachable` log lines, not on the readiness probe. See [Health API](../api/health.md#get-apihealthreadiness).
+
+**Cache timeouts.** Every cache call gives up after a bounded wait, so a Valkey that is unreachable without refusing connections (a dropped route, a firewall that discards packets, a node that disappeared) fails fast instead of hanging each request.
+
+| Variable | Description | Default |
+|---|---|---|
+| **`REDIS_CACHE_SOCKET_CONNECT_TIMEOUT` <span class="vb-version" title="Added in 1.3">1.3+</span>** | Seconds to wait for a connection to the cache | `0.5` |
+| **`REDIS_CACHE_SOCKET_TIMEOUT` <span class="vb-version" title="Added in 1.3">1.3+</span>** | Seconds to wait for each cache reply | `0.5` |
+
+**Yes, but:**
+
+- **`REDIS_CACHE_SOCKET_CONNECT_TIMEOUT`:** the connection is the one to `REDIS_CACHE_URL`. Must be greater than 0. Keep it below 1 unless you also raise the readiness probe's `timeoutSeconds`. Helm: `backend.settings.cacheTimeouts.connectSeconds`.
+- **`REDIS_CACHE_SOCKET_TIMEOUT`:** must be greater than 0. Helm: `backend.settings.cacheTimeouts.socketSeconds`.
+- **Readiness probe:** it makes one cache call, so its answer arrives inside the 1-second Kubernetes default probe timeout.
+- **Realtime:** the timeouts apply to the Django cache only. The Channels connection keeps its own settings, because it holds blocking reads open on purpose.

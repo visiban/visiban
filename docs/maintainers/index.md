@@ -11,11 +11,13 @@ documentation; see [Administration](../administration/index.md) for that audienc
 
 | Guide | Description |
 |---|---|
+| [CI Variables](ci-variables.md) | The GitLab CI/CD variables the pipeline needs, and the CI-only schema-fuzz overrides |
 | [CI Runners](ci-runners.md) | Self-hosted runner inventory, which jobs need them and why, the untagged-fallthrough trap |
 | [Tokens and Rotation](tokens-and-rotation.md) | Every PAT and CI credential: scope, owner, storage, expiry, and how to rotate it |
 | [Renovate](renovate.md) | Automated dependency-bump MRs: what it covers, the policy, and the one-time bot account, `RENOVATE_TOKEN` and schedule setup |
 | [Known CI Failures](known-ci-failures.md) | Failure signature → root cause → fix, so the next person greps instead of re-deriving |
 | [Hosted Demo](demo-deploy.md) | try.visiban.com: where it runs, the out-of-band preconditions CI cannot check, install, tunnel, and the deployment record |
+| [Demo site content](demo-site-content.md) | What `seed_demo_data --demo-site` seeds, board by board |
 | [SonarCloud Runbook](sonarcloud.md) | The nightly `sonar:scan`: `SONAR_TOKEN`, the pipeline schedule, what to do when it is yellow, and the hotspot-review rule |
 | [Deferred Security Follow-ups](security-deferred-label.md) | The `security::deferred` label, the accepted-risk note format, and how `/pre-release` and `/release` block on open ones |
 | [Security Scanners](security-scanners.md) | Which CI security scanner blocks a merge, the semgrep severity gate, and how to accept a finding with an expiring suppression, and the record of the `postcss-selector-parser` npm override |
@@ -39,7 +41,7 @@ The version-string half of a release is enforced by a gate rather than by memory
   tag.
 
     The `/release` skill drafts it (headline features, action-required changes with a link to
-    `docs/administration/upgrade.md`, an upgrade-urgency line), gets it approved, and passes it as
+    `docs/administration/upgrade/<X.Y>.md`, an upgrade-urgency line), gets it approved, and passes it as
     `scripts/release.sh --summary-file <path>` (or `RELEASE_SUMMARY_FILE`). The script refuses a
     stable `X.Y.0` with no file (`RELEASE_SKIP_SUMMARY=1` bypasses it), refuses a missing or
     blank file, and refuses a file for a pre-release.

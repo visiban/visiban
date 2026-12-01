@@ -156,7 +156,7 @@ Other Linux distributions, for example RHEL, may exhibit similar issues. They ar
 
     Deploying `./helm/visiban` from `main` therefore needs a
     `backend.image.tag` built from the same commit or later. See the
-    [1.2 upgrade notes](../administration/upgrade.md#upgrading-to-12x).
+    [1.2 upgrade notes](../administration/upgrade/1.2.md).
 
     ```bash
     helm upgrade --install visiban-demo ./helm/visiban \

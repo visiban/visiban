@@ -11,14 +11,15 @@ Run `helm upgrade` with the new image tags and let Kubernetes roll the backend o
     replica. If you run Visiban with Docker Compose on a single host, follow the
     [Standard upgrade steps](upgrade.md#standard-upgrade-steps) in the main upgrade guide
     instead — that path already applies while the old container keeps serving traffic
-    during migration, but there is no second replica to roll traffic across.
+    during migration, but there is no second replica to roll traffic across. Running more
+    than one backend without the chart? See [Multi-replica deployments](#multi-replica-deployments).
 
 **The big picture:** this playbook rolls a **1.x → 1.(x+1) minor or patch** upgrade across a multi-replica Helm deployment with no downtime window. It covers pre-flight checks, the rolling deploy itself, and how to roll back if something goes wrong mid-rollout. It assumes the install path in [Kubernetes (Helm)](../getting-started/kubernetes.md) and a `backendReplicaCount` of 2 or more (the `values-prod.yaml` overlay default).
 
 **Out of scope:** major version upgrades (`1.x → 2.0`), which are covered per-release in the [Release-specific upgrade notes](upgrade.md#release-specific-upgrade-notes), and multi-region coordination.
 
 **How it works:** the migration-safety rules this playbook relies on (nullable-first columns, add-then-drop column removal, add+copy+drop renames, concurrently-built indexes) are the same rules every Visiban code change follows. They are documented in full in
-[Zero-downtime migration rules](upgrade.md#zero-downtime-migration-rules) and enforced on every
+[Zero-downtime migration rules](../development/database-migrations.md#zero-downtime-migration-rules) and enforced on every
 migration by the `migration-check` CI job (see
 [Database migrations](../development/database-migrations.md)). The release contract behind
 them — never remove a field, never rename an env var, never change a WebSocket event shape —
@@ -34,7 +35,7 @@ rules make possible.
 Work through this before touching the cluster.
 
 1. **Read the changelog for every version between your current release and the target.**
-   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade.md#upgrading-to-12x).
+   Focus on `changed` and `security` entries. `added` entries are additive and rarely affect an upgrade, but `changed` covers behavior shifts (an env var default, a WebSocket payload addition, a Helm values key) and `security` entries sometimes require a post-upgrade action, like the `find_cross_board_cards` command in the [1.2 data-integrity note](upgrade/1.2.md).
 
     ```bash
     # From a checkout at the target tag
@@ -50,7 +51,7 @@ Work through this before touching the cluster.
    confirm the target release before assuming that holds for yours too. If a maintenance
    window is called for, stop here and follow that note instead of this playbook.
 
-3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](upgrade.md#upgrading-to-13x).
+3. **Time the data backfills on a copy of your database if your tables are large.** 1.3 includes data backfills, notably `boards.0120` (every existing `card_activities` row) and `boards.0152` (custom field "changed at" times, which fills nothing on an upgrade from a released 1.2.x). Both run in batches and are designed for a rolling upgrade. See [its upgrade note](upgrade/1.3.md).
 
 4. **Scan the target release's migration files yourself** if you want a second signal beyond
    the changelog, or if you're upgrading across several versions at once:
@@ -108,7 +109,7 @@ helm upgrade visiban helm/visiban \
 Migrations run as a **`migrate` init container on the backend `Deployment` itself** — not a
 separate Helm hook Job. (An earlier chart version used a `pre-install`/`pre-upgrade` hook Job;
 that broke a fresh `helm install`, where the hook ran before the bundled PostgreSQL Service
-existed. See [Upgrading to 1.2.x](upgrade.md#upgrading-to-12x) if you're coming from a chart
+existed. See [Upgrading to 1.2.x](upgrade/1.2.md) if you're coming from a chart
 version old enough to have used it.) Each new pod the rolling update creates — one per replica,
 in sequence — runs three init containers in order before its `backend` container starts:
 `migrate`, `collectstatic`, then `bootstrap`.
@@ -124,7 +125,7 @@ Because `backendReplicaCount` can be more than 1, more than one new pod's `migra
 - `backend.migrate.connectTimeout` (default `300`) bounds how long a pod waits for the database to accept a connection at all. It is generous, since on a fresh install PostgreSQL may still be starting.
 - `backend.migrate.lockTimeout` (default `900`) bounds how long a replica waits for another replica's in-flight migration to finish before giving up. Raise it if your largest migration (an index build on `cards`, for example) can plausibly run longer than 15 minutes.
 
-The schema each `migrate` run leaves behind is safe for both old and new backend code (the point of the [zero-downtime migration rules](upgrade.md#zero-downtime-migration-rules)), so old pods keep serving correctly while new pods migrate and start.
+The schema each `migrate` run leaves behind is safe for both old and new backend code (the point of the [zero-downtime migration rules](../development/database-migrations.md#zero-downtime-migration-rules)), so old pods keep serving correctly while new pods migrate and start.
 
 ### Step 2 — Watch the rollout's migrate init containers
 
@@ -202,8 +203,8 @@ Stop and use a maintenance window instead of the rolling procedure above when an
 are true for the release you're upgrading to:
 
 - The changelog or version-specific upgrade notes call out a required maintenance window
-  (search for "Maintenance window required" under
-  [Release-specific upgrade notes](upgrade.md#release-specific-upgrade-notes) — every
+  (search for "Maintenance window required" on the
+  [release pages](upgrade.md#release-specific-upgrade-notes) — every
   instance so far has been a pre-1.0 → 1.0 migration, not a 1.x → 1.x one).
 - Your migration scan in checklist step 4 surfaces a `RemoveField`, `DeleteModel`, or raw
   `DROP` that the changelog doesn't explain — treat an unexplained destructive operation as a
@@ -273,10 +274,85 @@ helm rollback visiban <previous-revision> --namespace visiban
 
 ---
 
+## Multi-replica deployments
+
+!!! tip "Rolling a Helm deployment with zero downtime"
+    This section explains why running migrations separately from replica startup matters. For
+    the step-by-step rolling upgrade on Helm/Kubernetes (pre-upgrade checklist, watching each
+    new pod's `migrate` init container, verifying a partial rollout, and rolling back
+    mid-upgrade), see [The rolling upgrade](#2-the-rolling-upgrade).
+
+!!! warning
+    Running `migrate` inside the container startup command is unsafe when `backendReplicaCount > 1`.
+
+`docker-compose.prod.yml` already keeps migrations out of the backend container: the
+one-shot `backend-init` service runs `migrate` and `collectstatic`, and `backend` starts only
+after it exits successfully. The backend container itself runs only the idempotent
+`ensure_site_admin` bootstrap before `daphne`. The risk below applies if you replace that
+layout with a startup command that migrates — for example on Docker Swarm, a second Compose
+host, or a hand-written Kubernetes manifest — because then every replica races to apply the
+same migrations on startup. **Watch out:** Django's migration executor is not safe to run
+concurrently — two containers applying the same migration at the same time will conflict at the
+database level and may leave the schema in an inconsistent state.
+
+**Recommended approach for multi-replica deployments:**
+
+Run migrations as a dedicated pre-deploy step before scaling up any application replicas.
+
+=== "Docker Compose"
+
+    ```bash
+    # 1. Run migrations once, in a separate container, before any replicas start.
+    docker compose -f docker-compose.prod.yml run --rm backend python manage.py migrate
+
+    # 2. Start (or restart) application replicas.
+    docker compose -f docker-compose.prod.yml up -d --scale backend=3 --no-deps backend
+    ```
+
+    The `--no-deps` flag prevents Compose from restarting `db` and `valkey`.
+
+=== "Kubernetes"
+
+    Define a Kubernetes `Job` (or an init container on the `Deployment`) that runs `python manage.py migrate`. Set the `Deployment` to depend on the `Job` completing successfully, or use a deployment pipeline step that runs the job before updating the `Deployment` image tag.
+
+    A minimal job manifest:
+
+    ```yaml
+    apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: visiban-migrate
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: migrate
+              image: registry.example.com/visiban-backend:v1.1.0
+              command: ["python", "manage.py", "migrate"]
+              envFrom:
+                - secretRef:
+                    name: visiban-env
+    ```
+
+    Run this job to completion before applying the updated `Deployment`.
+
+    !!! tip "The Helm chart already handles this"
+        If you deploy with the bundled chart you do not need any of the above.
+        Each backend pod runs `python manage.py migrate_with_lock` as an init
+        container, which serializes concurrent replicas on a PostgreSQL advisory
+        lock: exactly one replica applies migrations, the others wait for it and
+        then start. The lock is session-scoped, so a pod killed mid-migration
+        releases it instead of blocking the next deploy. See
+        [Kubernetes (Helm)](../getting-started/kubernetes.md). The same command
+        works for hand-rolled manifests — use it in place of bare `migrate`.
+
+---
+
 ## Related pages
 
-- [Upgrading Visiban](upgrade.md) — Docker Compose upgrade steps, the full zero-downtime
-  migration rules, version-compatibility reference, and release-specific notes
+- [Upgrading Visiban](upgrade.md) — Docker Compose upgrade steps, version-compatibility
+  reference, rollback, and links to each release's notes
 - [Database migrations](../development/database-migrations.md) — index and constraint
   concurrency rules and the `migration-check` CI enforcement
 - [Kubernetes (Helm)](../getting-started/kubernetes.md) — install, scaling, and the

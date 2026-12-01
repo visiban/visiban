@@ -144,7 +144,7 @@ Go to **Site admin → Invite links** to generate a new invite link. Send the li
 It stops creating accounts when:
 
 - its sender is deactivated, is no longer a site admin, or is no longer an admin of the group
-- email invites are turned off (`INVITE_EMAIL_ENABLED=false`, see [Configuration](configuration.md)), including invites already sent
+- email invites are turned off (`INVITE_EMAIL_ENABLED=false`, see [Email invites](email.md#email-invites)), including invites already sent
 
 Emailed invites from group admins who are not site admins, and every shareable group link, only work for people who already have an account; the group panel tells those senders so. See [Groups](../features/groups.md#new-users-on-invite-only-instances).
 
@@ -185,7 +185,7 @@ Site admins can also have Visiban **email an invite** straight to an address. Un
 - **Limits:** emailed links have their own limit of 200 pending, and don't count against the 50 shareable links.
 - **What's stored:** the address is not stored. The `202` response includes `already_registered`, saying whether it already belongs to an account (the email is sent either way), and never the raw token.
 - **On failure:** if the mail server rejects the message, the endpoint returns `502` with a sanitized error `code` and revokes the link automatically.
-- **Availability:** `invite_email_available` on `GET /api/v1/auth/site-config/` tells clients whether sending is currently possible. Emailing requires working outbound email and can be switched off with `INVITE_EMAIL_ENABLED=false` (see [Configuration](configuration.md)). If emailing isn't available (email isn't set up, or `INVITE_EMAIL_ENABLED` is off), the section points you to **Site admin → Email** instead; on a demo site it just says email invites are disabled.
+- **Availability:** `invite_email_available` on `GET /api/v1/auth/site-config/` tells clients whether sending is currently possible. Emailing requires working outbound email and can be switched off with `INVITE_EMAIL_ENABLED=false` (see [Email invites](email.md#email-invites)). If emailing isn't available (email isn't set up, or `INVITE_EMAIL_ENABLED` is off), the section points you to **Site admin → Email** instead; on a demo site it just says email invites are disabled.
 - **Binding:** the invite is bound to the address you entered. Only a sign-up with that address (capitalization and surrounding spaces ignored) can use it.
 
 **Yes, but:** following the link does not verify the recipient's address. Registration still follows the normal email-verification setting.

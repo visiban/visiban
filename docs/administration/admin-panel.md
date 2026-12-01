@@ -42,7 +42,7 @@ Configure the SMTP server for password-reset and email-verification messages, wi
 
 *(1.3+)* **Who can change it:** only a superuser. Other site admins can view the settings and send a test email, but the fields are read-only for them. If none of your admins is a superuser, create one with `python manage.py createsuperuser` (see [Site admins](site-admins.md)).
 
-**Yes, but:** this is available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](../administration/configuration.md#configuring-smtp-from-the-admin-ui).
+**Yes, but:** this is available only when the deployment has not pinned `EMAIL_BACKEND`/`backend.email.backend` to an explicit value. See [Configuring SMTP from the admin UI](../administration/email.md#configuring-smtp-from-the-admin-ui).
 
 ### Maintenance mode
 
@@ -171,7 +171,7 @@ Deactivated accounts cannot log in. No data is deleted. Click **Reactivate** to 
 
 Consumed single-use links are left as they are.
 
-*(1.2+)* It also turns off any public board share link the user turned on (links turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no admin and stop working at the upgrade instead; see the [upgrade notes](upgrade.md#upgrading-to-12x)); see [Board sharing](../features/board.md#when-a-share-link-ends-automatically).
+*(1.2+)* It also turns off any public board share link the user turned on (links turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no admin and stop working at the upgrade instead; see the [upgrade notes](upgrade/1.2.md)); see [Board sharing](../features/board.md#when-a-share-link-ends-automatically).
 
 #### Make admin / Demote admin
 
