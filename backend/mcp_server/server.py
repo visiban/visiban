@@ -470,7 +470,8 @@ def build_mcp_server():
     @mcp.tool(
         name="board_flow_metrics",
         description=(
-            "Flow metrics for a board over the last window_days (1-365, default 90, the REST default), optionally cut "
+            "Flow metrics for a board over the last window_days (1-365, default 90, the REST default) or over from_date/to_date "
+            "(YYYY-MM-DD, inclusive, in the board's time zone, at most 366 days; not with window_days), optionally cut "
             "to one swimlane_id and/or one label_id (cards now in that swimlane / carrying that label): cycle_time and lead_time (sample_size, percentiles p50/p85/p95 in days; lead time runs from creation to done), "
             "throughput (completions per whole ISO week), wip (cards per not-done column) and "
             "blocked (blocked days in total, per column, and top reasons). A percentile is null "
@@ -484,10 +485,12 @@ def build_mcp_server():
     )
     @_throttled(compute=True)
     async def board_flow_metrics(
-        board_id: int, window_days: int = 90, swimlane_id: int | None = None, label_id: int | None = None,
+        board_id: int, window_days: int | None = None, swimlane_id: int | None = None, label_id: int | None = None,
+        from_date: str | None = None, to_date: str | None = None,
     ) -> _TOOL_RESULT:
         return await request_sync_to_async(tools.board_flow_metrics)(
             board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id,
+            from_date=from_date, to_date=to_date,
         )
 
     @mcp.tool(
@@ -516,7 +519,8 @@ def build_mcp_server():
         name="needs_attention",
         description=(
             "The Analytics page's Needs attention list for a board: live cards outside done that are blocked, "
-            "in progress longer than the cycle-time p85 of the last window_days (1-365, default 90), or stalled "
+            "in progress longer than the cycle-time p85 of the last window_days (1-365, default 90) or of from_date/to_date "
+            "(YYYY-MM-DD, at most 366 days; not with window_days), or stalled "
             "(not moved for longer than the board's staleness threshold). Optionally cut to one swimlane_id and/or "
             "one label_id. items carry card_uid, column_uid, age_days, unmoved_days, reasons and block_reason, "
             "in progress first by age; cards names each listed card (id, title, swimlane, assignee username). "
@@ -526,11 +530,12 @@ def build_mcp_server():
     )
     @_throttled(compute=True)
     async def needs_attention(
-        board_id: int, window_days: int = 90, swimlane_id: int | None = None, label_id: int | None = None,
-        limit: int = 100,
+        board_id: int, window_days: int | None = None, swimlane_id: int | None = None, label_id: int | None = None,
+        limit: int = 100, from_date: str | None = None, to_date: str | None = None,
     ) -> _TOOL_RESULT:
         return await request_sync_to_async(tools.needs_attention)(
             board_id=board_id, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
+            from_date=from_date, to_date=to_date,
         )
 
     # ── Resources (#513) — board:// and card://, all board roles ──

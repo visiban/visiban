@@ -509,7 +509,7 @@ The `blocked` block follows the window, `swimlane_id` (since #2280) and `label_i
 
 All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spends from the [compute bucket](#rate-limiting).
 
-**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`, the REST `days` default); `swimlane_id` (integer, optional, must belong to the board); `label_id` (integer, optional, must belong to the board; *new in 1.3*, #2789): only cards now carrying that label, the REST `label_id` filter.
+**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`, the REST `days` default); `from_date`, `to_date` (`YYYY-MM-DD` strings, optional, *new in 1.3*, #2789: an inclusive date range in the board's [`time_zone`](boards.md#boards) instead of a rolling window, with the REST `from_date`/`to_date` rules: not together with `window_days`, `from_date` not after `to_date`, at most 366 days, and a missing end filled in like REST's, `to_date` today and `from_date` 89 days before it); `swimlane_id` (integer, optional, must belong to the board); `label_id` (integer, optional, must belong to the board; *new in 1.3*, #2789): only cards now carrying that label, the REST `label_id` filter.
 
 **Watch out:** A value that reaches the tool out of range, or a swimlane or label that is not on the board, is a `validation_error` keyed by the argument. Type coercion and the rejection of non-integers (`30.5`, `"abc"`) are done by the MCP SDK's input schema, as for every tool. A swimlane or label of another board and a nonexistent one get the same message.
 
@@ -519,8 +519,9 @@ All board roles may call `board_flow_metrics`; it needs only `mcp:read` and spen
 
 | Key | Shape |
 |---|---|
-| `window_days`, `swimlane_id`, `label_id` | The arguments applied (`label_id` *new in 1.3*, #2789; `null` when not given). |
-| `window` | `{start, end}`, ISO 8601 UTC timestamps: `[now − window_days × 24h, now)`, elapsed time, the same in every board time zone. |
+| `window_days`, `swimlane_id`, `label_id` | The arguments applied (`label_id` *new in 1.3*, #2789; `null` when not given). `window_days` is `null` when a date range was used. |
+| `from_date`, `to_date` | *New in 1.3* (#2789). The date range applied, with a missing end filled in; both `null` for a rolling window. |
+| `window` | `{start, end}`, ISO 8601 UTC timestamps: for a rolling window `[now − window_days × 24h, now)`, elapsed time, the same in every board time zone; for a date range, from midnight at the start of `from_date` to midnight after `to_date` in the board's time zone. |
 | `cycle_time` | `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`. Days; cards that completed in the window. Each percentile is `null` below its sample-size floor (5, 7, 20). |
 | `lead_time` | *New in 1.3* (#2756). `{definition, sample_size, excluded_incomplete_history, percentiles: {p50, p85, p95}}`: from when a card was created to its first entry into a done column, for the cards whose first completion falls in the window, with the same sample-size floors as `cycle_time`. The per-card `samples` are left out. |
 | `split_work_days`, `split_wait_days`, `split_finished` | *New in 1.3* (#2751). The board-level work/wait split of In-period visits to gated stages, as on the `board` row of REST `metrics/swimlanes/`. `split_work_days` and `split_wait_days` are `null` on a board with no gated stage or with fewer than 5 cards; `split_finished` is `null` with no gated stage. |
@@ -555,11 +556,11 @@ Cards that have been in their current column longer than the given percentile of
 
 The Analytics page's **Needs attention** list: live cards outside done that are blocked, in progress for longer than the cycle-time p85, or stalled (not moved for longer than the board's staleness threshold). It is the REST `GET /boards/{id}/metrics/attention/` response for `days=window_days` and the same filters, built by the same function from the same loader, so the two list the same cards in the same order. All board roles; `mcp:read`; compute bucket.
 
-**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
+**Arguments:** `board_id` (integer, required); `window_days` (integer 1 to 365, default `90`; it moves only the cycle-time p85, as on REST); `from_date`, `to_date` (`YYYY-MM-DD`, optional, same rules as on `board_flow_metrics`, replacing `window_days` for that p85); `swimlane_id`, `label_id` (integers, optional, each must belong to the board, same messages as `board_flow_metrics`); `limit` (integer 1 to 100, default `100`).
 
 **Errors:** `board_not_found`, `validation_error`, and `analytics_busy`, `analytics_timeout`, `analytics_too_large` (see [Tool errors](#tool-errors)). It never waits for an analytics slot.
 
-**Returns:** `{window_days, swimlane_id, label_id, window, definition, stalled_threshold_days, cycle_time_percentiles, items, items_total, sampled, cards}`.
+**Returns:** `{window_days, from_date, to_date, swimlane_id, label_id, window, definition, stalled_threshold_days, cycle_time_percentiles, items, items_total, sampled, cards}`.
 
 - `items`: `{card_uid, column_uid, swimlane_id, age_days, unmoved_days, reasons, block_reason}`, in progress first by age, then the rest by days without movement. `reasons` holds any of `blocked`, `past_p85`, `stalled`.
 - `items_total` is the number listed before the cut; `sampled` is `true` when it exceeds `limit`.
