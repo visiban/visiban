@@ -137,7 +137,7 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => Promise.resolve(args[4] === undefined ? full : cut))
       const user = userEvent.setup()
       renderTable()
-      expect(await screen.findByTestId('dwell-swimlanes-note')).toHaveTextContent('Sub-column medians are shown for the first 100 swimlanes.')
+      expect(await screen.findByTestId('dwell-swimlanes-note')).toHaveTextContent('Sub-column medians are shown for the 100 swimlanes with the most stalled cards and hot cells.')
       expect(exportFetches()).toHaveLength(0)
       await user.click(screen.getByRole('button', { name: 'Export CSV' }))
       await vi.waitFor(() => expect(blobs).toHaveLength(1))

@@ -140,7 +140,7 @@ export function swimlanesNote(data: AnalyticsData, canExport = false): string | 
   }
   // A cut sub-column median renders as "—", the same as "no sample" (#2833), so say it was cut.
   if (data.sub_column_medians_truncated) {
-    parts.push(`Sub-column medians are shown for the first ${n(data.sub_column_medians_row_limit ?? 0)} swimlanes.${canExport && !rowsCapped(data) ? " Export CSV includes them all." : ""}`);
+    parts.push(`Sub-column medians are shown for the ${n(data.sub_column_medians_row_limit ?? 0)} swimlanes with the most stalled cards and hot cells.${canExport && !rowsCapped(data) ? " Export CSV includes them all." : ""}`);
   }
   return parts.length ? parts.join(" ") : null;
 }

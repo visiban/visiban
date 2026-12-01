@@ -1561,7 +1561,8 @@ def _flow_date_range(board, *, window_days, from_date, to_date, now):
     """``(flow_range, errors, window_days, dates)`` for a rolling window or a date range (#2789).
 
     The REST ``FlowMetricsQuerySerializer`` rules, so MCP cannot reach a range
-    REST refuses: ISO dates inside its bounds, from <= to, at most
+    REST refuses, except that MCP is stricter on the format (only ``YYYY-MM-DD``;
+    REST's parser also takes compact and ISO week dates): dates inside its bounds, from <= to, at most
     ``_MAX_FLOW_RANGE_DAYS`` days, and never both ``window_days`` and dates. A
     missing end is filled like REST's (``to_date`` today in the board's zone,
     ``from_date`` the default range before it). ``window_days`` is None and
@@ -1587,8 +1588,8 @@ def _flow_date_range(board, *, window_days, from_date, to_date, now):
         if value is None:
             continue
         try:
-            # ``fromisoformat`` also takes ``20260101``; REST's DateField takes only YYYY-MM-DD.
-            # Python 3.11+ also takes ISO week dates (``2026-W01-1``, 10 characters); REST rejects them.
+            # ``fromisoformat`` also takes ``20260101`` and ISO week dates (``2026-W01-1``), as does REST's DateField;
+            # MCP documents and accepts only YYYY-MM-DD, so it is stricter than REST here.
             if not (isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value, flags=re.ASCII)):
                 raise ValueError
             parsed[name] = datetime.date.fromisoformat(value)

@@ -706,15 +706,15 @@ class LabelFilterAndAttentionTests(McpFlowFixture):
         result = self.call("needs_attention", board_id=self.board.id, to_date=only_to)
         self.assertEqual(result["to_date"], only_to)
 
-    def test_invalid_ranges_are_refused_with_rest_rules(self):
+    def test_invalid_ranges_are_refused(self):
         good = self.dates(10, 1)
         cases = {
             "both window and dates": ({"window_days": 30, **good}, "window_days"),
             "reversed": ({"from_date": good["to_date"], "to_date": good["from_date"]}, "from_date"),
             "too long": ({"from_date": "2020-01-01", "to_date": "2026-01-01"}, "to_date"),
             "not a date": ({"from_date": "yesterday"}, "from_date"),
-            "iso week date": ({"from_date": "2026-W01-1"}, "from_date"),
-            "compact iso": ({"from_date": "20260101"}, "from_date"),
+            "iso week date (REST accepts, MCP does not)": ({"from_date": "2026-W01-1"}, "from_date"),
+            "compact iso (REST accepts, MCP does not)": ({"from_date": "20260101"}, "from_date"),
             "not a string": ({"to_date": 20260101}, "to_date"),
             "out of bounds": ({"from_date": "1900-01-01", "to_date": "1900-02-01"}, "from_date"),
         }
