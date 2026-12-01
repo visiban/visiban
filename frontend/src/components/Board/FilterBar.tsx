@@ -196,7 +196,9 @@ interface Props {
    */
   onChangeUndoable?: (next: FilterState, message: string) => void;
   /** #2696 — click or Enter on a chip: open the Filter panel on that field's editor; Esc returns focus to `from`. */
-  onEditChip?: (rowId: string, from: HTMLElement) => void;
+  onEditChip?: (rowId: string, from: HTMLElement, chipKey: string) => void;
+  /** #2741 — the chip whose anchored editor is open. */
+  editingChipKey?: string | null;
   /** #2696 — "+N more": open the Filter panel on the Active section, focusing the first row the bar does not show. */
   onShowMoreChips?: (rowId: string, from: HTMLElement) => void;
 }
@@ -288,7 +290,7 @@ const FACET_OPTIONS: { value: FacetId; label: string }[] = [
   { value: "blocked", label: "Blocked" },
 ];
 
-export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips }: Props) {
+export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null }: Props) {
   const activeCount = countActiveFilters(filters);
   // #2205 — the swimlane fields this viewer may rule on. Admin-only fields are
   // offered to admins only: their values are never sent to other roles.
@@ -440,7 +442,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           colorDot={chip.colorDot}
           avatarUser={chip.avatarUser}
           field={chipFieldName(chip.key)}
-          onEdit={onEditChip ? (el) => onEditChip(chipRowId(chip.key), el) : undefined}
+          onEdit={onEditChip ? (el) => onEditChip(chipRowId(chip.key), el, chip.key) : undefined}
+          expanded={editingChipKey === chip.key}
           onDismiss={() => dismissWithUndo(`${chip.label} removed`, chip.onDismiss)}
         />
       ),
@@ -457,7 +460,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             label={chip.label}
             dataLaneChip
             field={onEditChip ? "Lanes" : undefined}
-            onEdit={onEditChip ? (el) => onEditChip("lanes", el) : undefined}
+            onEdit={onEditChip ? (el) => onEditChip("lanes", el, "lanes") : undefined}
             onDismiss={() => {
               if (!filters.laneFilter) return;
               const laneFilter = removeLaneItem(filters.laneFilter, chip.id);

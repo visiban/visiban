@@ -207,7 +207,7 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 7. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
 8. The card, card peek or Analytics drill-down.
 9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
-10. A menu or popover on the board or page (View, Lanes, Matrix Dimensions, board switcher, health status, account menu).
+10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, Matrix Dimensions, board switcher, health status, account menu).
 11. Text being edited on the board (add card, rename, search).
 12. The Matrix cell panel, while focus is inside it.
 13. The navigation drawer, connection status, and the bulk-delete confirmation.

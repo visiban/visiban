@@ -55,8 +55,9 @@ describe('FilterChip', () => {
     expect(chip.className).toContain('max-sm:min-h-11')
     expect(chip.className).toContain('bg-primary-emphasis/10')
     expect(chip.className).toContain('text-info-on-tint')
-    // The chip redirects to the Filters panel, so it never claims to open a popup itself.
-    expect(chip).not.toHaveAttribute('aria-haspopup')
+    // #2741 — the chip opens its editor popover.
+    expect(chip).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('renders label text', () => {

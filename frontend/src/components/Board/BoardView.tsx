@@ -82,6 +82,9 @@ import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
 import { useFilterUndo } from "../../hooks/useFilterUndo";
 import { useAppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import FilterResultCount from "./FilterResultCount";
+import FilterChipEditor, { type ChipEditorRequest } from "./FilterChipEditor";
+import { addedValues, recordRecent } from "../../utils/filterRecent";
+import { captureMenuAnchor } from "../../utils/menuAnchor";
 import KeyboardShortcutsOverlay from "./KeyboardShortcutsOverlay";
 import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
@@ -2937,6 +2940,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
     setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
   }, []);
+  // #2741 — a chip edits in a popover anchored to it. Lane rules keep their own popover, and a phone keeps the
+  // Filters sheet: the bar there scrolls sideways and a soft keyboard would resize an anchored popover away.
+  const [chipEditor, setChipEditor] = useState<ChipEditorRequest | null>(null);
+  const closeChipEditor = useCallback(() => setChipEditor(null), []);
+  const editChip = useCallback((rowId: string, from: HTMLElement, chipKey: string) => {
+    const anchor = captureMenuAnchor(from);
+    if (isPhone || rowId === "lanes" || !anchor) return requestPanel("editor", rowId, from);
+    setChipEditor((open) => (open?.chipKey === chipKey ? null : { rowId, chipKey, field: from.dataset.chipField ?? "Filter", chip: from, anchor }));
+  }, [isPhone, requestPanel]);
+  // The popover belongs to the bar: hiding the bar, or leaving the board's cards, takes it with it.
+  useEffect(() => {
+    if (!showFilters || childrenMode || view !== "board") setChipEditor(null);
+  }, [showFilters, childrenMode, view]);
   // "Show filter bar" in the no-match state lands on the bar's first chip, so one filter can go instead of all.
   const focusFirstChipRef = useRef(false);
   const showFilterBarFromNoMatch = useCallback(() => {
@@ -4064,7 +4080,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 setFilters(next);
               }}
               onChangeUndoable={changeWithUndo}
-              onEditChip={(rowId, from) => requestPanel("editor", rowId, from)}
+              onEditChip={editChip}
+              editingChipKey={chipEditor?.chipKey ?? null}
               onShowMoreChips={(rowId, from) => requestPanel("active", rowId, from)}
               searchRef={searchRef}
               isSearching={isSearching}
@@ -4083,6 +4100,22 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </div>
             <HideFilterBarButton onHide={() => { setShowFilters(false); focusFiltersTrigger(); }} />
           </div>
+          {chipEditor && (
+            <FilterChipEditor
+              key={chipEditor.chipKey}
+              board={board}
+              request={chipEditor}
+              filters={effectiveFilters}
+              onChange={(next) => {
+                endFilterUndoRun();
+                // #2693 — a value applied in an editor enters Recent, as one applied in the panel's row does.
+                const added = addedValues(effectiveFilters, next);
+                if (added.length > 0) recordRecent(board.id, currentUser?.id ?? null, added, () => true);
+                setFilters(next);
+              }}
+              onClose={closeChipEditor}
+            />
+          )}
         </>
       )}
       {/* Always-mounted live region (text swapped inside) so the notice is announced reliably;

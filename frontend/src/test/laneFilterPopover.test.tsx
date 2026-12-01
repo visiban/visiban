@@ -533,7 +533,7 @@ describe('lane chips: edit and undo (#2696)', () => {
     render(<Harness initial={lf} barProps={{ onEditChip: onEdit, onChangeUndoable: undoable }} />)
     const chip = screen.getByRole('button', { name: 'Lanes: AE is Priya. Enter to edit, Delete to remove.' })
     await user.click(chip)
-    expect(onEdit).toHaveBeenCalledWith('lanes', chip)
+    expect(onEdit).toHaveBeenCalledWith('lanes', chip, 'lanes')
     act(() => chip.focus())
     await user.keyboard('{Delete}')
     expect(undoable).toHaveBeenCalledWith(expect.objectContaining({ laneFilter: expect.anything() }), 'Lanes: AE is Priya removed')

@@ -5027,6 +5027,25 @@ describe('BoardView lane filters (#2205)', () => {
       expect(within(panel).getByRole('button', { name: 'High only' })).toHaveAttribute('aria-pressed', 'false')
     })
 
+    it('a bar chip opens its editor popover, not the panel, and hiding the bar closes it (#2741)', async () => {
+      const user = userEvent.setup()
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      const chip = document.createElement('span')
+      chip.dataset.chipField = 'Priority'
+      document.body.appendChild(chip)
+      const props = () => capturedFilterBarProps as unknown as { onEditChip: (row: string, el: HTMLElement, key: string) => void; editingChipKey: string | null }
+      act(() => { props().onEditChip('priority', chip, 'priority:high') })
+      expect(screen.getByRole('dialog', { name: 'Edit Priority filter' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull()
+      expect(props().editingChipKey).toBe('priority:high')
+      await user.click(within(screen.getByRole('dialog', { name: 'Edit Priority filter' })).getByRole('checkbox', { name: 'High' }))
+      expect(screen.getByRole('button', { name: /^Filters, 1 active/ })).toBeInTheDocument()
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.queryByRole('dialog', { name: 'Edit Priority filter' })).toBeNull()
+      chip.remove()
+    })
+
     it('the Lanes row closes the panel and opens the filter bar for the Lanes popover', async () => {
       const lanesDef = {
         id: 1, uid: 'sfuid0000001', name: 'F1', field_type: 'text' as const, choices: [], position: 1,
