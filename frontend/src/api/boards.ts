@@ -534,7 +534,7 @@ export const getChildrenSettingBlockers = (id: number) =>
 export const getDefaultChildBoardOptions = (id: number) =>
   client.get<DefaultChildBoardOptions>(`/api/v1/boards/${id}/default-child-board-options/`).then((r) => r.data);
 
-/** `GET /boards/{id}/delete-impact/` (board owner or site admin). */
+/** `GET /boards/{id}/delete-impact/` (board owner or a user with access to all content). */
 export const getBoardDeleteImpact = (id: number) =>
   client.get<BoardDeleteImpact>(`/api/v1/boards/${id}/delete-impact/`).then((r) => r.data);
 
