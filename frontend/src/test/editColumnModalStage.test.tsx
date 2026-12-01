@@ -1,7 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import EditColumnModal from '../components/Board/EditColumnModal'
-import type { Column, CustomFieldDefinition, Swimlane } from '../types'
+import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
+
+let mockBoard: unknown = null
+vi.mock('../contexts/BoardContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/BoardContext')>()),
+  useOptionalBoardContext: () => (mockBoard ? { board: mockBoard } : null),
+}))
 
 vi.mock('../api/boards', () => ({
   updateColumn: vi.fn(),
@@ -120,5 +126,28 @@ describe('EditColumnModal Stage tab (#2278)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onUpdated).toHaveBeenCalledWith({ ...column, remapped: [...remapped, ...remapped] })
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('EditColumnModal Stage tab: re-applied requirements honor field-set scope (#2836)', () => {
+  const ship = {
+    ...column, id: 6, uid: 'c6', name: 'Ship', position: 2, sub_columns: [], tracks: [],
+    entry_enforcement: 'block',
+    entry_requirements: [{ uid: 'r1', field_uid: 'f41', field_set_uid: null, operator: 'satisfied', operand: null, position: 0 }],
+  } as unknown as Column
+  const setDefs = [{ id: 41, uid: 'f41', name: 'Technical', is_dimension: true, field_set: 5 }] as unknown as CustomFieldDefinition[]
+  const setsFor = (swimlanes: number[]) => [{ id: 5, uid: 's5', scope: 'swimlanes', swimlanes }] as unknown as CustomFieldSet[]
+
+  it('warns when the field set covers the marked lane, and not when it excludes it', () => {
+    mockBoard = { columns: [column, ship], custom_field_sets: setsFor([3]) }
+    const { unmount } = renderModal({ initialTab: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    expect(screen.getByTestId('stage-reapplied-requirements')).toBeInTheDocument()
+    unmount()
+    mockBoard = { columns: [column, ship], custom_field_sets: setsFor([4]) }
+    renderModal({ initialTab: 'stage', swimlanes: lanes, customFieldDefinitions: setDefs })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
+    mockBoard = null
   })
 })

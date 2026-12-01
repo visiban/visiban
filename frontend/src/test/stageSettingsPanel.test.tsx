@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import StageSettingsPanel from '../components/Board/StageSettingsPanel'
 import { stageErrorMessage } from '../utils/stageSettings'
 import TrackChips, { GateProgress } from '../components/Card/TrackChips'
-import type { Column, CustomFieldDefinition, Swimlane } from '../types'
+import type { Column, CustomFieldDefinition, CustomFieldSet, Swimlane } from '../types'
 
 vi.mock('../api/boards', () => ({
   createCustomFieldDefinition: vi.fn(),
@@ -484,6 +484,14 @@ describe('StageSettingsPanel: removing the last track re-applies requirements (#
     expect(save).toHaveAttribute('aria-describedby', list.id)
     expect(list.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠')
     expect(list).not.toHaveAttribute('role')
+  })
+
+  it('shows no warning when the field set scopes the requirement away from the marked lane (#2836)', () => {
+    const scopedDefs = [{ id: 41, uid: 'f41', name: 'Technical', is_dimension: true, field_set: 5 }] as unknown as CustomFieldDefinition[]
+    const fieldSets = [{ id: 5, uid: 's5', scope: 'swimlanes', swimlanes: [4] }] as unknown as CustomFieldSet[]
+    renderPanel({ columns: [column, ship], definitions: scopedDefs, fieldSets })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
   })
 
   it('shows no warning without the column list', () => {

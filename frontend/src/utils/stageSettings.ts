@@ -33,7 +33,7 @@ export function stageErrorMessage(err: unknown): string {
 export interface ReappliedRequirementWarning {
   fieldId: number;
   fieldName: string;
-  /** Swimlanes whose "not applicable" mark on the field the server deletes with the last track (#2832). */
+  /** Marked swimlanes where a reapplying requirement is in scope. The server deletes the mark on every marked lane with the last track (#2832); only these lanes gain an enforced requirement. */
   lanes: string[];
   /** Stages whose Block or Hard "is satisfied" requirement on the field then applies in those lanes. */
   stages: string[];

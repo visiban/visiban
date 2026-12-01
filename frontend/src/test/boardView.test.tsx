@@ -3878,6 +3878,34 @@ describe('BoardView', () => {
       expect(list.querySelector('[aria-hidden="true"]')).toHaveTextContent('⚠')
     })
 
+    it('does not warn when the field set scopes the requirement away from the marked lane (#2836)', () => {
+      const base = makeBoard()
+      const other = base.columns.find((c) => c.id !== 10)!
+      const board = makeBoard({
+        columns: base.columns.map((c) => (c.id === 10
+          ? { ...c, tracks: [{ id: 1, field_id: 41, field_uid: 'f41', name: 'Legal', position: 0 }] }
+          : c.id === other.id
+            ? { ...c, entry_enforcement: 'hard' as const, entry_requirements: [{ uid: 'r1', field_uid: 'f41', field_set_uid: null, operator: 'satisfied' as const, operand: null, position: 0 }] }
+            : c)),
+        swimlanes: base.swimlanes.map((l, i) => (i === 0 ? { ...l, not_applicable_field_ids: [41] } : l)),
+        custom_field_definitions: [{ id: 41, uid: 'f41', name: 'Legal', field_type: 'checkbox', field_set: 5 }] as never,
+        custom_field_sets: [{ id: 5, uid: 's5', name: 'Set', scope: 'swimlanes', swimlanes: [-1], field_ids: [41] }] as never,
+      })
+      mockBoardContextValue = defaultContext({ board })
+      render(<BoardView {...defaultProps()} />)
+      act(() => {
+        capturedOnDragStart!({ active: { id: 'col:10' } } as unknown as DragStartEvent)
+      })
+      act(() => {
+        capturedOnDragEnd!({
+          active: { id: 'col:10' },
+          over: { id: 'trash:column' },
+        } as unknown as DragEndEvent)
+      })
+      expect(screen.getByText('Delete column?')).toBeInTheDocument()
+      expect(screen.queryByTestId('delete-column-reapplied-requirements')).not.toBeInTheDocument()
+    })
+
     it('warns that deleting a done column changes past analytics, without refusing (#2788)', () => {
       const base = makeBoard()
       const board = makeBoard({ columns: base.columns.map((c) => (c.id === 10 ? { ...c, is_done: true } : c)) })
