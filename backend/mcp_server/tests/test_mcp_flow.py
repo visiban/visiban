@@ -723,6 +723,13 @@ class LabelFilterAndAttentionTests(McpFlowFixture):
                     result = self.call(tool, board_id=self.board.id, **args)
                     self.assertIn(field, result["error"]["errors"])
 
+    def test_an_oversized_window_is_a_validation_error_not_a_crash(self):
+        for tool in ("board_flow_metrics", "needs_attention"):
+            for bad in (10**12, 0, 366, True):
+                with self.subTest(tool=tool, window_days=bad):
+                    result = self.call(tool, board_id=self.board.id, window_days=bad)
+                    self.assertIn("window_days", result["error"]["errors"])
+
     def test_a_366_day_range_is_the_largest_accepted(self):
         today = timezone.now().date()
         ok = self.call(

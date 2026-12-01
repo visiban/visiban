@@ -1574,6 +1574,9 @@ def _flow_date_range(board, *, window_days, from_date, to_date, now):
     zone = flow_metrics.zone_of(board)
     if from_date is None and to_date is None:
         days = _FLOW_DEFAULT_WINDOW_DAYS if window_days is None else window_days
+        if not (_is_int(days) and 1 <= days <= _FLOW_MAX_WINDOW_DAYS):
+            # ``_flow_args_errors`` reports it; never build a timedelta from an unchecked size (OverflowError).
+            return None, {}, days, {"from_date": None, "to_date": None}
         return flow_metrics.rolling_range(days, now=now, zone=zone), {}, days, {"from_date": None, "to_date": None}
     errors = {}
     if window_days is not None:
