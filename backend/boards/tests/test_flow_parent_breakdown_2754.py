@@ -320,3 +320,47 @@ class VisibleParentsReadTests(ParentFixture):
         # whatever parent a request asks about.
         self.assertEqual(asked, [3, 3])
         self.assertEqual(len(many), len(few))
+
+
+class HeatmapParentFilterTests(ParentFixture):
+    """``analytics/`` (the heatmap Table view and Export CSV) takes the same ``parent_id`` (#2754)."""
+
+    def heatmap(self, **params):
+        return self.client.get(f"/api/v1/boards/{self.board.pk}/analytics/", params)
+
+    def doing_count(self, body):
+        lane = next(row for row in body["swimlanes"] if row["id"] == self.lane.id)
+        return lane["throughput_card_count_per_column"][self.doing.name]
+
+    def test_parent_id_narrows_the_heatmap_to_one_parents_children(self):
+        billing = self.parent(self.open_board, "Billing v2")
+        other = self.parent(self.open_board, "Mobile")
+        for _ in range(2):
+            self.done_child(billing)
+        self.done_child(other)
+        self.done_child(None)
+        everything = self.heatmap()
+        self.assertEqual(everything.status_code, 200, everything.content)
+        self.assertEqual(self.doing_count(everything.json()), 4)
+        narrowed = self.heatmap(parent_id=billing.id)
+        self.assertEqual(narrowed.status_code, 200, narrowed.content)
+        self.assertEqual(self.doing_count(narrowed.json()), 2)
+        self.assertEqual(self.doing_count(self.heatmap(parent_id=other.id).json()), 1)
+
+    def test_every_bad_parent_id_is_the_one_body_and_never_names_a_hidden_parent(self):
+        hidden_here = self.parent(self.hidden_board, "Hidden with children here")
+        self.done_child(hidden_here)
+        not_a_parent = self.done_child(None)
+        missing = Card.objects.order_by("-pk").first().pk + 10_000
+        cases = {"missing": missing, "hidden, children here": hidden_here.id, "not a parent": not_a_parent.id}
+        bodies = {}
+        for name, pk in cases.items():
+            resp = self.heatmap(parent_id=pk)
+            self.assertEqual(resp.status_code, 400, (name, resp.content))
+            bodies[name] = resp.json()
+        self.assertEqual(len({str(body) for body in bodies.values()}), 1, bodies)
+        only = next(iter(bodies.values()))
+        self.assertEqual(only["detail"], "parent_id: Not a parent on this board.")
+        self.assertNotIn("Hidden", str(only))
+        for pk in cases.values():
+            self.assertNotIn(str(pk), str(only))

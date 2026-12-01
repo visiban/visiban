@@ -23,7 +23,7 @@ interface Options {
 /**
  * The dwell heatmap's `analytics` request, on demand (#2778). Only the Table view reads it, so
  * it is not fetched on every Analytics load and breakdown change: it is fetched when the Table
- * view opens, once per period, swimlane, label, board zone and attempt, and kept for when the view
+ * view opens, once per period, swimlane, label, parent (#2754), board zone and attempt, and kept for when the view
  * opens again. A breakdown change does not touch it, because the request takes none. The zone is
  * not a request parameter either, but the server cuts the period in the board's zone (#2051).
  *
@@ -38,7 +38,8 @@ interface Options {
  */
 export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, { wanted, paused, attempt, timeZone }: Options) {
   const { days, swimlaneId, labelId } = filters;
-  const key = `${boardId}|${days}|${swimlaneId}|${labelId}|${timeZone}|${attempt}`;
+  const parentId = filters.parentId ?? null;
+  const key = `${boardId}|${days}|${swimlaneId}|${labelId}|${parentId ?? ""}|${timeZone}|${attempt}`;
   const [settled, setSettled] = useState<{ boardId: number; key: string; result: Result<AnalyticsData | null>; filters: FlowFilters; timeZone: Options["timeZone"] } | null>(null);
   const [loading, setLoading] = useState(false);
   // A failed answer is fetched again when the view reopens; a good one is kept.
@@ -60,7 +61,7 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
     // The heatmap reads only the stalled-card count (stalled_cards_total), so cap the list (#2429), and
     // it shows at most this many swimlane rows (#2548); Export CSV fetches every row.
     void withAnalyticsBusyRetry(
-      () => getBoardAnalytics(boardId, days, undefined, { swimlaneId, labelId }, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
+      () => getBoardAnalytics(boardId, days, undefined, { swimlaneId, labelId, parentId }, OVERVIEW_LIST_LIMIT, { signal: controller.signal }),
       cancelableWait,
       controller.signal,
     ).then(
@@ -69,13 +70,13 @@ export function useAnalyticsHeatmapData(boardId: number, filters: FlowFilters, {
     ).then((result) => {
       if (controller.signal.aborted) return;
       running.current = null;
-      const answer = { boardId, key, result, filters: { days, swimlaneId, labelId }, timeZone };
+      const answer = { boardId, key, result, filters: { days, swimlaneId, labelId, ...(parentId !== null && { parentId }) }, timeZone };
       setSettled((previous) => (result.error !== undefined && previous?.boardId === boardId && previous.result.data
         ? { ...answer, result: { data: previous.result.data, error: result.error }, filters: previous.filters, timeZone: previous.timeZone }
         : answer));
       setLoading(false);
     });
-  }, [boardId, days, swimlaneId, labelId, timeZone, key, wanted, paused, have]);
+  }, [boardId, days, swimlaneId, labelId, parentId, timeZone, key, wanted, paused, have]);
 
   // Separate from the effect above, whose re-runs (a `paused` change) must not abort.
   useEffect(() => () => {

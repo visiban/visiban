@@ -14,6 +14,7 @@ import {
   breakdownFromParam, breakdownKey, breakdownParams, breakdownToParam, groupName,
 } from '../components/Board/flowMetrics/breakdown'
 import { isParentRejection } from '../api/analyticsErrors'
+import { getBoardAnalytics } from '../api/boards'
 import client from '../api/client'
 import type { FlowParents } from '../types'
 
@@ -211,15 +212,24 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
     }
   })
 
-  it('says on the page that Export CSV is not narrowed by an active Parent filter', async () => {
-    const { unmount } = renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) }, filters: { ...FILTERS, parentId: 1 } })
+  it('narrows Export CSV by an active Parent filter, with no "not narrowed" note left on the page', async () => {
+    vi.mocked(getBoardAnalytics).mockResolvedValue({ swimlanes: [] } as never)
+    renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) }, filters: { ...FILTERS, parentId: 1 } })
     const button = await screen.findByRole('button', { name: 'Export CSV' })
-    expect(screen.getByTestId('export-csv-parent-note')).toHaveTextContent('Export CSV is not narrowed by the Initiative filter.')
-    expect(button).toHaveAccessibleDescription('Export CSV is not narrowed by the Initiative filter.')
-    unmount()
-    renderOverview({ currentUserRole: 'admin', parents: { status: 'ready', data: parentList(2) } })
-    expect(await screen.findByRole('button', { name: 'Export CSV' })).not.toHaveAccessibleDescription()
-    expect(screen.queryByTestId('export-csv-parent-note')).toBeNull()
+    expect(button).not.toHaveAccessibleDescription()
+    expect(screen.queryByText(/not narrowed by/)).toBeNull()
+    await userEvent.click(button)
+    await waitFor(() => expect(vi.mocked(getBoardAnalytics)).toHaveBeenCalled())
+    expect(vi.mocked(getBoardAnalytics).mock.calls[0][3]).toEqual({ swimlaneId: null, labelId: null, parentId: 1 })
+  })
+
+  it('sends parent_id to analytics/ only when a parent is set', async () => {
+    const api = await vi.importActual<typeof import('../api/boards')>('../api/boards')
+    await api.getBoardAnalytics(9, 30, undefined, { swimlaneId: null, labelId: null, parentId: 5 })
+    await api.getBoardAnalytics(9, 30, undefined, { swimlaneId: null, labelId: null, parentId: null })
+    const calls = vi.mocked(client.get).mock.calls.filter(([url]) => String(url).endsWith('/analytics/'))
+    expect((calls[0][1] as { params: Record<string, unknown> }).params.parent_id).toBe(5)
+    expect((calls[1][1] as { params: Record<string, unknown> }).params).not.toHaveProperty('parent_id')
   })
 
   it('hands a parent the server refused back to the page', async () => {

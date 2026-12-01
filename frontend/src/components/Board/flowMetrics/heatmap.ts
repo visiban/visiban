@@ -237,8 +237,3 @@ export function exportCsv(data: AnalyticsData, mode: ViewMode) {
 
 /** A heatmap cell tier: red, yellow or green (#2331). */
 export type HeatLevel = "high" | "warning" | "ok";
-
-/** The on-page note for a view the Parent filter does not narrow (#2754): it reads analytics/, which takes no parent_id. */
-export function parentNotAppliedNote(subject: string, term: string): string {
-  return `${subject} is not narrowed by the ${term} filter.`;
-}

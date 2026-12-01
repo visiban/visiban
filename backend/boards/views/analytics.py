@@ -599,17 +599,22 @@ class GroupedFlowMetricsQuerySerializer(FlowMetricsQuerySerializer):
 
 
 class AnalyticsFilterQuerySerializer(_ListLimitMixin, serializers.Serializer):
-    """The optional ``swimlane_id`` / ``label_id`` filters of ``analytics`` (#2280).
+    """The optional ``swimlane_id`` / ``label_id`` / ``parent_id`` filters of ``analytics`` (#2280, #2754).
 
     Validated exactly as on ``metrics/*`` (reusing its validators) so an id on
-    another board gets the same 400 as one that does not exist.
+    another board gets the same 400 as one that does not exist. ``parent_id``
+    reuses ``validate_parent_id``, the one ``visible_parents`` membership check,
+    so a hidden parent gets the same fixed 400 here as on ``metrics/*``: there
+    is no second access check to drift.
     """
 
     swimlane_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
     label_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
+    parent_id = serializers.IntegerField(required=False, min_value=1, max_value=MAX_DB_INT)
 
     validate_swimlane_id = FlowMetricsQuerySerializer.validate_swimlane_id
     validate_label_id = FlowMetricsQuerySerializer.validate_label_id
+    validate_parent_id = FlowMetricsQuerySerializer.validate_parent_id
 
 
 class SwimlaneComparisonQuerySerializer(FlowMetricsQuerySerializer):
@@ -1885,6 +1890,15 @@ class BoardAnalyticsMixin:
                 location=OpenApiParameter.QUERY, required=False,
                 description="Only cards currently carrying this label, as on `metrics/*`.",
             ),
+            OpenApiParameter(
+                name="parent_id", type={"type": "integer", "minimum": 1},
+                location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Since 1.3 (#2754): only the current children of this parent card, as on `metrics/*`. "
+                    "Any id that is not a parent of this board's cards that you can open gets the one 400 "
+                    "`parent_id: Not a parent on this board.`"
+                ),
+            ),
             _LIMIT_PARAMETER,
         ],
         responses={200: _BOARD_ANALYTICS_RESPONSE, 400: _ANALYTICS_400, **_ADMISSION_RESPONSES},
@@ -1901,12 +1915,10 @@ class BoardAnalyticsMixin:
             (dwell, velocity, stalled cards, blocked time) to the cards the flow service's
             ``_base_cards`` selects, so the filter means what it does on ``metrics/*``.
             An id from another board gets the same 400 as a nonexistent one.
-          - No ``parent_id`` (#2754): #2754 scoped the Parent filter to ``metrics/*`` and left
-            this endpoint unchanged. Adding it would not need a second check: this endpoint
-            reuses ``FlowMetricsQuerySerializer``'s validators, so it would reuse
-            ``validate_parent_id`` too. Until then (#2754) the heatmap Table view and Export CSV
-            are not narrowed by Parent, and each says so on the page while one is set (and
-            analytics.md).
+          - ``parent_id`` (int, optional, since 1.3, #2754): narrow every section to one visible
+            parent's current children, so the heatmap Table view and Export CSV follow the
+            Parent filter like the ``metrics/*`` panels. Validated by the same
+            ``validate_parent_id`` (one ``visible_parents`` membership check, one fixed 400).
 
         ``age_avg_days_per_column`` (current dwell) and
         ``throughput_avg_days_per_column`` (completed dwell) are visits from the
@@ -1937,6 +1949,7 @@ class BoardAnalyticsMixin:
         filters = _flow_query(AnalyticsFilterQuerySerializer, request, board)
         swimlane_filter = filters.get("swimlane_id")
         label_filter = filters.get("label_id")
+        parent_filter = filters.get("parent_id")
         now = timezone.now()
         # Stall threshold is a board-level setting, independent of the period selector.
         # The period controls the dwell-time analysis window; staleness is how long a
@@ -2015,12 +2028,12 @@ class BoardAnalyticsMixin:
             # limit (one bounded count, only for these long windows).
             if days > flow_metrics.DEFAULT_RANGE_DAYS:
                 flow_metrics.refuse_if_range_exceeds_budget(
-                    board, flow_range, swimlane_id=swimlane_filter, label_id=label_filter,
+                    board, flow_range, swimlane_id=swimlane_filter, label_id=label_filter, parent_id=parent_filter,
                 )
             extra = _heatmap_extra_term(board, buffer_cutoff, done_col_ids)
             flow = flow_metrics.load_recent_dwell(
                 board, flow_range, columns=columns, swimlane_id=swimlane_filter, label_id=label_filter,
-                also_matching=extra, on_card_rows=heatmap_card,
+                parent_id=parent_filter, also_matching=extra, on_card_rows=heatmap_card,
             )
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)
             completed_dwell = flow_metrics.completed_dwell_by_swimlane(flow, flow_range)

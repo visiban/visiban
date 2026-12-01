@@ -1,0 +1,1 @@
+The Analytics page's Parent filter now also narrows the **How work flows** Table view and **Export CSV**: `GET boards/{id}/analytics/` takes the same `parent_id`, with the same check and the same `parent_id: Not a parent on this board.` error as the `metrics/*` endpoints. The "not narrowed by the Initiative filter" notes are gone.
