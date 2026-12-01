@@ -38,12 +38,12 @@ Mark every column where work finishes as **done** (for example "Done", "Closed",
 
 - completed cards keep accumulating dwell time in their current column
 - the heatmap shows those columns as bottlenecks even though the work is finished
-- velocity counts in the Summary view stay at zero
+- the **Finished (7d)** and **Finished (30d)** counts in the Summary view stay at zero
 
 **How it works:** Marking a column done tells Visiban to:
 
 - **Exclude it from the dwell-time heatmap**, so completed work doesn't inflate time-in-stage figures for active stages
-- **Count a card's first entry into it as completion**, which powers the 7-day and 30-day velocity figures in the Summary view and the [flow metric](../features/analytics.md#flow-metrics) charts
+- **Count a card's first entry into it as completion**, which powers the **Finished (7d)** and **Finished (30d)** figures in the Summary view and the [flow metric](../features/analytics.md#flow-metrics) charts
 
 Archived cards use their archive timestamp as the exit time, so they don't accumulate dwell time after archiving.
 

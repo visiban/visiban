@@ -1001,7 +1001,7 @@ The toolbar provides four views for the same board data:
 | View | Description |
 |---|---|
 | **Board** | Default kanban grid with drag-and-drop |
-| **Summary** | Table of swimlanes with card counts, stage distribution, and 7/30-day velocity |
+| **Summary** | Table of swimlanes with card counts, stage distribution, and cards finished in the last 7 and 30 days |
 | **Analytics** | Heatmap of average dwell time per stage, outlier detection, stalled card list, CSV export |
 | **History** | Chronological log of all card movements across the board, filterable by swimlane, column, assignee, and date range |
 

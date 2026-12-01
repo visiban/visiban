@@ -11,10 +11,10 @@ Switch the toolbar toggle (**Board**, **Summary**, **Analytics**) to see where c
 
     To mark a column as done: **Board → Column header overflow menu → Edit → "Mark as done column" checkbox**.
 
-    The Summary view's velocity counts and the flow charts rely on this flag too: a card counts as finished the first time it enters a marked-done column. See [Board Setup](../getting-started/board-setup.md) for a step-by-step walkthrough.
+    The Summary view's **Finished (7d)** and **Finished (30d)** counts and the flow charts rely on this flag too: a card counts as finished the first time it enters a marked-done column. See [Board Setup](../getting-started/board-setup.md) for a step-by-step walkthrough.
 
 !!! warning "Deleting a done column changes past analytics"
-    Done columns are read as they are now, not as they were. Deleting a done column takes the cards finished in it out of throughput, cycle time, lead time, the Summary view's velocity and cumulative flow for every past period, including periods you have already reported on. The column delete confirmation says so for a done column (*new in 1.3*, #2788); the delete is not refused. Moving its cards to another done column first does not keep their dates: each would count as finished on the day of that move. To keep past figures, keep the column. Unmarking a column as done has the same effect as deleting it.
+    Done columns are read as they are now, not as they were. Deleting a done column takes the cards finished in it out of throughput, cycle time, lead time, the Summary view's finished counts and cumulative flow for every past period, including periods you have already reported on. The column delete confirmation says so for a done column (*new in 1.3*, #2788); the delete is not refused. Moving its cards to another done column first does not keep their dates: each would count as finished on the day of that move. To keep past figures, keep the column. Unmarking a column as done has the same effect as deleting it.
 
 ## Flow metric definitions
 
@@ -48,8 +48,8 @@ Changing the commitment point re-measures the board's past, the same way marking
 A table of all swimlanes with:
 
 - the total card count and an inline proportional bar
-- **7-day velocity:** cards that first entered a column marked `is_done = true` in the last 7 days, archived since or not. A card counts once, even if it later moves between done columns or is reopened.
-- **30-day velocity:** the same over 30 days
+- **Finished (7d):** cards that first entered a column marked `is_done = true` in the last 7 days, archived since or not. A card counts once, even if it later moves between done columns or is reopened.
+- **Finished (30d):** the same over 30 days
 - **Blocked** *(1.3+)*: how many active cards in the swimlane (not in a done column) are [blocked](blocked-cards.md) right now, manually or by a relation
 
 Mark columns as done in the **Edit Column** modal ("Mark as done column"). Multiple done columns are supported: a board with both "Done" and "Released" counts the first entry into either as completion. See [Board & Cards — Columns](board.md#columns).
@@ -58,7 +58,7 @@ Use it for a quick health check across all active pipelines.
 
 > **Changed in 1.3** (#448)
 
-The velocity columns count cards by first completion. Before, they counted moves into done columns, so a card that bounced between done columns counted more than once and a card archived since left the count. Boards with either pattern see different numbers. `avg_cycle_days` in the API is now the mean [cycle time](#flow-metric-definitions), so it starts at a card's first move out of its creation column rather than at its creation.
+The **Finished (7d)** and **Finished (30d)** columns count cards by first completion. Before, they counted moves into done columns, so a card that bounced between done columns counted more than once and a card archived since left the count. Boards with either pattern see different numbers. `avg_cycle_days` in the API is now the mean [cycle time](#flow-metric-definitions), so it starts at a card's first move out of its creation column rather than at its creation.
 
 **API:** `GET /api/v1/boards/{id}/summary/`
 
@@ -163,7 +163,7 @@ A filter change refreshes every panel once. The panels keep showing the previous
 - **Swimlanes count at the time of the work** (*changed in 1.3*, #2334): counts follow the swimlane the card was in at the moment they are dated by, blocked share is split by time across the swimlanes the card sat in, and a column stay counts whole under one swimlane. A finished card counts under the swimlane it entered the done column in, a card in progress under the swimlane it is in now, and a stay in a column, counted whole, under the swimlane the card was in when it left the column (a swimlane change made by the exit move itself does not count, and a change during the stay moves the whole stay to the later swimlane). A card that moved to another swimlane after it finished stays with the first. A card dragged straight into done in another swimlane counts as finished in the new swimlane, while its blocked time and its last stay count in the one it left. Work recorded in a swimlane that has since been deleted is left out of the swimlane groups and still counts in the board's numbers.
 - Labels and custom fields use each card's current values: their history is not recorded.
 - **Parent** (*new in 1.3*, #2754): on a board where a card has a parent you can open, **Break down by** offers the parent boards' name for a parent (for example **Initiative**, or **Parent** when they differ) and groups each card by its current parent card, named by the parent's title (`group_by=parent` in the API). An archived parent keeps its own group, labeled "(archived)". Cards with no parent are left out of the parent groups (the breakdown's `excluded`), and so are cards whose parent is on a board you cannot open: initiatives on parent boards you can't open count as **No initiative**, and that parent is never named, counted or listed on its own. `metrics/parents/` lists the parents you can open, which is what the menu offers. Under this breakdown the page adds **Cycle time by initiative** (the term follows the parent boards) below the cycle-time chart: one bar per parent, its median cycle time, **slowest first**, with "· 18 finished" after each name. Selecting a name sets the Parent filter to it. A parent with fewer than 5 finished cards shows "Not enough cards (3 of 5)" and no bar. After the five named parents comes **Other · N** (N parents folded into it), and **No initiative** comes last with a hollow dot (the cycle-time `grouping.excluded_percentiles`). The **Bottleneck** panel adds one line when most of the cards waiting in the bottleneck column belong to one parent you can open, for example "3 of the 5 waiting cards belong to Mobile offline mode."; it is left out when the largest share is No initiative, Other, or a tie.
-- The [Summary view](#summary-view) velocity and average cycle time, and the [dwell time heatmap](#dwell-time-heatmap) rows, still use each card's current swimlane, so for a card that changed swimlane they can differ from the breakdown and the Swimlanes view.
+- The [Summary view](#summary-view) finished counts and average cycle time, and the [dwell time heatmap](#dwell-time-heatmap) rows, still use each card's current swimlane, so for a card that changed swimlane they can differ from the breakdown and the Swimlanes view.
 
 ### Bottleneck
 
