@@ -216,8 +216,14 @@ class ColumnViewSet(viewsets.ModelViewSet):
             clear_for_deleted_column(instance, actor=self.request.user)
             # The CASCADE removes this stage's tracks, so their lane
             # exceptions may be left with no track at all (#2832).
-            from ..services.stages import clear_orphan_lane_exceptions, record_lane_updates
+            # The track fields' rows are locked after the cascade's board, card
+            # and column locks, before the tracks are read (#2835; see
+            # lock_track_fields).
+            from ..services.stages import (
+                clear_orphan_lane_exceptions, lock_track_fields, record_lane_updates,
+            )
             tracked = list(instance.stage_tracks.values_list("field_definition_id", flat=True))
+            lock_track_fields([board_id], tracked)
             instance.delete()
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), self.request.user.id)
             announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)

@@ -362,9 +362,12 @@ def clean_requirements(*, board, column, data):
     }
     # Locked so a concurrent delete either finishes first (the uid is then
     # unknown: a 400) or waits for this write, never an FK error at COMMIT.
+    # In pk order, as the stage save and column delete lock track fields
+    # (``stages.lock_track_fields``, #2835): two statements locking the same
+    # rows in scan order could each hold one the other waits on.
     fields = {
         f.uid: f for f in CustomFieldDefinition.objects.select_for_update(no_key=True)
-        .filter(board_id=board.pk, uid__in=list(field_uids))
+        .filter(board_id=board.pk, uid__in=list(field_uids)).order_by("pk")
     } if field_uids else {}
     sets = {
         s.uid: s for s in CustomFieldSet.objects.select_for_update(no_key=True)

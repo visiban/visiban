@@ -1874,8 +1874,8 @@ def assert_dimension_can_turn_off(definition):
     as is). Called from :func:`validate_dimension` and again
     by the update view under the board lock, since an entry requirement saved
     between validation and the write would otherwise slip past. The second
-    call also sees a stage track committed in that window, but the stage save
-    takes no board lock, so a concurrent one is not serialized.
+    call also sees a stage track saved in that window: the stage save locks
+    the definition row before it reads ``is_dimension`` (#2835).
 
     A swimlane's not-applicable exception does not lock the switch on its own
     (#2832): one with no track is a leftover nothing can edit, and the update
