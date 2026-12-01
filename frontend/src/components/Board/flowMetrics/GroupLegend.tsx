@@ -42,7 +42,7 @@ export default function GroupLegend({ groups, noun, note, isolated, onIsolate }:
               >
                 {active && <ActiveMark active />}
                 <span aria-hidden="true" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: colorOfGroup(groups, index) }} />
-                <span className="truncate max-w-[12rem]" title={groupName(group)}>{groupName(group)}</span>
+                <span className="min-w-0 max-w-[12rem] break-words text-left">{groupName(group)}</span>
               </button>
             </li>
           );
