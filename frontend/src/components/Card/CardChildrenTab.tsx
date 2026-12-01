@@ -833,7 +833,7 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
         {/* #2754: the child board's Analytics filtered to this parent; one board links straight, several are listed, none shows nothing. */}
         {(() => {
           const links = data?.visible && childBoard && children.length > 0 ? childAnalyticsLinks([childBoard], cardId) : [];
-          const cls = `${tgt} self-start inline-flex items-center text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
+          const cls = `${tgt} self-start inline-flex items-center min-w-0 max-w-full break-words text-sm text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded`;
           const anchor = (href: string, text: string) => (inRouter
             ? <Link to={href} className={cls} data-testid="children-analytics-link">{text}</Link>
             : <a href={href} className={cls} data-testid="children-analytics-link">{text}</a>);
@@ -841,9 +841,9 @@ export default function CardChildrenTab({ canHaveChildren, board, cardId, cardTi
           if (links.length === 1) return anchor(links[0].href, "Flow analytics of these children");
           return (
             <div className="flex flex-col gap-1">
-              <p className="text-sm text-fg-secondary">Flow analytics of these children</p>
-              <ul className="flex flex-col gap-1">
-                {links.map((link) => <li key={link.boardId}>{anchor(link.href, link.boardName)}</li>)}
+              <p id={`${previewId}-analytics-links`} className="text-sm text-fg-secondary">Flow analytics of these children</p>
+              <ul aria-labelledby={`${previewId}-analytics-links`} className="flex flex-col gap-1">
+                {links.map((link) => <li key={link.boardId} className="min-w-0">{anchor(link.href, link.boardName)}</li>)}
               </ul>
             </div>
           );

@@ -25,7 +25,7 @@ function ParentBreakdownPanel({ grouping, term, onSelectParent }: Props) {
   return (
     <section aria-labelledby="parent-breakdown-heading" data-testid="parent-breakdown" className="bg-surface border border-line rounded-lg p-4 flex flex-col gap-3 min-w-0">
       <div>
-        <h3 id="parent-breakdown-heading" className="text-sm font-semibold text-fg">Cycle time by {noun}</h3>
+        <h2 id="parent-breakdown-heading" className="text-sm font-semibold text-fg">Cycle time by {noun}</h2>
         <p className="text-xs text-fg-tertiary">Median days from start to finish, slowest first. Select a name to see only its cards.</p>
       </div>
       <ul className="flex flex-col gap-2 min-w-0">
@@ -42,7 +42,7 @@ function ParentBreakdownPanel({ grouping, term, onSelectParent }: Props) {
                 <button
                   type="button"
                   onClick={() => onSelectParent(row.parentId as number)}
-                  className="min-w-0 break-words text-left text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+                  className="min-h-6 min-w-0 break-words text-left text-link hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
                 >
                   {row.label}
                 </button>

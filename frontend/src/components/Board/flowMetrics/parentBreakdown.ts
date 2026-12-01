@@ -75,5 +75,6 @@ export function bottleneckParentLine(wipAge: FlowWipAge | undefined, columnUid: 
   if (topKey === null || topKey === "none" || (ranked[1] && ranked[1][1] === topCount)) return null;
   const top = grouping.groups.find((g) => g.key === topKey);
   if (!top) return null;
+  if (waiting.length === 1) return `The 1 waiting card belongs to ${groupName(top)}.`;
   return `${topCount} of the ${pluralize(waiting.length, "waiting card")} belong${topCount === 1 ? "s" : ""} to ${groupName(top)}.`;
 }

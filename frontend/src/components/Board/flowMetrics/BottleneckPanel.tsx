@@ -75,7 +75,7 @@ function BottleneckPanel({
         <>
           <h2 id="analytics-bottleneck-heading" className="text-xl font-semibold text-fg break-words">{name ?? "Deleted column"}</h2>
           <p className="text-sm text-fg-secondary">{bottleneckSentence(uid, { cumulative, dwell, cycle, columns, filtered })}</p>
-          {parentLine && <p className="text-sm text-fg-secondary" data-testid="bottleneck-parent-line">{parentLine}</p>}
+          {parentLine && <p className="text-sm text-fg-secondary break-words min-w-0" data-testid="bottleneck-parent-line">{parentLine}</p>}
           <div className="flex flex-wrap items-center gap-2">
             {count > 0 && (
               <button type="button" onClick={() => onOpenColumn(uid)} className={PRIMARY_BUTTON}>
