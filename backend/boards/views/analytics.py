@@ -316,8 +316,9 @@ _BAD_QUERY_PARAM_SERIALIZER = inline_serializer(
 
 _ANALYTICS_400 = OpenApiResponse(
     description=(
-        "`days` or `stalled_days` is not an integer or is out of range, or `swimlane_id` or "
-        "`label_id` is not a swimlane or label on this board (`code: invalid_query_param`)."
+        "`days` or `stalled_days` is not an integer or is out of range, `swimlane_id` or "
+        "`label_id` is not a swimlane or label on this board, or `parent_id` is not a parent "
+        "you can filter by (`code: invalid_query_param`)."
     ),
     response=_BAD_QUERY_PARAM_SERIALIZER,
 )
