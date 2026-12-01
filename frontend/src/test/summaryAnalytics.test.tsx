@@ -207,7 +207,9 @@ describe('SummaryView', () => {
     // New #342 metric headers
     expect(screen.getByText('Metrics (30d)')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
-    expect(screen.getByText('Finished')).toBeInTheDocument()
+    // The duplicate of Finished (30d) is gone (#2840); the API still returns done_30d.
+    expect(screen.queryByText('Finished')).toBeNull()
+    expect(screen.queryByText('Done 30d')).toBeNull()
     expect(screen.getByText('Avg cycle (days)')).toBeInTheDocument()
   })
 
@@ -225,8 +227,8 @@ describe('SummaryView', () => {
     render(<SummaryView boardId={1} columns={[]} />)
     await screen.findByText('Customer A')
     const dashes = screen.getAllByText('—')
-    // At least the avg_cycle_days, active_cards and done_30d cells show —
-    expect(dashes.length).toBeGreaterThanOrEqual(3)
+    // The avg_cycle_days and active_cards cells show — (done_30d has no column of its own, #2840)
+    expect(dashes.length).toBeGreaterThanOrEqual(2)
   })
 
   it('stage-distribution segment initials use the text-xs typography floor, not text-[8px] (#1311)', async () => {

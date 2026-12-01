@@ -133,10 +133,20 @@ export function rowsCapped(data: AnalyticsData): boolean {
  * Null when every row came back.
  */
 export function swimlanesNote(data: AnalyticsData, canExport = false): string | null {
-  if (!rowsCapped(data)) return null;
   const n = (value: number) => value.toLocaleString("en-US");
-  return `Showing ${n(data.swimlanes.length)} of ${n(data.swimlanes_total ?? 0)} swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another${canExport ? "; Export CSV includes them all." : "."}`;
+  const parts: string[] = [];
+  if (rowsCapped(data)) {
+    parts.push(`Showing ${n(data.swimlanes.length)} of ${n(data.swimlanes_total ?? 0)} swimlanes, by most stalled cards and hot cells. Filter by swimlane to see another${canExport ? "; Export CSV includes them all." : "."}`);
+  }
+  // A cut sub-column median renders as "—", the same as "no sample" (#2833), so say it was cut.
+  if (data.sub_column_medians_truncated) {
+    parts.push(`Sub-column medians are shown for the first ${n(data.sub_column_medians_row_limit ?? 0)} swimlanes.${canExport && !rowsCapped(data) ? " Export CSV includes them all." : ""}`);
+  }
+  return parts.length ? parts.join(" ") : null;
 }
+
+/** True when the `limit` response lacks rows or sub-column medians that Export CSV needs (#2833). */
+export const exportNeedsRefetch = (d: AnalyticsData): boolean => rowsCapped(d) || d.sub_column_medians_truncated === true;
 
 export type ViewMode = "age" | "throughput";
 

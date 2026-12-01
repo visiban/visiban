@@ -80,13 +80,12 @@ export default function SummaryView({ boardId, columns }: Props) {
             <th className="pb-2 pr-6 font-medium" rowSpan={2}>Stage Distribution</th>
             <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (7d)</th>
             <th className="pb-2 pr-4 font-medium text-right" rowSpan={2}>Finished (30d)</th>
-            <th className="pb-2 font-medium text-center border-l border-line pl-4" colSpan={3}>
+            <th className="pb-2 font-medium text-center border-l border-line pl-4" colSpan={2}>
               Metrics (30d)
             </th>
           </tr>
           <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
             <th className="pb-2 font-medium text-right border-l border-line pl-4">Active</th>
-            <th className="pb-2 font-medium text-right pl-4">Finished</th>
             <th className="pb-2 font-medium text-right pl-4">Avg cycle (days)</th>
           </tr>
         </thead>
@@ -147,9 +146,6 @@ export default function SummaryView({ boardId, columns }: Props) {
                 {/* New #342 metrics columns */}
                 <td className="py-2 text-right font-mono text-fg-secondary border-l border-line pl-4">
                   {row.active_cards > 0 ? row.active_cards : <span className="text-fg-muted">—</span>}
-                </td>
-                <td className="py-2 text-right font-mono text-fg-secondary pl-4">
-                  {row.done_30d > 0 ? row.done_30d : <span className="text-fg-muted">—</span>}
                 </td>
                 <td className="py-2 text-right font-mono text-fg-secondary pl-4">
                   {row.avg_cycle_days != null ? row.avg_cycle_days : <span className="text-fg-muted">—</span>}

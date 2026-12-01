@@ -132,6 +132,18 @@ describe('heatmap swimlane rows under limit (#2548)', () => {
       expect(screen.queryByTestId('export-csv-failed')).toBeNull()
     })
 
+    it('says the sub-column medians were cut, and Export CSV refetches without limit (#2833)', async () => {
+      const cut = data([1, 2], { swimlanes_total: 2, sampled: false, sub_column_medians_truncated: true, sub_column_medians_row_limit: 100 })
+      mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => Promise.resolve(args[4] === undefined ? full : cut))
+      const user = userEvent.setup()
+      renderTable()
+      expect(await screen.findByTestId('dwell-swimlanes-note')).toHaveTextContent('Sub-column medians are shown for the first 100 swimlanes.')
+      expect(exportFetches()).toHaveLength(0)
+      await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+      await vi.waitFor(() => expect(blobs).toHaveLength(1))
+      expect(exportFetches()).toHaveLength(1)
+    })
+
     it('says so when the full export cannot be fetched, and exports nothing', async () => {
       mockGetBoardAnalytics.mockImplementation((...args: unknown[]) => (
         args[4] === undefined ? Promise.reject(new Error('boom')) : Promise.resolve(capped)
