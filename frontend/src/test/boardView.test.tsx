@@ -256,8 +256,8 @@ vi.mock('../components/Board/FilterBar', () => ({
     )
   },
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
-  // Real enough for #2459: labels and assignees count, so the trigger's "N active" label tracks the filters.
-  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[]; laneFilter?: unknown }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0) + (f.laneFilter ? 1 : 0),
+  // Real enough for #2459 and #2706: labels, assignees and priorities count, so the trigger's "N active" label tracks the filters.
+  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[]; priorities?: string[]; laneFilter?: unknown }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0) + (f.priorities?.length ?? 0) + (f.laneFilter ? 1 : 0),
   // Real enough for the #1928 tests: only a non-empty text query counts as active.
   isCustomFieldFilterActive: (v: { kind: string; query?: string }) => v.kind === 'text' && !!v.query,
 }))
@@ -4999,6 +4999,20 @@ describe('BoardView lane filters (#2205)', () => {
       panel = await openPanel(user)
       expect(within(panel).getByRole('button', { name: 'High only' })).toHaveAttribute('aria-pressed', 'true')
       expect(within(panel).getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
+    })
+
+    it('names the applied preset beside the count, and marks it changed after an edit (#2706)', async () => {
+      const user = userEvent.setup()
+      const card = (id: number, priority: string) => ({ id, title: `C${id}`, description: '', priority, column: 10, swimlane: 20, position: id, labels: [], custom_field_values: [], blocked_by: [] })
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card(1, 'high'), card(2, 'low')] as never }) })
+      render(<BoardView {...defaultProps()} />)
+      const panel = await openPanel(user)
+      await user.click(within(panel).getByRole('button', { name: 'High only' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' })).toBeInTheDocument()
+      const again = await openPanel(user)
+      await user.click(within(again).getByRole('button', { name: /^Priority/ }))
+      await user.click(within(again).getByRole('checkbox', { name: 'Low' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only, changed since saved, 2 of 2 cards' })).toBeInTheDocument()
     })
 
     it('editing a filter in the panel clears the active preset, like the filter bar', async () => {

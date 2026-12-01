@@ -14,6 +14,8 @@ import { choiceColor, explicitChoiceColor, formatCustomFieldValue, CUSTOM_FIELD_
 import { choiceColorBase } from "../../constants/choiceColors";
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
 import LaneFilterPopover from "./LaneFilterPopover";
+import FilterResultCount from "./FilterResultCount";
+import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
@@ -83,6 +85,8 @@ interface Props {
   onChangeUndoable?: (next: FilterState, message: string, opts: { announce: boolean }) => void;
   /** #2696 — "24 of 61 cards" beside the button while any filter is active; null shows no count. */
   resultCount?: { shown: number; total: number } | null;
+  /** #2706 — the saved filter named before the count. */
+  appliedFilter?: AppliedSavedFilter | null;
   /** #2696 — the bar asks the panel to open: on one field's editor (a chip) or on Active ("+N more"). */
   request?: FilterPanelRequest | null;
 }
@@ -193,7 +197,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -1538,9 +1542,7 @@ export default function FilterPanel({
       {/* #2696 — the result count lives here, once, whether the bar is open or hidden. On a phone BoardView puts it
           on its own line under the toolbar instead (#2697). */}
       {!isPhone && activeCount > 0 && resultCount && (
-        <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0">
-          {resultCount.shown} of {resultCount.total} cards
-        </span>
+        <FilterResultCount resultCount={resultCount} preset={appliedFilter} className="shrink" />
       )}
       {panel && isPhone && createPortal(
         <div ref={scrimRef} data-testid="filter-sheet-scrim" aria-hidden="true" onClick={closeAndRestore} className="fixed inset-0 z-40 bg-backdrop/60" />,
