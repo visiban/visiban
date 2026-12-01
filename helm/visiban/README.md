@@ -209,8 +209,7 @@ default (`frontend.service.port`), unaffected.
 for how to confirm it and for a workaround override. The override was confirmed
 on one setup (2026-11-30: Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart
 `0.8.0-alpha.1`, `values-demo.yaml`), not with persistence on or on an upgrade of
-an existing release. Other Linux distributions, for example RHEL, may exhibit
-similar issues; they are untested.
+an existing release. Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
 ## Scheduled jobs
 

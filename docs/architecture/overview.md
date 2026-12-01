@@ -73,6 +73,9 @@ A Django/DRF backend and a React SPA talk over REST and WebSocket, backed by Pos
 6. Each consumer forwards the event to its WebSocket client
 7. The `useBoardSocket` React hook applies the event to local state
 
+<a id="cicd-pipeline"></a>
+<a id="which-security-jobs-block-a-merge"></a>
+
 ## Deployment
 
 Visiban runs the same images under Docker Compose on one server or under the Helm chart on Kubernetes. [Deployment](deployment.md) covers both and the production images, and [Scaling](scaling.md) says which component to scale first. The CI pipeline that builds and releases the images is described in [CI/CD pipeline](../development/ci-pipeline.md).

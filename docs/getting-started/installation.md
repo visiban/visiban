@@ -264,6 +264,8 @@ These sections moved. The list keeps the old anchors working.
 - <a id="troubleshooting_1"></a>[When production misbehaves](../administration/compose-operations.md#troubleshooting_1)
 - <a id="compose-project-names"></a>[Compose project names](../administration/compose-operations.md#compose-project-names)
 - <a id="running-two-visiban-stacks-side-by-side"></a>[Running two stacks side by side](../administration/compose-operations.md#running-two-visiban-stacks-side-by-side)
+- <a id="compose-project-names-keep-dev-and-prod-apart"></a>[Compose project names: keep dev and prod apart](../administration/compose-operations.md#compose-project-names-keep-dev-and-prod-apart)
+- <a id="run-two-visiban-stacks-side-by-side"></a>[Run two Visiban stacks side by side](../administration/compose-operations.md#run-two-visiban-stacks-side-by-side)
 - <a id="subsequent-deploys"></a>[Subsequent deploys](../administration/compose-operations.md#subsequent-deploys)
 - <a id="updating-to-a-new-version"></a>[Updating to a new version](../administration/compose-operations.md#updating-to-a-new-version)
 - <a id="backing-up-and-restoring"></a>[Backing up and restoring](../administration/compose-operations.md#backing-up-and-restoring)

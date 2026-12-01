@@ -121,7 +121,7 @@ The workaround override sets `postgresql.securityContext.container.appArmorProfi
 
 If you use it, save the YAML from that section as `~/visiban-apparmor-override.yaml` and add `-f ~/visiban-apparmor-override.yaml` to **every** `helm upgrade --install` below. The demo's PostgreSQL has no persistence, so recreating its pod erases the database; run the upgrade again to reseed.
 
-Other Linux distributions, for example RHEL, may exhibit similar issues. They are untested.
+Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
 ## Install or upgrade
 

@@ -63,6 +63,9 @@ kubectl port-forward svc/<release-name>-backend 8000:8000
 #  together with backend.settings.allowUnsafeHosts=true)
 ```
 
+<a id="fuzz-testing-the-contract-against-real-responses-backend-schema-fuzz"></a>
+<a id="a-red-backend-schema-fuzz-job-is-never-a-flake"></a>
+
 ## CI validation
 
 CI validates the schema and fuzzes the API against it. That is contributor content: see [Schema validation and fuzzing in CI](../development/schema-validation-ci.md).

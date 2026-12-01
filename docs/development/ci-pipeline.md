@@ -83,6 +83,13 @@ Notes:
 - Because dep-scan-osv warns (exit 2) on MEDIUM/LOW findings, a pipeline can be green while that job shows yellow. Check the job itself, not just the pipeline status.
 - The pip-audit and npm audit jobs are nightly drift detectors on purpose: a new CVE against an unchanged dependency fails the nightly pipeline (and emails maintainers) rather than blocking unrelated MRs.
 
+## Security headers
+
+The nginx configs (the two Compose templates, the Helm frontend ConfigMap, and `frontend/nginx.default.conf`) send their security headers once, at server level. CI checks this:
+
+- The `nginx-security-headers` job checks both templates statically (the full set at server level, no location that drops it, the two templates agreeing apart from HSTS). It then starts each template, and the image config, in `nginx:1.27-alpine` against a stub upstream and asserts the headers on `/`, an SPA route, a static asset, a missing asset, `/api/`, `/accounts/`, `/admin/`, `/static/`, `/media/` and `/mcp` (#1073).
+- The Helm ConfigMap doesn't have its own copy of the rules to check. `scripts/helm-structure-check.sh` compares it against `nginx/app.conf.template` (same Content-Security-Policy, `X-Frame-Options: DENY`, the Referrer-Policy map, no location-level `add_header`) in the `helm-template` job (#1952).
+
 ## CI variables and tokens
 
 The pipeline's variables, including `GITLAB_API_TOKEN` and the schema-fuzz overrides, are in [CI variables](../maintainers/ci-variables.md) and [schema-fuzz overrides](../maintainers/ci-variables.md#schema-fuzz-overrides). Token scopes and rotation are in [Tokens and rotation](../maintainers/tokens-and-rotation.md). The `release-main-pipeline-guard` job is described in [Known CI failures](../maintainers/known-ci-failures.md).

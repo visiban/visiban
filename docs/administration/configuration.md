@@ -275,6 +275,8 @@ See [Demo data](demo-data.md#hosted-demo-instance) for seeding, and [Public demo
 
 ## Environment variables
 
+For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](email.md#environment-variables).
+
 **The big picture:** Only the first three are required. The rest default to safe local values, but production needs several of them set (see [Step 1](../getting-started/installation.md#step-1-clone-and-configure)). OAuth variables are in [OAuth and SSO](../getting-started/oauth.md).
 
 | Variable | Required | Description |
@@ -440,7 +442,6 @@ removed in 1.1) are listed in the [1.1 upgrade notes](upgrade/1.1.md).
 - **Card link write limit:** [Limits: card link writes](limits.md#card-link-write-limit).
 
 <a id="email-smtp"></a>
-<a id="environment-variables"></a>
 <a id="configuring-smtp-from-the-admin-ui"></a>
 
 - **Email (SMTP):** [Send email from your instance](email.md), its [environment variables](email.md#environment-variables) and [configuring SMTP from the admin UI](email.md#configuring-smtp-from-the-admin-ui).
