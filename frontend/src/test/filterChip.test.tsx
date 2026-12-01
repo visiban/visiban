@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axe from 'axe-core'
 import FilterChip from '../components/Board/FilterChip'
 import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import type { User } from '../types'
@@ -17,7 +18,7 @@ describe('FilterChip', () => {
     const onLower = vi.fn()
     const onDismiss = vi.fn()
     const { container } = render(<><EscapeLowerHandlers onLower={onLower} /><FilterChip label="Bug" onDismiss={onDismiss} /></>)
-    container.querySelector('button')!.focus()
+    container.querySelector<HTMLElement>('[role="button"]')!.focus()
     await user.keyboard('{Escape}')
     expect(onLower).toHaveBeenCalled()
     expect(onDismiss).not.toHaveBeenCalled()
@@ -25,7 +26,7 @@ describe('FilterChip', () => {
 
   it('gives the × button a phone-only 44px target (#2341)', () => {
     const { container } = render(<FilterChip label="Bug" onDismiss={vi.fn()} />)
-    const btn = container.querySelector('button')!
+    const btn = container.querySelector('[data-chip-remove]')!
     expect(btn.className).toContain('max-sm:min-w-11')
     expect(btn.className).toContain('max-sm:min-h-11')
   })
@@ -48,10 +49,36 @@ describe('FilterChip', () => {
   it('calls onDismiss on × button click', async () => {
     const onDismiss = vi.fn()
     const { container } = render(<FilterChip label="Bug" onDismiss={onDismiss} />)
-    // The dismiss button is the <button> element (not the <span role="button">)
-    const dismissBtn = container.querySelector('button') as HTMLButtonElement
+    // The × is an aria-hidden span inside the chip, not a second control (#2839).
+    const dismissBtn = container.querySelector('[data-chip-remove]') as HTMLElement
     await userEvent.setup().click(dismissBtn)
     expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  // #2839 — axe `nested-interactive`: a role="button" chip may not hold a focusable control.
+  it('holds no focusable descendant and no nested button, with or without an editor', () => {
+    for (const onEdit of [undefined, vi.fn()]) {
+      const { container, unmount } = render(<FilterChip label="Bug" onDismiss={vi.fn()} onEdit={onEdit} field="Label" />)
+      const chip = container.querySelector('[role="button"]') as HTMLElement
+      expect(chip.querySelectorAll('button, a, input, [tabindex], [role="button"]').length).toBe(0)
+      expect(chip.querySelector('[data-chip-remove]')).toHaveAttribute('aria-hidden', 'true')
+      unmount()
+    }
+  })
+
+  it.each([[false], [true]])('passes the axe nested-interactive rule (editor: %s)', async (edit) => {
+    const { container } = render(<FilterChip label="Bug" onDismiss={vi.fn()} onEdit={edit ? vi.fn() : undefined} field="Label" />)
+    const r = await axe.run(container, { runOnly: ['nested-interactive'] })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+  })
+
+  it('× click dismisses without opening the editor', async () => {
+    const onDismiss = vi.fn()
+    const onEdit = vi.fn()
+    const { container } = render(<FilterChip label="Bug" onDismiss={onDismiss} onEdit={onEdit} field="Label" />)
+    await userEvent.setup().click(container.querySelector('[data-chip-remove]') as HTMLElement)
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    expect(onEdit).not.toHaveBeenCalled()
   })
 
   it('calls onDismiss on Delete key', async () => {

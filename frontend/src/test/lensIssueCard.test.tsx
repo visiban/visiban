@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axe from 'axe-core'
 import LensIssueCard from '../components/Board/Lens/LensIssueCard'
 import type { NormalizedIssue } from '../types'
 import { chipColors } from '../utils/colorContrast'
@@ -39,7 +40,7 @@ describe('LensIssueCard', () => {
     render(<LensIssueCard issue={makeIssue({ state: 'open' })} />)
     expect(screen.getByText('Open')).toBeInTheDocument()
     expect(screen.getByText('#42')).toHaveClass('text-fg-tertiary')
-    const card = screen.getByRole('button')
+    const card = screen.getByRole('button').parentElement as HTMLElement
     expect(card).toHaveClass('bg-surface')
     expect(card.className).not.toMatch(/\bopacity-\d/)
     expect(screen.getByText('Fix the flux capacitor')).toHaveClass('text-fg')
@@ -52,7 +53,7 @@ describe('LensIssueCard', () => {
     const pill = screen.getByText('Closed')
     expect(pill).toHaveClass('border', 'border-line', 'text-fg-tertiary')
     expect(pill.className).not.toContain('bg-surface-hover')
-    const card = screen.getByRole('button')
+    const card = screen.getByRole('button').parentElement as HTMLElement
     expect(card).toHaveClass('bg-sunken')
     expect(card).not.toHaveClass('bg-surface')
     expect(card.className).not.toMatch(/\bopacity-\d/)
@@ -61,7 +62,7 @@ describe('LensIssueCard', () => {
 
   it('hovers with a border step, never a fill', () => {
     render(<LensIssueCard issue={makeIssue({ state: 'open' })} />)
-    const card = screen.getByRole('button')
+    const card = screen.getByRole('button').parentElement as HTMLElement
     expect(card).toHaveClass('hover:border-line-emphasis')
     expect(card.className).not.toMatch(/hover:bg-/)
   })
@@ -95,7 +96,7 @@ describe('LensIssueCard', () => {
 
   it('uses the neutral rounded button radius (not rounded-md)', () => {
     render(<LensIssueCard issue={makeIssue()} />)
-    const card = screen.getByRole('button')
+    const card = screen.getByRole('button').parentElement as HTMLElement
     expect(card.className).toContain('rounded')
     expect(card.className).not.toContain('rounded-md')
   })
@@ -224,7 +225,7 @@ describe('LensIssueCard', () => {
       expect(screen.queryByText('v2.0')).not.toBeInTheDocument()
       expect(screen.queryByText('feat/1-x')).not.toBeInTheDocument()
       expect(screen.queryByRole('link')).not.toBeInTheDocument()
-      const card = screen.getByRole('button')
+      const card = screen.getByRole('button').parentElement as HTMLElement
       expect(card.className).toContain('p-1.5')
     })
 
@@ -242,5 +243,48 @@ describe('LensIssueCard', () => {
       // to the nested link, which navigates natively (no window.open spy hit).
       expect(openSpy).not.toHaveBeenCalled()
     })
+  })
+})
+
+// #2839 — axe `nested-interactive`: no role="button" container may hold the MR link. The card's
+// open control is a stretched <button>; the link is its sibling, above it.
+describe('LensIssueCard — no nested interactive (#2839)', () => {
+  /** axe `nested-interactive` over the rendered state (#2839): fails on a focusable control inside a role="button". */
+  async function nestedInteractiveViolations(container: HTMLElement) {
+    const r = await axe.run(container, { runOnly: ['nested-interactive'] })
+    return r.violations.map((v) => v.id)
+  }
+  
+  it('passes the axe nested-interactive rule with the MR link', async () => {
+    const { container } = render(<LensIssueCard issue={withMr()} />)
+    expect(await nestedInteractiveViolations(container)).toEqual([])
+  })
+
+  const withMr = () =>
+    makeIssue({ pipeline_evidence: { branch: null, mr_number: 91, mr_url: 'https://gitlab.com/acme/widgets/-/merge_requests/91', mr_closes: true } })
+
+  it('keeps the MR link and the open button as siblings, neither inside a role=button', () => {
+    render(<LensIssueCard issue={withMr()} />)
+    const open = screen.getByRole('button')
+    const link = screen.getByRole('link', { name: 'Open closing merge request !91 in new tab' })
+    expect(open.tagName).toBe('BUTTON')
+    expect(open.contains(link)).toBe(false)
+    expect(link.closest('[role="button"], button')).toBeNull()
+    expect(link.className).toContain('z-[1]')
+    expect(open.parentElement).not.toHaveAttribute('role')
+  })
+
+  it('opens the issue on Enter and Space from the focused button, and the link stays tabbable', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const user = userEvent.setup()
+    render(<LensIssueCard issue={withMr()} />)
+    await user.tab()
+    expect(screen.getByRole('button')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+    expect(openSpy).toHaveBeenCalledTimes(2)
+    await user.tab()
+    expect(screen.getByRole('link')).toHaveFocus()
+    openSpy.mockRestore()
   })
 })

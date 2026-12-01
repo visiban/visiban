@@ -18,6 +18,7 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
 type StateName =
   | 'board view'
+  | 'board view with a collapsed column'
   | 'card detail dialog'
   | 'command palette'
   | 'filter bar expanded'
@@ -38,6 +39,8 @@ type StateName =
 // maxNodes is exact: more nodes is a new violation, fewer means lower the count.
 const BASELINE: Partial<Record<StateName, Record<string, { maxNodes: number }>>> = {
   'board view': {
+  },
+  'board view with a collapsed column': {
   },
   'card detail dialog': {
   },
@@ -163,6 +166,15 @@ test.describe('a11y: axe-core WCAG 2.1 AA scans (#1423)', () => {
   test('board view', async ({ page }) => {
     await openBoard(page)
     await scan(page, 'board view')
+  })
+
+  // #2839 — the collapsed strip holds the admin drag handle; it must not sit inside a role="button".
+  test('board view with a collapsed column', async ({ page }) => {
+    await openBoard(page)
+    await page.getByRole('button', { name: /^Collapse column / }).first().click({ force: true })
+    await expect(page.getByRole('button', { name: /^Expand / }).first()).toBeVisible()
+    await expect(page.locator('[data-column-drag-handle]').first()).toBeVisible()
+    await scan(page, 'board view with a collapsed column')
   })
 
   test('card detail dialog', async ({ page }) => {

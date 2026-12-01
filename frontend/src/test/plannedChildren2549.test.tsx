@@ -114,6 +114,52 @@ describe('SelectDropdown phoneSheet (#2552)', () => {
     expect(screen.queryByTestId('select-sheet-scrim')).toBeNull()
   })
 
+  // #2725 — no aria-modal and focus stays on the trigger, so swipe navigation is contained by hiding the page behind.
+  it('hides the page behind the sheet from assistive tech, keeps the trigger and sheet exposed, and restores on close', async () => {
+    const user = userEvent.setup()
+    phone(true)
+    const behind = document.createElement('nav'); behind.id = 'behind'; document.body.appendChild(behind)
+    const live = document.createElement('div'); live.setAttribute('role', 'status'); document.body.appendChild(live)
+    const preset = document.createElement('aside'); preset.setAttribute('aria-hidden', 'false'); document.body.appendChild(preset)
+    try {
+      render(<div id="app"><p id="sibling">Page</p><SelectDropdown id="s" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} /></div>)
+      const trigger = document.getElementById('s')!
+      await user.click(trigger)
+      const dialog = screen.getByRole('dialog', { name: 'Needed' })
+      expect(behind).toHaveAttribute('aria-hidden', 'true')
+      expect(document.getElementById('sibling')).toHaveAttribute('aria-hidden', 'true')
+      expect(preset).toHaveAttribute('aria-hidden', 'true')
+      expect(live).not.toHaveAttribute('aria-hidden')
+      expect(document.getElementById('app')).not.toHaveAttribute('aria-hidden')
+      expect(trigger.closest('[aria-hidden="true"]')).toBeNull()
+      expect(dialog.closest('[aria-hidden="true"]')).toBeNull()
+      expect(trigger).toHaveFocus()
+      expect(dialog).not.toHaveAttribute('aria-modal')
+      await user.keyboard('{Escape}')
+      expect(behind).not.toHaveAttribute('aria-hidden')
+      expect(document.getElementById('sibling')).not.toHaveAttribute('aria-hidden')
+      expect(preset).toHaveAttribute('aria-hidden', 'false')
+    } finally { behind.remove(); live.remove(); preset.remove() }
+  })
+
+  it('does not hide anything for the anchored menu on a larger screen, and restores on unmount while open', async () => {
+    const user = userEvent.setup()
+    const behind = document.createElement('nav'); document.body.appendChild(behind)
+    try {
+      phone(false)
+      const first = render(<SelectDropdown id="t" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} />)
+      await user.click(document.getElementById('t')!)
+      expect(behind).not.toHaveAttribute('aria-hidden')
+      first.unmount()
+      phone(true)
+      const second = render(<SelectDropdown id="u" ariaLabel="Needed" phoneSheet value="now" onChange={vi.fn()} options={[{ value: 'now', label: 'Now' }]} />)
+      await user.click(document.getElementById('u')!)
+      expect(behind).toHaveAttribute('aria-hidden', 'true')
+      second.unmount()
+      expect(behind).not.toHaveAttribute('aria-hidden')
+    } finally { behind.remove() }
+  })
+
   it('is a named dialog with a 44px Close that dismisses it, returns focus to the trigger and releases the scroll lock', async () => {
     const user = userEvent.setup()
     phone(true)

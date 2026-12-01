@@ -1,3 +1,4 @@
+import axe from 'axe-core'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -53,14 +54,33 @@ describe('ColumnHeader — keyboard (#1376)', () => {
     await user.keyboard('{Enter}')
     await user.keyboard(' ')
     expect(props.onToggleCollapse).toHaveBeenCalledTimes(2)
-    await user.click(header.querySelector('[data-column-drag-handle]') as HTMLElement)
+    await user.click(document.querySelector('[data-column-drag-handle]') as HTMLElement)
     expect(props.onToggleCollapse).toHaveBeenCalledTimes(2)
+  })
+
+  // #2839 — the strip must not be a role="button" holding the dnd-kit handle (axe nested-interactive).
+  it('collapsed admin strip passes the axe nested-interactive rule (#2839)', async () => {
+    const { container } = render(<ColumnHeader column={column} cards={[]} boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed onToggleCollapse={vi.fn()} />)
+    const r = await axe.run(container, { runOnly: ['nested-interactive'] })
+    expect(r.violations.map((v) => v.id)).toEqual([])
+  })
+
+  it('collapsed strip has no widget role: the Expand button and the drag handle are siblings', () => {
+    renderHeader({ collapsed: true })
+    const expand = screen.getByRole('button', { name: 'Expand Backlog' })
+    const handle = document.querySelector('[data-column-drag-handle]') as HTMLElement
+    expect(expand.tagName).toBe('BUTTON')
+    expect(expand.contains(handle)).toBe(false)
+    expect(handle).toHaveAttribute('role', 'button')
+    expect(handle).toHaveAttribute('tabindex', '0')
+    expect(expand.parentElement).not.toHaveAttribute('role')
+    expect(expand.parentElement!.querySelectorAll('[role="button"] [tabindex], button [tabindex], [role="button"] button, [role="button"] a').length).toBe(0)
   })
 
   it('Space/Enter on the focused drag-handle dot does not expand a collapsed column', async () => {
     const user = userEvent.setup()
     const props = renderHeader({ collapsed: true })
-    const dot = screen.getByTitle('Expand "Backlog"').querySelector('[data-column-drag-handle]') as HTMLElement
+    const dot = document.querySelector('[data-column-drag-handle]') as HTMLElement
     dot.tabIndex = 0
     dot.focus()
     await user.keyboard(' ')

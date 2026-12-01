@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { hideOthersFromAT } from "../../utils/hideOthersFromAT";
 import { createPortal } from "react-dom";
 import { POPOVER_VIEWPORT_MARGIN, useAnchoredPlacement, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
 import { useOverflowFade } from "../../hooks/useOverflowFade";
@@ -135,6 +136,14 @@ export default function SelectDropdown<T extends string>({
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prior; };
   }, [open, sheet]);
+
+  // Screen-reader swipe containment (#2725): no aria-modal and no focus move (#2642), so hide the page behind
+  // the sheet from the accessibility tree instead, keeping the trigger, its ancestors and the sheet exposed.
+  // Runs after commit, so the portaled panel exists; `anchor` is in the deps because the panel mounts with it.
+  useEffect(() => {
+    if (!open || !sheet || !anchor) return;
+    return hideOthersFromAT([triggerRef.current, panelRef.current]);
+  }, [open, sheet, anchor]);
 
   useEffect(() => {
     if (!open) return;

@@ -380,9 +380,9 @@ describe('FilterBar — chip row', () => {
     const onChange = vi.fn()
     const filters: FilterState = { ...EMPTY_FILTER, assigneeIds: [1] }
     const { container } = render(<FilterBar board={makeBoard()} filters={filters} onChange={onChange} currentUser={fakeUser} />)
-    // The dismiss button is the <button> inside the chip (the × button, not the <span role="button">)
+    // The × is an aria-hidden span inside the chip (#2839), not a second control
     const chipGroup = container.querySelector('[role="group"]') as HTMLElement
-    const dismissBtn = chipGroup.querySelector('button') as HTMLButtonElement
+    const dismissBtn = chipGroup.querySelector('[data-chip-remove]') as HTMLElement
     await userEvent.setup().click(dismissBtn)
     expect(onChange).toHaveBeenCalledWith({ ...filters, assigneeIds: [] })
   })
@@ -392,7 +392,7 @@ describe('FilterBar — chip row', () => {
     const filters: FilterState = { ...EMPTY_FILTER, labelIds: [100] }
     const { container } = render(<FilterBar board={makeBoard()} filters={filters} onChange={onChange} />)
     const chipGroup = container.querySelector('[role="group"]') as HTMLElement
-    const dismissBtn = chipGroup.querySelector('button') as HTMLButtonElement
+    const dismissBtn = chipGroup.querySelector('[data-chip-remove]') as HTMLElement
     await userEvent.setup().click(dismissBtn)
     expect(onChange).toHaveBeenCalledWith({ ...filters, labelIds: [] })
   })
