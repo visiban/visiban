@@ -26,7 +26,7 @@ While the card exists, its history shows under its current title. Once it is del
 - Movements recorded before the 1.2 upgrade, and imported ones, carry the title as of the upgrade or the import, which can differ from what the card was called at that move.
 - A movement written by the previous release while an upgrade was rolling out has no title stored until `backfill_card_movement_snapshots` runs or the card is deleted. Either fills in the card's title at that point (see [Upgrading](upgrade.md)).
 
-**Who can see it:** every board member, through the board's **History** view; users with [`can_access_all_content`](../features/permissions.md), who can open every board; and Django admin users with permission to view card movements (read-only).
+**Who can see it:** every board member, through the board's **History** view; users with [`can_access_all_content`](../features/rbac/roles.md#site-admin-and-content-access), who can open every board; and Django admin users with permission to view card movements (read-only).
 
 A deleted card's activity records are not in the **History** view. Since 1.3 they leave the board only in its [JSON export](../api/boards.md#get-apiv1boardsidexport) (`deleted_card_history`, #1796), so they are readable by every member at or above the board's `export_min_role` (owners and site admins always), and by Django admin users with permission to view card activities (read-only). Since 1.3 (#2413) the JSON export also carries a deleted card's block and gate transition records.
 

@@ -98,14 +98,26 @@ t('public/_redirects sends /latest/* to /:splat, permanently', () => {
   assert.deepEqual(rules(redirects).find(([from]) => from === '/latest/*'), ['/latest/*', '/:splat', '301'])
 })
 
-// /next/ is a real build: only an unpublished page (#2797) redirects out of it.
+// /next/ is a real build: only a page it does not have redirects out of it,
+// either unpublished (#2797, to GitLab) or merged into another page (#2798).
+const nextPages = new Set(
+  workingTree()
+    .files.filter((p) => p.endsWith('.md') && !isUnpublished(p))
+    .map((p) => `/next/${p.slice('docs/'.length, -'.md'.length).replace(/(^|\/)index$/, '')}/`.replace(/\/+$/, '/')),
+)
 const strayNext = (text) =>
-  rules(text).filter(([from, to]) => from.startsWith('/next') && !(isUnpublished(from.slice('/next/'.length)) && to.startsWith('https://gitlab.com/')))
+  rules(text).filter(([from, to]) => {
+    if (!from.startsWith('/next')) return false
+    if (isUnpublished(from.slice('/next/'.length)) && to.startsWith('https://gitlab.com/')) return false
+    return !(from.endsWith('/') && !nextPages.has(from) && nextPages.has(to))
+  })
 
-t('public/_redirects redirects /next/ only for unpublished pages (negative control: the spike rule)', () => {
+t('public/_redirects redirects /next/ only for pages it lacks (negative control: the spike rule)', () => {
   assert.deepEqual(strayNext(redirects), [])
   assert.equal(strayNext('/next/*   /:splat   302\n').length, 1)
   assert.equal(strayNext('/next/features/board/ https://gitlab.com/x 302\n').length, 1)
+  assert.equal(strayNext('/next/features/board/ /next/features/groups/ 302\n').length, 1) // the page exists
+  assert.equal(strayNext('/next/features/gone/ /next/features/also-gone/ 302\n').length, 1) // dead target
 })
 
 t('every unpublished page redirects to its GitLab file from /next/, / and /v1.2/ (#2797)', () => {

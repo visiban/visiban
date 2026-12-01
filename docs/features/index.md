@@ -462,7 +462,7 @@ Card delete, archive, and comment delete are now ownership-gated for members. A 
 
 The **moderator** entitlement lets a board admin delegate content-moderation rights to a specific member without granting them full admin access.
 
-→ [Board Permissions](permissions.md#moderator-entitlement)
+→ [Roles & Permissions](rbac/roles.md#moderator-entitlement)
 
 ---
 

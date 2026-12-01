@@ -81,7 +81,7 @@ For API details, see [Authentication API — Forgot password](../api/authenticat
 
 ## OAuth (Google, GitHub, GitLab)
 
-See the [OAuth Setup](../getting-started/oauth.md) guide for step-by-step configuration of each provider.
+[OAuth Setup](../getting-started/oauth.md) is the one place for provider setup: client registration, environment variables, and callback URLs. This section covers how accounts behave once a provider is on.
 
 ### Connected accounts and email collisions
 
@@ -116,86 +116,16 @@ The same five-minute provider sign-in applies when a user without a password add
 
 ## Generic OIDC <span style="background:#dbeafe;color:#1d4ed8;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;vertical-align:middle;letter-spacing:0.3px;">BETA</span>
 
-!!! info "Validated against Keycloak; community feedback welcome for other providers"
-    The end-to-end login flow is validated automatically in CI against a real Keycloak instance via the `oidc-smoke` job (`docker-compose.oidc.yml`). Other providers — Okta, Authentik, Dex, and others — have not been tested end-to-end. You may encounter issues with token exchange, scope mapping, or callback handling specific to your IdP.
+Any standards-compliant OpenID Connect provider (Keycloak, Authentik, Dex, Okta, and others) works in the OSS edition. Setup is in [OAuth Setup: Generic OIDC](../getting-started/oauth.md#generic-oidc):
 
-    If you test this against a non-Keycloak provider, report findings on [issue #349](https://gitlab.com/visiban/visiban/-/issues/349).
+<a id="configuration-via-environment-variables-recommended"></a>
 
-!!! note "Keycloak default port"
-    Keycloak's default HTTP port is **8080** and Visiban's development backend uses **8000**, so there is no conflict. The local OIDC dev stack (`docker compose -f docker-compose.yml -f docker-compose.oidc.yml up`) serves Keycloak at `http://localhost:8080`, the frontend at `http://localhost:5173` and the API at `http://localhost:8000`.
+- **Variables, issuer URL, and callback URL:** [Configure with environment variables](../getting-started/oauth.md#configuration-via-environment-variables-recommended).
 
-Use generic OIDC when your identity provider supports standard OIDC but is not one of the pre-configured providers (Google, GitHub, GitLab). Common examples: Keycloak, Authentik, Dex, Okta, and any other OIDC-compliant IdP.
+<a id="multi-provider-support"></a>
 
-It is available in the OSS edition via `allauth.socialaccount.providers.openid_connect`, which is already included in the `django-allauth` dependency. No additional packages are required.
-
-The end-to-end login flow is validated automatically in CI against a real Keycloak instance via the `oidc-smoke` job. See `docker-compose.oidc.yml` for local development with Keycloak.
-
-### Configuration via environment variables (recommended)
-
-Set all three required variables. The provider registers only when all three are present. Leaving any one blank disables OIDC entirely, which prevents startup errors from partial configuration.
-
-| Variable | Required | Description |
-|---|---|---|
-| `OIDC_CLIENT_ID` | Yes | OAuth 2.0 client ID issued by your IdP |
-| `OIDC_CLIENT_SECRET` | Yes | OAuth 2.0 client secret issued by your IdP |
-| `OIDC_SERVER_URL` | Yes | Issuer URL of your IdP — see note below |
-| `OIDC_PROVIDER_NAME` | No | Label shown on the login button (default: `SSO`) |
-
-!!! warning "Alias removed in 1.1"
-    `OIDC_SECRET` was a deprecated alias for `OIDC_CLIENT_SECRET` that was removed in 1.1. If you are upgrading from 1.0 and had `OIDC_SECRET` set, rename it to `OIDC_CLIENT_SECRET` — OIDC login will silently not activate if only the old name is present.
-
-**Example** (`docker-compose.yml` or `.env`):
-
-```env
-OIDC_CLIENT_ID=visiban
-OIDC_CLIENT_SECRET=my-client-secret
-OIDC_SERVER_URL=https://sso.example.com/realms/my-realm
-OIDC_PROVIDER_NAME=Keycloak
-```
-
-!!! note "`OIDC_SERVER_URL` format"
-    Set `OIDC_SERVER_URL` to the **issuer URL** — the base URL of your realm or tenant, **without** the `/.well-known/openid-configuration` path. Visiban appends that path automatically.
-
-    | IdP | Example `OIDC_SERVER_URL` |
-    |---|---|
-    | Keycloak | `https://sso.example.com/realms/my-realm` |
-    | Authentik | `https://sso.example.com/application/o/my-app` |
-    | Okta | `https://dev-12345.okta.com/oauth2/default` |
-    | Dex | `https://dex.example.com` |
-    | Google (OIDC) | `https://accounts.google.com` |
-
-The callback URL to register with your IdP:
-
-```
-https://<your-domain>/accounts/oidc/oidc/login/callback/
-```
-
-!!! note "Why does the URL contain `oidc` twice?"
-    The path has two separate `oidc` segments with different meanings:
-
-    ```
-    /accounts / oidc / oidc / login/callback/
-       │          │      │
-       │          │      └─ provider_id — the slug assigned to this OIDC app.
-       │          │         Visiban's env-var configuration defaults this to "oidc".
-       │          │
-       │          └─ allauth's OPENID_CONNECT_URL_PREFIX — a fixed namespace
-       │             for all openid_connect providers (default value: "oidc").
-       │
-       └─ allauth's base URL prefix — all allauth routes live under /accounts/.
-    ```
-
-    The `oidc/oidc/` pattern is correct and expected for the default configuration.
-    It is not a misconfiguration. Keycloak, Okta, Authentik, and Dex all accept
-    this URL without issue.
-
-    If you configure a custom `provider_id` (e.g. `keycloak`) via the Django admin,
-    the callback URL becomes:
-    `https://<your-domain>/accounts/oidc/keycloak/login/callback/`
-
-### Multi-provider support
-
-The env-var approach configures one OIDC provider. For several at once (for example, separate realms for staff and contractors), add the others in the Django admin at `/admin/socialaccount/socialapp/` with provider type `openid_connect`. Each needs a unique **Provider ID** slug, and its callback URL follows the pattern in the note above.
+- **Several providers at once:** [Multi-provider support](../getting-started/oauth.md#multi-provider-support).
+- **A local Keycloak to test against:** [Test OIDC locally](../getting-started/oauth.md#testing-oidc-locally).
 
 ### OAuth/OIDC with invite-only registration
 

@@ -215,4 +215,4 @@ Use **Site admin → Users → Add user**. Set a temporary password and turn on 
 
 <a id="loading-sample-data"></a>
 
-**Next:** [Set up your first board](board-setup.md). For a fully populated board to explore first, import a [sample board](sample-boards.md). The backend image ships the JSON files, so **Import** on the dashboard → **Start from a sample** works without a download. To import a file yourself, or to get the CSVs (which are repo-only), download them from [`backend/boards/sample_boards/` on GitLab](https://gitlab.com/visiban/visiban/-/tree/main/backend/boards/sample_boards) (or the [GitHub mirror](https://github.com/visiban/visiban/tree/main/backend/boards/sample_boards)) and use **Dashboard → Import**.
+**Next:** [Set up your first board](board-setup.md). For a fully populated board to explore first, import a [sample board](sample-boards.md).

@@ -184,7 +184,7 @@
 /next/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/security-scanners.md 302
 /maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md 302
 /v1.2/maintainers/security-scanners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/security-scanners.md 302
-/next/maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/sonarcloud.md 302
+/next/maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/sonarcloud.md 302
 /maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/sonarcloud.md 302
 /v1.2/maintainers/sonarcloud/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/sonarcloud.md 302
 /next/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/tokens-and-rotation.md 302
@@ -202,3 +202,11 @@
 /v1.1/maintainers/demo-deploy/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/demo-deploy.md 302
 /v1.1/maintainers/known-ci-failures/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/known-ci-failures.md 302
 /v1.1/maintainers/tokens-and-rotation/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/tokens-and-rotation.md 302
+
+# Published pages merged into another page (#2798). The /next/ rule serves main;
+# the root rule takes over once a release without the page is at the root (a
+# file at the path overrides its rule until then).
+/next/features/permissions/ /next/features/rbac/roles/ 302
+/features/permissions/ /features/rbac/roles/ 302
+/next/administration/issue-board-lens-usage/ /next/features/issue-board-lens/ 302
+/administration/issue-board-lens-usage/ /features/issue-board-lens/ 302

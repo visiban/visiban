@@ -195,7 +195,7 @@ export const HELP_TOPICS = {
     summary: "How shared labels are copied to new boards.",
   },
   permissions: {
-    path: "features/permissions/",
+    path: "features/rbac/roles/",
     anchor: "the-four-board-roles",
     subject: "board roles",
     summary: "What each board role can do.",

@@ -89,7 +89,8 @@ The chart's defaults are single-replica, and these block a second replica until 
 
 - **Media storage.** `backend.mediaPersistence` defaults to a ReadWriteOnce volume, so a second replica starts only on the same node. For multi-node scale-out use a ReadWriteMany storage class, or object storage (see [Attachment storage](#attachment-storage)).
 - **Graceful rollout.** The backend is one daphne process per pod, so a rollout can cut in-flight requests and WebSockets, and clients reconnect. `backend.preStopSleepSeconds` lets the pod leave the Service endpoints before it receives SIGTERM, and `backend.terminationGracePeriodSeconds` bounds how long Kubernetes waits before SIGKILL (both off by default). Neither makes daphne hold WebSockets open until they finish. `backend.startupProbe.enabled` guards a slow start.
-- **Disruption budget.** A PodDisruptionBudget renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1.
+- **Disruption budget.** A PodDisruptionBudget (`minAvailable: 1`) renders once there is more than one replica, including `backendAutoscaling.minReplicas` above 1, so node drains don't take every replica offline. The chart also adds preferred pod anti-affinity to spread replicas across nodes.
+- **Frontend replicas.** Set `frontendReplicaCount` to raise the nginx tier alongside the backend.
 
 **When to act:** When p95 HTTP response time on `/api/v1/boards/{id}/cards/` exceeds 300 ms under normal load, or when CPU is consistently above 70% during business hours.
 

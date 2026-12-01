@@ -1,10 +1,13 @@
 # Check what each role can and can't touch
 
 <a id="roles-permissions"></a>
+<a id="board-role-permissions"></a>
 
-Five roles control access at the group, board, and site level; the tables below are the single source of truth.
+Five roles control access at the group, board, and site level; the tables below are the single source of truth. Four of them (Admin, Member, Collaborator, Viewer) are set on a board in **Board Settings → Members**.
 
-**Why it matters:** Check this page before granting or denying access. It supersedes any other permission table in these docs; if another page's description ever disagrees with this one, this page is correct.
+**Why it matters:** Getting a role wrong either blocks a contributor from doing their job or gives a reviewer write access they shouldn't have. This page supersedes any other permission table in these docs; if another page's description ever disagrees with this one, this page is correct.
+
+**Go deeper:** how group membership cascades down to boards is in [Group Inheritance](inheritance.md), and assigning roles is in [Managing Roles](managing.md).
 
 ## Role hierarchy
 
@@ -15,6 +18,19 @@ Five roles control access at the group, board, and site level; the tables below 
 | `member` | Group or Board | Standard contributor — creates and moves cards. |
 | `collaborator` | Group or Board | Can comment on cards, upload attachments, and manage checklist items but cannot create, edit, move, or delete cards. |
 | `viewer` | Group or Board | Read-only access to cards and movement history. |
+
+<a id="the-four-board-roles"></a>
+
+## The four board roles
+
+| Role | Intended for |
+|---|---|
+| **Admin** | Board owners and team leads who need full control: structure, members, and all card operations. |
+| **Member** | Active contributors who create, edit, move, and delete cards day-to-day. |
+| **Collaborator** | External stakeholders or reviewers who participate in discussion (comments, checklists, attachments) but should not create or move cards. |
+| **Viewer** | Auditors or read-only observers who need visibility into the board without making any changes. |
+
+<a id="permission-matrix"></a>
 
 ## Permission table
 
@@ -82,6 +98,8 @@ Five roles control access at the group, board, and site level; the tables below 
 
 **†** `mod` = only members with the moderator entitlement. Regular members can only perform these actions on content they created. See [Moderator entitlement](#moderator-entitlement) below.
 
+Most card, comment, attachment and checklist actions split into an "own" row (any Member or Collaborator who created the content) and an "any" row (moderator or Admin).
+
 **†** `move` = Members can freely move unassigned cards, cards assigned to themselves, and cards they created. Moving a card assigned to another member that the moving user did not create requires the moderator entitlement or Admin role. When blocked, the card snaps back to its original position and an amber toast displays: "Moving a card assigned to another member requires Moderator or Admin access — ask a board admin."
 
 **‡** The ownership gate on adding, editing, checking/unchecking, and deleting checklist items was added in 1.1 ([#692](https://gitlab.com/visiban/visiban/-/issues/692)) — before that release, any member or collaborator could act on any item.
@@ -117,17 +135,57 @@ Adding a user to a group, at any role including `viewer`, gives them access to e
 
 Users with `can_access_all_content` see every board regardless of group. See [Group Inheritance](inheritance.md) for the full resolution order and how sub-group visibility works.
 
+<a id="how-to-set-roles"></a>
+
 ## How to set board roles
 
-See [Board Permissions — How to set roles](../permissions.md#how-to-set-roles) for the board-toolbar UI steps.
+Only board Admins (and site admins) can do this.
+
+1. Open the board and click **Settings** in the board toolbar (or press ⌘, on macOS, Ctrl+, elsewhere).
+2. Go to the **Members** tab.
+3. To add a member: type their username or email in the invite field, choose a role, and click **Add N member(s) to board**. When you add several people at once, each add is sent independently: people who are added leave the "To be added" list, and any add that is refused stays in the list with the reason shown next to that person so you can fix the role or remove them.
+4. To change a member's role: click the role badge next to their name and select a new one.
+5. To remove a member: click the trash icon next to their name.
 
 ## Moderator entitlement
 
-Board admins can grant the **moderator** entitlement to any member or admin via the Members tab in Board Settings. A moderator can assign, edit, delete, and archive cards created by other users, and delete comments, attachments, and checklist items created by other users — normally a member can only do this on their own content.
+The **moderator** entitlement lets a board admin delegate content moderation to a member without granting full admin access. A moderator can act on content other users created:
 
-Moderator is a boolean flag (`is_moderator`) on the board membership, not a separate role. It appears as a checkbox next to the role dropdown. Demoting a moderator to collaborator or viewer automatically clears the flag. The checkbox is only available for members and admins — collaborators and viewers can't be designated as moderators. Even if a flagged collaborator or viewer row exists (for example one written through the Django admin), the flag is ignored: moderation rights apply only to members and admins. Promoting such a collaborator or viewer to member or admin through the Members tab (the members API) clears the stale flag unless the same change sets the moderator flag. A role changed directly in the Django admin does not clear it, so check the moderator box there deliberately.
+- **Assign** their cards to any board member
+- **Edit** their cards
+- **Delete** their cards
+- **Archive and restore** their cards
+- **Delete** their comments, attachments, and checklist items
 
-See [Board Permissions — Moderator entitlement](../permissions.md#moderator-entitlement) for how to grant it in the board UI and the assignee-dropdown gating behavior.
+Without the flag, a member can do these only with their own content.
+
+To grant it, open **Board Settings → Members** and check the **Moderator** checkbox next to the member's name. Only admins can toggle it. The checkbox is available only for members and admins; collaborators and viewers can't be designated as moderators.
+
+!!! note "Moderator is an entitlement, not a role"
+    Moderator is a boolean flag (`is_moderator`) on the board membership, not a separate role. A member with moderator rights still appears as "Member" in the role dropdown. Demoting a moderator to collaborator or viewer automatically clears the flag. Even if a flagged collaborator or viewer row exists (for example one written through the Django admin), the flag is ignored: moderation rights apply only to members and admins. Promoting such a collaborator or viewer to member or admin through the Members tab (the members API) clears the stale flag unless the same change sets the moderator flag. A role changed directly in the Django admin does not clear it, so check the moderator box there deliberately.
+
+!!! note "Assignee dropdown gating"
+    The assignee field in the card detail panel is disabled for members without moderator (or admin) access who didn't create the card. A tooltip explains why it's locked. If a non-moderator member reaches the assignment API endpoint directly, the server returns `403 Forbidden` with the message: "Assigning cards requires Moderator or Admin access — ask a board admin."
+
+<a id="site-admin-and-content-access"></a>
+
+## Site admin and content access
+
+Visiban tracks two flags on the User model, independent for accounts that are not superusers (superuser status implies both):
+
+| Flag | What it controls |
+|---|---|
+| `is_site_admin` | Access to the admin panel (`/admin`) and admin API (`/api/v1/admin/*`), and protection from demotion. Does **not** grant board or group access on its own. |
+| `can_access_all_content` | Read/write access to every board and group on the instance, regardless of membership. This is the flag that bypasses board-level role checks. |
+
+When a user with `can_access_all_content` accesses a board, the permission system treats them as a site-level admin role: they can view and modify any board without an explicit membership.
+
+A non-superuser who is `is_site_admin=True` but `can_access_all_content=False` can manage the admin panel (users, settings, instance configuration) but **cannot** see boards they aren't a member of. This separation lets operators grant admin panel access without granting board omniscience.
+
+**Watch out:** manage the two flags together (the `set_site_admin` command does this for you). Separate them only when you have a specific reason.
+
+!!! tip
+    The `set_site_admin` management command sets **both** flags together for convenience. To manage them independently (for accounts that are not superusers), use the admin panel. *(1.3+)* Only a superuser can grant `can_access_all_content` there; any site admin can revoke it. See [Site Admins](../../administration/site-admins.md) for details.
 
 ## Site admin protection
 
@@ -157,12 +215,5 @@ A site admin (or a user with `can_access_all_content`) viewing the board also se
 The panel keeps the row listed until the board is next re-read; a re-read then lists the member only if you see the all-content roster, or they are also in the board's group or its owner. Their effective access stays full for as long as they have `can_access_all_content`. Anyone on the board can still @mention such a user by typing their username.
 
 In the group **Members** settings, a group admin sees a member with all-content access with a **Full access** chip, whether the row is a direct membership, inherited from a parent group, the owner or yourself. A direct, owner or self row also has a line under the name showing the stored role. For a Viewer, Collaborator or Member it reads "Group role: Viewer — not in effect while this account has all-content access". On a direct row (owner and self rows have no picker), the role picker is limited to the roles that have an effect: the stored role, which applies again if the access is later revoked, and Admin, so you can promote the member to a group admin from this panel (#2165). An Admin row reads "Group role: Admin — doesn't limit this account's access, and still counts as a group admin": the role still counts toward the group's admin minimum and ownership transfer, so its role picker stays on a direct row, with all four roles. The **Remove** control stays on a direct membership; removing it does not change the member's full access. *(1.3+)* A group admin who is not a site admin sees a site admin's direct membership locked, as on the board **Members** settings: no role picker and no **Remove**, and the line "This membership is managed at the instance level and cannot be removed here" says why, because the server refuses to change that membership. A site admin viewing the group keeps both controls. Before 1.3 the row offered **Remove**, and the prompt ended in an error (#2164). Other members do not see which accounts have all-content access.
-
-**Watch out:** manage `is_site_admin` and `can_access_all_content` together (the `set_site_admin` command does this for you). Separate them only when you have a specific reason — see the tip below.
-
-Users with `can_access_all_content` see all boards and groups regardless of explicit membership — this is the flag that controls board-level omniscience. `is_site_admin` alone doesn't grant it.
-
-!!! note "Two flags, two purposes"
-    `is_site_admin` gates admin panel access and protection from demotion. `can_access_all_content` gates implicit board/group access. The `set_site_admin` management command sets both together, but they can be managed independently via the admin panel for accounts that are not superusers (a superuser always has both). *(1.3+)* Only a superuser can grant `can_access_all_content` there; any site admin can revoke it. See [Site Admins](../../administration/site-admins.md) for details.
 
 See [Managing Roles](managing.md) for how to grant site admin status.

@@ -441,7 +441,7 @@ Board-scoped invites (`vbnb_` tokens, #1444) live in the boards app beside `Boar
 **Redemption:**
 
 - It is serialized by `select_for_update()` on the invite row, in the join view and in the registration validator.
-- It never edits an existing explicit `BoardMembership`: an explicit membership overrides an inherited group role rather than adding to it (see [Permissions](../features/permissions.md)).
+- It never edits an existing explicit `BoardMembership`: an explicit membership overrides an inherited group role rather than adding to it (see [Roles & Permissions](../features/rbac/roles.md)).
 - A pending invite whose sender has been deleted or is no longer a board admin is unusable. The join endpoints answer `410 revoked` and the admin list reports it as `revoked`, without writing to the row. Because nothing is written, it is reversible: if the sender regains board admin, the invite is pending and redeemable again until it expires.
 - To remove it for good, an admin revokes it with `DELETE /boards/{id}/invite-links/{link_id}/`, which accepts it since `revoked_at` is still NULL.
 
