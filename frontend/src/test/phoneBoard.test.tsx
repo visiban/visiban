@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import { render, screen, within, cleanup } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
@@ -207,6 +208,20 @@ describe('PhoneBoard editing controls (#2277)', () => {
     await user.click(screen.getAllByRole('button', { name: /Add card/ })[0])
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByTestId('phone-add-card')).not.toBeInTheDocument()
+  })
+
+  it('Escape in the add-card input closes only the input, not the lower board handlers (#2826)', async () => {
+    const user = userEvent.setup()
+    const lower = vi.fn()
+    render(<EscapeLowerHandlers onLower={lower} />)
+    setup()
+    await user.click(screen.getAllByRole('button', { name: /Add card/ })[0])
+    await user.click(screen.getByLabelText(/New card title/))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('phone-add-card')).not.toBeInTheDocument()
+    expect(lower).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(lower).toHaveBeenCalled()
   })
 
   it('ignores an empty title', async () => {

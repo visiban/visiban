@@ -1225,8 +1225,8 @@ describe('FilterPanel saved presets (#2695)', () => {
     expect(pills[1].className).toContain('text-info-on-tint')
     expect(within(pills[1]).getByTestId('saved-filter-mark')).toBeInTheDocument()
     expect(pills[0]).toHaveAttribute('aria-pressed', 'false')
-    // Truncated at 210px, so the full name is in the title.
-    expect(pills[0]).toHaveAttribute('title', 'My open work')
+    // Capped at 210px: a long name wraps rather than hiding behind a title (#2747).
+    expect(within(pills[0]).getByText('My open work').className).toContain('break-words')
     expect(within(row).getByRole('list', { name: 'Saved filters' }).className).toContain('overflow-x-auto')
     // Tab from the Swimlane fields scope chip reaches the first pill, then the list.
     screen.getByRole('button', { name: 'Swimlane fields' }).focus()

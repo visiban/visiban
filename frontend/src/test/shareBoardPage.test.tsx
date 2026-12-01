@@ -354,3 +354,19 @@ describe('ShareBoardPage: no Children mode (#2370 item 13)', () => {
     expect(screen.getByText('My Shared Board')).toBeInTheDocument()
   })
 })
+
+describe('ShareBoardPage — long card text wraps on the read-only card (#2747)', () => {
+  it('shows the whole title and label name with nothing clipped', async () => {
+    vi.clearAllMocks()
+    mockGetPublicBoard.mockResolvedValue({
+      ...fakeBoard,
+      labels: [{ ...fakeBoard.labels[0], name: 'Customer escalation' }],
+    })
+    renderSharePage()
+    const label = await screen.findByText('Customer escalation')
+    expect(label.className).toContain('break-words')
+    const title = screen.getByText('Fix login bug')
+    expect(title.className).toContain('break-words')
+    expect(title.className).not.toContain('line-clamp')
+  })
+})

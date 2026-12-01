@@ -74,11 +74,10 @@ export default function SavedFilterTabs({
             type="button"
             aria-pressed={isActive}
             onClick={() => onLoad(f)}
-            title={f.name}
             className={`${isActive ? activeClass : inactiveClass} max-w-[10rem]`}
           >
             {isActive && <ActiveMark active />}
-            <span className="truncate">{f.name}</span>
+            <span className="min-w-0 break-words text-left">{f.name}</span>
           </button>
         );
       })}

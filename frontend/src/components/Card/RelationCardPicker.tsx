@@ -212,7 +212,7 @@ export default function RelationCardPicker({
                     : "text-fg-secondary hover:bg-surface-hover"
                 }`}
               >
-                <span className="flex-1 min-w-0 truncate" title={c.title}>
+                <span className="flex-1 min-w-0 break-words" title={c.title}>
                   {c.title}
                 </span>
                 <span className="text-xs text-fg-muted shrink-0 max-w-[8rem] truncate">

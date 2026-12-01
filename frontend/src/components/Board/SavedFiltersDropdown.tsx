@@ -274,7 +274,7 @@ export default function SavedFiltersDropdown({
                   <div className="flex items-center group px-1">
                     <button
                       onClick={() => { onLoad(f); setOpen(false); setSaveMode(false); }}
-                      className="flex-1 text-left px-2 py-1.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded transition truncate focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset"
+                      className="flex-1 text-left px-2 py-1.5 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded transition min-w-0 break-words focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset"
                       title={f.name}
                     >
                       {f.name}

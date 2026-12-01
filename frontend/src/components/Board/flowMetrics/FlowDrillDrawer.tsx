@@ -140,7 +140,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
         {rows.map((row) => (
           <li key={row.id} data-kind={row.kind} className={`flex items-baseline justify-between gap-3 ${row.kind === "gate" ? "pl-4" : ""}`}>
             <span className="text-fg-secondary min-w-0 flex flex-col">
-              <span className="truncate" title={row.text}>
+              <span className="break-words" title={row.text}>
                 <span aria-hidden="true" className="text-fg-tertiary">{row.kind === "gate" ? "› " : "→ "}</span>
                 {row.text}
               </span>
@@ -190,7 +190,7 @@ function CardBody({
           <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Time per column</h3>
           {selection.dwell.map((entry, index) => (
             <div key={`${entry.name}-${index}`} className="grid grid-cols-[8rem_1fr_3.5rem] items-center gap-2 text-sm">
-              <span className="text-fg-secondary truncate" title={entry.name}>{entry.name}</span>
+              <span className="text-fg-secondary min-w-0 break-words" title={entry.name}>{entry.name}</span>
               <span className="h-2 rounded-sm bg-surface-hover" aria-hidden="true">
                 <span
                   className="block h-2 rounded-sm bg-primary-emphasis"
@@ -334,7 +334,7 @@ function ColumnBody({
           <div className="flex flex-col gap-1" role="group" aria-label="Time by column">
             {oldest.dwell.map((entry, index) => (
               <div key={`${entry.name}-${index}`} className="grid grid-cols-[6rem_1fr_3.5rem] items-center gap-2 text-xs">
-                <span className={`truncate ${entry.name === selection.name ? "font-semibold text-fg" : "text-fg-secondary"}`} title={entry.name}>{entry.name}</span>
+                <span className={`min-w-0 break-words ${entry.name === selection.name ? "font-semibold text-fg" : "text-fg-secondary"}`} title={entry.name}>{entry.name}</span>
                 <span className="h-2 rounded-sm bg-surface-hover" aria-hidden="true">
                   <span
                     className="block h-2 rounded-sm bg-primary-emphasis"
@@ -549,7 +549,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-medium text-fg truncate" title={title}>{title}</h2>
+            <h2 className="text-sm font-medium text-fg break-words" title={title}>{title}</h2>
             {selection.kind === "column" && (
               <p className="text-xs text-fg-tertiary">
                 {pluralize(selection.count, "card")} in this column now{selection.limit !== null ? `, limit ${selection.limit}` : ""}

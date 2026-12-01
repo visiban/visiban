@@ -105,7 +105,7 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
                 <Squares column={column} alpha={columnAlpha(index, columns.length)} />
                 <span className="flex flex-col gap-2">
                   {subColumnLine(column) && (
-                    <span className="text-xs text-fg-tertiary truncate" data-testid="flow-sub-columns" title={subColumnLine(column) ?? undefined}>
+                    <span className="text-xs text-fg-tertiary break-words" data-testid="flow-sub-columns" title={subColumnLine(column) ?? undefined}>
                       {subColumnLine(column)}
                     </span>
                   )}

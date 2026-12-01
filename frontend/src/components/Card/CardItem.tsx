@@ -986,7 +986,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
           aria-haspopup="menu"
           data-testid="card-more-actions"
           onClick={(e) => { e.stopPropagation(); onOpenMenu?.(card, rectAnchor(e.currentTarget)); }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
@@ -1009,7 +1009,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
           title="Show summary (Shift+click)"
           data-testid="card-show-summary"
           onClick={(e) => { e.stopPropagation(); onClick({ peek: true }); }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
           onPointerDown={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
@@ -1183,7 +1183,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
                       onPointerDown={(e) => e.stopPropagation()}
                       onMouseDown={(e) => e.stopPropagation()}
                       onTouchStart={(e) => e.stopPropagation()}
-                      onKeyDown={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
                       // shrink-0 is intentional and unlike the custom-field chips
                       // (#1411): this badge is deliberately first in the row (see
                       // the comment above) so it's never hidden by the row's

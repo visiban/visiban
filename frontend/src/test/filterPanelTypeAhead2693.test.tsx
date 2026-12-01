@@ -37,6 +37,15 @@ function Harness({ onChange }: { onChange: (f: FilterState) => void }) {
 }
 
 const box = () => screen.getByRole('textbox', { name: 'Search fields and values to filter' })
+/** The element aria-activedescendant names, which must sit inside what aria-controls names. */
+function active() {
+  const el = document.getElementById(box().getAttribute('aria-activedescendant') ?? '')
+  if (el) {
+    expect(el.id).not.toMatch(/\s/)
+    expect(document.getElementById(box().getAttribute('aria-controls') ?? '')).toContainElement(el)
+  }
+  return el
+}
 async function openPanel(u: ReturnType<typeof userEvent.setup>) {
   const onChange = vi.fn()
   render(<Harness onChange={onChange} />)
@@ -64,7 +73,7 @@ describe('Filter panel type-ahead (#2693)', () => {
     const u = userEvent.setup()
     const onChange = await openPanel(u)
     await u.type(box(), 'renew')
-    expect(box()).toHaveAttribute('aria-activedescendant', expect.stringContaining('first-value'))
+    expect(active()).toBe(screen.getByRole('button', { name: /Deal type is Renewal/ }))
     expect(screen.getByText(/add Deal type: Renewal/)).toBeInTheDocument()
     await u.keyboard('{Enter}')
     expect(onChange).toHaveBeenCalledTimes(1)
@@ -165,5 +174,64 @@ describe('Filter panel type-ahead (#2693)', () => {
     await u.keyboard('{Enter}')
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ priorities: ['urgent'] }))
     expect(screen.getByTestId('filter-added-note')).toHaveTextContent('Priority: Urgent added. 1 of 6 cards.')
+  })
+
+  describe('aria-activedescendant on every kind of first result (#2743)', () => {
+    const first = (list: string) => within(screen.getByRole('list', { name: list })).getAllByRole('button')[0]
+
+    it('names the first value row when values, fields and text all match', async () => {
+      const u = userEvent.setup()
+      await openPanel(u)
+      await u.type(box(), 'expansion')
+      expect(active()).toBe(first('Matching values'))
+      // The roving tab stop is the same first row in DOM order.
+      expect(first('Matching values')).toHaveAttribute('tabindex', '0')
+    })
+
+    it('names a field row when no value matches, and Enter opens that row', async () => {
+      const u = userEvent.setup()
+      await openPanel(u)
+      await u.type(box(), 'due da')
+      expect(screen.queryByRole('list', { name: 'Matching values' })).toBeNull()
+      const row = first('Filterable fields')
+      expect(active()).toBe(row)
+      await u.keyboard('{Enter}')
+      expect(row).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('Enter on a named Blocked switch toggles it', async () => {
+      const u = userEvent.setup()
+      const onChange = await openPanel(u)
+      await u.type(box(), 'blocked')
+      expect(active()).toBe(screen.getByRole('switch'))
+      await u.keyboard('{Enter}')
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ blockedOnly: true }))
+    })
+
+    it('names a lane field row when it is the first result', async () => {
+      const u = userEvent.setup()
+      await openPanel(u)
+      await u.type(box(), 'tier')
+      expect(screen.queryByRole('list', { name: 'Matching values' })).toBeNull()
+      expect(active()).toBe(first('Filterable fields'))
+      expect(active()).toHaveTextContent('Tier')
+    })
+
+    it('names the Text search row when it is the only result', async () => {
+      const u = userEvent.setup()
+      await openPanel(u)
+      await u.type(box(), 'card 3')
+      expect(active()).toBe(first('Text search'))
+    })
+
+    it('is absent, with aria-controls, when nothing is typed or nothing matches', async () => {
+      const u = userEvent.setup()
+      await openPanel(u)
+      expect(box()).not.toHaveAttribute('aria-activedescendant')
+      expect(box()).not.toHaveAttribute('aria-controls')
+      await u.type(box(), 'tier:zzz')
+      expect(box()).not.toHaveAttribute('aria-activedescendant')
+      expect(box()).not.toHaveAttribute('aria-controls')
+    })
   })
 })

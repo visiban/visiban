@@ -514,16 +514,16 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
         {/* Entry requirements line (#2656): mode by glyph, shape and color
             together (the settings MARKER), lanes after it. */}
         {entryLine && (
-          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary" title={entryLine.text}>
+          <p data-testid="column-entry-line" data-entry-mode={entryLine.mode} className="mt-0.5 pl-[18px] flex items-center gap-1 min-w-0 text-xs text-fg-secondary">
             <span aria-hidden="true" className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] leading-none shrink-0 ${MARKER[entryLine.mode].cls}`}>{MARKER[entryLine.mode].glyph}</span>
-            <span aria-hidden="true" className="truncate">{entryLine.text}</span>
+            <span aria-hidden="true" className="min-w-0 break-words">{entryLine.text}</span>
             <span className="sr-only">
               {`Entry requirements: ${ENTRY_MODE_LABEL[entryLine.mode]}${entryLine.laneNames.length > 0 ? `, in ${entryLine.laneNames.join(", ")}` : ", every swimlane"}`}
             </span>
           </p>
         )}
 
-        {/* Split stage (#2278, #2386, #2531): its own row so the dividers line up with the lane's. Each cell shows its full name (wraps to two lines) above its count; working cells show the bare count, the last "N waiting". The "Doing: 5 working" sentence stays for assistive tech and the visual pieces are aria-hidden. */}
+        {/* Split stage (#2278, #2386, #2531): its own row so the dividers line up with the lane's. Each cell shows its full name (it wraps, never clamped, #2747) above its count; working cells show the bare count, the last "N waiting". The "Doing: 5 working" sentence stays for assistive tech and the visual pieces are aria-hidden. */}
         {(() => {
           const cells = subColumnCounts(column, cards);
           if (!showSubColumns || cells.length === 0) return null;
@@ -532,7 +532,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               {cells.map((cell, i) => (
                 <div key={`${i}-${cell.name}`} data-testid="column-sub-count" className={`flex min-w-0 flex-col px-1.5 first:pl-0 last:pr-0 text-xs ${i > 0 ? "border-l border-dashed border-line-boundary" : ""}`}>
                   <span className="sr-only">{`${cell.name}: ${cell.count} ${cell.state}`}</span>
-                  <span aria-hidden="true" title={cell.name} className="line-clamp-2 break-words font-semibold text-fg-secondary">{cell.name}</span>
+                  <span aria-hidden="true" title={cell.name} className="break-words font-semibold text-fg-secondary">{cell.name}</span>
                   <span aria-hidden="true" className="tabular-nums text-fg-secondary">
                     {cell.state === "waiting" ? `${cell.count} waiting` : <span className="font-semibold">{cell.count}</span>}
                   </span>

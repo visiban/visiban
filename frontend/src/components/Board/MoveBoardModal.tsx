@@ -315,7 +315,7 @@ function PickerRow({
       {/* Non-color selection cue (#2171), the same check slot as SingleSelectDropdown. Reserves its width on every row. */}
       <SelectedCheck selected={selected} testId="move-board-selected-mark" slotClassName="shrink-0 w-3.5 h-3.5 flex items-center justify-center" />
       <span>{icon}</span>
-      <span className="flex-1 truncate font-medium" title={label}>{label}</span>
+      <span className="flex-1 min-w-0 break-words font-medium" title={label}>{label}</span>
       {note && (
         <span id={noteId} className="shrink-0 text-xs text-fg-tertiary">
           {note}

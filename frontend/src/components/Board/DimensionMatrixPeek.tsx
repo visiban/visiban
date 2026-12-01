@@ -2,12 +2,16 @@ import { useEffect, useRef } from "react";
 import type { Card, CustomFieldDefinition, Swimlane } from "../../types";
 import { buildDimensionBlocks, collapsedSummary, readiness, sectionSummary, shortDate, type DimensionBlock } from "../../utils/dimensionPanel";
 import { userDisplayName } from "../../types";
+import { useEscapeStack } from "../../hooks/useEscapeStack";
 
 const QUIET = "inline-flex items-center px-2 py-1 text-sm rounded text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
 const SECONDARY = "inline-flex items-center gap-2 text-sm border border-line-strong bg-surface text-fg px-3 py-1.5 rounded font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
 /** The peek's width in px (`w-96`); the matrix scroller reserves it with `scroll-padding-right`. */
 export const PEEK_WIDTH_PX = 384;
+
+/** Above the inline confirms (20), below inline fields (21) and dropdowns (25); see useEscapeStack. */
+const PEEK_ESCAPE_PRIORITY = 20.5;
 
 export interface DimensionMatrixPeekProps {
   /** Null when the row's card is missing from client state: the peek says so instead of showing empty defaults. */
@@ -38,6 +42,12 @@ export default function DimensionMatrixPeek({
   card, fallbackTitle, fieldId, definitions, swimlane, columnName, today, userDateFormat = "MM/DD/YYYY", onPrev, onNext, onClose, onOpenCard,
 }: DimensionMatrixPeekProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const peekRef = useRef<HTMLElement>(null);
+  // Only while focus is in the peek: from the grid or elsewhere, Escape falls through to the board's handlers.
+  useEscapeStack(() => {
+    if (!peekRef.current?.contains(document.activeElement)) return false;
+    onClose();
+  }, PEEK_ESCAPE_PRIORITY);
   const title = card?.title ?? fallbackTitle;
   const blocks = card ? buildDimensionBlocks(card, definitions, swimlane, today) : [];
   const summary = sectionSummary(readiness(blocks));
@@ -51,15 +61,10 @@ export default function DimensionMatrixPeek({
 
   return (
     <aside
+      ref={peekRef}
       role="complementary"
       aria-label={`Card peek: ${title}`}
       data-testid="matrix-peek"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
       className="absolute top-0 right-0 bottom-0 z-30 w-96 max-w-full bg-surface border-l border-line shadow-xl overflow-y-auto flex flex-col"
     >
       <div className="flex items-center gap-1 px-3 py-2 border-b border-line">

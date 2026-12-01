@@ -413,7 +413,7 @@ export default function WebhookDetail(props: Props) {
             </form>
           ) : (
             <span className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="font-mono text-fg truncate min-w-0" title={sub.url_display}>{sub.url_display}</span>
+              <span className="font-mono text-fg break-all min-w-0" title={sub.url_display}>{sub.url_display}</span>
               <button ref={changeAddressRef} type="button" onClick={() => setEditingAddress(true)} className="min-h-6 px-1 text-fg-secondary underline hover:text-fg rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
                 Change address…
               </button>
@@ -430,7 +430,7 @@ export default function WebhookDetail(props: Props) {
         <dd className="font-mono text-fg">{sub.consecutive_failures}</dd>
         <dt className="text-fg-tertiary">Last error</dt>
         <dd className="min-w-0">
-          {errLine ? <span className="block font-mono text-fg truncate" title={errLine}>{errLine}</span> : <span className="text-fg-tertiary">None</span>}
+          {errLine ? <span className="block font-mono text-fg break-words" title={errLine}>{errLine}</span> : <span className="text-fg-tertiary">None</span>}
         </dd>
         <dt className="text-fg-tertiary">Created by</dt>
         <dd className="text-fg">

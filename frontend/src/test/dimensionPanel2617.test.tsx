@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { useEscapeStack } from "../hooks/useEscapeStack";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
 import CardPeekPopover from "../components/Card/CardPeekPopover";
 import { buildKeyFacts } from "../utils/cardKeyFacts";
@@ -184,6 +185,27 @@ describe("CardDimensionsSection (#2617)", () => {
     await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { owner_id: 2, next_action: "Call counsel", target_date: "2026-12-04" }));
     await waitFor(() => expect(onCardUpdated).toHaveBeenCalledWith(updated));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
+  });
+
+  it("Escape in an unsaved Next action keeps the draft and the sheet; otherwise it closes the sheet (#2826)", () => {
+    const closeSheet = vi.fn();
+    renderHook(() => useEscapeStack(() => { closeSheet(); }, 30));
+    renderSection(makeCard({}));
+    const box = screen.getAllByLabelText("Next action")[0] as HTMLTextAreaElement;
+    box.focus();
+    fireEvent.change(box, { target: { value: "Draft text" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(closeSheet).not.toHaveBeenCalled();
+    expect(box.value).toBe("Draft text");
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(closeSheet).toHaveBeenCalledTimes(1);
+    // Focus elsewhere: the draft no longer holds the key.
+    fireEvent.change(box, { target: { value: "Draft text" } });
+    putPlan.mockReturnValue(new Promise(() => {}));
+    box.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(closeSheet).toHaveBeenCalledTimes(2);
   });
 
   it("does not save an unchanged field on blur", () => {

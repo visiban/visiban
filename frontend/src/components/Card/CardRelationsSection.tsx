@@ -385,7 +385,7 @@ function RelationRow({
         className="flex items-center gap-2 group px-1 py-0.5 rounded hover:bg-surface-hover"
         title="Archived — this relation no longer counts toward the blocked indicator"
       >
-        <span className="text-sm flex-1 min-w-0 truncate line-through text-fg-muted group-hover:text-fg-secondary">
+        <span className="text-sm flex-1 min-w-0 break-words line-through text-fg-muted group-hover:text-fg-secondary">
           {rel.card.title}
         </span>
         <span className="text-xs text-fg-muted group-hover:text-fg-secondary shrink-0">Archived</span>

@@ -30,6 +30,9 @@ describe('expanded heatmap table sub-columns (#2764)', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('columnheader', { name: 'Doing' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Ready, QA.*Wait/ })).toBeInTheDocument()
+    // The sub-column name wraps rather than clips: nothing else here shows it in full (#2747).
+    expect(screen.getByText('Doing')).toHaveClass('break-words', 'max-w-[12rem]')
+    expect(screen.getByText('Doing')).not.toHaveClass('truncate')
     // An open column heads its group over the average and its sub-columns.
     const group = toggle.closest('th')
     expect(group).toHaveAttribute('scope', 'colgroup')

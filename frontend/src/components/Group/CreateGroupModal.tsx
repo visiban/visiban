@@ -114,7 +114,7 @@ export default function CreateGroupModal({ parentGroup, onCreated, onClose }: Pr
                 <span key={part.id} className="flex items-center">
                   {i > 0 && <span className="text-fg-faint mx-1.5 select-none" aria-hidden="true">/</span>}
                   <span
-                    className={`text-sm max-w-[12rem] truncate ${i === breadcrumbParts.length - 1 ? "text-fg font-medium" : "text-fg-tertiary"}`}
+                    className={`text-sm max-w-[12rem] break-words ${i === breadcrumbParts.length - 1 ? "text-fg font-medium" : "text-fg-tertiary"}`}
                     title={part.name}
                   >
                     {part.name}

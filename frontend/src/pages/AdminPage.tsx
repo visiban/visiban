@@ -592,7 +592,7 @@ function OffboardingModal({ user, onDeactivated, onClose, restoreFocusTo }: Offb
         <div className="flex flex-col divide-y divide-line mb-4 rounded-lg border border-line overflow-hidden">
           {user.owned_boards.map((board) => (
             <div key={board.id} className="flex flex-col gap-2 px-4 py-3 bg-surface/50">
-              <span className="text-sm text-fg truncate" title={board.name}>{board.name}</span>
+              <span className="text-sm text-fg min-w-0 break-words" title={board.name}>{board.name}</span>
               <div className="relative">
                 <input
                   type="text"
@@ -1784,7 +1784,7 @@ function UsersSection({ currentUser, onTotal, onOpenEmailSettings }: {
                           </div>
                           <span className="text-xs text-fg-secondary">@{u.username}</span>
                         </div>
-                        <span className="min-w-0 truncate text-fg-secondary md:flex-1" title={u.email}>{u.email}</span>
+                        <span className="min-w-0 break-all text-fg-secondary md:flex-1" title={u.email}>{u.email}</span>
                         <span className="text-xs text-fg-secondary md:w-28">{formatDate(u.date_joined)}</span>
                       </div>
                       {u.is_active ? <StatusPill tone="on_track" label="Active" /> : <StatusPill tone="at_risk" label="Deactivated" />}

@@ -220,7 +220,7 @@ export default function BoardInvitesTab({ onPendingCount }: { onPendingCount?: (
                     <Fragment key={row.id}>
                       <tr className="hover:bg-surface transition-colors">
                         <td className="px-3 py-2 text-fg">
-                          <div className="max-w-[14rem] truncate" title={row.board_name}>{row.board_name}</div>
+                          <div className="max-w-[14rem] break-words" title={row.board_name}>{row.board_name}</div>
                         </td>
                         <td className="px-3 py-2 text-fg-secondary">{INVITE_ROLE_LABELS[row.role] ?? row.role}</td>
                         <td className="px-3 py-2 text-fg-secondary">{row.delivery === "email" ? "Email" : "Link"}</td>

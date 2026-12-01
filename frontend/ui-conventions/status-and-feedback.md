@@ -155,7 +155,7 @@ Not every persistent banner is a "mode" the current user opted into. When a bann
 - Sits **outside** the scroll container, same placement rule as § Mode indicator banners, so it never scrolls away
 - **Non-dismissible** for the duration of the state — no exit or dismiss control. The banner disappears on its own once the operator clears the condition. A banner the user can dismiss is one they will dismiss and then forget, which defeats the point of telling them
 - `role="status" aria-live="polite" aria-atomic="true"` — informational, **not** `role="alert"`. The user did not cause this and has nothing to act on, so it must not interrupt them
-- The message text is operator-supplied: render it as a text node, never via `dangerouslySetInnerHTML`. Use `truncate min-w-0 flex-1` plus a `title` so a long notice never wraps the strip or forces horizontal scroll, while staying complete in the DOM for screen readers
+- The message text is operator-supplied: render it as a text node, never via `dangerouslySetInnerHTML`. Use `break-words min-w-0 flex-1` plus a `title`: a long notice wraps so touch and phone users can read all of it, with no horizontal scroll (#2747)
 - **Icon: use the app's canonical `⚠` / `⛔` glyph, never a bespoke SVG** — `<span aria-hidden="true" className="text-base leading-none shrink-0">⚠</span>`. These are the same Unicode characters `ColumnHeader`, `MoveBlockedToast` and `LensProvenanceBanner` already use for identical amber/red severity semantics; drawing a new SVG triangle per banner gives the app two different renderings of one meaning
 - Reference implementation: `MaintenanceBanner` (`src/components/Common/MaintenanceBanner.tsx`, issue #783)
 

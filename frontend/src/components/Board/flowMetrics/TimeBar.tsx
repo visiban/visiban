@@ -74,7 +74,7 @@ function GroupedTimeBars({ columns, groups, isolated }: { columns: FlowRowColumn
         >
           <span className="flex items-center gap-2 text-sm font-semibold text-fg sm:w-28 shrink-0 min-w-0">
             <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: group.color, opacity: isolated === null || isolated === gi ? 1 : ISOLATED_OPACITY }} />
-            <span className="truncate" title={group.name}>{group.name}</span>
+            <span className="min-w-0 break-words" title={group.name}>{group.name}</span>
           </span>
           <div className="flex-1 min-w-0">
             {segments.length === 0 ? (

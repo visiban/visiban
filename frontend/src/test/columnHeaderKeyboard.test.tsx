@@ -272,7 +272,7 @@ describe('ColumnHeader — split stage (#2278)', () => {
     const first = cells[0].querySelectorAll('[aria-hidden="true"]')
     expect(first[0]).toHaveTextContent('Doing')
     expect(first[0].className).toContain('font-semibold')
-    expect(first[0].className).toContain('line-clamp-2')
+    expect(first[0].className).not.toContain('line-clamp') // #2747: the name shows in full
     expect(first[0]).toHaveAttribute('title', 'Doing')
     expect(first[1].textContent).toBe('1')
     const last = cells[1].querySelectorAll('[aria-hidden="true"]')

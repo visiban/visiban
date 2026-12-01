@@ -307,7 +307,7 @@ export default function TrelloImportModal({ groupId, groupName, onCancel, onImpo
                 >
                   {file ? (
                     <span id="trello-file-state" className="block text-sm pointer-events-none">
-                      <span className="block text-fg font-medium truncate" title={file.name}>{file.name}</span>
+                      <span className="block text-fg font-medium break-all" title={file.name}>{file.name}</span>
                       <span className="block text-fg-tertiary text-xs mt-0.5">
                         {formatFileSize(file.size)} · Click to choose a different file
                       </span>

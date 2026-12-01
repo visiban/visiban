@@ -21,7 +21,7 @@ pre-split `frontend/CLAUDE.md`. Find any § title through the Topic index in `fr
 
 ## History labels that quote user text
 
-A History row is one `truncate` line with the full text in `title`, so a label that quotes user-entered text (an item name, a title) caps that text, then puts the values after it: `Checklist item "<name, at most 40 characters, then …>" assignee: old → new` (#2199, `checklistItemLead` in `utils/cardTimelineLabels.ts`). The from → to values are what the row is for and must not be pushed out of view by the quoted name.
+A History row wraps its text (#2747; it also carries the full text in `title`), and a label that quotes user-entered text (an item name, a title) caps that text, then puts the values after it: `Checklist item "<name, at most 40 characters, then …>" assignee: old → new` (#2199, `checklistItemLead` in `utils/cardTimelineLabels.ts`). The from → to values are what the row is for and must not be buried by the quoted name.
 
 ## Summary and analytics table layout
 

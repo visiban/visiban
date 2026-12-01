@@ -4,6 +4,7 @@ import { isDimensionField } from "../../utils/stages";
 import { getInitials } from "../Common/avatarText";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { useDimensionMatrix } from "../../hooks/useDimensionMatrix";
+import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import {
   ageText, BOARD_ORDER, cellAgeDays, cellLabel, cellLocks, cellShowsOwner, cellStateName, COUNT_SEGMENTS, countsLine,
   cycleDimSort, entryText, gridMove, groupHeader, isCellStale, MATRIX_PAGE_SIZE, RESOLUTION_WORD, rowGroupKey, rowHealth,
@@ -684,6 +685,7 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  useDropdownEscape(open, () => setOpen(false), triggerRef);
   // Outside click closes the panel (focus stays where the click put it).
   useEffect(() => {
     if (!open) return;
@@ -694,7 +696,7 @@ function DimensionsMenu({ all, shown, onHide, onShow, onMove }: {
   const shownIds = new Set(shown.map((d) => d.id));
   const ordered = [...shown, ...all.filter((d) => !shownIds.has(d.id))];
   return (
-    <div ref={rootRef} className="relative" onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); triggerRef.current?.focus(); } }}>
+    <div ref={rootRef} className="relative">
       <button
         ref={triggerRef}
         type="button"

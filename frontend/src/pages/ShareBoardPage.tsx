@@ -36,20 +36,18 @@ function StaticCardItem({ card, labels }: StaticCardItemProps) {
     >
       <div className="px-2.5 py-2">
         <span className="sr-only">{`Priority: ${card.priority}. `}</span>
-        <p className="text-sm text-fg leading-snug line-clamp-2">{card.title}</p>
+        <p className="text-sm text-fg leading-snug break-words">{card.title}</p>
         {/* Metadata row */}
         {(cardLabels.length > 0 || card.due_date || card.assignee || card.checklist_total > 0 || card.weight > 1) && (
           <div className="flex items-center gap-1 mt-1.5 overflow-hidden flex-wrap">
             {cardLabels.slice(0, 3).map((label) => {
-              const display = label.name.length > 8 ? label.name.slice(0, 7) + "…" : label.name;
               return (
                 <span
                   key={label.id}
-                  className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none shrink-0"
+                  className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none min-w-0 break-words"
                   style={colorChipStyle(label.color)}
-                  title={label.name}
                 >
-                  {display}
+                  {label.name}
                 </span>
               );
             })}
@@ -73,7 +71,7 @@ function StaticCardItem({ card, labels }: StaticCardItemProps) {
               </span>
             )}
             {card.assignee && (
-              <span className="text-xs text-fg-tertiary shrink-0 truncate max-w-[5rem]" title={card.assignee.display_name}>
+              <span className="text-xs text-fg-tertiary min-w-0 break-words max-w-[5rem]" title={card.assignee.display_name}>
                 {card.assignee.display_name}
               </span>
             )}
@@ -94,7 +92,7 @@ function StaticSwimlaneSidebar({ swimlane }: { swimlane: PublicSwimlane }) {
       className="bg-surface flex items-center px-3 py-2 min-w-0"
       style={{ borderLeft: `4px solid ${swimlane.color}` }}
     >
-      <span className="text-sm text-fg-secondary break-words">{swimlane.name}</span>
+      <span className="min-w-0 text-sm text-fg-secondary break-words">{swimlane.name}</span>
     </div>
   );
 }
@@ -124,7 +122,7 @@ function StageDetail({ column, cards }: { column: PublicColumn; cards: PublicCar
                 data-testid="share-sub-column-header"
                 className={`flex-1 min-w-0 px-2 py-1 flex items-center gap-1 text-xs text-fg-tertiary ${i > 0 ? "border-l border-dashed border-line-boundary" : ""}`}
               >
-                <span className="truncate flex-1" title={sub.name}>{sub.name}</span>
+                <span className="min-w-0 break-words flex-1" title={sub.name}>{sub.name}</span>
                 <span className="shrink-0" aria-hidden="true">{count}</span>
                 <span className="sr-only">{`, ${count} ${count === 1 ? "card" : "cards"}`}</span>
               </li>
@@ -157,7 +155,7 @@ function StaticColumnHeader({ column, cardCount, cards }: { column: PublicColumn
     <div className="bg-surface min-w-0">
       <div className="px-2 py-2 flex items-center gap-1.5 min-w-0">
         <span className="color-dot w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: column.color }} />
-        <span className="text-sm font-medium text-fg truncate flex-1" title={column.name}>{column.name}</span>
+        <span className="text-sm font-medium text-fg min-w-0 break-words flex-1" title={column.name}>{column.name}</span>
         <span className="text-xs text-fg-muted shrink-0">{cardCount}</span>
       </div>
       <StageDetail column={column} cards={cards} />
@@ -389,7 +387,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
         return (
           <section key={lane.id} aria-label={lane.name} className="flex flex-col gap-2">
             <div className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2" style={{ borderLeft: `4px solid ${lane.color}` }}>
-              <h2 className="flex-1 min-w-0 truncate text-sm font-semibold text-fg">{lane.name}</h2>
+              <h2 className="flex-1 min-w-0 break-words text-sm font-semibold text-fg">{lane.name}</h2>
               <span className="text-xs text-fg-secondary">{cards.length}</span>
             </div>
             <div className="flex flex-col gap-2 rounded-lg bg-canvas p-2">

@@ -2807,10 +2807,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                         <Avatar user={c.author} size="sm" className="mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs font-semibold text-fg-secondary min-w-0 truncate" title={authorName}>{authorName}</span>
+                            <span className="text-xs font-semibold text-fg-secondary min-w-0 break-words" title={authorName}>{authorName}</span>
                             <span className="text-xs text-fg-muted shrink-0 whitespace-nowrap" title={formatDateTimeUser(c.created_at, currentUser)}>{formatCommentTime(c.created_at, currentUser)}</span>
                             {imported && (
-                              <span className="text-xs text-fg-muted min-w-0 truncate" title={imported}>{imported}</span>
+                              <span className="text-xs text-fg-muted min-w-0 break-words" title={imported}>{imported}</span>
                             )}
                             {canDeleteComment(c) && (
                               // #1193: comment DELETE is not on DEMO_ALLOWED_WRITES.

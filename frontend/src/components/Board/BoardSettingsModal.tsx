@@ -2500,7 +2500,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   {lensConnection ? (
                     <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-line-strong">
                       <div className="min-w-0">
-                        <p className="text-sm text-fg font-medium truncate" title={lensConnection.repo_slug}>
+                        <p className="text-sm text-fg font-medium break-all" title={lensConnection.repo_slug}>
                           {lensConnection.repo_slug}
                         </p>
                         <p className="text-xs text-fg-muted">

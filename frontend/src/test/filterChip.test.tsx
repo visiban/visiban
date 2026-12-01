@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilterChip from '../components/Board/FilterChip'
+import { EscapeLowerHandlers } from './escapeSelectionProbe'
 import type { User } from '../types'
 
 const fakeUser: User = {
@@ -11,6 +12,17 @@ const fakeUser: User = {
 }
 
 describe('FilterChip', () => {
+  it('lets Escape from the × button reach the Escape stack', async () => {
+    const user = userEvent.setup()
+    const onLower = vi.fn()
+    const onDismiss = vi.fn()
+    const { container } = render(<><EscapeLowerHandlers onLower={onLower} /><FilterChip label="Bug" onDismiss={onDismiss} /></>)
+    container.querySelector('button')!.focus()
+    await user.keyboard('{Escape}')
+    expect(onLower).toHaveBeenCalled()
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
   it('gives the × button a phone-only 44px target (#2341)', () => {
     const { container } = render(<FilterChip label="Bug" onDismiss={vi.fn()} />)
     const btn = container.querySelector('button')!

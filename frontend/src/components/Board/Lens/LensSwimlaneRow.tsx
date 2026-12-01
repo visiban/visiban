@@ -57,7 +57,7 @@ function LensSwimlaneRow({
         }`}
         style={{ width: sidebarWidth }}
       >
-        <span className="flex-1 min-w-0 text-sm text-fg-secondary truncate" title={swimlane.label}>
+        <span className="flex-1 min-w-0 text-sm text-fg-secondary break-words" title={swimlane.label}>
           {swimlane.label}
         </span>
         {swimlane.is_current && (

@@ -673,12 +673,14 @@ export default function FilterPanel({
       const first = resultButtons()[0];
       if (first) { e.preventDefault(); first.focus(); }
     } else if (e.key === "Enter" && needle && !isImeComposing(e)) {
-      // Enter adds the first value (so `tier:gold` jumps and applies). With only name hits it opens the
-      // first matching field's editor, as selecting that row does; with neither, the card-text fallback.
+      // Enter adds the first value (so `tier:gold` jumps and applies). With only name hits it does what
+      // selecting the first matching field row does; with neither, the card-text fallback. This order is
+      // the DOM order of `resultKeys`, so the row aria-activedescendant names is the one Enter acts on (#2743).
       e.preventDefault();
       if (valueHits[0]) addValue(valueHits[0], e.shiftKey);
       else if (visibleRows[0]) {
         if (visibleRows[0].id === "lanes") { close(); onOpenLaneFilters(); }
+        else if (visibleRows[0].id === "blocked") onChange({ ...filters, blockedOnly: !filters.blockedOnly });
         else setExpanded(visibleRows[0].id);
       } else if (laneNameHits[0]) { close(); onOpenLaneFilters(laneNameHits[0].fieldId); }
       else if (result.titleQuery) addTitle();
@@ -795,9 +797,9 @@ export default function FilterPanel({
   const activeShown = foldedActive ? [] : activeRows;
   const resultKeys = needle
     ? [
+      ...(showValues ? valueHits.map((h) => `val:${valueHitKey(h)}`) : []),
       ...visibleRows.map((r) => `row:${r.id}`),
       ...laneNameHits.map((h) => `lane:${h.fieldId}`),
-      ...(showValues ? valueHits.map((h) => `val:${valueHitKey(h)}`) : []),
       ...(showValues && result.titleQuery ? ["title"] : []),
     ]
     : [
@@ -811,7 +813,12 @@ export default function FilterPanel({
         : restRows.map((r) => `row:${r.id}`)),
     ];
   const tabKey = rovingKey !== null && resultKeys.includes(rovingKey) ? rovingKey : resultKeys[0];
+  // #2743 — one id per result, from its key and not its position, so the search input's aria-activedescendant
+  // changes whenever the result Enter would act on changes. Encoded: a value may hold spaces, an id may not.
+  const resultId = (key: string) => `${id}-result-${encodeURIComponent(key)}`;
+  const activeResultId = needle && resultKeys.length > 0 ? resultId(resultKeys[0]) : undefined;
   const roving = (key: string) => ({
+    id: resultId(key),
     "data-fp-result": "",
     tabIndex: key === tabKey ? 0 : -1,
     onFocus: () => setRovingKey(key),
@@ -1197,7 +1204,8 @@ export default function FilterPanel({
             value={query}
             onChange={(e) => { setQuery(e.target.value); setAddedNote(""); }}
             onKeyDown={onSearchKeyDown}
-            aria-activedescendant={showValues && valueHits[0] ? `${id}-first-value` : undefined}
+            aria-activedescendant={activeResultId}
+            aria-controls={activeResultId ? `${id}-results` : undefined}
             placeholder={totalFields >= COUNT_PLACEHOLDER_AT ? `Find among ${totalFields} fields or values` : "Search fields and values to filter"}
             aria-label="Search fields and values to filter"
             className="w-full bg-sunken border border-line-strong rounded px-2.5 py-2 pr-12 text-sm text-fg placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -1236,12 +1244,11 @@ export default function FilterPanel({
                       <button
                         type="button"
                         aria-pressed={applied}
-                        title={sf.name}
                         onClick={() => { onLoadSaved(sf); close(); triggerRef.current?.focus(); }}
                         className={`inline-flex items-center gap-1 max-w-[210px] text-xs rounded-full border px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${applied ? "bg-primary-emphasis/10 text-info-on-tint border-info/40 font-semibold" : "text-fg border-line-boundary hover:bg-surface-hover"}`}
                       >
                         <ActiveMark active={applied} testId="saved-filter-mark" />
-                        <span className="truncate">{sf.name}</span>
+                        <span className="min-w-0 break-words text-left">{sf.name}</span>
                       </button>
                     </li>
                   );
@@ -1251,7 +1258,7 @@ export default function FilterPanel({
           </div>
         )}
       </div>
-      <div data-testid="filter-panel-body" className="flex-1 min-h-24 overflow-y-auto px-3 py-2 space-y-2">
+      <div id={`${id}-results`} data-testid="filter-panel-body" className="flex-1 min-h-24 overflow-y-auto px-3 py-2 space-y-2">
       {showValues && valueHits.length > 0 && (
         <>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary px-2">Values matching &ldquo;{result.shorthand ? result.shorthand.value : query.trim()}&rdquo;</h3>
@@ -1260,7 +1267,6 @@ export default function FilterPanel({
               <li key={valueHitKey(h)}>
                 <button
                   type="button"
-                  id={h === valueHits[0] ? `${id}-first-value` : undefined}
                   onClick={() => addValue(h)}
                   {...roving(`val:${valueHitKey(h)}`)}
                   className={`w-full flex items-center justify-between gap-3 px-2 py-2 rounded text-sm text-left text-fg hover:bg-surface-hover transition ${MENU_ITEM_FOCUS_RING}`}

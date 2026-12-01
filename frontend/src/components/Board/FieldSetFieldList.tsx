@@ -53,7 +53,7 @@ export default function FieldSetFieldList({ definitions, fieldIds, setName, othe
                 {(handle) => (
                   <>
                     {handle}
-                    <span className="flex-1 min-w-0 truncate" title={d.name}>{d.name} <span className="text-xs text-fg-muted">{CUSTOM_FIELD_TYPE_LABEL[d.field_type]}</span></span>
+                    <span className="flex-1 min-w-0 break-words" title={d.name}>{d.name} <span className="text-xs text-fg-muted">{CUSTOM_FIELD_TYPE_LABEL[d.field_type]}</span></span>
                     <button type="button" className={`${BTN_QUIET} sm:hidden max-sm:min-w-11`} aria-label={`Move ${d.name} earlier`} aria-disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
                     <button type="button" className={`${BTN_QUIET} sm:hidden max-sm:min-w-11`} aria-label={`Move ${d.name} later`} aria-disabled={i === members.length - 1} onClick={() => move(i, i + 1)}>↓</button>
                     <button type="button" className={BTN_QUIET} aria-label={`Remove ${d.name} from ${setName || "this set"}`}
