@@ -292,7 +292,7 @@ Columns marked `is_done = true` are excluded from dwell-time calculations and hi
 
 #### Velocity column
 
-The rightmost column shows **Velocity** per swimlane: the average `deal_velocity_days`, the number of days from a card's first movement ever to its most recent movement, for cards whose most recent movement falls in the selected period. It counts cards whether or not they reached a done column, so it is not cycle time. A card that has only been created, and never moved, is left out rather than counted as 0 days (*changed in 1.3*, #2297). A dash (`—`) means no velocity data for that swimlane.
+The rightmost column, **Days first to last move** (labeled **Velocity** before 1.3, #2545), shows per swimlane the average `deal_velocity_days`, the number of days from a card's first movement ever to its most recent movement, for cards whose most recent movement falls in the selected period. It counts cards whether or not they reached a done column, so it is not cycle time. A card that has only been created, and never moved, is left out rather than counted as 0 days (*changed in 1.3*, #2297). A dash (`—`) means no velocity data for that swimlane.
 
 #### Color-coding
 
@@ -368,8 +368,8 @@ A block counts for the part of it inside the period. A block that is still open 
 
 A few labels look alike but measure different things:
 
-- **7d Velocity and 30d Velocity** on the Summary view are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names.
-- **Velocity** in the dwell heatmap is `deal_velocity_days`: days from a card's first movement to its latest movement. It is not a flow metric. Tracked in #2545.
+- **Finished (7d) and Finished (30d)** on the Summary view (labeled **7d Velocity** and **30d Velocity** before 1.3, #2545) are cards finished in the last 7 and 30 days, a throughput count. The API fields `velocity_7d` and `velocity_30d` keep their names.
+- **Days first to last move** in the dwell heatmap (labeled **Velocity** before 1.3, #2545) is `deal_velocity_days`: days from a card's first movement to its latest movement. It is not a flow metric. The API field keeps its name, and the **Export CSV** header stays `Velocity (days)` so scripts that read the file by column name keep working.
 - **`aging_cards`** in the MCP server compares a card's current dwell with the column's completed-dwell percentile. It is not the **WIP age** chart, which ages whole in-progress cards against cycle time.
 
 ### Empty states

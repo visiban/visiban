@@ -177,7 +177,7 @@ export default function DwellTable({ data, mode, days, canExport = false }: { da
                     </th>
                   );
                 })}
-                <th scope="col" rowSpan={headRows} className="pb-2 px-3 font-medium text-center">Velocity</th>
+                <th scope="col" rowSpan={headRows} className="pb-2 px-3 font-medium text-center">Days first to last move</th>
               </tr>
               {anyOpen && (
                 <tr className="text-xs text-fg-tertiary">

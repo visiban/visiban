@@ -202,8 +202,8 @@ describe('SummaryView', () => {
 
     expect(await screen.findByText('Swimlane')).toBeInTheDocument()
     expect(screen.getByText('Cards')).toBeInTheDocument()
-    expect(screen.getByText('7d Velocity')).toBeInTheDocument()
-    expect(screen.getByText('30d Velocity')).toBeInTheDocument()
+    expect(screen.getByText('Finished (7d)')).toBeInTheDocument()
+    expect(screen.getByText('Finished (30d)')).toBeInTheDocument()
     // New #342 metric headers
     expect(screen.getByText('Metrics (30d)')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()

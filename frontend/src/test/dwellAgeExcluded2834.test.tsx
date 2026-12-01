@@ -19,3 +19,11 @@ describe('the heatmap Age mode names the cards it left out (#2834)', () => {
     expect(screen.queryByTestId('dwell-age-excluded')).toBeNull()
   })
 })
+
+describe('one label per metric (#2545)', () => {
+  it('heads the deal_velocity_days column "Days first to last move", while the CSV header stays "Velocity (days)"', () => {
+    render(<DwellTable data={base} mode="age" days={30} />)
+    expect(screen.getByRole('columnheader', { name: 'Days first to last move' })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Velocity' })).toBeNull()
+  })
+})

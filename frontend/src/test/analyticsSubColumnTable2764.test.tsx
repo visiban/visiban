@@ -37,7 +37,7 @@ describe('expanded heatmap table sub-columns (#2764)', () => {
     const group = toggle.closest('th')
     expect(group).toHaveAttribute('scope', 'colgroup')
     expect(group).toHaveAttribute('colspan', '3')
-    // scope="colgroup" needs a real column group: Swimlane, Up next, Build (3), Velocity.
+    // scope="colgroup" needs a real column group: Swimlane, Up next, Build (3), Days first to last move.
     const spans = () => [...group!.closest('table')!.querySelectorAll(':scope > colgroup')].map(g => g.getAttribute('span') ?? '1')
     expect(spans()).toEqual(['1', '1', '3', '1'])
     expect(screen.getByRole('columnheader', { name: 'Average' })).toBeInTheDocument()
