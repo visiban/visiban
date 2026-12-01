@@ -13,7 +13,7 @@ from rest_framework.test import APIRequestFactory
 
 from boards.models import Board, BoardMembership, Card, CardBlock, CardParentLink, Column, Swimlane
 from boards.services import flow_grouping
-from boards.views.analytics import FlowMetricsQuerySerializer
+from boards.views.analytics import AnalyticsFilterQuerySerializer, FlowMetricsQuerySerializer
 
 from .test_flow_metrics import GroupingFixture
 
@@ -274,6 +274,19 @@ class ParentAbsentInputTests(ParentFixture):
         absent = FlowMetricsQuerySerializer(data={"parent_id": self.billing.id}, context={"board": self.board})
         self.assertFalse(absent.is_valid())
         self.assertEqual(absent.errors["parent_id"], [flow_grouping.PARENT_NOT_ON_BOARD])
+
+    def test_the_heatmap_filter_serializer_refuses_without_a_user_and_raises_without_a_board(self):
+        # analytics/ (#2754) takes parent_id through its own serializer: hold it to the same rule.
+        request = APIRequestFactory().get("/")
+        populated = AnalyticsFilterQuerySerializer(
+            data={"parent_id": self.billing.id}, context={"board": self.board, "user": self.user, "request": request},
+        )
+        self.assertTrue(populated.is_valid(), populated.errors)
+        absent = AnalyticsFilterQuerySerializer(data={"parent_id": self.billing.id}, context={"board": self.board})
+        self.assertFalse(absent.is_valid())
+        self.assertEqual(absent.errors["parent_id"], [flow_grouping.PARENT_NOT_ON_BOARD])
+        with self.assertRaises(KeyError):
+            AnalyticsFilterQuerySerializer(data={"parent_id": self.billing.id}).is_valid()
 
 
 class VisibleParentsReadTests(ParentFixture):
