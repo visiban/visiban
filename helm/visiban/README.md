@@ -200,12 +200,12 @@ exclusions.
 
 As a non-root user, the frontend container cannot bind a port below 1024
 (`CAP_NET_BIND_SERVICE` is not usable here — see
-[Pod security](../../docs/getting-started/kubernetes.md#pod-security)), so it
+[Pod security](../../docs/administration/helm-operations.md#pod-security)), so it
 listens on 8080 internally; the frontend **Service** still fronts port 80 by
 default (`frontend.service.port`), unaffected.
 
 **Ubuntu 26.04:** AppArmor can stop the bundled PostgreSQL from starting. See
-[PostgreSQL restart loop on Ubuntu 26.04](../../docs/getting-started/kubernetes.md#apparmor-ubuntu-2604)
+[PostgreSQL restart loop on Ubuntu 26.04](../../docs/administration/helm-operations.md#apparmor-ubuntu-2604)
 for how to confirm it and for a workaround override. The override was confirmed
 on one setup (2026-11-30: Ubuntu 26.04, k3s `v1.36.2+k3s1`, chart
 `0.8.0-alpha.1`, `values-demo.yaml`), not with persistence on or on an upgrade of

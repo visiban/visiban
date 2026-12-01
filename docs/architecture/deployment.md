@@ -77,7 +77,7 @@ The [Kubernetes (Helm) guide](../getting-started/kubernetes.md) has every step a
 <a id="key-helm-values"></a>
 <a id="using-an-existing-kubernetes-secret"></a>
 
-- **Secrets:** [Using a pre-existing Secret](../getting-started/kubernetes.md#using-a-pre-existing-secret) (`secret.existingSecret`).
+- **Secrets:** [Using a pre-existing Secret](../administration/helm-operations.md#using-a-pre-existing-secret) (`secret.existingSecret`).
 
 <a id="tls-with-cert-manager"></a>
 <a id="tls-with-self-signed-certificates"></a>
@@ -91,7 +91,7 @@ The [Kubernetes (Helm) guide](../getting-started/kubernetes.md) has every step a
 
 <a id="network-policies"></a>
 
-- **Network policies:** [Network policies](../getting-started/kubernetes.md#network-policies).
+- **Network policies:** [Network policies](../administration/helm-operations.md#network-policies).
 
 <a id="init-containers"></a>
 
@@ -99,16 +99,16 @@ The [Kubernetes (Helm) guide](../getting-started/kubernetes.md) has every step a
 
 <a id="media-persistence"></a>
 
-- **Persistence:** [Media persistence](../getting-started/kubernetes.md#media-persistence) and [Backups](../getting-started/kubernetes.md#backups).
+- **Persistence:** [Media persistence](../administration/helm-operations.md#media-persistence) and [Backups](../administration/helm-operations.md#backups).
 
 <a id="openapi-schema"></a>
 
-- **API schema:** [OpenAPI schema](../getting-started/kubernetes.md#openapi-schema).
+- **API schema:** [OpenAPI schema](../administration/helm-operations.md#openapi-schema).
 
 <a id="upgrade"></a>
 <a id="upgrading-postgresql-major-versions"></a>
 
-- **Upgrades:** [Upgrading](../getting-started/kubernetes.md#upgrading) and [Upgrading PostgreSQL major versions](../getting-started/kubernetes.md#upgrading-postgresql-major-versions).
+- **Upgrades:** [Upgrading](../getting-started/kubernetes.md#upgrading) and [Upgrading PostgreSQL major versions](../administration/helm-operations.md#upgrading-postgresql-major-versions).
 
 ## Scaling out
 

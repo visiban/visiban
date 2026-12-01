@@ -46,7 +46,7 @@ Visiban supports **PostgreSQL 15, 16, 17 and 18**. The Compose file and the Helm
 
 **Why this range:** Django 5.2 needs PostgreSQL 14 or newer, and PostgreSQL 14 reached upstream end of life in November 2026. The floor is the oldest major that still gets security fixes. CI applies every migration and runs a rotating slice of the backend tests on each major in the range, and a failure on any major blocks the merge (#2463, #2481).
 
-**Watch out:** the shipped major changes only in a release whose notes say so. The new major refuses to start on a data directory from the old one, so that upgrade needs a dump and restore. See [When the local stack won't start](../getting-started/installation.md#when-the-local-stack-wont-start).
+**Watch out:** the shipped major changes only in a release whose notes say so. The new major refuses to start on a data directory from the old one, so that upgrade needs a dump and restore. See [When the local stack won't start](compose-operations.md#when-the-local-stack-wont-start).
 
 ## Standard upgrade steps
 

@@ -111,6 +111,8 @@ release version. `helm show chart oci://ghcr.io/visiban/charts/visiban` prints b
 alternative. A chart release is not published until both of that release's images have been
 signed and attested.
 
+**Older charts are unsigned.** A chart signing gap (#1284, fixed after `v1.2.0-alpha.2`) means any chart published at or before that tag has no signature. `cosign verify` against those versions fails with "no signature found", not a tampering warning. If verification fails against a version you expect to be signed, check `docs/maintainers/known-ci-failures.md`.
+
 ## Older releases
 
 Images published before this feature carry no image signature or SBOM: every 1.0.x and 1.1.x release, and `v1.2.0-alpha.1` through `v1.2.0-alpha.4`. For those, `cosign verify` reports `no signatures found`. The image was never signed; it was not necessarily tampered with.
