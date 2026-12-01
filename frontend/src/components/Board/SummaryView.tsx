@@ -86,7 +86,7 @@ export default function SummaryView({ boardId, columns }: Props) {
           </tr>
           <tr className="border-b border-line text-xs text-fg-muted uppercase tracking-wider">
             <th className="pb-2 font-medium text-right border-l border-line pl-4">Active</th>
-            <th className="pb-2 font-medium text-right pl-4">Done 30d</th>
+            <th className="pb-2 font-medium text-right pl-4">Finished</th>
             <th className="pb-2 font-medium text-right pl-4">Avg cycle (days)</th>
           </tr>
         </thead>

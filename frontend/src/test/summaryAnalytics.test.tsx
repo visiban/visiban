@@ -207,7 +207,7 @@ describe('SummaryView', () => {
     // New #342 metric headers
     expect(screen.getByText('Metrics (30d)')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
-    expect(screen.getByText('Done 30d')).toBeInTheDocument()
+    expect(screen.getByText('Finished')).toBeInTheDocument()
     expect(screen.getByText('Avg cycle (days)')).toBeInTheDocument()
   })
 
