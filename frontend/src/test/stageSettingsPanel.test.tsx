@@ -456,3 +456,27 @@ describe('TrackChips and GateProgress', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe('StageSettingsPanel: removing the last track re-applies requirements (#2836)', () => {
+  const ship: Column = {
+    ...column, id: 6, uid: 'c6', name: 'Ship', position: 2, sub_columns: [], tracks: [],
+    entry_enforcement: 'block',
+    entry_requirements: [{ uid: 'r1', field_uid: 'f41', field_set_uid: null, operator: 'satisfied', operand: null, position: 0 }],
+  }
+
+  it('warns, naming the lane and the stage, once the track is removed', () => {
+    renderPanel({ columns: [column, ship] })
+    expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    expect(screen.getByTestId('stage-reapplied-requirements')).toHaveTextContent(
+      'No stage will track Technical, so its "not applicable" mark on swimlane APAC is removed. '
+      + 'The entry requirements on Ship that need Technical done will then apply to cards in that swimlane.',
+    )
+  })
+
+  it('shows no warning without the column list', () => {
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove track Technical' }))
+    expect(screen.queryByTestId('stage-reapplied-requirements')).not.toBeInTheDocument()
+  })
+})

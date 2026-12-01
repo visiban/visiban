@@ -1,4 +1,5 @@
 // Stage settings constants and error mapping (#2278), kept out of the panel so it exports only a component.
+import type { Column, Swimlane } from "../types";
 
 export const SUB_COLUMN_MIN = 2;
 export const SUB_COLUMN_MAX = 4;
@@ -25,4 +26,69 @@ export function stageErrorMessage(err: unknown): string {
     if (status !== undefined && status >= 400 && status < 500) return "The stage didn't save. Check the settings and try again.";
   }
   return "The stage didn't save. Check your connection and try again.";
+}
+
+/** A field whose last stage track a save or column delete removes, with what that re-applies (#2836). */
+export interface ReappliedRequirementWarning {
+  fieldId: number;
+  fieldName: string;
+  /** Swimlanes whose "not applicable" mark on the field the server deletes with the last track (#2832). */
+  lanes: string[];
+  /** Stages whose Block or Hard "is satisfied" requirement on the field then applies in those lanes. */
+  stages: string[];
+}
+
+/**
+ * Which entry requirements start to apply to swimlanes marked "not applicable"
+ * when `column` keeps only `keptFieldIds` as tracks, or is deleted (#2836).
+ *
+ * Mirrors the server (#2832): a field's lane exceptions are deleted with its
+ * last stage track, and an exception is what exempts a lane from a
+ * `satisfied` requirement on the field. Only Block and Hard requirements are
+ * named: a Warn one never stops a card. Computed from the board payload, so a
+ * column list or a lane's `not_applicable_field_ids` the client lacks (a
+ * public share) simply yields no warning; the server stays the authority.
+ */
+export function requirementsReappliedByTrackRemoval({ column, columns, swimlanes, keptFieldIds, deleting = false, fieldName }: {
+  column: Column;
+  columns: Column[];
+  swimlanes: Swimlane[];
+  keptFieldIds: ReadonlySet<number>;
+  /** The column is being deleted: its own requirements go with it. */
+  deleting?: boolean;
+  /** The field's live name (a rename reaches the definitions, not the track copy). */
+  fieldName?: (fieldId: number) => string | undefined;
+}): ReappliedRequirementWarning[] {
+  const board = [...columns.map((c) => (c.id === column.id ? column : c))].sort((a, b) => a.position - b.position);
+  const out: ReappliedRequirementWarning[] = [];
+  for (const track of [...(column.tracks ?? [])].sort((a, b) => a.position - b.position)) {
+    if (keptFieldIds.has(track.field_id)) continue;
+    if (board.some((c) => c.id !== column.id && (c.tracks ?? []).some((t) => t.field_id === track.field_id))) continue;
+    const lanes = [...swimlanes]
+      .sort((a, b) => a.position - b.position)
+      .filter((l) => (l.not_applicable_field_ids ?? []).includes(track.field_id))
+      .map((l) => l.name);
+    if (lanes.length === 0) continue;
+    const stages = board
+      .filter((c) => !(deleting && c.id === column.id))
+      .filter((c) => c.entry_enforcement === "block" || c.entry_enforcement === "hard")
+      .filter((c) => (c.entry_requirements ?? []).some((r) => r.operator === "satisfied" && r.field_uid === track.field_uid))
+      .map((c) => c.name);
+    if (stages.length === 0) continue;
+    out.push({ fieldId: track.field_id, fieldName: fieldName?.(track.field_id) ?? track.name, lanes, stages });
+  }
+  return out;
+}
+
+/** "A", "A and B", "A, B and C". */
+function joinNames(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** One sentence per field, for the Stage tab and the column delete confirmation (#2836). */
+export function reappliedRequirementLine(w: ReappliedRequirementWarning): string {
+  const one = w.lanes.length === 1;
+  const marks = one ? `mark on swimlane ${w.lanes[0]} is` : `marks on swimlanes ${joinNames(w.lanes)} are`;
+  return `No stage will track ${w.fieldName}, so its "not applicable" ${marks} removed. `
+    + `The entry requirements on ${joinNames(w.stages)} that need ${w.fieldName} done will then apply to cards in ${one ? "that swimlane" : "those swimlanes"}.`;
 }

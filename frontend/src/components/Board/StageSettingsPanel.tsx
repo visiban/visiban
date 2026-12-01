@@ -4,7 +4,7 @@ import type { Card, Column, CustomFieldDefinition, Swimlane } from "../../types"
 import { createCustomFieldDefinition, getStageCardCounts, saveColumnStage, updateCustomFieldDefinition, type StageSettingsBody, type StageSubColumnCardCount } from "../../api/boards";
 import { cardSubColumnIndex, stageSubColumns } from "../../utils/stages";
 import HelpLink from "../Common/HelpLink";
-import { NEW_TRACK_RESOLUTIONS, NEW_TRACK_CHOICES, SUB_COLUMN_MAX, SUB_COLUMN_MIN, stageErrorMessage } from "../../utils/stageSettings";
+import { NEW_TRACK_RESOLUTIONS, NEW_TRACK_CHOICES, SUB_COLUMN_MAX, SUB_COLUMN_MIN, reappliedRequirementLine, requirementsReappliedByTrackRemoval, stageErrorMessage } from "../../utils/stageSettings";
 
 /**
  * Stage settings (#2278, spec § Stage settings): sub-columns in order, tracks
@@ -38,6 +38,9 @@ interface Props {
   /** Every board swimlane, hidden ones included. Required: see the module note. */
   swimlanes: Swimlane[];
   definitions: CustomFieldDefinition[];
+  /** Every board column, for the warning that removing a field's last track re-applies
+   *  other stages' entry requirements to its "not applicable" lanes (#2836). Absent, no warning. */
+  columns?: Column[];
   /** Cards on the board (or in this column), for the "N cards will move" summary. */
   cards?: Pick<Card, "column" | "gates_passed">[];
   /** Called with the saved column (and the server's `remapped` list) on success. */
@@ -56,7 +59,7 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `row-${++rowSeq}`;
 
-export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, cards, onSaved, onCancel, footerTarget }: Props) {
+export default function StageSettingsPanel({ boardId, column, swimlanes, definitions, columns, cards, onSaved, onCancel, footerTarget }: Props) {
   const uid = useId();
   const initialSubs = useMemo(() => stageSubColumns(column), [column]);
   const [subs, setSubs] = useState<SubRow[]>(() => initialSubs.map((s) => ({ key: nextKey(), id: s.id, name: s.name })));
@@ -263,6 +266,16 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
     return lines;
   }, [cards, column, initialSubs, subs, serverCounts]);
 
+  // Removing a field's last track deletes its lane exceptions on the server (#2832), so a
+  // Block or Hard "is satisfied" requirement starts to apply in those lanes: say so before Save (#2836).
+  const reapplied = useMemo(() => (columns ? requirementsReappliedByTrackRemoval({
+    column,
+    columns,
+    swimlanes,
+    keptFieldIds: new Set(tracks.flatMap((t) => (t.fieldId === undefined ? [] : [t.fieldId]))),
+    fieldName: (id) => definitions.find((d) => d.id === id)?.name,
+  }) : []), [column, columns, swimlanes, tracks, definitions]);
+
   const canSave = subError === null && trackError === null && !saving;
   // The fieldset and Save are disabled while saving, which drops focus to the body; after a failed
   // save put it back on Save so the error is read in place and a retry is one key away (WCAG 3.2/4.1.3).
@@ -463,6 +476,11 @@ export default function StageSettingsPanel({ boardId, column, swimlanes, definit
             ))}
           </ul>
           {trackError && <p id={`${uid}-trackerr`} className="mt-1 text-xs text-danger" role="alert">{trackError}</p>}
+          {reapplied.length > 0 && (
+            <ul data-testid="stage-reapplied-requirements" className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
+              {reapplied.map((w) => <li key={w.fieldId}>{reappliedRequirementLine(w)}</li>)}
+            </ul>
+          )}
           <div className="mt-2 flex items-center gap-2">
             <input
               aria-label="New track name"
