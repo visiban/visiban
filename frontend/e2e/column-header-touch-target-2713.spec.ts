@@ -1,6 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL, COLUMN_DONE, COLUMN_TODO } from './fixtures/board'
+import { BOARD_FULL, COLUMN_DONE, COLUMN_TODO, SWIMLANE } from './fixtures/board'
 
 // The collapse chevron's coarse-pointer touch target (#2646, #2713).
 //
@@ -141,3 +141,52 @@ test.describe('column header chevron touch target (#2713)', () => {
     expect(result.clearOfAdd).toBe(true)
   })
 })
+
+// The "+" Add card button's coarse-pointer target (#2725): the same rules as the chevron's.
+const SECOND_LANE = { ...SWIMLANE, id: 99, uid: 'swim000099z', name: 'Platform', position: 1 }
+for (const [label, swimlanes] of [['one lane', [SWIMLANE]], ['a lane menu', [SWIMLANE, SECOND_LANE]]] as const) {
+  test.describe(`column header "+" touch target with ${label} (#2725)`, () => {
+    test.beforeEach(async ({ page }) => {
+      await routeAuth(page)
+      await routeBoard(page, { ...BOARD, swimlanes: [...swimlanes] })
+      await page.goto(`/boards/${BOARD.id}`)
+      await expect(page.getByTestId('column-add-card').first()).toBeVisible({ timeout: 10_000 })
+    })
+
+    test('is at least 44x44, inside its header, clear of the separator, the kebab and the chevron', async ({ page }) => {
+      const result = await page.evaluate((name) => {
+        const add = document.querySelector('[data-testid="column-add-card"]')!
+        const hdr = add.closest('.group\\/col')!
+        const a = add.getBoundingClientRect()
+        const h = hdr.getBoundingClientRect()
+        const cx = a.left + a.width / 2
+        const cy = a.top + a.height / 2
+        const points = [
+          [a.left + 1, cy], [a.right - 1, cy], [cx, a.top + 1], [cx, a.bottom - 1], [cx, cy],
+          [a.left + 2, a.top + 2], [a.right - 2, a.top + 2], [a.left + 2, a.bottom - 2], [a.right - 2, a.bottom - 2],
+        ]
+        const misses = points.filter(([x, y]) => document.elementFromPoint(x, y)?.closest('button') !== add)
+        const kebab = hdr.querySelector(`button[aria-label='Actions for column "${name}"']`)!.getBoundingClientRect()
+        const chevron = hdr.querySelector(`button[aria-label="Collapse column ${name}"]`)!.getBoundingClientRect()
+        const seps = Array.from(document.querySelectorAll('[data-testid="column-separator"]')).map((s) => s.getBoundingClientRect())
+        return {
+          width: a.width,
+          height: a.height,
+          inside: a.left >= h.left && a.top >= h.top && a.right <= h.right && a.bottom <= h.bottom,
+          misses,
+          clearOfKebab: kebab.right <= a.left + 0.5,
+          clearOfChevron: chevron.right <= a.left,
+          overlappedSeparators: seps.filter((s) => s.left < a.right && s.right > a.left && s.top < a.bottom && s.bottom > a.top).length,
+        }
+      }, COLUMN_TODO.name)
+
+      expect(result.width).toBeGreaterThanOrEqual(44)
+      expect(result.height).toBeGreaterThanOrEqual(44)
+      expect(result.inside, 'the "+" box stays inside its header').toBe(true)
+      expect(result.misses, 'edge probes that missed the "+"').toEqual([])
+      expect(result.clearOfKebab, 'the admin kebab does not overlap the "+"').toBe(true)
+      expect(result.clearOfChevron).toBe(true)
+      expect(result.overlappedSeparators).toBe(0)
+    })
+  })
+}
