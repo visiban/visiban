@@ -625,7 +625,7 @@ class BoardViewSet(
         ))},
         description=(
             "What deleting this board does to parent/child card links on other boards "
-            "(#2208, since 1.3). Minimum role: the board delete's own gate (owner or site admin)."
+            "(#2208, since 1.3). Minimum role: the board delete's own gate (owner or a user with access to all content)."
         ),
     )
     @action(detail=True, methods=["get"], url_path="delete-impact")
@@ -824,7 +824,7 @@ class BoardViewSet(
     def destroy(self, request, *args, **kwargs):
         board = self.get_object()
         role = get_board_role(request.user, board)
-        # Board deletion is intentionally restricted to the owner and site admins.
+        # Board deletion is intentionally restricted to the owner or a user with access to all content.
         # Board admins (non-owners) can manage board structure but cannot delete
         # the board — deletion is irreversible and only the owner should hold that
         # authority. See docs/features/rbac/roles.md for the full role matrix.

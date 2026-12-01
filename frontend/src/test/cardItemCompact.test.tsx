@@ -10,7 +10,7 @@ const { mockDragKeyDown } = vi.hoisted(() => ({ mockDragKeyDown: vi.fn() }))
 
 vi.mock('@dnd-kit/core', () => ({
   useDraggable: () => ({
-    attributes: { role: 'button', tabIndex: 0 },
+    attributes: { role: 'group', tabIndex: 0 },
     listeners: { onKeyDown: mockDragKeyDown },
     setNodeRef: () => {},
     isDragging: false,
@@ -295,20 +295,20 @@ describe('CardItem — compact vs expanded rendering', () => {
 })
 
 describe('CardItem — keyboard (#1376)', () => {
-  it('is focusable with a button role and forwards keydown to the drag sensor listener', async () => {
+  it('is focusable with a group role and forwards keydown to the drag sensor listener', async () => {
     const userEvent = (await import('@testing-library/user-event')).default
     const onClick = vi.fn()
     mockDragKeyDown.mockClear()
     render(<CardItem density="comfortable" card={makeCard()} onClick={onClick} />)
     const card = screen.getByText('Test Card Title').closest('[data-tour-step="card"]') as HTMLElement
-    expect(card).toHaveAttribute('role', 'button')
+    expect(card).toHaveAttribute('role', 'group')
     card.focus()
     expect(card).toHaveFocus()
     await userEvent.setup().keyboard('a')
     expect(mockDragKeyDown).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
     // Enter opens the card (#2273): the board mounts no dnd-kit KeyboardSensor, so
-    // nothing else claims it, and the div role=button gets no native click from it.
+    // nothing else claims it, and the focusable div gets no native click from it.
     await userEvent.setup().keyboard('{Enter}')
     expect(onClick).toHaveBeenCalledTimes(1)
   })
@@ -325,7 +325,7 @@ describe('CardItem — open in the card detail sheet (#1914)', () => {
 
   it('shows a 2px primary border, a ring and aria-current while current, never color alone', () => {
     const { rerender } = render(<CardItem card={makeCard({ priority: 'urgent' })} current />)
-    const face = screen.getByRole('button', { name: /Test Card Title/ })
+    const face = screen.getByRole('group', { name: /Test Card Title/ })
     expect(face).toHaveAttribute('aria-current', 'true')
     expect(face.className).toContain('border-2')
     expect(face.className).toContain('border-primary-emphasis')
@@ -407,7 +407,7 @@ describe('CardItem — child progress footer gate and memo (#2210)', () => {
 
 describe('CardItem — accessible name with the selection checkbox (#2468)', () => {
   it.each(['comfortable', 'standard', 'dense'] as const)(
-    'does not lead the card button name with "Select card" at %s density',
+    'does not lead the card name with "Select card" at %s density',
     (density) => {
       // The name without a checkbox is the baseline (what origin/main gave with one).
       const plain = render(<CardItem density={density} card={makeCard({ title: 'Fix login' })} />)
@@ -415,7 +415,7 @@ describe('CardItem — accessible name with the selection checkbox (#2468)', () 
       plain.unmount()
       render(<CardItem density={density} card={makeCard({ title: 'Fix login' })} onSelect={() => {}} />)
       const root = document.querySelector('[data-card-id]') as HTMLElement
-      expect(root).toHaveAttribute('role', 'button')
+      expect(root).toHaveAttribute('role', 'group')
       expect(baseline).toContain('Fix login')
       expect(root).toHaveAccessibleName(baseline)
       expect(root).not.toHaveAccessibleName(/Select card/)

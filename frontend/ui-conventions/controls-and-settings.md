@@ -225,7 +225,7 @@ A click handler never goes on a non-interactive element (`div`, `span`, `p`, `h1
 **Pencil policy:** when a text button is paired with a hover-reveal `✎` pencil that starts the same edit, the text button is the single keyboard tab stop and the pencil is `tabIndex={-1}` (keep its `aria-label`, `focus:opacity-100`, and ring). Never two tab stops for one field.
 
 **Allowed shapes that are not a real button:**
-- `CardItem` forwards the dnd-kit `listeners.onKeyDown` explicitly. This is the one sanctioned bare `onKeyDown` on a `div`: the div already has `role="button"` and `tabIndex` from dnd-kit `attributes`, and the restatement only makes the handler visible to static analysis.
+- `CardItem` forwards the dnd-kit `listeners.onKeyDown` explicitly. This is the one sanctioned bare `onKeyDown` on a `div`: the div already has `role="group"` and `tabIndex` from dnd-kit `attributes`, and the restatement only makes the handler visible to static analysis.
 - `SelectDropdown` options use the `aria-activedescendant` shape: the combobox trigger owns keyboard selection, and each `role="option"` gets `tabIndex={-1}` plus an Enter/Space handler for parity.
 
 Otherwise never add a bare `onKeyDown` to a `div` just to silence the rule; if the element is operable it should be a real control.

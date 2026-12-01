@@ -892,7 +892,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
       const offline = (err as { response?: unknown })?.response == null;
       const title = forbidden ? "You can't delete this board" : "Couldn't delete the board";
       const message = forbidden
-        ? "Only its owner or a site administrator can."
+        ? "Only its owner or a user with access to all content can."
         : offline
           ? "Check your connection and try again."
           : "Try again.";
@@ -2542,7 +2542,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   )}
                   {!userCanDeleteBoard ? (
                     <p ref={deleteNoteRef} tabIndex={-1} className="text-sm text-fg-tertiary focus:outline-none">
-                      Only the board owner ({board.owner?.display_name || board.owner?.username || "unknown"}) or a site administrator can delete this board.
+                      Only the board owner ({board.owner?.display_name || board.owner?.username || "unknown"}) or a user with access to all content can delete this board.
                     </p>
                   ) : (
                   <>

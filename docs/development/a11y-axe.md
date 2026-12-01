@@ -36,15 +36,14 @@ in an adjacent span needs a real space before it); use the contrast-checked colo
 
 ## The baseline
 
-When the gate landed, the scanned states already had violations. They are recorded in `BASELINE`
-in the spec, each tied to an open issue: #2560 (nested-interactive on the board card). Fix the
-issue, then remove the matching entries. Never add an entry for a regression you just introduced;
+`BASELINE` in the spec records violations that a scanned state already has, each tied to an open
+issue. It is currently empty. When an entry exists, fix its issue, then remove the matching entries. Never add an entry for a regression you just introduced;
 fix the regression. A new entry needs an open tracking issue.
 
 Each entry names its issue only as a `// SUPPRESSED-UNTIL(#N)` comment on the same line:
 
 ```ts
-'nested-interactive': { maxNodes: 1 }, // SUPPRESSED-UNTIL(#2560)
+'<axe-rule-id>': { maxNodes: 1 }, // SUPPRESSED-UNTIL(#<issue>)
 ```
 
 `suppressions-check` scans `frontend/e2e`, so once that issue closes with the entry still in

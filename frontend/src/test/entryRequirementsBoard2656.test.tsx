@@ -10,7 +10,7 @@ import type { Card, Column, CustomFieldDefinition, CustomFieldSet, Swimlane } fr
 // #2656: entry requirements on the board — card face line, header, drag verdict.
 vi.mock('@dnd-kit/core', async (orig) => ({
   ...(await orig<typeof import('@dnd-kit/core')>()),
-  useDraggable: () => ({ attributes: { role: 'button', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
 }))
 vi.mock('../api/boards', () => ({ updateColumn: vi.fn() }))
 
@@ -54,7 +54,7 @@ describe('card face line', () => {
     expect(line.className).toContain('text-warning-on-tint')
     expect(line.className).not.toMatch(/danger/)
     expect(screen.getByTestId('card-status-row')).toContainElement(line)
-    expect(screen.getByRole('button', { name: /2 requirements unmet/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /2 requirements unmet/ })).toBeInTheDocument()
   })
 
   it.each([

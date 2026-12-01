@@ -3561,7 +3561,7 @@ describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
     renderDz({ ...owned, current_user_role: 'admin' }, { currentUserId: 999 })
     expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Delete board/ })).not.toBeInTheDocument()
-    expect(screen.getByText(`Only the board owner (${fakeUser.display_name}) or a site administrator can delete this board.`)).toBeInTheDocument()
+    expect(screen.getByText(`Only the board owner (${fakeUser.display_name}) or a user with access to all content can delete this board.`)).toBeInTheDocument()
   })
 
   it('offers delete to a site_admin who is not the owner', () => {
@@ -3578,7 +3578,7 @@ describe('BoardSettingsModal — Danger zone gate and failures (#2034)', () => {
   })
 
   it.each([
-    ['403', { response: { status: 403 } }, "You can't delete this board. Only its owner or a site administrator can."],
+    ['403', { response: { status: 403 } }, "You can't delete this board. Only its owner or a user with access to all content can."],
     ['network', { request: {} }, "Couldn't delete the board. Check your connection and try again."],
     ['other', { response: { status: 500 } }, "Couldn't delete the board. Try again."],
   ])('%s failure shows an inline alert, keeps the modal open and the typed name', async (kind, err, text) => {

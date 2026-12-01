@@ -36,7 +36,7 @@ Each group has members with one of four roles:
 | `collaborator` | View boards in the group; can comment on cards but cannot create, edit, move, or delete them |
 | `viewer` | Read-only access to all boards in the group — can view cards and card history but cannot create, edit, move, delete cards, or manage members |
 
-Only the group owner or a site administrator can delete a group; other group admins see a note naming the owner in **Group settings → Danger zone** instead of the Delete button. The owner confirms by typing the group's name.
+Only the group owner or a user with access to all content (`can_access_all_content`) can delete a group; other group admins see a note naming the owner in **Group settings → Danger zone** instead of the Delete button. The owner confirms by typing the group's name.
 
 The group owner's row in **Group settings → Members** shows the role as plain text, with no role dropdown or Remove button; transfer ownership first to change the owner. If the server refuses a member removal or role change (for example the last remaining admin), the panel shows the server's reason instead of a generic error.
 

@@ -2374,8 +2374,8 @@ class ChildBoardReadsQueryCountTests(TestCase):
     # Measured 2026-11-22 (#2449), the same on SQLite and PostgreSQL 17, flat
     # from 1 to 13 boards of each kind. Owner / member / site admin:
     # child-board-options 17/17/10, default-child-board-options 8/9/2,
-    # delete-impact 8/-/5 (owner or site admin only), children-setting-blockers
-    # 7/8/4. Budgets are about 2x the largest.
+    # delete-impact 8/-/5 (owner or a user with access to all content only),
+    # children-setting-blockers 7/8/4. Budgets are about 2x the largest.
     BUDGETS = {
         "child-board-options": 34,
         "default-child-board-options": 18,
@@ -2435,7 +2435,7 @@ class ChildBoardReadsQueryCountTests(TestCase):
         for name, url in self._urls().items():
             with CaptureQueriesContext(connection) as ctx:
                 r = client.get(url)
-            # delete-impact's gate is the board owner or a site admin.
+            # delete-impact's gate is the board owner or a user with access to all content.
             expected = 403 if (name == "delete-impact" and user == self.member) else 200
             self.assertEqual(r.status_code, expected, (name, r.content))
             if expected == 200:

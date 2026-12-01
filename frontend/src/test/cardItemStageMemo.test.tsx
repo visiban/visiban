@@ -6,7 +6,7 @@ import type { CardTrackState } from '../utils/stages'
 
 // #2278: the memo comparator must not swallow track or sub-column changes.
 vi.mock('@dnd-kit/core', () => ({
-  useDraggable: () => ({ attributes: { role: 'button', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+  useDraggable: () => ({ attributes: { role: 'group', tabIndex: 0 }, listeners: {}, setNodeRef: () => {}, isDragging: false }),
 }))
 
 function makeCard(overrides: Partial<Card> = {}): Card {
@@ -34,9 +34,9 @@ describe('CardItem memo and stage props (#2278)', () => {
 
   it('keeps track states and the where-to-set cue in the card name (#2542)', () => {
     render(<CardItem card={makeCard()} trackStates={done} />)
-    // The card is role=button; a child aria-label would replace the chips' text in its computed name.
-    expect(screen.getByRole('button', { name: /Technical: done/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /set in the card's Custom fields/ })).toBeInTheDocument()
+    // The card is a named role=group (#2560); a child aria-label would replace the chips' text in its computed name.
+    expect(screen.getByRole('group', { name: /Technical: done/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: /set in the card's Custom fields/ })).toBeInTheDocument()
   })
 
   it('repaints the progress bar when gateProgress changes', () => {

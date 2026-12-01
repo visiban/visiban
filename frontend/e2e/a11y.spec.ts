@@ -38,20 +38,16 @@ type StateName =
 // maxNodes is exact: more nodes is a new violation, fewer means lower the count.
 const BASELINE: Partial<Record<StateName, Record<string, { maxNodes: number }>>> = {
   'board view': {
-    'nested-interactive': { maxNodes: 1 }, // SUPPRESSED-UNTIL(#2560)
   },
   'card detail dialog': {
   },
   'command palette': {
-    'nested-interactive': { maxNodes: 1 }, // SUPPRESSED-UNTIL(#2560)
   },
   'filter bar expanded': {
-    'nested-interactive': { maxNodes: 1 }, // SUPPRESSED-UNTIL(#2560)
   },
   'settings page': {
   },
   'member management modal': {
-    'nested-interactive': { maxNodes: 1 }, // SUPPRESSED-UNTIL(#2560)
   },
   'mobile navigation': {
   },
