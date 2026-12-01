@@ -92,8 +92,10 @@ export default function AnchoredMenuPanel({
         'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
       ),
     );
+    // A native radio group is one tab stop, wherever in it focus sits (#2741).
+    const stop = (el: Element | null | undefined) => (el instanceof HTMLInputElement && el.type === "radio" && el.name ? `radio:${el.name}` : el);
     const edge = e.shiftKey ? tabbables[0] : tabbables[tabbables.length - 1];
-    if (tabbables.length > 0 && document.activeElement !== edge) return;
+    if (tabbables.length > 0 && stop(document.activeElement) !== stop(edge)) return;
     onDismiss();
     returnFocusRef.current?.focus();
     // Forward Tab then moves on from the trigger; Shift+Tab stays on it.

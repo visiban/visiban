@@ -4034,7 +4034,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         <FilterBarReveal shown={showFilters}>
           {/* Preset tab pills — one-click load of saved filters, above the chip row */}
           {savedFilters.length > 0 && (
-            <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0">
+            <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0 max-sm:[&_button]:min-h-11">
               <SavedFilterTabs
                 savedFilters={savedFilters}
                 activeFilterId={activeFilterId}

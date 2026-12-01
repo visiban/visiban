@@ -25,9 +25,11 @@ interface Props {
   onChange: (value: NumberFilterValue) => void;
   /** The panel's shared input styling. */
   inputClass: string;
+  /** The operator menu renders at <body>, for a host that clips (#2741). */
+  portalMenu?: boolean;
 }
 
-export default function NumberFilterEditor({ definition: def, value, onChange, inputClass }: Props) {
+export default function NumberFilterEditor({ definition: def, value, onChange, inputClass, portalMenu = false }: Props) {
   // Seeded with the mode the editor opened in, so clearing one bound of a
   // "between" while typing does not flip the inputs to "at least"/"at most".
   const [picked, setPicked] = useState<NumberFilterMode | null>(() => numberFilterMode(value));
@@ -59,6 +61,7 @@ export default function NumberFilterEditor({ definition: def, value, onChange, i
         ariaLabel={`${def.name} operator`}
         className="w-full justify-between max-sm:min-h-11"
         escapePriority={OPERATOR_ESCAPE_PRIORITY}
+        portalMenu={portalMenu}
         options={NUMBER_FILTER_MODE_OPTIONS}
         selected={mode}
         onChange={(m) => {

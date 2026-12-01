@@ -61,7 +61,8 @@ export default function FilterChipEditor({ board, request, filters, onChange, on
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node;
       // The chip toggles through its own click; a press elsewhere closes and leaves focus where it lands.
-      if (panelRef.current?.contains(target) || request.chip.contains(target)) return;
+      // A dropdown inside the editor portals its menu to <body>; a press there is still inside the editor.
+      if (panelRef.current?.contains(target) || request.chip.contains(target) || (target instanceof Element && target.closest('[role="menu"]'))) return;
       onClose();
     };
     document.addEventListener("mousedown", onDown);
@@ -69,7 +70,9 @@ export default function FilterChipEditor({ board, request, filters, onChange, on
   }, [request, onClose]);
 
   const focusFirst = useCallback(() => {
-    panelRef.current?.querySelector<HTMLElement>(EDITOR_FOCUSABLE)?.focus();
+    // A radio group opens on its checked value: focusing the first one would let Space drop the filter.
+    const panel = panelRef.current;
+    (panel?.querySelector<HTMLElement>('input[type="radio"]:checked') ?? panel?.querySelector<HTMLElement>(EDITOR_FOCUSABLE))?.focus();
   }, []);
   // A scroll or resize leaves the popover detached from its chip; focus inside it must not drop to <body>.
   const dismiss = useCallback(() => {
@@ -92,8 +95,8 @@ export default function FilterChipEditor({ board, request, filters, onChange, on
       className="w-80"
     >
       <div data-shortcut-scope="popover" data-testid="filter-chip-editor" className="px-2 py-1">
-        <h2 aria-hidden="true" className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-fg-secondary">{request.field}</h2>
-        <FilterRowEditor board={board} rowId={request.rowId} filters={filters} onChange={onChange} idPrefix={id} />
+        <h2 aria-hidden="true" className="px-2 pb-1 break-words text-xs font-semibold uppercase tracking-wide text-fg-secondary">{request.field}</h2>
+        <FilterRowEditor board={board} rowId={request.rowId} filters={filters} onChange={onChange} idPrefix={id} portalMenus />
       </div>
     </AnchoredMenuPanel>
   );

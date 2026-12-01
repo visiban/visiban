@@ -22,17 +22,17 @@ interface Props {
 const GAP_PX = 4;
 const MORE_PX = 80;
 
-/** The presets the one line shows: the first `count`, with the applied one swapped in if it would be hidden. */
-function visiblePresets(presets: SavedFilter[], count: number, activeId: number | null): SavedFilter[] {
-  const shown = presets.slice(0, count);
-  const active = presets.find((f) => f.id === activeId);
-  if (!active || count === 0 || shown.includes(active)) return shown;
-  return [...shown.slice(0, count - 1), active];
-}
-
 const focusClass = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const activeClass = `inline-flex items-center gap-1 bg-primary text-on-primary font-medium px-2.5 py-1 rounded ${focusClass}`;
 const inactiveClass = `inline-flex items-center gap-1 text-fg-tertiary hover:text-fg px-[1.125rem] py-1 rounded hover:bg-surface-hover transition ${focusClass}`;
+
+/** The presets the one line shows: `count` of them in their own order, always including the applied one. */
+function visiblePresets(presets: SavedFilter[], count: number, activeId: number | null): SavedFilter[] {
+  const active = presets.find((f) => f.id === activeId);
+  if (!active) return presets.slice(0, count);
+  const others = new Set(presets.filter((f) => f !== active).slice(0, Math.max(0, count - 1)));
+  return presets.filter((f) => f === active || others.has(f));
+}
 
 /**
  * A compact row of tab pills that gives one-click access to saved filter presets,
@@ -62,7 +62,10 @@ export default function SavedFilterTabs({
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list || settled) return;
-    const widths = Array.from(list.querySelectorAll<HTMLElement>("[data-saved-pill]")).map((el) => el.offsetWidth);
+    // The applied preset is measured first, so the count that fits always has room for it.
+    const widths = Array.from(list.querySelectorAll<HTMLElement>("[data-saved-pill]"))
+      .sort((a, b) => Number(b.getAttribute("aria-pressed") === "true") - Number(a.getAttribute("aria-pressed") === "true"))
+      .map((el) => el.offsetWidth);
     setFit({ keys, count: fitCount(widths, list.clientWidth, GAP_PX, MORE_PX) });
   }, [settled, keys]);
   const hasPresets = savedFilters.length > 0;
@@ -113,7 +116,10 @@ export default function SavedFilterTabs({
 
       {/* One pill per saved filter */}
       {/* The padding keeps the pills' focus rings inside the clipping box. */}
-      <div ref={listRef} className="flex items-center gap-1 flex-1 min-w-0 overflow-hidden p-0.5 -m-0.5">
+      {/* "+N more" is outside the clipping box, so it can never be cut off. The outer box is what is measured:
+          its width does not change when the button appears. */}
+      <div ref={listRef} className="flex items-center gap-1 flex-1 min-w-0">
+      <div className="flex items-center gap-1 min-w-0 overflow-hidden p-0.5 -m-0.5">
       {shown.map((f) => {
         const isActive = f.id === activeFilterId;
         return (
@@ -130,6 +136,7 @@ export default function SavedFilterTabs({
           </button>
         );
       })}
+      </div>
       {hidden.length > 0 && (
         <button
           type="button"

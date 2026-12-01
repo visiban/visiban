@@ -109,4 +109,30 @@ describe('chip-anchored filter editor (#2741)', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(label)
   })
+
+  it('opens a radio group on its checked value and treats it as one Tab stop', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={{ ...EMPTY_FILTER, dueDate: 'today' }} />)
+    const due = chip(/Enter to edit/)
+    await user.click(due)
+    const dialog = screen.getByRole('dialog')
+    const checked = within(dialog).getAllByRole<HTMLInputElement>('radio').find((r) => r.checked)!
+    expect(document.activeElement).toBe(checked)
+    // Shift+Tab from the checked (middle) radio leaves the group, so the popover closes to the chip.
+    fireEvent.keyDown(checked, { key: 'Tab', shiftKey: true })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(due)
+  })
+
+  it('keeps the editor open for a press in a dropdown menu it portaled', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={two} />)
+    await user.click(chip(/^Label: Bug\./))
+    const menu = document.body.appendChild(document.createElement('div'))
+    menu.setAttribute('role', 'menu')
+    fireEvent.mouseDown(menu)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    menu.remove()
+  })
 })
+

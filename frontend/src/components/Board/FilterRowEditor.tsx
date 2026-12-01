@@ -93,13 +93,15 @@ interface Props {
   onChange: (next: FilterState) => void;
   /** Keeps radio group names and count descriptions unique per host. */
   idPrefix: string;
+  /** For a host that clips: dropdown menus inside the editor render at <body>. */
+  portalMenus?: boolean;
 }
 
 /**
  * #2694, #2741 — one field's editor, the same in the Filter panel's row and in the popover anchored to a
  * bar chip. Every change applies at once through `onChange`.
  */
-export default function FilterRowEditor({ board, rowId, filters, onChange, idPrefix: id }: Props) {
+export default function FilterRowEditor({ board, rowId, filters, onChange, idPrefix: id, portalMenus = false }: Props) {
   const { assigneeUsers, subColumnOptions, counts, parentOptions, parentLaneOptions, customDefs } = useFilterOptions(board);
 
   const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -131,7 +133,7 @@ export default function FilterRowEditor({ board, rowId, filters, onChange, idPre
       return <input type="text" aria-label={def.name} value={v.query} placeholder={`${def.name} contains…`} onChange={(e) => setCustom(def.id, { kind: "text", query: e.target.value })} className={inputClass} />;
     }
     if (v.kind === "number") {
-      return <NumberFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} />;
+      return <NumberFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} portalMenu={portalMenus} />;
     }
     if (v.kind === "date") {
       return <input type="date" aria-label={def.name} value={v.equals} onChange={(e) => setCustom(def.id, { kind: "date", equals: e.target.value })} className={inputClass} />;
