@@ -6,7 +6,7 @@ import { normalizeFiltersForSave } from "./numberFilter";
 function canonicalValue(value: unknown): unknown {
   if (value === null || value === undefined || value === "" || value === false) return undefined;
   if (Array.isArray(value)) {
-    const items = value.map(canonicalValue).filter((v) => v !== undefined);
+    const items = value.map((v) => canonicalValue(v)).filter((v) => v !== undefined);
     if (items.length === 0) return undefined;
     // Selection order is not a difference; a list of rules keeps its order.
     return items.every((v) => typeof v !== "object") ? [...items].sort((a, b) => String(a).localeCompare(String(b))) : items;

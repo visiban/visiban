@@ -18,7 +18,6 @@ import type { CustomFieldFilterValue, FilterState } from "./FilterBar";
 
 /** #2694 — a checklist with more options than this gets an inner search. */
 const OPTION_SEARCH_AT = 8;
-// eslint-disable-next-line react-refresh/only-export-components -- selector shared with the editors it matches
 export const EDITOR_FOCUSABLE = "input:not([disabled]),select:not([disabled]),button:not([disabled])";
 
 interface ChecklistOption { key: string; label: string; checked: boolean; onToggle: () => void; dot?: string; count?: number }
