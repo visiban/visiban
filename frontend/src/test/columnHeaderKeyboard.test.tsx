@@ -77,6 +77,17 @@ describe('ColumnHeader — keyboard (#1376)', () => {
     expect(expand.parentElement!.querySelectorAll('[role="button"] [tabindex], button [tabindex], [role="button"] button, [role="button"] a').length).toBe(0)
   })
 
+  // #2839 — only an admin's dot is interactive, so only it sits above the stretched Expand button.
+  it('collapsed strip: a non-admin dot is not lifted above the Expand button, an admin dot is and has a focus ring', () => {
+    const { unmount } = render(<ColumnHeader column={column} cards={[]} boardId={1} isAdmin={false} onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed onToggleCollapse={vi.fn()} />)
+    expect((document.querySelector('[data-column-drag-handle]') as HTMLElement).className).not.toContain('z-[1]')
+    unmount()
+    render(<ColumnHeader column={column} cards={[]} boardId={1} isAdmin onColumnUpdated={vi.fn()} onRequestDelete={vi.fn()} collapsed onToggleCollapse={vi.fn()} />)
+    const cls = (document.querySelector('[data-column-drag-handle]') as HTMLElement).className
+    expect(cls).toContain('z-[1]')
+    expect(cls).toContain('focus:ring-2')
+  })
+
   it('Space/Enter on the focused drag-handle dot does not expand a collapsed column', async () => {
     const user = userEvent.setup()
     const props = renderHeader({ collapsed: true })

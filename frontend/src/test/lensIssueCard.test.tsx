@@ -287,4 +287,11 @@ describe('LensIssueCard — no nested interactive (#2839)', () => {
     expect(screen.getByRole('link')).toHaveFocus()
     openSpy.mockRestore()
   })
+
+  it('scopes the focus ring to the stretched button, not the MR link (#2839)', () => {
+    const { container } = render(<LensIssueCard issue={withMr()} />)
+    const root = container.firstElementChild as HTMLElement
+    expect(root.className).toContain('has-[button:focus]:ring-2')
+    expect(root.className).not.toContain('focus-within:ring')
+  })
 })

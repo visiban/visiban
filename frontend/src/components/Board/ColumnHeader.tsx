@@ -244,19 +244,19 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
           aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
           onClick={onToggleCollapse}
-        title={
-          overWip
-            ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
-            : overWeight
-            ? `Expand "${column.name}" · Over weight limit (${totalWeight}/${column.weight_limit})`
-            : atWipLimit
-            ? `Expand "${column.name}" · At WIP limit (${cardCount}/${column.wip_limit})`
-            : `Expand "${column.name}"`
-        }
+          title={
+            overWip
+              ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
+              : overWeight
+              ? `Expand "${column.name}" · Over weight limit (${totalWeight}/${column.weight_limit})`
+              : atWipLimit
+              ? `Expand "${column.name}" · At WIP limit (${cardCount}/${column.wip_limit})`
+              : `Expand "${column.name}"`
+          }
         />
         {/* Color dot is the drag handle — same pattern as expanded header */}
         <span
-          className={`color-dot relative z-[1] w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
+          className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "relative z-[1] cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
           style={{ backgroundColor: column.color }}
           title={isAdmin ? "Drag to reorder" : undefined}
           data-column-drag-handle

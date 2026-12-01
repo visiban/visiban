@@ -78,7 +78,7 @@ test.describe('lane filters', () => {
     expect(posted!.state_json.laneFilter).toMatchObject({ items: [{ field: AE_FIELD.id, op: 'is', value: 'Priya' }] })
 
     // Dismiss the lane chip: every lane comes back.
-    await filters.getByRole('button', { name: 'Remove Lanes: AE is Priya' }).last().click()
+    await filters.locator('[data-lane-chip] [data-chip-remove]').first().click()
     await expect(globex).toBeVisible()
 
     // Load the saved filter back: Globex hides again.

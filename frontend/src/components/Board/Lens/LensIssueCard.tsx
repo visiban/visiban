@@ -50,7 +50,7 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
       // and #number to 2.13 dark). Hover is a border step, not a fill: on bg-surface-hover
       // even fg-tertiary is 4.04:1 dark. Every text tone here holds AA on surface and sunken
       // (onTintTokens.test.ts); see frontend/CLAUDE.md § Card aging ramp.
-      className={`group relative block w-full text-left rounded border border-line transition-colors cursor-pointer hover:border-line-emphasis focus-within:ring-2 focus-within:ring-primary-emphasis ${
+      className={`group relative block w-full text-left rounded border border-line transition-colors cursor-pointer hover:border-line-emphasis has-[button:focus]:ring-2 has-[button:focus]:ring-primary-emphasis ${
         compact ? "p-1.5" : "p-2.5"
       } ${closed ? "bg-sunken" : "bg-surface"}`}
     >
@@ -131,7 +131,6 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
                 href={ev.mr_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
                 className="relative z-[1] flex items-center gap-0.5 shrink-0 text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 title={
                   ev.mr_closes
