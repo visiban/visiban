@@ -28,7 +28,7 @@ vi.mock('../api/flowMetrics', async () => {
   })
 })
 
-import { getFlowOverview, getFlowParents, getFlowSwimlanes } from '../api/flowMetrics'
+import { getFlowCumulativeFlow, getFlowCycleTime, getFlowOverview, getFlowParents, getFlowSwimlanes, getFlowWipAge } from '../api/flowMetrics'
 
 const FILTERS = { days: 90, swimlaneId: null, labelId: null }
 const REJECTION = { response: { status: 400, data: { detail: 'parent_id: Not a parent on this board.', code: 'invalid_query_param' } } }
@@ -262,6 +262,35 @@ describe('Break down by parent (#2754): the Overview reads the visible parents',
   it('says the kept numbers do not reflect a Parent filter whose refetch failed', async () => {
     await refetchWithParent(new Error('offline'))
     expect(await screen.findByRole('alert')).toHaveTextContent('They do not reflect your latest filter change.')
+  })
+})
+
+describe('Break down by parent (#2754): the Overview draws what the grouping answers', () => {
+  const percentiles = { p50: 4, p85: null, p95: null }
+  const group = { key: '1', name: 'Billing v2', member_keys: ['1'], archived: false, sample_size: 6 }
+  const parentGrouping = <G,>(groups: G[]) => ({ by: 'parent' as const, field_id: null, excluded: 0, overlapping: false, groups })
+
+  it('renders the parent panel and the Bottleneck parent line, and a parent name filters the page', async () => {
+    vi.mocked(getFlowCycleTime).mockResolvedValueOnce({
+      definition: 'd', sample_size: 6, excluded_incomplete_history: 0, percentiles, samples: [], cards: [],
+      grouping: parentGrouping([{ ...group, percentiles }]),
+    })
+    vi.mocked(getFlowCumulativeFlow).mockResolvedValueOnce({
+      definition: 'd', days: [], bottleneck_column_uid: 'col',
+      columns: [{ column_uid: 'col', column_name: 'Review', start_count: null, end_count: null, entered_per_week: null, left_per_week: null }],
+    } as never)
+    vi.mocked(getFlowWipAge).mockResolvedValueOnce({
+      definition: 'd', sample_size: 1, excluded_incomplete_history: 0, cycle_time_percentiles: percentiles, columns: [], cards: [],
+      samples: [{ card_uid: 'c1', column_uid: 'col', value_days: 1, start: '', dwell_by_column: [], is_blocked: false, blocked_days: 0, group_keys: ['1'] }],
+      grouping: parentGrouping([group]),
+    } as never)
+    const onFiltersChange = vi.fn()
+    render(<AnalyticsOverview boardId={9} swimlanes={[]} labels={[]} filters={FILTERS} onFiltersChange={onFiltersChange}
+      headingRef={createRef<HTMLHeadingElement>()} />)
+    const panel = await screen.findByTestId('parent-breakdown')
+    expect(screen.getByTestId('bottleneck-parent-line')).toHaveTextContent('The 1 waiting card belongs to Billing v2.')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Billing v2' }))
+    expect(onFiltersChange).toHaveBeenCalledWith(expect.objectContaining({ parentId: 1 }))
   })
 })
 

@@ -290,7 +290,9 @@ Swimlanes are rows and active columns are columns. Each cell shows the average d
 
 Columns marked `is_done = true` are excluded from dwell-time calculations and hidden from the heatmap, because time in a done column is post-completion idle time. The API response lists the excluded column names in `done_columns`, and a footer note reads "N done column(s) not shown".
 
-#### Velocity column
+<a id="velocity-column"></a>
+
+#### Days first to last move column
 
 The rightmost column, **Days first to last move** (labeled **Velocity** before 1.3, #2545), shows per swimlane the average `deal_velocity_days`, the number of days from a card's first movement ever to its most recent movement, for cards whose most recent movement falls in the selected period. It counts cards whether or not they reached a done column, so it is not cycle time. A card that has only been created, and never moved, is left out rather than counted as 0 days (*changed in 1.3*, #2297). A dash (`—`) means no velocity data for that swimlane.
 
