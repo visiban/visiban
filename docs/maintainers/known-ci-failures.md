@@ -156,7 +156,7 @@ endpoint the MR never touched, e.g. `Undocumented HTTP status code` on a `POST`/
 Known still-open defects it can hit: #1166.
 
 **Go deeper:** Full triage steps are in
-[`docs/api/openapi.md`](../api/openapi.md#a-red-backend-schema-fuzz-job-is-never-a-flake).
+[`docs/api/openapi.md`](../development/schema-validation-ci.md#a-red-backend-schema-fuzz-job-is-never-a-flake).
 
 ## Docker Hub `429 Too Many Requests` on image pulls
 
