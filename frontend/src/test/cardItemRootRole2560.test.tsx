@@ -44,4 +44,15 @@ describe('CardItem root role (#2560)', () => {
     fireEvent.keyDown(face(container), { key: ' ' })
     expect(onClick).toHaveBeenCalledTimes(2)
   })
+
+  it('describes its keys, never dnd-kit keyboard dragging', () => {
+    const { container, rerender } = render(<CardItem card={card} onClick={() => {}} onOpenMenu={() => {}} />)
+    expect(face(container)).toHaveAccessibleDescription(
+      'Press Enter to open, or Shift+Enter for a summary. Press Shift+F10 for card actions.',
+    )
+    rerender(<CardItem card={card} onClick={() => {}} />)
+    expect(face(container)).toHaveAccessibleDescription('Press Enter to open, or Shift+Enter for a summary.')
+    rerender(<CardItem card={card} onClick={() => {}} onOpenMenu={() => {}} readOnly />)
+    expect(face(container)).not.toHaveAttribute('aria-describedby')
+  })
 })

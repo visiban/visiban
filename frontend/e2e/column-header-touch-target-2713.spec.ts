@@ -188,5 +188,25 @@ for (const [label, swimlanes] of [['one lane', [SWIMLANE]], ['a lane menu', [SWI
       expect(result.clearOfChevron).toBe(true)
       expect(result.overlappedSeparators).toBe(0)
     })
+
+    test('stays inside a 160px column that has a policy, without growing the header row', async ({ page }) => {
+      const policy = { v: 1, entry: ['Estimated'], done: [], mode: 'advisory' }
+      const columns = Array.from({ length: 9 }, (_, i) => ({ ...COLUMN_TODO, id: i + 1, uid: `col00000n0${i}`, name: `Stage number ${i}`, position: i, policy }))
+      await routeBoard(page, { ...BOARD, columns, cards: [], swimlanes: [...swimlanes] } as unknown as typeof BOARD)
+      await page.reload()
+      await expect(page.getByTestId('column-add-card').first()).toBeVisible({ timeout: 10_000 })
+      const result = await page.evaluate(() => {
+        const add = document.querySelector('[data-testid="column-add-card"]')!
+        const hdr = add.closest('.group\\/col')!
+        const a = add.getBoundingClientRect()
+        const h = hdr.getBoundingClientRect()
+        const row = hdr.querySelector('.color-dot')!.parentElement!.getBoundingClientRect()
+        return { headerWidth: h.width, rowHeight: row.height, width: a.width, inside: a.left >= h.left && a.right <= h.right }
+      })
+      expect(result.headerWidth).toBeLessThanOrEqual(162)
+      expect(result.width).toBeGreaterThanOrEqual(44)
+      expect(result.inside, 'the "+" box stays inside its header').toBe(true)
+      expect(result.rowHeight).toBeLessThanOrEqual(30)
+    })
   })
 }

@@ -68,7 +68,7 @@ interface Props {
 // so it never covers the column separator (#2713). The margins sit on the flex item: they take the box
 // into the header's top and right padding and over the text rows below it (no controls there), and keep
 // the row's height. `pb-1` and `-mr-2.5` leave the glyph where a fine pointer draws it.
-const ADD_TARGET = "[@media(pointer:coarse)]:relative [@media(pointer:coarse)]:z-[1] [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pb-1";
+const ADD_TARGET = "[@media(pointer:coarse)]:relative [@media(pointer:coarse)]:z-[1] [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pb-1 [@media(pointer:coarse)]:hover:bg-transparent";
 const ADD_BLEED = "[@media(pointer:coarse)]:-mt-2 [@media(pointer:coarse)]:-mb-3 [@media(pointer:coarse)]:-mr-2.5";
 
 export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
@@ -409,7 +409,8 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 <rect x="3" y="2.5" width="10" height="12" rx="1.5" />
                 <path d="M6 2.5V1.75h4v.75M5.75 7h4.5M5.75 9.5h4.5M5.75 12h2.5" />
               </svg>
-              <span className="hidden lg:inline">Policy</span>
+              {/* Icon only under a coarse pointer too (#2725): the word pushed the 44px "+" out of a 160px column. */}
+              <span className="hidden lg:inline [@media(pointer:coarse)]:!hidden">Policy</span>
             </button>
           )}
           {/* Column overflow kebab — discoverable surface for Rename, Edit settings,

@@ -322,6 +322,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const { attributes, listeners, setNodeRef, isDragging } = draggable;
   const [hovered, setHovered] = useState(false);
   const bodyId = useId();
+  const hintId = useId();
   // Quick-edit dropdown popover state (#371) — which pinned field's chip
   // opened it, and the chip's own rect for anchoring. Checkbox chips toggle
   // directly on click with no popover.
@@ -355,6 +356,12 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // Title padding for the Show summary button follows the card, not the menu: BoardView drops
   // onOpenMenu while a sheet is open, and gating on it would re-wrap every title on open/close (#2358).
   const boardFace = !readOnly && (!!onClick || !!overlay);
+  // The card's keys, as its accessible description (#2560): a group does not announce that it opens.
+  // It replaces dnd-kit's "press space to pick up" text, which is false here (the board has no
+  // KeyboardSensor, and Space opens the card).
+  const keyHint = !readOnly && onClick
+    ? `Press Enter to open, or Shift+Enter for a summary.${menuEnabled ? " Press Shift+F10 for card actions." : ""}`
+    : null;
   // Ref to the peek timer so we can clear it on mouseleave / drag start.
   const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -900,6 +907,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       // role="group" takes no name from its content, so the name comes from the body. That also
       // keeps the sibling controls' labels ("Select card <title>", ⋯) out of the card's name.
       aria-labelledby={bodyId}
+      aria-describedby={keyHint ? hintId : undefined}
       data-no-pan
       data-tour-step="card"
       // A selected card drops its bg-primary-emphasis/20 fill while an aging tint is shown:
@@ -946,6 +954,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
           : "0 2px 0 rgba(0,0,0,0.45), 0 1px 6px rgba(0,0,0,0.25)",
       }}
     >
+      {keyHint && <span id={hintId} hidden>{keyHint}</span>}
       {overlayClass && (
         <div className={overlayClass} aria-hidden="true" />
       )}
