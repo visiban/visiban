@@ -568,7 +568,7 @@ externalRedis:
   # REDIS_URL_PASSWORD and percent-encodes it into both URLs, so any character
   # is safe. Empty (the default) keeps the old behavior: a password embedded in
   # the URLs still works unchanged. See "External database and Valkey" in
-  # docs/getting-started/kubernetes.md.
+  # docs/administration/helm-operations.md.
   existingSecret: ""
   # Key in existingSecret that holds the password.
   existingSecretPasswordKey: redis-password

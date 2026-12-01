@@ -56,7 +56,8 @@ export const sidebar = [
     items: [
       ...pages('getting-started', [
         ['', 'Overview'],
-        ['installation', 'Installation'],
+        ['local-install', 'Try It Locally'],
+        ['installation', 'Install in Production'],
         ['first-boot', 'First Boot'],
         ['board-setup', 'Board Setup'],
         ['sample-boards', 'Sample Boards'],

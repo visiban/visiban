@@ -320,11 +320,6 @@ These variables are set in the same `.env` file but are explained where they mat
 
 | Variable | What it controls | Details |
 |---|---|---|
-| `FRONTEND_URL` | Full URL of the SPA | [Installation](#environment-variables) |
-| `SITE_DOMAIN` | Public hostname for OAuth callback URLs | [Installation](#environment-variables), [First boot](../getting-started/first-boot.md) |
-| `FORCE_INSECURE_COOKIES` | Turns off secure cookies for plain-HTTP deployments | [Installation](#environment-variables) |
-| `SECURE_HSTS_SECONDS` | `Strict-Transport-Security` max-age | [Installation](#environment-variables) |
-| `DJANGO_ADMIN_ALLOWED_IPS` | IPs and CIDR ranges allowed to reach `/admin/` | [Installation](#environment-variables), [Secret rotation](secret-rotation.md) |
 | `USE_X_ACCEL_REDIRECT` | How `/media/` downloads are delivered after the board-membership check | [Media security](media-security.md) |
 | `BOARD_EVENT_RETENTION_DAYS` (default `30`), `NOTIFICATION_RETENTION_DAYS` (default `90`, minimum `14`) | Retention windows for the board change feed and in-app notifications | [Scheduled jobs](scheduled-jobs.md) |
 | **`SHARE_BOARD_CACHE_TTL_SECONDS` <span class="vb-version" title="Added in 1.3">1.3+</span>** (default `15`) | Seconds the anonymous [share-link](../features/board.md#board-sharing) board view is cached | [Board sharing](../features/board.md#board-sharing) |

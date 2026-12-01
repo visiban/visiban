@@ -1,12 +1,12 @@
-# Get Visiban running, locally or in production
+# Install Visiban in production
 
-To try Visiban, run `docker compose up --build`. To run it for real, use `init-prod.sh` and `docker-compose.prod.yml`. Those are two different stacks.
+Run `init-prod.sh` with `docker-compose.prod.yml` to run Visiban for real. To try it first, use the [local stack](local-install.md) instead. Those are two different stacks.
 
-**Why it matters:** The local stack runs the Vite dev server and isn't safe for production. The production stack adds nginx, TLS, and startup guards that refuse to boot on unsafe settings.
+**Why it matters:** The production stack adds nginx, TLS, and startup guards that refuse to boot on unsafe settings. The local stack runs the Vite dev server and isn't safe for production.
 
 **The big picture:**
 
-- **Try it locally:** four containers, a dev server, and `localhost` defaults.
+- **Try it locally:** four containers, a dev server, and `localhost` defaults. See [Try Visiban locally](local-install.md).
 - **Run it in production:** released images pinned by `APP_VERSION`, nginx, and Let's Encrypt or your own TLS. Three steps.
 - <a id="kubernetes-helm"></a>**On Kubernetes?** Skip this page and use [Kubernetes (Helm)](kubernetes.md). The chart has been deployed and verified on a live cluster. Install values and upgrade steps are in [Key Helm values](kubernetes.md#key-helm-values) and [Upgrading](../getting-started/kubernetes.md#upgrading).
 
@@ -37,51 +37,15 @@ To try Visiban, run `docker compose up --build`. To run it for real, use `init-p
 
 ## Try it locally
 
-> **Tested:** The Docker Compose development setup has been verified end to end. If something doesn't work, open an issue.
+The local development stack has its own page: [Try Visiban locally](local-install.md).
 
-```bash
-git clone https://gitlab.com/visiban/visiban.git && cd visiban
-cp .env.example .env
-# Edit .env — set DJANGO_SECRET_KEY and any OAuth credentials
-docker compose up --build
-```
+<a id="something-not-working"></a>
 
-**`--build` is required on first install and after pulling updates.** `--build` builds the images before starting the containers. On a fresh clone no images exist locally yet, so omitting it fails. After a `git pull` that touches the `Dockerfile` or frontend assets, omitting it can leave you running stale images.
-
-**What starts:** four services. They are `db` (Postgres 17), `valkey` (Valkey 8), `backend` (daphne/ASGI), and `frontend` (the Vite dev server).
-
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:5173 |
-| Backend API | http://localhost:8000 |
-| Django admin | http://localhost:8000/admin |
-| API Schema (Swagger UI) | http://localhost:8000/api/schema/swagger-ui/ |
-| API Schema (ReDoc) | http://localhost:8000/api/schema/redoc/ |
-| API Schema (raw YAML) | http://localhost:8000/api/schema/ |
-
-**Watch out:** Django serves the schema endpoints, so use port 8000. The Vite dev server on 5173 doesn't proxy `/api/`, so `http://localhost:5173/api/schema/` won't work.
-
-**Next:** On first boot the backend creates a one-time admin password. See [First boot](first-boot.md) to retrieve it.
-
-!!! warning "Accessing it from anything but localhost? Change two variables first"
-    The `.env.example` defaults only work on `localhost`. If you reach Visiban from a LAN IP, a hostname, or any address other than `127.0.0.1`, set these before starting the stack. Otherwise API calls may fail and WebSocket connections stay stuck on **Reconnecting** (**Offline** on a board).
-
-    ```bash
-    ALLOWED_HOSTS=192.168.1.100          # or your LAN hostname
-    CORS_ALLOWED_ORIGINS=http://192.168.1.100:5173   # must match the exact origin the browser uses
-    ```
-
-    Behind nginx in production, the frontend and backend share one origin. There, `CORS_ALLOWED_ORIGINS` must match the origin nginx serves (for example `http://192.168.1.100:8080`), not the Vite dev server port.
-
-**This stack is for local development only.** The Vite dev server isn't suitable for production. For a server, see [Production deployment](#production-deployment).
-
-### Something not working?
-
-See [Operate and troubleshoot a Docker Compose install](../administration/compose-operations.md) for startup fixes, running two stacks side by side, and Compose project names.
+If the local stack won't start, see [Operate and troubleshoot a Docker Compose install](../administration/compose-operations.md#when-the-local-stack-wont-start).
 
 ## Production deployment
 
-> **Tested:** The production Docker Compose stack has been verified end to end. If you hit a problem, open an issue.
+The production Docker Compose stack has been verified end to end. If you hit a problem, open an issue.
 
 Run `init-prod.sh` once and it obtains a certificate, starts the stack, and tells you the URL.
 
@@ -288,3 +252,23 @@ Production troubleshooting moved: see [When production misbehaves](../administra
 ## Run from source
 
 Contributors can run the backend and frontend without Docker: see [Run Visiban from source](../development/run-from-source.md).
+
+<a id="local-development"></a>
+
+## Moved sections
+
+These sections moved. The list keeps the old anchors working.
+
+- <a id="environment-variables"></a>[Environment variable reference](../administration/configuration.md#environment-variables)
+- <a id="troubleshooting"></a>[Troubleshooting](../administration/compose-operations.md#troubleshooting)
+- <a id="troubleshooting_1"></a>[When production misbehaves](../administration/compose-operations.md#troubleshooting_1)
+- <a id="compose-project-names"></a>[Compose project names](../administration/compose-operations.md#compose-project-names)
+- <a id="running-two-visiban-stacks-side-by-side"></a>[Running two stacks side by side](../administration/compose-operations.md#running-two-visiban-stacks-side-by-side)
+- <a id="subsequent-deploys"></a>[Subsequent deploys](../administration/compose-operations.md#subsequent-deploys)
+- <a id="updating-to-a-new-version"></a>[Updating to a new version](../administration/compose-operations.md#updating-to-a-new-version)
+- <a id="backing-up-and-restoring"></a>[Backing up and restoring](../administration/compose-operations.md#backing-up-and-restoring)
+- <a id="certificate-renewal"></a>[Certificate renewal](../administration/compose-operations.md#certificate-renewal)
+- <a id="stopping-and-starting"></a>[Stopping and starting](../administration/compose-operations.md#stopping-and-starting)
+- <a id="when-the-local-stack-wont-start"></a>[When the local stack won't start](../administration/compose-operations.md#when-the-local-stack-wont-start)
+- <a id="backend"></a>[Run the backend from source](../development/run-from-source.md#backend)
+- <a id="frontend"></a>[Run the frontend from source](../development/run-from-source.md#frontend)

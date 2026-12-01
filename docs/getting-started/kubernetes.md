@@ -25,7 +25,7 @@ One `helm install` brings up Visiban with its bundled PostgreSQL and Valkey. The
 | CNI with NetworkPolicy support (optional) | Calico, Cilium, etc., for network isolation |
 
 !!! warning "Ubuntu 26.04: the bundled PostgreSQL can fail to start"
-    On an Ubuntu 26.04 node, AppArmor can block signals between PostgreSQL's processes, and the install never becomes ready. Read [PostgreSQL restart loop on Ubuntu 26.04](../administration/helm-operations.md#apparmor-ubuntu-2604) before you install there. Other Linux distributions, for example RHEL, may exhibit similar issues; they are untested.
+    On an Ubuntu 26.04 node, AppArmor can block signals between PostgreSQL's processes, and the install never becomes ready. Read [PostgreSQL restart loop on Ubuntu 26.04](../administration/helm-operations.md#apparmor-ubuntu-2604) before you install there. Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
 ## Quick start
 
@@ -377,3 +377,31 @@ The bundled Valkey, its password, and external Valkey settings are on [Operate a
 ## More: secrets, external services, security, and upgrades
 
 Everything after the first install is on [Operate a Helm install](../administration/helm-operations.md): [pre-existing Secrets](../administration/helm-operations.md#using-a-pre-existing-secret), [external PostgreSQL and Valkey](../administration/helm-operations.md#external-database-and-valkey), [pod security](../administration/helm-operations.md#pod-security), [network policies](../administration/helm-operations.md#network-policies), [backups and scaling](../administration/helm-operations.md#backups), [troubleshooting](../administration/helm-operations.md#apparmor-ubuntu-2604), [upgrading PostgreSQL](../administration/helm-operations.md#upgrading-postgresql-major-versions), and [uninstalling](../administration/helm-operations.md#uninstalling).
+
+## Moved sections
+
+These sections moved to [Operate a Helm install](../administration/helm-operations.md). The list keeps the old anchors working.
+
+- <a id="using-a-pre-existing-secret"></a>[Using a pre-existing Secret](../administration/helm-operations.md#using-a-pre-existing-secret)
+- <a id="external-database-and-valkey"></a>[External database and Valkey](../administration/helm-operations.md#external-database-and-valkey)
+- <a id="password-for-an-external-valkey-or-redis"></a>[Password for an external Valkey or Redis](../administration/helm-operations.md#password-for-an-external-valkey-or-redis)
+- <a id="valkey-password"></a>[Valkey password](../administration/helm-operations.md#valkey-password)
+- <a id="pod-security"></a>[Pod security](../administration/helm-operations.md#pod-security)
+- <a id="network-policies"></a>[Network policies](../administration/helm-operations.md#network-policies)
+- <a id="media-persistence"></a>[Media persistence](../administration/helm-operations.md#media-persistence)
+- <a id="backups"></a>[Backups](../administration/helm-operations.md#backups)
+- <a id="scaling"></a>[Scaling](../administration/helm-operations.md#scaling)
+- <a id="scheduled-jobs"></a>[Scheduled jobs](../administration/helm-operations.md#scheduled-jobs)
+- <a id="health-check-endpoints"></a>[Health check endpoints](../administration/helm-operations.md#health-check-endpoints)
+- <a id="openapi-schema"></a>[OpenAPI schema](../administration/helm-operations.md#openapi-schema)
+- <a id="sample-data"></a>[Sample data](../administration/helm-operations.md#sample-data)
+- <a id="postgresql-restart-loop-on-ubuntu-2604-apparmor"></a>[PostgreSQL restart loop on Ubuntu 26.04 (AppArmor)](../administration/helm-operations.md#postgresql-restart-loop-on-ubuntu-2604-apparmor)
+- <a id="apparmor-ubuntu-2604"></a>[PostgreSQL restart loop on Ubuntu 26.04 (AppArmor)](../administration/helm-operations.md#apparmor-ubuntu-2604)
+- <a id="platform-status"></a>[Platform status](../administration/helm-operations.md#platform-status)
+- <a id="confirm-it"></a>[Confirm it](../administration/helm-operations.md#confirm-it)
+- <a id="workaround-confirmed-on-one-setup"></a>[Workaround](../administration/helm-operations.md#workaround-confirmed-on-one-setup)
+- <a id="apparmor-ubuntu-2604-workaround"></a>[Workaround](../administration/helm-operations.md#apparmor-ubuntu-2604-workaround)
+- <a id="upstream-fix-status"></a>[Upstream fix status](../administration/helm-operations.md#upstream-fix-status)
+- <a id="upgrading-postgresql-major-versions"></a>[Upgrading PostgreSQL major versions](../administration/helm-operations.md#upgrading-postgresql-major-versions)
+- <a id="django-admin-access"></a>[Django admin access](../administration/helm-operations.md#django-admin-access)
+- <a id="uninstalling"></a>[Uninstalling](../administration/helm-operations.md#uninstalling)

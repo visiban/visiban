@@ -48,7 +48,7 @@
 #
 # Test isolation: backend/.env is seeded with an isolated SQLite database (each
 # worktree is already its own directory, so this needs no port arithmetic — see
-# docs/getting-started/installation.md § Local Development) unless backend/.env
+# docs/development/run-from-source.md) unless backend/.env
 # already exists. The frontend e2e dev server gets its own port via WT_E2E_PORT,
 # a deterministic offset derived from the worktree's slug and probed against
 # sibling worktrees + live listeners — see resolve_e2e_port_offset. Skip either
@@ -656,7 +656,7 @@ cmd_new() {
   if [[ -d "$target_path/backend" && -f "$REPO_ROOT/.env.example" && ! -e "$target_path/backend/.env" ]]; then
     sed -E 's#^DATABASE_URL=.*#DATABASE_URL=sqlite:///db.sqlite3#' \
       "$REPO_ROOT/.env.example" > "$target_path/backend/.env"
-    ok "seeded backend/.env with an isolated SQLite database (see docs/getting-started/installation.md § Local Development)"
+    ok "seeded backend/.env with an isolated SQLite database (see docs/development/run-from-source.md)"
   fi
 
   # Frontend e2e port isolation: playwright.config.ts reads WT_E2E_PORT (falls

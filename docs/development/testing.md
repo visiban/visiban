@@ -452,7 +452,7 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
 - `backend-schema-validate` checks the generated OpenAPI document is well-formed;
   `backend-schema-fuzz` goes further and fuzzes a real, running instance with
   [schemathesis](https://schemathesis.readthedocs.io/) to catch a response that doesn't match
-  its declared schema — see [`docs/api/openapi.md`](schema-validation-ci.md#fuzz-testing-the-contract-against-real-responses-backend-schema-fuzz).
+  its declared schema — see [`docs/development/schema-validation-ci.md`](schema-validation-ci.md#fuzz-testing-the-contract-against-real-responses-backend-schema-fuzz).
   It's blocking (`allow_failure: false`) as of #1120.
     - A handful of already-tracked schema-accuracy gaps (#1119, #1123, now closed) were recorded as scoped, justified entries in `backend/schemathesis-baseline.json` rather than blocking on them landing first.
     - #1170 pruned the leftovers down to 12 entries (from two full-length runs, different seeds), each now carrying a `"reason"` field.

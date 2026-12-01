@@ -1739,7 +1739,7 @@ backend-schema-validate:
     # scripts/resolve_fuzz_seed.py validates it as a plain integer, then picks.
     - python3 scripts/resolve_fuzz_seed.py --self-test
     - python3 scripts/resolve_fuzz_seed.py > /tmp/fuzz_seed
-    - echo "${CI_JOB_NAME} seed=$(cat /tmp/fuzz_seed) max-examples=${FUZZ_MAX_EXAMPLES} max-time=${FUZZ_MAX_TIME}${FUZZ_SHARD:+ shard=${FUZZ_SHARD}}${FUZZ_INCLUDE_PATH_REGEX:+ include-path-regex=${FUZZ_INCLUDE_PATH_REGEX}}  (to replay on an MR, push an empty commit with the trailer 'Fuzz-Seed:' followed by $(cat /tmp/fuzz_seed); see docs/api/openapi.md)"
+    - echo "${CI_JOB_NAME} seed=$(cat /tmp/fuzz_seed) max-examples=${FUZZ_MAX_EXAMPLES} max-time=${FUZZ_MAX_TIME}${FUZZ_SHARD:+ shard=${FUZZ_SHARD}}${FUZZ_INCLUDE_PATH_REGEX:+ include-path-regex=${FUZZ_INCLUDE_PATH_REGEX}}  (to replay on an MR, push an empty commit with the trailer 'Fuzz-Seed:' followed by $(cat /tmp/fuzz_seed); see docs/development/schema-validation-ci.md)"
 
 # The fuzz run itself, shared by backend-schema-fuzz, the deep nightly job and
 # backend-schema-fuzz-git-lens. Two optional variables narrow it:
@@ -1801,7 +1801,7 @@ backend-schema-validate:
   #     failures (`runner_system_failure`/`stuck_or_timeout_failure`); an
   #     assertion failure is never retried;
   #   * the seed is generated here, printed, and overridable (FUZZ_SEED variable, or a
-  #     `Fuzz-Seed:` MR head-commit trailer, #1207) so the exact failing run can be replayed (see docs/api/openapi.md);
+  #     `Fuzz-Seed:` MR head-commit trailer, #1207) so the exact failing run can be replayed (see docs/development/schema-validation-ci.md);
   #   * `after_script` prints the triage steps on failure.
   # Do not "fix" a red run by re-running it or by baselining it: fix the endpoint
   # (a 5xx) or declare the response in the schema (an undocumented 4xx).
@@ -2010,7 +2010,7 @@ backend-schema-validate:
            Budget: FUZZ_MAX_EXAMPLES=${FUZZ_MAX_EXAMPLES} FUZZ_MAX_TIME=${FUZZ_MAX_TIME}.
            Shard: ${FUZZ_SHARD:-none (unsharded job)}. The trailer pins this seed
            on every shard; only this shard fuzzes the failing operation, so its
-           log is the one to compare (docs/api/openapi.md).
+           log is the one to compare (docs/development/schema-validation-ci.md).
            Remove the trailer commit (or push a newer commit) to go back to random.
         4. Do NOT retry the job or add a baseline entry to turn it green.
         Server output (tracebacks for any 5xx) is in the job artifact
@@ -2070,7 +2070,7 @@ backend-schema-fuzz:
       - FUZZ_SHARD: [board-children, boards-groups, other]
   variables:
     # A manual "Run pipeline" on main can override both, to replay a deep
-    # run's seed at the deep budget through these shards (docs/api/openapi.md).
+    # run's seed at the deep budget through these shards (docs/development/schema-validation-ci.md).
     FUZZ_MAX_EXAMPLES: "10"
     FUZZ_MAX_TIME: "300"
     # Written by the script below from the shared baseline; read by `st run`

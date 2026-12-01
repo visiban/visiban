@@ -394,7 +394,7 @@ Only Ubuntu 26.04 has been checked.
 | Debian, SUSE, and other distributions | Untested |
 | Docker Compose installs, including on Ubuntu 26.04 | Untested |
 
-**Other Linux distributions, for example RHEL, may exhibit similar issues.** None of them has been tested. RHEL and compatible distributions use SELinux rather than AppArmor, so the kernel log search and the `appArmorProfile` setting below are not expected to apply there. The cause and the fix on those systems would be unknown.
+Only Ubuntu 26.04 has been checked. Other platforms are untested.
 
 The check was made on 2026-11-30 with Ubuntu 26.04.1 LTS, kernel `7.0.0-44-generic`, AppArmor parser 5.0.2, k3s `v1.36.2+k3s1`, Visiban `v1.3.0-alpha.1`, and `values-demo.yaml`.
 
@@ -505,9 +505,9 @@ Check the release notes of your containerd or k3s version for containerd#14487 o
 
 ## Upgrading PostgreSQL major versions
 
-> **Note (Bitnami PostgreSQL):** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3.md) if a release still runs it.
+**Bitnami PostgreSQL:** Chart 0.8.0 removed the opt-in Bitnami `postgresql` subchart (`postgresql.subchartEnabled`), which never rendered with the chart's values; `postgresql.subchartEnabled: true` now fails the render. The chart has no subchart dependencies (#1911). See the [upgrade note](upgrade/1.3.md) if a release still runs it.
 
-> **Note:** Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`. Coming from a release that used PostgreSQL 16, export your data first: major version upgrades are not performed in-place. See the steps below.
+Compose and Helm both ship **PostgreSQL 17**. PostgreSQL 15 to 18 is supported; see [Supported PostgreSQL versions](upgrade.md#supported-postgresql-versions), which also applies to an `externalDatabase`. Coming from a release that used PostgreSQL 16, export your data first: major version upgrades are not performed in-place. See the steps below.
 
 The bundled PostgreSQL does not upgrade major versions in place. To move from PostgreSQL 16 to a chart that bundles 17, migrate your data with a dump and restore. The user and database names below are the chart defaults (`postgresql.auth.username` and `postgresql.auth.database`).
 
