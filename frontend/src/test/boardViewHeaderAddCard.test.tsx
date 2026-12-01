@@ -403,19 +403,6 @@ describe('BoardView — column-header add card (#2317)', () => {
     expect(screen.getByRole('menuitem', { name: 'Mobile' })).toHaveFocus()
   })
 
-  it.each([
-    ['single lane', [LANES[0]]],
-    ['several lanes', LANES],
-  ])('%s: + is a 44px box on a coarse pointer, bled into the header padding (#2725)', (_label, lanes) => {
-    setBoard(lanes)
-    render(<BoardView />)
-    const plus = screen.getByTestId('column-add-card')
-    expect(plus).toHaveClass('[@media(pointer:coarse)]:w-11', '[@media(pointer:coarse)]:h-11')
-    // The margins sit on whichever element is the header row's flex item.
-    const flexItem = lanes.length > 1 ? plus.closest('[role="presentation"]') : plus
-    expect(flexItem).toHaveClass('[@media(pointer:coarse)]:-mr-2.5', '[@media(pointer:coarse)]:-mt-2')
-  })
-
   it('no + for a column that disallows card creation', () => {
     setBoard(LANES, { columns: [{ ...makeBoard().columns[0], allow_card_creation: false }] })
     render(<BoardView />)

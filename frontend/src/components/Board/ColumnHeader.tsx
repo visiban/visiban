@@ -64,13 +64,6 @@ interface Props {
   addCardLanes?: { id: number; name: string; color: string; collapsed: boolean }[];
 }
 
-// The "+" Add card button under a coarse pointer (#2725): a real 44x44 box that stays inside the header,
-// so it never covers the column separator (#2713). The margins sit on the flex item: they take the box
-// into the header's top and right padding and over the text rows below it (no controls there), and keep
-// the row's height. `pb-1` and `-mr-2.5` leave the glyph where a fine pointer draws it.
-const ADD_TARGET = "[@media(pointer:coarse)]:relative [@media(pointer:coarse)]:z-[1] [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pb-1 [@media(pointer:coarse)]:hover:bg-transparent";
-const ADD_BLEED = "[@media(pointer:coarse)]:-mt-2 [@media(pointer:coarse)]:-mb-3 [@media(pointer:coarse)]:-mr-2.5";
-
 export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, customFieldDefinitions, customFieldSets, entryUnmet: entryUnmetProp, column, cards, boardId, isAdmin, onColumnUpdated, onOpenEntryRequirements, onRequestDelete, collapsed, hidden, abbreviation, width, onToggleCollapse, hardWipEnforced, showWipAtLimit = false, onAddCard, addCardLanes, showSubColumns = true }: Props) {
   // Which tab EditColumnModal opens on, or null when it is closed (#1101:
   // "Add policy…" and the popover's "Edit policy" open the Policy tab).
@@ -409,8 +402,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
                 <rect x="3" y="2.5" width="10" height="12" rx="1.5" />
                 <path d="M6 2.5V1.75h4v.75M5.75 7h4.5M5.75 9.5h4.5M5.75 12h2.5" />
               </svg>
-              {/* Icon only under a coarse pointer too (#2725): the word pushed the 44px "+" out of a 160px column. */}
-              <span className="hidden lg:inline [@media(pointer:coarse)]:!hidden">Policy</span>
+              <span className="hidden lg:inline">Policy</span>
             </button>
           )}
           {/* Column overflow kebab — discoverable surface for Rename, Edit settings,
@@ -423,14 +415,14 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
             // rename/drag handlers, as the single-lane button below does. It is a pointer-only
             // guard around a control that owns its own keyboard handling (Sonar S1082): the
             // keyboard path lives in OverflowMenu's trigger, so role="presentation", not a keydown stop.
-            <div className={`shrink-0 ${ADD_BLEED}`} role="presentation" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            <div className="shrink-0" role="presentation" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
               <OverflowMenu
                 align="left"
                 ariaLabel="Add card to which swimlane?"
                 triggerAriaLabel={`Add card to ${column.name}`}
                 triggerTitle="Add card"
                 triggerTestId="column-add-card"
-                triggerClassName={`shrink-0 w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${ADD_TARGET}`}
+                triggerClassName="shrink-0 w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 triggerIcon={ADD_ICON}
                 items={laneItems}
               />
@@ -443,7 +435,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               data-testid="column-add-card"
               onClick={(e) => { e.stopPropagation(); onAddCard(addCardLanes?.[0]?.id); }}
               onDoubleClick={(e) => e.stopPropagation()}
-              className={`shrink-0 w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${ADD_TARGET} ${ADD_BLEED}`}
+              className="shrink-0 w-6 h-6 flex items-center justify-center rounded text-fg-secondary hover:text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               {ADD_ICON}
             </button>
@@ -452,10 +444,9 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
               revealing it reflows nothing (width never animates under `transition`, and the portal-rendered menu
               would otherwise drop the wrapper back to zero width mid-use). Fixed w-7 holds the 28px trigger.
               Stays shown while its menu is open (aria-expanded), on focus, and on no-hover devices. bg-surface
-              masks the name's ellipsis beneath it. right = 10px padding + 24px "+" + 4px gap; under a coarse
-              pointer the 44px "+" box starts at the border, so the kebab sits just left of it (#2725). */}
+              masks the name's ellipsis beneath it. right = 10px padding + 24px "+" + 4px gap. */}
           {isAdmin && (
-            <div className="absolute right-[38px] [@media(pointer:coarse)]:right-11 top-1.5 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
+            <div className="absolute right-[38px] top-1.5 w-7 rounded bg-surface opacity-0 pointer-events-none transition-opacity group-hover/col:opacity-100 group-hover/col:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto">
               <OverflowMenu items={kebabItems} ariaLabel={`Actions for column "${column.name}"`} />
             </div>
           )}
