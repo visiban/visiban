@@ -115,6 +115,10 @@ export interface AnalyticsData {
    * lanes with the most stalled cards, then the most high and warning cells, in board order.
    */
   swimlanes_total?: number;
+  /** Only with `limit` (#2833): true when the sub-column median maps were emptied on rows past `sub_column_medians_row_limit`. */
+  sub_column_medians_truncated?: boolean;
+  /** Only with `limit` (#2833): how many rows keep their sub-column medians. */
+  sub_column_medians_row_limit?: number;
 }
 
 /** True when `limit` left some swimlane rows out of `swimlanes` (#2548). */
