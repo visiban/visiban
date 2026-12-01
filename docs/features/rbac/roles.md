@@ -153,9 +153,11 @@ The **moderator** entitlement lets a board admin delegate content moderation to 
 
 - **Assign** their cards to any board member
 - **Edit** their cards
+- **Move** their cards that are assigned to another member
 - **Delete** their cards
 - **Archive and restore** their cards
 - **Delete** their comments, attachments, and checklist items
+- **Edit, check, and uncheck** their checklist items
 
 Without the flag, a member can do these only with their own content.
 

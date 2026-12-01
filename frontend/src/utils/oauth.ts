@@ -10,7 +10,7 @@ const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
  * allauth's login path for a provider. Generic OIDC apps live under
  * allauth's `oidc/` URL prefix *and* their own `provider_id` (Visiban's is
  * `oidc`), so the path is `/accounts/oidc/oidc/login/` — the same one the
- * callback URL in docs/administration/authentication.md is built on.
+ * callback URL in docs/getting-started/oauth.md is built on.
  */
 export function providerLoginPath(provider: string): string {
   if (provider === "oidc") return "/accounts/oidc/oidc/login/";

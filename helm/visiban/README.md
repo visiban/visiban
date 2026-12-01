@@ -288,7 +288,7 @@ so `helm upgrade` on an existing release changes nothing.
   cannot know your actual proxy depth: get the count right, not just non-zero.
   `values-demo.yaml` sets `2` for a Cloudflare Tunnel.
 
-Operator guide: <https://visiban.gitlab.io/visiban/administration/demo-data/#public-demo-mode-helm>.
+Operator guide: [Public demo mode](../../docs/administration/demo-mode.md).
 The try.visiban.com runbook, with the preconditions CI cannot check, is
 `docs/maintainers/demo-deploy.md`.
 

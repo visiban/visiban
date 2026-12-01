@@ -108,6 +108,8 @@ const nextPages = new Set(
 const strayNext = (text) =>
   rules(text).filter(([from, to]) => {
     if (!from.startsWith('/next')) return false
+    // A splat or placeholder matches pages that exist, even with a trailing slash.
+    if (/[*:]/.test(from)) return true
     if (isUnpublished(from.slice('/next/'.length)) && to.startsWith('https://gitlab.com/')) return false
     return !(from.endsWith('/') && !nextPages.has(from) && nextPages.has(to))
   })
@@ -115,6 +117,7 @@ const strayNext = (text) =>
 t('public/_redirects redirects /next/ only for pages it lacks (negative control: the spike rule)', () => {
   assert.deepEqual(strayNext(redirects), [])
   assert.equal(strayNext('/next/*   /:splat   302\n').length, 1)
+  assert.equal(strayNext('/next/:section/ /next/features/ 302\n').length, 1) // a placeholder, despite the trailing slash
   assert.equal(strayNext('/next/features/board/ https://gitlab.com/x 302\n').length, 1)
   assert.equal(strayNext('/next/features/board/ /next/features/groups/ 302\n').length, 1) // the page exists
   assert.equal(strayNext('/next/features/gone/ /next/features/also-gone/ 302\n').length, 1) // dead target
