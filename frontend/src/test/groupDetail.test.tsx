@@ -1031,7 +1031,7 @@ describe('GroupDetail', () => {
     it('hides Delete group from a non-owner admin and names the owner', async () => {
       await openSettings(fakeUser, boss)
       expect(screen.queryByRole('button', { name: 'Delete group' })).not.toBeInTheDocument()
-      expect(screen.getByText('Only the group owner (Boss) or a site administrator can delete this group.')).toBeInTheDocument()
+      expect(screen.getByText('Only the group owner (Boss) or a user with access to all content can delete this group.')).toBeInTheDocument()
     })
 
     it('offers Delete group to a user with all-content access who is not the owner', async () => {

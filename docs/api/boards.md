@@ -3548,7 +3548,7 @@ Only boards where you are admin, whose cards cannot have children, that have a s
 
 ### Delete impact (since 1.3)
 
-`GET /api/v1/boards/{id}/delete-impact/` — what deleting this board does to [parent/child card links](cards.md#parent-and-children-since-13) on other boards, for the delete confirm (#2208). **Minimum role:** the delete's own gate, the board owner or a site admin; anyone else gets `403` (or `404` without access).
+`GET /api/v1/boards/{id}/delete-impact/` — what deleting this board does to [parent/child card links](cards.md#parent-and-children-since-13) on other boards, for the delete confirm (#2208). **Minimum role:** the delete's own gate, the board owner or a user with access to all content (`can_access_all_content`); anyone else gets `403` (or `404` without access).
 
 ```json
 {"child_cards": 14, "parent_boards": [{"id": 3, "name": "Pipeline"}], "hidden_parent_boards": false, "parent_cards": 0}

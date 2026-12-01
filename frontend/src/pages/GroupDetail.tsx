@@ -2170,7 +2170,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
             allows only the owner or all-content access to delete. */}
         {!userCanDeleteGroup && (
           <p className="text-sm text-fg-secondary">
-            Only the group owner ({group.owner.display_name || group.owner.username}) or a site administrator can delete this group.
+            Only the group owner ({group.owner.display_name || group.owner.username}) or a user with access to all content can delete this group.
           </p>
         )}
         <p role="status" aria-live="polite" aria-atomic="true" className="text-danger text-xs min-h-4 mt-2" data-testid="group-delete-error">{deleteError}</p>
