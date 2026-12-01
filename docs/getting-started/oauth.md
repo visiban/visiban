@@ -69,7 +69,7 @@ Replace `http://localhost:8000` with your public domain in every callback URL.
 !!! note "Keycloak default port"
     Keycloak's default HTTP port is **8080** and Visiban's development backend uses **8000**, so there is no conflict. The local OIDC dev stack (`docker compose -f docker-compose.yml -f docker-compose.oidc.yml up`) serves Keycloak at `http://localhost:8080`, the frontend at `http://localhost:5173` and the API at `http://localhost:8000`.
 
-Use generic OIDC when your identity provider supports standard OIDC but is not one of the pre-configured providers (Google, GitHub, GitLab). Common examples: Keycloak, Authentik, Dex, Okta, and any other OIDC-compliant IdP.
+Use generic OIDC when your identity provider supports standard OIDC but is not one of the pre-configured providers (Google, GitHub, GitLab). Common examples: Keycloak, Authentik, Dex, Azure AD, Okta, and any other OIDC-compliant IdP.
 
 It is available in the OSS edition via `allauth.socialaccount.providers.openid_connect`, which is already included in the `django-allauth` dependency. No additional packages are required.
 
@@ -135,7 +135,7 @@ https://<your-domain>/accounts/oidc/oidc/login/callback/
 
     The `oidc/oidc/` pattern is correct and expected for the default configuration.
     It is not a misconfiguration. Keycloak, Okta, Authentik, and Dex all accept
-    this URL without issue.
+    this URL without issue. `OIDC_PROVIDER_NAME` changes only the button label, not this path.
 
     If you configure a custom `provider_id` (e.g. `keycloak`) via the Django admin,
     the callback URL becomes:
