@@ -52,6 +52,30 @@ class ParentFixture(GroupingFixture):
         self.assertEqual(resp.status_code, 400, resp.content)
         return resp.json()
 
+    def bad_parent_cases(self):
+        """The five ``parent_id`` values every endpoint refuses with one body (#2754 threat model)."""
+        hidden_here = self.parent(self.hidden_board, "Hidden with children here")
+        self.done_child(hidden_here)
+        hidden_elsewhere = self.parent(self.hidden_board, "Hidden, no children here")
+        not_a_parent = self.done_child(None)
+        elsewhere_board = Board.objects.create(name="Another child board", owner=self.user)
+        BoardMembership.objects.create(board=elsewhere_board, user=self.user, role="admin")
+        visible_elsewhere = self.parent(self.open_board, "Children on another board")
+        col = Column.objects.create(board=elsewhere_board, name="C", position=0)
+        lane = Swimlane.objects.create(board=elsewhere_board, name="L", position=0)
+        foreign_child = Card.objects.create(
+            board=elsewhere_board, column=col, swimlane=lane, title="x", created_by=self.user, position=0,
+        )
+        CardParentLink.objects.create(parent=visible_elsewhere, child=foreign_child)
+        missing = Card.objects.order_by("-pk").first().pk + 10_000
+        return {
+            "missing": missing,
+            "hidden, children here": hidden_here.id,
+            "hidden, no children here": hidden_elsewhere.id,
+            "not a parent": not_a_parent.id,
+            "children on another board": visible_elsewhere.id,
+        }
+
 
 class ParentBreakdownTests(ParentFixture):
     def test_groups_by_visible_parent_and_hidden_parents_count_as_no_parent(self):
@@ -166,27 +190,7 @@ class ParentFilterTests(ParentFixture):
         self.assertEqual(body["sample_size"], 0)
 
     def test_every_bad_parent_id_is_one_body(self):
-        hidden_here = self.parent(self.hidden_board, "Hidden with children here")
-        self.done_child(hidden_here)
-        hidden_elsewhere = self.parent(self.hidden_board, "Hidden, no children here")
-        not_a_parent = self.done_child(None)
-        elsewhere_board = Board.objects.create(name="Another child board", owner=self.user)
-        BoardMembership.objects.create(board=elsewhere_board, user=self.user, role="admin")
-        visible_elsewhere = self.parent(self.open_board, "Children on another board")
-        col = Column.objects.create(board=elsewhere_board, name="C", position=0)
-        lane = Swimlane.objects.create(board=elsewhere_board, name="L", position=0)
-        foreign_child = Card.objects.create(
-            board=elsewhere_board, column=col, swimlane=lane, title="x", created_by=self.user, position=0,
-        )
-        CardParentLink.objects.create(parent=visible_elsewhere, child=foreign_child)
-        missing = Card.objects.order_by("-pk").first().pk + 10_000
-        cases = {
-            "missing": missing,
-            "hidden, children here": hidden_here.id,
-            "hidden, no children here": hidden_elsewhere.id,
-            "not a parent": not_a_parent.id,
-            "children on another board": visible_elsewhere.id,
-        }
+        cases = self.bad_parent_cases()
         for metric in ("cycle-time", "attention", "swimlanes", "overview"):
             bodies = {name: self.bad_parent_body(metric, pk) for name, pk in cases.items()}
             with self.subTest(metric=metric):
@@ -348,11 +352,7 @@ class HeatmapParentFilterTests(ParentFixture):
         self.assertEqual(self.doing_count(self.heatmap(parent_id=other.id).json()), 1)
 
     def test_every_bad_parent_id_is_the_one_body_and_never_names_a_hidden_parent(self):
-        hidden_here = self.parent(self.hidden_board, "Hidden with children here")
-        self.done_child(hidden_here)
-        not_a_parent = self.done_child(None)
-        missing = Card.objects.order_by("-pk").first().pk + 10_000
-        cases = {"missing": missing, "hidden, children here": hidden_here.id, "not a parent": not_a_parent.id}
+        cases = self.bad_parent_cases()
         bodies = {}
         for name, pk in cases.items():
             resp = self.heatmap(parent_id=pk)
