@@ -6,7 +6,7 @@ An operator must check the hosted demo's preconditions by hand, because no CI jo
 
 **The big picture:** This page covers how the public demo is deployed. The chart side (values, guards, seed and reset, egress policy,
 `helm test`) is documented for everyone in
-[Public demo mode](../administration/demo-data.md#public-demo-mode-helm); what follows is
+[Public demo mode](../administration/demo-mode.md); what follows is
 the one real deployment.
 
 !!! warning "Nothing below is verified by CI"

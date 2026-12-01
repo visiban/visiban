@@ -132,6 +132,7 @@ export const sidebar = [
       ['scheduled-jobs', 'Scheduled Jobs'],
       ['authentication', 'Authentication'],
       ['demo-data', 'Demo Data'],
+      ['demo-mode', 'Public Demo Mode (Helm)'],
       ['card-history-retention', 'Card History Retention'],
       ['django-admin', 'Django Admin'],
       ['media-security', 'Media Storage Security'],

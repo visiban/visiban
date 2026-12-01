@@ -32,6 +32,7 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 | [Card History Retention](card-history-retention.md) | What deleted cards keep, and erasing it with `purge_card_history` |
 | [Issue Board Lens Usage](../features/issue-board-lens.md#monitoring-outbound-api-usage) | Outbound GitHub and GitLab API traffic from the lens |
 | [Demo Data](demo-data.md) | Seeding and removing demo boards |
+| [Public Demo Mode (Helm)](demo-mode.md) | Running a public, read-mostly demo with the chart |
 | [Django Admin](django-admin.md) | Direct record editing at `/admin/` (trailing slash) |
 
 ## Secure
