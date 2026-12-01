@@ -127,6 +127,29 @@ class RestoredWithoutRecordTests(FlowFixture):
         self.assertEqual(fm.current_dwell(self.flow())["excluded_incomplete_history"], 1)
 
 
+class HeatmapAgeExcludedTests(EndpointFixture):
+    """The heatmap's Age mode reports the cards current dwell leaves out (#2834)."""
+
+    def heatmap(self, **params):
+        resp = self.client.get(f"/api/v1/boards/{self.board.pk}/analytics/", params)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()
+
+    def test_a_restored_card_without_a_record_is_counted_like_mcp_aging_cards(self):
+        self.path(self.backlog, 20, self.doing, 10)
+        card = self.path(self.backlog, 20, self.doing, 10, archived=5)
+        self.assertEqual(self.heatmap()["age_excluded_incomplete_history"], 0)
+        Card.objects.filter(pk=card.pk).update(archived_at=None)
+        self.assertEqual(self.heatmap()["age_excluded_incomplete_history"], 1)
+        # The same count, under the same filters, as current_dwell (and so MCP aging_cards, #2828).
+        self.assertEqual(fm.current_dwell(fm.load_board_flow(self.board, now=self.now))["excluded_incomplete_history"], 1)
+
+    def test_the_count_follows_the_swimlane_filter(self):
+        card = self.path(self.backlog, 20, self.doing, 10, archived=5)
+        Card.objects.filter(pk=card.pk).update(archived_at=None)
+        self.assertEqual(self.heatmap(swimlane_id=self.lane.id)["age_excluded_incomplete_history"], 1)
+        self.assertEqual(self.heatmap(swimlane_id=self.other_lane.id)["age_excluded_incomplete_history"], 0)
+
 # ── (d) Untested combinations ────────────────────────────────────────────────
 
 

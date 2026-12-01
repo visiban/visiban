@@ -93,6 +93,14 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
             child=serializers.FloatField(allow_null=True),
             help_text="Median dwell days per active column, keyed by column name. Kept for backward compatibility.",
         ),
+        "age_excluded_incomplete_history": serializers.IntegerField(
+            help_text=(
+                "Added in 1.3 (#2834): cards under the same filters whose current stay Age mode cannot "
+                "measure (missing or broken history, or restored from the archive with no record of it), "
+                "so they are not mistaken for cards that are not aging. The same count as MCP "
+                "`aging_cards`' `excluded_incomplete_history`."
+            ),
+        ),
         "swimlanes": inline_serializer(
             name="BoardAnalyticsSwimlane",
             many=True,
@@ -2051,6 +2059,8 @@ class BoardAnalyticsMixin:
                 parent_id=parent_filter, also_matching=extra, on_card_rows=heatmap_card,
             )
             current_dwell = flow_metrics.current_dwell_by_swimlane(flow)
+            # Additive (#2834): the open stays Age mode cannot measure, as in MCP aging_cards (#2828).
+            age_excluded = flow_metrics.current_dwell_excluded(flow)
             completed_dwell = flow_metrics.completed_dwell_by_swimlane(flow, flow_range)
             current_wait, current_work = flow_metrics.current_split_by_swimlane(flow)
             completed_wait, completed_work = flow_metrics.completed_split_by_swimlane(flow, flow_range)
@@ -2266,6 +2276,8 @@ class BoardAnalyticsMixin:
                 "blocked": blocked,
                 # Additive (#2764): the gated, not-done columns' sub-columns, by column name.
                 "sub_columns": {col.name: stage_subs[col.uid] for col in gated_columns},
+                # Additive (#2834): cards left out of Age mode (current dwell) for broken or missing history.
+                "age_excluded_incomplete_history": age_excluded,
                 **({"sampled": sampled, "swimlanes_total": swimlanes_total} if limit is not None else {}),
             })
 
