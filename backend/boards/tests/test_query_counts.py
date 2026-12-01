@@ -2435,7 +2435,7 @@ class ChildBoardReadsQueryCountTests(TestCase):
         for name, url in self._urls().items():
             with CaptureQueriesContext(connection) as ctx:
                 r = client.get(url)
-            # delete-impact's gate is the board owner or a site admin.
+            # delete-impact's gate is the board owner or a user with access to all content.
             expected = 403 if (name == "delete-impact" and user == self.member) else 200
             self.assertEqual(r.status_code, expected, (name, r.content))
             if expected == 200:
