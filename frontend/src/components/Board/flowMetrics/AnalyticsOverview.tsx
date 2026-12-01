@@ -310,7 +310,7 @@ export default function AnalyticsOverview({
     try {
       // The same refusal rules as every other analytics fetch (#2428, #2645): a busy answer is retried once.
       const full = await withAnalyticsBusyRetry(() => getBoardAnalytics(
-        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId },
+        boardId, shownFilters.days, undefined, { swimlaneId: shownFilters.swimlaneId, labelId: shownFilters.labelId, parentId: shownFilters.parentId ?? null },
         undefined, { signal: controller.signal },
       ), cancelableWait, controller.signal) as AnalyticsData | null;
       if (controller.signal.aborted) return;
