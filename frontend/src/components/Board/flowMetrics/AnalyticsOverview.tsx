@@ -10,6 +10,8 @@ import GroupLegend from "./GroupLegend";
 import AttentionSection from "./AttentionSection";
 import BlockedSection from "./BlockedSection";
 import BottleneckPanel from "./BottleneckPanel";
+import ParentBreakdownPanel from "./ParentBreakdownPanel";
+import { bottleneckParentLine } from "./parentBreakdown";
 import { buildColumnSelection } from "./columnDrill";
 import {
   CumulativeFlowPanel, CycleTimePanel, PanelPlaceholder, RegionSlot, ThroughputPanel, WipAgePanel,
@@ -230,6 +232,11 @@ export default function AnalyticsOverview({
       ...(parentId != null && { parentId }),
     });
   };
+  // "Cycle time by <term>" (#2754): a parent's name narrows the Overview to its children.
+  const selectParent = useCallback((parentId: number) => {
+    headingRef?.current?.focus();
+    onFiltersChange({ days: filters.days, swimlaneId: filters.swimlaneId, labelId: filters.labelId, parentId });
+  }, [filters.days, filters.swimlaneId, filters.labelId, onFiltersChange, headingRef]);
   // A parent's children (#2754) are a slice too: a board-wide WIP limit means nothing against them.
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
@@ -419,6 +426,7 @@ export default function AnalyticsOverview({
                   failed={settled && !cumulative}
                   onOpenColumn={openColumn}
                   onGoToBoard={onGoToBoard}
+                  parentLine={bottleneckParentLine(wipAge, cumulative?.bottleneck_column_uid ?? null)}
                 />
               </RegionSlot>
               <RegionSlot busy={busy} className="lg:col-span-3">
@@ -447,6 +455,11 @@ export default function AnalyticsOverview({
                   : <PanelPlaceholder title="Cycle time" failed={settled} />}
               </RegionSlot>
             </ChartRow>
+            {cycle?.grouping?.by === "parent" && (
+              <RegionSlot busy={busy}>
+                <ParentBreakdownPanel grouping={cycle.grouping} term={parentTerm} onSelectParent={selectParent} />
+              </RegionSlot>
+            )}
           </AnalyticsQuestion>
           <AnalyticsQuestion id="stuck" title="Where is work stuck?" hint="Which columns queue, and which in-progress cards are getting old.">
             <RegionSlot busy={busy || (tableOpen && heatmap.loading && heatmap.result !== undefined)}>

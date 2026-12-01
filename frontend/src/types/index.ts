@@ -2937,6 +2937,11 @@ export interface FlowGrouping<G extends FlowGroupBase> {
   field_id: number | null;
   /** In the endpoint's own unit: what belongs to no group. */
   excluded: number;
+  /**
+   * cycle-time only (#2754, additive): the percentiles of the samples in no group, so a
+   * breakdown can draw "No initiative". Absent from older servers and other endpoints.
+   */
+  excluded_percentiles?: FlowPercentiles;
   /** True when some card counts in two or more groups (labels), so group sizes add up to more than the total (#2297). */
   overlapping: boolean;
   groups: G[];

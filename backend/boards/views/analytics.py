@@ -1016,8 +1016,12 @@ _FLOW_CARD_FIELD = inline_serializer(
     },
 )
 
-def _grouping_field(prefix, aggregates):
-    """The ``grouping`` envelope of one endpoint (#2265); present only with ``group_by``."""
+def _grouping_field(prefix, aggregates, envelope=None):
+    """The ``grouping`` envelope of one endpoint (#2265); present only with ``group_by``.
+
+    ``envelope`` adds fields of the envelope itself for one endpoint (cycle time's
+    ``excluded_percentiles``, #2754).
+    """
     return inline_serializer(
         name=f"{prefix}Grouping",
         required=False,
@@ -1055,6 +1059,7 @@ def _grouping_field(prefix, aggregates):
                     **aggregates,
                 },
             ),
+            **(envelope or {}),
         },
     )
 
@@ -1117,6 +1122,16 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
                 name="FlowCycleTimeGroupLeadTime",
                 help_text="The group's lead time, under the same rules (added in 1.3, #2756).",
                 fields={"sample_size": serializers.IntegerField(), "percentiles": _PERCENTILES_FIELD},
+            ),
+        }, envelope={
+            "excluded_percentiles": inline_serializer(
+                name="FlowCycleTimeExcludedPercentiles",
+                help_text=(
+                    "Added in 1.3 (#2754): the percentiles of the samples counted in `excluded`, under the "
+                    "same sample-size rule, so the cards in no group can be drawn as a bar of their own."
+                ),
+                fields={"p50": serializers.FloatField(allow_null=True), "p85": serializers.FloatField(allow_null=True),
+                        "p95": serializers.FloatField(allow_null=True)},
             ),
         }),
         "lead_time": inline_serializer(

@@ -364,3 +364,27 @@ class HeatmapParentFilterTests(ParentFixture):
         self.assertNotIn("Hidden", str(only))
         for pk in cases.values():
             self.assertNotIn(str(pk), str(only))
+
+
+class NoParentBarTests(ParentFixture):
+    """``excluded_percentiles`` on the cycle-time grouping draws "No initiative" (#2754)."""
+
+    def test_cards_with_no_or_a_hidden_parent_share_the_excluded_percentiles(self):
+        secret = self.parent(self.hidden_board, "Hidden")
+        billing = self.parent(self.open_board, "Billing v2")
+        self.done_child(billing)
+        for _ in range(3):
+            self.done_child(None, days=4)
+        for _ in range(2):
+            self.done_child(secret, days=4)
+        grouping = self.get("cycle-time", group_by="parent")["grouping"]
+        self.assertEqual(grouping["excluded"], 5)
+        self.assertIsNotNone(grouping["excluded_percentiles"]["p50"])
+        self.assertNotIn("Hidden", str(grouping))
+        self.assertEqual([g["name"] for g in grouping["groups"]], ["Billing v2"])
+
+    def test_under_five_excluded_samples_the_percentiles_are_withheld(self):
+        self.done_child(None)
+        grouping = self.get("cycle-time", group_by="parent")["grouping"]
+        self.assertEqual(grouping["excluded"], 1)
+        self.assertIsNone(grouping["excluded_percentiles"]["p50"])

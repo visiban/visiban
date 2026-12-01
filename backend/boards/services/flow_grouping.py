@@ -437,6 +437,9 @@ def group_cycle_time(payload, flow, flow_range, grouping):
         for group, result in zip(groups, leads):
             group["lead_time"] = {"sample_size": result["sample_size"], "percentiles": result["percentiles"]}
     payload["grouping"] = grouped.envelope(groups, rest["sample_size"])
+    # Additive (#2754): the ungrouped cards' percentiles, under the same sample-size
+    # rule, so the Parent breakdown can draw "No initiative" as a bar of its own.
+    payload["grouping"]["excluded_percentiles"] = rest["percentiles"]
     return payload
 
 
