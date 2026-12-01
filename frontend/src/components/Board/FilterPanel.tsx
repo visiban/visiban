@@ -1287,7 +1287,7 @@ export default function FilterPanel({
       </Tooltip>
       {/* #2696 — the result count lives here, once, whether the bar is open or hidden. On a phone BoardView puts it
           on its own line under the toolbar instead (#2697). */}
-      {!isPhone && activeCount > 0 && resultCount && (
+      {!isPhone && activeCount > 0 && (resultCount || appliedFilter) && (
         <FilterResultCount resultCount={resultCount} preset={appliedFilter} className="shrink" />
       )}
       {panel && isPhone && createPortal(

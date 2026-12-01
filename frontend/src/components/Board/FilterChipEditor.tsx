@@ -80,11 +80,16 @@ export default function FilterChipEditor({ board, request, filters, onChange, on
     else onClose();
   }, [closeToChip, onClose]);
 
+  // Only a scroller holding the chip can move it. Filtering shrinks the board, and the browser clamping its
+  // scroll position fires a scroll that must not close the popover on the first change.
+  const ignoreScrollFrom = useCallback((target: Element) => !target.contains(request.chip), [request]);
+
   return (
     <AnchoredMenuPanel
       anchor={request.anchor}
       panelRef={panelRef}
       onDismiss={dismiss}
+      ignoreScrollFrom={ignoreScrollFrom}
       onPlaced={focusFirst}
       returnFocusRef={returnRef}
       minWidth={280}

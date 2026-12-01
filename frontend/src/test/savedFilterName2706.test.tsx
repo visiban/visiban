@@ -93,6 +93,13 @@ describe('FilterResultCount (#2706)', () => {
     expect(screen.getByText('24 of 61 cards').className).toContain('shrink-0')
   })
 
+  it('names the preset without a count or separator when no card count applies', () => {
+    const { rerender } = render(<FilterResultCount resultCount={null} preset={{ name: 'EMEA lanes', changed: false }} />)
+    expect(screen.getByRole('group', { name: 'Saved filter EMEA lanes' }).textContent).toBe('EMEA lanes')
+    rerender(<FilterResultCount resultCount={null} />)
+    expect(screen.queryByTestId('filters-result-count')).toBeNull()
+  })
+
   it('adds a focusable "Changed since saved" dot and says so in the accessible name', () => {
     render(<FilterResultCount resultCount={count} preset={{ name: 'My open deals', changed: true }} />)
     expect(screen.getByRole('group', { name: 'Saved filter My open deals, changed since saved, 24 of 61 cards' })).toBeInTheDocument()

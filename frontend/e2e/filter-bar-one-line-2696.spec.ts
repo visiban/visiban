@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { routeAuth, routeBoard } from './helpers'
-import { BOARD_FULL } from './fixtures/board'
+import { BOARD_FULL, CARD } from './fixtures/board'
 
 // #2696 — at 1280px the filter bar's chip row stays on one line however many filters are active; the
 // chips that do not fit collapse into "+N more", which opens the Filters panel on the Active section.
@@ -58,6 +58,34 @@ test.describe('filter bar one line (#2696)', () => {
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
     await expect(chip).toBeFocused()
+  })
+
+  test('the chip editor stays open while filtering a scrolled board (#2741)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 })
+    // 40 cards, 4 of which also carry the second label: adding it to the filter shrinks the scrolled board.
+    const cards = Array.from({ length: 40 }, (_, i) => ({
+      ...CARD, id: 500 + i, uid: `scrollcard${String(i).padStart(2, '0')}`, title: `Scroll card ${i + 1}`, position: i,
+      labels: i < 4 ? [LABELS[0], LABELS[1]] : [LABELS[0]],
+    }))
+    await routeBoard(page, { ...BOARD, cards })
+    await page.goto(`/boards/${BOARD.id}?f_labels=${LABELS[0].id}`)
+    await expect(page.getByText('Scroll card 1', { exact: true })).toBeVisible({ timeout: 10_000 })
+    const row = page.getByTestId('filter-chip-row')
+    if ((await row.count()) === 0) await page.keyboard.press('f')
+    // Let the bar finish sliding in before anything scrolls or anchors to it.
+    await expect(row).toBeVisible()
+    await page.waitForTimeout(300)
+    const board = page.locator('[data-board-scroll]')
+    const before = await board.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop })
+    expect(before).toBeGreaterThan(0)
+    await row.getByRole('button', { name: /^Label: Release blocker 1\./ }).click()
+    const editor = page.getByRole('dialog', { name: /^Edit Label filter/ })
+    await expect(editor).toBeVisible()
+    await editor.getByRole('checkbox', { name: 'Release blocker 2', exact: true }).check()
+    // The browser clamped the board's scroll position, which is the event that used to close the editor.
+    await expect.poll(() => board.evaluate((el) => el.scrollTop)).toBeLessThan(before)
+    await page.waitForTimeout(200)
+    await expect(editor).toBeVisible()
   })
 
   test('the bar hides over an animation, then leaves the page; saved presets stay on one line (#2744)', async ({ page }) => {

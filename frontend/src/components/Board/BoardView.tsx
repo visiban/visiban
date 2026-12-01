@@ -4024,7 +4024,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </nav>
 
       {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
-      {isPhone && !childrenMode && filterResultCount && (
+      {isPhone && !childrenMode && (filterResultCount || appliedFilter) && (
         <FilterResultCount as="p" resultCount={filterResultCount} preset={appliedFilter} className="px-3 py-1 bg-surface border-b border-line shrink-0" />
       )}
 

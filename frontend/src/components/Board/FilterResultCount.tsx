@@ -2,7 +2,8 @@ import Tooltip from "../Common/Tooltip";
 import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 
 interface Props {
-  resultCount: { shown: number; total: number };
+  /** Null when nothing filters cards (a preset of lane rules only): the preset is named without a count. */
+  resultCount: { shown: number; total: number } | null;
   /** #2706 — the saved filter to name before the count, or null. */
   preset?: AppliedSavedFilter | null;
   as?: "span" | "p";
@@ -14,12 +15,13 @@ interface Props {
  * way first at narrow widths; the full name is in its tooltip, the group's name and the panel's Saved pill.
  */
 export default function FilterResultCount({ resultCount, preset = null, as: Tag = "span", className = "" }: Props) {
-  const count = `${resultCount.shown} of ${resultCount.total} cards`;
+  const count = resultCount ? `${resultCount.shown} of ${resultCount.total} cards` : null;
+  if (!count && !preset) return null;
   return (
     <Tag
       data-testid="filters-result-count"
       role={preset ? "group" : undefined}
-      aria-label={preset ? `Saved filter ${preset.name}${preset.changed ? ", changed since saved" : ""}, ${count}` : undefined}
+      aria-label={preset ? `Saved filter ${preset.name}${preset.changed ? ", changed since saved" : ""}${count ? `, ${count}` : ""}` : undefined}
       className={`flex items-center gap-1 min-w-0 text-xs text-fg-secondary ${className}`}
     >
       {preset && (
@@ -40,10 +42,10 @@ export default function FilterResultCount({ resultCount, preset = null, as: Tag 
               </span>
             </Tooltip>
           )}
-          <span aria-hidden="true" className="shrink-0">·</span>
+          {count && <span aria-hidden="true" className="shrink-0">·</span>}
         </>
       )}
-      <span className="shrink-0 whitespace-nowrap">{count}</span>
+      {count && <span className="shrink-0 whitespace-nowrap">{count}</span>}
     </Tag>
   );
 }
