@@ -7,7 +7,7 @@
  * can dispatch synthetic WebSocket events and assert which prop was called.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, act, screen } from '@testing-library/react'
+import { render, act, screen, waitFor } from '@testing-library/react'
 import BoardView from '../components/Board/BoardView'
 import * as cardsApi from '../api/cards'
 import { useRollupLoading } from '../components/Card/rollupLoading'
@@ -61,16 +61,19 @@ vi.mock('@dnd-kit/sortable', () => ({
   arrayMove: vi.fn(),
   useSortable: () => ({ setNodeRef: () => {}, attributes: {}, listeners: {}, transform: null, transition: undefined, isDragging: false }),
 }))
-const { mockLocationState } = vi.hoisted(() => ({ mockLocationState: { current: null as unknown } }))
+const { mockLocationState, mockSearch } = vi.hoisted(() => ({ mockLocationState: { current: null as unknown }, mockSearch: { current: '' } }))
 vi.mock('react-router-dom', () => ({
   // BoardView reads navigation state for the board-invite joined notice (#1444).
   useLocation: () => ({ pathname: '/', search: '', hash: '', state: mockLocationState.current, key: 'default' }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => [new URLSearchParams(mockSearch.current), vi.fn()],
   useNavigate: () => vi.fn(),
 }))
 vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
+}))
+vi.mock('../components/Board/DimensionMatrixView', () => ({
+  default: ({ refreshKey }: { refreshKey?: number }) => <div data-testid="matrix-stub" data-refresh-key={refreshKey} />,
 }))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
@@ -1502,5 +1505,87 @@ describe('BoardView — card.children_changed (#2210) and rename reload (#2416)'
     expect(ctx.silentReload).toHaveBeenCalled()
     expect(spy).not.toHaveBeenCalled()
     spy.mockRestore()
+  })
+})
+
+describe('BoardView — a dimension turned off or on re-reads the board (#2830)', () => {
+  // The server deletes plans on turn-off and sends `dimension_states` on turn-on, with no card frame.
+  // The definitions change through custom_field.updated or the Fields tab's own save; both land here
+  // as a new `board.custom_field_definitions`.
+  const defs = (list: { id: number; name?: string; is_dimension?: boolean }[]) =>
+    list.map((d) => ({ uid: `cf${d.id}`, name: `F${d.id}`, field_type: 'dropdown', choices: [], position: d.id, ...d })) as unknown as BoardFull['custom_field_definitions']
+
+  async function change(before: Parameters<typeof defs>[0], after: Parameters<typeof defs>[0], nextBoardId = 1) {
+    const ctx = makeContext({ board: makeBoard({ custom_field_definitions: defs(before) }) })
+    mockBoardContextValue = ctx
+    const view = render(<BoardView />)
+    await act(async () => {})
+    mockBoardContextValue = { ...ctx, board: makeBoard({ id: nextBoardId, custom_field_definitions: defs(after) }) }
+    view.rerender(<BoardView />)
+    await act(async () => {})
+    return ctx.silentReload
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('re-reads once when a dimension is turned off', async () => {
+    const reload = await change([{ id: 1, is_dimension: true }], [{ id: 1, is_dimension: false }])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-reads once when a field is turned into a dimension', async () => {
+    const reload = await change([{ id: 1 }], [{ id: 1, is_dimension: true }])
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a rename', [{ id: 1, is_dimension: true }], [{ id: 1, name: 'Renamed', is_dimension: true }]],
+    ['a new dimension field', [], [{ id: 1, is_dimension: true }]],
+    ['a reorder', [{ id: 1, is_dimension: true }, { id: 2 }], [{ id: 2 }, { id: 1, is_dimension: true }]],
+  ])('does not re-read for %s', async (_what, before, after) => {
+    expect(await change(before, after)).not.toHaveBeenCalled()
+  })
+
+  it('does not compare one board with another', async () => {
+    expect(await change([{ id: 1, is_dimension: true }], [{ id: 1 }], 2)).not.toHaveBeenCalled()
+  })
+})
+
+describe('BoardView — the open matrix re-reads when a lane changes (#2830)', () => {
+  it('bumps the matrix on swimlane.updated, which carries the not-applicable marks', async () => {
+    vi.clearAllMocks()
+    mockSearch.current = 'layout=matrix'
+    try {
+      const dim = { id: 1, uid: 'cf1', name: 'Legal', field_type: 'dropdown', choices: [], position: 0, is_dimension: true }
+      const board = makeBoard({ custom_field_definitions: [dim] as unknown as BoardFull['custom_field_definitions'] })
+      mockBoardContextValue = makeContext({ board })
+      render(<BoardView />)
+      const stub = await screen.findByTestId('matrix-stub')
+      expect(stub).toHaveAttribute('data-refresh-key', '0')
+      act(() => { getOnEvent.dispatch({ event: 'swimlane.updated', data: board.swimlanes[0] as unknown as Record<string, unknown> }) })
+      await waitFor(() => expect(screen.getByTestId('matrix-stub')).toHaveAttribute('data-refresh-key', '1'), { timeout: 4000 })
+    } finally {
+      mockSearch.current = ''
+    }
+  })
+
+  it.each(['custom_field.updated', 'column.updated'])('bumps the matrix on %s', async (type) => {
+    vi.clearAllMocks()
+    mockSearch.current = 'layout=matrix'
+    try {
+      const dim = { id: 1, uid: 'cf1', name: 'Legal', field_type: 'dropdown', choices: [], position: 0, is_dimension: true }
+      const board = makeBoard({ custom_field_definitions: [dim] as unknown as BoardFull['custom_field_definitions'] })
+      mockBoardContextValue = makeContext({ board })
+      render(<BoardView />)
+      const stub = await screen.findByTestId('matrix-stub')
+      expect(stub).toHaveAttribute('data-refresh-key', '0')
+      const data = type === 'column.updated' ? board.columns[0] : dim
+      act(() => { getOnEvent.dispatch({ event: type, data: data as unknown as Record<string, unknown> }) })
+      await waitFor(() => expect(screen.getByTestId('matrix-stub')).toHaveAttribute('data-refresh-key', '1'), { timeout: 4000 })
+    } finally {
+      mockSearch.current = ''
+    }
   })
 })

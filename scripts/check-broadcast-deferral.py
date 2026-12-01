@@ -227,13 +227,13 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "publish with on_commit, so a request that fails afterward rolls the "
         "writes and the events back together."
     ),
-    "backend/boards/services/stages.py::_broadcast_stage": (
-        "One swimlane.updated per lane whose track exceptions a stage save "
-        "changed (#1921), after the single column.updated frame. All frames go "
-        "to the one board channel, but each carries that lane's own "
-        "SwimlaneSerializer payload, so they cannot be collapsed into one. "
-        "record_board_event() defers each publish with on_commit. Bounded by "
-        "the lanes in the stage save's track_exceptions."
+    "backend/boards/services/stages.py::record_lane_updates": (
+        "One swimlane.updated per lane whose track exceptions changed: a stage "
+        "save (#1921), or a column or field delete that removed a field's last "
+        "stage track (#2832). All frames go to the one board channel, but each "
+        "carries that lane's own SwimlaneSerializer payload, so they cannot be "
+        "collapsed into one. record_board_event() defers each publish with "
+        "on_commit. Bounded by the lanes whose exceptions that write changed."
     ),
     "backend/boards/views/custom_fields.py::CustomFieldDefinitionViewSet._send": (
         "board.updated from CustomFieldDefinitionViewSet when a deleted number "
@@ -248,7 +248,7 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "dimension field is deleted (#2361). All frames go to the one board "
         "channel, but each carries that column's or lane's own serializer "
         "payload, so they cannot be collapsed into one (same shape as "
-        "services/stages.py::_broadcast_stage). record_board_event() defers "
+        "services/stages.py::record_lane_updates). record_board_event() defers "
         "each publish with on_commit. Bounded by the columns and lanes that "
         "referenced the one deleted field."
     ),

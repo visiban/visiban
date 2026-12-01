@@ -32,6 +32,7 @@ from visiban.permissions import (
 
 from visiban.request_shape import id_in_db_range, require_json_object
 
+from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
 from ..models import (
@@ -44,6 +45,7 @@ from ..serializers import (
     CustomFieldDefinitionSerializer,
     annotate_has_values,
     assert_definition_caps,
+    assert_dimension_can_turn_off,
 )
 from ._helpers import (
     get_board_for_user,
@@ -187,6 +189,13 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 ),
             )
             was_dimension = serializer.instance.is_dimension
+            if was_dimension and not serializer.validated_data.get("is_dimension", True):
+                # Again under the board lock (#2831). The entry requirement save
+                # takes the same lock, so one saved after validation is seen
+                # here. The stage save takes no board lock
+                # (``services.stages._save_stage_attempt``): this sees a track
+                # already committed, not one committing concurrently (#2835).
+                assert_dimension_can_turn_off(serializer.instance)
             definition = serializer.save()
             if was_dimension and not definition.is_dimension:
                 # A plan belongs to a dimension (#1922): "one entry per planned
@@ -197,6 +206,14 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 # stops a stale plan from reappearing if the flag is turned
                 # back on. The cascade on field delete covers the other exit.
                 CardDimensionPlan.objects.filter(field_definition=definition).delete()
+            orphan_lane_ids = []
+            if was_dimension and not definition.is_dimension:
+                # No track is left (asserted above), so any lane exception
+                # still naming the field is a leftover from before #2832 or
+                # from an import: it has no meaning on a plain dropdown.
+                exceptions = SwimlaneTrackException.objects.filter(field_definition=definition)
+                orphan_lane_ids = list(exceptions.values_list("swimlane_id", flat=True))
+                exceptions.delete()
             payload = CustomFieldDefinitionSerializer(definition).data
             board_id = definition.board_id
             # record_board_event, not a bare on_commit broadcast: it persists a
@@ -206,6 +223,7 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
                 board_id, _broadcast.EVT_CUSTOM_FIELD_UPDATED, payload,
                 actor_id=self.request.user.id,
             )
+            record_lane_updates(board_id, orphan_lane_ids, self.request.user.id)
 
     def perform_destroy(self, instance):
         board = self._require_admin()

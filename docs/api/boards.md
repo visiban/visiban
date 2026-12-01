@@ -1694,7 +1694,7 @@ Returns the new board in the shape of `GET /api/v1/boards/{id}/`, plus an `impor
 | Field | Description |
 |---|---|
 | `import_summary.options_applied` | All five options as resolved, including dependents that followed `cards`, plus `shift_dates_from` (a `YYYY-MM-DD` string) when it was sent or the file's `date_anchor` was used in its place, `shift_dates` when it was sent, and `shift_dates_to` when it was sent and dates moved. A CSV import reports `comments`, `checklist`, and `history` equal to `cards`. |
-| `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. Since 1.3 (#2761) `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column` or `swimlane_rollup_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
+| `import_summary.skipped.*` | How many items in the file the chosen options left out: `cards`, `comments`, `checklist_items`, `label_refs` (label references on cards), `movements`, and `activities`; since 1.3 also `blocks` and `gate_transitions` (#2413: block and gate history of live and deleted cards, with `history` off; a blocked card's current block is card state and is written either way, so it is not counted) and `relations` (#1448: card relations, with `cards` off). The three are additive keys, `0` on a CSV import. Since 1.3 (#2761) `team_members` (swimlane default-team usernames that matched no user the importer can see) and `board_settings` (a `commitment_column` or `swimlane_rollup_field` name the file does not define, or that is not allowed) are also counted; both are `0` on a CSV import. `board_settings` also counts each swimlane `not_applicable_tracks` entry naming a dimension that no column in the file tracks, which is dropped (#2832). `colors` (since 1.3) is different: it counts column, swimlane, and label colors that were not hex and were replaced by the default (see [Color values](#color-values)). So is `assignees` (since 1.3, #2198): it counts card `assignee` and checklist item `assignee` names (CSV: the `Assignee` cell) that matched no user the importer can see, so that card or item was imported unassigned; each reference counts, not each distinct name, and cards and checklist items are counted only when imported (`cards` on, and `checklist` on for items). Items the importer drops regardless of options — a label name with no definition, an activity with an unknown event type — are not counted. All are `0` when no options are sent, except `colors` and `assignees`, which can be non-zero with default options. |
 
 The `board.created` event for the new board carries the resolved options as an additional `import_options` field.
 
@@ -2366,6 +2366,8 @@ The `column.updated` socket event carries the column with its `policy`, like eve
 ### `DELETE /api/v1/boards/{id}/columns/{col_id}/`
 Delete a column. Requires board admin.
 
+*(1.3+, #2832)* Swimlane not-applicable exceptions for a dimension that only this column tracked are deleted with it, and each affected lane emits `swimlane.updated`.
+
 Since 1.2, if cards keep being created in, or moved into, the column during the delete, or the cards' link peers keep changing, it gives up after a bounded number of internal retries and returns `409 Conflict` with `{"code": "container_changed", "detail": "Cards were added while this was being deleted. Please try again."}`. Nothing is deleted; retry (#1602). A create or move targeting the column mid-delete waits for the delete, then returns `404`.
 
 *(1.3+, #2500)* Deleting the first column also sends `card.children_bulk_changed` to each parent board whose cards have live children in the column that becomes first (the deleted column's own children are deleted with it); deleting any other column sends none. See [WebSockets](websockets.md).
@@ -2912,6 +2914,16 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   or a non-empty map on a type without choices — see [Choice colors](#choice-colors).
   Renaming or removing a choice prunes its color; retyping away from a choice type clears
   the map.
+- `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
+  [dimension](../features/custom-fields.md#turn-a-dimension-off) that a stage still depends
+  on: it is one of the stage's tracks, or *(since 1.3,
+  #2831)* a column's [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
+  The requirement message names those columns, for example `"Entry requirements on Build,
+  Release need this dimension to be done. Change them in Rules & limits first, then turn
+  off dimension."` The field and its requirements are left unchanged: change or remove the
+  requirement first. *(since 1.3, #2832)* A swimlane not-applicable exception left on a field
+  that no stage tracks no longer refuses the change; it is deleted with the flag, and the
+  lane emits `swimlane.updated`. An `is_dimension` value equal to the stored one is never refused.
 
 ### `DELETE /api/v1/boards/{id}/custom-fields/{field_id}/`
 Delete a definition. Requires board admin. **Every card's value for that field is deleted

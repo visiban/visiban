@@ -358,11 +358,12 @@ class StageActionTests(_StageBase):
         self.assertTrue(SwimlaneTrackException.objects.filter(swimlane=self.lane, field_definition=dim).exists())
         lane = self.client.get(f"/api/v1/boards/{self.board.pk}/swimlanes/{self.lane.pk}/").data
         self.assertEqual(lane["not_applicable_field_ids"], [dim.pk])
-        # Removing the track unbinds it only.
+        # Removing the last track keeps the field; its lane exception goes (#2832).
         resp = self.client.put(self.stage_url(), {"tracks": []}, format="json")
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertFalse(StageTrack.objects.exists())
         self.assertTrue(CustomFieldDefinition.objects.filter(pk=dim.pk).exists())
+        self.assertFalse(SwimlaneTrackException.objects.exists())
 
     def test_column_update_broadcast_carries_remapped(self):
         from boards import broadcast as _broadcast
@@ -426,7 +427,7 @@ class DimensionFieldTests(_StageBase):
         resp = self.client.patch(url, {"is_dimension": False}, format="json")
         self.assertEqual(resp.status_code, 200, resp.data)
 
-    def test_cannot_turn_off_dimension_while_a_lane_exception_uses_it(self):
+    def test_a_lane_exception_without_a_track_does_not_lock_the_dimension(self):
         field = CustomFieldDefinition.objects.create(
             board=self.board, name="Docs", field_type="dropdown", choices_json=["Done"],
             is_dimension=True,
@@ -435,7 +436,8 @@ class DimensionFieldTests(_StageBase):
         resp = self.client.patch(
             f"{self.url()}{field.pk}/", {"is_dimension": False}, format="json",
         )
-        self.assertEqual(resp.status_code, 400, resp.data)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertFalse(SwimlaneTrackException.objects.exists())
 
     def test_every_value_change_writes_an_activity_row(self):
         field = CustomFieldDefinition.objects.create(

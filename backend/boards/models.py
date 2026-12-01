@@ -3713,8 +3713,9 @@ class BoardSettingChange(models.Model):
 class StageTrack(models.Model):
     """A dimension field shown as a track on one stage (#1920 / #1921).
 
-    The stage's display list of tracks. Removing a track deletes only this
-    binding: the dimension field and every card's value stay.
+    The stage's display list of tracks. Removing a track keeps the dimension
+    field and every card's value; once no stage tracks the field, its
+    ``SwimlaneTrackException`` rows are deleted too (#2832).
     """
 
     column = models.ForeignKey(Column, on_delete=models.CASCADE, related_name="stage_tracks")

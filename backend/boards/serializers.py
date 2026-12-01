@@ -60,7 +60,7 @@ from .models import (
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
-    CardGateTransition, StageTrack, SubColumn, SwimlaneTrackException,
+    CardGateTransition, StageTrack, SubColumn,
     validate_external_ref_ref, validate_external_ref_url,
 )
 from .custom_field_types import (
@@ -1865,6 +1865,52 @@ class ChoiceResolutionsField(serializers.JSONField):
     :class:`ChoiceColorsField`; the rules live in :func:`validate_dimension`."""
 
 
+def assert_dimension_can_turn_off(definition):
+    """Refuse turning ``is_dimension`` off while a stage depends on it.
+
+    Raises a ``ValidationError`` keyed ``is_dimension`` with a one-message
+    list, so the 400 body has the same shape whether it is raised during
+    validation or under the lock in the view (the web app shows the message
+    as is). Called from :func:`validate_dimension` and again
+    by the update view under the board lock, since an entry requirement saved
+    between validation and the write would otherwise slip past. The second
+    call also sees a stage track committed in that window, but the stage save
+    takes no board lock, so a concurrent one is not serialized.
+
+    A swimlane's not-applicable exception does not lock the switch on its own
+    (#2832): one with no track is a leftover nothing can edit, and the update
+    view deletes it with the flag.
+
+    * A track binding on a non-dimension field would fail every later stage
+      save of that column (``services.stages._clean_tracks``).
+    * An entry requirement with ``satisfied`` on the field could never be met
+      once the field stops being a dimension, so under Block or Hard no card
+      could enter the column (#2831). The requirement is refused rather than
+      rewritten or removed: it is the admin's rule, and changing it silently
+      would be a hidden data change. The message names the stages so the
+      admin knows which requirements to change first.
+    """
+    if StageTrack.objects.filter(field_definition=definition).exists():
+        raise serializers.ValidationError({
+            "is_dimension": [
+                "This field is used as a stage track. Remove it from the stage "
+                "settings first, then turn off dimension."
+            ]
+        })
+    stages = list(dict.fromkeys(
+        ColumnEntryRequirement.objects.filter(
+            field_definition=definition, operator=ColumnEntryRequirement.Operator.SATISFIED,
+        ).order_by("column__position", "column_id").values_list("column__name", flat=True)
+    ))
+    if stages:
+        raise serializers.ValidationError({
+            "is_dimension": [
+                f"Entry requirements on {', '.join(stages)} need this dimension to be "
+                "done. Change them in Rules & limits first, then turn off dimension."
+            ]
+        })
+
+
 def validate_dimension(attrs, instance, field_type):
     """``is_dimension`` and ``choice_resolutions`` rules (#1921).
 
@@ -1886,21 +1932,8 @@ def validate_dimension(attrs, instance, field_type):
         raise serializers.ValidationError({
             key: "Only a dropdown field can be a dimension."
         })
-    if (
-        instance is not None and instance.is_dimension and not is_dim
-        and (
-            StageTrack.objects.filter(field_definition=instance).exists()
-            or SwimlaneTrackException.objects.filter(field_definition=instance).exists()
-        )
-    ):
-        # A track binding on a non-dimension field would fail every later
-        # stage save of that column (services.stages._clean_tracks).
-        raise serializers.ValidationError({
-            "is_dimension": (
-                "This field is used as a stage track. Remove it from the stage "
-                "settings first, then turn off dimension."
-            )
-        })
+    if instance is not None and instance.is_dimension and not is_dim:
+        assert_dimension_can_turn_off(instance)
     submitted = "choice_resolutions" in attrs
     resolutions = attrs["choice_resolutions"] if submitted else (
         instance.choice_resolutions if instance is not None else {}

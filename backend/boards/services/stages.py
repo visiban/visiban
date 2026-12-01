@@ -227,6 +227,45 @@ def stage_card_counts(*, board, column_id):
     return out
 
 
+def clear_orphan_lane_exceptions(field_ids):
+    """Delete lane exceptions of fields no stage tracks any more; return the lane ids.
+
+    Exceptions are keyed (swimlane, field), not by stage, so one stays while
+    any stage still tracks the field. With the last track gone nothing in the
+    product can show or edit it, yet it would go on reading "not applicable"
+    in entry requirements and the dimension matrix (#2832). Call inside the
+    write's transaction, after the tracks are removed.
+    """
+    if not field_ids:
+        return set()
+    orphans = SwimlaneTrackException.objects.filter(field_definition_id__in=field_ids).exclude(
+        field_definition_id__in=StageTrack.objects.filter(
+            field_definition_id__in=field_ids,
+        ).values("field_definition_id"),
+    )
+    lane_ids = set(orphans.values_list("swimlane_id", flat=True))
+    if lane_ids:
+        orphans.delete()
+    return lane_ids
+
+
+def record_lane_updates(board_id, lane_ids, actor_id):
+    """One ``swimlane_updated`` per lane whose exceptions changed (deferred to commit)."""
+    if not lane_ids:
+        return
+    from ..serializers import SwimlaneSerializer, _swimlane_custom_field_prefetch
+    from .swimlane_team import team_prefetch
+
+    lanes = Swimlane.objects.filter(pk__in=lane_ids, board_id=board_id).prefetch_related(
+        _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch(),
+    ).order_by("position", "pk")
+    for lane in lanes:
+        _broadcast.record_board_event(
+            board_id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(lane).data,
+            actor_id=actor_id,
+        )
+
+
 def save_stage(*, actor, board, column_id, data):
     """Save a column's stage settings atomically; return ``(column, remapped, lanes)``.
 
@@ -235,7 +274,9 @@ def save_stage(*, actor, board, column_id, data):
     * ``sub_columns``: ``[{"id"?: int, "name": str}]`` in order. An entry with
       an ``id`` keeps (and may rename) that sub-column; one without is new.
       ``[]`` turns the stage back into a plain column.
-    * ``tracks``: ordered dimension field ids. Removing a track unbinds it only.
+    * ``tracks``: ordered dimension field ids. Removing a track keeps the field
+      and card values; if no other stage tracks the field, its lane
+      exceptions are deleted too (#2832).
     * ``not_applicable``: ``[{"swimlane_id", "field_id"}]``, replacing the
       exceptions for this stage's tracks (other dimensions are untouched).
 
@@ -328,11 +369,15 @@ def _save_stage_attempt(*, actor, board, column_id, data):
             for new, pks in sorted(by_target.items()):
                 Card.objects.filter(pk__in=pks).update(gates_passed=new, version=F("version") + 1)
 
+        changed_lanes = set()
         if "tracks" in data:
             fields = _clean_tracks(board, data["tracks"])
-            StageTrack.objects.filter(column=column).exclude(
+            dropped = StageTrack.objects.filter(column=column).exclude(
                 field_definition__in=fields,
-            ).delete()
+            )
+            dropped_field_ids = list(dropped.values_list("field_definition_id", flat=True))
+            dropped.delete()
+            changed_lanes |= clear_orphan_lane_exceptions(dropped_field_ids)
             existing = {t.field_definition_id: t for t in StageTrack.objects.filter(column=column)}
             for idx, field in enumerate(fields):
                 if field.pk in existing:
@@ -340,7 +385,6 @@ def _save_stage_attempt(*, actor, board, column_id, data):
                 else:
                     StageTrack.objects.create(column=column, field_definition=field, position=idx)
 
-        changed_lanes = set()
         if "not_applicable" in data:
             track_ids = set(
                 StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True)
@@ -371,7 +415,7 @@ def _broadcast_stage(board, column, remapped, changed_lanes, actor):
 
     ``record_board_event`` defers the WebSocket send to ``on_commit``.
     """
-    from ..serializers import ColumnSerializer, SwimlaneSerializer, _swimlane_custom_field_prefetch
+    from ..serializers import ColumnSerializer
     from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 
     fresh = Column.objects.prefetch_related(
@@ -381,14 +425,4 @@ def _broadcast_stage(board, column, remapped, changed_lanes, actor):
     _broadcast.record_board_event(
         board.id, _broadcast.EVT_COLUMN_UPDATED, payload, actor_id=actor.id,
     )
-    if changed_lanes:
-        from .swimlane_team import team_prefetch
-
-        lanes = Swimlane.objects.filter(pk__in=changed_lanes).prefetch_related(
-            _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch(),
-        ).order_by("position", "pk")
-        for lane in lanes:
-            _broadcast.record_board_event(
-                board.id, _broadcast.EVT_SWIMLANE_UPDATED, SwimlaneSerializer(lane).data,
-                actor_id=actor.id,
-            )
+    record_lane_updates(board.id, changed_lanes, actor.id)

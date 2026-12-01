@@ -14,27 +14,21 @@ interface Props {
   saved: boolean;
   /** Why the saved dimension cannot be turned off, or null. */
   lockReason: string | null;
-  /** Stages with an entry requirement that this dimension be done; turning it off leaves them unmeetable. */
-  requirementStages: string[];
   fieldName: string;
 }
 
 /** The Dimension switch in the card-field editor (#2730), shown for dropdown fields only. */
-export default function DimensionSettings({ checked, onChange, saved, lockReason, requirementStages, fieldName }: Props) {
+export default function DimensionSettings({ checked, onChange, saved, lockReason, fieldName }: Props) {
   const id = useId();
   const helpId = `${id}-help`;
   const reasonId = `${id}-reason`;
   const [confirming, setConfirming] = useState(false);
   // Only a saved dimension that is still on can be locked: an unsaved "on" must stay reversible.
+  // A stage track, or an entry requirement that this dimension be done (#2831), is what locks it.
   const locked = lockReason !== null && saved && checked;
   const showConfirm = confirming && checked && !locked;
 
-  const message = [
-    `Turn off dimension? Saving will delete every card's dimension plan (owner, next action, target date) for ${fieldName}, with no history entry. Card values are kept.`,
-    requirementStages.length > 0
-      ? `Entry requirements on ${requirementStages.join(", ")} need this dimension to be done; no card will meet them until you change them in Rules & limits.`
-      : "",
-  ].filter(Boolean).join(" ");
+  const message = `Turn off dimension? Saving will delete every card's dimension plan (owner, next action, target date) for ${fieldName}, with no history entry. Card values are kept.`;
   useConfirmAnnouncement(showConfirm ? message : null);
 
   // The prompt takes focus on Cancel; closing it hands focus back to the switch (#1367).
@@ -42,7 +36,7 @@ export default function DimensionSettings({ checked, onChange, saved, lockReason
     setConfirming(false);
     document.getElementById(`${id}-switch`)?.querySelector<HTMLElement>("[role='switch']")?.focus();
   };
-  // A track bound while the prompt is open (another admin) withdraws it for good.
+  // A lock that arrives while the prompt is open (another admin binds a track or requires it done) withdraws it for good.
   useEffect(() => {
     if (confirming && locked) close();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- close only reads the stable id and setter
