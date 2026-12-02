@@ -92,9 +92,22 @@ class NoTicketTests(FlowFixture):
         self.assertEqual(len(flow.cards), 2)
 
     def test_the_replay_adds_no_deadline_of_its_own(self):
+        # Time must pass DURING the replay, not before it: a second deadline
+        # created when the replay starts would only expire if the clock jumps
+        # after that point. Shift the clock once the first card is analyzed.
         real = time.monotonic
-        with mock.patch.object(time, "monotonic", side_effect=lambda: real() + 10 ** 6):
+        real_analyze = flow_metrics._analyze_card
+        shift = [0]
+
+        def analyze_then_advance(*args, **kwargs):
+            result = real_analyze(*args, **kwargs)
+            shift[0] = 10 ** 6
+            return result
+
+        with mock.patch.object(time, "monotonic", side_effect=lambda: real() + shift[0]), \
+                mock.patch.object(flow_metrics, "_analyze_card", side_effect=analyze_then_advance) as analyze:
             flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        self.assertEqual(analyze.call_count, 2)
         self.assertEqual(len(flow.cards), 2)
 
     def test_a_section_metric_runs_with_no_ticket(self):
