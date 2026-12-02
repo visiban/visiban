@@ -1,6 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
-import { routeAuth } from "./helpers";
-import { BOARD_FULL, USER } from "./fixtures/board";
+import { test, expect, type Page } from '@playwright/test'
+import { routeAuth } from './helpers'
+import { BOARD_FULL, USER } from './fixtures/board'
 
 // #1132: end-to-end coverage for the Issue Board Lens itself (lens-toolbar.spec.ts
 // covers only the toolbar layout, against a failing board fetch). The provider is
@@ -9,30 +9,24 @@ import { BOARD_FULL, USER } from "./fixtures/board";
 // narrowing the cards itself.
 const LENS_CONNECTION = {
   id: 1,
-  provider: "gitlab",
-  repo_slug: "acme/widgets",
-  column_dim: "pipeline",
-  swimlane_dim: "milestone",
-  created_by: { id: 1, username: "u", display_name: "U", avatar_url: "" },
-  created_at: "",
-  updated_at: "",
-};
+  provider: 'gitlab',
+  repo_slug: 'acme/widgets',
+  column_dim: 'pipeline',
+  swimlane_dim: 'milestone',
+  created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' },
+  created_at: '',
+  updated_at: '',
+}
 
 const PIPELINE_COLUMNS = [
-  ["backlog", "Backlog"],
-  ["todo", "To Do"],
-  ["doing", "Doing"],
-  ["review", "Review"],
-  ["done", "Done"],
-].map(([key, label]) => ({ key, label, is_current: false }));
+  ['backlog', 'Backlog'],
+  ['todo', 'To Do'],
+  ['doing', 'Doing'],
+  ['review', 'Review'],
+  ['done', 'Done'],
+].map(([key, label]) => ({ key, label, is_current: false }))
 
-function issue(
-  number: number,
-  title: string,
-  state: "open" | "closed",
-  column: string,
-  milestone = "1.0",
-) {
+function issue(number: number, title: string, state: 'open' | 'closed', column: string, milestone = '1.0') {
   return {
     number,
     title,
@@ -42,274 +36,195 @@ function issue(
     assignees: [] as { username: string; avatar_url: string | null }[],
     milestone,
     milestone_due: null,
-    milestone_state: "active",
+    milestone_state: 'active',
     column_keys: [column],
     swimlane_keys: [milestone],
-    has_branch: column === "doing",
-    has_open_pr: column === "review",
-    pipeline_evidence:
-      column === "doing"
-        ? {
-            branch: "2-fix-login",
-            mr_number: null,
-            mr_url: null,
-            mr_closes: false,
-          }
-        : null,
-  };
+    has_branch: column === 'doing',
+    has_open_pr: column === 'review',
+    pipeline_evidence: column === 'doing' ? { branch: '2-fix-login', mr_number: null, mr_url: null, mr_closes: false } : null,
+  }
 }
 
 const OPEN_ISSUES = [
-  {
-    ...issue(1, "Write the spec", "open", "backlog"),
-    labels: [{ name: "bug", color: "ff0000" }],
-    assignees: [{ username: "zed", avatar_url: null }],
-  },
-  issue(2, "Fix the login redirect", "open", "doing", "2.0"),
-];
-const CLOSED_ISSUE = issue(3, "Ship the beta", "closed", "done");
+  { ...issue(1, 'Write the spec', 'open', 'backlog'), labels: [{ name: 'bug', color: 'ff0000' }], assignees: [{ username: 'zed', avatar_url: null as string | null }] },
+  issue(2, 'Fix the login redirect', 'open', 'doing', '2.0'),
+]
+const CLOSED_ISSUE = issue(3, 'Ship the beta', 'closed', 'done')
 
-function lensData(
-  issues: ReturnType<typeof issue>[],
-  extra: Record<string, unknown> = {},
-) {
-  const milestones = [...new Set(issues.map((i) => i.milestone))].sort();
+function lensData(issues: ReturnType<typeof issue>[], extra: Record<string, unknown> = {}) {
+  const milestones = [...new Set(issues.map((i) => i.milestone))].sort()
   return {
     columns: PIPELINE_COLUMNS,
-    swimlanes: milestones.map((m, n) => ({
-      key: m,
-      label: m,
-      is_current: n === 0,
-    })),
+    swimlanes: milestones.map((m, n) => ({ key: m, label: m, is_current: n === 0 })),
     issues,
     fetched_at: new Date().toISOString(),
-    source: {
-      provider: "gitlab",
-      repo: "acme/widgets",
-      url: "https://gitlab.com/acme/widgets",
-    },
+    source: { provider: 'gitlab', repo: 'acme/widgets', url: 'https://gitlab.com/acme/widgets' },
     truncated: false,
     total_count: issues.length,
     closed_limit: 50,
     closed_truncated: false,
     available_milestones: milestones,
     ...extra,
-  };
+  }
 }
 
 interface Mock {
   /** Every query string the lens board endpoint was asked for, in order. */
-  requests: URLSearchParams[];
+  requests: URLSearchParams[]
   /** When true the next ?refresh=1 answers 502, as a degraded provider would with no stale copy. */
-  failRefresh: boolean;
+  failRefresh: boolean
 }
 
 async function setup(page: Page): Promise<Mock> {
-  const mock: Mock = { requests: [], failRefresh: false };
-  await routeAuth(page);
-  const lensUser = { ...USER, git_lens_enabled: true };
-  for (const path of ["auth/user", "auth/me"]) {
+  const mock: Mock = { requests: [], failRefresh: false }
+  await routeAuth(page)
+  const lensUser = { ...USER, git_lens_enabled: true }
+  for (const path of ['auth/user', 'auth/me']) {
     await page.route(`**/api/v1/${path}/`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(lensUser),
-      }),
-    );
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lensUser) }),
+    )
   }
   await page.route(`**/api/v1/boards/${BOARD_FULL.id}/full/`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(BOARD_FULL),
-    }),
-  );
-  await page.route(
-    `**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`,
-    (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([]),
-      }),
-  );
-  await page.route(
-    `**/api/v1/git-lens/connections/${BOARD_FULL.id}/`,
-    (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(LENS_CONNECTION),
-      }),
-  );
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BOARD_FULL) }),
+  )
+  await page.route(`**/api/v1/boards/${BOARD_FULL.id}/saved-filters/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
+  await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LENS_CONNECTION) }),
+  )
   await page.route(`**/api/v1/git-lens/board/${BOARD_FULL.id}/**`, (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    mock.requests.push(params);
-    if (params.get("refresh") === "1" && mock.failRefresh) {
+    const params = new URL(route.request().url()).searchParams
+    mock.requests.push(params)
+    if (params.get('refresh') === '1' && mock.failRefresh) {
       return route.fulfill({
         status: 502,
-        contentType: "application/json",
-        body: JSON.stringify({
-          code: "lens_error",
-          detail: "Could not fetch issues from the provider.",
-        }),
-      });
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'lens_error', detail: 'Could not fetch issues from the provider.' }),
+      })
     }
     // Server-side filtering is the server's job; this mock plays that part.
-    const milestone = params.get("milestone");
+    const milestone = params.get('milestone')
     const inMilestone = (list: ReturnType<typeof issue>[]) =>
-      milestone ? list.filter((i) => i.milestone === milestone) : list;
-    let body;
-    if (params.get("state") === "open")
-      body = lensData(inMilestone(OPEN_ISSUES), { closed_limit: null });
-    else if (params.get("closed_limit") === "0")
-      body = lensData(inMilestone(OPEN_ISSUES), { closed_limit: 0 });
-    else body = lensData(inMilestone([...OPEN_ISSUES, CLOSED_ISSUE]));
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(body),
-    });
-  });
+      milestone ? list.filter((i) => i.milestone === milestone) : list
+    let body
+    if (params.get('state') === 'open') body = lensData(inMilestone(OPEN_ISSUES), { closed_limit: null })
+    else if (params.get('closed_limit') === '0') body = lensData(inMilestone(OPEN_ISSUES), { closed_limit: 0 })
+    else body = lensData(inMilestone([...OPEN_ISSUES, CLOSED_ISSUE]))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
   await page.routeWebSocket(`**/ws/boards/${BOARD_FULL.id}/`, (ws) => {
-    ws.send(JSON.stringify({ event: "connected", data: {} }));
-  });
-  return mock;
+    ws.send(JSON.stringify({ event: 'connected', data: {} }))
+  })
+  return mock
 }
 
 const card = (page: Page, number: number, title: string) =>
-  page.getByRole("button", {
-    name: `Open issue #${number}: ${title} (opens in new tab)`,
-  });
+  page.getByRole('button', { name: `Open issue #${number}: ${title} (opens in new tab)` })
 
 async function openLens(page: Page) {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/boards/${BOARD_FULL.id}?view=board`, { timeout: 60_000 });
-  const tab = page.getByRole("button", { name: "Lens", exact: true });
-  await expect(tab).toBeVisible({ timeout: 30_000 });
-  await tab.click();
-  await expect(card(page, 1, "Write the spec")).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/boards/${BOARD_FULL.id}?view=board`, { timeout: 60_000 })
+  const tab = page.getByRole('button', { name: 'Lens', exact: true })
+  await expect(tab).toBeVisible({ timeout: 30_000 })
+  await tab.click()
+  await expect(card(page, 1, 'Write the spec')).toBeVisible()
 }
 
 async function showFilters(page: Page) {
-  await page.getByRole("button", { name: /^Filters/ }).click();
-  await expect(
-    page.getByRole("search", { name: "Lens filters" }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: /^Filters/ }).click()
+  await expect(page.getByRole('search', { name: 'Lens filters' })).toBeVisible()
 }
 
-test.describe("Issue Board Lens", () => {
-  test("renders the derived pipeline columns with the provider issues in them", async ({
-    page,
-  }) => {
-    await setup(page);
-    await openLens(page);
-    for (const label of ["Backlog", "To Do", "Doing", "Review", "Done"]) {
-      await expect(
-        page.getByRole("separator", { name: `Resize ${label} column` }),
-      ).toBeAttached();
+test.describe('Issue Board Lens', () => {
+  test('renders the derived pipeline columns with the provider issues in them', async ({ page }) => {
+    await setup(page)
+    await openLens(page)
+    for (const label of ['Backlog', 'To Do', 'Doing', 'Review', 'Done']) {
+      await expect(page.getByRole('separator', { name: `Resize ${label} column` })).toBeAttached()
     }
-    await expect(card(page, 2, "Fix the login redirect")).toBeVisible();
-    await expect(card(page, 3, "Ship the beta")).toBeVisible();
-    await expect(page.getByText("Read-only lens ·")).toBeVisible();
-  });
+    await expect(card(page, 2, 'Fix the login redirect')).toBeVisible()
+    await expect(card(page, 3, 'Ship the beta')).toBeVisible()
+    await expect(page.getByText('Read-only lens ·')).toBeVisible()
+  })
 
-  test("card-face tooltips show on hover despite the stretched open button (#2844)", async ({
-    page,
-  }) => {
-    await setup(page);
-    await openLens(page);
-    // Every title-bearing carrier on a card (title, label, milestone, branch, lane-count, avatar)
-    // must be the hit target at its center, not the stretched button.
-    const sel = "[title]:not(a):not(button)";
-    const carriers = page.locator(sel);
-    const n = await carriers.count();
-    expect(n).toBeGreaterThan(0);
-    let milestone = 0;
+  test('card-face tooltips show on hover despite the stretched open button (#2844)', async ({ page }) => {
+    await setup(page)
+    await openLens(page)
+    // Every title-bearing carrier (label, milestone, branch, lane-count, avatar) must be the hit
+    // target at its center, not the stretched button.
+    const carriers = page.locator('[title]:not(a):not(button)')
+    const n = await carriers.count()
+    let milestone = 0
     for (let i = 0; i < n; i++) {
-      const c = carriers.nth(i);
-      if (!(await c.isVisible())) continue;
-      const t = (await c.getAttribute("title")) ?? "";
-      if (
-        !/^(Milestone: |Linked branch: |bug$|zed$|This issue appears)/.test(t)
-      )
-        continue;
-      if (t.startsWith("Milestone: ")) milestone++;
-      const box = (await c.boundingBox())!;
+      const c = carriers.nth(i)
+      if (!(await c.isVisible())) continue
+      const t = (await c.getAttribute('title')) ?? ''
+      if (!/^(Milestone: |Linked branch: |bug$|zed$|This issue appears)/.test(t)) continue
+      if (t.startsWith('Milestone: ')) milestone++
+      const box = (await c.boundingBox())!
       const ok = await c.evaluate(
         (el, [x, y]) => {
-          const hit = document.elementFromPoint(x, y);
-          return hit !== null && el.contains(hit);
+          const hit = document.elementFromPoint(x, y)
+          return hit !== null && el.contains(hit)
         },
         [box.x + box.width / 2, box.y + box.height / 2],
-      );
-      expect(ok, `title="${t}" is reachable`).toBe(true);
+      )
+      expect(ok, `title="${t}" is reachable`).toBe(true)
     }
-    expect(milestone).toBeGreaterThan(0);
-  });
+    expect(milestone).toBeGreaterThan(0)
+  })
 
-  test("a State filter is sent to the server and narrows the cards to its answer", async ({
-    page,
-  }) => {
-    const mock = await setup(page);
-    await openLens(page);
-    await showFilters(page);
-    await page.getByRole("button", { name: /State: All/ }).click();
-    await page.getByRole("menuitem", { name: "State: Open" }).click();
-    await expect(card(page, 3, "Ship the beta")).toHaveCount(0);
-    await expect(card(page, 1, "Write the spec")).toBeVisible();
-    expect(mock.requests.at(-1)?.get("state")).toBe("open");
-    await expect(page).toHaveURL(/[?&]state=open/);
-  });
+  test('a State filter is sent to the server and narrows the cards to its answer', async ({ page }) => {
+    const mock = await setup(page)
+    await openLens(page)
+    await showFilters(page)
+    await page.getByRole('button', { name: /State: All/ }).click()
+    await page.getByRole('menuitem', { name: 'State: Open' }).click()
+    await expect(card(page, 3, 'Ship the beta')).toHaveCount(0)
+    await expect(card(page, 1, 'Write the spec')).toBeVisible()
+    expect(mock.requests.at(-1)?.get('state')).toBe('open')
+    await expect(page).toHaveURL(/[?&]state=open/)
+  })
 
-  test("a Milestone filter is sent to the server and narrows the cards to its answer", async ({
-    page,
-  }) => {
-    const mock = await setup(page);
-    await openLens(page);
-    await expect(card(page, 2, "Fix the login redirect")).toBeVisible();
-    await showFilters(page);
-    await page.getByLabel("Filter by milestone").fill("1.0");
-    await expect.poll(() => mock.requests.at(-1)?.get("milestone")).toBe("1.0");
-    await expect(card(page, 2, "Fix the login redirect")).toHaveCount(0);
-    await expect(card(page, 1, "Write the spec")).toBeVisible();
-    await expect(card(page, 3, "Ship the beta")).toBeVisible();
-    await expect(page).toHaveURL(/[?&]milestone=1\.0/);
-  });
+  test('a Milestone filter is sent to the server and narrows the cards to its answer', async ({ page }) => {
+    const mock = await setup(page)
+    await openLens(page)
+    await expect(card(page, 2, 'Fix the login redirect')).toBeVisible()
+    await showFilters(page)
+    await page.getByLabel('Filter by milestone').fill('1.0')
+    await expect.poll(() => mock.requests.at(-1)?.get('milestone')).toBe('1.0')
+    await expect(card(page, 2, 'Fix the login redirect')).toHaveCount(0)
+    await expect(card(page, 1, 'Write the spec')).toBeVisible()
+    await expect(card(page, 3, 'Ship the beta')).toBeVisible()
+    await expect(page).toHaveURL(/[?&]milestone=1\.0/)
+  })
 
-  test("the Closed filter hides closed issues at the server and the banner says so (#1581)", async ({
-    page,
-  }) => {
-    const mock = await setup(page);
-    await openLens(page);
+  test('the Closed filter hides closed issues at the server and the banner says so (#1581)', async ({ page }) => {
+    const mock = await setup(page)
+    await openLens(page)
     // The API's own default is the pre-#1581 all-states read (the 1.x contract),
     // so the web app always asks for its 50 explicitly.
-    expect(mock.requests[0].get("closed_limit")).toBe("50");
-    await expect(page).not.toHaveURL(/closed_limit=/);
-    await showFilters(page);
-    await page.getByRole("button", { name: /Closed: Last 50/ }).click();
-    await page.getByRole("menuitem", { name: "Closed: Hidden" }).click();
-    await expect(card(page, 3, "Ship the beta")).toHaveCount(0);
-    expect(mock.requests.at(-1)?.get("closed_limit")).toBe("0");
-    await expect(page.getByTestId("lens-closed-note")).toHaveText(
-      "Closed issues hidden",
-    );
-    await expect(page).toHaveURL(/[?&]closed_limit=0/);
-  });
+    expect(mock.requests[0].get('closed_limit')).toBe('50')
+    await expect(page).not.toHaveURL(/closed_limit=/)
+    await showFilters(page)
+    await page.getByRole('button', { name: /Closed: Last 50/ }).click()
+    await page.getByRole('menuitem', { name: 'Closed: Hidden' }).click()
+    await expect(card(page, 3, 'Ship the beta')).toHaveCount(0)
+    expect(mock.requests.at(-1)?.get('closed_limit')).toBe('0')
+    await expect(page.getByTestId('lens-closed-note')).toHaveText('Closed issues hidden')
+    await expect(page).toHaveURL(/[?&]closed_limit=0/)
+  })
 
-  test("a failed refresh keeps the last good board on screen", async ({
-    page,
-  }) => {
-    const mock = await setup(page);
-    await openLens(page);
-    mock.failRefresh = true;
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
-    await expect
-      .poll(() => mock.requests.some((p) => p.get("refresh") === "1"))
-      .toBe(true);
+  test('a failed refresh keeps the last good board on screen', async ({ page }) => {
+    const mock = await setup(page)
+    await openLens(page)
+    mock.failRefresh = true
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+    await expect.poll(() => mock.requests.some((p) => p.get('refresh') === '1')).toBe(true)
     // The degraded provider never replaces the board with the error state.
-    await expect(page.getByText("Could not load the lens")).toHaveCount(0);
-    await expect(card(page, 1, "Write the spec")).toBeVisible();
-    await expect(card(page, 3, "Ship the beta")).toBeVisible();
-  });
-});
+    await expect(page.getByText('Could not load the lens')).toHaveCount(0)
+    await expect(card(page, 1, 'Write the spec')).toBeVisible()
+    await expect(card(page, 3, 'Ship the beta')).toBeVisible()
+  })
+})
