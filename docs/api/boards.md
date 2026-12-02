@@ -113,6 +113,8 @@ Update board fields. `PUT` and `PATCH` are both accepted, and every field is opt
 
 **Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `lane_details_cap` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `commitment_column_uid` (1.3+), `time_zone` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
 
+*(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children mode shows the new name and WIP enforcement. See [WebSockets](websockets.md).
+
 **`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires admin of that group or of one of its ancestor groups (or a site admin with all-content access). Otherwise, or if the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and changes nothing. The check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) or `null` (detach to a personal board) needs only board admin. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
 
 ### `DELETE /api/v1/boards/{id}/`
@@ -3209,6 +3211,8 @@ Children mode. Any role on the board; `404` without access. A board whose
 cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](#public-share-endpoint), which carry none of
 this.
+
+*(1.3+, #2654)* Children mode stays current over the socket: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. See [WebSockets](websockets.md).
 
 `in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column (#2551) are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3, #2370), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
 

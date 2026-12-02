@@ -263,6 +263,8 @@ Update card fields. Requires member or above. Returns `404 Not Found` if the car
 
 **Patchable fields:** `title`, `description`, `priority`, `weight`, `due_date`, `assignee_id`, `label_ids`, `custom_field_values`, `external_ref`
 
+*(1.3+, #2654)* Changing the `title` or `assignee_id` of a card that is a live child also sends `card.children_changed` `{parent_id}` to its parent's board (not for other fields), so the parent's Children tab and Children mode refresh. The same holds for a title or assignee change made through MCP or the Django admin. See [WebSockets](websockets.md).
+
 **`PUT /api/v1/boards/{board_id}/cards/{id}/`** is also accepted, with the same permissions, ownership gate, side effects and errors. The difference is which fields are required. `PATCH` needs none. `PUT` requires `title`, `column` and `swimlane`, as on create; `column` and `swimlane` must be the card's *current* values (see the note below on moving cards), so a `PUT` is in practice a round trip of a card you just read. Any other field a `PUT` leaves out keeps its current value; it is not reset. Prefer `PATCH` for edits.
 
 > **Weight limit:** raising `weight` in a column with a `weight_limit`, on a board with `enforce_weight_limits` on, returns `409` with `weight_limit_exceeded` (same body as a [move](#wip-weight-limit-enforcement)) when the column's total would exceed the limit; a board admin (or the card's assignee, [when enabled](#force-overrides-assignee-basis-reasons-and-audit-since-13-1923)) may override with the optional `?force=true` query parameter. Lowering `weight`, leaving it unchanged, or editing any other field is never blocked, even in a column already over its WIP or weight limit. The WIP limit is not checked, since the column's card count does not change. *Changed in 1.2 (#1428).*
@@ -1627,7 +1629,7 @@ ids only. `card.parent_changed` is also sent when a parent is renamed, moved to
 another column or lane, archived or restored, or when its board, column or lane
 is renamed (#2416, one frame per child board; since #2500 a Django-admin rename sends it too). `card.children_changed` is also
 sent when a child changes a rollup state (#2210), and `card.children_bulk_changed {parent_ids}` (#2500) when a child-board column's
-`is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected. See [WebSockets](websockets.md).
+`is_done` is toggled or the first column changes (REST column update and reorder, and the Django admin alike), one frame per parent board, and only when a live linked child is affected. Since #2654 `card.children_changed` is also sent when a live child's title or assignee changes, and `card.children_bulk_changed {parent_ids: []}` when a child board's name, WIP enforcement or columns change (names no parent; re-read Children mode). See [WebSockets](websockets.md).
 
 ---
 

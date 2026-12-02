@@ -2146,9 +2146,11 @@ def announce_child_shown_changed(card_ids, *, board, actor_id):
     {parent_id}``, once per live parent link of each live child, on commit.
 
     **Why the volume is acceptable** (#2654): a title or assignee edit is a
-    deliberate, low-rate write (not a drag), the frame is the existing ids-only
-    ping (never the title or the assignee, Rule 8), and the parent board's
-    client already coalesces Children mode re-reads to one per 2 s. Zero
+    deliberate write (not a drag), and the frame is the existing ids-only ping
+    (never the title or the assignee, Rule 8). The cost is not bounded by the
+    write rate but per viewer: each frame costs one ``children_rollup`` card
+    read (unchanged by these edits; the price of reusing the frame), and the
+    Children mode re-read is throttled on the client to one per 2 s. Zero
     queries on a parent tier, whose cards cannot be children; else one.
     """
     ids = list(card_ids)
