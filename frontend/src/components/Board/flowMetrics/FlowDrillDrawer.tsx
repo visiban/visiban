@@ -115,7 +115,7 @@ function subColumnNames(columns: StageColumns): Map<string, string> {
  */
 function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<string, string> }) {
   if (split.work === null || split.wait === null) {
-    return <p className="text-xs text-fg-tertiary" data-testid="card-split">No sub-column record, so work and wait are unknown.</p>;
+    return <p className="text-xs text-fg-tertiary" data-testid="card-split">Work and wait are unknown: none of this stage's time was recorded by sub-column.</p>;
   }
   // Without the board's sub-columns (a page that did not pass them) the server's parts stand as sent.
   const resolve = subNames.size > 0;
@@ -128,7 +128,7 @@ function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<strin
     <div className="flex flex-col gap-0.5 text-xs text-fg-tertiary" data-testid="card-split">
       <span>
         Work {formatDays(work)} · wait {formatDays(wait)}
-        {unrecorded >= 0.05 ? ` · no sub-column record ${formatDays(unrecorded)}` : ""}
+        {unrecorded >= 0.05 ? ` · unrecorded ${formatDays(unrecorded)}` : ""}
       </span>
       {parts.length > 0 && (
         <span className="break-words">
@@ -340,7 +340,7 @@ function ExpandedRow({
       {split && <SplitLine split={split} subNames={subNames} />}
       {card && (
         <section aria-label="Transitions section" className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-medium text-fg-tertiary uppercase tracking-wide">Transitions</h4>
+          <h4 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Transitions</h4>
           <Transitions boardId={boardId} card={card} onBeforeRetry={() => regionRef.current?.focus()} timeZone={timeZone} columns={columns} />
         </section>
       )}
@@ -529,7 +529,7 @@ function ColumnBody({
                     aria-expanded={open}
                     aria-controls={open ? `${rowId}-details` : undefined}
                     onClick={() => onChange({ ...selection, expanded: open ? undefined : card.uid, linkMissing: false })}
-                    className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                    className={`group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${open ? "bg-sunken" : ""}`}
                   >
                     {/* The title wraps, never clips (#2747): a row is read in full by keyboard and touch too, not only in a hover title. */}
                     <span className="text-fg-secondary min-w-0 break-words">
@@ -737,7 +737,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
         tabIndex={-1}
         className="relative w-[540px] max-w-full h-full bg-surface border-l border-line shadow-xl flex flex-col outline-none"
       >
-        <div className="flex items-center gap-2 px-5 py-4 border-b border-line shrink-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-4 border-b border-line shrink-0">
           {back && (
             <button
               type="button"
@@ -747,7 +747,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
               ← Back
             </button>
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[8rem] flex-1">
             <h2 className="text-sm font-medium text-fg break-words" title={title}>{title}</h2>
             {selection.kind === "column" && (
               <p className="text-xs text-fg-tertiary">
@@ -765,7 +765,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
             </button>
           )}
           {/* Announced, not a toast: the drawer is modal and the result belongs beside its button. */}
-          <span role="status" className="text-xs text-fg-tertiary shrink-0 empty:hidden">
+          <span role="status" className="text-xs text-fg-tertiary max-sm:basis-full max-sm:order-last sm:shrink-0 empty:hidden">
             {copied === "done" ? "Link copied" : copied === "failed" ? "Could not copy the link" : ""}
           </span>
           <button

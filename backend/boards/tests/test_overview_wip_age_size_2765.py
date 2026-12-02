@@ -27,24 +27,17 @@ GATED_COLUMNS = 6
 # Widest values a float day count serializes to (17 significant digits).
 WIDE = 1234.5678901234567
 ONE_MIB = 1024 * 1024
-# The worst case as measured when the split landed: ``wip_age`` alone is 1,331,556 B
-# (1.27 MiB), of which the split is 1,069,200 B (594 B per gated entry; 262,356 B
-# without it), and the whole Overview response 1,364,766 B (1.30 MiB). That is OVER the 1 MiB the Overview has to fit in
-# (views/analytics.py, #2833), so this bound is a ratchet, not a budget: it documents
-# the worst case and fails if anything grows it further. Bringing it under 1 MiB (a
-# row cap like #2833's, or a leaner entry) is an open decision, tracked by follow-up #2848
-# (which also covers the nightly load test's EXIT_OVERVIEW_PAYLOAD_BYTES bar).
-# Rows with no time and no blocked time are omitted from ``sub_columns``, but this fixture
-# is the real worst case, a card with time in every sub-column of every gated stage, so the
-# omission leaves its size unchanged and the bound stays.
-# Each bound sits ~1.5% above its own measured size, because the byte count differs slightly
-# between environments (CI measured 1,366,056 B for the whole response, 1,290 B more than the
-# local 1,364,766 B; ``wip_age`` alone is 1,331,556 B locally, ~1,332,850 B on CI). ``wip_age``
-# and the whole response are separate quantities and must not share one bound. The headroom
-# absorbs that jitter, yet stays far below the ~150 KB one extra field per sub-column row adds,
-# which is the growth this ratchet exists to catch.
-WIP_AGE_BOUND = 1_352_000
-RESPONSE_BOUND = 1_385_000
+# The worst case at ``limit=300`` as measured when the split landed was 1,331,556 B for
+# ``wip_age`` (1.27 MiB) and 1,364,766 B for the whole Overview (1.30 MiB), over the 1 MiB it
+# has to fit in (views/analytics.py, #2833). #2848 fixed that with a server-side cap of
+# 220 samples on the Overview's ``wip_age`` (``_OVERVIEW_WIP_AGE_SAMPLE_CAP``), a cap on a
+# list ``limit`` already defines as cut, so no field or type changed. These bounds are now a
+# budget: the whole response must stay under 1 MiB, and ``wip_age`` under its own bound.
+# CI measured about 1,290 B more than a local run for the same payload, so the bound has
+# slack; a cap raised past ~230 or one more field per sub-column row would break it.
+OVERVIEW_SAMPLE_CAP = 220
+WIP_AGE_BOUND = ONE_MIB - 30_000
+RESPONSE_BOUND = ONE_MIB
 
 
 class OverviewWipAgeSizeTests(EndpointFixture):
@@ -98,15 +91,27 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         self.assertEqual(resp.status_code, 200, resp.content)
         return resp, resp.json()["wip_age"]
 
-    def test_the_worst_case_at_limit_300_stays_under_its_ratchet(self):
+    def test_the_worst_case_at_limit_300_fits_the_1_mib_budget(self):
         resp, wip_age = self.wip_age({"limit": str(LIMIT)})
-        self.assertEqual(len(wip_age["samples"]), LIMIT)
+        # The cap, not the requested limit, sets the count; the response says it was cut.
+        self.assertEqual(len(wip_age["samples"]), OVERVIEW_SAMPLE_CAP)
         self.assertEqual(wip_age["samples_total"], CARDS)
+        self.assertTrue(wip_age["sampled"])
         size = len(json.dumps(wip_age, separators=(",", ":")).encode())
         self.assertLess(size, WIP_AGE_BOUND)
         self.assertLess(len(resp.content), RESPONSE_BOUND)
-        # Over budget today (see WIP_AGE_BOUND): pinned so a fix shows up here as a change to make.
-        self.assertGreater(len(resp.content), ONE_MIB)
+
+    def test_a_limit_under_the_cap_is_honored(self):
+        _, wip_age = self.wip_age({"limit": "50"})
+        self.assertEqual(len(wip_age["samples"]), 50)
+
+    def test_direct_wip_age_is_not_capped(self):
+        # ``metrics/wip-age`` keeps the caller's ``limit``; only the Overview has the 1 MiB budget.
+        self.real_age = flow_metrics.age
+        with mock.patch.object(flow_metrics, "age", self.worst_case):
+            resp = self.client.get(self.url("wip-age"), {"days": "90", "limit": str(LIMIT)})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(len(resp.json()["samples"]), LIMIT)
 
     def test_the_split_is_most_of_that_size(self):
         # What the bound is guarding: the same samples without the split are a fraction of it.

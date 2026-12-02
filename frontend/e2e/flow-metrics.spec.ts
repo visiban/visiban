@@ -126,6 +126,33 @@ test.describe('flow metrics dashboard', () => {
     await expect(box).toBeFocused()
   })
 
+  test('the column drawer header keeps its title and buttons inside the drawer at 320px (#2847)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await openAnalytics(page)
+    await page.getByTestId('flow-column-box').filter({ hasText: 'Doing' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Doing' })
+    await expect(drawer).toBeVisible()
+    // Make the status text appear whatever the clipboard allows: it is the longest thing the header can hold.
+    await drawer.getByRole('button', { name: 'Copy link' }).click()
+    await expect(drawer.getByRole('status')).not.toBeEmpty()
+    const geometry = await drawer.evaluate((el) => {
+      const header = el.firstElementChild as HTMLElement
+      const bounds = el.getBoundingClientRect()
+      return {
+        scrolls: header.scrollWidth > header.clientWidth,
+        outside: [...header.querySelectorAll('h2, button, [role="status"]')].filter((child) => {
+          const box = child.getBoundingClientRect()
+          return box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5
+        }).length,
+        titleWidth: header.querySelector('h2')!.getBoundingClientRect().width,
+      }
+    })
+    expect(geometry.scrolls).toBe(false)
+    expect(geometry.outside).toBe(0)
+    // The title is never squeezed to a sliver beside the buttons: it wraps onto its own line first.
+    expect(geometry.titleWidth).toBeGreaterThanOrEqual(64)
+  })
+
   test('draws all four charts with direct labels and percentile lines', async ({ page }) => {
     await openAnalytics(page)
     const cycle = page.getByTestId('flow-cycle-time')

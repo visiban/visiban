@@ -1814,7 +1814,18 @@ def _throughput_payload(flow, flow_range, period, grouping, limit=None):
     return payload
 
 
-def _wip_age_payload(flow, flow_range, grouping, limit=None):
+# The most WIP-age samples ``metrics/overview`` sends, whatever its ``limit`` (#2848).
+# With the per-card work/wait split (#2765) a sample is up to ~4.4 KB (six gated
+# stages of four sub-columns, every row non-zero), so ``limit=300`` reached 1.30 MiB
+# against the 1 MiB the Overview must fit in (#2833). 220 samples keep that worst
+# case under it. The field shape is unchanged: ``samples_total`` and ``sampled``
+# already say the list was cut, and every count and percentile is computed on the
+# whole set before the cut. A client that wants more asks ``metrics/wip-age``,
+# which this cap does not touch.
+_OVERVIEW_WIP_AGE_SAMPLE_CAP = 220
+
+
+def _wip_age_payload(flow, flow_range, grouping, limit=None, cap=None):
     payload = flow_metrics.age(flow, flow_range)
     if grouping is not None:
         flow_grouping.group_wip_age(payload, flow, flow_range, grouping)
@@ -1833,7 +1844,7 @@ def _wip_age_payload(flow, flow_range, grouping, limit=None):
         for column in payload["columns"]:
             column["sample_count"] = per_column[column["column_uid"]]
             column["past_p85_count"] = past[column["column_uid"]]
-    _cap_samples(payload, limit)
+    _cap_samples(payload, limit if cap is None or limit is None else min(limit, cap))
     payload["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in payload["samples"]))
     return payload
 
@@ -2702,7 +2713,7 @@ class BoardAnalyticsMixin:
                 "cycle_time": _cycle_time_payload(flow, flow_range, grouping, limit),
                 "throughput": _throughput_payload(flow, flow_range, params["period"], grouping, limit),
                 "cumulative_flow": flow_metrics.cumulative_flow(flow, flow_range),
-                "wip_age": _wip_age_payload(flow, flow_range, grouping, limit),
+                "wip_age": _wip_age_payload(flow, flow_range, grouping, limit, cap=_OVERVIEW_WIP_AGE_SAMPLE_CAP),
                 "dwell": _dwell_payload(flow, flow_range, grouping),
                 "blocked": flow_metrics.blocked_summary(flow, flow_range),
                 "attention": _attention_payload(board, flow, flow_range, limit),

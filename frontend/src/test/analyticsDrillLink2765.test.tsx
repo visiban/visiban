@@ -65,17 +65,17 @@ describe('per-card split (#2765)', () => {
     const split = screen.getByTestId('card-split')
     expect(split).toHaveTextContent('Work 2.0d · wait 3.0d')
     expect(split).toHaveTextContent('Doing 2.0d (1.0d blocked) · Ready 3.0d')
-    expect(split).not.toHaveTextContent('no sub-column record')
+    expect(split).not.toHaveTextContent('unrecorded')
   })
 
   it('says the split is unknown without a record, and gives an unnamed sub-column to no record', () => {
     const unknown = dwellEntries([gated(null, null, 6, [])], new Map())
     const { unmount } = render(<Host pick={{ kind: 'card', uid: 'c3', facts: [], dwell: unknown }} />)
-    expect(screen.getByTestId('card-split')).toHaveTextContent('No sub-column record, so work and wait are unknown.')
+    expect(screen.getByTestId('card-split')).toHaveTextContent("Work and wait are unknown: none of this stage's time was recorded by sub-column.")
     unmount()
     const deleted = dwellEntries([gated(2, 3, 1, [['doing', false, 2, 0], ['gone', true, 3, 0]])], new Map())
     render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell: deleted }} />)
-    expect(screen.getByTestId('card-split')).toHaveTextContent('Work 2.0d · wait 0.0d · no sub-column record 4.0d')
+    expect(screen.getByTestId('card-split')).toHaveTextContent('Work 2.0d · wait 0.0d · unrecorded 4.0d')
   })
 
   it('shows a stage whose zero-time sub-column rows the server omitted as time, not as unrecorded', () => {
@@ -86,7 +86,7 @@ describe('per-card split (#2765)', () => {
     expect(split).toHaveTextContent('Work 2.0d · wait 0.0d')
     expect(split).toHaveTextContent('Doing 2.0d (1.0d blocked)')
     expect(split).not.toHaveTextContent('Ready')
-    expect(split).not.toHaveTextContent('no sub-column record')
+    expect(split).not.toHaveTextContent('unrecorded')
   })
 
   it('shows a recorded card with every row omitted as zero work and wait, not unknown', () => {
@@ -94,7 +94,7 @@ describe('per-card split (#2765)', () => {
     render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell: entries }} />)
     const split = screen.getByTestId('card-split')
     expect(split).toHaveTextContent('Work 0.0d · wait 0.0d')
-    expect(split).not.toHaveTextContent('No sub-column record')
+    expect(split).not.toHaveTextContent('Work and wait are unknown')
   })
 })
 
@@ -107,6 +107,7 @@ describe('column drawer expand-in-place (#2765)', () => {
     expect(second).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(second)
     expect(second).toHaveAttribute('aria-expanded', 'true')
+    expect(second).toHaveClass('bg-sunken')
     const region = dialog.getByRole('region', { name: 'Second details' })
     expect(region).toHaveTextContent('In Build: 5.0d of 8.0d in progress')
     expect(within(region).getByTestId('card-split')).toHaveTextContent('Work 2.0d · wait 3.0d')
@@ -114,7 +115,7 @@ describe('column drawer expand-in-place (#2765)', () => {
     await within(region).findByText('No recorded transitions.')
     await userEvent.click(dialog.getByRole('button', { name: /Third/ }))
     expect(second).toHaveAttribute('aria-expanded', 'false')
-    expect(dialog.getByRole('region', { name: 'Third details' })).toHaveTextContent('No sub-column record')
+    expect(dialog.getByRole('region', { name: 'Third details' })).toHaveTextContent('Work and wait are unknown')
     await userEvent.keyboard('{Escape}')
     expect(dialog.queryByRole('region', { name: 'Third details' })).toBeNull()
     expect(dialog.getByRole('button', { name: /Third/ })).toHaveFocus()

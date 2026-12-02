@@ -619,7 +619,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 | `wip-age` | `samples`, downsampled the same way: the oldest are always kept | `samples_total`, `past_p85_count` (samples older than the cycle-time p85, strict `>`), each column's `sample_count` and `past_p85_count`, `sampled` |
 | `throughput` | each period's `card_uids` (and `by_group[].card_uids`) to the first `limit`; `count` is never cut | `sampled` |
 | `attention` | `items` to the first `limit`, in their usual order: cards in progress first, oldest first, then the rest by days without movement, so a card not in progress is cut before any card in progress | `items_total`, `sampled` |
-| `overview` | each section as its own endpoint does | as above, per section |
+| `overview` | each section as its own endpoint does, except that `wip_age.samples` is cut to at most 220 whatever `limit` is (*changed in 1.3*, #2848: with the per-card split a full list of 300 would pass 1 MiB), so `limit=300` returns 220 and `sampled: true`; use `metrics/wip-age` for more | as above, per section |
 | [`cumulative-flow` with `date`](#flow-metric-day-cards) (#2779) | each `columns[]` entry's `card_uids` to the first `limit` | each entry's `card_uids_total`, `sampled` |
 | [`analytics`](#get-apiv1boardsidanalytics) | the `swimlanes` rows to `limit`, the most stalled and hottest kept in board order (#2548), then the shown rows' `stalled_cards` together to `limit`, the longest-unmoved kept, then the two `*_sub_column_medians` maps emptied (`{}`) on the shown rows past the first 100 the cut ranks (#2833) | `swimlanes_total`, each row's `stalled_cards_total`, `sampled`, `sub_column_medians_truncated`, `sub_column_medians_row_limit` |
 
