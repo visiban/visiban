@@ -39,7 +39,9 @@ is now part of the tools' public (agent-facing) shape, pinned by
 test_mcp_crud.py's ``ToolResultEnvelopeTests``, so do not change it without a
 major version bump.
 """
+import datetime
 import logging
+import re
 
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -1511,6 +1513,7 @@ def card_detail(*, card_id):
 # identical numbers for identical inputs.
 # ---------------------------------------------------------------------------
 
+_FLOW_DEFAULT_WINDOW_DAYS = 90  # REST's ``days`` default
 _FLOW_MAX_WINDOW_DAYS = 365  # REST's ``days`` bound (FlowMetricsQuerySerializer)
 _AGING_HISTORY_DAYS = flow_metrics.DEFAULT_RANGE_DAYS  # REST's default dwell range
 _AGING_MAX_ROWS = 100
@@ -1554,7 +1557,60 @@ def _flow_args_errors(board, *, window_days=None, swimlane_id=None, label_id=Non
     return errors
 
 
-def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None, label_id=None):
+def _flow_date_range(board, *, window_days, from_date, to_date, now):
+    """``(flow_range, errors, window_days, dates)`` for a rolling window or a date range (#2789).
+
+    The REST ``FlowMetricsQuerySerializer`` rules, so MCP cannot reach a range
+    REST refuses, except that MCP is stricter on the format (only ``YYYY-MM-DD``;
+    REST's parser also takes compact and ISO week dates): dates inside its bounds, from <= to, at most
+    ``_MAX_FLOW_RANGE_DAYS`` days, and never both ``window_days`` and dates. A
+    missing end is filled like REST's (``to_date`` today in the board's zone,
+    ``from_date`` the default range before it). ``window_days`` is None and
+    ``dates`` is the resolved ``{"from_date", "to_date"}`` (ISO) when a date range is
+    used; ``dates`` is all None for a rolling window. The range still goes through the loader's
+    admission bounds (``ANALYTICS_MAX_MOVEMENTS``), which MCP never bypasses.
+    """
+    # Imported here: the views package imports DRF view machinery MCP does not otherwise need at import time.
+    from boards.views.analytics import _MAX_FLOW_DATE, _MAX_FLOW_RANGE_DAYS, _MIN_FLOW_DATE
+
+    zone = flow_metrics.zone_of(board)
+    if from_date is None and to_date is None:
+        days = _FLOW_DEFAULT_WINDOW_DAYS if window_days is None else window_days
+        if not (_is_int(days) and 1 <= days <= _FLOW_MAX_WINDOW_DAYS):
+            # ``_flow_args_errors`` reports it; never build a timedelta from an unchecked size (OverflowError).
+            return None, {}, days, {"from_date": None, "to_date": None}
+        return flow_metrics.rolling_range(days, now=now, zone=zone), {}, days, {"from_date": None, "to_date": None}
+    errors = {}
+    if window_days is not None:
+        errors["window_days"] = ["Send either window_days or from_date/to_date, not both."]
+    parsed = {}
+    for name, value in (("from_date", from_date), ("to_date", to_date)):
+        if value is None:
+            continue
+        try:
+            # ``fromisoformat`` also takes ``20260101`` and ISO week dates (``2026-W01-1``), as does REST's DateField;
+            # MCP documents and accepts only YYYY-MM-DD, so it is stricter than REST here.
+            if not (isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value, flags=re.ASCII)):
+                raise ValueError
+            parsed[name] = datetime.date.fromisoformat(value)
+        except ValueError:
+            errors[name] = ["Must be a date in YYYY-MM-DD form."]
+            continue
+        if not _MIN_FLOW_DATE <= parsed[name] <= _MAX_FLOW_DATE:
+            errors[name] = ["Date is out of range."]
+    if errors:
+        return None, errors, None, None
+    end = parsed.get("to_date") or now.astimezone(zone).date()
+    start = parsed.get("from_date") or end - datetime.timedelta(days=flow_metrics.DEFAULT_RANGE_DAYS - 1)
+    if start > end:
+        return None, {"from_date": ["from_date must not be after to_date."]}, None, None
+    if (end - start).days + 1 > _MAX_FLOW_RANGE_DAYS:
+        return None, {"to_date": [f"The date range must not exceed {_MAX_FLOW_RANGE_DAYS} days."]}, None, None
+    dates = {"from_date": start.isoformat(), "to_date": end.isoformat()}
+    return flow_metrics.date_range(start, end, now=now, zone=zone), {}, None, dates
+
+
+def board_flow_metrics(*, board_id, window_days=None, swimlane_id=None, label_id=None, from_date=None, to_date=None):
     """Cycle and lead time, weekly throughput, WIP per column and blocked time for a board.
 
     Every board role may call it. Only cycle time, lead time (#2756) and throughput are the REST
@@ -1578,6 +1634,12 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None, label_id=N
     try:
         board, _role = _resolve_board(user, board_id)
         errors = _flow_args_errors(board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id)
+        # One ``now`` so the range and the flow agree, as in the REST views.
+        now = timezone.now()
+        flow_range, range_errors, window_days, dates = _flow_date_range(
+            board, window_days=window_days, from_date=from_date, to_date=to_date, now=now,
+        )
+        errors.update(range_errors)
         if errors:
             raise ValidationFailed(errors)
     except (CardServiceError, ValidationFailed) as exc:
@@ -1587,9 +1649,6 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None, label_id=N
     # and released in this (sync) thread, the one that runs the replay.
     try:
         with analytics_slot(user, board_id=board.pk, endpoint="mcp_board_flow_metrics", wait=False):
-            # One ``now`` so the range and the flow agree, as in the REST views.
-            now = timezone.now()
-            flow_range = flow_metrics.rolling_range(window_days, now=now, zone=flow_metrics.zone_of(board))
             # Range-bounded like REST's metrics/* endpoints (#2445): every number here
             # (cycle time, throughput, WIP, both blocked shapes) is the same as on a
             # whole-history load (RangeNarrowingServiceTests, BoardFlowMetricsAgedTests).
@@ -1605,6 +1664,7 @@ def board_flow_metrics(*, board_id, window_days=90, swimlane_id=None, label_id=N
             column_ids = {c.uid: c.id for c in flow.columns}
             return {
                 "window_days": window_days,
+                **dates,
                 "swimlane_id": swimlane_id,
                 "label_id": label_id,
                 "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},
@@ -1793,7 +1853,10 @@ def aging_cards(*, board_id, percentile=85, swimlane_id=None, label_id=None):
         return _error_payload(exc)
 
 
-def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None, limit=_ATTENTION_MAX_ROWS):
+def needs_attention(
+    *, board_id, window_days=None, swimlane_id=None, label_id=None, limit=_ATTENTION_MAX_ROWS,
+    from_date=None, to_date=None,
+):
     """The Analytics page's Needs attention list: cards blocked, past the cycle-time p85, or stalled (#2789).
 
     It is the REST ``metrics/attention`` response for ``days=window_days`` and
@@ -1818,6 +1881,11 @@ def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None
         errors = _flow_args_errors(
             board, window_days=window_days, swimlane_id=swimlane_id, label_id=label_id, limit=limit,
         )
+        now = timezone.now()
+        flow_range, range_errors, window_days, dates = _flow_date_range(
+            board, window_days=window_days, from_date=from_date, to_date=to_date, now=now,
+        )
+        errors.update(range_errors)
         if errors:
             raise ValidationFailed(errors)
     except (CardServiceError, ValidationFailed) as exc:
@@ -1825,8 +1893,6 @@ def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None
 
     try:
         with analytics_slot(user, board_id=board.pk, endpoint="mcp_needs_attention", wait=False):
-            now = timezone.now()
-            flow_range = flow_metrics.rolling_range(window_days, now=now, zone=flow_metrics.zone_of(board))
             # REST's metrics/attention loader (``_load_range_flow``), with the same filters.
             flow = flow_metrics.load_range_flow(
                 board, flow_range, now=now, swimlane_id=swimlane_id, label_id=label_id,
@@ -1840,6 +1906,7 @@ def needs_attention(*, board_id, window_days=90, swimlane_id=None, label_id=None
                 )
             return {
                 "window_days": window_days,
+                **dates,
                 "swimlane_id": swimlane_id,
                 "label_id": label_id,
                 "window": {"start": flow_range.start.isoformat(), "end": flow_range.end.isoformat()},

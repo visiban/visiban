@@ -241,7 +241,22 @@ _BOARD_ANALYTICS_RESPONSE = inline_serializer(
             required=False,
             help_text=(
                 "Only with `limit` (#2429): true when a swimlane's `stalled_cards` was cut to it, "
-                "or `swimlanes` was (#2548)."
+                "or `swimlanes` was (#2548), or the sub-column medians were (#2833)."
+            ),
+        ),
+        "sub_column_medians_truncated": serializers.BooleanField(
+            required=False,
+            help_text=(
+                "Only with `limit` (#2833): true when `throughput_sub_column_medians` and "
+                "`age_sub_column_medians` were emptied on the swimlane rows past "
+                "`sub_column_medians_row_limit`, so an empty map there may mean cut, not no samples."
+            ),
+        ),
+        "sub_column_medians_row_limit": serializers.IntegerField(
+            required=False,
+            help_text=(
+                "Only with `limit` (#2833): how many swimlane rows keep their sub-column medians, "
+                "the rows the `limit` cut ranks first."
             ),
         ),
         "swimlanes_total": serializers.IntegerField(
@@ -711,6 +726,46 @@ class _HeatmapCard(NamedTuple):
     stalled: dict | None
 
 
+def _swimlane_row_rank(item):
+    """Sort key for ``(index, row)``: most worth reading first (#2548); the cut and the medians cap (#2833) share it."""
+    index, sw = item
+    levels = [*sw["age_heat_level"].values(), *sw["throughput_heat_level"].values()]
+    cells = [*sw["age_avg_days_per_column"].values(), *sw["throughput_avg_days_per_column"].values()]
+    return (
+        -len(sw["stalled_cards"]),
+        -levels.count("high"),
+        -levels.count("warning"),
+        -sum(v is not None for v in cells),
+        index,
+    )
+
+
+# At most this many heatmap rows carry the two sub-column median maps when the
+# request has a ``limit`` (#2833). Each median row adds up to ~3.1 KB (1,000
+# lanes, 6 gated columns of 4 sub-columns, both modes: 1.56 MiB at ``limit=300``),
+# so 100 rows keep that worst case under the 1 MiB the Overview must fit in.
+_SUB_COLUMN_MEDIANS_ROW_CAP = 100
+
+
+def _cap_sub_column_medians(rows):
+    """Empty the two sub-column median maps on all but the most worth-reading rows (#2833).
+
+    Returns whether any row lost a non-empty map. The field shape is unchanged
+    (the same keys, an empty object where a row lost them), the rows kept are the
+    ones ``_cut_swimlane_rows`` ranks first, and a request without ``limit`` never
+    reaches this.
+    """
+    carrying = [
+        (i, sw) for i, sw in enumerate(rows) if sw["throughput_sub_column_medians"] or sw["age_sub_column_medians"]
+    ]
+    if len(carrying) <= _SUB_COLUMN_MEDIANS_ROW_CAP:
+        return False
+    for _, sw in sorted(carrying, key=_swimlane_row_rank)[_SUB_COLUMN_MEDIANS_ROW_CAP:]:
+        sw["throughput_sub_column_medians"] = {}
+        sw["age_sub_column_medians"] = {}
+    return True
+
+
 def _cut_swimlane_rows(rows, limit):
     """At most ``limit`` heatmap rows, the ones most worth reading, in board order (#2548).
 
@@ -725,19 +780,7 @@ def _cut_swimlane_rows(rows, limit):
     outside ``swimlanes`` (``board_medians``, ``blocked``) was computed from every
     lane before this runs.
     """
-    def rank(item):
-        index, sw = item
-        levels = [*sw["age_heat_level"].values(), *sw["throughput_heat_level"].values()]
-        cells = [*sw["age_avg_days_per_column"].values(), *sw["throughput_avg_days_per_column"].values()]
-        return (
-            -len(sw["stalled_cards"]),
-            -levels.count("high"),
-            -levels.count("warning"),
-            -sum(v is not None for v in cells),
-            index,
-        )
-
-    kept = sorted(sorted(enumerate(rows), key=rank)[:limit])
+    kept = sorted(sorted(enumerate(rows), key=_swimlane_row_rank)[:limit])
     return [sw for _, sw in kept]
 
 
@@ -2251,7 +2294,11 @@ class BoardAnalyticsMixin:
                 # the cut, so a kept row reads exactly as it does uncapped.
                 swimlane_results = _cut_swimlane_rows(swimlane_results, limit)
                 sampled = True
+            medians_truncated = False
             if limit is not None:
+                # After the row cut, so the cap spends its rows on the lanes that are shown (#2833).
+                medians_truncated = _cap_sub_column_medians(swimlane_results)
+                sampled = sampled or medians_truncated
                 # One cut across the board, not per swimlane (#2429): a 1,000-lane
                 # board with a few stalled cards each is thousands of cards, and the
                 # heatmap reads only each lane's count. The cut keeps the board's
@@ -2280,7 +2327,15 @@ class BoardAnalyticsMixin:
                 "sub_columns": {col.name: stage_subs[col.uid] for col in gated_columns},
                 # Additive (#2834): cards left out of Age mode (current dwell) for broken or missing history.
                 "age_excluded_incomplete_history": age_excluded,
-                **({"sampled": sampled, "swimlanes_total": swimlanes_total} if limit is not None else {}),
+                **(
+                    {
+                        "sampled": sampled, "swimlanes_total": swimlanes_total,
+                        # Additive (#2833): the median maps were emptied on rows past the cap.
+                        "sub_column_medians_truncated": medians_truncated,
+                        "sub_column_medians_row_limit": _SUB_COLUMN_MEDIANS_ROW_CAP,
+                    }
+                    if limit is not None else {}
+                ),
             })
 
     @extend_schema(

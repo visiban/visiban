@@ -9,6 +9,7 @@ Time is frozen by patching ``django.utils.timezone.now``: the tools and the REST
 views both read the wall clock, and a drift of a second would turn the exact
 percentile assertions into flakes.
 """
+import datetime
 import inspect
 import re
 from unittest import mock
@@ -22,10 +23,12 @@ if not settings.MCP_SERVER_ENABLED:  # pragma: no cover - exercised only in the 
         allow_module_level=True,
     )
 
+
 from django.core.cache import cache
 from django.db import connection
 from django.test import SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import SCOPE_MCP_READ, SCOPE_READ, PersonalAccessToken, User
@@ -664,6 +667,92 @@ class LabelFilterAndAttentionTests(McpFlowFixture):
         self.assertEqual(denied, missing)
 
 
+    # from_date/to_date (#2789): pinned to the REST endpoints for the same range.
+    def dates(self, start_days_ago, end_days_ago):
+        today = timezone.now().date()
+        return {
+            "from_date": (today - datetime.timedelta(days=start_days_ago)).isoformat(),
+            "to_date": (today - datetime.timedelta(days=end_days_ago)).isoformat(),
+        }
+
+    def test_date_range_matches_the_rest_endpoints(self):
+        self.seed_attention()
+        dates = self.dates(40, 1)
+        result = self.call("board_flow_metrics", board_id=self.board.id, label_id=self.label.id, **dates)
+        rest = self.rest("cycle-time", {"label_id": self.label.id, **dates})
+        self.assertEqual(result["cycle_time"]["sample_size"], rest["sample_size"])
+        self.assertEqual(result["cycle_time"]["percentiles"], rest["percentiles"])
+        self.assertIsNone(result["window_days"])
+        self.assertEqual((result["from_date"], result["to_date"]), (dates["from_date"], dates["to_date"]))
+        attention = self.call("needs_attention", board_id=self.board.id, **dates)
+        rest_attention = self.rest("attention", {"limit": 100, **dates})
+        self.assertEqual(attention["items"], rest_attention["items"])
+        self.assertEqual(attention["items_total"], rest_attention["items_total"])
+
+    def test_rolling_window_echoes_no_dates_and_keeps_the_default(self):
+        for tool in ("board_flow_metrics", "needs_attention"):
+            with self.subTest(tool=tool):
+                result = self.call(tool, board_id=self.board.id)
+                self.assertEqual(result["window_days"], 90)
+                self.assertIsNone(result["from_date"])
+                self.assertIsNone(result["to_date"])
+
+    def test_one_open_end_is_filled_like_rest(self):
+        only_from = self.dates(10, 0)["from_date"]
+        result = self.call("board_flow_metrics", board_id=self.board.id, from_date=only_from)
+        self.assertEqual(result["from_date"], only_from)
+        self.assertEqual(result["to_date"], timezone.now().astimezone(flow_metrics.zone_of(self.board)).date().isoformat())
+        only_to = self.dates(0, 5)["to_date"]
+        result = self.call("needs_attention", board_id=self.board.id, to_date=only_to)
+        self.assertEqual(result["to_date"], only_to)
+
+    def test_invalid_ranges_are_refused(self):
+        good = self.dates(10, 1)
+        cases = {
+            "both window and dates": ({"window_days": 30, **good}, "window_days"),
+            "reversed": ({"from_date": good["to_date"], "to_date": good["from_date"]}, "from_date"),
+            "too long": ({"from_date": "2020-01-01", "to_date": "2026-01-01"}, "to_date"),
+            "not a date": ({"from_date": "yesterday"}, "from_date"),
+            "iso week date (REST accepts, MCP does not)": ({"from_date": "2026-W01-1"}, "from_date"),
+            "compact iso (REST accepts, MCP does not)": ({"from_date": "20260101"}, "from_date"),
+            "not a string": ({"to_date": 20260101}, "to_date"),
+            "out of bounds": ({"from_date": "1900-01-01", "to_date": "1900-02-01"}, "from_date"),
+        }
+        for tool in ("board_flow_metrics", "needs_attention"):
+            for name, (args, field) in cases.items():
+                with self.subTest(tool=tool, case=name):
+                    result = self.call(tool, board_id=self.board.id, **args)
+                    self.assertIn(field, result["error"]["errors"])
+
+    def test_an_oversized_window_is_a_validation_error_not_a_crash(self):
+        for tool in ("board_flow_metrics", "needs_attention"):
+            for bad in (10**12, 0, 366, True):
+                with self.subTest(tool=tool, window_days=bad):
+                    result = self.call(tool, board_id=self.board.id, window_days=bad)
+                    self.assertIn("window_days", result["error"]["errors"])
+
+    def test_a_366_day_range_is_the_largest_accepted(self):
+        today = timezone.now().date()
+        ok = self.call(
+            "board_flow_metrics", board_id=self.board.id,
+            from_date=(today - datetime.timedelta(days=365)).isoformat(), to_date=today.isoformat(),
+        )
+        self.assertNotIn("error", ok)
+        over = self.call(
+            "board_flow_metrics", board_id=self.board.id,
+            from_date=(today - datetime.timedelta(days=366)).isoformat(), to_date=today.isoformat(),
+        )
+        self.assertIn("to_date", over["error"]["errors"])
+
+    def test_date_range_keeps_the_board_access_check(self):
+        outsider = User.objects.create_user(username="range_outsider", password="pw")
+        for tool in ("board_flow_metrics", "needs_attention"):
+            with self.subTest(tool=tool):
+                denied = self.call(tool, user=outsider, board_id=self.board.id, **self.dates(5, 1))
+                self.assertIn("error", denied)
+                self.assertNotIn("from_date", denied)
+
+
 class FlowToolsTransportTests(McpTestCase):
     """Through the real transport: registration, scope, and the compute throttle."""
 
@@ -687,6 +776,30 @@ class FlowToolsTransportTests(McpTestCase):
                 result = self._result(body)
                 self.assertFalse(result["isError"])
                 self.assertNotIn("error", result["structuredContent"]["result"])
+
+    def test_date_range_is_advertised_and_reaches_the_tool(self):
+        # The transport wiring, not ``tools.*`` directly: a server.py that dropped from_date would fail here.
+        _, body = self.client_.post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, token=self.raw_token)
+        listed = {t["name"]: t for t in _parse_sse(body)["result"]["tools"]}
+        for name in ("board_flow_metrics", "needs_attention"):
+            with self.subTest(tool=name):
+                self.assertIn("from_date", listed[name]["inputSchema"]["properties"])
+                self.assertIn("to_date", listed[name]["inputSchema"]["properties"])
+                # window_days defaults to null in the schema; the description says what null means.
+                self.assertIn("null", listed[name]["description"])
+        status, body = self._tools_call(
+            "board_flow_metrics", self.raw_token,
+            {"board_id": self.board.id, "from_date": "2026-01-01", "to_date": "2026-01-31"},
+        )
+        result = self._result(body)["structuredContent"]["result"]
+        self.assertNotIn("error", result)
+        self.assertEqual((result["from_date"], result["to_date"]), ("2026-01-01", "2026-01-31"))
+        _, body = self._tools_call(
+            "needs_attention", self.raw_token, {"board_id": self.board.id, "from_date": "2026-01-01", "to_date": "2026-01-31"},
+        )
+        result = self._result(body)["structuredContent"]["result"]
+        self.assertNotIn("error", result)
+        self.assertEqual((result["from_date"], result["to_date"]), ("2026-01-01", "2026-01-31"))
 
     def test_a_domain_error_is_an_error_result(self):
         status, body = self._tools_call("aging_cards", self.raw_token, {"board_id": self.board.id, "percentile": 100})

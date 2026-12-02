@@ -23,7 +23,7 @@ import FlowDrillDrawer from "./FlowDrillDrawer";
 import FlowSection from "./FlowSection";
 import { resolveZone } from "./flowFormat";
 import { getBoardAnalytics } from "../../../api/boards";
-import { exportCsv, loadViewMode, rowsCapped, saveViewMode } from "./heatmap";
+import { exportCsv, exportNeedsRefetch, loadViewMode, saveViewMode } from "./heatmap";
 import type { AnalyticsData, ViewMode } from "./heatmap";
 import HeadlineTiles from "./HeadlineTiles";
 import { DEFAULT_DAYS } from "./useAnalyticsFilters";
@@ -300,7 +300,7 @@ export default function AnalyticsOverview({
   const exportHeatmap = async (data: AnalyticsData | null) => {
     if (exportRequest.current) return;
     setExportFailed(null);
-    if (data && !rowsCapped(data)) {
+    if (data && !exportNeedsRefetch(data)) {
       exportCsv(data, mode);
       return;
     }
