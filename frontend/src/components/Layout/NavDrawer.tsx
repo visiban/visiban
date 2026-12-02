@@ -285,7 +285,6 @@ export default function NavDrawer({ user }: { user: User }) {
             to={href}
             aria-current={current ? "page" : undefined}
             className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}
-            aria-label={`${node.group.name}, group, ${plural(countBoards(node), "board", "boards")}`}
             style={depth > 0 ? { paddingLeft: `${0.75 + stepIndentRem(depth)}rem` } : undefined}
           >
             <FolderIcon className="w-4 h-4 text-fg-tertiary" />

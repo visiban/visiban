@@ -220,7 +220,7 @@ Upstream/downstream is derived from card links (`GET /boards/flows/`, ids only, 
 6. **Stepped drawer indent:** `stepIndentRem` gives 16px per group level for levels 1 to 3, then 8px.
 7. **Non-blocking decoration failure:** one quiet notice at the end of its section ("Downstream boards didn't load. Everything else works.") with a bordered Retry; the `role="status"` loading line is always mounted (empty, `sr-only`) and gets its text after 2 seconds, because a live region mounted with its text is often not announced. Never block the surface the decoration sits on.
 
-Group links are named "<group>, group, N boards", and the boards listed under a group (only those that feed other boards) form a `ul` labeled "Boards in <group> that feed other boards".
+Group links are named by their content ("<group> N boards"; no aria-label, which axe flags as label-content-name-mismatch), and the boards listed under a group (only those that feed other boards) form a `ul` labeled "Boards in <group> that feed other boards".
 
 ## Global search entry (Row 1)
 

@@ -83,7 +83,7 @@ describe('flow model (#2643)', () => {
     expect(homeGroupName(onboarding, groups)).toBe('Delivery')
     expect(homeGroupName(followups, groups)).toBe('Personal')
     expect(homeGroupName(board(9, 'X', 77), groups)).toBe('Personal')
-    expect([1, 2, 3, 4, 6].map(stepIndentRem)).toEqual([1, 2, 3, 3.5, 4.5])
+    expect([1, 2, 3, 4, 6].map((n) => stepIndentRem(n))).toEqual([1, 2, 3, 3.5, 4.5])
   })
 })
 
@@ -152,7 +152,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(toggle).toHaveTextContent('2')
     // Sales Pipeline is listed under its group, which keeps its own name and count.
     expect(screen.getByRole('list', { name: 'Boards in Revenue that feed other boards' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Revenue, group, 2 boards' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Revenue 2 boards' })).toBeInTheDocument()
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const list = screen.getByRole('list', { name: 'Downstream of Sales Pipeline' })
