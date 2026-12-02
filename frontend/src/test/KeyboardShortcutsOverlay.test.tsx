@@ -82,7 +82,7 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getByText('Switch to Board view')).toBeInTheDocument()
     expect(screen.getByText('Switch to Summary view')).toBeInTheDocument()
-    expect(screen.getByText('Switch to History view')).toBeInTheDocument()
+    expect(screen.getByText('Open full history')).toBeInTheDocument()
     expect(screen.getByText('Switch to Analytics view')).toBeInTheDocument()
   })
 
@@ -154,7 +154,7 @@ describe('KeyboardShortcutsOverlay', () => {
 
   it('keeps the overflow-menu shortcut documented (#853)', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
-    expect(screen.getByText('Open the overflow menu')).toBeInTheDocument()
+    expect(screen.getByText('Open the More board actions menu (Full history, Keyboard shortcuts)')).toBeInTheDocument()
   })
 
   it('calls onClose when the close button is clicked', () => {

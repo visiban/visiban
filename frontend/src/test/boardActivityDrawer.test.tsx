@@ -93,7 +93,7 @@ describe("BoardActivityDrawer", () => {
   it("calls onOpenHistory when full history link is clicked", () => {
     const onOpenHistory = vi.fn();
     render(<BoardActivityDrawer {...defaultProps} onOpenHistory={onOpenHistory} />);
-    fireEvent.click(screen.getByRole("button", { name: /open the full history view/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Full history" }));
     expect(onOpenHistory).toHaveBeenCalledTimes(1);
   });
 
@@ -317,7 +317,7 @@ describe("BoardActivityDrawer", () => {
       expect(screen.getByRole("tab", { name: "Recent" })).toHaveAttribute("aria-selected", "true");
       expect(screen.getByRole("tab", { name: "Archived" })).toHaveAttribute("aria-selected", "false");
       expect(screen.getByTestId("drawer-tab-underline")).toHaveClass("bg-primary-emphasis");
-      expect(screen.getByRole("button", { name: /open the full history view/i })).toHaveClass("text-fg-secondary");
+      expect(screen.getByRole("button", { name: "Full history" })).toHaveClass("text-fg");
       expect(screen.getByRole("tab", { name: "Recent" })).toHaveFocus();
       expect(screen.getByRole("button", { name: "Filter activity" })).toBeInTheDocument();
     });

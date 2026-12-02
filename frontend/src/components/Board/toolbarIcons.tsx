@@ -73,3 +73,15 @@ export const ExportIcon: ReactNode = (
     <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+/**
+ * Full history (#2763): a clock with a counter-clockwise arrow. The board's ⋮ menu item and the Activity
+ * drawer footer button use this same node so the entry point reads the same in both places.
+ */
+export const HistoryIcon: ReactNode = (
+  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5" />
+    <path d="M12 7v5l3 2" />
+  </svg>
+);

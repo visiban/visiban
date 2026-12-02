@@ -58,7 +58,7 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       rows: [
         { key: "B", description: "Switch to Board view" },
         { key: "S", description: "Switch to Summary view" },
-        { key: "H", description: "Switch to History view" },
+        { key: "H", description: "Open full history" },
         { key: "A", description: "Switch to Analytics view" },
         ...(showLens ? [{ key: "L", description: "Switch to Lens view" }] : []),
       ],
@@ -71,7 +71,7 @@ function buildSections(showLens: boolean): ShortcutSection[] {
         { key: "E", description: "Collapse or expand everything" },
         { key: "C", description: "Collapse the hovered swimlane" },
         { key: "Y", description: "Toggle the Archived tab of the Activity drawer" },
-        { key: ".", description: "Open the overflow menu" },
+        { key: ".", description: "Open the More board actions menu (Full history, Keyboard shortcuts)" },
         { key: formatShortcut({ mod: true, key: "," }), description: "Open board settings" },
         { key: formatShortcut({ mod: true, shift: true, key: "L" }), description: "Switch card layout (compact / expanded)" },
         { key: formatShortcut({ mod: true, key: "\\" }), description: "Toggle the activity drawer" },

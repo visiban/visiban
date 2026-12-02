@@ -153,7 +153,7 @@ test.describe('board phone layout', () => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
     // View has no button of its own on phones: the Filter button opens it (#2340).
     await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters and view options', /activity drawer/, 'More board actions']) {
+    for (const name of ['Filters and view options', 'Activity and history', 'More board actions']) {
       const btn = toolbar.getByRole('button', { name })
       await expect(btn).toBeVisible()
       const box = await btn.boundingBox()
@@ -162,7 +162,7 @@ test.describe('board phone layout', () => {
       // Icon-only: the visible label is gone, the accessible name stays.
       expect(box!.width).toBeLessThan(60)
     }
-    for (const tab of ['Board', 'Summary', 'History', 'Analytics']) {
+    for (const tab of ['Board', 'Summary', 'Analytics']) {
       await expect(toolbar.getByRole('button', { name: new RegExp(`^${tab}`) })).toBeVisible()
     }
     await expect(page.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
@@ -366,7 +366,7 @@ test.describe('board phone layout', () => {
     expect(await smallControls(page, ['[role="group"][aria-label="Saved filters"]'])).toEqual([])
     await page.keyboard.press('Escape')
     // Activity drawer.
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     await expect(page.getByTestId('activity-drawer')).toBeVisible()
     expect(await smallControls(page, ['[data-testid="activity-drawer"]'])).toEqual([])
     await page.getByTestId('activity-drawer').getByRole('button', { name: 'Close activity drawer' }).click()

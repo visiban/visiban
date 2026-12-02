@@ -1327,14 +1327,14 @@ describe('BoardView', () => {
       expect(screen.queryByTestId('archived-panel')).not.toBeInTheDocument()
     })
 
-    it('view tabs expose platform-agnostic aria-keyshortcuts (B/S/H/A)', () => {
+    it('view tabs expose platform-agnostic aria-keyshortcuts (B/S/A); there is no History tab (#2763)', () => {
       render(<BoardView {...defaultProps()} />)
       // Every view-tab button is exposed with its single-key shortcut so
       // screen readers announce the binding (per the noise-budget rule:
       // single-key / single-modifier only → aria-keyshortcuts).
       expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-keyshortcuts', 'B')
       expect(screen.getByRole('button', { name: 'Summary' })).toHaveAttribute('aria-keyshortcuts', 'S')
-      expect(screen.getByRole('button', { name: 'History' })).toHaveAttribute('aria-keyshortcuts', 'H')
+      expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
       // Analytics button carries an inner Beta pill — match on accessible name starting with "Analytics".
       expect(screen.getByRole('button', { name: /^Analytics/ })).toHaveAttribute('aria-keyshortcuts', 'A')
     })
@@ -2063,11 +2063,11 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       expect(screen.getByTestId('card-detail')).toBeInTheDocument()
 
-      const toggle = screen.getByRole('button', { name: 'Open activity drawer' })
+      const toggle = screen.getByRole('button', { name: 'Activity and history' })
       fireEvent.click(toggle)
       expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
       expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Close activity drawer', pressed: true })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Activity and history', pressed: true })).toBeInTheDocument()
 
       act(() => {
         window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 1 } }))
@@ -2090,7 +2090,7 @@ describe('BoardView', () => {
     it('a ?card= link arriving while the drawer is open shows only the card sheet', () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [openCardFixture] }) })
       render(<BoardView {...defaultProps()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Open activity drawer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
       expect(screen.getByRole('complementary', { name: 'Activity' })).toBeInTheDocument()
       act(() => { mockLiveSetParams?.(new URLSearchParams("card=1")) })
       expect(screen.getByTestId('card-detail')).toBeInTheDocument()
@@ -2099,10 +2099,10 @@ describe('BoardView', () => {
 
     it('closing the drawer returns focus to the Activity button', () => {
       render(<BoardView {...defaultProps()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Open activity drawer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
       expect(screen.getByRole('tab', { name: 'Recent' })).toHaveFocus()
-      fireEvent.click(screen.getByRole('button', { name: 'Close activity drawer', pressed: true }))
-      expect(screen.getByRole('button', { name: 'Open activity drawer' })).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Activity and history', pressed: true }))
+      expect(screen.getByRole('button', { name: 'Activity and history' })).toHaveFocus()
     })
 
     it('Y opens the drawer on its Archived tab and a second Y closes it', () => {
@@ -2120,7 +2120,7 @@ describe('BoardView', () => {
 
     it('the Activity button opens Recent and Cmd+\\ toggles the drawer', () => {
       render(<BoardView {...defaultProps()} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Open activity drawer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
       expect(screen.getByRole('tab', { name: 'Recent' })).toHaveAttribute('aria-selected', 'true')
       fireEvent.keyDown(document, { key: '\\', metaKey: true })
       expect(screen.queryByRole('complementary', { name: 'Activity' })).not.toBeInTheDocument()
@@ -3117,7 +3117,7 @@ describe('BoardView', () => {
       const toolbar = screen.getByTestId('board-toolbar')
       expect(toolbar.querySelectorAll('.w-px')).toHaveLength(0)
       expect(within(toolbar).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-      for (const name of [/^Filters/, 'View', 'Open activity drawer']) {
+      for (const name of [/^Filters/, 'View', 'Activity and history']) {
         expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
       }
       // Controls that left the toolbar are not direct buttons any more.
@@ -3140,13 +3140,12 @@ describe('BoardView', () => {
       expect(screen.queryByText(/Space.*drag to pan/)).not.toBeInTheDocument()
     })
 
-    it('the overflow menu advertises the shortcuts overlay key only (Export and Board settings carry no hint, #2450)', () => {
+    it('the overflow menu advertises H for Full history and ? for Keyboard shortcuts (#2763)', () => {
       Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true })
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
       expect(overflowItem(/^Keyboard shortcuts/)).toHaveTextContent('?')
-      expect(overflowItem(/^Export board/)).not.toHaveTextContent('⌘')
-      expect(overflowItem(/^Board settings/)).not.toHaveTextContent('⌘')
+      expect(overflowItem(/^Full history/)).toHaveTextContent('H')
     })
 
     it('Filters and Activity drawer tooltips name the control; the drawer advertises its shortcut', () => {
@@ -3155,7 +3154,7 @@ describe('BoardView', () => {
       render(<BoardView {...defaultProps()} />)
       // The Filter panel wraps its button in the tooltip's span so it can keep its own trigger ref.
       expect(screen.getByLabelText('Filters').parentElement?.getAttribute('data-tooltip')).toBe('Filters (F shows the filter bar)')
-      expect(screen.getByLabelText('Open activity drawer').getAttribute('data-tooltip')).toBe('Open activity drawer (⌘\\)')
+      expect(screen.getByLabelText('Activity and history').getAttribute('data-tooltip')).toBe('Activity and history (⌘\\)')
     })
 
     it('non-Mac platform renders Ctrl/Shift shortcut labels', () => {
@@ -3163,7 +3162,7 @@ describe('BoardView', () => {
       Object.defineProperty(navigator, 'userAgentData', { value: undefined, configurable: true })
       render(<BoardView {...defaultProps()} />)
       expect(exportBtn().getAttribute('data-tooltip')).toBe('Export board Ctrl+Shift+E')
-      expect(screen.getByLabelText('Open activity drawer').getAttribute('data-tooltip')).toBe('Open activity drawer (Ctrl+\\)')
+      expect(screen.getByLabelText('Activity and history').getAttribute('data-tooltip')).toBe('Activity and history (Ctrl+\\)')
     })
 
     it('Live indicator has role=status', () => {
@@ -3227,10 +3226,26 @@ describe('BoardView', () => {
       expect(summaryBtn.textContent).not.toContain('Beta')
     })
 
-    it('History tab does not render a "Beta" badge', () => {
+    // #2763: History left the tab row but keeps its URL; ?view=history renders full history under the
+    // same tab strip, with no tab marked current.
+    it('?view=history renders full history with no tab current', () => {
+      mockSearchParams = new URLSearchParams('view=history')
       render(<BoardView {...defaultProps()} />)
-      const historyBtn = screen.getByRole('button', { name: 'History' })
-      expect(historyBtn.textContent).not.toContain('Beta')
+      const strip = screen.getByTestId('view-tab-strip')
+      expect(within(strip).queryByRole('button', { current: 'page' })).not.toBeInTheDocument()
+      expect(within(strip).queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
+      expect(within(strip).getByTestId('history-location')).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('the History location marker is absent on the board view', () => {
+      render(<BoardView {...defaultProps()} />)
+      expect(screen.queryByTestId('history-location')).not.toBeInTheDocument()
+    })
+
+    it('h opens full history (#2763 keeps the shortcut)', () => {
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'h' })
+      expect((mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams()).get('view')).toBe('history')
     })
 
     // #2395: every view's toolbar wraps its tabs in the same scrolling strip, so on a phone the
@@ -3238,7 +3253,6 @@ describe('BoardView', () => {
     it.each([
       ['board', 'Board'],
       ['summary', 'Summary'],
-      ['history', 'History'],
       ['analytics', /^Analytics/],
     ] as const)('the %s view renders its tabs inside the view tab strip', (view, tab) => {
       mockSearchParams = new URLSearchParams(`view=${view}`)
@@ -3438,44 +3452,30 @@ describe('BoardView', () => {
       expect(screen.getByRole('button', { name: 'More board actions' })).toBeInTheDocument()
     })
 
-    it('overflow menu lists Export board, Board settings and Keyboard shortcuts for an admin (#2450)', async () => {
+    it('overflow menu lists exactly Full history and Keyboard shortcuts, even for an admin (#2763 supersedes #2450)', async () => {
       render(<BoardView currentUser={fakeUser} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
-      // The reference menu order; the toolbar buttons stay (#2435).
-      expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace(/\?$/, ''))).toEqual(['Export board', 'Board settings', 'Keyboard shortcuts'])
+      // Export and Board settings stay labeled toolbar buttons (#2435); their menu copies are gone.
+      expect(screen.getAllByRole('menuitem').map((m) => m.textContent?.replace(/[H?]$/, ''))).toEqual(['Full history', 'Keyboard shortcuts'])
+      expect(screen.queryByRole('menuitem', { name: /Export board|Board settings/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('menuitem', { name: /Replay onboarding tour/ })).not.toBeInTheDocument()
       // Layout, archived and drawer actions live in the View menu / Activity drawer, not here.
       expect(screen.queryByRole('menuitem', { name: /layout|density|archived|activity|drawer/i })).not.toBeInTheDocument()
     })
 
-    it('overflow Export board and Board settings open the same surfaces as the toolbar buttons (#2450)', async () => {
+    it('overflow Full history opens the history view (#2763)', async () => {
       const user = userEvent.setup()
       render(<BoardView currentUser={fakeUser} />)
       await user.click(screen.getByRole('button', { name: 'More board actions' }))
-      await user.click(screen.getByRole('menuitem', { name: 'Export board' }))
-      expect(await screen.findByRole('dialog', { name: /Export board/i })).toBeInTheDocument()
-      await user.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: /Export board/i })).not.toBeInTheDocument())
-      await user.click(screen.getByRole('button', { name: 'More board actions' }))
-      await user.click(screen.getByRole('menuitem', { name: 'Board settings' }))
-      expect(screen.getByTestId('settings-modal')).toBeInTheDocument()
+      await user.click(screen.getByRole('menuitem', { name: /^Full history/ }))
+      expect((mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams)(new URLSearchParams()).get('view')).toBe('history')
     })
 
-    it('overflow menu drops Board settings for a non-admin and Export when the viewer cannot export (#2450)', async () => {
+    it('a viewer who cannot export still gets the same two overflow items (#2763)', async () => {
       mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'member' }) })
       render(<BoardView currentUser={fakeUser} />)
       await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
-      expect(screen.queryByRole('menuitem', { name: /Export board|Board settings/ })).not.toBeInTheDocument()
-      expect(screen.getAllByRole('menuitem')).toHaveLength(1)
-      expect(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ })).toBeInTheDocument()
-    })
-
-    it('overflow menu keeps Export for a viewer who may export, without Board settings (#2450)', async () => {
-      mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer' }) })
-      render(<BoardView currentUser={fakeUser} />)
-      await userEvent.setup().click(screen.getByRole('button', { name: 'More board actions' }))
-      expect(screen.getByRole('menuitem', { name: 'Export board' })).toBeInTheDocument()
-      expect(screen.queryByRole('menuitem', { name: 'Board settings' })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('menuitem')).toHaveLength(2)
     })
 
     it('overflow menuitems carry a visible keyboard-focus ring (#1234)', async () => {
@@ -5392,9 +5392,9 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
 
     it('Open history keeps the lane sort params and only switches the view', () => {
       setup('view=board&lsort=name&lsort_dir=r')
-      fireEvent.click(screen.getByRole('button', { name: 'Open activity drawer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
       mockSetSearchParams.mockClear()
-      fireEvent.click(screen.getByRole('button', { name: /open the full history view/i }))
+      fireEvent.click(screen.getByRole('button', { name: 'Full history' }))
       const write = mockSetSearchParams.mock.calls.at(-1)![0] as (p: URLSearchParams) => URLSearchParams
       const next = write(new URLSearchParams('view=board&lsort=name&lsort_dir=r'))
       expect(next.get('view')).toBe('history')

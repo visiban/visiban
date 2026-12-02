@@ -8,7 +8,7 @@ Open a card's **History** tab to see every movement and field change, newest fir
 
 **The big picture:** every card keeps a full audit trail of movements and field changes. Movement records are append-only, and deleting a card keeps them.
 
-**Go deeper:** the board-level **History** tab shows movements across every card; see [Board-level movement history](#board-level-movement-history).
+**Go deeper:** the board's **Full history** (in the Activity drawer and the toolbar's **⋮** menu, or press <kbd>H</kbd>) shows movements across every card; see [Board-level movement history](#board-level-movement-history).
 
 ## Viewing history
 
@@ -194,7 +194,7 @@ Movement records include `card_uid`, `card_title`, `from_column_name`, `to_colum
 
 > **Added in 1.0**
 
-The board toolbar's **History** tab shows movements across every card on the board, alongside the per-card timeline. See [Board & Cards — History view](board.md#history-view) for the UI description.
+The board's **Full history** (the **Full history** button in the Activity drawer, the **⋮** menu item, or <kbd>H</kbd>) shows movements across every card on the board, alongside the per-card timeline. See [Board & Cards — History view](board.md#history-view) for the UI description.
 
 ### API
 

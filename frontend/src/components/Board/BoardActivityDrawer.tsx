@@ -3,6 +3,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { formatRelativeTime } from "../../utils/date";
 import { formatShortcut } from "../../utils/platform";
 import ActiveMark from "../Common/ActiveMark";
+import { HistoryIcon } from "./toolbarIcons";
 import { useIsLargeViewport } from "../../hooks/useIsLargeViewport";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import Avatar from "../Common/Avatar";
@@ -435,7 +436,7 @@ export default function BoardActivityDrawer({
         )}
         {windowTruncated && filtered.length > 0 && (
           <p data-testid="activity-feed-truncated" className="text-xs text-fg-muted py-2.5 border-t border-line">
-            Showing the {ACTIVITY_FEED_LIMIT} most recent activities. Older ones are in the full History view.
+            Showing the {ACTIVITY_FEED_LIMIT} most recent activities. Older ones are in Full history.
           </p>
         )}
       </div>
@@ -448,12 +449,17 @@ export default function BoardActivityDrawer({
 
       {/* Footer */}
       <div className="px-4 py-2 border-t border-line text-xs text-fg-muted flex items-center justify-between">
+        {/* #2763: the History tab left the tab row, so this is a visible button, not a text link. Same label,
+            icon and `H` hint as the board ⋮ menu's Full history item. */}
         <button
           type="button"
           onClick={onOpenHistory}
-          className="text-fg-secondary underline hover:text-fg transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded"
+          aria-keyshortcuts="H"
+          className="inline-flex items-center gap-1.5 h-9 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
-          Open the full History view
+          {HistoryIcon}
+          Full history
+          <kbd aria-hidden="true" className="font-sans text-xs text-fg-muted">H</kbd>
         </button>
         <span className="text-fg-muted">{formatShortcut({ mod: true, key: "\\" })} to close</span>
       </div>

@@ -660,8 +660,9 @@ Right-click a card to act on it without opening it: show its read-only summary (
 | `f` | Toggle the filter bar |
 | `/` | Open the filter bar and focus the search input |
 | `?` | Show / hide the keyboard shortcuts overlay |
-| `.` | Open the overflow menu in the board toolbar |
-| `b` / `s` / `h` / `a` | Switch to the Board / Summary / History / Analytics view |
+| `.` | Open the **⋮** (More board actions) menu in the board toolbar |
+| `b` / `s` / `a` | Switch to the Board / Summary / Analytics view |
+| `h` | Open Full history (the full movement table) |
 | `l` | Switch to the Lens view (when Issue Board Lens is connected) |
 | `e` | Collapse or expand every swimlane and column at once; screen readers hear "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" |
 | `c` | Collapse the swimlane you last hovered |
@@ -1011,7 +1012,7 @@ See [Analytics](analytics.md) for details on the Summary and Analytics views.
 
 > **Added in 1.0**
 
-The **History** tab in the board toolbar shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page.
+**Full history** shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page. Open it with the **Full history** button at the bottom of the **Activity** drawer, the **Full history** item in the toolbar's **⋮** menu, or <kbd>H</kbd>. Its address is still `/boards/<id>?view=history`, so older bookmarks and links keep working. While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> Before 1.3, History was a tab of its own (#2763).
 
 When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **History** tab shows the same note.
 
@@ -1220,7 +1221,7 @@ The **Filter** button beside the tabs opens a small panel with two choices. Sele
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
-The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Open the full History view** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
+The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
 
 ## Board sharing
 

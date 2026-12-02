@@ -183,7 +183,7 @@ test.describe('Lens toolbar at 1440px', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await setup(page)
     await page.goto(`/boards/${BOARD_FULL.id}?view=board`, { timeout: 60_000 })
-    const names = ['Board', 'Lens', 'Summary', 'History']
+    const names = ['Board', 'Lens', 'Summary']
     const tabBox = (name: string) => boxOf(page.getByRole('button', { name, exact: true }))
     await expect(page.getByRole('button', { name: 'Lens', exact: true })).toBeVisible({ timeout: 30_000 })
     await showsView(page, 'Board')

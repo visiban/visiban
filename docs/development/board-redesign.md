@@ -57,9 +57,9 @@ The column grid is one CSS grid template shared by the header row, every lane's 
 
 Screenshots: `board-dark.png`, `menus.png`.
 
-- **Tabs:** Board, Summary, History, Analytics. History stays a full view and keeps its URL. The active tab is bold with a 2px `primary` underline.
+- **Tabs:** Board, Summary, Analytics (#2763 removed History). Full history keeps its URL (`?view=history`) and `h`; it opens from the Activity drawer footer's **Full history** button and the `⋯` menu, and while open the tab row ends with a non-interactive "History" location marker. The active tab is bold with a 2px `primary` underline.
 - **Buttons, right-aligned:** Filter, View, Activity, Export (download icon), Settings (gear icon), then the `⋯` kebab. No divider: Row 2 has none. Bordered, 36px tall, icon plus label. Export shows when the viewer can export and Settings for admins; tooltips read "Export board ⌘⇧E" and "Board settings ⌘," (#2435). A button whose panel is open, or Filter while any filter is active, takes the selected treatment (see [Design tokens](#design-tokens)); Filter also shows the count of active filters.
-- **Overflow menu:** Export board (when the viewer can export), Board settings (admins) and Keyboard shortcuts, as the reference draws it (#2450). Export and Settings also stay as toolbar buttons (#2435), so the menu repeats them.
+- **Overflow menu:** exactly Full history and Keyboard shortcuts (#2763). #2450's Export board and Board settings items are superseded: Export and Settings stay labeled toolbar buttons (#2435), so the copies only made the menu look like a second Settings. The Activity button is named "Activity and history".
 - **Connection status:** the existing `ConnectionStatus` component, last in the row.
 - **Board name:** the last breadcrumb crumb, inside the `h1`: a button labeled "\<board\>, switch board" that opens the 360px "Switch board" popover (Starred, Recent on this device, then the rest of the group; a bottom sheet on phones). Admins rename through the Rename button beside it (#2473).
 - **Board status pill:** beside the star in Row 1. Same data and menu as today.
