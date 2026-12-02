@@ -54,7 +54,16 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   const [flows, setFlows] = useState<BoardFlowLink[]>([]);
   const [flowsStatus, setFlowsStatus] = useState<"loading" | "loaded" | "failed">("loading");
   const flowsSeq = useRef(0);
-  const reloadFlows = useCallback(() => {
+  const flowsLoadedAt = useRef(0);
+  const flowsStatusRef = useRef(flowsStatus);
+  flowsStatusRef.current = flowsStatus;
+  // A drawer open refetches at most every 30s (perf-check, #2643): the pairs
+  // are cheap but polling on every open adds up. Retry and a failed load
+  // always fetch. No server-side cache: it would need invalidating on every
+  // link, archive and membership change, and a stale entry could list a pair
+  // the viewer may no longer see.
+  const reloadFlows = useCallback((force = false) => {
+    if (!force && flowsStatusRef.current === "loaded" && Date.now() - flowsLoadedAt.current < 30_000) return;
     const seq = ++flowsSeq.current;
     setFlowsStatus((prev) => (prev === "failed" ? "loading" : prev));
     // Through a resolved promise so a throw (or a test's API mock without
@@ -63,6 +72,7 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
       .then(() => listBoardFlows())
       .then((links) => {
         if (seq !== flowsSeq.current) return;
+        flowsLoadedAt.current = Date.now();
         setFlows(links);
         setFlowsStatus("loaded");
       })

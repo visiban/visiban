@@ -55,6 +55,38 @@ class BoardFlowsTests(TestCase):
         BoardMembership.objects.create(board=self.onboard, user=child_only, role=Role.ADMIN)
         self.assertEqual(self._get(child_only), {"links": []})
 
+    def test_visibility_matches_get_board_roles_for_every_rung(self):
+        """Group inheritance flows down only, and a stored role outside the enum
+        grants nothing (#1112, #1721): the pairs follow ``get_board_roles``."""
+        from boards.models import Board
+        from boards.permissions import GROUP_ANCESTOR_SELECT_RELATED, get_board_roles
+        from groups.models import Group, GroupMembership
+
+        top = Group.objects.create(name="Top 2643", owner=self.owner)
+        sub = Group.objects.create(name="Sub 2643", owner=self.owner, parent=top)
+        Board.objects.filter(pk__in=[self.sales.pk, self.onboard.pk]).update(group=sub)
+
+        inherited = _make_user("fl2643_inherited")
+        GroupMembership.objects.create(group=top, user=inherited, role=GroupMembership.Role.MEMBER)
+        # A member of a subgroup gets nothing from boards in its ancestors.
+        upward = _make_user("fl2643_upward")
+        Board.objects.filter(pk=self.sales.pk).update(group=top)
+        GroupMembership.objects.create(group=sub, user=upward, role=GroupMembership.Role.MEMBER)
+        # An invalid stored role on one end blocks inheritance there too.
+        invalid = _make_user("fl2643_invalid")
+        GroupMembership.objects.create(group=top, user=invalid, role=GroupMembership.Role.MEMBER)
+        BoardMembership.objects.create(board=self.onboard, user=invalid, role="bogus_role")
+
+        pair = [{"upstream": self.sales.pk, "downstream": self.onboard.pk}]
+        self.assertEqual(self._get(inherited)["links"], pair)
+        self.assertEqual(self._get(upward)["links"], [])
+        self.assertEqual(self._get(invalid)["links"], [])
+        boards = list(Board.objects.select_related(GROUP_ANCESTOR_SELECT_RELATED).filter(pk__in=[self.sales.pk, self.onboard.pk]))
+        for user, expected in ((inherited, pair), (upward, []), (invalid, [])):
+            roles = get_board_roles(user, boards)
+            both = roles[self.sales.pk] is not None and roles[self.onboard.pk] is not None
+            self.assertEqual(both, bool(expected), user.username)
+
     def test_site_admin_sees_every_pair(self):
         admin = _make_user("fl2643_admin")
         admin.can_access_all_content = True

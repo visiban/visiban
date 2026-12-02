@@ -54,6 +54,8 @@ export const DOWNSTREAM_PREVIEW = 5;
  * that left the list since (deleted, access revoked) out too. A board is
  * never its own downstream board, and a pair listed twice counts once.
  */
+const NAME_COLLATOR = new Intl.Collator();
+
 export function buildFlowIndex(flows: BoardFlowLink[] | undefined, boards: Board[]) {
   const byId = new Map(boards.map((b) => [b.id, b]));
   const down = new Map<number, Board[]>();
@@ -65,10 +67,12 @@ export function buildFlowIndex(flows: BoardFlowLink[] | undefined, boards: Board
     const d = byId.get(downstream);
     if (!u || !d || upstream === downstream || seen.has(key)) continue;
     seen.add(key);
-    down.set(upstream, [...(down.get(upstream) ?? []), d]);
-    up.set(downstream, [...(up.get(downstream) ?? []), u]);
+    if (!down.has(upstream)) down.set(upstream, []);
+    if (!up.has(downstream)) up.set(downstream, []);
+    down.get(upstream)!.push(d);
+    up.get(downstream)!.push(u);
   }
-  const byName = (a: Board, b: Board) => a.name.localeCompare(b.name) || a.id - b.id;
+  const byName = (a: Board, b: Board) => NAME_COLLATOR.compare(a.name, b.name) || a.id - b.id;
   for (const list of [...down.values(), ...up.values()]) list.sort(byName);
   return { down, up };
 }

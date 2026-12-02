@@ -198,7 +198,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
     renderDrawer(value)
     expect(screen.getByText('Downstream boards didn’t load. Everything else works.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(value.reloadFlows).toHaveBeenCalledTimes(2)
+    expect(value.reloadFlows).toHaveBeenLastCalledWith(true)
   })
 
   describe('slow load', () => {
@@ -226,7 +226,10 @@ describe('useLoadShellNavData flows (#2643)', () => {
     expect(result.current.flows).toEqual(flows)
 
     mockListBoardFlows.mockRejectedValueOnce(new Error('boom'))
+    // Within 30s of a load a plain reload is skipped; Retry forces one.
     act(() => result.current.reloadFlows!())
+    expect(mockListBoardFlows).toHaveBeenCalledTimes(1)
+    act(() => result.current.reloadFlows!(true))
     await waitFor(() => expect(result.current.flowsStatus).toBe('failed'))
     // The last pairs stay until a load succeeds.
     expect(result.current.flows).toEqual(flows)

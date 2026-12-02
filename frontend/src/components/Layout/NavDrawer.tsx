@@ -343,7 +343,7 @@ export default function NavDrawer({ user }: { user: User }) {
                   <span className="flex-1">Downstream boards didn&rsquo;t load. Everything else works.</span>
                   <button
                     type="button"
-                    onClick={() => reloadFlows?.()}
+                    onClick={() => reloadFlows?.(true)}
                     className="inline-flex items-center h-7 max-sm:h-11 px-2 rounded border border-line-strong bg-surface text-fg font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
                     Retry
