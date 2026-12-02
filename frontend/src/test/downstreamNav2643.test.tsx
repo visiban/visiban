@@ -151,7 +151,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveTextContent('2')
     // Sales Pipeline is listed under its group, which keeps its own name and count.
-    expect(screen.getByRole('list', { name: 'Revenue' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Boards in Revenue that feed other boards' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Revenue, group, 2 boards' })).toBeInTheDocument()
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -190,7 +190,10 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(within(list).getAllByRole('link')).toHaveLength(5)
     fireEvent.click(within(list).getByRole('button', { name: 'Show all 7 downstream boards of Sales Pipeline' }))
     expect(within(list).getAllByRole('link')).toHaveLength(7)
-    expect(within(list).queryByRole('button')).toBeNull()
+    const fewer = within(list).getByRole('button', { name: 'Show fewer downstream boards of Sales Pipeline' })
+    expect(fewer).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(fewer)
+    expect(within(list).getAllByRole('link')).toHaveLength(5)
   })
 
   it('shows one quiet notice with Retry when the load fails', () => {
@@ -207,7 +210,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
 
     it('says it is loading only after two seconds', () => {
       renderDrawer(navData({ flows: [], flowsStatus: 'loading' }))
-      expect(screen.queryByRole('status')).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent('')
       act(() => { vi.advanceTimersByTime(2000) })
       expect(screen.getByRole('status')).toHaveTextContent('Loading downstream boards…')
     })

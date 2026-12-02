@@ -126,7 +126,9 @@ export default function NavDrawer({ user }: { user: User }) {
 
   // Upstream -> downstream (#2643). Links change on other boards, so the
   // pairs are refetched each time the drawer opens; until they land, the
-  // drawer renders without toggles and nothing moves when they arrive.
+  // drawer renders without toggles; on first load they appear (and feeding
+  // boards gain a row under their group). A reload keeps the last pairs, so
+  // later opens do not shift.
   const flowIndex = useMemo(() => buildFlowIndex(flows, boards), [flows, boards]);
   const [pref, setPref] = useState(readDownstreamPref);
   const updatePref = (next: DownstreamPref) => {
@@ -240,21 +242,24 @@ export default function NavDrawer({ user }: { user: User }) {
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
                       <span className="min-w-0 truncate">{d.name}</span>
                       {home !== ownHome && (
-                        <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-[11px] text-fg-tertiary">{home}</span>
+                        <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs text-fg-tertiary">{home}</span>
                       )}
                     </Link>
                   </li>
                 );
               })}
-              {!showAll && downs.length > DOWNSTREAM_PREVIEW && (
+              {downs.length > DOWNSTREAM_PREVIEW && (
                 <li>
+                  {/* Stays mounted, switching label, so focus never drops (#2487 rule). */}
                   <button
                     type="button"
+                    aria-expanded={showAll}
+                    aria-controls={listId}
                     onClick={() => updatePref({ ...pref, all: toggleId(pref.all, b.id) })}
-                    aria-label={`Show all ${downs.length} downstream boards of ${b.name}`}
+                    aria-label={showAll ? `Show fewer downstream boards of ${b.name}` : `Show all ${downs.length} downstream boards of ${b.name}`}
                     className={`${ROW_BASE} min-h-[34px] w-full text-left text-fg-secondary hover:bg-surface-hover hover:text-fg`}
                   >
-                    Show all {downs.length}
+                    {showAll ? "Show fewer" : `Show all ${downs.length}`}
                   </button>
                 </li>
               )}
@@ -290,7 +295,7 @@ export default function NavDrawer({ user }: { user: User }) {
             </span>
           </Link>
           {upstreamIn(node).length > 0 && (
-            <ul aria-label={node.group.name} className="flex flex-col gap-0.5 pt-0.5">
+            <ul aria-label={`Boards in ${node.group.name} that feed other boards`} className="flex flex-col gap-0.5 pt-0.5">
               {upstreamIn(node).map((b) => flowBoardRow(b, depth + 1))}
             </ul>
           )}
@@ -350,9 +355,10 @@ export default function NavDrawer({ user }: { user: User }) {
                   </button>
                 </div>
               )}
-              {flowsStatus === "loading" && slowFlows && (
-                <p role="status" className="px-3 py-2 text-xs text-fg-muted">Loading downstream boards…</p>
-              )}
+              {/* Always mounted so the text is announced when it appears. */}
+              <p role="status" className={flowsStatus === "loading" && slowFlows ? "px-3 py-2 text-xs text-fg-muted" : "sr-only"}>
+                {flowsStatus === "loading" && slowFlows ? "Loading downstream boards…" : ""}
+              </p>
               {personalBoards.length > 0 && <Section title="Personal boards">{personalBoards.map((personalBoard) => flowBoardRow(personalBoard, 0))}</Section>}
             </>
           )}
