@@ -1096,7 +1096,7 @@ BOARDS = [
             ("Offline mode pilot", "Try offline mode at the two least connected locations.", 0, 3, "medium", "jordan", (), [], 2, 35),
             ("Remote runbook", "Write the self-service runbook for locations with no on-site help.", 0, 3, "low", None, (), [], 9, 40),
             ("Wave 4 schedule confirmation", "Customer confirms the cutover weekend.", 0, 3, "medium", "admin", ("Customer action",), [], 1, 21),
-            ("Regional go-live", "Cut over the regional offices.", 4, 1, "high", "admin", (), [], 2, None),
+            ("Regional go-live", "Cut over the regional offices once the rehearsal passes.", 0, 1, "high", "admin", (), [], 2, 12),
         ],
         "card_fields": [
             ("Workstream", "dropdown", ["Data", "Training", "Integrations", "Cutover"], True,

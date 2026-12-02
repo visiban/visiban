@@ -1730,14 +1730,35 @@ class DemoSiteRolloutBoardTests(TestCase):
         value = SwimlaneCustomFieldValue.objects.get(swimlane=lane, field_definition__name="Target go-live")
         self.assertEqual(value.value, (timezone.localdate() + datetime.timedelta(days=12)).isoformat())
 
+    def test_each_wave_cards_agree_with_its_target_go_live(self):
+        """The board answers "which waves are ready to go live", so a wave that
+        has not reached its target date cannot hold a Complete card, and a wave
+        past its date holds nothing before Stabilizing."""
+        spec = self.spec()
+        names = [c[0] for c in spec["columns"]]
+        lanes = [n for n, _c in spec["swimlanes"]]
+        for lane_i, lane in enumerate(lanes):
+            marker, offset = spec["swimlane_field_values"][lane]["Target go-live"]
+            self.assertEqual(marker, "days_from_today")
+            cols = [c[2] for c in spec["cards"] if c[3] == lane_i]
+            if offset > 0:
+                self.assertNotIn(names.index("Complete"), cols, lane)
+            else:
+                self.assertGreaterEqual(min(cols), names.index("Stabilizing"), lane)
+
     @override_settings(**_DEMO_SITE_SETTINGS)
     def test_a_reseed_writes_the_same_board(self):
         def snapshot():
             board = Board.objects.get(name="Rollout Waves")
-            return sorted(
-                (c.title, c.column.name, c.swimlane.name, c.priority, c.assignee_id)
-                for c in Card.objects.filter(board=board).select_related("column", "swimlane")
+            cards = sorted(
+                (c.title, c.column.name, c.swimlane.name, c.priority, c.assignee_id, tuple(sorted(c.labels.values_list("name", flat=True))))
+                for c in Card.objects.filter(board=board).select_related("column", "swimlane").prefetch_related("labels")
             )
+            lane_values = sorted(
+                (v.swimlane.name, v.field_definition.name, v.value)
+                for v in SwimlaneCustomFieldValue.objects.filter(swimlane__board=board).select_related("swimlane", "field_definition")
+            )
+            return cards, lane_values
 
         _seed(demo_site=True)
         first = snapshot()
