@@ -125,8 +125,9 @@ python manage.py seed_demo_data --force --wipe --demo-site
 | **Simple Kanban** | one lane (Team), four columns |
 | **Customer Implementation** | child board of Sales Territory (Overlay) |
 | **Platform Program** | parent board of Software Team |
+| **Rollout Waves** | rollout wave (batches of customer sites cut over together) |
 
-- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11 and Platform Program id 12.
+- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12 and Rollout Waves id 13.
 - **List order:** Sales Territory (Overlay) is listed first.
 - **Content:** [What `--demo-site` seeds](../maintainers/demo-site-content.md) lists what each board shows, and the visitor's saved filters and notifications.
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.

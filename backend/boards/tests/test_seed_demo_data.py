@@ -864,6 +864,7 @@ class SeedDemoSiteTests(TestCase):
     #: first-run board (#2600) and the two connected boards (#2598).
     OTHER_BOARD_NAMES = {
         "Product Roadmap (Trello import)", "Simple Kanban", "Customer Implementation", "Platform Program",
+        "Rollout Waves",  # the multi-site rollout showcase (#1406)
     }
 
     @staticmethod
@@ -1163,7 +1164,7 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         )
         self.assertFalse(Board.objects.filter(owner=visitor).exists())
         boards = Board.objects.all()
-        self.assertEqual(boards.count(), 12)  # the demo board + the eleven demo-site boards
+        self.assertEqual(boards.count(), 13)  # the demo board + the twelve demo-site boards (Rollout Waves, #1406)
         for board in boards:
             membership = BoardMembership.objects.get(board=board, user=visitor)
             self.assertEqual(membership.role, BoardMembership.Role.MEMBER, board.name)
@@ -1448,7 +1449,7 @@ class SeedDemoSiteEntityBoardsTests(TestCase):
     """#1389: the swimlane-as-entity boards, as the visitor sees them."""
 
     #: The five boards #1389 added, each with exactly three pinned row fields.
-    ENTITY_BOARDS = SeedDemoSiteTests.BOARD_NAMES[1:]
+    ENTITY_BOARDS = SeedDemoSiteTests.BOARD_NAMES[1:] + ["Rollout Waves"]
 
     @classmethod
     def setUpTestData(cls):
@@ -1664,6 +1665,84 @@ class DemoSiteResetIsDeterministicTests(TestCase):
     @pytest.mark.slow
     def test_wipe_and_reseed_reproduces_the_same_content_before_utc_midnight(self):
         self._assert_reseed_reproduces_at(self._yesterday_at(23))
+
+
+class DemoSiteRolloutBoardTests(TestCase):
+    """#1406: the multi-site rollout showcase, with its own lane entity and row fields."""
+
+    @staticmethod
+    def spec():
+        from boards.management.commands._demo_site_data import BOARDS, ROLLOUT_BOARD_NAME
+
+        return next(b for b in BOARDS if b["name"] == ROLLOUT_BOARD_NAME)
+
+    def test_the_spec_is_distinct_from_the_boards_it_must_not_overlap(self):
+        from boards.management.commands._demo_site_data import BOARDS
+
+        spec = self.spec()
+        self.assertNotEqual(spec["name"], "Customer Implementation")
+        others = [b for b in BOARDS if b["name"] != spec["name"]]
+        # The "seed skips an existing name" rule would silently drop a duplicate.
+        self.assertEqual(len({b["name"] for b in BOARDS}), len(BOARDS))
+        for name in ("Property Management", "Sales Territory", "Customer Implementation"):
+            other = next(b for b in others if b["name"] == name)
+            self.assertFalse({f[0] for f in other["swimlane_fields"]} & {f[0] for f in spec["swimlane_fields"]}, name)
+            self.assertFalse({n for n, _c in other["labels"]} & {n for n, _c in spec["labels"]}, name)
+            self.assertFalse({f[0] for f in other["card_fields"]} & {f[0] for f in spec["card_fields"]}, name)
+
+    def test_the_spec_follows_the_entity_board_pattern(self):
+        spec = self.spec()
+        self.assertEqual(len(spec["swimlanes"]), 4)
+        self.assertTrue(16 <= len(spec["cards"]) <= 20)
+        pinned = [f for f in spec["swimlane_fields"] if f[3] and not f[4]]
+        self.assertEqual(len(pinned), 3)
+        self.assertEqual(len([f for f in spec["swimlane_fields"] if f[4]]), 1)
+        for values in spec["swimlane_field_values"].values():
+            self.assertEqual(set(values), {f[0] for f in spec["swimlane_fields"]})
+        # A spread of card ages: some fresh, some past the aging line.
+        ages = {c[8] for c in spec["cards"]}
+        self.assertTrue(min(ages) <= 1 and max(ages) >= 8)
+        # Reserved-domain URLs only, and no pricing / tier language.
+        text = repr(spec)
+        self.assertNotIn("http://", text)
+        for url in [v for vals in spec["card_field_values"].values() for v in vals.values() if str(v).startswith("https://")]:
+            self.assertRegex(url, r"^https://[a-z.]+\.example\.com/")
+        for word in ("pricing", "tier", "seat", "license", "licence", "subscription"):
+            self.assertNotIn(word, text.lower())
+
+    @override_settings(**_DEMO_SITE_SETTINGS)
+    def test_seeded_board_counts_and_field_visibility(self):
+        _seed(demo_site=True)
+        spec = self.spec()
+        board = Board.objects.get(name=spec["name"])
+        self.assertEqual(board.swimlanes.count(), 4)
+        live = Card.objects.filter(board=board, archived_at__isnull=True)
+        self.assertEqual(live.count(), len(spec["cards"]))
+        self.assertEqual(
+            set(SwimlaneCustomFieldDefinition.objects.filter(board=board, show_on_row=True).values_list("name", flat=True)),
+            {"Wave lead", "Target go-live", "Sites in wave"},
+        )
+        hidden = SwimlaneCustomFieldDefinition.objects.get(board=board, is_admin_only=True)
+        self.assertEqual(hidden.name, "Sponsor of record")
+        self.assertFalse(hidden.show_on_row)
+        # The row date counts from the day of the reset, not a fixed date.
+        lane = board.swimlanes.get(name="Wave 2: Regional offices")
+        value = SwimlaneCustomFieldValue.objects.get(swimlane=lane, field_definition__name="Target go-live")
+        self.assertEqual(value.value, (timezone.localdate() + datetime.timedelta(days=12)).isoformat())
+
+    @override_settings(**_DEMO_SITE_SETTINGS)
+    def test_a_reseed_writes_the_same_board(self):
+        def snapshot():
+            board = Board.objects.get(name="Rollout Waves")
+            return sorted(
+                (c.title, c.column.name, c.swimlane.name, c.priority, c.assignee_id)
+                for c in Card.objects.filter(board=board).select_related("column", "swimlane")
+            )
+
+        _seed(demo_site=True)
+        first = snapshot()
+        _seed(demo_site=True, wipe=True, force=True)
+        self.assertEqual(snapshot(), first)
 
 
 class DemoSiteDataModuleTests(TestCase):
@@ -1906,7 +1985,7 @@ class DemoSiteHistoryReconciliationTests(TestCase):
         from boards.tests.history_reconciliation import board_history_problems
 
         boards = Board.objects.order_by("id")
-        self.assertEqual(boards.count(), 12)
+        self.assertEqual(boards.count(), 13)
         for board in boards:
             with self.subTest(board.name):
                 self.assertEqual(board_history_problems(board, imported=board.name in (OVERLAY, TRELLO)), {})
@@ -2169,6 +2248,7 @@ class OverlayBoardUrlTests(TransactionTestCase):
         (10, "Simple Kanban"),  # appended after the sample boards (#2600), same reason
         (11, "Customer Implementation"),  # connected boards (#2598), appended: no earlier id moves
         (12, "Platform Program"),
+        (13, "Rollout Waves"),  # #1406, appended last: no earlier id moves
     ]
 
     @pytest.mark.slow
@@ -2221,8 +2301,8 @@ class DemoSiteSimpleBoardTests(TestCase):
     def test_is_appended_after_the_showcase_boards_and_other_urls_hold(self):
         from boards.management.commands._demo_site_data import BOARDS
 
-        # The connected boards (#2598) are appended after it, so no earlier id moves.
-        self.assertEqual(BOARDS[-3]["name"], "Simple Kanban")
+        # The connected boards (#2598) and the rollout board (#1406) are appended after it, so no earlier id moves.
+        self.assertEqual(BOARDS[-4]["name"], "Simple Kanban")
         self.assertEqual(list(Board.objects.order_by("pk").values_list("name", flat=True))[9], "Simple Kanban")
         # The board list is ordered by -updated_at (Board.Meta); the seeder touches
         # the overlay last (#2456), so it is listed first, ahead of Simple Kanban.
@@ -2252,8 +2332,8 @@ class DemoSiteTrelloBoardTests(TestCase):
         from boards.management.commands._demo_site_data import BOARDS
 
         # The simple board (#2600) and the connected boards (#2598) are appended
-        # after the Trello import, so the Trello board is fourth to last and the overlay board is still index 4.
-        self.assertEqual(BOARDS[-4], {"name": TRELLO, "trello": "trello_export.json"})
+        # after the Trello import, so (with the rollout board, #1406) the Trello board is fifth to last and the overlay board is still index 4.
+        self.assertEqual(BOARDS[-5], {"name": TRELLO, "trello": "trello_export.json"})
         self.assertTrue(Board.objects.filter(name=TRELLO).exists())
         # A TestCase never resets the sequences, so the absolute pk (6) is only
         # provable after reset_database (test_overlay_board_keeps_its_url);
@@ -2347,7 +2427,7 @@ class SeedWipeChangeFeedTests(TestCase):
         _seed(demo_site=True, wipe=True)
         existing = set(Board.objects.values_list("pk", flat=True))
         gone = before - existing
-        self.assertEqual(len(gone), 12)
+        self.assertEqual(len(gone), 13)
         for board_id in gone:
             self.assertEqual(
                 BoardEvent.objects.filter(board_id=board_id, event="board.deleted").count(), 1, board_id,

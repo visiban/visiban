@@ -103,6 +103,10 @@ SIMPLE_BOARD_NAME = "Simple Kanban"
 IMPLEMENTATION_BOARD_NAME = "Customer Implementation"
 PROGRAM_BOARD_NAME = "Platform Program"
 
+#: The multi-site rollout showcase (#1406); a different name from the
+#: Customer Implementation board on purpose, because the seed skips an existing name.
+ROLLOUT_BOARD_NAME = "Rollout Waves"
+
 BOARDS = [
     {
         "name": "Software Team",
@@ -1046,6 +1050,121 @@ BOARDS = [
         "swimlane_field_values": {},
         "checklists": {},
         "relations": [],
+        "external_refs": {},
+    },
+    # A multi-site rollout showcase (#1406), appended last so no earlier board
+    # moves. Its swimlane entity is the rollout WAVE (a batch of customer sites
+    # cut over together), which neither Property Management (property / unit /
+    # vendor), Sales Territory (account / deal) nor the Customer Implementation
+    # board (one lane per customer) uses. Cards are the readiness work for a wave,
+    # so the question the board answers is about timing, not about one account.
+    # Every date is relative to the reset day and nothing here reads the clock
+    # or ``random``. A distinct name matters: the seed skips a board whose name
+    # already exists, so this can never reuse "Customer Implementation".
+    {
+        "name": ROLLOUT_BOARD_NAME,
+        "description": "Cutting a customer's sites over in waves. Which waves are ready to go live, and what is each one waiting on?",
+        "columns": [
+            ("Scheduled", "#6B7280", False),
+            ("Preparing", "#3B82F6", False),
+            ("Cutover", "#F59E0B", False),
+            ("Stabilizing", "#8B5CF6", False),
+            ("Complete", "#10B981", True),
+        ],
+        "swimlanes": [
+            ("Wave 1: Pilot sites", "#3B82F6"), ("Wave 2: Regional offices", "#22C55E"),
+            ("Wave 3: Distribution centers", "#F97316"), ("Wave 4: Remote locations", "#8B5CF6"),
+        ],
+        "labels": [("Customer action", "#F59E0B"), ("Slipping", "#EF4444"), ("Needs sign-off", "#8B5CF6")],
+        "cards": [
+            ("Pilot hypercare rota", "Name who answers pilot questions in the first two weeks.", 3, 0, "medium", "maya", (),
+             [("jordan", "Rota covers both time zones.")], 5, None),
+            ("Pilot data reconciliation", "Compare migrated records with the source totals.", 3, 0, "high", "jordan", ("Needs sign-off",), [], 2, 2),
+            ("Pilot site go-live", "Cut over the first three sites.", 4, 0, "high", "admin", (), [], 1, None),
+            ("Regional user training", "Role-based sessions for each regional office.", 1, 1, "medium", "maya", ("Customer action",),
+             [("maya", "Two offices have not confirmed attendees.")], 4, 10),
+            ("Regional directory sync", "Sync the regional directory before accounts are created.", 1, 1, "high", "jordan", (), [], 1, 6),
+            ("Regional network checks", "Confirm firewall rules from each office.", 2, 1, "medium", None, ("Slipping",),
+             [("admin", "One office still needs a firewall change from their carrier.")], 9, -1),
+            ("Regional cutover rehearsal", "Dry run of the cutover steps with the regional leads.", 2, 1, "high", "admin", (), [], 2, 3),
+            ("Scanner integration", "Connect the warehouse scanners to the platform.", 1, 2, "high", "jordan", ("Slipping",),
+             [("jordan", "The scanner vendor has not shipped the driver update.")], 8, 14),
+            ("Shift handover training", "Train each shift lead on the new handover flow.", 0, 2, "medium", "maya", ("Customer action",), [], 1, 24),
+            ("Inventory data load", "Load opening stock for each distribution center.", 1, 2, "urgent", "admin", ("Needs sign-off",), [], 5, 8),
+            ("Freeze window agreement", "Agree the change-freeze dates with each center.", 0, 2, "low", None, ("Customer action",), [], 6, 28),
+            ("Remote connectivity survey", "Check bandwidth at each remote location.", 1, 3, "medium", "maya", (), [], 4, 18),
+            ("Offline mode pilot", "Try offline mode at the two least connected locations.", 0, 3, "medium", "jordan", (), [], 2, 35),
+            ("Remote runbook", "Write the self-service runbook for locations with no on-site help.", 0, 3, "low", None, (), [], 9, 40),
+            ("Wave 4 schedule confirmation", "Customer confirms the cutover weekend.", 0, 3, "medium", "admin", ("Customer action",), [], 1, 21),
+            ("Regional go-live", "Cut over the regional offices.", 4, 1, "high", "admin", (), [], 2, None),
+        ],
+        "card_fields": [
+            ("Workstream", "dropdown", ["Data", "Training", "Integrations", "Cutover"], True,
+             "The kind of readiness work.",
+             {"choice_colors": {"Data": "blue", "Training": "violet", "Integrations": "amber", "Cutover": "teal"}}),
+            ("Waiting on", "dropdown", ["Our team", "Customer", "Third party"], True,
+             "Who has the next move.",
+             {"choice_colors": {"Our team": "blue", "Customer": "amber", "Third party": "slate"}}),
+            ("Runbook", "url", [], False, "The step-by-step runbook (fictional)."),
+        ],
+        "card_field_values": {
+            "Pilot hypercare rota": {"Workstream": "Training", "Waiting on": "Our team"},
+            "Pilot data reconciliation": {"Workstream": "Data", "Waiting on": "Our team"},
+            "Pilot site go-live": {
+                "Workstream": "Cutover", "Waiting on": "Our team",
+                "Runbook": "https://runbooks.example.com/rollout/pilot-cutover",
+            },
+            "Regional user training": {"Workstream": "Training", "Waiting on": "Customer"},
+            "Regional directory sync": {"Workstream": "Integrations", "Waiting on": "Our team"},
+            "Regional network checks": {"Workstream": "Integrations", "Waiting on": "Third party"},
+            "Regional cutover rehearsal": {
+                "Workstream": "Cutover", "Waiting on": "Our team",
+                "Runbook": "https://runbooks.example.com/rollout/regional-cutover",
+            },
+            "Scanner integration": {"Workstream": "Integrations", "Waiting on": "Third party"},
+            "Shift handover training": {"Workstream": "Training", "Waiting on": "Customer"},
+            "Inventory data load": {"Workstream": "Data", "Waiting on": "Our team"},
+            "Freeze window agreement": {"Workstream": "Cutover", "Waiting on": "Customer"},
+            "Remote connectivity survey": {"Workstream": "Integrations", "Waiting on": "Customer"},
+            "Offline mode pilot": {"Workstream": "Integrations", "Waiting on": "Our team"},
+            "Remote runbook": {"Workstream": "Cutover", "Waiting on": "Our team"},
+            "Wave 4 schedule confirmation": {"Workstream": "Cutover", "Waiting on": "Customer"},
+            "Regional go-live": {"Workstream": "Cutover", "Waiting on": "Our team"},
+        },
+        # Three public pinned row fields plus one admin-only, the same shape as
+        # the other entity boards (#1389).
+        "swimlane_fields": [
+            ("Wave lead", "text", [], True, False, "Who runs the cutover for this wave."),
+            ("Target go-live", "date", [], True, False, "When the wave is due to cut over."),
+            ("Sites in wave", "number", [], True, False, "Customer sites cut over together.", {"number_decimals": 0}),
+            ("Sponsor of record", "text", [], False, True, "Visible to board admins only."),
+        ],
+        "swimlane_field_values": {
+            "Wave 1: Pilot sites": {
+                "Wave lead": "Priya Raman", "Target go-live": days_from_today(-4), "Sites in wave": "3",
+                "Sponsor of record": "Marcus Webb",
+            },
+            "Wave 2: Regional offices": {
+                "Wave lead": "Tomas Ortega", "Target go-live": days_from_today(12), "Sites in wave": "9",
+                "Sponsor of record": "Marcus Webb",
+            },
+            "Wave 3: Distribution centers": {
+                "Wave lead": "Hannah Lindqvist", "Target go-live": days_from_today(30), "Sites in wave": "6",
+                "Sponsor of record": "Elena Petrova",
+            },
+            "Wave 4: Remote locations": {
+                "Wave lead": "Kofi Mensah", "Target go-live": days_from_today(45), "Sites in wave": "14",
+                "Sponsor of record": "Elena Petrova",
+            },
+        },
+        "checklists": {
+            "Regional cutover rehearsal": [("Confirm the rehearsal date", True), ("Walk through the steps", False), ("Record timings", False)],
+            "Inventory data load": [("Export opening stock", True), ("Validate against the count sheets", False)],
+        },
+        "relations": [
+            ("Regional network checks", "blocks", "Regional cutover rehearsal"),
+            ("Scanner integration", "blocks", "Inventory data load"),
+        ],
         "external_refs": {},
     },
 ]
