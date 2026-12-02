@@ -2358,26 +2358,93 @@ def column_entered_at(flow):
     return entered
 
 
-def _dwell_by_column(flow, card, since=None):
+def _dwell_by_column(flow, card, since=None, blocks=()):
     """The card's measured visits summed per column key, in order of first entry.
 
     With ``since`` each visit is clipped to ``[since, now]`` (#2292): the drawer
     passes the card's ``age_start`` so the per-column shares sum to the age and
     time before the age clock started, or in an earlier cycle, is not counted.
+
+    A gated stage's entry also carries the card's own work/wait split (#2765),
+    read from the same ``Visit.sub_spans`` as the column figures and clipped
+    the same way, so the drawer never rebuilds the server's sub-column rules.
+    ``blocks`` is the card's ``(begin, end)`` block intervals over its age
+    window, from the query ``_blocked_seconds_in_progress`` already makes.
     """
     totals: dict[object, float] = {}
+    splits: dict[object, dict] = {}
     for visit in card.visits:
         if visit.key in flow.done_uids or not visit.measured:
             continue
+        sub_spans = visit.sub_spans
         if since is not None:
             end = visit.end if visit.end is not None else flow.now
             if end <= since:
                 continue
+            if sub_spans is not None:
+                sub_spans = [(max(b, since), e, uid) for b, e, uid in sub_spans if e > since]
             visit = Visit(key=visit.key, start=max(visit.start, since), end=visit.end, measured=True)
         value = visit.value_days(flow.now)
         if value is not None:
             totals[visit.key] = totals.get(visit.key, 0.0) + value
-    return [{"column_uid": flow.column_ref(key), "value_days": value} for key, value in totals.items()]
+            if visit.key in flow.gate_last:
+                _add_card_split(splits.setdefault(visit.key, {}), sub_spans, blocks)
+    return [
+        {
+            "column_uid": flow.column_ref(key),
+            "value_days": value,
+            **(_card_split(flow.gate_last[key], splits.get(key, {}), value) if key in flow.gate_last else {}),
+        }
+        for key, value in totals.items()
+    ]
+
+
+def _add_card_split(acc, sub_spans, blocks):
+    """Add one visit's per-sub-column seconds and blocked seconds to ``acc`` (#2765).
+
+    A visit with no sub-column record (``sub_spans`` None) adds nothing, so its
+    time stays unrecorded. Blocked time is the overlap of each block with each
+    stay, never subtracted from the stay (#2757).
+    """
+    if sub_spans is None:
+        return
+    acc["recorded"] = True
+    seconds, blocked = acc.setdefault("seconds", {}), acc.setdefault("blocked", {})
+    for begin, end, sub_uid in sub_spans:
+        if end <= begin:
+            continue
+        seconds[sub_uid] = seconds.get(sub_uid, 0.0) + (end - begin).total_seconds()
+        for block_begin, block_end in blocks:
+            overlap = (min(end, block_end) - max(begin, block_begin)).total_seconds()
+            if overlap > 0:
+                blocked[sub_uid] = blocked.get(sub_uid, 0.0) + overlap
+
+
+def _card_split(stage, acc, value_days):
+    """A gated entry's ``work_days``, ``wait_days``, ``unrecorded_days`` and ``sub_columns`` (#2765).
+
+    With no recorded visit, work and wait are null, ``sub_columns`` is empty
+    and the whole entry is unrecorded: an unknown split is never shown as zeros.
+    """
+    if not acc.get("recorded"):
+        return {"work_days": None, "wait_days": None, "unrecorded_days": value_days, "sub_columns": []}
+    seconds, blocked = acc["seconds"], acc["blocked"]
+    wait = seconds.get(stage.last_uid, 0.0) / SECONDS_PER_DAY
+    work = sum(v for uid, v in seconds.items() if uid != stage.last_uid) / SECONDS_PER_DAY
+    return {
+        "work_days": work,
+        "wait_days": wait,
+        "unrecorded_days": max(0.0, value_days - work - wait),
+        "sub_columns": [
+            {
+                "sub_column_uid": sub_uid,
+                "is_wait": sub_uid == stage.last_uid,
+                "value_days": seconds.get(sub_uid, 0.0) / SECONDS_PER_DAY,
+                "blocked_days": blocked.get(sub_uid, 0.0) / SECONDS_PER_DAY,
+            }
+            for sub_uid in stage.order
+        ],
+    }
 
 
 @_section
@@ -2731,7 +2798,7 @@ def blocked_time_and_summary(flow, flow_range):
     return blocked_time(flow, flow_range, intervals), blocked_summary(flow, flow_range, intervals)
 
 
-def _blocked_seconds_in_progress(flow, in_progress):
+def _blocked_seconds_in_progress(flow, in_progress, intervals=None):
     """Blocked seconds per card, from its age start to now (#1149, ADR "Blocked time").
 
     Reported beside age, never subtracted from it. One query, indexed by board.
@@ -2739,13 +2806,25 @@ def _blocked_seconds_in_progress(flow, in_progress):
     No time in a done column can fall in this window (#2775): a card in progress
     has complete history and is not in done now, so its last done stretch ended
     at its latest reopen, and age starts at or after that reopen. A block left
-    on from before the reopen therefore counts from the reopen.
+    on from before the reopen therefore counts from the reopen. ``intervals``
+    is ``_block_intervals_in_progress``'s result when the caller already holds it.
+    """
+    if intervals is None:
+        intervals = _block_intervals_in_progress(flow, in_progress)
+    return {card_id: sum((e - b).total_seconds() for b, e in spans) for card_id, spans in intervals.items()}
+
+
+def _block_intervals_in_progress(flow, in_progress):
+    """``{card id: [(begin, end)]}``: each block clipped to the card's age window (#2765).
+
+    The one query ``_blocked_seconds_in_progress`` sums; the drawer's
+    per-sub-column blocked time reads the same intervals.
     """
     if not in_progress:
         return {}
     starts = {card.id: aging_start(card) for card in in_progress}
     oldest = min(starts.values())
-    seconds: dict[int, float] = {}
+    intervals: dict[int, list] = {}
     rows = (
         CardBlock.objects.filter(board=flow.board, card_id__in=starts, blocked_at__lte=flow.now)
         .filter(Q(unblocked_at__isnull=True) | Q(unblocked_at__gte=oldest))
@@ -2758,8 +2837,8 @@ def _blocked_seconds_in_progress(flow, in_progress):
         begin = max(blocked_at, starts[card_id])
         end = min(unblocked_at or flow.now, flow.now)
         if end > begin:
-            seconds[card_id] = seconds.get(card_id, 0.0) + (end - begin).total_seconds()
-    return seconds
+            intervals.setdefault(card_id, []).append((begin, end))
+    return intervals
 
 
 @_section
@@ -2786,7 +2865,8 @@ def age(flow, flow_range):
         elif aging_start(card) is not None:
             # A planned child stays in ``wip_count`` but has no age (#2755).
             in_progress.append(card)
-    blocked_seconds = _blocked_seconds_in_progress(flow, in_progress)
+    block_intervals = _block_intervals_in_progress(flow, in_progress)
+    blocked_seconds = _blocked_seconds_in_progress(flow, in_progress, block_intervals)
     blocked = blocked_card_ids(flow, in_progress)
     samples = [
         {
@@ -2794,7 +2874,9 @@ def age(flow, flow_range):
             "column_uid": card.column_uid,
             "value_days": _days_between(aging_start(card), flow.now),
             "start": _iso(aging_start(card)),
-            "dwell_by_column": _dwell_by_column(flow, card, since=aging_start(card)),
+            "dwell_by_column": _dwell_by_column(
+                flow, card, since=aging_start(card), blocks=block_intervals.get(card.id, ()),
+            ),
             # Additive to the ADR's sample for the drawer's blocked time and
             # the chart's square mark.
             "is_blocked": card.id in blocked,

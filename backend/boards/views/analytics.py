@@ -1496,6 +1496,35 @@ _WIP_AGE_RESPONSE = inline_serializer(
                     fields={
                         "column_uid": serializers.CharField(allow_null=True),
                         "value_days": serializers.FloatField(),
+                        # Additive (#2765): only on a gated stage's entry; the keys are absent otherwise.
+                        "work_days": serializers.FloatField(
+                            required=False, allow_null=True,
+                            help_text="Gated stages only (#2765): the card's time in sub-columns before the last, "
+                            "over its visits with a sub-column record. Null when none has one.",
+                        ),
+                        "wait_days": serializers.FloatField(
+                            required=False, allow_null=True,
+                            help_text="Gated stages only (#2765): the card's time in the last sub-column. "
+                            "Null when no visit has a sub-column record.",
+                        ),
+                        "unrecorded_days": serializers.FloatField(
+                            required=False,
+                            help_text="Gated stages only (#2765): `value_days` less work and wait, the time "
+                            "with no sub-column record.",
+                        ),
+                        "sub_columns": inline_serializer(
+                            name="FlowWipAgeDwellSubColumn",
+                            many=True,
+                            required=False,
+                            help_text="Gated stages only (#2765): the stage's current sub-columns in board order; "
+                            "empty when no visit has a sub-column record. Blocked time is never subtracted.",
+                            fields={
+                                "sub_column_uid": serializers.CharField(),
+                                "is_wait": serializers.BooleanField(),
+                                "value_days": serializers.FloatField(),
+                                "blocked_days": serializers.FloatField(),
+                            },
+                        ),
                     },
                 ),
                 "is_blocked": serializers.BooleanField(),
