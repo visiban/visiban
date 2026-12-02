@@ -2425,6 +2425,12 @@ def _card_split(stage, acc, value_days):
 
     With no recorded visit, work and wait are null, ``sub_columns`` is empty
     and the whole entry is unrecorded: an unknown split is never shown as zeros.
+
+    A sub-column with no time and no blocked time is left out of ``sub_columns``
+    to keep the worst-case payload under the Overview's 1 MiB budget. The
+    totals are still summed from every span, so omitting rows never changes
+    them. A recorded card whose rows are all zero gives ``sub_columns: []`` with
+    numeric (0.0) work and wait, unlike the unrecorded case (null).
     """
     if not acc.get("recorded"):
         return {"work_days": None, "wait_days": None, "unrecorded_days": value_days, "sub_columns": []}
@@ -2443,6 +2449,7 @@ def _card_split(stage, acc, value_days):
                 "blocked_days": blocked.get(sub_uid, 0.0) / SECONDS_PER_DAY,
             }
             for sub_uid in stage.order
+            if seconds.get(sub_uid, 0.0) > 0 or blocked.get(sub_uid, 0.0) > 0
         ],
     }
 

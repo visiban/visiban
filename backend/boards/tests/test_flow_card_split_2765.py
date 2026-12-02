@@ -51,6 +51,46 @@ class CardSplitTests(_GatedBoard, TestCase):
         self.assertEqual(build["sub_columns"], [])
         self.assertAlmostEqual(build["unrecorded_days"], build["value_days"], places=6)
 
+    def test_sub_columns_with_no_time_and_no_block_are_omitted(self):
+        entered = self.now - 5 * DAY
+        card = self._in_build("skipper", entered, gates=0)
+        # Jumps from the first sub-column straight to the last: Review never holds the card.
+        self._gate(card, 0, 2, entered + 2 * DAY)
+        build = self._build_entry(card)
+        self.assertEqual([s["sub_column_uid"] for s in build["sub_columns"]], [self.subs[0].uid, self.subs[2].uid])
+        self.assertEqual([round(s["value_days"], 3) for s in build["sub_columns"]], [2.0, 3.0])
+
+    def test_omitting_rows_leaves_the_totals_unchanged(self):
+        entered = self.now - 5 * DAY
+        card = self._in_build("skipper2", entered, gates=0)
+        self._gate(card, 0, 2, entered + 2 * DAY)
+        build = self._build_entry(card)
+        self.assertEqual(len(build["sub_columns"]), 2)
+        self.assertAlmostEqual(build["work_days"], 2.0, places=3)
+        self.assertAlmostEqual(build["wait_days"], 3.0, places=3)
+        self.assertAlmostEqual(build["unrecorded_days"], 0.0, places=3)
+        self._assert_parts_add_up(build)
+
+    def test_a_row_with_only_blocked_time_is_kept(self):
+        entered = self.now - 5 * DAY
+        card = self._in_build("blockedrow", entered, gates=0)
+        self._gate(card, 0, 2, entered + 2 * DAY)
+        build = self._build_entry(card)
+        self.assertNotIn(self.subs[1].uid, [s["sub_column_uid"] for s in build["sub_columns"]])
+        # The omission test is "no time AND no blocked time": a row with either one stays.
+        acc = {"recorded": True, "seconds": {self.subs[1].uid: 0.0}, "blocked": {self.subs[1].uid: 60.0}}
+        stage = fm._gate_last_index(self.board)[self.build.uid]
+        split = fm._card_split(stage, acc, 1.0)
+        self.assertEqual([s["sub_column_uid"] for s in split["sub_columns"]], [self.subs[1].uid])
+
+    def test_a_recorded_card_with_only_zero_rows_gives_empty_sub_columns_and_numeric_split(self):
+        stage = fm._gate_last_index(self.board)[self.build.uid]
+        split = fm._card_split(stage, {"recorded": True, "seconds": {}, "blocked": {}}, 0.0)
+        self.assertEqual(split["sub_columns"], [])
+        self.assertEqual(split["work_days"], 0.0)
+        self.assertEqual(split["wait_days"], 0.0)
+        self.assertEqual(split["unrecorded_days"], 0.0)
+
     def test_recorded_and_unrecorded_visits_mix(self):
         # A legacy visit to Build, on to QA, then a recorded visit back, all in one age window.
         self.done.position = 3
@@ -76,10 +116,10 @@ class CardSplitTests(_GatedBoard, TestCase):
         )
         sample = self._sample(card)
         build = next(d for d in sample["dwell_by_column"] if d["column_uid"] == self.build.uid)
-        doing, review, ready = build["sub_columns"]
+        # Ready never held the card, so its row is omitted (#2765).
+        doing, review = build["sub_columns"]
         self.assertAlmostEqual(doing["blocked_days"], 2.0, places=3)
         self.assertAlmostEqual(review["blocked_days"], 1.0, places=3)
-        self.assertEqual(ready["blocked_days"], 0.0)
         # Never subtracted: the stays keep their full length.
         self.assertAlmostEqual(doing["value_days"], 2.0, places=3)
         self.assertAlmostEqual(sample["blocked_days"], 3.0, places=3)
@@ -118,7 +158,9 @@ class CardSplitTests(_GatedBoard, TestCase):
         self.assertEqual(sample["start"], fm._iso(entered + 2 * DAY))
         build = next(d for d in sample["dwell_by_column"] if d["column_uid"] == self.build.uid)
         self.assertAlmostEqual(build["value_days"], 4.0, places=3)
-        self.assertEqual([round(s["value_days"], 3) for s in build["sub_columns"]], [0.0, 2.0, 2.0])
+        # Doing had no time after the release, so its row is omitted (#2765).
+        self.assertEqual([s["sub_column_uid"] for s in build["sub_columns"]], [self.subs[1].uid, self.subs[2].uid])
+        self.assertEqual([round(s["value_days"], 3) for s in build["sub_columns"]], [2.0, 2.0])
         self.assertAlmostEqual(build["work_days"], 2.0, places=3)
         self.assertAlmostEqual(build["wait_days"], 2.0, places=3)
         self.assertAlmostEqual(build["unrecorded_days"], 0.0, places=3)

@@ -77,6 +77,25 @@ describe('per-card split (#2765)', () => {
     render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell: deleted }} />)
     expect(screen.getByTestId('card-split')).toHaveTextContent('Work 2.0d · wait 0.0d · no sub-column record 4.0d')
   })
+
+  it('shows a stage whose zero-time sub-column rows the server omitted as time, not as unrecorded', () => {
+    // Ready is defined on the board but the card never held it, so the server sent no row for it.
+    const entries = dwellEntries([gated(2, 0, 0, [['doing', false, 2, 1]])], new Map())
+    render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell: entries }} />)
+    const split = screen.getByTestId('card-split')
+    expect(split).toHaveTextContent('Work 2.0d · wait 0.0d')
+    expect(split).toHaveTextContent('Doing 2.0d (1.0d blocked)')
+    expect(split).not.toHaveTextContent('Ready')
+    expect(split).not.toHaveTextContent('no sub-column record')
+  })
+
+  it('shows a recorded card with every row omitted as zero work and wait, not unknown', () => {
+    const entries = dwellEntries([gated(0, 0, 0, [])], new Map())
+    render(<Host pick={{ kind: 'card', uid: 'c1', facts: [], dwell: entries }} />)
+    const split = screen.getByTestId('card-split')
+    expect(split).toHaveTextContent('Work 0.0d · wait 0.0d')
+    expect(split).not.toHaveTextContent('No sub-column record')
+  })
 })
 
 describe('column drawer expand-in-place (#2765)', () => {

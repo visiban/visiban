@@ -33,6 +33,9 @@ ONE_MIB = 1024 * 1024
 # (views/analytics.py, #2833), so this bound is a ratchet, not a budget: it documents
 # the worst case and fails if anything grows it further. Bringing it under 1 MiB (a
 # row cap like #2833's, or a leaner entry) is an open decision, reported on #2765.
+# Rows with no time and no blocked time are omitted from ``sub_columns``, but this fixture
+# is the real worst case, a card with time in every sub-column of every gated stage, so the
+# omission leaves its size unchanged and the bound stays.
 WIP_AGE_BOUND = 1_365_000
 
 

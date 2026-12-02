@@ -3125,7 +3125,7 @@ export interface FlowAgeDwell {
   wait_days?: number | null;
   /** `value_days` less work and wait: time with no sub-column record. */
   unrecorded_days?: number;
-  /** The stage's current sub-columns in board order; empty with no record. Blocked is never subtracted. */
+  /** The stage's sub-columns in board order that held the card (a row with no time and no blocked time is omitted, so it may list fewer than the stage defines); empty with no record. Blocked is never subtracted. */
   sub_columns?: { sub_column_uid: string; is_wait: boolean; value_days: number; blocked_days: number }[];
 }
 
