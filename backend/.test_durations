@@ -11587,7 +11587,7 @@
     "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_rejects_export_and_scale": 0.004,
     "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_reseed_revokes_existing_account_credentials": 23.119,
     "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_second_run_without_wipe_skips_existing_boards": 18.564,
-    "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_seeds_seven_showcase_boards_plus_the_trello_import": 17.986,
+    "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_seeds_the_showcase_boards_plus_the_other_boards": 17.986,
     "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_software_board_columns_match_spec": 17.491,
     "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_visitor_is_not_attributed_seeded_content": 18.049,
     "boards/tests/test_seed_demo_data.py::SeedDemoSiteTests::test_visitor_username_follows_setting": 20.314,
