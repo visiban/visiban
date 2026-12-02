@@ -30,11 +30,22 @@ A third limit bounds how long one admitted request may run:
   every query it starts inside the slot checks the deadline first, and on
   PostgreSQL runs under a ``statement_timeout`` of the time left, so one
   long statement cannot outlast it; the row loops check it too
-  (``Ticket.count_rows``). Past the deadline the request ends with a 503
-  ``analytics_timeout``, and the ``finally`` below gives the slot back. That
-  is the guarantee for a client that went away: under ASGI a sync view
-  learns of a disconnect only when it writes its response, so a request
-  whose client left still runs, but never longer than this bound.
+  (``Ticket.count_rows``). The work between queries checks it too: a load
+  checks it once per card it analyzes, the metric functions at each section
+  boundary (``check_deadline``), and the slot once more when its body ends,
+  so an answer finished past the deadline is refused rather than sent late.
+  A REST view renders its response inside the slot (``finalize_response``
+  and ``render`` before the ``with`` ends), so encoding counts against both
+  the concurrency limit and the deadline. Past the deadline the request
+  ends with a 503 ``analytics_timeout``, and the ``finally`` below gives the
+  slot back. That is the guarantee for a client that went away: under ASGI
+  a sync view learns of a disconnect only when it writes its response, so a
+  request whose client left still runs, but never longer than this bound.
+
+The limits are per process: the counters are module globals, so an instance
+runs up to ``ANALYTICS_MAX_CONCURRENT`` replays in each server process of
+each replica. The pod sizing in docs/administration/limits.md assumes one
+server process per pod, which is what the image runs.
 
 A caller with no active ticket (a direct service caller, enterprise code, a
 test) gets a fresh per-load counter at ``settings.ANALYTICS_MAX_MOVEMENTS``
@@ -234,6 +245,23 @@ _on_wait = None
 def active_ticket():
     """The ticket of the request this thread is running, or ``None``."""
     return getattr(_local, "ticket", None)
+
+
+def check_deadline():
+    """Raise ``AnalyticsTimedOut`` once the running request's deadline has passed.
+
+    For the CPU work between queries (replay, aggregation, payload building),
+    which neither the query wrapper nor the row loops see. Called at section
+    boundaries, so a request stops at most one section past its deadline.
+    With no active ticket there is no admitted request whose bound applies
+    (a direct service caller, a test): it does nothing. That is not a guard
+    passing on absent input (#1075): it admits nothing and reads nothing, and
+    such a caller's loads still count their rows against a per-load deadline
+    (``row_counter``).
+    """
+    ticket = active_ticket()
+    if ticket is not None:
+        ticket.check_deadline()
 
 
 def movement_budget():
@@ -477,6 +505,10 @@ def analytics_slot(user, *, board_id, endpoint, wait=False):
                 if not _is_query_canceled(exc):
                     raise
                 raise AnalyticsTimedOut() from exc
+        # The body may have finished its last query in time and then spent
+        # the rest past the deadline in Python (the last section, or the
+        # render): refused like any other overrun, never answered late.
+        ticket.check_deadline()
         outcome = "ok"
     except AnalyticsTooLarge:
         outcome = "too_large"
