@@ -10,7 +10,7 @@ Every new user gets an 8-step guided tour the first time they open any board. It
 
 | Step | Target | What it explains |
 |------|--------|------------------|
-| 1 | View tabs (Board / Summary / History / Analytics) | Four lenses on the same data; History traces every card movement |
+| 1 | View tabs (Board / Summary / Analytics) | Lenses on the same data; the Activity button's **Full history** traces every card movement |
 | 2 | Swimlane label | Swimlanes represent clients or workstreams |
 | 3 | Swimlane collapse chevron | Collapse a lane to focus; press C while hovering to use the keyboard |
 | 4 | Card | Drag cards between columns to update status |

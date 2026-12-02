@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User } from '../types'
@@ -340,7 +340,8 @@ describe('BoardView card peek (#2273)', () => {
   it('never shows with the activity drawer: opening the peek closes it and the drawer closes the peek', async () => {
     render(<BoardView />)
     await userEvent.click(screen.getByLabelText('Activity and history'))
-    expect(screen.getAllByLabelText('Close activity drawer').length).toBeGreaterThan(0)
+    // Only the drawer's own close button carries this name; the toolbar button is "Activity and history".
+    expect(within(screen.getByRole('complementary', { name: 'Activity' })).getByLabelText('Close activity drawer')).toBeInTheDocument()
     await peekClick('open Card 1')
     expect(screen.getByRole('button', { name: 'Activity and history', pressed: false })).toBeInTheDocument()
     expect(screen.getByTestId('card-peek-sheet')).toBeInTheDocument()

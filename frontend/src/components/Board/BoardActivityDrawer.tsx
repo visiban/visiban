@@ -455,7 +455,7 @@ export default function BoardActivityDrawer({
           type="button"
           onClick={onOpenHistory}
           aria-keyshortcuts="H"
-          className="inline-flex items-center gap-1.5 h-9 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          className="inline-flex items-center gap-1.5 h-9 max-sm:h-11 px-3 rounded border border-line-strong text-sm text-fg hover:bg-surface-hover transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
         >
           {HistoryIcon}
           Full history

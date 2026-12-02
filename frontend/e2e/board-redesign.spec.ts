@@ -240,8 +240,7 @@ test.describe('board redesign baseline', () => {
       await expectShot(page, 'board-header-chevron-focus.png', SHOT)
     })
 
-    // #2763 supersedes #2450's menu item: the menu is Full history + Keyboard shortcuts only, so
-    // board-menu-more.png must be regenerated on Linux (the baselines are *-chromium-linux.png).
+    // #2763 supersedes #2450's menu item: the menu is Full history + Keyboard shortcuts only.
     test('overflow menu', async ({ page }) => {
       await openBoard(page, 'dark')
       await page.getByRole('button', { name: 'More board actions' }).click()

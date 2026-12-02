@@ -682,7 +682,7 @@ Bare single-key shortcuts (`f`, `/`, `?`, `.`, `b`, `s`, `h`, `a`, `l`, `e`, `c`
 
 The board toolbar (Row 2) is one row that wraps onto a second line on narrow screens instead of scrolling sideways. From left to right it holds:
 
-- **View tabs** (Board / Summary / History / Analytics)
+- **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
 - **Filters** button, which opens the [Filter panel](#filter-panel) (press `f` to toggle the filter bar instead)
 - **View** button, which opens the View menu
 - **Activity** button, which opens the activity drawer
@@ -692,7 +692,7 @@ The board toolbar (Row 2) is one row that wraps onto a second line on narrow scr
 
 **Export and Settings buttons:** to the right of Activity, **Export** (shown when you are allowed to export) and **Settings** (board admins) open the export dialog and Board settings. On a phone they show only their icons. The shortcuts are `⌘⇧E` and `⌘,`.
 
-**Overflow menu (`...`):** lists Export board, Board settings and Keyboard shortcuts. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
+**Overflow menu (`...`):** lists **Full history** and **Keyboard shortcuts** (Export and Settings are the toolbar buttons above). To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
 ## Card layout
 

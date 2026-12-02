@@ -192,7 +192,7 @@ Placement, focus return and Escape follow § Card detail sheet placement. Clicki
 
 Screenshot: `board-activity.png`.
 
-Same sheet position as the peek; only one of the two is open at a time. Two tabs: Recent (board moves, newest first: avatar, card title, "Qualified to Discovery", relative time) and Archived (archived cards with Restore). A link at the bottom opens the full History view.
+Same sheet position as the peek; only one of the two is open at a time. Two tabs: Recent (board moves, newest first: avatar, card title, "Qualified to Discovery", relative time) and Archived (archived cards with Restore). A **Full history** button at the bottom opens the full History view (#2763; the artboards still draw a text link).
 
 ## Sub-columns and tracks
 
