@@ -22,6 +22,7 @@ so a transport serializes the result as it stands.
 
 import bisect
 import datetime
+import functools
 import logging
 import zoneinfo
 from dataclasses import dataclass, field, replace
@@ -44,6 +45,26 @@ PERCENTILES = (50, 85, 95)
 SECONDS_PER_DAY = 86_400
 # Whole ISO weeks and enough completions for P85/P95 on a small team (ADR).
 DEFAULT_RANGE_DAYS = 90
+
+
+def _section(fn):
+    """Check the running request's deadline before a metric walks the snapshot.
+
+    The metrics are Python over an already loaded snapshot, which no query
+    wrapper or row loop sees, so each one is a section boundary: a request
+    past its ``ANALYTICS_MAX_SECONDS`` stops before the next section, not
+    after the whole payload (``analytics_admission.check_deadline``).
+    """
+    @functools.wraps(fn)
+    def checked(*args, **kwargs):
+        analytics_admission.check_deadline()
+        return fn(*args, **kwargs)
+    return checked
+
+
+def _is_long_range(flow_range):
+    """Whether ``flow_range`` is longer than the default window (the pre-check's trigger)."""
+    return flow_range.end - flow_range.start > datetime.timedelta(days=DEFAULT_RANGE_DAYS)
 # How many reasons the blocked-time summary's "top reasons" list returns (#1149).
 TOP_BLOCK_REASONS = 10
 
@@ -914,7 +935,13 @@ def load_board_flow(
     rows_by_card: dict[int, list] = {}
     for card_id, movement in _movement_rows(selected, column_ids=on_card_rows is not None):
         rows_by_card.setdefault(card_id, []).append(movement)
+    # The replay is Python after the last row has streamed: check the
+    # running request's deadline once per card so a long analysis stops at
+    # it. With no active ticket this does nothing (the row stream above
+    # already counted against its own per-load deadline), so the replay
+    # adds no second, independent bound.
     for card in cards:
+        analytics_admission.check_deadline()
         rows = rows_by_card.pop(card.id, [])
         _analyze_card(card, rows, done_uids, now, committed_uids)
         if on_card_rows is not None:
@@ -1607,7 +1634,19 @@ def load_range_flow(board, flow_range, *, now, swimlane_id=None, label_id=None, 
     Only the cards ``can_affect_range`` keeps, so the cost follows the cards
     live now or active since the range opened, not the board's age. Every
     number is the same as on an unnarrowed load (``RangeNarrowingEquivalenceTests``).
+
+    A range longer than the default is first checked against the size limit
+    (``refuse_if_range_exceeds_budget``), as the heatmap does: every movement
+    dated in the range belongs to a card ``can_affect_range`` keeps (the range
+    opens at or after ``range_boundary``), and that card is loaded with its
+    whole history, so the count is a lower bound on the rows this load holds.
+    Every caller of this loader (the ``metrics/*`` range endpoints, the
+    Overview through ``load_cumulative_flow`` and the MCP tools) gets it.
     """
+    if _is_long_range(flow_range):
+        refuse_if_range_exceeds_budget(
+            board, flow_range, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id,
+        )
     return load_board_flow(
         board, swimlane_id=swimlane_id, label_id=label_id, parent_id=parent_id, now=now, columns=columns,
         cards_matching=can_affect_range(board, range_boundary(flow_range, now)), gate_index_as_full=True,
@@ -1715,6 +1754,7 @@ def load_cumulative_day(board, day, *, now, swimlane_id=None, label_id=None, par
     )
 
 
+@_section
 def card_directory(flow, uids):
     """Who and what each uid in a response is: the drill-down's cards and owners.
 
@@ -1776,6 +1816,7 @@ def _completion_sample(card, start, value):
     }
 
 
+@_section
 def lead_time(flow, flow_range):
     """Lead time of the cards whose first completion falls in the range."""
     samples, excluded = [], 0
@@ -1794,6 +1835,7 @@ def lead_time(flow, flow_range):
     return _duration_response("lead_time", _ordered_by_end(samples), excluded)
 
 
+@_section
 def cycle_time(flow, flow_range):
     """Cycle time of the cards whose first completion falls in the range.
 
@@ -1991,6 +2033,7 @@ def aging_start(card):
     return released if released is not None and released > start else start
 
 
+@_section
 def completed_dwell(flow, flow_range):
     """Visits that closed in the range, at their full length, wherever they started."""
     samples, excluded = [], 0
@@ -2016,6 +2059,7 @@ def completed_dwell(flow, flow_range):
     return _dwell_response(flow, _ordered_by_end(samples), excluded)
 
 
+@_section
 def column_dwell(flow, flow_range):
     """Completed dwell per current not-done column, without the samples (#2260).
 
@@ -2066,6 +2110,7 @@ def _sub_column_at(visit, moment):
     return None
 
 
+@_section
 def sub_column_flow(flow, flow_range):
     """``{column uid: [entry per sub-column]}`` for the gated stages that are not done (#2752).
 
@@ -2147,6 +2192,7 @@ def _sub_column_days(visit):
     return [(sub_uid, total / SECONDS_PER_DAY) for sub_uid, total in seconds.items() if total > 0]
 
 
+@_section
 def stage_sub_columns(flow):
     """``{column uid: [{sub_column_uid, name, is_wait}]}`` for the gated stages, in board order (#2764)."""
     return {
@@ -2190,11 +2236,13 @@ def _sub_column_medians(flow, visits):
     return result
 
 
+@_section
 def completed_sub_column_medians_by_swimlane(flow, flow_range):
     """Per-sub-column medians of the heatmap's In period mode: the drawer's samples, per swimlane (#2764)."""
     return _sub_column_medians(flow, _completed_visits(flow, flow_range))
 
 
+@_section
 def current_sub_column_medians_by_swimlane(flow):
     """The same for the Current mode: open visits' time in each sub-column so far (#2764)."""
     return _sub_column_medians(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
@@ -2229,6 +2277,7 @@ def _sub_column_blocked_seconds(flow, flow_range, stages):
     return blocked
 
 
+@_section
 def current_dwell_excluded(flow, live_outside_done_only=False):
     """How many open stays current dwell cannot measure (#2788, #2834).
 
@@ -2250,6 +2299,7 @@ def current_dwell_excluded(flow, live_outside_done_only=False):
     return excluded + sum(1 for card in flow.cards if _restored_without_record(card, flow))
 
 
+@_section
 def current_dwell(flow):
     """Open visits, measured now. A snapshot: no range."""
     open_visits = [(card, visit) for card, visit in _dwell_visits(flow) if visit.is_open and visit.measured]
@@ -2293,6 +2343,7 @@ def _restored_without_record(card, flow):
     )
 
 
+@_section
 def column_entered_at(flow):
     """``{card_id: start of its open visit}`` for the #459 overlay's ``column_entered_at``.
 
@@ -2329,6 +2380,7 @@ def _dwell_by_column(flow, card, since=None):
     return [{"column_uid": flow.column_ref(key), "value_days": value} for key, value in totals.items()]
 
 
+@_section
 def blocked_card_ids(flow, cards):
     """Which of ``cards`` are blocked now: manually or by an active relation (#1149, #449).
 
@@ -2544,6 +2596,7 @@ def _reason_key(reason):
     return " ".join(reason.split()).casefold()
 
 
+@_section
 def blocked_time(flow, flow_range, intervals=None):
     """Blocked time per column name and the most common reasons, for ``/analytics/`` and MCP (#1149).
 
@@ -2622,6 +2675,7 @@ def _live_wip(flow):
     return [card for card in flow.cards if card.archived_at is None and card.column_uid not in flow.done_uids]
 
 
+@_section
 def blocked_summary(flow, flow_range, intervals=None):
     """Blocked time for the Analytics redesign: by column uid and by reason, unrounded (#2260).
 
@@ -2666,6 +2720,7 @@ def blocked_summary(flow, flow_range, intervals=None):
     }
 
 
+@_section
 def blocked_time_and_summary(flow, flow_range):
     """``(blocked_time, blocked_summary)`` from one read of the blocks, for a caller serving both (MCP).
 
@@ -2707,6 +2762,7 @@ def _blocked_seconds_in_progress(flow, in_progress):
     return seconds
 
 
+@_section
 def age(flow, flow_range):
     """WIP age of cards in progress, with the cycle-time percentiles for the aging zones.
 
@@ -2795,6 +2851,7 @@ def stall_clock_start(card, unmoved_since):
     return unmoved_since
 
 
+@_section
 def needs_attention(flow, flow_range, *, stalled_days):
     """Live cards outside done that are blocked, past the cycle-time p85, or stalled (#2260).
 
@@ -2854,6 +2911,7 @@ def needs_attention(flow, flow_range, *, stalled_days):
 # ── Counts ─────────────────────────────────────────────────────────────────
 
 
+@_section
 def wip(flow):
     """Cards per current not-done column, from ``Card.column``, whatever their history."""
     per_column: dict[str, list] = {c.uid: [] for c in _column_entries(flow)}
@@ -2887,6 +2945,7 @@ def _periods(flow_range, period):
     return weeks
 
 
+@_section
 def throughput(flow, flow_range, period="week"):
     """Completions per whole day or ISO week, in the range's zone (UTC by default). Zero periods count toward the median.
 
@@ -2959,6 +3018,7 @@ def _bottleneck(flow, first_counts, last_counts):
     return best
 
 
+@_section
 def cumulative_flow(flow, flow_range):
     """Cards per column at the end of each whole day (in the range's zone), plus the bottleneck.
 
@@ -3056,6 +3116,7 @@ def cumulative_flow(flow, flow_range):
     }
 
 
+@_section
 def cumulative_flow_cards(flow, day, *, zone):
     """The cards behind one cumulative-flow day: the same placement rule, read at its end.
 
@@ -3083,6 +3144,7 @@ def cumulative_flow_cards(flow, day, *, zone):
 # ── Roll-ups for the Summary and Analytics views ───────────────────────────
 
 
+@_section
 def swimlane_completion_rollup(flow):
     """``{swimlane_id: {velocity_7d, velocity_30d, avg_cycle_days}}`` for ``summary``.
 
@@ -3153,16 +3215,19 @@ def _completed_visits(flow, flow_range):
     )
 
 
+@_section
 def completed_split_by_swimlane(flow, flow_range):
     """Wait and work time of the heatmap's In period cells, over visits with a gate record (#2360, #2752, #2750)."""
     return _split_by_swimlane(flow, _completed_visits(flow, flow_range))
 
 
+@_section
 def current_split_by_swimlane(flow):
     """Wait and work time of the heatmap's Age cells, over visits with a gate record (#2360, #2752, #2750)."""
     return _split_by_swimlane(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
 
 
+@_section
 def completed_dwell_by_swimlane(flow, flow_range):
     """Completed dwell grouped for the heatmap's In period mode."""
     return _dwell_by_swimlane(
@@ -3175,6 +3240,7 @@ def completed_dwell_by_swimlane(flow, flow_range):
     )
 
 
+@_section
 def current_dwell_by_swimlane(flow):
     """Current dwell grouped for the heatmap's Age mode."""
     return _dwell_by_swimlane(flow, ((card, visit) for card, visit in _dwell_visits(flow) if visit.is_open))
@@ -3388,6 +3454,7 @@ def _lane_blocked_and_elapsed(flow, flow_range):
     return blocked, elapsed
 
 
+@_section
 def split_by_swimlane(flow, flow_range):
     """``{swimlane id or None: (work days, wait days, card ids)}`` in sub-columns (#2751).
 
@@ -3432,6 +3499,7 @@ def split_fields(flow, entries):
     }
 
 
+@_section
 def swimlane_comparison(flow, flow_range, swimlanes, group_definition=None):
     """Per-swimlane cycle time, trend, blocked share and status, for the Swimlanes tab (#2266).
 

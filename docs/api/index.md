@@ -284,9 +284,13 @@ does not help the `date` drill-down, which reads every card of the board whateve
 the range (only the few rows that decide where each card rests that day, counted
 against the same fixed ceiling as the settled pass). The rows are
 counted as they are read, so this refusal can take as long as reading up to the
-limit, except on `analytics` with `days` over 90 and no `swimlane_id`, `label_id` or `parent_id`: there the movements dated
-inside the range are counted first, and when they alone are over the limit the
-request is refused before its history is read.
+limit, except for a range longer than 90 days with no `swimlane_id`, `label_id` or
+`parent_id`, on `analytics` and on the `metrics/*` range endpoints (`cycle-time`,
+`swimlanes`, `throughput`, `cumulative-flow` without `date`, `wip-age`, `dwell`,
+`attention` and `overview`; since 1.3, #2782, also the MCP `board_flow_metrics` and
+`needs_attention` tools): there the movements dated inside the range are counted
+first, and when they alone are over the limit the request is refused before its
+history is read.
 
 When an admitted request runs longer than the server allows (`ANALYTICS_MAX_SECONDS`,
 45 seconds by default, counted from when it got its slot):

@@ -27,7 +27,7 @@ from ..serializers import CardMovementSerializer
 from .. import hooks
 from ..permissions import GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, analytics_extensions_for_role, get_board_roles
 from ..services import flow_grouping, flow_metrics
-from ..services.analytics_admission import analytics_slot
+from ..services.analytics_admission import analytics_slot, check_deadline
 from visiban.exceptions import INVALID_QUERY_PARAM, CodedValidationError
 from visiban.request_shape import MAX_DB_INT, OFFSET_QUERY_PARAMETER, parse_offset, query_text
 from ._helpers import get_board_for_user
@@ -377,6 +377,22 @@ def _analytics_slot(request, board, endpoint):
     is never an answer about a board the caller cannot see.
     """
     return analytics_slot(request.user, board_id=board.pk, endpoint=endpoint, wait=True)
+
+
+def _rendered(view, request, data):
+    """``Response(data)``, finalized and rendered now, inside the caller's slot.
+
+    DRF renders a ``Response`` after the view returns, which for a body built
+    inside ``_analytics_slot`` would be after the slot is given back: the JSON
+    encoding of a large payload would then run outside both the concurrency
+    limit and the deadline. Rendering here keeps it inside. ``dispatch`` then
+    finalizes the response again (it only sets the same renderer and headers
+    once more), and Django's handler skips a response that is already rendered.
+    """
+    check_deadline()
+    response = view.finalize_response(request, Response(data))
+    response.render()
+    return response
 
 
 _MOVEMENTS_400 = OpenApiResponse(
@@ -1908,6 +1924,8 @@ class BoardAnalyticsMixin:
             # a viewer by forgetting its own role check. The role is the one
             # get_board_for_user authorized this request with.
             for _fn in analytics_extensions_for_role(role):
+                # Outside the try: a deadline refusal is not a panel failure to drop.
+                check_deadline()
                 try:
                     _panel = _fn(board, request)
                     # Validate here, not in the renderer: a NaN/inf or non-serializable
@@ -1931,7 +1949,7 @@ class BoardAnalyticsMixin:
                         getattr(_fn, "__qualname__", type(_fn).__name__),
                         type(exc).__name__,
                     )
-            return Response({"swimlanes": result, "extension_panels": extension_panels})
+            return _rendered(self, request, {"swimlanes": result, "extension_panels": extension_panels})
 
     @extend_schema(
         parameters=[
@@ -2131,6 +2149,7 @@ class BoardAnalyticsMixin:
             # swimlane id -> unrounded (avg, age, throughput) means, for the outlier flags.
             raw_means: dict[int, tuple] = {}
             for swimlane in swimlanes:
+                check_deadline()
                 cards = cards_by_swimlane.get(swimlane.id, [])
                 # col_dwells: period-filtered, clamped entry — feeds avg_days_per_column (deprecated).
                 col_dwells: dict[str, list[float]] = {c.name: [] for c in active_columns}
@@ -2312,7 +2331,7 @@ class BoardAnalyticsMixin:
                     sw["stalled_cards_total"] = len(sw["stalled_cards"])
                     sw["stalled_cards"] = [card for card in sw["stalled_cards"] if card["id"] in keep]
 
-            return Response({
+            return _rendered(self, request, {
                 "days": days,
                 "columns": [c.name for c in columns],
                 "done_columns": [c.name for c in columns if c.is_done],
@@ -2352,7 +2371,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_cycle_time_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
+            return _rendered(self, request, _cycle_time_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
 
     @extend_schema(
         summary="Per-swimlane cycle time, trend, blocked share and status against the board",
@@ -2385,7 +2404,7 @@ class BoardAnalyticsMixin:
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
             lanes = list(board.swimlanes.order_by("position", "id"))
-            return Response(flow_metrics.swimlane_comparison(
+            return _rendered(self, request, flow_metrics.swimlane_comparison(
                 flow, flow_range, lanes, params.get("group_by_field_id"),
             ))
 
@@ -2412,7 +2431,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_throughput_payload(
+            return _rendered(self, request, _throughput_payload(
                 flow, flow_range, params["period"], _grouping(board, params, flow, request.user), params.get("limit"),
             ))
 
@@ -2470,7 +2489,7 @@ class BoardAnalyticsMixin:
                 flow = flow_metrics.load_cumulative_flow(
                     board, flow_range, now=now, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"),
                 )
-                return Response(flow_metrics.cumulative_flow(flow, flow_range))
+                return _rendered(self, request, flow_metrics.cumulative_flow(flow, flow_range))
             # One day's card list names every card resting in each band that day,
             # finished work from any year included, so every filtered card is
             # loaded, but only the few rows that decide where it rests at the end
@@ -2484,7 +2503,7 @@ class BoardAnalyticsMixin:
             payload["cards"] = flow_metrics.card_directory(
                 flow, (uid for column in payload["columns"] for uid in column["card_uids"]),
             )
-            return Response(payload)
+            return _rendered(self, request, payload)
 
     @extend_schema(
         summary="Age of the cards in progress, with the cycle-time percentiles for the aging zones",
@@ -2500,7 +2519,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_wip_age_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
+            return _rendered(self, request, _wip_age_payload(flow, flow_range, _grouping(board, params, flow, request.user), params.get("limit")))
 
     @extend_schema(
         summary="Completed dwell time per column, with percentiles",
@@ -2516,7 +2535,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_dwell_payload(flow, flow_range, _grouping(board, params, flow, request.user)))
+            return _rendered(self, request, _dwell_payload(flow, flow_range, _grouping(board, params, flow, request.user)))
 
     @extend_schema(
         summary="Blocked time per column and reason, and the cards blocked now",
@@ -2535,7 +2554,7 @@ class BoardAnalyticsMixin:
             flow = flow_metrics.load_live_wip(
                 board, swimlane_id=params.get("swimlane_id"), label_id=params.get("label_id"), parent_id=params.get("parent_id"), now=now,
             )
-            return Response(flow_metrics.blocked_summary(flow, _flow_range(params, now, board)))
+            return _rendered(self, request, flow_metrics.blocked_summary(flow, _flow_range(params, now, board)))
 
     @extend_schema(
         summary="Cards that need attention: blocked, past the cycle-time p85, or stalled",
@@ -2551,7 +2570,7 @@ class BoardAnalyticsMixin:
             now = timezone.now()
             flow_range = _flow_range(params, now, board)
             flow = _load_range_flow(board, params, now, flow_range)
-            return Response(_attention_payload(board, flow, flow_range, params.get("limit")))
+            return _rendered(self, request, _attention_payload(board, flow, flow_range, params.get("limit")))
 
     @extend_schema(
         summary="The parents of this board's cards that the caller can open",
@@ -2650,7 +2669,7 @@ class BoardAnalyticsMixin:
             )
             grouping = _grouping(board, params, flow, request.user)
             limit = params.get("limit")
-            return Response({
+            return _rendered(self, request, {
                 "cycle_time": _cycle_time_payload(flow, flow_range, grouping, limit),
                 "throughput": _throughput_payload(flow, flow_range, params["period"], grouping, limit),
                 "cumulative_flow": flow_metrics.cumulative_flow(flow, flow_range),

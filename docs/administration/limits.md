@@ -83,7 +83,7 @@ Every Analytics request (the Summary tab, the dwell time heatmap, each `metrics/
 
 `ANALYTICS_MAX_SECONDS` counts from when a request gets its slot. A request that runs past it is stopped and refused with `503` `analytics_timeout` (no `Retry-After`), and its slot is freed for the next request.
 
-- **How it is enforced:** each query the request starts checks the time left first and, on PostgreSQL, runs under a `statement_timeout` of that time (never looser than one you set yourself). The row loops check it as they read.
+- **How it is enforced:** each query the request starts checks the time left first and, on PostgreSQL, runs under a `statement_timeout` of that time (never looser than one you set yourself). The row loops check it as they read, the computation after the last query checks it once per card and between the sections of a response, and a request that finishes past the limit is refused rather than answered late. On the REST endpoints the response is encoded while the request still holds its slot, so encoding counts against both `ANALYTICS_MAX_CONCURRENT` and this limit. The MCP flow tools return their result to the MCP server, which encodes it after the slot is released, so that encoding is not counted; their results are size-capped.
 - **Proxy timeouts:** keep the slot wait (8 seconds) plus this limit under your proxy's read timeout, so a slow request gets this refusal rather than a proxy `504`. The default gives 53 seconds, under both bundled proxies. The Compose stack's nginx allows 90 seconds for `/api/`. The Helm chart's frontend nginx sets no read timeout for `/api/`, so nginx's own 60-second default applies, and a value above 51 there lets a slow request reach the proxy limit first.
 - **Disconnects:** a client that disconnects does not stop its request at once (the server notices a disconnect only when it writes the response), so this bound is also how long an abandoned request can keep its slot.
 - **Connection poolers:** the `statement_timeout` is a per-session setting, so behind a pooler use session pooling (PgBouncer `pool_mode = session`), not transaction pooling. The deadline checks between queries and row reads apply either way.
@@ -95,6 +95,8 @@ One Analytics request's memory grows with the movement rows it holds, so the siz
 ```
 baseline memory + ANALYTICS_MAX_CONCURRENT × (one request's peak at ANALYTICS_MAX_MOVEMENTS) < the pod's memory limit
 ```
+
+- **One server process per pod:** the formula, and the tiers in [Backend memory and CPU sizing](sizing.md#backend-memory-and-cpu-sizing), assume one server process per pod, which is what the image runs (one `daphne` process). The limits are counted in each process, not across them, so if you run several server processes in one pod, multiply both the baseline and the `ANALYTICS_MAX_CONCURRENT` term by the number of processes. Replicas each get their own pod limit, so they need no change to the formula.
 
 - **Streamed rows:** rows a pass reads one card at a time and drops are not held, and are meant to cost CPU time rather than memory. They are bounded by the fixed ceiling of four times `ANALYTICS_MAX_MOVEMENTS`, so even a runaway pass ends. Do not read that as a guarantee that such a pass uses little memory: on a board with years of history, the cumulative-flow `?date=` drill-down, a streamed pass, peaked far above the estimate below.
 - **Counting:** rows are counted as they are read. A request over a limit is refused once it has read up to that limit, and holds its slot until then.
