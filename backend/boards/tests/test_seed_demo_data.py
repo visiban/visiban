@@ -1790,10 +1790,13 @@ class DemoSiteRolloutBoardTests(TestCase):
             )
             return cards, lane_values, card_values, checklists, relations
 
-        _seed(demo_site=True)
-        first = snapshot()
-        _seed(demo_site=True, wipe=True, force=True)
-        self.assertEqual(snapshot(), first)
+        # Due dates and lane values count back from "today" at seed time, so one
+        # frozen instant covers both seeds; a live clock fails across UTC midnight (#2812).
+        with _frozen_now(timezone.now()):
+            _seed(demo_site=True)
+            first = snapshot()
+            _seed(demo_site=True, wipe=True, force=True)
+            self.assertEqual(snapshot(), first)
 
 
 class DemoSiteDataModuleTests(TestCase):
