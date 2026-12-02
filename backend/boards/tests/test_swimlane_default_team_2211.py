@@ -698,6 +698,10 @@ class TeamPrefetchQueryCountTests(TeamFixture):
             return len(ctx.captured_queries), r.json()
 
         self.set_team(self.mia, self.dan)
+        # Warm-up (#2845): the first PATCH in a fresh process pays one-time cache reads
+        # the later ones do not, so measuring it makes the test depend on run order
+        # (it fails when it is the first test in a shard). Measure only warm requests.
+        patch_count("Warm-up")
         small, _ = patch_count("Renamed A")
         extra = [self.user_with(f"p{i}", parent=Role.MEMBER) for i in range(8)]
         SwimlaneTeamMember.objects.filter(swimlane=self.lane).delete()
