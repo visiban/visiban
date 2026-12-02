@@ -777,10 +777,19 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
         from .services.card_links import CHILD_COLUMN_SHOWN_FIELDS, announce_child_board_shown_changed
 
         shown_changed = form is None or bool(set(form.changed_data) & (CHILD_COLUMN_SHOWN_FIELDS | {"position"}))
+        # Re-pointing a column to another board pings both boards' parents; a
+        # parent board with children on both gets ONE frame, so each call
+        # skips every parent board already pinged by the earlier ones.
+        shown_pinged = set()
         if not change or old_board is not None or shown_changed:
-            announce_child_board_shown_changed(obj.board, actor_id=request.user.pk, already_pinged=pinged)
+            shown_pinged = announce_child_board_shown_changed(
+                obj.board, actor_id=request.user.pk,
+                already_pinged=pinged | (old_pinged if old_board is not None else set()),
+            )
         if old_board is not None:
-            announce_child_board_shown_changed(old_board, actor_id=request.user.pk, already_pinged=old_pinged)
+            announce_child_board_shown_changed(
+                old_board, actor_id=request.user.pk, already_pinged=old_pinged | pinged | shown_pinged,
+            )
         # A parent's column name shows on each child (#2416): the same one
         # coalesced, ids-only ping per child board as the REST rename (#2500),
         # only on a real name change, published on commit.

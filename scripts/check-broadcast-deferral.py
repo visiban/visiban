@@ -437,6 +437,25 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "before the loop. "
         "record_board_event() defers each publish with on_commit."
     ),
+    "backend/boards/services/card_links.py::announce_child_shown_changed": (
+        "One ids-only card.children_changed {parent_id} per distinct live parent "
+        "of the child cards whose title or assignee changed (#2654). Each frame "
+        "names one parent and goes to that parent's board channel, so they "
+        "cannot be collapsed. Bounded by the parents of the cards one write "
+        "touched (one card, or the viewer-assignee clear of one board), "
+        "deduplicated before the loop; one read however many parents. "
+        "record_board_event() records in the caller's transaction and defers "
+        "each publish with on_commit."
+    ),
+    "backend/boards/services/card_links.py::announce_child_board_shown_changed": (
+        "One card.children_bulk_changed {parent_ids: []} per distinct PARENT "
+        "board when a child board's name, WIP settings or columns change "
+        "(#2654). Each frame goes to a distinct parent board's channel, so they "
+        "cannot be collapsed. Bounded by the parent boards of one child board, "
+        "deduplicated before the loop; one read however many parents. "
+        "record_board_event() records in the caller's transaction and defers "
+        "each publish with on_commit."
+    ),
     "backend/boards/services/card_links.py::_publish_sibling_frames": (
         "One ids-only card.parent_changed {card_ids, siblings: true} per "
         "(parent, child board) pair whose sibling counts changed (#2443). Each "

@@ -260,3 +260,22 @@ class AdminChildShownPingTests(_Fixture):
             with transaction.atomic():
                 ColumnAdmin(Column, self.site).delete_queryset(self.request, Column.objects.filter(pk__in=[a.pk, b.pk]))
         self.assertEqual(self.only(self.sent(run), BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
+
+    def test_column_admin_repoint_pings_a_shared_parent_board_once(self):
+        from boards.admin import ColumnAdmin
+        from boards.models import CardParentLink
+
+        # A second child board whose child hangs off the same parent: the
+        # re-point touches both child boards, one parent board hears of it.
+        board2 = Board.objects.create(name="Delivery 2", owner=self.owner)
+        col2 = Column.objects.create(board=board2, name="Backlog", position=0)
+        lane2 = Swimlane.objects.create(board=board2, name="Team", position=0)
+        kid2 = Card.objects.create(board=board2, column=col2, swimlane=lane2, title="Kid 2")
+        CardParentLink.objects.create(parent=self.parent, child=kid2)
+
+        col = Column.objects.get(pk=self.doing.pk)
+        col.board = board2
+        col.position = 5
+        frames = self.admin_save(ColumnAdmin, Column, col, ["board", "position"])
+        self.assertEqual(self.only(frames, BULK), [(self.pboard.pk, BULK, {"parent_ids": []})])
+

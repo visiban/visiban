@@ -2202,14 +2202,19 @@ def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):
     ``card.children_bulk_changed`` (from :func:`announce_column_rollup_changed`):
     that frame re-reads Children mode too, so they are skipped, keeping one
     frame per parent board per write.
+
+    Returns the parent board ids pinged (empty when none), so a write that
+    announces for two boards can pass this set on as the second call's
+    ``already_pinged`` and keep one frame per parent board.
     """
     if board.cards_can_have_children:
-        return
+        return set()
     parent_board_ids = sorted(set(
         CardParentLink.objects.filter(
             child__board_id=board.pk, child__archived_at__isnull=True, parent__archived_at__isnull=True,
         ).order_by().values_list("parent__board_id", flat=True).distinct()
     ))
+    pinged = set()
     for parent_board_id in parent_board_ids:
         if parent_board_id in already_pinged:
             continue
@@ -2217,6 +2222,8 @@ def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):
             parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
             {"parent_ids": []}, actor_id=actor_id,
         )
+        pinged.add(parent_board_id)
+    return pinged
 
 
 #: Above this many linked children on one child board, a parent container
