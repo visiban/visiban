@@ -4,8 +4,8 @@
 // warned about a page missing from its nav).
 //
 // Order is task order (#2796): start here, get started, use the product,
-// integrate with it, run it, how it works, and last how to contribute. Slugs are docs/ paths without `.md` (an index.md is its
-// directory). A version cut (scripts/cut-version.mjs) records this sidebar in
+// integrate with it, run it, how it works, and last how to contribute.
+// Slugs are docs/ paths without `.md` (an index.md is its directory). A version cut (scripts/cut-version.mjs) records this sidebar in
 // src/content/versions/<slug>.json, so an archived version keeps its own.
 // Pages that stay in docs/ (and render on GitLab) but are left out of the site
 // (#2797): internal process and maintainer pages. An entry is a docs/ path

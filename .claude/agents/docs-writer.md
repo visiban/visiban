@@ -80,12 +80,16 @@ Rules:
 
 ### 5. Update navigation
 
-If adding a new page, add it to `docs-site/sidebar.mjs` in the right group:
+If adding a new page, add it to `docs-site/sidebar.mjs` in the group that matches the reader's task, not the `docs/` directory (see `docs/maintainers/docs-site.md`). A new feature page goes in the matching **Use Visiban** subgroup (Boards & cards, Flow & rules, Teams & access, or Notifications & live updates):
 
 ```js
-...pages('features', [
-  ['new-feature', 'New Feature'],
-]),
+{
+  label: 'Flow & rules',
+  items: pages('features', [
+    // ...existing entries
+    ['new-feature', 'New Feature'],
+  ]),
+},
 ```
 
 `npm run check:sidebar` fails on a page that is neither in the sidebar nor on its `unpublished` list (internal and maintainer pages, #2797), or is in both, or is listed twice.
