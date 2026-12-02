@@ -265,7 +265,7 @@ function mount(url: string, props: React.ComponentProps<typeof BoardView> = {}) 
 async function openCloseAndNavigate(next: string) {
   expect(await screen.findByTestId('card-detail')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }))
-  act(() => { probe.nav(next, { replace: true }) })
+  act(() => { void probe.nav(next, { replace: true }) })
 }
 
 describe('BoardView history entry points keep the current URL state (#2763)', () => {
@@ -282,7 +282,7 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
     expect(new URLSearchParams(probe.loc.search).has('card')).toBe(false)
     // ... the user closes it and focuses a lane, so the URL now differs from the first render's.
     fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }))
-    act(() => { probe.nav('/boards/1?focus=5', { replace: true }) })
+    act(() => { void probe.nav('/boards/1?focus=5', { replace: true }) })
     fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: /Full history/ }))
     const p = new URLSearchParams(probe.loc.search)
@@ -296,7 +296,7 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
     mount('/boards/1?card=301')
     expect(await screen.findByTestId('card-detail')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }))
-    act(() => { probe.nav('/boards/1?focus=5', { replace: true }) })
+    act(() => { void probe.nav('/boards/1?focus=5', { replace: true }) })
     act(() => { window.dispatchEvent(new CustomEvent('visiban:show-history')) })
     const p = new URLSearchParams(probe.loc.search)
     expect(p.get('view')).toBe('history')
