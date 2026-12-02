@@ -449,8 +449,9 @@ function defaultContext(overrides: Partial<BoardContextType> = {}): BoardContext
 
 const defaultProps = () => ({})
 
-// #2269 — Export, Board settings and Keyboard shortcuts live in the overflow menu;
-// archived, collapse/expand, density, overlay and preset live in the View menu.
+// #2763 — the overflow menu holds only Full history and Keyboard shortcuts (Export and Board
+// settings are labeled toolbar buttons, #2435); archived, collapse/expand, density, overlay and
+// preset live in the View menu (#2269).
 function openOverflowMenu(): HTMLElement {
   if (!screen.queryByRole('menu', { name: 'More board actions' })) {
     fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))

@@ -34,7 +34,7 @@ const STEPS: TourStep[] = [
   {
     selector: '[data-tour-step="history"]',
     title: "Every move is recorded",
-    body: "Activity shows the latest moves. Its Full history button (or press H) opens the complete audit trail of every card movement across the board.",
+    body: "Activity shows the latest moves. Its Full history button opens the complete audit trail of every card movement across the board.",
   },
   {
     selector: '[data-tour-step="filter"]',

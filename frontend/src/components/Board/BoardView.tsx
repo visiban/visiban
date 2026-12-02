@@ -1811,6 +1811,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);
+  // Latest-render `setFilters` for the palette's filter-my-cards listener, which is registered with narrow
+  // deps: `setFilters` changes with `setSearchParams`, so a captured copy would rebuild the URL from stale params.
+  const setFiltersRef = useRef(setFilters);
+  setFiltersRef.current = setFilters;
 
   // #852 — search scope ("board" | "all"). URL-persisted via ?scope=all so the
   // selection is link-shareable; absent ⇒ default "board". Selecting "all"
@@ -1915,8 +1919,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       },
       { replace: true }
     );
-  // Latest-render `setView`, for callbacks that outlive a render (the window-event listener and the memoized
-  // ⋮ menu). react-router's `setSearchParams` is recreated on every search-params change and its updater starts
+  // Latest-render `setView`, for every callback that outlives a render: the keydown handler's view keys
+  // (b/s/h/a/l), the palette's window-event listeners (open-card, show-history) and the once-built ⋮ menu.
+  // react-router's `setSearchParams` is recreated on every search-params change and its updater starts
   // from the params of the render it was created in, so a copy captured once would rebuild the URL from stale
   // params and resurrect a closed card, a stripped ?settings= link or a lane focus the user has since changed.
   const setViewRef = useRef(setView);
@@ -2401,28 +2406,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.
         // Reuses setView's replace-history behavior so tab switching doesn't
-        // pollute the browser back-button stack.
+        // pollute the browser back-button stack. Through setViewRef: this listener
+        // outlives the render that registered it (see setViewRef).
         e.preventDefault();
-        setView("board");
+        setViewRef.current("board");
         return;
       } else if (e.key === "s") {
         e.preventDefault();
-        setView("summary");
+        setViewRef.current("summary");
         return;
       } else if (e.key === "h") {
         e.preventDefault();
-        setView("history");
+        setViewRef.current("history");
         return;
       } else if (e.key === "a") {
         e.preventDefault();
-        setView("analytics");
+        setViewRef.current("analytics");
         return;
       } else if (e.key === "l") {
         // `l` switches to the read-only Lens view — only when the tab is
         // actually available (lens connection present + git_lens_enabled).
         if (!showLensTabRef.current) return;
         e.preventDefault();
-        setView("lens");
+        setViewRef.current("lens");
         return;
       } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/")) {
         // Children mode never honors the grid's collapse state or the filter bar (#2370 fix A8, A9).
@@ -2434,7 +2440,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // doesn't re-subscribe on every board or view-prefs identity change.
         e.preventDefault();
         const latestBoard = boardRef.current;
-        if (focusedSwimlaneIdRef.current !== null) exitFocus();
+        if (focusedSwimlaneIdRef.current !== null) exitFocusRef.current();
         const collapsing = allExpandedRef.current;
         announceBulk(boardStateMessage(collapsing, latestBoard.swimlanes.length, latestBoard.columns.length));
         if (collapsing) {
@@ -2492,11 +2498,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-    // View-switch, collapse-toggle, archived-toggle, and card-layout handlers
-    // all consume stable setState setters / useCallback-memoised board-pref
-    // functions, and read board + focus state through refs, so the listener
-    // never needs to re-subscribe when those inputs change. We pin only the
-    // deps that actually change the handler's decision surface.
+    // The view-switch keys and `e`'s focus exit write the URL, so they go through
+    // setViewRef / exitFocusRef: react-router's setSearchParams is recreated on every
+    // URL change and rebuilds from the params of the render that created it, so a copy
+    // captured at registration would resurrect old URL state. The collapse, archived and
+    // card-layout handlers consume stable setState setters or board-pref functions, and
+    // board + focus state is read through refs, so the listener never needs to
+    // re-subscribe when those inputs change. We pin only the deps that actually change
+    // the handler's decision surface.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; only the decision-surface deps are pinned
   }, [toggleCollapsedSwimlane, canExport, isAdmin, announceBulk]);
 
@@ -2542,12 +2551,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         clearSelection();
         setSelectedCard(card);
         // The lens branch renders no CardDetail; a native card must open on the board.
-        if (viewRef.current === "lens") setView("board");
+        if (viewRef.current === "lens") setViewRef.current("board");
       }
     };
     const filterMyCards = () => {
       if (!currentUser) return;
-      setFilters({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
+      setFiltersRef.current({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
       setShowFilters(true);
     };
     const showHistory = () => setViewRef.current("history");
@@ -2562,11 +2571,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       window.removeEventListener("visiban:show-history", showHistory);
       window.removeEventListener("visiban:open-settings", openSettings);
     };
-    // `showHistory` reads setView through setViewRef: a `setView` captured at registration holds a stale
-    // `setSearchParams` that rebuilds the URL from old params. setFilters/setShowFilters/setShowSettings are
-    // stable useState setters. boardRef tracks the latest board state so card
+    // `openCard`, `showHistory` and `filterMyCards` write the URL through setViewRef / setFiltersRef: a
+    // `setView` or `setFilters` captured at registration holds a stale `setSearchParams` that rebuilds the
+    // URL from old params. setSelectedCard/setShowFilters/setShowSettings are stable useState setters. boardRef tracks the latest board state so card
     // resolution works without re-registering on every cards-array change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; setViewRef/setFilters/etc. are stable or ref-backed
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; setViewRef/setFiltersRef/etc. are stable or ref-backed
   }, [currentUser?.id, clearSelection]);
 
   useEscapeStack(() => {

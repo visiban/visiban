@@ -1,7 +1,8 @@
 /**
- * BoardView against a REAL router (#2763): the Full history menu item and the visiban:show-history listener
- * must build their URL from the CURRENT search params, not the ones of the render that created them. Mock setup
- * mirrors boardViewCardPeek.test.tsx, minus the react-router-dom mock.
+ * BoardView against a REAL router (#2763): every URL write from a callback that outlives a render (the Full
+ * history menu item, the palette's window-event listeners, the keydown handler's view and `e` keys) must build
+ * its URL from the CURRENT search params, not the ones of the render that created it. Mock setup mirrors
+ * boardViewCardPeek.test.tsx, minus the react-router-dom mock.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
@@ -11,6 +12,7 @@ import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
+import { getLensConnection } from '../api/gitLens'
 
 
 vi.mock('@dnd-kit/core', () => ({
@@ -124,6 +126,10 @@ vi.mock('../hooks/useSavedFilters', () => ({
     removeFilter: vi.fn(),
     hydrateFilter: vi.fn(),
   }),
+}))
+vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn() }))
+vi.mock('../components/Board/Lens/LensView', () => ({
+  default: () => <div data-testid="lens-view">Lens</div>,
 }))
 vi.mock('../components/Board/MovementHistoryView', () => ({
   default: () => <div data-testid="movement-history-view" />,
@@ -251,8 +257,15 @@ function Probe() {
   return null
 }
 
-function mount(url: string) {
-  render(<MemoryRouter initialEntries={[url]}><Probe /><BoardView /></MemoryRouter>)
+function mount(url: string, props: React.ComponentProps<typeof BoardView> = {}) {
+  render(<MemoryRouter initialEntries={[url]}><Probe /><BoardView {...props} /></MemoryRouter>)
+}
+
+// Open the deep-linked card, close it, then move the URL on, so it differs from every earlier render's.
+async function openCloseAndNavigate(next: string) {
+  expect(await screen.findByTestId('card-detail')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Close Detail' }))
+  act(() => { probe.nav(next, { replace: true }) })
 }
 
 describe('BoardView history entry points keep the current URL state (#2763)', () => {
@@ -289,6 +302,67 @@ describe('BoardView history entry points keep the current URL state (#2763)', ()
     expect(p.get('view')).toBe('history')
     expect(p.get('focus')).toBe('5')
     expect(p.has('card')).toBe(false)
+  })
+
+  it.each([
+    ['h', 'history'],
+    ['s', 'summary'],
+    ['a', 'analytics'],
+  ])('pressing %s keeps the current params and does not reopen a closed deep-linked card', async (key, view) => {
+    mount('/boards/1?card=301')
+    await openCloseAndNavigate('/boards/1?focus=5')
+    act(() => { fireEvent.keyDown(document, { key }) })
+    const p = new URLSearchParams(probe.loc.search)
+    expect(p.get('view')).toBe(view)
+    expect(p.get('focus')).toBe('5')
+    expect(p.has('card')).toBe(false)
+    expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
+  })
+
+  it('pressing b after the URL changed keeps the current params', async () => {
+    mount('/boards/1?card=301')
+    await openCloseAndNavigate('/boards/1?view=summary&focus=5')
+    act(() => { fireEvent.keyDown(document, { key: 'b' }) })
+    const p = new URLSearchParams(probe.loc.search)
+    expect(p.get('view')).toBe('board')
+    expect(p.get('focus')).toBe('5')
+    expect(p.has('card')).toBe(false)
+    expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
+  })
+
+  it('pressing e while a lane is focused exits focus from the current params', async () => {
+    mount('/boards/1?card=301')
+    await openCloseAndNavigate('/boards/1?focus=20&scope=all')
+    act(() => { fireEvent.keyDown(document, { key: 'e' }) })
+    const p = new URLSearchParams(probe.loc.search)
+    expect(p.has('focus')).toBe(false)
+    expect(p.get('scope')).toBe('all')
+    expect(p.has('card')).toBe(false)
+    expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
+  })
+
+  it('the visiban:filter-my-cards event keeps the current params', async () => {
+    mount('/boards/1?card=301', { currentUser: fakeUser })
+    await openCloseAndNavigate('/boards/1?focus=5')
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:filter-my-cards')) })
+    const p = new URLSearchParams(probe.loc.search)
+    expect(p.get('f_assignees')).toBe('1')
+    expect(p.get('focus')).toBe('5')
+    expect(p.has('card')).toBe(false)
+    expect(screen.queryByTestId('card-detail')).not.toBeInTheDocument()
+  })
+
+  it('visiban:open-card from the Lens switches to Board from the current params', async () => {
+    vi.mocked(getLensConnection).mockResolvedValue({ id: 1, provider: 'gitlab', repo_slug: 'acme/widgets' } as never)
+    mount('/boards/1?card=301', { currentUser: { ...fakeUser, git_lens_enabled: true } as User })
+    await openCloseAndNavigate('/boards/1?view=lens&focus=5')
+    expect(await screen.findByTestId('lens-view')).toBeInTheDocument()
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 301 } })) })
+    const p = new URLSearchParams(probe.loc.search)
+    expect(p.get('view')).toBe('board')
+    expect(p.get('focus')).toBe('5')
+    expect(p.has('card')).toBe(false)
+    expect(screen.getByTestId('card-detail')).toHaveTextContent('Card 301')
   })
 
   it('the Activity toolbar button carries the history tour anchor (#2763)', () => {
