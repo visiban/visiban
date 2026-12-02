@@ -140,7 +140,7 @@ test.describe('flow metrics dashboard', () => {
       const bounds = el.getBoundingClientRect()
       return {
         scrolls: header.scrollWidth > header.clientWidth,
-        outside: [...header.querySelectorAll('h2, button, [role="status"]')].filter((child) => {
+        outside: Array.from(header.querySelectorAll('h2, button, [role="status"]')).filter((child) => {
           const box = child.getBoundingClientRect()
           return box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5
         }).length,
