@@ -9,7 +9,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from boards.models import CardBlock, CardGateTransition, Column
+from boards.models import CardBlock, CardGateTransition, CardMovement, CardParentLink, Column, SubColumn
 from boards.services import flow_metrics as fm
 from boards.tests.test_flow_sub_columns_2752 import DAY, _GatedBoard
 
@@ -92,6 +92,80 @@ class CardSplitTests(_GatedBoard, TestCase):
         build = self._build_entry(card)
         self.assertAlmostEqual(build["work_days"], 3.0, places=3)
         self.assertAlmostEqual(build["wait_days"], 2.0, places=3)
+
+    def _assert_parts_add_up(self, build):
+        """The per-sub-column days are the split's parts, and the parts are the entry's time."""
+        subs = build["sub_columns"]
+        self.assertAlmostEqual(sum(s["value_days"] for s in subs if not s["is_wait"]), build["work_days"], places=6)
+        self.assertAlmostEqual(sum(s["value_days"] for s in subs if s["is_wait"]), build["wait_days"], places=6)
+        self.assertAlmostEqual(
+            build["work_days"] + build["wait_days"] + build["unrecorded_days"], build["value_days"], places=6,
+        )
+
+    def test_a_released_planned_child_splits_only_its_time_since_release(self):
+        # Enters Build in Doing, passes to Review, is released by its parent a day later, then
+        # passes to Ready. The age clock starts at the release (#2755), so the stays before it are
+        # clipped to it: Doing drops out and Review keeps only its time after the release.
+        entered = self.now - 6 * DAY
+        card = self._in_build("planned", entered, gates=2)
+        self._gate(card, 0, 1, entered + DAY)
+        self._gate(card, 1, 2, entered + 4 * DAY)
+        parent = self._card("Parent", column=self.backlog)
+        CardParentLink.objects.create(
+            parent=parent, child=card, needed_at_column=self.build, planned_released_at=entered + 2 * DAY,
+        )
+        sample = self._sample(card)
+        self.assertEqual(sample["start"], fm._iso(entered + 2 * DAY))
+        build = next(d for d in sample["dwell_by_column"] if d["column_uid"] == self.build.uid)
+        self.assertAlmostEqual(build["value_days"], 4.0, places=3)
+        self.assertEqual([round(s["value_days"], 3) for s in build["sub_columns"]], [0.0, 2.0, 2.0])
+        self.assertAlmostEqual(build["work_days"], 2.0, places=3)
+        self.assertAlmostEqual(build["wait_days"], 2.0, places=3)
+        self.assertAlmostEqual(build["unrecorded_days"], 0.0, places=3)
+        self._assert_parts_add_up(build)
+
+    def test_a_restored_card_resumes_its_sub_column_and_skips_the_archived_gap(self):
+        # In Ready for a day, archived for two, restored a day ago. A restore writes no
+        # ``to_gates_passed`` (#2360), so the restored stay carries the earlier stay's record.
+        entered = self.now - 4 * DAY
+        card = self._in_build("restored", entered, to_gates=2, gates=2)
+        for kind, at in ((CardMovement.MovementType.ARCHIVED, entered + DAY), (CardMovement.MovementType.UNARCHIVED, self.now - DAY)):
+            mv = CardMovement.objects.create(
+                card=card, board=self.board, from_column=self.build, to_column=self.build, moved_by=self.user,
+                movement_type=kind,
+            )
+            CardMovement.objects.filter(pk=mv.pk).update(moved_at=at)
+        build = self._build_entry(card)
+        self.assertAlmostEqual(build["value_days"], 2.0, places=3)
+        self.assertAlmostEqual(build["wait_days"], 2.0, places=3)
+        self.assertAlmostEqual(build["work_days"], 0.0, places=3)
+        self.assertAlmostEqual(build["unrecorded_days"], 0.0, places=3)
+        self._assert_parts_add_up(build)
+
+    def test_unsplit_then_re_split_names_only_todays_sub_columns(self):
+        # A stay recorded against sub-columns that were removed (the stage unsplit), then a new set
+        # (re-split). The old rows fall in today's sub-column at their index (``sub_at``), so every
+        # day lands in a sub-column the drawer can name, and the parts still add up.
+        entered = self.now - 6 * DAY
+        card = self._in_build("resplit", entered, gates=2)
+        old_review = self.subs[1].uid
+        CardGateTransition.objects.create(
+            card=card, board=self.board, column=self.build, kind="pass", from_index=0, to_index=1,
+            sub_column_uid=old_review, created_at=entered + 2 * DAY,
+        )
+        SubColumn.objects.filter(column=self.build).delete()
+        fresh = [SubColumn.objects.create(column=self.build, position=i, name=n) for i, n in enumerate(["Code", "Test", "Wait"])]
+        CardGateTransition.objects.create(
+            card=card, board=self.board, column=self.build, kind="pass", from_index=1, to_index=2,
+            sub_column_uid=fresh[2].uid, created_at=entered + 4 * DAY,
+        )
+        build = self._build_entry(card)
+        self.assertEqual([s["sub_column_uid"] for s in build["sub_columns"]], [s.uid for s in fresh])
+        self.assertNotIn(old_review, [s["sub_column_uid"] for s in build["sub_columns"]])
+        self.assertEqual([round(s["value_days"], 3) for s in build["sub_columns"]], [2.0, 2.0, 2.0])
+        self.assertAlmostEqual(build["work_days"], 4.0, places=3)
+        self.assertAlmostEqual(build["wait_days"], 2.0, places=3)
+        self._assert_parts_add_up(build)
 
     def test_an_ungated_column_entry_is_unchanged(self):
         self.done.position = 3
