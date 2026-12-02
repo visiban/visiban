@@ -158,7 +158,10 @@ test.describe('anchored filter menus (#1482)', () => {
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [], count: 0, offset: 0, page_size: 50 }) }),
     )
     await openBoard(page, { ...BOARD_FULL, members } as unknown as typeof BOARD_FULL)
-    await page.getByRole('button', { name: /history/i }).first().click()
+    // #2763: History is no longer a tab; open it the way a user does, from the ⋮ menu's Full history item.
+    await page.getByRole('button', { name: 'More board actions' }).click()
+    await page.getByRole('menuitem', { name: /Full history/ }).click()
+    await expect(page.getByTestId('history-location')).toBeVisible()
     await page.getByRole('button', { name: /^user/i }).click()
     const menu = page.getByRole('menu')
     await expect(menu).toBeVisible()
