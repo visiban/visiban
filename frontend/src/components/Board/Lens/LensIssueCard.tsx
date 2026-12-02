@@ -23,6 +23,21 @@ interface Props {
 const MAX_AVATARS = 3;
 
 /**
+ * A text/tooltip carrier lifted above the stretched open button. The click is a mouse-only
+ * convenience (click the title to open); the keyboard path is the stretched <button>, so there is
+ * deliberately no key handler here (adding one would put a second tab stop on plain text).
+ */
+function Lifted({
+  as: Tag = "span",
+  onActivate,
+  ...rest
+}: { as?: "span" | "p"; onActivate: () => void } & Omit<React.HTMLAttributes<HTMLElement>, "onClick">) {
+  return (
+    <Tag onClick={onActivate} {...rest} />
+  );
+}
+
+/**
  * Read-only issue card for the lens grid. A forked, non-draggable sibling of
  * CardItem — it is a card with a stretched <button> (cursor-pointer + hover wash, never cursor-grab /
  * translate-y) and opens the upstream issue in a new tab on click. See the
@@ -36,6 +51,16 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
   // Provider-supplied URL: fail closed on anything but http(s) (#1087).
   const openIssue = () => {
     if (isSafeHttpUrl(issue.url)) window.open(issue.url, "_blank", "noopener,noreferrer");
+  };
+
+  // #2844: the stretched button paints over everything non-positioned, which killed hover tooltips
+  // (`title`) and text selection on the card face. Text and tooltip carriers are lifted above it
+  // (`relative z-[1]`, same layer as the MR chip) so they receive hover and drag-select; a click on
+  // them still opens the issue, unless the user just selected text, so selecting never navigates.
+  const lifted = "relative z-[1]";
+  const openUnlessSelecting = () => {
+    if (window.getSelection()?.toString()) return;
+    openIssue();
   };
 
   return (
@@ -72,29 +97,31 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
           {closed ? "Closed" : "Open"}
         </span>
         {laneCount > 1 && (
-          <span
-            className="text-xs text-fg-tertiary shrink-0 ml-auto"
+          <Lifted
+            onActivate={openUnlessSelecting}
+            className={`${lifted} text-xs text-fg-tertiary shrink-0 ml-auto`}
             title={`This issue appears in ${laneCount} swimlanes`}
             aria-label={`Appears in ${laneCount} lanes`}
           >
             <span aria-hidden="true">🔗</span> ×{laneCount}
-          </span>
+          </Lifted>
         )}
       </div>
 
-      <p className={`text-sm ${closed ? "text-fg-secondary" : "text-fg"} ${compact ? "line-clamp-1" : "line-clamp-2"}`}>{issue.title}</p>
+      <Lifted as="p" onActivate={openUnlessSelecting} className={`${lifted} text-sm ${closed ? "text-fg-secondary" : "text-fg"} ${compact ? "line-clamp-1" : "line-clamp-2"}`}>{issue.title}</Lifted>
 
       {!compact && issue.labels.length > 0 && (
         <div className="flex items-center gap-1 flex-wrap mt-1.5">
           {issue.labels.map((label) => (
-            <span
+            <Lifted
               key={label.name}
-              className="cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none"
+              onActivate={openUnlessSelecting}
+              className={`${lifted} cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none`}
               style={colorChipStyle(`#${label.color}`)}
               title={label.name}
             >
               {label.name}
-            </span>
+            </Lifted>
           ))}
         </div>
       )}
@@ -106,19 +133,20 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
               explains a Doing/Review placement is never truncated away. */}
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             {issue.milestone && (
-              <span className="flex items-center gap-1 min-w-0" title={`Milestone: ${issue.milestone}`}>
+              <Lifted onActivate={openUnlessSelecting} className={`${lifted} flex items-center gap-1 min-w-0`} title={`Milestone: ${issue.milestone}`}>
                 <span aria-hidden="true">🚩</span>
                 <span className="min-w-0 break-words">{issue.milestone}</span>
-              </span>
+              </Lifted>
             )}
             {ev?.branch && (
-              <span
-                className="flex items-center gap-1 min-w-0 max-w-[10rem] text-fg-tertiary"
-                title={`Linked branch: ${ev.branch}`}
+              <Lifted
+                onActivate={openUnlessSelecting}
+                className={`${lifted} flex items-center gap-1 min-w-0 max-w-[10rem] text-fg-tertiary`}
+                  title={`Linked branch: ${ev.branch}`}
               >
                 <span aria-hidden="true">⎇</span>
                 <span className="min-w-0 break-all font-mono">{ev.branch}</span>
-              </span>
+              </Lifted>
             )}
             {ev?.mr_number != null && ev.mr_url && !isSafeHttpUrl(ev.mr_url) && (
               <span className="flex items-center gap-0.5 shrink-0 text-fg-tertiary">

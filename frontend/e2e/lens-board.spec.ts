@@ -148,6 +148,20 @@ test.describe('Issue Board Lens', () => {
     await expect(page.getByText('Read-only lens ·')).toBeVisible()
   })
 
+  test('card-face tooltips show on hover despite the stretched open button (#2844)', async ({ page }) => {
+    await setup(page)
+    await openLens(page)
+    // The milestone chip carries a native `title`; it must be the hit target, not the stretched button.
+    const chip = page.getByTitle(/^Milestone: /).first()
+    await expect(chip).toBeVisible()
+    const box = await chip.boundingBox()
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('[title^="Milestone: "]') !== null,
+      [box!.x + box!.width / 2, box!.y + box!.height / 2],
+    )
+    expect(hit).toBe(true)
+  })
+
   test('a State filter is sent to the server and narrows the cards to its answer', async ({ page }) => {
     const mock = await setup(page)
     await openLens(page)
