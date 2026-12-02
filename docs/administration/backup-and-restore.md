@@ -285,7 +285,7 @@ If the backup PVC survived (`helm uninstall` keeps it; see below), skip the copy
 - **The backup PVC is kept** (`backup.persistence.keepOnUninstall`), so uninstalling never deletes the data and its backups together.
 - **The bundled PostgreSQL PVC is kept.** It comes from the StatefulSet's `volumeClaimTemplates`, and Kubernetes never deletes those with the StatefulSet.
 
-A reinstall under the same release name and namespace picks all three up again. To delete the data for good, delete the PVCs by hand ([Uninstalling](../getting-started/kubernetes.md#uninstalling)).
+A reinstall under the same release name and namespace picks all three up again. To delete the data for good, delete the PVCs by hand ([Uninstalling](helm-operations.md#uninstalling)).
 
 ## Managed PostgreSQL and point-in-time recovery
 
@@ -309,7 +309,7 @@ The bundled PostgreSQL has no WAL archiving, so its recovery point is your last 
 
 ## Related
 
-- [Installation](../getting-started/installation.md#backing-up-and-restoring)
-- [Kubernetes](../getting-started/kubernetes.md#backups)
+- [Installation](compose-operations.md#backing-up-and-restoring)
+- [Kubernetes](helm-operations.md#backups)
 - [Upgrading](upgrade.md)
 - [Secret rotation](secret-rotation.md)

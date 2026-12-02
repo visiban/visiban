@@ -26,6 +26,8 @@ Find the guide for the admin task in front of you: configure, operate, or secure
 | [Upgrading](upgrade.md) | Standard upgrade steps, version compatibility and release notes |
 | [Zero-Downtime Upgrade](zero-downtime-upgrade.md) | Rolling upgrade of a multi-replica Helm deployment |
 | [Back Up and Restore](backup-and-restore.md) | `scripts/backup.sh`, Helm `backup.enabled`, off-host copies and restore |
+| [Operate a Compose Install](compose-operations.md) | Updating, certificate renewal, stack troubleshooting and running two stacks |
+| [Operate a Helm Install](helm-operations.md) | Pre-existing Secrets, pod security, network policies, backups, Ubuntu 26.04 AppArmor fix and PostgreSQL upgrades |
 | [Maintenance Mode](maintenance-mode.md) | Read-only mode for an upgrade or migration |
 | [Scheduled Jobs](scheduled-jobs.md) | Notification scans and retention prunes, including the Compose `scheduler` profile |
 | [Sizing](sizing.md) | Memory, CPU, database pool, PostgreSQL locks and Valkey |

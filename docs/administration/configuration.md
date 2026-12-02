@@ -1,6 +1,6 @@
 # Required credentials reference
 
-Find every secret, credential, and environment variable Visiban needs in local development, the GitLab CI pipeline, and production.
+Find every secret, credential, and environment variable Visiban needs in local development and production.
 
 **Why it matters:** In production, `DB_PASSWORD`, `REDIS_PASSWORD`, and `APP_VERSION` are required, and `DJANGO_SECRET_KEY` must be unique and kept secret.
 
@@ -12,7 +12,6 @@ Find every secret, credential, and environment variable Visiban needs in local d
 | [Limits](limits.md) | Import, attachment, analytics, comment, card link and webhook limits |
 | [Sizing](sizing.md) | Backend memory and CPU, the database pool, PostgreSQL locks and Valkey |
 | [Local development](../development/local-configuration.md) | `.env` for a development checkout |
-| [CI variables](../maintainers/ci-variables.md) | The GitLab CI pipeline's variables |
 
 ---
 
@@ -84,7 +83,7 @@ Pass sensitive values via a gitignored `values.secret.yaml` file — **never via
 
 An example file is included at `helm/visiban/values.secret.yaml.example`. Copy it to `values.secret.yaml`, fill in values, and pass it with `-f`:
 
-**Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](../getting-started/kubernetes.md#using-a-pre-existing-secret).
+**Tip:** for production clusters, bring your own Kubernetes Secret instead of having the chart create one. Set `secret.existingSecret` to the Secret name and the chart will reference it directly. See [Deployment — Using an existing Kubernetes Secret](helm-operations.md#using-a-pre-existing-secret).
 
 | Key | Description |
 |---|---|
@@ -274,17 +273,55 @@ If `DEMO_LOGIN_USERNAME` or `DEMO_LOGIN_PASSWORD` is set while `DEMO_MODE` is of
 
 See [Demo data](demo-data.md#hosted-demo-instance) for seeding, and [Public demo mode](demo-mode.md) for the Helm deployment that sets all of these.
 
+## Environment variables
+
+For SMTP and the `EMAIL_HOST*` variables, see [Email environment variables](email.md#environment-variables).
+
+**The big picture:** Only the first three are required. The rest default to safe local values, but production needs several of them set (see [Step 1](../getting-started/installation.md#step-1-clone-and-configure)). OAuth variables are in [OAuth and SSO](../getting-started/oauth.md).
+
+| Variable | Required | Description |
+|---|:---:|---|
+| `DJANGO_SECRET_KEY` | Yes | Django secret key. Generate with `python -c "import secrets; print(secrets.token_urlsafe(50))"`. |
+| `DATABASE_URL` | Yes | PostgreSQL DSN, e.g. `postgres://user:pass@host:5432/dbname`. |
+| `REDIS_URL` | Yes | Valkey DSN for Channels / WebSocket (default in Docker Compose: `redis://valkey:6379/0`). |
+| `REDIS_CACHE_URL` | No | Valkey DSN for the Django cache, used for rate limiting and health checks (default: `redis://localhost:6379/1`). Docker Compose sets it automatically. Use a different database index than `REDIS_URL` to avoid key collisions. |
+| `FRONTEND_URL` | No | Full URL of the React SPA (default: `http://localhost:5173`). allauth redirects here after OAuth login and logout. **Must be set in production.** |
+| `DEBUG` | No | Set `True` for local development only. |
+| `ALLOWED_HOSTS` | No | Comma-separated hostnames (default: `localhost,127.0.0.1`). **Must be set to your real domain in production.** The default allows only loopback addresses, so Django rejects every request from a real hostname. |
+| `CORS_ALLOWED_ORIGINS` | No | Comma-separated allowed frontend origins (default: `http://localhost:5173`). Also controls `CSRF_TRUSTED_ORIGINS` unless that is set explicitly. |
+| `CSRF_TRUSTED_ORIGINS` | No | Overrides CSRF trusted origins independently of `CORS_ALLOWED_ORIGINS`. Defaults to `CORS_ALLOWED_ORIGINS`. |
+| `SITE_DOMAIN` | No | Public hostname used for OAuth callbacks (default: `localhost:8000`). Must match your OAuth app's redirect URI. |
+| `VITE_API_URL` | No | Browser-facing backend URL (default: `http://localhost:8000`). The frontend bundle calls the API at this origin. Must move with `BACKEND_PORT` when running side-by-side stacks. In production, set it to your public backend origin (e.g. `https://api.yourdomain.com`, or the SPA's own origin behind a single proxy). If you serve the SPA from a different origin than the API with the frontend image's nginx config, `Referrer-Policy: same-origin` breaks "Connect account" until #2045 lands; serve the SPA on that host with a looser policy such as `strict-origin-when-cross-origin`. |
+| `DJANGO_SUPERUSER_USERNAME` | No | Overrides the bootstrap admin username (default: `admin`). |
+| `DJANGO_SUPERUSER_EMAIL` | No | Overrides the bootstrap admin email (default: `admin@localhost`). |
+| `EMAIL_VERIFICATION` | No | Email verification mode: `optional` (default: sends a verification email but allows login without it), `none` (no verification; works without SMTP), or `mandatory` (blocks login until the email is verified). The old alias `ACCOUNT_EMAIL_VERIFICATION` was removed in 1.1; use `EMAIL_VERIFICATION` only. |
+| `SECURE_HSTS_SECONDS` | No | HTTP Strict-Transport-Security max-age in seconds. Defaults: `0` in development; `31536000` (1 year) in production when `DEBUG=false`. **In the production Compose stack this value also drives the header `init-prod.sh` renders into nginx**, and nginx is the only thing that sends the header there (see [TLS modes](../getting-started/installation.md#tls-modes)). With `TLS_MODE=letsencrypt` and the value unset, nginx sends `63072000` (2 years), the value existing installs already got. With `TLS_MODE=selfsigned`, nginx sends no header unless you set this. For the Compose stack the value must be `0` or a positive integer with **no leading zero** and at most 10 digits (e.g. `300`, not `0300`); `init-prod.sh` fails closed with an error rather than guess at a malformed value. Django's own parsing elsewhere is more lenient. **Warning:** a wrong value locks browsers into HTTPS for the full duration, with no easy rollback. Start small (e.g. `300`) when you first enable HTTPS, then raise it once everything works. |
+| `DJANGO_ADMIN_ALLOWED_IPS` | No | Comma-separated IPs and/or CIDR ranges (e.g. `10.0.0.0/8`) allowed to reach `/admin/`. In production the default is loopback only (`127.0.0.1`, `::1`). Setting this **replaces** that default, so include `127.0.0.1,::1` if you still need loopback access. Also covered in [Secret Rotation](secret-rotation.md). |
+| `OIDC_CLIENT_ID` | No | OIDC provider client ID, for generic OIDC / OpenID Connect SSO (e.g. Keycloak, Authentik). All three `OIDC_*` vars must be set together to enable OIDC login. See [OAuth and SSO](../getting-started/oauth.md). |
+| `OIDC_CLIENT_SECRET` | No | OIDC provider client secret. The old alias `OIDC_SECRET` was removed in 1.1; only `OIDC_CLIENT_SECRET` is read. |
+| `OIDC_SERVER_URL` | No | OIDC issuer URL, e.g. `https://idp.example.com/realms/my-realm`. Must be the issuer root: allauth appends `.well-known/openid-configuration` to discover endpoints. |
+| `OIDC_PROVIDER_NAME` | No | Label on the OIDC login button (default: `SSO`). |
+| `TLS_MODE` | No | TLS mode for the production Docker stack: `letsencrypt` (default), `selfsigned`, or `none`. See [TLS modes](../getting-started/installation.md#tls-modes). |
+| `FORCE_INSECURE_COOKIES` | No | Set `true` to turn off `SESSION_COOKIE_SECURE` and `CSRF_COOKIE_SECURE` for plain-HTTP deployments. `init-prod.sh` sets it automatically with `TLS_MODE=none`. Default: `false`. |
+| `MAX_UPLOAD_SIZE_BYTES` | No | Maximum card attachment size in bytes (default: `10485760`, 10 MB). Raise it for large attachments; lower it to limit storage use. |
+| `ATTACHMENT_MAX_PER_CARD`, `ATTACHMENT_MAX_BYTES_PER_CARD`, `ATTACHMENT_THROTTLE_UPLOAD_RATE` | No | Per-card attachment quotas and the per-user upload rate (defaults: `100` files, `1073741824` bytes, `120/hour`; `0` turns a quota off). See [Attachment limits](limits.md#attachment-limits). |
+| `COMMENT_MAX_PER_CARD`, `CHECKLIST_MAX_ITEMS_PER_CARD` | No | Per-card caps on comments and checklist items (defaults: `1000`, `500`; `0` turns a cap off). See [Comment and checklist limits](limits.md#comment-and-checklist-limits). |
+| `CARD_LINK_THROTTLE_WRITE_RATE` | No | Per-user rate of card parent/child link writes (default: `300/hour`). See [Card link write limit](limits.md#card-link-write-limit). |
+| `BOARD_EVENT_RETENTION_DAYS` | No | How long a board [change feed](../api/events.md) event stays readable, in days (default: `30`). Nothing expires on its own: schedule `manage.py prune_board_events` (see [Scheduled Jobs](scheduled-jobs.md)) or the `board_events` table grows without bound. Set it longer than the longest outage a feed consumer must survive. |
+| `NOTIFICATION_RETENTION_DAYS` | No | How long an in-app notification is kept, read or unread, in days (default: `90`, minimum `14`). Enforced only when `manage.py prune_notifications` is scheduled (see [Scheduled Jobs](scheduled-jobs.md)). Unscheduled, notifications are kept forever. |
+| `SCHEDULE_NOTIFY_DUE_SOON`, `SCHEDULE_NOTIFY_STALE_CARDS`, `SCHEDULE_PRUNE_BOARD_EVENTS`, `SCHEDULE_PRUNE_NOTIFICATIONS`, `SCHEDULE_COMPUTE_HEALTH`, `SCHEDULE_SWEEP_WEBHOOK_SECRETS` | No | Daily run time (`HH:MM` UTC, or `off`) for each job of the opt-in Compose `scheduler` service. Defaults: `07:00`, `08:00`, `03:00`, `off`, `02:00`, `04:00`. Read only by `manage.py run_scheduler`. See [Scheduled Jobs](scheduled-jobs.md). |
+| `INSTANCE_TIMEZONE` | No | IANA time zone (for example `America/Los_Angeles`) that decides "today" for overdue, due-soon and auto health (default: `UTC`). See [Instance time zone](#instance-time-zone). *(new in 1.3)* |
+| `GIT_LENS_ENABLED` | No | Set `true` to turn on the [Issue Board Lens](../features/issue-board-lens.md) (default: `false`). See [Optional features](#optional-features-off-by-default). |
+| `MCP_SERVER_ENABLED` | No | Set `true` to serve the [MCP server](../features/mcp-server.md) at `/mcp` (default: `false`). Also configurable: `MCP_ALLOWED_HOSTS`, and the `MCP_THROTTLE_READ_RATE`, `MCP_THROTTLE_COMPUTE_RATE`, and `MCP_THROTTLE_PREAUTH_RATE` limits. See [Optional features](#optional-features-off-by-default). |
+| `IMPORT_MAX_SIZE_BYTES` | No | Maximum Trello JSON export size for the [Trello import wizard](../features/trello-import.md), in bytes (default: `26214400`, 25 MB). Your reverse proxy must accept bodies at least this large; see [Import limits](limits.md#import-limits). The 1.2 pre-release name `VISIBAN_IMPORT_MAX_SIZE` still works as a deprecated alias. |
+| `SHARE_BOARD_CACHE_TTL_SECONDS` | No | Seconds the anonymous [share-link](../features/board.md#board-sharing) board view is cached (default: `15`). Must be a whole number; `0` or a negative value turns the cache off. Helm: `backend.settings.shareBoardCacheTtlSeconds`. |
+
 ## Variables documented on other pages
 
 These variables are set in the same `.env` file but are explained where they matter. Each row links to the authoritative page, which holds the default and the full behavior.
 
 | Variable | What it controls | Details |
 |---|---|---|
-| `FRONTEND_URL` | Full URL of the SPA | [Installation](../getting-started/installation.md#environment-variables) |
-| `SITE_DOMAIN` | Public hostname for OAuth callback URLs | [Installation](../getting-started/installation.md#environment-variables), [First boot](../getting-started/first-boot.md) |
-| `FORCE_INSECURE_COOKIES` | Turns off secure cookies for plain-HTTP deployments | [Installation](../getting-started/installation.md#environment-variables) |
-| `SECURE_HSTS_SECONDS` | `Strict-Transport-Security` max-age | [Installation](../getting-started/installation.md#environment-variables) |
-| `DJANGO_ADMIN_ALLOWED_IPS` | IPs and CIDR ranges allowed to reach `/admin/` | [Installation](../getting-started/installation.md#environment-variables), [Secret rotation](secret-rotation.md) |
 | `USE_X_ACCEL_REDIRECT` | How `/media/` downloads are delivered after the board-membership check | [Media security](media-security.md) |
 | `BOARD_EVENT_RETENTION_DAYS` (default `30`), `NOTIFICATION_RETENTION_DAYS` (default `90`, minimum `14`) | Retention windows for the board change feed and in-app notifications | [Scheduled jobs](scheduled-jobs.md) |
 | **`SHARE_BOARD_CACHE_TTL_SECONDS` <span class="vb-version" title="Added in 1.3">1.3+</span>** (default `15`) | Seconds the anonymous [share-link](../features/board.md#board-sharing) board view is cached | [Board sharing](../features/board.md#board-sharing) |
@@ -359,7 +396,7 @@ removed in 1.1) are listed in the [1.1 upgrade notes](upgrade/1.1.md).
 <a id="gitlab-ci-pipeline"></a>
 <a id="schema-fuzz-overrides"></a>
 
-- **GitLab CI pipeline:** [CI variables](../maintainers/ci-variables.md) and the [schema-fuzz overrides](../maintainers/ci-variables.md#schema-fuzz-overrides).
+- **GitLab CI pipeline:** [CI/CD pipeline](../development/ci-pipeline.md#ci-variables-and-tokens) (contributor docs), with [CI variables](../maintainers/ci-variables.md) and the [schema-fuzz overrides](../maintainers/ci-variables.md#schema-fuzz-overrides).
 
 <a id="database-connection-pool"></a>
 
@@ -405,7 +442,6 @@ removed in 1.1) are listed in the [1.1 upgrade notes](upgrade/1.1.md).
 - **Card link write limit:** [Limits: card link writes](limits.md#card-link-write-limit).
 
 <a id="email-smtp"></a>
-<a id="environment-variables"></a>
 <a id="configuring-smtp-from-the-admin-ui"></a>
 
 - **Email (SMTP):** [Send email from your instance](email.md), its [environment variables](email.md#environment-variables) and [configuring SMTP from the admin UI](email.md#configuring-smtp-from-the-admin-ui).

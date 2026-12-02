@@ -56,7 +56,8 @@ export const sidebar = [
     items: [
       ...pages('getting-started', [
         ['', 'Overview'],
-        ['installation', 'Installation'],
+        ['local-install', 'Try It Locally'],
+        ['installation', 'Install in Production'],
         ['first-boot', 'First Boot'],
         ['board-setup', 'Board Setup'],
         ['sample-boards', 'Sample Boards'],
@@ -139,6 +140,8 @@ export const sidebar = [
       ['image-verification', 'Verifying Release Images'],
       ['secret-rotation', 'Secret Rotation'],
       ['backup-and-restore', 'Back Up and Restore'],
+      ['compose-operations', 'Operate a Compose Install'],
+      ['helm-operations', 'Operate a Helm Install'],
       ['upgrade', 'Upgrading'],
       ['upgrade/1.3', 'Upgrade to 1.3'],
       ['upgrade/1.2', 'Upgrade to 1.2'],
@@ -173,10 +176,10 @@ export const sidebar = [
     collapsed: true,
     items: pages('architecture', [
       ['', 'Overview'],
-      ['overview', 'System Overview'],
-      ['data-model', 'Data Model'],
       ['deployment', 'Deployment'],
       ['scaling', 'Scaling'],
+      ['overview', 'System Overview'],
+      ['data-model', 'Data Model'],
       ['service-layer', 'Service Layer'],
       ['open-core-boundary', 'Open-Core Boundary'],
       ['api-versioning', 'API Versioning'],
@@ -195,8 +198,11 @@ export const sidebar = [
     label: 'Contributing',
     collapsed: true,
     items: pages('development', [
+      ['run-from-source', 'Run from Source'],
       ['local-configuration', 'Local Configuration'],
       ['testing', 'Testing'],
+      ['ci-pipeline', 'CI/CD Pipeline'],
+      ['schema-validation-ci', 'Schema Validation and Fuzzing in CI'],
       ['a11y-axe', 'Accessibility Scans (axe-core)'],
       ['database-migrations', 'Database Migrations'],
       ['security-invariants', 'Security Invariants'],

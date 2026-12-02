@@ -12,7 +12,7 @@ thread rather than spawning one issue per night.
 
 A red deep run is a REAL, replayable defect, never a flake (#1165): the seed
 only picks which part of the input space a run explores. The issue body says
-so, and points at the triage steps in docs/api/openapi.md.
+so, and points at the triage steps in docs/development/schema-validation-ci.md.
 
 Opt-in and fail-open, same posture as scripts/kaizen_yield_watch.py:
   * the token is FUZZ_DEEP_API_TOKEN, falling back to KAIZEN_API_TOKEN (both a
@@ -105,7 +105,7 @@ def run_details(env, seed):
 
 def issue_body(details, project_url):
     project_url = clean_field(project_url, "https://gitlab.com/visiban/visiban")
-    doc = (f"{project_url}/-/blob/main/docs/api/openapi.md"
+    doc = (f"{project_url}/-/blob/main/docs/development/schema-validation-ci.md"
            "#a-red-backend-schema-fuzz-job-is-never-a-flake")
     return (
         "The nightly `backend-schema-fuzz-deep` job failed. It is `allow_failure: true` "

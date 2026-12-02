@@ -677,7 +677,7 @@ defects (a `POST /groups/` 500 and two undocumented 400s) and "passed on retry".
 Treat a red `backend-schema-fuzz` as a real stop even when the failing endpoint is
 nowhere in the landing MRs' diffs: read the job's `FAILURES` section, find the
 operation and status, and hand it to the user with the seed the job printed.
-Never retry it to unblock a landing. See `docs/api/openapi.md` ("A red
+Never retry it to unblock a landing. See `docs/development/schema-validation-ci.md` ("A red
 `backend-schema-fuzz` job is never a flake").
 
 Rules for Phase B:
