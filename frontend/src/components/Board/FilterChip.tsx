@@ -18,7 +18,7 @@ export interface FilterChipProps {
   dataLaneChip?: boolean;
   /**
    * #2696 — the field the chip filters ("Assignee"). With `onEdit` the chip is named
-   * "<Field>: <value>. Enter to edit, Delete to remove." and its × "Remove <Field>: <value>".
+   * "<Field>: <value>. Enter to edit, Delete to remove.".
    */
   field?: string;
   /** #2696 — click or Enter opens the field's editor; without it the chip keeps its remove-only behavior. */
@@ -56,7 +56,7 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
       style={{ maxWidth: CHIP_MAX_WIDTH_PX }}
       className={`inline-flex items-center gap-1 bg-primary-emphasis/10 text-info-on-tint border border-info/40 rounded-full px-2 py-0.5 max-sm:min-h-11 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-offset-1 focus:ring-offset-surface ${onEdit ? "cursor-pointer" : ""}`}
       onKeyDown={handleKeyDown}
-      onClick={onEdit ? (e) => onEdit(e.currentTarget) : undefined}
+      onClick={onEdit ? (e) => onEdit(e.currentTarget) : onDismiss}
       data-lane-chip={dataLaneChip ? "" : undefined}
       data-chip-field={field || undefined}
     >
@@ -77,15 +77,18 @@ export default function FilterChip({ label, colorDot, avatarUser, onDismiss, tag
         </>
       )}
       <span className="truncate min-w-0">{label}</span>
-      <button type="button"
+      {/* A mouse and touch affordance, not a control (#2839): the chip is role="button", so a
+          focusable child would be a nested-interactive violation (axe, WCAG 4.1.2). Keyboard and
+          screen-reader users remove the chip with Delete/Backspace on the chip itself (or Enter
+          when it has no editor), which its name announces. */}
+      <span
+        aria-hidden="true"
+        data-chip-remove
         onClick={(e) => { e.stopPropagation(); onDismiss(); }}
-        onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
-        aria-label={removeName}
-        tabIndex={-1}
-        className="ml-0.5 text-info-on-tint hover:opacity-80 transition shrink-0 leading-none focus:outline-none max-sm:min-w-11 max-sm:min-h-11"
+        className="ml-0.5 inline-flex items-center justify-center text-info-on-tint hover:opacity-80 transition shrink-0 leading-none cursor-pointer max-sm:min-w-11 max-sm:min-h-11"
       >
         ×
-      </button>
+      </span>
     </span>
   );
   // The tooltip carries the full text: the face ellipsizes at CHIP_MAX_WIDTH_PX (#2696). Shown on hover and focus.

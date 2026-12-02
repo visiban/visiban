@@ -24,7 +24,7 @@ const MAX_AVATARS = 3;
 
 /**
  * Read-only issue card for the lens grid. A forked, non-draggable sibling of
- * CardItem — it is a <button> (cursor-pointer + hover wash, never cursor-grab /
+ * CardItem — it is a card with a stretched <button> (cursor-pointer + hover wash, never cursor-grab /
  * translate-y) and opens the upstream issue in a new tab on click. See the
  * "Read-only external cells/headers" rule in frontend/CLAUDE.md.
  */
@@ -39,29 +39,27 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
   };
 
   return (
-    // role="button" (not <button>) so the pipeline MR chip can be a nested <a> —
-    // interactive nesting inside a <button> is invalid HTML. See the lens card
-    // rule in frontend/CLAUDE.md.
+    // Not role="button" (#2839): the MR chip is a real <a>, and a role="button" container may not
+    // hold a focusable control (axe `nested-interactive`, WCAG 4.1.2; the board card's fix is
+    // #2560). The "open issue" control is a real <button> stretched over the card (below), and the
+    // chip sits above it (`relative z-[1]`), so a click on the card face or Enter/Space on the
+    // focused button opens the issue while the chip opens its own URL.
     <div
-      role="button"
-      tabIndex={0}
-      onClick={openIssue}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          openIssue();
-        }
-      }}
-      aria-label={`Open issue #${issue.number}: ${issue.title} (opens in new tab)`}
       // #2238: a closed issue recedes onto bg-sunken with a bordered "Closed" pill and a
       // fg-secondary title, never whole-card opacity (the old 70% dim dropped the pill to 1.72:1
       // and #number to 2.13 dark). Hover is a border step, not a fill: on bg-surface-hover
       // even fg-tertiary is 4.04:1 dark. Every text tone here holds AA on surface and sunken
       // (onTintTokens.test.ts); see frontend/CLAUDE.md § Card aging ramp.
-      className={`group block w-full text-left rounded border border-line transition-colors cursor-pointer hover:border-line-emphasis focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+      className={`group relative block w-full text-left rounded border border-line transition-colors cursor-pointer hover:border-line-emphasis has-[button:focus]:ring-2 has-[button:focus]:ring-primary-emphasis ${
         compact ? "p-1.5" : "p-2.5"
       } ${closed ? "bg-sunken" : "bg-surface"}`}
     >
+      <button
+        type="button"
+        onClick={openIssue}
+        aria-label={`Open issue #${issue.number}: ${issue.title} (opens in new tab)`}
+        className="absolute inset-0 w-full h-full rounded cursor-pointer focus:outline-none"
+      />
       <div className={`flex items-center gap-2 ${compact ? "mb-0.5" : "mb-1"}`}>
         <span className="font-mono text-xs text-fg-tertiary shrink-0">#{issue.number}</span>
         <span
@@ -133,8 +131,7 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
                 href={ev.mr_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="flex items-center gap-0.5 shrink-0 text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                className="relative z-[1] flex items-center gap-0.5 shrink-0 text-info hover:underline rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                 title={
                   ev.mr_closes
                     ? `Closing merge request !${ev.mr_number} (opens in new tab)`

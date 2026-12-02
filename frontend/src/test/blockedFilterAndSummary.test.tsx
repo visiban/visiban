@@ -123,8 +123,8 @@ describe('Blocked only filter (#1149)', () => {
   it('shows a dismissible "Blocked only" chip while active', () => {
     const onChange = vi.fn()
     render(<FilterBar board={makeBoard()} filters={{ ...EMPTY_FILTER, blockedOnly: true }} onChange={onChange} />)
-    // FilterChip renders a role=button span and an inner × button with one name.
-    const [, dismiss] = screen.getAllByRole('button', { name: 'Remove Blocked only filter' })
+    // The chip is the one button; its × is an aria-hidden mouse/touch affordance (#2839).
+    const dismiss = screen.getByRole('button', { name: 'Remove Blocked only filter' }).querySelector('[data-chip-remove]') as HTMLElement
     fireEvent.click(dismiss)
     expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTER, blockedOnly: false })
   })

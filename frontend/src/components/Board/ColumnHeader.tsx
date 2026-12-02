@@ -228,37 +228,35 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
 
   if (collapsed) {
     return (
+      // No role on the strip (#2839): it holds the admin drag handle (dnd-kit's role="button",
+      // tabindex=0), and a role="button" container may not hold a focusable control (axe
+      // `nested-interactive`, WCAG 4.1.2; the card's fix is #2560). The Expand control is a real
+      // <button> stretched over the strip (sibling of the handle, which sits above it), so a click
+      // anywhere on the strip and Enter/Space on the focused control both expand.
       <div
         ref={setNodeRef}
         style={style}
-        className={`w-10 shrink-0 flex flex-col items-center py-3 gap-2 border-r border-line bg-surface cursor-pointer hover:bg-surface-hover transition overflow-hidden focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${accentClass}`}
+        className={`relative w-10 shrink-0 flex flex-col items-center py-3 gap-2 border-r border-line bg-surface hover:bg-surface-hover transition overflow-hidden ${accentClass}`}
         data-no-pan
-        tabIndex={0}
-        role="button"
-        aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
-        onClick={(e) => {
-          // The color-dot drag handle must not expand the column when a click lands on it.
-          if ((e.target as HTMLElement).closest("[data-column-drag-handle]")) return;
-          onToggleCollapse();
-        }}
-        onKeyDown={(e) => {
-          // Keydowns bubbling from the focusable drag-handle dot belong to the sortable sensor.
-          if ((e.target as HTMLElement).closest("[data-column-drag-handle]")) return;
-          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleCollapse(); }
-        }}
-        title={
-          overWip
-            ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
-            : overWeight
-            ? `Expand "${column.name}" · Over weight limit (${totalWeight}/${column.weight_limit})`
-            : atWipLimit
-            ? `Expand "${column.name}" · At WIP limit (${cardCount}/${column.wip_limit})`
-            : `Expand "${column.name}"`
-        }
       >
+        <button
+          type="button"
+          className="absolute inset-0 w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis"
+          aria-label={`Expand ${column.name}${collapsedStateLabel}${entryStateLabel}`}
+          onClick={onToggleCollapse}
+          title={
+            overWip
+              ? `Expand "${column.name}" · Over WIP limit (${cardCount}/${column.wip_limit})`
+              : overWeight
+              ? `Expand "${column.name}" · Over weight limit (${totalWeight}/${column.weight_limit})`
+              : atWipLimit
+              ? `Expand "${column.name}" · At WIP limit (${cardCount}/${column.wip_limit})`
+              : `Expand "${column.name}"`
+          }
+        />
         {/* Color dot is the drag handle — same pattern as expanded header */}
         <span
-          className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "cursor-grab active:cursor-grabbing" : ""}`}
+          className={`color-dot w-2.5 h-2.5 rounded-full shrink-0 ${isAdmin ? "relative z-[1] cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-primary-emphasis" : ""}`}
           style={{ backgroundColor: column.color }}
           title={isAdmin ? "Drag to reorder" : undefined}
           data-column-drag-handle
@@ -288,7 +286,7 @@ export default function ColumnHeader({ boardColors, isIntakeColumn, swimlanes, c
           <span aria-hidden="true" data-testid="collapsed-entry-glyph" data-entry-mode={entryLine.mode} className={`text-xs leading-none ${entryLine.mode === "hard" ? "text-danger" : "text-warning-on-tint"}`}>{MARKER[entryLine.mode].glyph}</span>
         )}
         <span
-          className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center"
+          className="text-xs font-bold text-fg-tertiary tracking-widest flex-1 flex items-center pointer-events-none"
           style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
           title={column.name}
         >

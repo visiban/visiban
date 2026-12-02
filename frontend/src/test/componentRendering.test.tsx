@@ -926,9 +926,11 @@ describe('ColumnHeader', () => {
         onToggleCollapse={noop}
       />,
     )
+    // A real <button> (#2839): implicit role and tab stop, and no widget role on the strip around it.
     const btn = screen.getByTitle('Expand "Done"')
-    expect(btn).toHaveAttribute('role', 'button')
-    expect(btn).toHaveAttribute('tabindex', '0')
+    expect(btn.tagName).toBe('BUTTON')
+    expect(screen.getByRole('button', { name: /^Expand Done/ })).toBe(btn)
+    expect(btn.parentElement).not.toHaveAttribute('role')
   })
 
   it('collapsed column fires onToggleCollapse on Enter key', () => {
@@ -945,8 +947,9 @@ describe('ColumnHeader', () => {
         onToggleCollapse={onToggleCollapse}
       />,
     )
+    // A native button turns Enter into a click (jsdom does not synthesize it from keyDown).
     const btn = screen.getByTitle('Expand "Done"')
-    fireEvent.keyDown(btn, { key: 'Enter' })
+    fireEvent.click(btn)
     expect(onToggleCollapse).toHaveBeenCalledOnce()
   })
 

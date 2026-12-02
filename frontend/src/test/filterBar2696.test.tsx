@@ -103,11 +103,14 @@ describe('chip cap and tooltip (#2696)', () => {
   })
 })
 
+// The chip's × is an aria-hidden mouse and touch affordance inside the one chip button (#2839).
+const removeX = () => screen.getByRole('button', { name: 'Label: Bug 1. Enter to edit, Delete to remove.' }).querySelector('[data-chip-remove]') as HTMLElement
+
 describe('chip edited in place (#2696)', () => {
   it('is named "<Field>: <value>. Enter to edit, Delete to remove." with a × that removes', () => {
     render(<FilterBar board={board(2)} filters={labelFilter(1)} onChange={vi.fn()} onEditChip={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Label: Bug 1. Enter to edit, Delete to remove.' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove Label: Bug 1' })).toBeInTheDocument()
+    expect(removeX()).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('click and Enter open that field in the panel; Delete and × remove without opening', async () => {
@@ -125,7 +128,7 @@ describe('chip edited in place (#2696)', () => {
     await u.keyboard('{Delete}')
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, labelIds: [] })
     onChange.mockClear()
-    await u.click(screen.getByRole('button', { name: 'Remove Label: Bug 1' }))
+    await u.click(removeX())
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onEdit).toHaveBeenCalledTimes(2)
   })
@@ -135,7 +138,7 @@ describe('chip edited in place (#2696)', () => {
     const undoable = vi.fn()
     const onChange = vi.fn()
     render(<FilterBar board={board(3)} filters={labelFilter(2)} onChange={onChange} onChangeUndoable={undoable} onEditChip={vi.fn()} />)
-    await u.click(screen.getByRole('button', { name: 'Remove Label: Bug 1' }))
+    await u.click(removeX())
     expect(undoable).toHaveBeenLastCalledWith({ ...EMPTY_FILTER, labelIds: [101] }, 'Bug 1 removed')
     await u.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(undoable).toHaveBeenLastCalledWith(EMPTY_FILTER, '1 filter cleared')
@@ -146,7 +149,7 @@ describe('chip edited in place (#2696)', () => {
     const u = userEvent.setup()
     const undoable = vi.fn()
     render(<FilterBar board={board(3)} filters={labelFilter(2)} onChange={vi.fn()} onChangeUndoable={undoable} onEditChip={vi.fn()} />)
-    await u.click(screen.getByRole('button', { name: 'Remove Label: Bug 1' }))
+    await u.click(removeX())
     await u.click(screen.getByRole('button', { name: 'Clear all' }))
     for (const call of undoable.mock.calls) expect(call).toHaveLength(2)
     const t = renderHook(() => useFilterUndo({ filters: labelFilter(2), setFilters: vi.fn(), activeFilterId: null, setActiveFilterId: vi.fn(), notify: undoable, dismiss: vi.fn() }))

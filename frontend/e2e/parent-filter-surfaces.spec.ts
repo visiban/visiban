@@ -96,11 +96,11 @@ for (const width of [1280, 390]) {
         const worst = await lowestContrast(chip)
         console.log(`contrast-2499 ${width} ${scheme} chip ${worst.ratio.toFixed(2)} "${worst.text}"`)
         expect(worst.ratio, `chip contrast ${worst.ratio.toFixed(2)} on "${worst.text}"`).toBeGreaterThanOrEqual(4.5)
-        const target = chip.getByRole('button', { name: 'Parent: Initech: security review, remove' }).first()
+        const target = chip.getByRole('button', { name: 'Parent: Initech: security review, remove' })
         await target.focus()
         await expect(target).toBeFocused()
         if (width <= 390) {
-          const box = await chip.locator('button').boundingBox()
+          const box = await chip.locator('[data-chip-remove]').boundingBox()
           expect(box!.width, 'remove target width').toBeGreaterThanOrEqual(44)
           expect(box!.height, 'remove target height').toBeGreaterThanOrEqual(44)
         }

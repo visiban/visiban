@@ -636,11 +636,10 @@ describe('MovementHistoryView Parent filter (#2209, #2499)', () => {
     renderAt('/boards/1?view=history&parent=900', board)
     await waitFor(() => expect(mockGetMovements).toHaveBeenCalledWith(1, expect.objectContaining({ parent_id: '900' })))
     expect(screen.getByTestId('history-parent-chip')).toHaveTextContent('Initech: security review')
-    // FilterChip renders a role=button span (keyboard dismiss) wrapping the clickable x <button>;
-    // both share the name "Parent: <label>, remove", so click the real <button>.
+    // FilterChip is one role=button span (keyboard dismiss) holding an aria-hidden x span (#2839).
     const dismiss = within(screen.getByTestId('history-parent-chip'))
-      .getAllByRole('button', { name: 'Parent: Initech: security review, remove' })
-      .find((el) => el.tagName === 'BUTTON')!
+      .getByRole('button', { name: 'Parent: Initech: security review, remove' })
+      .querySelector('[data-chip-remove]')!
     fireEvent.click(dismiss)
     await waitFor(() => expect(mockGetMovements).toHaveBeenLastCalledWith(1, expect.not.objectContaining({ parent_id: expect.anything() })))
     expect(screen.queryByTestId('history-parent-chip')).not.toBeInTheDocument()
@@ -666,7 +665,7 @@ describe('MovementHistoryView Parent filter (#2209, #2499)', () => {
   const parentBoard = () => ({ ...fakeBoard, cards: [{ id: 1, parent: { hidden: false, id: 900, title: 'Initech: security review' } }] }) as unknown as BoardFull
   const dismissChip = () =>
     fireEvent.click(within(screen.getByTestId('history-parent-chip'))
-      .getAllByRole('button', { name: 'Parent: Initech: security review, remove' }).find((el) => el.tagName === 'BUTTON')!)
+      .getByRole('button', { name: 'Parent: Initech: security review, remove' }).querySelector('[data-chip-remove]')!)
 
   it('dismissing the chip drops parent from the URL but keeps view and other params', async () => {
     mockGetMovements.mockResolvedValue({ results: [], count: 0 })
