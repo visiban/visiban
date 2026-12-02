@@ -32,11 +32,15 @@ ONE_MIB = 1024 * 1024
 # without it), and the whole Overview response 1,364,766 B (1.30 MiB). That is OVER the 1 MiB the Overview has to fit in
 # (views/analytics.py, #2833), so this bound is a ratchet, not a budget: it documents
 # the worst case and fails if anything grows it further. Bringing it under 1 MiB (a
-# row cap like #2833's, or a leaner entry) is an open decision, reported on #2765.
+# row cap like #2833's, or a leaner entry) is an open decision, tracked by follow-up #2848
+# (which also covers the nightly load test's EXIT_OVERVIEW_PAYLOAD_BYTES bar).
 # Rows with no time and no blocked time are omitted from ``sub_columns``, but this fixture
 # is the real worst case, a card with time in every sub-column of every gated stage, so the
 # omission leaves its size unchanged and the bound stays.
-WIP_AGE_BOUND = 1_365_000
+# Each bound sits ~0.3% above its own measured size: ``wip_age`` alone (1,331,556 B) and the
+# whole response (1,364,766 B) are separate quantities and must not share one bound.
+WIP_AGE_BOUND = 1_336_000
+RESPONSE_BOUND = 1_365_000
 
 
 class OverviewWipAgeSizeTests(EndpointFixture):
@@ -96,6 +100,7 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         self.assertEqual(wip_age["samples_total"], CARDS)
         size = len(json.dumps(wip_age, separators=(",", ":")).encode())
         self.assertLess(size, WIP_AGE_BOUND)
+        self.assertLess(len(resp.content), RESPONSE_BOUND)
         # Over budget today (see WIP_AGE_BOUND): pinned so a fix shows up here as a change to make.
         self.assertGreater(len(resp.content), ONE_MIB)
 
