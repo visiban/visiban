@@ -30,10 +30,18 @@ const MAX_AVATARS = 3;
 function Lifted({
   as: Tag = "span",
   onActivate,
+  className = "",
   ...rest
-}: { as?: "span" | "p"; onActivate: () => void } & Omit<React.HTMLAttributes<HTMLElement>, "onClick">) {
+}: {
+  as?: "span" | "p" | "div";
+  onActivate: (event: React.MouseEvent) => void;
+} & Omit<React.HTMLAttributes<HTMLElement>, "onClick">) {
   return (
-    <Tag onClick={onActivate} {...rest} />
+    <Tag
+      onClick={onActivate}
+      className={`relative z-[1] ${className}`}
+      {...rest}
+    />
   );
 }
 
@@ -43,23 +51,29 @@ function Lifted({
  * translate-y) and opens the upstream issue in a new tab on click. See the
  * "Read-only external cells/headers" rule in frontend/CLAUDE.md.
  */
-export default function LensIssueCard({ issue, laneCount = 1, compact = false }: Props) {
+export default function LensIssueCard({
+  issue,
+  laneCount = 1,
+  compact = false,
+}: Props) {
   const closed = issue.state === "closed";
   const extraAssignees = issue.assignees.length - MAX_AVATARS;
   const ev = issue.pipeline_evidence;
 
   // Provider-supplied URL: fail closed on anything but http(s) (#1087).
   const openIssue = () => {
-    if (isSafeHttpUrl(issue.url)) window.open(issue.url, "_blank", "noopener,noreferrer");
+    if (isSafeHttpUrl(issue.url))
+      window.open(issue.url, "_blank", "noopener,noreferrer");
   };
 
   // #2844: the stretched button paints over everything non-positioned, which killed hover tooltips
   // (`title`) and text selection on the card face. Text and tooltip carriers are lifted above it
   // (`relative z-[1]`, same layer as the MR chip) so they receive hover and drag-select; a click on
   // them still opens the issue, unless the user just selected text, so selecting never navigates.
-  const lifted = "relative z-[1]";
-  const openUnlessSelecting = () => {
-    if (window.getSelection()?.toString()) return;
+  const openUnlessSelecting = (event: React.MouseEvent) => {
+    // detail > 1 is the 2nd/3rd click of a double/triple-click word-select; the first click of
+    // that sequence has already opened (no selection exists yet), a known limit.
+    if (event.detail > 1 || window.getSelection()?.toString()) return;
     openIssue();
   };
 
@@ -86,7 +100,12 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
         className="absolute inset-0 w-full h-full rounded cursor-pointer focus:outline-none"
       />
       <div className={`flex items-center gap-2 ${compact ? "mb-0.5" : "mb-1"}`}>
-        <span className="font-mono text-xs text-fg-tertiary shrink-0">#{issue.number}</span>
+        <Lifted
+          onActivate={openUnlessSelecting}
+          className="font-mono text-xs text-fg-tertiary shrink-0"
+        >
+          #{issue.number}
+        </Lifted>
         <span
           className={`text-xs font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${
             closed
@@ -99,7 +118,7 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
         {laneCount > 1 && (
           <Lifted
             onActivate={openUnlessSelecting}
-            className={`${lifted} text-xs text-fg-tertiary shrink-0 ml-auto`}
+            className={`text-xs text-fg-tertiary shrink-0 ml-auto`}
             title={`This issue appears in ${laneCount} swimlanes`}
             aria-label={`Appears in ${laneCount} lanes`}
           >
@@ -108,7 +127,13 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
         )}
       </div>
 
-      <Lifted as="p" onActivate={openUnlessSelecting} className={`${lifted} text-sm ${closed ? "text-fg-secondary" : "text-fg"} ${compact ? "line-clamp-1" : "line-clamp-2"}`}>{issue.title}</Lifted>
+      <Lifted
+        as="p"
+        onActivate={openUnlessSelecting}
+        className={`text-sm ${closed ? "text-fg-secondary" : "text-fg"} ${compact ? "line-clamp-1" : "line-clamp-2"}`}
+      >
+        {issue.title}
+      </Lifted>
 
       {!compact && issue.labels.length > 0 && (
         <div className="flex items-center gap-1 flex-wrap mt-1.5">
@@ -116,7 +141,7 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
             <Lifted
               key={label.name}
               onActivate={openUnlessSelecting}
-              className={`${lifted} cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none`}
+              className={`cf-choice-badge border text-xs font-semibold px-1 py-0.5 rounded leading-none`}
               style={colorChipStyle(`#${label.color}`)}
               title={label.name}
             >
@@ -133,7 +158,11 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
               explains a Doing/Review placement is never truncated away. */}
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             {issue.milestone && (
-              <Lifted onActivate={openUnlessSelecting} className={`${lifted} flex items-center gap-1 min-w-0`} title={`Milestone: ${issue.milestone}`}>
+              <Lifted
+                onActivate={openUnlessSelecting}
+                className={`flex items-center gap-1 min-w-0`}
+                title={`Milestone: ${issue.milestone}`}
+              >
                 <span aria-hidden="true">🚩</span>
                 <span className="min-w-0 break-words">{issue.milestone}</span>
               </Lifted>
@@ -141,19 +170,21 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
             {ev?.branch && (
               <Lifted
                 onActivate={openUnlessSelecting}
-                className={`${lifted} flex items-center gap-1 min-w-0 max-w-[10rem] text-fg-tertiary`}
-                  title={`Linked branch: ${ev.branch}`}
+                className={`flex items-center gap-1 min-w-0 max-w-[10rem] text-fg-tertiary`}
+                title={`Linked branch: ${ev.branch}`}
               >
                 <span aria-hidden="true">⎇</span>
                 <span className="min-w-0 break-all font-mono">{ev.branch}</span>
               </Lifted>
             )}
-            {ev?.mr_number != null && ev.mr_url && !isSafeHttpUrl(ev.mr_url) && (
-              <span className="flex items-center gap-0.5 shrink-0 text-fg-tertiary">
-                <span aria-hidden="true">{ev.mr_closes ? "⮰" : "↗"}</span>
-                <span className="font-mono">!{ev.mr_number}</span>
-              </span>
-            )}
+            {ev?.mr_number != null &&
+              ev.mr_url &&
+              !isSafeHttpUrl(ev.mr_url) && (
+                <span className="flex items-center gap-0.5 shrink-0 text-fg-tertiary">
+                  <span aria-hidden="true">{ev.mr_closes ? "⮰" : "↗"}</span>
+                  <span className="font-mono">!{ev.mr_number}</span>
+                </span>
+              )}
             {ev?.mr_number != null && isSafeHttpUrl(ev.mr_url) && (
               <a
                 href={ev.mr_url}
@@ -177,18 +208,28 @@ export default function LensIssueCard({ issue, laneCount = 1, compact = false }:
             )}
           </div>
           {issue.assignees.length > 0 && (
-            <div className="flex items-center gap-0.5 ml-auto shrink-0">
+            <Lifted
+              as="div"
+              onActivate={openUnlessSelecting}
+              className="flex items-center gap-0.5 ml-auto shrink-0"
+            >
               {issue.assignees.slice(0, MAX_AVATARS).map((a) => (
                 <Avatar
                   key={a.username}
-                  user={{ username: a.username, display_name: a.username, avatar_url: a.avatar_url }}
+                  user={{
+                    username: a.username,
+                    display_name: a.username,
+                    avatar_url: a.avatar_url,
+                  }}
                   size="xs"
                 />
               ))}
               {extraAssignees > 0 && (
-                <span className="text-xs text-fg-tertiary ml-0.5">+{extraAssignees}</span>
+                <span className="text-xs text-fg-tertiary ml-0.5">
+                  +{extraAssignees}
+                </span>
               )}
-            </div>
+            </Lifted>
           )}
         </div>
       )}
