@@ -576,7 +576,7 @@ Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**,
 
 Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order.
 
-At this width the header and toolbar use icon buttons. The menu button sits at the start of the app header, in the same row as the board name, **Search**, **Notifications** and your account menu, so there is no separate navigation bar above it. **Filters**, **Activity**, **Export** and **Settings** show only their icon (screen readers still announce their names). The **Filters** button also opens the View options: tap it, then **View options** in the Filter panel's heading row. Screen readers announce the button as "Filters and view options"; with a keyboard, Shift+Tab from the search box reaches **View options**, and Escape in the View options returns focus to the **Filters** button. The board toolbar is one row (1.3+): the tabs (Board, Summary, History, Analytics) scroll sideways in their own box, with **Filters**, **Activity**, **Export**, **Settings** and **More board actions** after them (**Export** shows when you can export, **Settings** for board admins). With all five buttons there, the tab box is narrow at 390px, so about one and a half tabs show at a time; swipe it or pick a tab to scroll it into view. The connection status shows on a phone only when it is not healthy (offline, reconnecting, stale), and tapping it still opens the details. The header and the toolbar together take about 92px at 390px. On phones the header no longer links from a board to its group; the group stays reachable from the navigation drawer and the group page shows its own breadcrumb. Every header and toolbar control, including **Search**, **Notifications**, the navigation menu, the filter bar, **More board actions** and the **Show all cards** and **Exit focus** banner buttons, is at least 44px tall and wide when closed. So is every control inside the panels they open: the Filter panel, the View options, the **More board actions** menu, the account menu, the navigation drawer and the notification rows. So are the filter bar's facet menus, the Activity drawer, the Board Health popover and the command palette (1.3+). The pencil beside the board name is hidden; tap the name to rename the board.
+At this width the header and toolbar use icon buttons. The menu button sits at the start of the app header, in the same row as the board name, **Search**, **Notifications** and your account menu, so there is no separate navigation bar above it. **Filters**, **Activity**, **Export** and **Settings** show only their icon (screen readers still announce their names). The **Filters** button also opens the View options: tap it, then **View options** in the Filter panel's heading row. Screen readers announce the button as "Filters and view options"; with a keyboard, Shift+Tab from the search box reaches **View options**, and Escape in the View options returns focus to the **Filters** button. The board toolbar is one row (1.3+): the tabs (Board, Summary, Analytics, plus Lens where connected) scroll sideways in their own box, with **Filters**, **Activity**, **Export**, **Settings** and **More board actions** after them (**Export** shows when you can export, **Settings** for board admins; the full history is reached from the Activity drawer's **Full history** button, the **More board actions** menu, **H** or the command palette, not a tab). With all five buttons there, the tab box is narrow at 390px, so about one and a half tabs show at a time; swipe it or pick a tab to scroll it into view. The connection status shows on a phone only when it is not healthy (offline, reconnecting, stale), and tapping it still opens the details. The header and the toolbar together take about 92px at 390px. On phones the header no longer links from a board to its group; the group stays reachable from the navigation drawer and the group page shows its own breadcrumb. Every header and toolbar control, including **Search**, **Notifications**, the navigation menu, the filter bar, **More board actions** and the **Show all cards** and **Exit focus** banner buttons, is at least 44px tall and wide when closed. So is every control inside the panels they open: the Filter panel, the View options, the **More board actions** menu, the account menu, the navigation drawer and the notification rows. So are the filter bar's facet menus, the Activity drawer, the Board Health popover and the command palette (1.3+). The pencil beside the board name is hidden; tap the name to rename the board.
 
 ### Board panning
 
@@ -660,8 +660,9 @@ Right-click a card to act on it without opening it: show its read-only summary (
 | `f` | Toggle the filter bar |
 | `/` | Open the filter bar and focus the search input |
 | `?` | Show / hide the keyboard shortcuts overlay |
-| `.` | Open the overflow menu in the board toolbar |
-| `b` / `s` / `h` / `a` | Switch to the Board / Summary / History / Analytics view |
+| `.` | Open the **⋮** (More board actions) menu in the board toolbar |
+| `b` / `s` / `a` | Switch to the Board / Summary / Analytics view |
+| `h` | Open Full history (the full movement table) |
 | `l` | Switch to the Lens view (when Issue Board Lens is connected) |
 | `e` | Collapse or expand every swimlane and column at once; screen readers hear "Collapsed all N lanes and M columns" or "Expanded all N lanes and M columns" |
 | `c` | Collapse the swimlane you last hovered |
@@ -681,7 +682,7 @@ Bare single-key shortcuts (`f`, `/`, `?`, `.`, `b`, `s`, `h`, `a`, `l`, `e`, `c`
 
 The board toolbar (Row 2) is one row that wraps onto a second line on narrow screens instead of scrolling sideways. From left to right it holds:
 
-- **View tabs** (Board / Summary / History / Analytics)
+- **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
 - **Filters** button, which opens the [Filter panel](#filter-panel) (press `f` to toggle the filter bar instead)
 - **View** button, which opens the View menu
 - **Activity** button, which opens the activity drawer
@@ -691,7 +692,7 @@ The board toolbar (Row 2) is one row that wraps onto a second line on narrow scr
 
 **Export and Settings buttons:** to the right of Activity, **Export** (shown when you are allowed to export) and **Settings** (board admins) open the export dialog and Board settings. On a phone they show only their icons. The shortcuts are `⌘⇧E` and `⌘,`.
 
-**Overflow menu (`...`):** lists Export board, Board settings and Keyboard shortcuts. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
+**Overflow menu (`...`):** lists **Full history** and **Keyboard shortcuts** (Export and Settings are the toolbar buttons above). To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
 ## Card layout
 
@@ -1011,7 +1012,7 @@ See [Analytics](analytics.md) for details on the Summary and Analytics views.
 
 > **Added in 1.0**
 
-The **History** tab in the board toolbar shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page.
+**Full history** shows a chronological log of all card movements across the entire board, newest first, paginated at 50 records per page. Open it with the **Full history** button at the bottom of the **Activity** drawer, the **Full history** item in the toolbar's **⋮** menu, or <kbd>H</kbd>. Its address is still `/boards/<id>?view=history`, so older bookmarks and links keep working. While it is open, the tab row shows **History** after the tabs to mark where you are; **Board** or <kbd>Esc</kbd> takes you back. <span class="vb-version" title="Changed in 1.3">1.3+</span> Before 1.3, History was a tab of its own (#2763).
 
 When a move left a stage with sub-columns open, or entered a stage past its first sub-column, the row adds a note after the destination, for example "· left 2 sub-columns early, entered at sub-column 2". The card's **History** tab shows the same note.
 
@@ -1220,7 +1221,7 @@ The **Filter** button beside the tabs opens a small panel with two choices. Sele
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
-The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Open the full History view** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
+The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
 
 ## Board sharing
 

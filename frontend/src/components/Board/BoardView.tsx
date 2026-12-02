@@ -70,7 +70,7 @@ import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
 import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import ActiveMark from "../Common/ActiveMark";
-import { ExportIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
+import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
 import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
@@ -190,7 +190,7 @@ type BoardViewName = "board" | "summary" | "history" | "analytics" | "lens";
  * The toolbar's tab strip. On a phone it is narrower than its tabs (#2348), so the active tab is scrolled
  * into view when the view changes and a right-edge fade shows that more tabs sit past the edge. The fade is a
  * mask (no color token needed) and only applies below 640px while the strip is scrolled short of its end.
- * Every view's toolbar (Board, Summary, History, Analytics, Lens) renders its tabs through this strip
+ * Every view's toolbar (Board, Summary, full history, Analytics, Lens) renders its tabs through this strip
  * (#2395): each view mounts its own toolbar, so a strip only in the board view never saw the active tab
  * change, and the other views clipped a fifth (Lens) tab with no fade.
  */
@@ -298,7 +298,6 @@ export function ViewToggle({
       {btn("Board", "board", "b", undefined, showLens && deemphasizeBoard)}
       {showLens && btn("Lens", "lens", "l")}
       {btn("Summary", "summary", "s")}
-      {btn("History", "history", "h", "history")}
       <Tooltip content="Analytics (A)">
         <button
           onClick={() => onChange("analytics")}
@@ -322,6 +321,14 @@ export function ViewToggle({
           </span>
         </button>
       </Tooltip>
+      {/* #2763: History is not a tab any more (Full history lives in Activity and the ⋮ menu), but its URL and
+          `h` still open it. While it is open this marker says where you are: styled like the current tab, after
+          the tabs so none of them moves, not a button, and absent on every other view. */}
+      {view === "history" && (
+        <span aria-current="page" data-testid="history-location" className="inline-flex items-center text-sm px-3 h-10 max-sm:h-11 border-b-2 text-fg font-bold border-primary">
+          History
+        </span>
+      )}
     </div>
   );
 }
@@ -1804,6 +1811,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);
+  // Latest-render `setFilters` for the palette's filter-my-cards listener, which is registered with narrow
+  // deps: `setFilters` changes with `setSearchParams`, so a captured copy would rebuild the URL from stale params.
+  const setFiltersRef = useRef(setFilters);
+  setFiltersRef.current = setFilters;
 
   // #852 — search scope ("board" | "all"). URL-persisted via ?scope=all so the
   // selection is link-shareable; absent ⇒ default "board". Selecting "all"
@@ -1908,6 +1919,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       },
       { replace: true }
     );
+  // Latest-render `setView`, for every callback that outlives a render: the keydown handler's view keys
+  // (b/s/h/a/l), the palette's window-event listeners (open-card, show-history) and the once-built ⋮ menu.
+  // react-router's `setSearchParams` is recreated on every search-params change and its updater starts
+  // from the params of the render it was created in, so a copy captured once would rebuild the URL from stale
+  // params and resurrect a closed card, a stripped ?settings= link or a lane focus the user has since changed.
+  const setViewRef = useRef(setView);
+  setViewRef.current = setView;
   // Fall back to the board view if the Lens tab vanishes while it's active.
   useEffect(() => {
     if (view === "lens" && !showLensTab) {
@@ -2388,28 +2406,29 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       if (e.key === "b") {
         // View tabs: `b` Board, `s` Summary, `h` History, `a` Analytics.
         // Reuses setView's replace-history behavior so tab switching doesn't
-        // pollute the browser back-button stack.
+        // pollute the browser back-button stack. Through setViewRef: this listener
+        // outlives the render that registered it (see setViewRef).
         e.preventDefault();
-        setView("board");
+        setViewRef.current("board");
         return;
       } else if (e.key === "s") {
         e.preventDefault();
-        setView("summary");
+        setViewRef.current("summary");
         return;
       } else if (e.key === "h") {
         e.preventDefault();
-        setView("history");
+        setViewRef.current("history");
         return;
       } else if (e.key === "a") {
         e.preventDefault();
-        setView("analytics");
+        setViewRef.current("analytics");
         return;
       } else if (e.key === "l") {
         // `l` switches to the read-only Lens view — only when the tab is
         // actually available (lens connection present + git_lens_enabled).
         if (!showLensTabRef.current) return;
         e.preventDefault();
-        setView("lens");
+        setViewRef.current("lens");
         return;
       } else if (childrenModeRef.current && (e.key === "e" || e.key === "c" || e.key === "f" || e.key === "/")) {
         // Children mode never honors the grid's collapse state or the filter bar (#2370 fix A8, A9).
@@ -2421,7 +2440,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // doesn't re-subscribe on every board or view-prefs identity change.
         e.preventDefault();
         const latestBoard = boardRef.current;
-        if (focusedSwimlaneIdRef.current !== null) exitFocus();
+        if (focusedSwimlaneIdRef.current !== null) exitFocusRef.current();
         const collapsing = allExpandedRef.current;
         announceBulk(boardStateMessage(collapsing, latestBoard.swimlanes.length, latestBoard.columns.length));
         if (collapsing) {
@@ -2479,11 +2498,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-    // View-switch, collapse-toggle, archived-toggle, and card-layout handlers
-    // all consume stable setState setters / useCallback-memoised board-pref
-    // functions, and read board + focus state through refs, so the listener
-    // never needs to re-subscribe when those inputs change. We pin only the
-    // deps that actually change the handler's decision surface.
+    // The view-switch keys and `e`'s focus exit write the URL, so they go through
+    // setViewRef / exitFocusRef: react-router's setSearchParams is recreated on every
+    // URL change and rebuilds from the params of the render that created it, so a copy
+    // captured at registration would resurrect old URL state. The collapse, archived and
+    // card-layout handlers consume stable setState setters or board-pref functions, and
+    // board + focus state is read through refs, so the listener never needs to
+    // re-subscribe when those inputs change. We pin only the deps that actually change
+    // the handler's decision surface.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; only the decision-surface deps are pinned
   }, [toggleCollapsedSwimlane, canExport, isAdmin, announceBulk]);
 
@@ -2529,15 +2551,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         clearSelection();
         setSelectedCard(card);
         // The lens branch renders no CardDetail; a native card must open on the board.
-        if (viewRef.current === "lens") setView("board");
+        if (viewRef.current === "lens") setViewRef.current("board");
       }
     };
     const filterMyCards = () => {
       if (!currentUser) return;
-      setFilters({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
+      setFiltersRef.current({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
       setShowFilters(true);
     };
-    const showHistory = () => setView("history");
+    const showHistory = () => setViewRef.current("history");
     const openSettings = () => setShowSettings(true);
     window.addEventListener("visiban:open-card", openCard);
     window.addEventListener("visiban:filter-my-cards", filterMyCards);
@@ -2549,13 +2571,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       window.removeEventListener("visiban:show-history", showHistory);
       window.removeEventListener("visiban:open-settings", openSettings);
     };
-    // The listener captures `setView` from its closure; even though the
-    // local `setView` identity changes per render, it always delegates to
-    // the stable setSearchParams, so a captured-from-prior-render copy is
-    // still correct. setFilters/setShowFilters/setShowSettings are stable
-    // useState setters. boardRef tracks the latest board state so card
+    // `openCard`, `showHistory` and `filterMyCards` write the URL through setViewRef / setFiltersRef: a
+    // `setView` or `setFilters` captured at registration holds a stale `setSearchParams` that rebuilds the
+    // URL from old params. setSelectedCard/setShowFilters/setShowSettings are stable useState setters. boardRef tracks the latest board state so card
     // resolution works without re-registering on every cards-array change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; setView/setFilters/etc. are stable or ref-backed
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; setViewRef/setFiltersRef/etc. are stable or ref-backed
   }, [currentUser?.id, clearSelection]);
 
   useEscapeStack(() => {
@@ -3511,25 +3531,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
 
-    // Export and Board settings repeat the toolbar buttons (#2450): the reference menu lists them
-    // beside Keyboard shortcuts, and the toolbar buttons stay for one-click reach (#2435). Each
-    // carries the same gate as its button (canExport, isAdmin).
-    if (canExport) {
-      items.push({
-        id: "export",
-        label: "Export board",
-        icon: ExportIcon,
-        onSelect: () => setShowExport(true),
-      });
-    }
-    if (isAdmin) {
-      items.push({
-        id: "board-settings",
-        label: "Board settings",
-        icon: SettingsIcon,
-        onSelect: () => setShowSettings(true),
-      });
-    }
+    // #2763: the menu holds only what the toolbar does not show. Export and Board settings stay labeled
+    // toolbar buttons (#2435), so their #2450 copies here are gone; Full history replaces the History tab.
+    items.push({
+      id: "full-history",
+      label: "Full history",
+      icon: HistoryIcon,
+      shortcut: "H",
+      onSelect: () => setViewRef.current("history"),
+    });
     items.push({
       id: "shortcuts",
       label: "Keyboard shortcuts",
@@ -3541,7 +3551,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     });
 
     return items;
-  }, [canExport, isAdmin]);
+    // setView is read through setViewRef, so the once-built memo never holds a stale copy (see setViewRef).
+  }, []);
 
   // Screen-reader-only announcement for card-action results that change the
   // board in view (#2059); every other result is a toast (#2107). Rendered by
@@ -3925,12 +3936,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 onChangeCardFields={isAdmin ? openCardFields : undefined}
               />
             </span>
-            <Tooltip content={`${drawerOpen ? "Close activity drawer" : "Open activity drawer"} (${formatShortcut({ mod: true, key: "\\" })})`}>
+            {/* #2763: one name in both states, "Activity and history", since the drawer now holds the Full history
+                entry point; aria-pressed carries open/closed. It is also the tour's history step. */}
+            <Tooltip content={`Activity and history (${formatShortcut({ mod: true, key: "\\" })})`}>
               <button type="button"
                 ref={activityButtonRef}
                 onClick={() => setDrawerOpen((v) => !v)}
                 aria-pressed={drawerOpen}
-                aria-label={drawerOpen ? "Close activity drawer" : "Open activity drawer"}
+                aria-label="Activity and history"
+                aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
+                data-tour-step="history"
                 className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
                   drawerOpen ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
                 }`}

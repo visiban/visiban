@@ -10,11 +10,11 @@ Every new user gets an 8-step guided tour the first time they open any board. It
 
 | Step | Target | What it explains |
 |------|--------|------------------|
-| 1 | View tabs (Board / Summary / History / Analytics) | Four lenses on the same data; History traces every card movement |
+| 1 | View tabs (Board / Summary / Analytics) | Lenses on the same data; the Activity button's **Full history** traces every card movement |
 | 2 | Swimlane label | Swimlanes represent clients or workstreams |
 | 3 | Swimlane collapse chevron | Collapse a lane to focus; press C while hovering to use the keyboard |
 | 4 | Card | Drag cards between columns to update status |
-| 5 | History tab | Every card movement is recorded as an audit trail |
+| 5 | Activity button | Every card movement is recorded; Activity's **Full history** button opens the full audit trail |
 | 6 | Filters button | Narrow the board by assignee, label, priority, or due date; the Filters button opens the filter panel; press F to toggle the filter bar |
 | 7 | Live indicator | Real-time connection status; changes from teammates appear instantly |
 | 8 | *(full-screen)* | Space + drag to pan across a wide board |

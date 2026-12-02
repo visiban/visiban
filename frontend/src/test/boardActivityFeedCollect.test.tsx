@@ -236,7 +236,7 @@ function makeContext(): BoardContextType {
 }
 
 async function openDrawer() {
-  const toggle = await screen.findByRole('button', { name: /open activity drawer/i })
+  const toggle = await screen.findByRole('button', { name: /^Activity and history$/ })
   await act(async () => { toggle.click() })
 }
 

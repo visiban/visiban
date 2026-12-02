@@ -13,8 +13,8 @@ test.describe('board activity drawer', () => {
     const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
     await page.keyboard.press(`${modifier}+\\`)
 
-    // The toolbar toggle button reuses the "Close activity drawer" label when
-    // the drawer is open, so scope the locator to the drawer's <aside> region.
+    // The drawer's own close button is "Close activity drawer" (the toolbar toggle is "Activity and
+    // history" in both states, #2763); scope the locator to the drawer's <aside> region.
     const drawer = page.getByRole('complementary').filter({ hasText: 'Activity' })
     await expect(drawer.getByRole('button', { name: 'Close activity drawer' })).toBeVisible({ timeout: 2_000 })
     await expect(page.getByRole('button', { name: 'Filter activity' })).toBeVisible()
@@ -32,7 +32,7 @@ test.describe('board activity drawer', () => {
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
     const scroll = page.locator('[data-board-scroll]')
     const before = await scroll.evaluate((el) => el.getBoundingClientRect().width)
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer).toBeVisible()
     const after = await scroll.evaluate((el) => el.getBoundingClientRect().width)
@@ -66,7 +66,7 @@ test.describe('board activity drawer', () => {
     })
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer.getByText('Zurich Insurance renewal')).toBeVisible({ timeout: 3_000 })
     await expect(drawer.getByText('Draft onboarding checklist')).toBeVisible()
@@ -102,7 +102,7 @@ test.describe('board activity drawer', () => {
     })
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer.getByText('Seeded lease renewal')).toBeVisible({ timeout: 3_000 })
     await expect(drawer.getByText('No activity yet')).toHaveCount(0)
@@ -132,7 +132,7 @@ test.describe('board activity drawer', () => {
     )
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer.getByText('Quiet board renewal')).toBeVisible({ timeout: 3_000 })
     await expect(drawer.getByText('Nothing in the last 24 hours. Showing the last 7 days.')).toBeVisible()
@@ -155,7 +155,7 @@ test.describe('board activity drawer', () => {
     })
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByText(CARD.title).first()).toBeVisible({ timeout: 10_000 })
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer.getByText(/load earlier activity/)).toBeVisible({ timeout: 3_000 })
     await expect(drawer.getByText('No activity yet')).toHaveCount(0)
@@ -171,7 +171,7 @@ test.describe('board activity drawer', () => {
     await routeAuth(page)
     await routeBoard(page)
     await page.goto(`/boards/${BOARD_FULL.id}`)
-    await page.getByRole('button', { name: 'Open activity drawer' }).click({ timeout: 10_000 })
+    await page.getByRole('button', { name: 'Activity and history' }).click({ timeout: 10_000 })
     const drawer = page.getByRole('complementary', { name: 'Activity' })
     await expect(drawer).toBeVisible()
     const box = await drawer.boundingBox()

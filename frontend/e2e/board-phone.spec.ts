@@ -153,7 +153,7 @@ test.describe('board phone layout', () => {
     const toolbar = page.getByRole('navigation', { name: 'Board toolbar' })
     // View has no button of its own on phones: the Filter button opens it (#2340).
     await expect(toolbar.getByRole('button', { name: 'View', exact: true })).toBeHidden()
-    for (const name of ['Filters and view options', /activity drawer/, 'More board actions']) {
+    for (const name of ['Filters and view options', 'Activity and history', 'More board actions']) {
       const btn = toolbar.getByRole('button', { name })
       await expect(btn).toBeVisible()
       const box = await btn.boundingBox()
@@ -162,7 +162,7 @@ test.describe('board phone layout', () => {
       // Icon-only: the visible label is gone, the accessible name stays.
       expect(box!.width).toBeLessThan(60)
     }
-    for (const tab of ['Board', 'Summary', 'History', 'Analytics']) {
+    for (const tab of ['Board', 'Summary', 'Analytics']) {
       await expect(toolbar.getByRole('button', { name: new RegExp(`^${tab}`) })).toBeVisible()
     }
     await expect(page.getByRole('button', { name: /^Search/ }).first()).toBeVisible()
@@ -366,7 +366,7 @@ test.describe('board phone layout', () => {
     expect(await smallControls(page, ['[role="group"][aria-label="Saved filters"]'])).toEqual([])
     await page.keyboard.press('Escape')
     // Activity drawer.
-    await page.getByRole('button', { name: 'Open activity drawer' }).click()
+    await page.getByRole('button', { name: 'Activity and history' }).click()
     await expect(page.getByTestId('activity-drawer')).toBeVisible()
     expect(await smallControls(page, ['[data-testid="activity-drawer"]'])).toEqual([])
     await page.getByTestId('activity-drawer').getByRole('button', { name: 'Close activity drawer' }).click()
@@ -424,7 +424,11 @@ test.describe('board phone layout', () => {
     }).toPass({ timeout: 5_000 })
   })
 
-  test('the tab strip fade is on at 390px once the Lens tab mounts late, with no scroll (#2395)', async ({ page }) => {
+  test('the tab strip fade is on at 320px once the Lens tab mounts late, with no scroll (#2395)', async ({ page }) => {
+    // #2763: the History tab left the strip (Board, Summary, Analytics, Lens remain), so 390px no longer
+    // overflows once Lens mounts. 320px keeps the strip honestly overflowing, which is what the late-tab
+    // observer (#2395) needs to be exercised against.
+    await page.setViewportSize({ width: 320, height: 700 })
     const lensUser = { ...USER, git_lens_enabled: true }
     await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, async (route) => {
       await new Promise((r) => setTimeout(r, 1500))

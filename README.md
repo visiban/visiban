@@ -57,7 +57,7 @@ Want a populated board to explore? Import any file from [`backend/boards/sample_
 
 Most Kanban tools give you a single pipeline. Visiban gives you a **grid** — columns on the x-axis (stages), swimlane rows on the y-axis (entities). You can see every customer, account, or project and its current stage in one view, without clicking into anything.
 
-Every time a card moves to a different column or swimlane, Visiban writes a **movement record**: who moved it, when, and from where. No plugins, no manual logging. The card's History tab shows the full timeline alongside comments, priority changes, and other field edits. A board-level History tab lets you search and filter movements across all cards at once.
+Every time a card moves to a different column or swimlane, Visiban writes a **movement record**: who moved it, when, and from where. No plugins, no manual logging. The card's History tab shows the full timeline alongside comments, priority changes, and other field edits. The board's **Full history** (in the Activity drawer) lets you search and filter movements across all cards at once.
 
 All connected users see changes in **real time** over a WebSocket connection. Drag a card and it moves on everyone else's screen immediately.
 
@@ -68,7 +68,7 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 | Feature | Description |
 |---|---|
 | **Swimlane board** | Grid of columns × swimlane rows. Collapse, resize, and reorder with drag-and-drop. [→ Board guide](https://docs.visiban.com/next/features/board/) |
-| **Movement audit trail** | Every card move is timestamped and attributed. View per-card history or search the board-level History tab. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
+| **Movement audit trail** | Every card move is timestamped and attributed. View per-card history or search the board's Full history. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
 | **Analytics** *(beta)* | Cycle time, throughput, cumulative flow and WIP age charts *(new in 1.3)*, dwell-time heatmap per stage, stalled-card detection, 7/30-day throughput velocity, CSV export. [→ Analytics](https://docs.visiban.com/next/features/analytics/) |
 | **Real-time sync** | WebSocket-powered — card moves, edits, and structural changes appear instantly for all connected users. [→ Real-time](https://docs.visiban.com/next/features/realtime/) |
 | **Groups & RBAC** | Boards live inside nested groups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Four roles — admin, member, collaborator, viewer — plus a moderator entitlement, with automatic group inheritance. [→ Groups](https://docs.visiban.com/next/features/groups/) |
@@ -79,7 +79,7 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 | **OAuth & OIDC login** | Google, GitHub, and GitLab OAuth out of the box. Connect any OIDC provider via environment variables. [→ OAuth setup](https://docs.visiban.com/next/getting-started/oauth/) |
 | **Notifications** | In-app alerts for @mentions, card assignments, and stale cards. [→ Notifications](https://docs.visiban.com/next/features/notifications/) |
 | **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Board guide](https://docs.visiban.com/next/features/board/#saved-filters) |
-| **Board history** | Board-level History tab with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
+| **Board history** | Board-level Full history with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
 | **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Board guide](https://docs.visiban.com/next/features/board/) |
 | **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/next/features/board/) |
 | **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Groups](https://docs.visiban.com/next/features/groups/) |

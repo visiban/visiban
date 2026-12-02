@@ -318,7 +318,7 @@ describe('BoardView — card layout control (View menu)', () => {
   it('toolbar toggles that keep a pressed state expose aria-pressed', async () => {
     render(<BoardView />)
     const user = userEvent.setup()
-    for (const [before, after] of [['Open activity drawer', 'Close activity drawer']]) {
+    for (const [before, after] of [['Activity and history', 'Activity and history']]) {
       const btn = screen.getByRole('button', { name: before })
       expect(btn).toHaveAttribute('aria-pressed', 'false')
       await user.click(btn)

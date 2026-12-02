@@ -133,7 +133,7 @@ test.describe('board redesign baseline', () => {
 
     test('activity drawer', async ({ page }) => {
       await openBoard(page, 'dark')
-      await page.getByRole('button', { name: 'Open activity drawer' }).click()
+      await page.getByRole('button', { name: 'Activity and history' }).click()
       await expect(page.getByRole('complementary', { name: 'Activity' })).toBeVisible()
       await expect(page.getByRole('complementary', { name: 'Activity' }).getByText(REDESIGN_MOVEMENTS[0].card_title)).toBeVisible()
       await page.mouse.move(720, 890) // off the toolbar, so no tooltip draws over the board
@@ -240,6 +240,7 @@ test.describe('board redesign baseline', () => {
       await expectShot(page, 'board-header-chevron-focus.png', SHOT)
     })
 
+    // #2763 supersedes #2450's menu item: the menu is Full history + Keyboard shortcuts only.
     test('overflow menu', async ({ page }) => {
       await openBoard(page, 'dark')
       await page.getByRole('button', { name: 'More board actions' }).click()
