@@ -167,6 +167,7 @@ Not every amber-toned status block is a § Degraded-state site banner. That sect
 - **Why:** these panels sit next to an action that already owns a live region for *its* result (Save, Send test). A second concurrent polite region queues against the first and produces duplicated or out-of-order announcements. Carry exactly one live region per user-initiated action, not one per visually-amber element.
 - State the panel's facts from **saved server state only**, never the in-progress draft — the panel answers "what is happening right now", which an uncommitted edit has not changed.
 - Warning copy in such a panel is usually a full sentence, so its reserved slot uses `min-h-4`, not `h-4`. See § Inline status messages.
+- A consequence warning in a form or confirm dialog is a static (non-live) `<ul>` with the amber tokens (`border-warning/30 bg-warning/10 text-warning-on-tint`) and an `aria-hidden` ⚠, referenced by `aria-describedby` from the action it warns about (#2836).
 
 ## De-emphasized controls and context-dependent defaults (#1063)
 

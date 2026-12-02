@@ -809,9 +809,13 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             clear_for_deleted_column(obj, actor=request.user)
             # The CASCADE removes this stage's tracks; a field left with no
             # track loses its lane exceptions, as on the REST delete (#2832).
-            from .services.stages import clear_orphan_lane_exceptions, record_lane_updates
+            # Track fields locked after the cascade locks (#2835).
+            from .services.stages import (
+                clear_orphan_lane_exceptions, lock_track_fields, record_lane_updates,
+            )
 
             tracked = list(obj.stage_tracks.values_list("field_definition_id", flat=True))
+            lock_track_fields([board_id], tracked)
             super().delete_model(request, obj)
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), request.user.pk)
             announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
@@ -849,12 +853,16 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             clear_for_deleted_columns(list(queryset.values_list("pk", flat=True)), actor=request.user)
             # As in delete_model (#2832). Read before the CASCADE.
             from .models import StageTrack
-            from .services.stages import clear_orphan_lane_exceptions, record_lane_updates
+            from .services.stages import (
+                clear_orphan_lane_exceptions, lock_track_fields, record_lane_updates,
+            )
 
             tracked = list(
                 StageTrack.objects.filter(column__in=queryset.values("pk"))
                 .values_list("field_definition_id", flat=True)
             )
+            # One pk-ordered statement across every board (#2835).
+            lock_track_fields({b for b, _uid in deleted}, tracked)
             super().delete_queryset(request, queryset)
             lane_ids = clear_orphan_lane_exceptions(tracked)
             for board_id in sorted({b for b, _uid in deleted}):

@@ -96,6 +96,7 @@ import {
 import { ToastRegionSlot } from "../../contexts/ToastContext";
 import { useToast } from "../../contexts/useToast";
 import { cardMovedActivity, cardSubColumnIndex, isDimensionField, isGatedStage, isPinnedValueField, notifyLeaveWarning, stageSubColumns, subColumnNeighbors, dimensionFlagChanged } from "../../utils/stages";
+import { reappliedRequirementLine, requirementsReappliedByTrackRemoval } from "../../utils/stageSettings";
 import ArchivedCardsPanel from "./ArchivedCardsPanel";
 import OnboardingTour from "./OnboardingTour";
 import LensView from "./Lens/LensView";
@@ -4915,6 +4916,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         // danger-zone in BoardSettingsModal.
         const requireType = cardCount > 0;
         const canConfirm = !requireType || deleteColumnInput === confirmDeleteColumn.name;
+        const reapplied = requirementsReappliedByTrackRemoval({
+          column: confirmDeleteColumn,
+          columns: board.columns,
+          swimlanes: board.swimlanes,
+          keptFieldIds: new Set(),
+          deleting: true,
+          fieldName: (id) => board.custom_field_definitions?.find((d) => d.id === id)?.name,
+          definitions: board.custom_field_definitions,
+          fieldSets: board.custom_field_sets,
+        });
         const closeDialog = () => {
           setConfirmDeleteColumn(null);
           setDeleteColumnInput("");
@@ -4940,6 +4951,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             <p className="text-danger text-sm mb-1">
               If the column contains any archived cards, they will also be permanently deleted.
             </p>
+            {/* #2836: the column's tracks go with it; a field left with no track loses its lane exceptions (#2832). */}
+            {reapplied.length > 0 && (
+              <ul id="delete-column-reapplied-list" data-testid="delete-column-reapplied-requirements" className="mb-1 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-on-tint">
+                {reapplied.map((w) => (
+                  <li key={w.fieldId} className="flex gap-2"><span aria-hidden="true" className="shrink-0">⚠</span><span>{reappliedRequirementLine(w)}</span></li>
+                ))}
+              </ul>
+            )}
             {/* #2788: done columns are read as they are now, so a deleted one's completions leave past analytics. Warned, never refused. */}
             {confirmDeleteColumn.is_done && (
               <p className="text-fg-tertiary text-sm mb-1" data-testid="delete-done-column-analytics-warning">
@@ -4987,6 +5006,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   closeDialog();
                 }}
                 disabled={!canConfirm}
+                aria-describedby={reapplied.length > 0 ? "delete-column-reapplied-list" : undefined}
                 className="bg-danger-bg hover:bg-danger-bg-hover text-on-danger px-3 py-1.5 text-sm rounded font-medium focus:outline-none focus:ring-2 focus:ring-danger-emphasis disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Delete

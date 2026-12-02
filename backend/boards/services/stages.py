@@ -11,6 +11,10 @@ here would deadlock against a move that holds a card in it and waits for the
 column. As in ``move_card`` (#1567), the card set is re-read once the column
 row is held, since a move may have committed a card into the column while
 this save waited; the attempt is retried when that happens.
+
+When the save changes tracks, the definition rows of the old and new track
+fields come next (``lock_track_fields``, #2835): **cards, then the column, then
+the track fields' definition rows in pk order**. See that function for why.
 """
 
 from django.db import transaction
@@ -101,7 +105,8 @@ def _clean_sub_columns(column, raw, existing):
     return out
 
 
-def _clean_tracks(board, raw):
+def _check_track_ids(raw):
+    """Shape-check the ``tracks`` list (no query); return it."""
     if not isinstance(raw, list) or any(
         isinstance(x, bool) or not isinstance(x, int) for x in raw
     ):
@@ -110,10 +115,51 @@ def _clean_tracks(board, raw):
         raise StageValidationError({"tracks": "A track can appear once."})
     if not all(id_in_db_range(x) for x in raw):
         # Same 400 as an unknown id; an out-of-range int would overflow the
-        # integer parameter in the query below (a 500).
+        # integer parameter in the queries that follow (a 500).
         raise StageValidationError({
             "tracks": "Each track must be a dimension field on this board.",
         })
+    return raw
+
+
+def lock_track_fields(board_ids, field_ids):
+    """Lock the definition rows of ``field_ids`` ``FOR NO KEY UPDATE``, pk-ordered (#2835).
+
+    Why: whether a field still has a stage track decides two writes that read
+    tracks across columns. Removing a field's last track deletes its lane
+    exceptions (``clear_orphan_lane_exceptions``, #2832), and turning its
+    Dimension switch off is refused while a track exists (#2831). Locking
+    only the column being saved left both racy: two saves each dropping the
+    field from one of its last two stages each still saw the other's track
+    and both skipped the cleanup, and a save adding a track read
+    ``is_dimension`` before a concurrent switch-off committed. Every writer
+    that adds or removes a track (stage save, REST and admin column deletes)
+    and the switch-off itself (board row, then this row, through
+    ``lock_board_and_row_or_404``) now hold the row, so each reads the
+    other's committed result.
+
+    Lock order: these rows come **after** any card and column rows the
+    caller holds, in one statement ordered by pk, the order the entry
+    requirement save (board, column, then fields) and the dimension plan
+    write (card, then field) already take. Never take the board row after
+    this: a column PATCH holds the board row and waits on the column, so a
+    board lock here would close a cycle (``docs/architecture/service-layer.md``).
+    ``FOR NO KEY UPDATE`` conflicts with itself and with the switch-off's
+    lock, but not with the ``FOR KEY SHARE`` a card value or track insert
+    takes on the row. Scoped to ``board_ids`` so a request cannot lock
+    another board's fields. On SQLite the lock clause is a no-op.
+    """
+    ids = sorted(set(field_ids))
+    if not ids:
+        return
+    list(
+        CustomFieldDefinition.objects.select_for_update(no_key=True)
+        .filter(board_id__in=list(board_ids), pk__in=ids)
+        .order_by("pk").values_list("pk", flat=True)
+    )
+
+
+def _clean_tracks(board, raw):
     fields = {
         f.pk: f for f in CustomFieldDefinition.objects.filter(
             board=board, pk__in=raw, is_dimension=True,
@@ -234,7 +280,9 @@ def clear_orphan_lane_exceptions(field_ids):
     any stage still tracks the field. With the last track gone nothing in the
     product can show or edit it, yet it would go on reading "not applicable"
     in entry requirements and the dimension matrix (#2832). Call inside the
-    write's transaction, after the tracks are removed.
+    write's transaction, after the tracks are removed, with ``field_ids``
+    locked by ``lock_track_fields`` before the removal (#2835): otherwise a
+    concurrent removal of the field's other track is not seen here.
     """
     if not field_ids:
         return set()
@@ -371,7 +419,15 @@ def _save_stage_attempt(*, actor, board, column_id, data):
 
         changed_lanes = set()
         if "tracks" in data:
-            fields = _clean_tracks(board, data["tracks"])
+            raw_tracks = _check_track_ids(data["tracks"])
+            # Old and new track fields, locked before tracks or is_dimension
+            # are read (#2835). The column is held, so its own tracks cannot
+            # change between this read and the lock.
+            lock_track_fields([board.pk], [
+                *StageTrack.objects.filter(column=column).values_list("field_definition_id", flat=True),
+                *raw_tracks,
+            ])
+            fields = _clean_tracks(board, raw_tracks)
             dropped = StageTrack.objects.filter(column=column).exclude(
                 field_definition__in=fields,
             )

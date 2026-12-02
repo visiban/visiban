@@ -421,6 +421,8 @@ function StageTab({ boardId, column, swimlanes, definitions, cards, footerTarget
       column={column}
       swimlanes={lanes}
       definitions={defs}
+      columns={board?.columns}
+      fieldSets={board?.custom_field_sets}
       cards={stageCards}
       footerTarget={footerTarget}
       onSaved={onSaved}

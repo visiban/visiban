@@ -190,11 +190,11 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             )
             was_dimension = serializer.instance.is_dimension
             if was_dimension and not serializer.validated_data.get("is_dimension", True):
-                # Again under the board lock (#2831). The entry requirement save
-                # takes the same lock, so one saved after validation is seen
-                # here. The stage save takes no board lock
-                # (``services.stages._save_stage_attempt``): this sees a track
-                # already committed, not one committing concurrently (#2835).
+                # Again under the board and definition locks (#2831). The entry
+                # requirement save takes the board lock, and the stage save and
+                # column deletes lock this definition row before they read or
+                # write tracks (``services.stages.lock_track_fields``, #2835),
+                # so a track or requirement saved after validation is seen here.
                 assert_dimension_can_turn_off(serializer.instance)
             definition = serializer.save()
             if was_dimension and not definition.is_dimension:
