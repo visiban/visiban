@@ -936,10 +936,12 @@ def load_board_flow(
     for card_id, movement in _movement_rows(selected, column_ids=on_card_rows is not None):
         rows_by_card.setdefault(card_id, []).append(movement)
     # The replay is Python after the last row has streamed: check the
-    # deadline once per card so a long analysis stops at it.
-    counter = analytics_admission.row_counter()
+    # running request's deadline once per card so a long analysis stops at
+    # it. With no active ticket this does nothing (the row stream above
+    # already counted against its own per-load deadline), so the replay
+    # adds no second, independent bound.
     for card in cards:
-        counter.check_deadline()
+        analytics_admission.check_deadline()
         rows = rows_by_card.pop(card.id, [])
         _analyze_card(card, rows, done_uids, now, committed_uids)
         if on_card_rows is not None:

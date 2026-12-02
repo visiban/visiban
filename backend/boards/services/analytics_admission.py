@@ -257,7 +257,8 @@ def check_deadline():
     (a direct service caller, a test): it does nothing. That is not a guard
     passing on absent input (#1075): it admits nothing and reads nothing, and
     such a caller's loads still count their rows against a per-load deadline
-    (``row_counter``).
+    (``row_counter``); the only bound such a caller has is that row-loop
+    deadline, which the per-card replay and the metric sections do not add to.
     """
     ticket = active_ticket()
     if ticket is not None:

@@ -73,6 +73,44 @@ class CheckDeadlineTests(SimpleTestCase):
         _idle(self)
 
 
+class NoTicketTests(FlowFixture):
+    """A direct service caller has no active ticket (absent-input guard, #1075).
+
+    The documented outcome: ``check_deadline`` and the per-card replay do
+    nothing, so a small load completes; only the row loops count against a
+    per-load deadline, which they check every ``DEADLINE_CHECK_ROWS`` rows.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.path(self.backlog, 20, self.doing, 10, self.done, 5)
+        self.path(self.backlog, 15, self.doing, 3)
+
+    def test_load_board_flow_completes_with_no_ticket(self):
+        self.assertIsNone(admission.active_ticket())
+        flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        self.assertEqual(len(flow.cards), 2)
+
+    def test_the_replay_adds_no_deadline_of_its_own(self):
+        real = time.monotonic
+        with mock.patch.object(time, "monotonic", side_effect=lambda: real() + 10 ** 6):
+            flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        self.assertEqual(len(flow.cards), 2)
+
+    def test_a_section_metric_runs_with_no_ticket(self):
+        flow = flow_metrics.load_board_flow(self.board, now=self.now)
+        flow_range = flow_metrics.rolling_range(30, now=self.now, zone=flow_metrics.zone_of(self.board))
+        real = time.monotonic
+        with mock.patch.object(time, "monotonic", side_effect=lambda: real() + 10 ** 6):
+            self.assertIsNotNone(flow_metrics.cycle_time(flow, flow_range))
+
+    def test_the_row_counter_still_stops_a_stream_past_its_deadline(self):
+        counter = admission.row_counter()
+        counter.deadline = time.monotonic() - 1
+        with self.assertRaises(AnalyticsTimedOut):
+            counter.count_rows(admission.DEADLINE_CHECK_ROWS, held=False)
+
+
 class _Client(FlowFixture):
     def setUp(self):
         super().setUp()
