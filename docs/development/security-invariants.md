@@ -472,7 +472,7 @@ each surface that delivers them:
   from `CardAdmin.save_model`, and, as one bounded `card.children_bulk_changed`
   per parent board from `card_links.announce_columns_children_changed`, when a
   child-board column's `is_done` is toggled or the first column changes or is deleted, from
-  the REST column update, reorder and delete and the Django-admin `ColumnAdmin` save and delete; since #2654, also when a live child's title or assignee changes, from `update_card` and `CardAdmin.save_model` via `card_links.announce_child_shown_changed`, and, as one `card.children_bulk_changed {"parent_ids": []}` per parent board from `card_links.announce_child_board_shown_changed`, when a child board's name or WIP enforcement, or a column's name, color, WIP limit, existence or order, changes) and a
+  the REST column update, reorder and delete and the Django-admin `ColumnAdmin` save and delete; since #2654, also when a live child's title or assignee changes, from `update_card` and `CardAdmin.save_model` via `card_links.announce_child_shown_changed`, and, as one `card.children_bulk_changed {"parent_ids": []}` per parent board from `card_links.announce_child_board_shown_changed`, when a child board's name or WIP enforcement, or a column's name, color, WIP limit, existence or order, changes; so since #2654 the residual also covers the timing of these routine edits, not only rollup-changing writes, still with no content) and a
   child-board reader learns when a card's parent link changed, or when its
   parent was renamed, moved between columns or lanes, archived or restored
   (`card.parent_changed` is also sent for those parent writes, from
