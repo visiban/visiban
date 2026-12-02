@@ -528,6 +528,17 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                     from .services.card_links import announce_parent_changed
 
                     announce_parent_changed(obj.pk, obj.board, actor_id=request.user.pk)
+                # A child's title and assignee show in its parent board's
+                # Children mode (#2654), as update_card pings them. From the
+                # form, like the parent branch above: ``stored`` loads only the
+                # placement fields, and reading a deferred one costs a query.
+                if (
+                    stored is not None and stored.board_id == obj.board_id
+                    and form is not None and {"title", "assignee"} & set(form.changed_data)
+                ):
+                    from .services.card_links import announce_child_shown_changed
+
+                    announce_child_shown_changed([obj.pk], board=obj.board, actor_id=request.user.pk)
                 # A child's column and archived state are what its parent's
                 # rollup reads (#2210), so an admin edit of either pings the
                 # parent's board as move_card / archive_card / unarchive_card
@@ -758,9 +769,18 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             # is released, as by the REST reorder (#2637); after the write,
             # under the column locks taken above.
             planned_children.release_on_reorder(obj.board, actor=request.user)
-        announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
+        pinged = announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
         if old_board is not None:
-            announce_column_rollup_changed(old_board, old_board_before, actor_id=request.user.pk)
+            old_pinged = announce_column_rollup_changed(old_board, old_board_before, actor_id=request.user.pk)
+        # A child board's columns (name, color, WIP limit, order) show in each
+        # parent board's Children mode (#2654), as the REST column writes ping.
+        from .services.card_links import CHILD_COLUMN_SHOWN_FIELDS, announce_child_board_shown_changed
+
+        shown_changed = form is None or bool(set(form.changed_data) & (CHILD_COLUMN_SHOWN_FIELDS | {"position"}))
+        if not change or old_board is not None or shown_changed:
+            announce_child_board_shown_changed(obj.board, actor_id=request.user.pk, already_pinged=pinged)
+        if old_board is not None:
+            announce_child_board_shown_changed(old_board, actor_id=request.user.pk, already_pinged=old_pinged)
         # A parent's column name shows on each child (#2416): the same one
         # coalesced, ids-only ping per child board as the REST rename (#2500),
         # only on a real name change, published on commit.
@@ -818,7 +838,11 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             lock_track_fields([board_id], tracked)
             super().delete_model(request, obj)
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), request.user.pk)
-            announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
+            pinged = announce_column_rollup_changed(obj.board, rollup_before, actor_id=request.user.pk)
+            # The column leaves each parent board's Children mode (#2654).
+            from .services.card_links import announce_child_board_shown_changed
+
+            announce_child_board_shown_changed(obj.board, actor_id=request.user.pk, already_pinged=pinged)
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_COLUMN_DELETED, {"column_uid": column_uid}, actor_id=request.user.pk
             )
@@ -868,8 +892,12 @@ class ColumnAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             for board_id in sorted({b for b, _uid in deleted}):
                 # Filters the lanes by board, so each board gets only its own.
                 record_lane_updates(board_id, lane_ids, request.user.pk)
+            from .services.card_links import announce_child_board_shown_changed
+
             for b in rollup_boards:
-                announce_column_rollup_changed(b, rollup_before[b.pk], actor_id=request.user.pk)
+                pinged = announce_column_rollup_changed(b, rollup_before[b.pk], actor_id=request.user.pk)
+                # Each board's deleted columns leave Children mode (#2654).
+                announce_child_board_shown_changed(b, actor_id=request.user.pk, already_pinged=pinged)
             for board_id, column_uid in deleted:
                 _broadcast.record_board_event(
                     board_id, _broadcast.EVT_COLUMN_DELETED, {"column_uid": column_uid}, actor_id=request.user.pk
@@ -1488,6 +1516,12 @@ class BoardAdmin(RowVersionAdminMixin, ContainerChangedAdminMixin, admin.ModelAd
             from .services.card_links import announce_parent_container_renamed
 
             announce_parent_container_renamed(obj, actor_id=request.user.pk)
+        # A child board's name and WIP enforcement show in each parent board's
+        # Children mode (#2654), as the REST PATCH pings them.
+        from .services.card_links import CHILD_BOARD_SHOWN_FIELDS, announce_child_board_shown_changed
+
+        if change and (form is None or set(form.changed_data) & CHILD_BOARD_SHOWN_FIELDS):
+            announce_child_board_shown_changed(obj, actor_id=request.user.pk)
         if old_auto_settings is not None:
             # The REST PATCH's path (#2245): turning auto off clears every
             # computed value, on or a rule-input change computes now; the

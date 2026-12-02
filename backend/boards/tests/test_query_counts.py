@@ -1826,7 +1826,7 @@ class CardMutationQueryCountTests(TestCase):
     BUDGET_CREATE = 43              # +1 #1922: dimension_plans prefetch on the broadcast re-fetch (the 201 body reads a parked []); measured 40 (41 pre-#1883, 38 stale; 36 pre-#1632, 33 pre-#449, 31 pre-#371)
     # +1 on update (#1587): update_card locks the card row before the write so
     # a concurrent hard delete cannot be undone by save()'s INSERT fallback.
-    BUDGET_UPDATE = 35              # measured 32 (34 pre-#1883, 32 pre-#1632, 31 pre-#1587, 28 pre-#449, 26 pre-#371)
+    BUDGET_UPDATE = 36              # +1 #2654: announce_child_shown_changed reads the card's parent links on a title or assignee change (none on a parent tier); measured 32 (34 pre-#1883, 32 pre-#1632, 31 pre-#1587, 28 pre-#449, 26 pre-#371)
     # +1 on a column change (#2210): the one CardParentLink lookup that finds
     # the moved card's parent so its board gets the ids-only
     # card.children_changed ping. Constant: one query whatever the card.
@@ -1962,8 +1962,8 @@ class CardMutationQueryCountTests(TestCase):
             # + the board row FOR SHARE and the label_ids re-read (#1632)
             # - the two movements prefetches (card fetch + response re-fetch)
             # that last-move subquery annotations replaced (#1883).
-            len(ctx), 35,  # +2 #1922: the dimension_plans prefetch runs on both _card_queryset reads (the card fetch and the response re-fetch); +1 #2446: announce_parent_changed reads the card's child links on every board
-            f"PATCH cards/{{id}}/ used {len(ctx)} queries — expected exactly 35. "
+            len(ctx), 36,  # +2 #1922: the dimension_plans prefetch runs on both _card_queryset reads (the card fetch and the response re-fetch); +1 #2446: announce_parent_changed reads the card's child links on every board; +1 #2654: announce_child_shown_changed reads its parent links (a title change, on a board that is not a parent tier)
+            f"PATCH cards/{{id}}/ used {len(ctx)} queries — expected exactly 36. "
             "If this grew by exactly one, check for a reader that fell back "
             "from a to_attr-parked list to the manager's .all() (#1223); if "
             "it is a legitimate change, re-measure and move this number in "

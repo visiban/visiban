@@ -1656,6 +1656,12 @@ def update_card(
         if old_title != card.title:
             from .card_links import announce_parent_changed
             announce_parent_changed(card.pk, board, actor_id=actor.id)
+        # A child's title and assignee show in its parent board's Children
+        # mode (#2654): ping the parent's board, ids only. Only when one of
+        # them changed, so a description, label or due-date edit costs nothing.
+        if old_title != card.title or old_assignee_id != card.assignee_id:
+            from .card_links import announce_child_shown_changed
+            announce_child_shown_changed([card.pk], board=board, actor_id=actor.id)
         _fire_hooks("card.updated", card.id, board_id, actor.id)
         # Registered last on purpose — see the comment at the assignee branch.
         if assignment_notifications:

@@ -608,7 +608,13 @@ class LinkEventScopingTests(_LinkFixture, TestCase):
             )
         self.assertEqual(res.status_code, 200, res.content)
         self.assertTrue(self._rows(self.cboard))
-        self.assertEqual(self._rows(self.pboard), [])
+        # Only the ids-only Children mode ping reaches the parent board (#2654):
+        # never the child's own card event, and never its title.
+        rows = self._rows(self.pboard)
+        self.assertEqual(
+            [(r.event, r.data) for r in rows], [("card.children_changed", {"parent_id": self.parent.pk})],
+        )
+        self.assertNotIn("SECRET-C", repr([r.data for r in rows]))
 
     def test_rolled_back_link_broadcasts_nothing(self):
         with patch("boards.broadcast.broadcast_board_event") as sent:
