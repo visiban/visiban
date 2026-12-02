@@ -37,10 +37,14 @@ ONE_MIB = 1024 * 1024
 # Rows with no time and no blocked time are omitted from ``sub_columns``, but this fixture
 # is the real worst case, a card with time in every sub-column of every gated stage, so the
 # omission leaves its size unchanged and the bound stays.
-# Each bound sits ~0.3% above its own measured size: ``wip_age`` alone (1,331,556 B) and the
-# whole response (1,364,766 B) are separate quantities and must not share one bound.
-WIP_AGE_BOUND = 1_336_000
-RESPONSE_BOUND = 1_365_000
+# Each bound sits ~1.5% above its own measured size, because the byte count differs slightly
+# between environments (CI measured 1,366,056 B for the whole response, 1,290 B more than the
+# local 1,364,766 B; ``wip_age`` alone is 1,331,556 B locally, ~1,332,850 B on CI). ``wip_age``
+# and the whole response are separate quantities and must not share one bound. The headroom
+# absorbs that jitter, yet stays far below the ~150 KB one extra field per sub-column row adds,
+# which is the growth this ratchet exists to catch.
+WIP_AGE_BOUND = 1_352_000
+RESPONSE_BOUND = 1_385_000
 
 
 class OverviewWipAgeSizeTests(EndpointFixture):
