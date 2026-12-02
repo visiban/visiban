@@ -179,7 +179,7 @@ describe('drill link (#2765)', () => {
     const failing = () => Promise.reject(new Error('denied'))
     const { unmount: unmount2 } = render(<Host pick={buildColumnSelection('build', data)} onCopyLink={failing} />)
     await userEvent.click(screen.getByRole('button', { name: 'Copy link' }))
-    expect(await screen.findByText('Could not copy')).toBeInTheDocument()
+    expect(await screen.findByText('Could not copy the link')).toBeInTheDocument()
     unmount2()
     render(<Host pick={{ kind: 'card', uid: 'c1', facts: [] }} onCopyLink={onCopyLink} />)
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()

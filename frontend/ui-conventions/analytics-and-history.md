@@ -121,3 +121,5 @@ The Analytics tab scrolls as one page since #448: it no longer pins the heatmap,
 ### Share bars under a scaled bar (#2751)
 
 A secondary share bar placed under a bar scaled in days is labeled in the legend as a share of 100%, is `aria-hidden`, and always carries a text line with the same numbers. A withheld state shows that text only, never an empty bar.
+
+**A drawer row that expands in place** (#2765) is a `<button>` with `aria-expanded` and, while open, `aria-controls` pointing at the `role="region"` panel after it; its glyph (▸ closed, ▾ open) is `aria-hidden`. One row is open at a time. The panel registers a `useEscapeStack` handler above its drawer (30.2 over 30): Escape collapses the row and returns focus to its button, and the next Escape closes the drawer. A deep link to an expanded row scrolls it into view without moving focus out of the dialog; a link whose row cannot be shown gets one persistent `role="status"` notice that gives no reason. Content inside an expanded row must work at 320px: no `shrink-0` right-hand metadata beside free text, stack below `sm`.

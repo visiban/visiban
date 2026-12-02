@@ -199,7 +199,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
       {older > 0 && <p className="text-xs text-fg-tertiary">{pluralize(older, "older move")} not shown.</p>}
       <ol className="flex flex-col gap-1 text-sm" aria-label="Transitions">
         {rows.map((row) => (
-          <li key={row.id} data-kind={row.kind} className={`flex items-baseline justify-between gap-3 ${row.kind === "gate" ? "pl-4" : ""}`}>
+          <li key={row.id} data-kind={row.kind} className={`flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-3 ${row.kind === "gate" ? "pl-4" : ""}`}>
             <span className="text-fg-secondary min-w-0 flex flex-col">
               <span className="break-words" title={row.text}>
                 <span aria-hidden="true" className="text-fg-tertiary">{row.kind === "gate" ? "› " : "→ "}</span>
@@ -207,7 +207,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
               </span>
               {row.note && <span className="text-xs text-fg-tertiary">{row.note}</span>}
             </span>
-            <span className="text-xs text-fg-tertiary shrink-0">
+            <span className="text-xs text-fg-tertiary sm:shrink-0">
               {formatDate(row.ts, timeZone)}
               {row.actor ? ` · ${row.actor.display_name || row.actor.username}` : ""}
             </span>
@@ -375,11 +375,18 @@ function ColumnBody({
   // A linked card past the preview opens the full list, so the expanded row is on screen.
   const [showAll, setShowAll] = useState(() => selection.cards.findIndex((c) => c.uid === selection.expanded) > COLUMN_PREVIEW);
   const subNames = subColumnNames(columns);
+  // Focus moves to the first revealed row only after a click on "Show N more", never on a linked open (#2765).
+  const revealedByClick = useRef(false);
   const firstRevealed = useRef<HTMLButtonElement>(null);
   // "Show N more" unmounts on click; hand focus to the first newly revealed row so it stays inside the drawer.
   useEffect(() => {
-    if (showAll) firstRevealed.current?.focus();
+    if (showAll && revealedByClick.current) firstRevealed.current?.focus();
   }, [showAll]);
+  // A linked row is scrolled into view, without taking focus from the dialog (#2765).
+  useEffect(() => {
+    if (selection.expanded) document.getElementById(`drill-row-${selection.expanded}`)?.scrollIntoView?.({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on open only: a click-expanded row is already in view
+  }, []);
   const [oldest, ...rest] = selection.cards;
   const shown = showAll ? rest : rest.slice(0, COLUMN_PREVIEW);
   const oldestCard = oldest ? cards.get(oldest.uid) : undefined;
@@ -448,11 +455,10 @@ function ColumnBody({
       )}
       {selection.count === 0 && <p className="text-xs text-fg-tertiary">No cards in this column now.</p>}
       {/* One notice for every reason (#2765): the link names a card this list cannot show, and never says which. */}
-      {selection.linkMissing && (
-        <p className="text-xs text-fg-tertiary" role="status">
-          The linked card is not listed here. It may have moved or finished, be outside these filters, not be in this sample, or not be one you can open.
-        </p>
-      )}
+      {/* Always mounted, only its text conditional, so the notice is announced (#2251). */}
+      <p className="text-xs text-fg-tertiary empty:hidden" role="status">
+        {selection.linkMissing ? "The linked card is not listed here. It may have moved or finished, be outside these filters, not be in this sample, or not be one you can open." : ""}
+      </p>
       {/* Cap notes sit above the cards they count (#2787). The count is every card in the column (#2287); only cards with an age are listed. */}
       {(selection.notSampled ?? 0) > 0 && (
         <p className="text-xs text-fg-tertiary">
@@ -525,7 +531,7 @@ function ColumnBody({
                     onClick={() => onChange({ ...selection, expanded: open ? undefined : card.uid, linkMissing: false })}
                     className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
-                    <span className="text-fg-secondary min-w-0 truncate">
+                    <span className="text-fg-secondary min-w-0 truncate" title={cards.get(card.uid)?.title ?? card.uid}>
                       <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary mr-1">{open ? "▾" : "▸"}</span>
                       {cards.get(card.uid)?.title ?? card.uid}
                     </span>
@@ -555,7 +561,7 @@ function ColumnBody({
           {!showAll && rest.length > COLUMN_PREVIEW && (
             <button
               type="button"
-              onClick={() => setShowAll(true)}
+              onClick={() => { revealedByClick.current = true; setShowAll(true); }}
               className="self-start text-sm text-info rounded px-2 py-1 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Show {rest.length - COLUMN_PREVIEW} more
@@ -693,6 +699,9 @@ const NO_COLUMNS: StageColumns = [];
 export default function FlowDrillDrawer({ boardId, selection, cards, onChange, onClose, onOpenCard, timeZone = "UTC", columns = NO_COLUMNS, onCopyLink }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  // The status describes the link at the time of copying: a different drill or row makes it stale.
+  const linkKey = selection.kind === "column" ? `${selection.uid}|${selection.expanded ?? ""}` : "";
+  useEffect(() => { setCopied("idle"); }, [linkKey]);
   const copyLink = () => {
     onCopyLink?.().then(() => setCopied("done"), () => setCopied("failed"));
   };
@@ -749,7 +758,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
           )}
           {/* Announced, not a toast: the drawer is modal and the result belongs beside its button. */}
           <span role="status" className="text-xs text-fg-tertiary shrink-0 empty:hidden">
-            {copied === "done" ? "Link copied" : copied === "failed" ? "Could not copy" : ""}
+            {copied === "done" ? "Link copied" : copied === "failed" ? "Could not copy the link" : ""}
           </span>
           <button
             type="button"
