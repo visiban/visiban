@@ -20,6 +20,7 @@ from unittest import mock
 from boards.models import Card, Column, SubColumn
 from boards.services import flow_metrics
 from boards.tests.test_flow_metrics import EndpointFixture
+from boards.views.analytics import _OVERVIEW_WIP_AGE_SAMPLE_CAP
 
 CARDS = 1000
 LIMIT = 300
@@ -35,7 +36,7 @@ ONE_MIB = 1024 * 1024
 # budget: the whole response must stay under 1 MiB, and ``wip_age`` under its own bound.
 # CI measured about 1,290 B more than a local run for the same payload, so the bound has
 # slack; a cap raised past ~230 or one more field per sub-column row would break it.
-OVERVIEW_SAMPLE_CAP = 220
+OVERVIEW_SAMPLE_CAP = _OVERVIEW_WIP_AGE_SAMPLE_CAP
 WIP_AGE_BOUND = ONE_MIB - 30_000
 RESPONSE_BOUND = ONE_MIB
 

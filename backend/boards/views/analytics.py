@@ -1039,7 +1039,8 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "values, at least one, always kept), other lists truncated in their documented order. Every count and percentile is still "
         "computed from the whole set. With `limit`, the response adds `sampled` and the full sizes "
         "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
-        "it also caps the heatmap's swimlane rows, #2548)."
+        "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, `wip_age.samples` is cut to "
+        "at most 220 whatever `limit` is (#2848); `metrics/wip-age/` is not."
     ),
 )
 
