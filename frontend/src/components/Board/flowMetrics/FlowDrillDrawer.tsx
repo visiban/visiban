@@ -13,9 +13,22 @@ export interface DrillFact {
   value: string;
 }
 
+/** A gated stage's part of one card's time (#2765), from the server's per-card split. */
+export interface DwellSplit {
+  /** Null when no visit has a sub-column record: unknown, never shown as zero. */
+  work: number | null;
+  wait: number | null;
+  unrecorded: number;
+  subColumns: { uid: string; isWait: boolean; days: number; blockedDays: number }[];
+}
+
 export interface DrillDwell {
+  /** The column's uid; absent in a hand-built entry. */
+  uid?: string | null;
   name: string;
   days: number;
+  /** Gated stages only (#2765). */
+  split?: DwellSplit;
 }
 
 /** What the drawer shows: one card, or the cards behind a point. */
@@ -63,6 +76,14 @@ export type DrillSelection =
       subColumns?: FlowRowSubColumn[];
       /** Gated stages (#2757): blocked days in work and in wait sub-columns; absent with no blocked time. */
       blocked?: { work: number; wait: number };
+      /** Gated stages (#2765): finished visits in the period with and without a sub-column record. */
+      splitSample?: { recorded: number; unrecorded: number };
+      /** The period the dwell figures cover, in days, for the sample sentence. */
+      days?: number;
+      /** The card row expanded in place (#2765); one at a time. It is the link's `a_card`. */
+      expanded?: string;
+      /** A linked card (`a_card`) that is not among this column's listed cards (#2765). */
+      linkMissing?: boolean;
     };
 
 /** A card in a column drawer: its days in progress, blocked state and time by column. */
@@ -77,6 +98,46 @@ export interface ColumnDrillCard {
 }
 
 const COLUMN_PREVIEW = 5;
+/** Above the drawer's own 30: Escape first collapses an expanded row (#2765). */
+const EXPANDED_ROW_ESCAPE = 30.2;
+
+/** sub-column uid → name, from the board's columns. */
+function subColumnNames(columns: StageColumns): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const column of columns) for (const sub of column.sub_columns ?? []) names.set(sub.uid, sub.name);
+  return names;
+}
+
+/**
+ * A card's work and wait in one gated stage (#2765), from the server's per-card split. Without a
+ * sub-column record the split is unknown and says so. A sub-column this page cannot name (deleted
+ * since the response) falls back to "no record", so the parts still add up to the column's time.
+ */
+function SplitLine({ split, subNames }: { split: DwellSplit; subNames: Map<string, string> }) {
+  if (split.work === null || split.wait === null) {
+    return <p className="text-xs text-fg-tertiary" data-testid="card-split">No sub-column record, so work and wait are unknown.</p>;
+  }
+  // Without the board's sub-columns (a page that did not pass them) the server's parts stand as sent.
+  const resolve = subNames.size > 0;
+  const known = resolve ? split.subColumns.filter((sub) => subNames.has(sub.uid)) : [];
+  const work = resolve ? known.filter((sub) => !sub.isWait).reduce((t, sub) => t + sub.days, 0) : split.work;
+  const wait = resolve ? known.filter((sub) => sub.isWait).reduce((t, sub) => t + sub.days, 0) : split.wait;
+  const unrecorded = split.unrecorded + (split.work + split.wait - work - wait);
+  const parts = known.filter((sub) => sub.days > 0 || sub.blockedDays > 0);
+  return (
+    <div className="flex flex-col gap-0.5 text-xs text-fg-tertiary" data-testid="card-split">
+      <span>
+        Work {formatDays(work)} · wait {formatDays(wait)}
+        {unrecorded >= 0.05 ? ` · no sub-column record ${formatDays(unrecorded)}` : ""}
+      </span>
+      {parts.length > 0 && (
+        <span className="break-words">
+          {parts.map((sub) => `${subNames.get(sub.uid)} ${formatDays(sub.days)}${sub.blockedDays > 0 ? ` (${formatDays(sub.blockedDays)} blocked)` : ""}`).join(" · ")}
+        </span>
+      )}
+    </div>
+  );
+}
 /** Cards a list group shows before its "Show N more" (#2779). */
 const CARD_GROUP_PREVIEW = 20;
 
@@ -138,7 +199,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
       {older > 0 && <p className="text-xs text-fg-tertiary">{pluralize(older, "older move")} not shown.</p>}
       <ol className="flex flex-col gap-1 text-sm" aria-label="Transitions">
         {rows.map((row) => (
-          <li key={row.id} data-kind={row.kind} className={`flex items-baseline justify-between gap-3 ${row.kind === "gate" ? "pl-4" : ""}`}>
+          <li key={row.id} data-kind={row.kind} className={`flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-3 ${row.kind === "gate" ? "pl-4" : ""}`}>
             <span className="text-fg-secondary min-w-0 flex flex-col">
               <span className="break-words" title={row.text}>
                 <span aria-hidden="true" className="text-fg-tertiary">{row.kind === "gate" ? "› " : "→ "}</span>
@@ -146,7 +207,7 @@ function Transitions({ boardId, card, onBeforeRetry, timeZone, columns }: { boar
               </span>
               {row.note && <span className="text-xs text-fg-tertiary">{row.note}</span>}
             </span>
-            <span className="text-xs text-fg-tertiary shrink-0">
+            <span className="text-xs text-fg-tertiary sm:shrink-0">
               {formatDate(row.ts, timeZone)}
               {row.actor ? ` · ${row.actor.display_name || row.actor.username}` : ""}
             </span>
@@ -173,6 +234,7 @@ function CardBody({
   onBeforeRetry: () => void;
 }) {
   const longest = Math.max(0, ...(selection.dwell ?? []).map((d) => d.days));
+  const subNames = subColumnNames(columns);
   return (
     <div className="flex flex-col gap-4">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -198,6 +260,11 @@ function CardBody({
                 />
               </span>
               <span className="font-mono text-right text-fg-secondary">{formatDays(entry.days)}</span>
+              {entry.split && (
+                <div className="col-start-2 col-span-2">
+                  <SplitLine split={entry.split} subNames={subNames} />
+                </div>
+              )}
             </div>
           ))}
         </section>
@@ -224,34 +291,107 @@ function CardBody({
   );
 }
 
-function cardFacts(card: ColumnDrillCard, name: string): DrillFact[] {
-  return [
-    { label: "Days in progress", value: formatDays(card.days) },
-    { label: `In ${name}`, value: formatDays(card.inColumnDays) },
-    { label: "Blocked time", value: formatDays(card.blockedDays) },
-    ...(card.blocked ? [{ label: "Now", value: "Blocked" }] : []),
-  ];
+/**
+ * The visits a gated stage's work/wait figures come from (#2765). Date-free by owner decision:
+ * no split date is stored, and the split is over finished visits, not cards.
+ */
+function sampleSentence(name: string, sample: { recorded: number; unrecorded: number }, days?: number): string {
+  const period = days ? `the last ${days} days` : "this period";
+  if (sample.recorded === 0) return `No visit to ${name} that ended in ${period} has a sub-column record yet, so work and wait are not shown.`;
+  const left = sample.unrecorded > 0
+    ? ` ${pluralize(sample.unrecorded, "visit")} without one ${sample.unrecorded === 1 ? "is" : "are"} left out.`
+    : "";
+  return `Work and wait come from ${pluralize(sample.recorded, "visit")} to ${name} that ended in ${period} and have a sub-column record.${left}`;
+}
+
+/**
+ * A card row of the column drawer, expanded in place (#2765): its time in this column with the
+ * per-card split, its transitions (read only now, on expand) and Open card. Escape collapses it
+ * and puts focus back on its row; the drawer's own Escape then closes the drawer.
+ */
+function ExpandedRow({
+  id, rowId, columnUid, columnName, row, card, subNames, boardId, timeZone, columns, onCollapse, onOpenCard, onClose,
+}: {
+  id: string;
+  rowId: string;
+  columnUid: string;
+  columnName: string;
+  row: ColumnDrillCard;
+  card: FlowCard | undefined;
+  subNames: Map<string, string>;
+  boardId: number;
+  timeZone: string;
+  columns: StageColumns;
+  onCollapse: () => void;
+  onOpenCard?: (cardId: number) => void;
+  onClose: () => void;
+}) {
+  const regionRef = useRef<HTMLDivElement>(null);
+  useEscapeStack(() => {
+    onCollapse();
+    document.getElementById(rowId)?.focus();
+  }, EXPANDED_ROW_ESCAPE);
+  const split = row.dwell.find((entry) => entry.uid === columnUid)?.split;
+  return (
+    <div ref={regionRef} id={id} role="region" aria-label={`${card?.title ?? row.uid} details`} tabIndex={-1} className="mx-2 mb-2 pl-3 border-l-2 border-line flex flex-col gap-2 outline-none">
+      <p className="text-sm text-fg-secondary">
+        In {columnName}: {formatDays(row.inColumnDays)} of {formatDays(row.days)} in progress{row.blocked ? " · blocked now" : ""}
+      </p>
+      {split && <SplitLine split={split} subNames={subNames} />}
+      {card && (
+        <section aria-label="Transitions section" className="flex flex-col gap-1.5">
+          <h4 className="text-xs font-medium text-fg-tertiary uppercase tracking-wide">Transitions</h4>
+          <Transitions boardId={boardId} card={card} onBeforeRetry={() => regionRef.current?.focus()} timeZone={timeZone} columns={columns} />
+        </section>
+      )}
+      {card && onOpenCard && !card.archived && (
+        <div>
+          <button
+            type="button"
+            onClick={() => { onClose(); onOpenCard(card.id); }}
+            className="px-3 py-1.5 text-sm font-medium rounded bg-button-primary hover:bg-button-primary-hover text-on-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+          >
+            Open card
+          </button>
+        </div>
+      )}
+      {card?.archived && <p className="text-xs text-fg-tertiary">This card is archived.</p>}
+    </div>
+  );
 }
 
 function ColumnBody({
-  selection, cards, onChange, onOpenCard, onClose,
+  selection, cards, onChange, onOpenCard, onClose, boardId, timeZone, columns,
 }: {
   selection: Extract<DrillSelection, { kind: "column" }>;
   cards: Map<string, FlowCard>;
   onChange: (selection: DrillSelection) => void;
   onOpenCard?: (cardId: number) => void;
   onClose: () => void;
+  boardId: number;
+  timeZone: string;
+  columns: StageColumns;
 }) {
-  const [showAll, setShowAll] = useState(false);
+  // A linked card past the preview opens the full list, so the expanded row is on screen.
+  const [showAll, setShowAll] = useState(() => selection.cards.findIndex((c) => c.uid === selection.expanded) > COLUMN_PREVIEW);
+  const subNames = subColumnNames(columns);
+  // Focus moves to the first revealed row only after a click on "Show N more", never on a linked open (#2765).
+  const revealedByClick = useRef(false);
   const firstRevealed = useRef<HTMLButtonElement>(null);
   // "Show N more" unmounts on click; hand focus to the first newly revealed row so it stays inside the drawer.
   useEffect(() => {
-    if (showAll) firstRevealed.current?.focus();
+    if (showAll && revealedByClick.current) firstRevealed.current?.focus();
   }, [showAll]);
+  // A linked row is scrolled into view, without taking focus from the dialog (#2765).
+  useEffect(() => {
+    if (selection.expanded) document.getElementById(`drill-row-${selection.expanded}`)?.scrollIntoView?.({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on open only: a click-expanded row is already in view
+  }, []);
   const [oldest, ...rest] = selection.cards;
   const shown = showAll ? rest : rest.slice(0, COLUMN_PREVIEW);
   const oldestCard = oldest ? cards.get(oldest.uid) : undefined;
   const longest = oldest ? Math.max(0, ...oldest.dwell.map((d) => d.days)) : 0;
+  const oldestSplit = oldest?.dwell.find((entry) => entry.uid === selection.uid)?.split;
   const figures: [string, string][] = [
     ["In column", selection.limit !== null ? `${selection.count} of ${selection.limit}` : String(selection.count)],
     ["Median time", selection.medianTime !== null ? formatDays(selection.medianTime) : "—"],
@@ -270,6 +410,11 @@ function ColumnBody({
       {selection.split && selection.medianTime !== null && (
         <p className="text-sm text-fg-secondary" data-testid="column-split">
           Median work {selection.split.work !== null ? formatDays(selection.split.work) : "—"}, median wait {selection.split.wait !== null ? formatDays(selection.split.wait) : "—"}, over visits with a sub-column record.
+        </p>
+      )}
+      {selection.splitSample && (
+        <p className="text-xs text-fg-tertiary" data-testid="column-split-sample">
+          {sampleSentence(selection.name, selection.splitSample, selection.days)}
         </p>
       )}
       {selection.subColumns && (
@@ -309,6 +454,11 @@ function ColumnBody({
         </section>
       )}
       {selection.count === 0 && <p className="text-xs text-fg-tertiary">No cards in this column now.</p>}
+      {/* One notice for every reason (#2765): the link names a card this list cannot show, and never says which. */}
+      {/* Always mounted, only its text conditional, so the notice is announced (#2251). */}
+      <p className="text-xs text-fg-tertiary empty:hidden" role="status">
+        {selection.linkMissing ? "The linked card is not listed here. It may have moved or finished, be outside these filters, not be in this sample, or not be one you can open." : ""}
+      </p>
       {/* Cap notes sit above the cards they count (#2787). The count is every card in the column (#2287); only cards with an age are listed. */}
       {(selection.notSampled ?? 0) > 0 && (
         <p className="text-xs text-fg-tertiary">
@@ -348,6 +498,7 @@ function ColumnBody({
           <p className="text-sm text-fg-secondary">
             {formatDays(oldest.inColumnDays)} of its {formatDays(oldest.days)} in progress {Number(oldest.inColumnDays.toFixed(1)) === 1 ? "was" : "were"} spent in {selection.name}.
           </p>
+          {oldestSplit && <SplitLine split={oldestSplit} subNames={subNames} />}
           {oldestCard && onOpenCard && !oldestCard.archived && (
             <div>
               <button
@@ -365,24 +516,53 @@ function ColumnBody({
         <section aria-label="Other cards, oldest first" className="flex flex-col gap-1">
           <h3 className="text-sm font-medium text-fg-tertiary uppercase tracking-wide">Oldest first</h3>
           <ul className="flex flex-col">
-            {shown.map((card, rowIndex) => (
-              <li key={card.uid}>
-                <button
-                  type="button"
-                  ref={rowIndex === COLUMN_PREVIEW ? firstRevealed : undefined}
-                  onClick={() => onChange({ kind: "card", uid: card.uid, facts: cardFacts(card, selection.name), dwell: card.dwell, back: selection })}
-                  className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  <span className="text-fg-secondary min-w-0 truncate">{cards.get(card.uid)?.title ?? card.uid}</span>
-                  <span className="font-mono text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{formatDays(card.days)}</span>
-                </button>
-              </li>
-            ))}
+            {shown.map((card, rowIndex) => {
+              // One row open at a time (#2765): opening another closes this one.
+              const open = selection.expanded === card.uid;
+              const rowId = `drill-row-${card.uid}`;
+              return (
+                <li key={card.uid}>
+                  <button
+                    type="button"
+                    id={rowId}
+                    ref={rowIndex === COLUMN_PREVIEW ? firstRevealed : undefined}
+                    aria-expanded={open}
+                    aria-controls={open ? `${rowId}-details` : undefined}
+                    onClick={() => onChange({ ...selection, expanded: open ? undefined : card.uid, linkMissing: false })}
+                    className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  >
+                    {/* The title wraps, never clips (#2747): a row is read in full by keyboard and touch too, not only in a hover title. */}
+                    <span className="text-fg-secondary min-w-0 break-words">
+                      <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary mr-1">{open ? "▾" : "▸"}</span>
+                      {cards.get(card.uid)?.title ?? card.uid}
+                    </span>
+                    <span className="font-mono text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{formatDays(card.days)}</span>
+                  </button>
+                  {open && (
+                    <ExpandedRow
+                      id={`${rowId}-details`}
+                      rowId={rowId}
+                      columnUid={selection.uid}
+                      columnName={selection.name}
+                      row={card}
+                      card={cards.get(card.uid)}
+                      subNames={subNames}
+                      boardId={boardId}
+                      timeZone={timeZone}
+                      columns={columns}
+                      onCollapse={() => onChange({ ...selection, expanded: undefined })}
+                      onOpenCard={onOpenCard}
+                      onClose={onClose}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {!showAll && rest.length > COLUMN_PREVIEW && (
             <button
               type="button"
-              onClick={() => setShowAll(true)}
+              onClick={() => { revealedByClick.current = true; setShowAll(true); }}
               className="self-start text-sm text-info rounded px-2 py-1 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Show {rest.length - COLUMN_PREVIEW} more
@@ -507,13 +687,32 @@ interface Props {
   timeZone?: string;
   /** The board's columns (#2753): a split stage's sub-columns name its moves. Without them a move names columns only. */
   columns?: StageColumns;
+  /**
+   * Copies a link to the open column drill, and the card expanded in it (#2765). Omitted where the
+   * page has no shareable URL, and then the drawer offers no Copy link.
+   */
+  onCopyLink?: () => Promise<void>;
 }
 
 const NO_COLUMNS: StageColumns = [];
 
 /** The click-through for every metric: the cards behind a mark, their transitions and owners. */
-export default function FlowDrillDrawer({ boardId, selection, cards, onChange, onClose, onOpenCard, timeZone = "UTC", columns = NO_COLUMNS }: Props) {
+export default function FlowDrillDrawer({ boardId, selection, cards, onChange, onClose, onOpenCard, timeZone = "UTC", columns = NO_COLUMNS, onCopyLink }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  // The status describes the link at the time of copying: a different drill or row makes it stale.
+  const linkKey = selection.kind === "column" ? `${selection.uid}|${selection.expanded ?? ""}` : "";
+  useEffect(() => { setCopied("idle"); }, [linkKey]);
+  // A copy that throws, synchronously or not, is a failed copy: the line says so instead of the error escaping.
+  const copyLink = async () => {
+    if (!onCopyLink) return;
+    try {
+      await onCopyLink();
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
+  };
   useEscapeStack(onClose, 30);
   useFocusTrap(panelRef, true);
   useEffect(() => {
@@ -556,6 +755,19 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
               </p>
             )}
           </div>
+          {selection.kind === "column" && onCopyLink && (
+            <button
+              type="button"
+              onClick={() => { void copyLink(); }}
+              className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-2 py-1 transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >
+              Copy link
+            </button>
+          )}
+          {/* Announced, not a toast: the drawer is modal and the result belongs beside its button. */}
+          <span role="status" className="text-xs text-fg-tertiary shrink-0 empty:hidden">
+            {copied === "done" ? "Link copied" : copied === "failed" ? "Could not copy the link" : ""}
+          </span>
           <button
             type="button"
             onClick={onClose}
@@ -567,7 +779,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {selection.kind === "column" ? (
-            <ColumnBody selection={selection} cards={cards} onChange={onChange} onOpenCard={onOpenCard} onClose={onClose} />
+            <ColumnBody selection={selection} cards={cards} onChange={onChange} onOpenCard={onOpenCard} onClose={onClose} boardId={boardId} timeZone={resolveZone(timeZone)} columns={columns} />
           ) : selection.kind === "card" ? (
             <CardBody boardId={boardId} selection={selection} card={card} onOpenCard={onOpenCard} onClose={onClose} onBeforeRetry={() => panelRef.current?.focus()} timeZone={resolveZone(timeZone)} columns={columns} />
           ) : (

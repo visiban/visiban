@@ -446,13 +446,17 @@ describe('the column drawer (#2262)', () => {
     expect(dialog.contains(document.activeElement)).toBe(true)
   })
 
-  it('drills into a card and back, and closes with Escape', async () => {
+  it('expands a card in place, collapses it with Escape, then closes with Escape (#2765)', async () => {
     render(<Host />)
     await userEvent.click(screen.getByRole('button', { name: 'open it' }))
     const dialog = screen.getByRole('dialog')
-    await userEvent.click(within(dialog).getAllByRole('listitem')[0].querySelector('button')!)
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '← Back' }))
-    expect(within(screen.getByRole('dialog')).getByText('Oldest first')).toBeInTheDocument()
+    const row = within(dialog).getAllByRole('listitem')[0].querySelector('button')!
+    await userEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
+    expect(within(dialog).getByText('Oldest first')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(row).toHaveFocus()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
   })

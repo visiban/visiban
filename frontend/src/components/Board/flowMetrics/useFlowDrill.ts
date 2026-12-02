@@ -8,6 +8,7 @@ import type {
   FlowThroughputSample, FlowWipAge,
 } from "../../../types";
 import type { DrillSelection } from "./FlowDrillDrawer";
+import { dwellEntries } from "./columnDrill";
 import { bandName, formatDate, formatDays, resolveZone } from "./flowFormat";
 
 interface DrillData {
@@ -96,10 +97,7 @@ export function useFlowDrill(boardId: number, filters: FlowFilters, data: DrillD
         { label: "Blocked time", value: formatDays(sample.blocked_days) },
         ...(sample.is_blocked ? [{ label: "Now", value: "Blocked" }] : []),
       ],
-      dwell: sample.dwell_by_column.map((entry) => ({
-        name: (entry.column_uid && names.get(entry.column_uid)) || "Deleted column",
-        days: entry.value_days,
-      })),
+      dwell: dwellEntries(sample.dwell_by_column, names),
     });
   }, [wipAge]);
 
