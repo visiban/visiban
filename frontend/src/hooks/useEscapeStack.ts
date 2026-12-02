@@ -82,6 +82,7 @@ function dispatch(e: KeyboardEvent): void {
  *   30.7 — the Children tab's child board preview well (ChildBoardPreview, #2826): false unless focus is inside it
  *   30.5 — field set Maximize layer (FieldSetBlocks, #2570)
  *   30.4 — the Children tab's scoped board (CardChildrenTab, #2209, #2370)
+ *   30.2 — a card row expanded in place in the Analytics column drawer (FlowDrillDrawer, #2765): collapses it, focus back on its row
  *   30 — side panels (card detail)
  *   28 — the number filter's operator menu (NumberFilterEditor)
  *   27 — saved-filter name input (FilterPanel, SavedFiltersDropdown)

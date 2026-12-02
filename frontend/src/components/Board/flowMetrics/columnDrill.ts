@@ -1,6 +1,29 @@
-import type { Column, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
+import type { Column, FlowAgeDwell, FlowCumulativeFlow, FlowDwell, FlowDwellColumn, FlowWipAge } from "../../../types";
 import { effectiveLimit, subColumnsOf, wipCount } from "./flowRowData";
-import type { DrillSelection } from "./FlowDrillDrawer";
+import type { DrillDwell, DrillSelection } from "./FlowDrillDrawer";
+
+/**
+ * A card's time per column for the drawer (#2292), with a gated stage's own work/wait split
+ * (#2765) when the server sent one. The client never rebuilds a split from the timeline: only
+ * the server knows which stays have a sub-column record.
+ */
+export function dwellEntries(entries: FlowAgeDwell[], names: Map<string, string>): DrillDwell[] {
+  return entries.map((entry) => ({
+    uid: entry.column_uid,
+    name: (entry.column_uid && names.get(entry.column_uid)) || "Deleted column",
+    days: entry.value_days,
+    ...(entry.sub_columns !== undefined && {
+      split: {
+        work: entry.work_days ?? null,
+        wait: entry.wait_days ?? null,
+        unrecorded: entry.unrecorded_days ?? 0,
+        subColumns: entry.sub_columns.map((sub) => ({
+          uid: sub.sub_column_uid, isWait: sub.is_wait, days: sub.value_days, blockedDays: sub.blocked_days,
+        })),
+      },
+    }),
+  }));
+}
 
 /**
  * A gated stage's blocked days split into work and wait (#2757), or nothing when it had none.
@@ -19,6 +42,24 @@ function blockedSplit(column: Pick<FlowDwellColumn, "sub_columns"> | undefined):
 }
 
 /**
+ * The drawer a linked drill (#2765, `a_drill` / `a_card`) opens to, or null for a column this page
+ * does not show (deleted, done, another board's). The card is matched only against the column's
+ * loaded samples, never fetched: a card that is not listed, for whatever reason (moved, finished,
+ * filtered out, not sampled, on another board, or not one the viewer can open), gets one notice.
+ */
+export function resolveDrillLink(
+  link: { column: string; card: string | null },
+  data: Parameters<typeof buildColumnSelection>[1],
+  filtered = false,
+): Extract<DrillSelection, { kind: "column" }> | null {
+  if (!data.wipAge?.columns.some((c) => c.column_uid === link.column)) return null;
+  const selection = buildColumnSelection(link.column, data, filtered);
+  const { card } = link;
+  if (card === null) return selection;
+  return selection.cards.some((c) => c.uid === card) ? { ...selection, expanded: card } : { ...selection, linkMissing: true };
+}
+
+/**
  * The column drawer's contents (#2262), from the responses already on screen.
  * "Past 85th percentile" is the aging chart's line (cycle time), so the drawer
  * and the chart agree; a withheld percentile gives null, shown as a dash.
@@ -27,11 +68,13 @@ function blockedSplit(column: Pick<FlowDwellColumn, "sub_columns"> | undefined):
  */
 export function buildColumnSelection(
   uid: string,
-  { cumulative, dwell, wipAge, columns }: {
+  { cumulative, dwell, wipAge, columns, days }: {
     cumulative: FlowCumulativeFlow | undefined;
     dwell: FlowDwell | undefined;
     wipAge: FlowWipAge | undefined;
     columns: Pick<Column, "uid" | "wip_limit">[];
+    /** The period the dwell figures were fetched for (#2765). */
+    days?: number;
   },
   filtered = false,
 ): Extract<DrillSelection, { kind: "column" }> {
@@ -60,7 +103,12 @@ export function buildColumnSelection(
       split: { work: dwellColumn.work_percentiles.p50, wait: dwellColumn.wait_percentiles.p50 },
     }),
     ...(subColumnsOf(dwellColumn) && { subColumns: subColumnsOf(dwellColumn) }),
+    // The visits the split is over (#2765): finished visits with a sub-column record, and the rest.
+    ...(dwellColumn && dwellColumn.split_sample_size != null && {
+      splitSample: { recorded: dwellColumn.split_sample_size, unrecorded: Math.max(0, dwellColumn.sample_size - dwellColumn.split_sample_size) },
+    }),
     ...blockedSplit(dwellColumn),
+    ...(days !== undefined && { days }),
     pastP85: p85 === null ? null : (column?.past_p85_count ?? samples.filter((s) => s.value_days > p85).length),
     notSampled: Math.max(0, aged - samples.length),
     cards: samples.map((s) => ({
@@ -69,10 +117,7 @@ export function buildColumnSelection(
       inColumnDays: s.dwell_by_column.find((d) => d.column_uid === uid)?.value_days ?? 0,
       blocked: s.is_blocked,
       blockedDays: s.blocked_days,
-      dwell: s.dwell_by_column.map((entry) => ({
-        name: (entry.column_uid && names.get(entry.column_uid)) || "Deleted column",
-        days: entry.value_days,
-      })),
+      dwell: dwellEntries(s.dwell_by_column, names),
     })),
   };
 }

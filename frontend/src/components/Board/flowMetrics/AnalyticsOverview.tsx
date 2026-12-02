@@ -12,7 +12,7 @@ import BlockedSection from "./BlockedSection";
 import BottleneckPanel from "./BottleneckPanel";
 import ParentBreakdownPanel from "./ParentBreakdownPanel";
 import { bottleneckParentLine } from "./parentBreakdown";
-import { buildColumnSelection } from "./columnDrill";
+import { buildColumnSelection, resolveDrillLink } from "./columnDrill";
 import {
   CumulativeFlowPanel, CycleTimePanel, PanelPlaceholder, RegionSlot, ThroughputPanel, WipAgePanel,
 } from "./FlowChartPanels";
@@ -32,6 +32,7 @@ import { useAnalyticsHeatmapData } from "./useAnalyticsHeatmapData";
 import type { AnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { analyticsErrorKind, analyticsErrorMessage, analyticsErrorRetryable, cancelableWait, isParentRejection, withAnalyticsBusyRetry, worstAnalyticsErrorKind } from "../../../api/analyticsErrors";
 import { useFlowDrill } from "./useFlowDrill";
+import type { DrillLink } from "./analyticsUrlState";
 
 interface Props {
   boardId: number;
@@ -66,6 +67,12 @@ interface Props {
   onParentRejected?: (parentId: number) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
+  /** The column drill the URL names (#2765): opened once the page's numbers settle. */
+  drillLink?: DrillLink | null;
+  /** Reports the open column drill (and its expanded card) so the page can keep it in the URL. */
+  onDrillLinkChange?: (link: DrillLink | null) => void;
+  /** Copies the shareable link to the open drill; omitted where the page has no URL to share. */
+  onCopyDrillLink?: () => Promise<void>;
 }
 
 /** The export's failure copy: a refusal gets its own words, and "Try again" only when retrying can help (#2428, #2645). */
@@ -137,7 +144,7 @@ function AnalyticsQuestion({ id, title, hint, children }: { id: string; title: s
 export default function AnalyticsOverview({
   boardId, filters, onFiltersChange, swimlanes: swimlanesProp, labels, columns: columnsProp = [], currentUserRole = null,
   onOpenCard: onOpenCardProp, onGoToBoard: onGoToBoardProp, headingRef, onFetchedFilters, customFields = [], breakdown: breakdownProp, onBreakdownChange, timeZone,
-  parents = { status: "loading" }, onParentRejected,
+  parents = { status: "loading" }, onParentRejected, drillLink = null, onDrillLinkChange, onCopyDrillLink,
 }: Props) {
   const swimlanes = useSameContent(swimlanesProp);
   const columns = useSameContent(columnsProp);
@@ -241,9 +248,26 @@ export default function AnalyticsOverview({
   const filtered = shownFilters.swimlaneId !== null || shownFilters.labelId !== null || shownFilters.parentId != null;
   const narrowed = isNarrowed(shownFilters);
   const openColumn = useCallback(
-    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns }, filtered)),
-    [setDrill, cumulative, dwell, wipAge, columns, filtered],
+    (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered)),
+    [setDrill, cumulative, dwell, wipAge, columns, filtered, shownDays],
   );
+  // A linked drill (#2765) opens once, from the settled results: before then there is nothing to
+  // resolve it against, and the drill hook's close-on-filter-change would wipe it on mount.
+  // Until it is consumed the URL is left alone, so the link survives the first load.
+  const linkPending = useRef(drillLink != null);
+  useEffect(() => {
+    if (!linkPending.current || loading || !wipAge || !dwell) return;
+    linkPending.current = false;
+    const selection = drillLink && resolveDrillLink(drillLink, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered);
+    // An unknown column is ignored, and its params dropped.
+    if (selection) setDrill(selection); else onDrillLinkChange?.(null);
+  }, [loading, wipAge, dwell, cumulative, columns, shownDays, filtered, drillLink, setDrill, onDrillLinkChange]);
+  const drillColumn = drill?.kind === "column" ? drill.uid : null;
+  const drillCard = drill?.kind === "column" ? drill.expanded ?? null : null;
+  useEffect(() => {
+    if (linkPending.current) return;
+    onDrillLinkChange?.(drillColumn === null ? null : { column: drillColumn, card: drillCard });
+  }, [drillColumn, drillCard, onDrillLinkChange]);
   const empty = cycle && throughput && cumulative && wipAge ? isEmpty(cycle, throughput, cumulative, wipAge) : false;
   // The heatmap's failure joins the page's failure line (and its Retry) only while its view is on screen.
   const heatmapError = tableOpen && !empty ? heatmap.result?.error : undefined;
@@ -518,6 +542,7 @@ export default function AnalyticsOverview({
           onOpenCard={onOpenCard}
           timeZone={zone}
           columns={columns}
+          onCopyLink={onCopyDrillLink}
         />
       )}
     </div>

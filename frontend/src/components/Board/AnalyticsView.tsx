@@ -6,8 +6,8 @@ import type { Column, CustomFieldDefinition } from "../../types";
 import AnalyticsOverview from "./flowMetrics/AnalyticsOverview";
 import AnalyticsSwimlanes from "./flowMetrics/AnalyticsSwimlanes";
 import type { SwimlaneSort } from "./flowMetrics/swimlanesFormat";
-import { ANALYTICS_PARAM, parseAnalyticsFilters, parseAnalyticsTab, parseSwimlaneGroup, parseSwimlaneSort, useAnalyticsUrlParams, writeAnalyticsFilters, writeAnalyticsTab, writeSwimlaneGroup, writeSwimlaneSort } from "./flowMetrics/analyticsUrlState";
-import type { AnalyticsUrlSource } from "./flowMetrics/analyticsUrlState";
+import { ANALYTICS_PARAM, analyticsShareUrl, parseDrillLink, writeDrillLink, parseAnalyticsFilters, parseAnalyticsTab, parseSwimlaneGroup, parseSwimlaneSort, useAnalyticsUrlParams, writeAnalyticsFilters, writeAnalyticsTab, writeSwimlaneGroup, writeSwimlaneSort } from "./flowMetrics/analyticsUrlState";
+import type { AnalyticsUrlSource, DrillLink } from "./flowMetrics/analyticsUrlState";
 import { breakdownFields, breakdownFromParam, breakdownToParam } from "./flowMetrics/breakdown";
 import type { Breakdown } from "./flowMetrics/breakdown";
 import { formatDate, resolveZone } from "./flowMetrics/flowFormat";
@@ -162,6 +162,18 @@ export default function AnalyticsView({
     const value = breakdownToParam(next);
     if (value === null) p.delete(ANALYTICS_PARAM.by); else p.set(ANALYTICS_PARAM.by, value);
   }), [updateUrl]);
+  // The column drill (#2765). Read once, for the Overview's first settled load; after that the
+  // Overview reports the open drill and the URL follows it.
+  const [drillLink] = useState(() => parseDrillLink(urlParams));
+  const setDrillLink = useCallback((link: DrillLink | null) => updateUrl((p) => {
+    const current = parseDrillLink(p);
+    if (current?.column === link?.column && (current?.card ?? null) === (link?.card ?? null)) return;
+    writeDrillLink(p, link);
+  }), [updateUrl]);
+  // Only a page in the router has a URL worth sharing; without one there is no Copy link.
+  const copyDrillLink = useMemo(() => (urlSource
+    ? () => navigator.clipboard.writeText(analyticsShareUrl(urlSource.searchParams, window.location))
+    : undefined), [urlSource]);
   // One update: the Overview mounts already filtered to the lane, never unfiltered first.
   const openSwimlane = useCallback((swimlaneId: number) => {
     // One URL write for both, so the Overview never mounts unfiltered.
@@ -237,6 +249,9 @@ export default function AnalyticsView({
           timeZone={timeZone}
           parents={parents}
           onParentRejected={rejectParent}
+          drillLink={drillLink}
+          onDrillLinkChange={setDrillLink}
+          onCopyDrillLink={copyDrillLink}
         />
         )}
         <p className="text-xs text-fg-tertiary">

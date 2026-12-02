@@ -19,6 +19,10 @@ export const ANALYTICS_PARAM = {
   tab: "a_tab",
   group: "a_group",
   sort: "a_sort",
+  /** The column drill open on the Overview (#2765): a column uid. */
+  drill: "a_drill",
+  /** The card expanded in that drill (#2765): a card uid, resolved only against the loaded samples. */
+  drillCard: "a_card",
 } as const;
 
 export const ANALYTICS_PARAM_NAMES: readonly string[] = Object.values(ANALYTICS_PARAM);
@@ -133,4 +137,40 @@ export function useAnalyticsUrlParams(source?: AnalyticsUrlSource): AnalyticsUrl
     else setLocal(apply);
   }, [setSource]);
   return { params: source ? source.searchParams : local, update };
+}
+
+/** A linked column drill (#2765): the column uid and, optionally, the card expanded in it. */
+export interface DrillLink {
+  column: string;
+  card: string | null;
+}
+
+/** A uid-shaped value, or null: a link value is matched against loaded data, never sent anywhere. */
+const UID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The drill in `params`, or null. A card without a column is ignored: only a column drill is linkable. */
+export function parseDrillLink(params: URLSearchParams): DrillLink | null {
+  const column = params.get(ANALYTICS_PARAM.drill);
+  if (column === null || !UID.test(column)) return null;
+  const card = params.get(ANALYTICS_PARAM.drillCard);
+  return { column, card: card !== null && UID.test(card) ? card : null };
+}
+
+export function writeDrillLink(next: URLSearchParams, link: DrillLink | null): void {
+  if (link === null) next.delete(ANALYTICS_PARAM.drill); else next.set(ANALYTICS_PARAM.drill, link.column);
+  if (link?.card) next.set(ANALYTICS_PARAM.drillCard, link.card); else next.delete(ANALYTICS_PARAM.drillCard);
+}
+
+/**
+ * The link Copy link puts on the clipboard (#2765): this page with `view=analytics` and only the
+ * Analytics params, from an allowlist, so nothing else the URL carries (a card modal, a stray
+ * param) is shared.
+ */
+export function analyticsShareUrl(params: URLSearchParams, location: { origin: string; pathname: string }): string {
+  const next = new URLSearchParams({ view: "analytics" });
+  for (const name of ANALYTICS_PARAM_NAMES) {
+    const value = params.get(name);
+    if (value !== null) next.set(name, value);
+  }
+  return `${location.origin}${location.pathname}?${next.toString()}`;
 }

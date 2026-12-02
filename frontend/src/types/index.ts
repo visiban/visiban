@@ -3113,12 +3113,28 @@ export interface FlowCumulativeDayCards {
   sampled?: boolean;
 }
 
+/**
+ * One column's share of a card's age (#2292). A gated stage's entry adds the card's own
+ * work/wait split (#2765); the keys are absent on a plain column and from an older server.
+ */
+export interface FlowAgeDwell {
+  column_uid: string | null;
+  value_days: number;
+  /** Null when no visit to the stage has a sub-column record: an unknown split, never zero. */
+  work_days?: number | null;
+  wait_days?: number | null;
+  /** `value_days` less work and wait: time with no sub-column record. */
+  unrecorded_days?: number;
+  /** The stage's current sub-columns in board order; empty with no record. Blocked is never subtracted. */
+  sub_columns?: { sub_column_uid: string; is_wait: boolean; value_days: number; blocked_days: number }[];
+}
+
 export interface FlowAgeSample {
   card_uid: string;
   column_uid: string;
   value_days: number;
   start: string;
-  dwell_by_column: { column_uid: string | null; value_days: number }[];
+  dwell_by_column: FlowAgeDwell[];
   is_blocked: boolean;
   blocked_days: number;
   /** With `group_by` only: the card's group keys, empty when it has none. */
