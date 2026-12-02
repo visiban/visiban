@@ -1915,6 +1915,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       },
       { replace: true }
     );
+  // Latest-render `setView`, for callbacks that outlive a render (the window-event listener and the memoized
+  // ⋮ menu). react-router's `setSearchParams` is recreated on every search-params change and its updater starts
+  // from the params of the render it was created in, so a copy captured once would rebuild the URL from stale
+  // params and resurrect a closed card, a stripped ?settings= link or a lane focus the user has since changed.
+  const setViewRef = useRef(setView);
+  setViewRef.current = setView;
   // Fall back to the board view if the Lens tab vanishes while it's active.
   useEffect(() => {
     if (view === "lens" && !showLensTab) {
@@ -2544,7 +2550,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setFilters({ ...effectiveFiltersRef.current, assigneeIds: [currentUser.id] });
       setShowFilters(true);
     };
-    const showHistory = () => setView("history");
+    const showHistory = () => setViewRef.current("history");
     const openSettings = () => setShowSettings(true);
     window.addEventListener("visiban:open-card", openCard);
     window.addEventListener("visiban:filter-my-cards", filterMyCards);
@@ -2556,13 +2562,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       window.removeEventListener("visiban:show-history", showHistory);
       window.removeEventListener("visiban:open-settings", openSettings);
     };
-    // The listener captures `setView` from its closure; even though the
-    // local `setView` identity changes per render, it always delegates to
-    // the stable setSearchParams, so a captured-from-prior-render copy is
-    // still correct. setFilters/setShowFilters/setShowSettings are stable
-    // useState setters. boardRef tracks the latest board state so card
+    // `showHistory` reads setView through setViewRef: a `setView` captured at registration holds a stale
+    // `setSearchParams` that rebuilds the URL from old params. setFilters/setShowFilters/setShowSettings are
+    // stable useState setters. boardRef tracks the latest board state so card
     // resolution works without re-registering on every cards-array change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; setView/setFilters/etc. are stable or ref-backed
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see comment above; setViewRef/setFilters/etc. are stable or ref-backed
   }, [currentUser?.id, clearSelection]);
 
   useEscapeStack(() => {
@@ -3525,7 +3529,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       label: "Full history",
       icon: HistoryIcon,
       shortcut: "H",
-      onSelect: () => setView("history"),
+      onSelect: () => setViewRef.current("history"),
     });
     items.push({
       id: "shortcuts",
@@ -3538,7 +3542,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     });
 
     return items;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setView only delegates to the stable setSearchParams (see the visiban:show-history listener)
+    // setView is read through setViewRef, so the once-built memo never holds a stale copy (see setViewRef).
   }, []);
 
   // Screen-reader-only announcement for card-action results that change the
