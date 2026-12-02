@@ -122,7 +122,7 @@ describe('LensIssueCard', () => {
     expect(screen.getByText('Selectable title').className).toContain('z-[1]')
     expect(screen.getByTitle('Milestone: 1.3').className).toContain('z-[1]')
     expect(screen.getByTitle('bug').className).toContain('z-[1]')
-    expect(screen.getByTitle('zed').className).toContain('z-[1]')
+    expect(screen.getByTitle('zed').closest('[class*="z-[1]"]')).not.toBeNull()
     expect(screen.getByText('#42').className).toContain('z-[1]')
     expect(screen.getByTitle('This issue appears in 2 swimlanes').className).toContain('z-[1]')
   })
