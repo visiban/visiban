@@ -846,13 +846,15 @@ class SeedNotificationsTests(TestCase):
 class SeedDemoSiteTests(TestCase):
     """#1034: --demo-site seeds the hosted-demo boards and accounts."""
 
-    #: #1389/#1412: seven boards (plus the Trello import, #1908), each a different workflow and swimlane entity
+    #: #1389/#1412/#1406: eight showcase boards, each a different workflow and swimlane entity
     #: (Sales Territory (Overlay) deliberately overlaps Sales Territory — #1412
     #: supersedes #1406's "keep the roster at six" decision at the user's
-    #: explicit direction).
+    #: explicit direction). Rollout Waves (#1406) is seeded last, after the
+    #: other boards below, but is held to every #1363 showcase rule here.
     BOARD_NAMES = [
         "Software Team", "Property Management", "Construction",
         "Sales Territory", "Sales Territory (Overlay)", "Content Moderation", "Logistics Exceptions",
+        "Rollout Waves",
     ]
 
     #: The boards written out in _demo_site_data; the overlay board is the
@@ -860,11 +862,10 @@ class SeedDemoSiteTests(TestCase):
     #: sample's own shape (DemoSiteOverlayBoardTests, test_sample_boards).
     HAND_BUILT = [n for n in BOARD_NAMES if n != "Sales Territory (Overlay)"]
 
-    #: Boards after the seven showcase boards: the Trello import (#1908), the
+    #: The boards that are not showcase boards: the Trello import (#1908), the
     #: first-run board (#2600) and the two connected boards (#2598).
     OTHER_BOARD_NAMES = {
         "Product Roadmap (Trello import)", "Simple Kanban", "Customer Implementation", "Platform Program",
-        "Rollout Waves",  # the multi-site rollout showcase (#1406)
     }
 
     @staticmethod
@@ -907,7 +908,7 @@ class SeedDemoSiteTests(TestCase):
         )
 
     @pytest.mark.slow
-    def test_seeds_seven_showcase_boards_plus_the_trello_import(self):
+    def test_seeds_the_showcase_boards_plus_the_other_boards(self):
         _seed(demo_site=True)
         seeded = set(Board.objects.exclude(name=BOARD_NAME).values_list("name", flat=True))
         self.assertEqual(seeded, set(self.BOARD_NAMES) | self.OTHER_BOARD_NAMES)
@@ -1448,8 +1449,9 @@ class SeedDemoSiteShowcaseTests(_PinnedDemoSiteSeed, TestCase):
 class SeedDemoSiteEntityBoardsTests(TestCase):
     """#1389: the swimlane-as-entity boards, as the visitor sees them."""
 
-    #: The five boards #1389 added, each with exactly three pinned row fields.
-    ENTITY_BOARDS = SeedDemoSiteTests.BOARD_NAMES[1:] + ["Rollout Waves"]
+    #: The entity boards #1389 added, plus Rollout Waves (#1406), each with
+    #: exactly three pinned row fields.
+    ENTITY_BOARDS = SeedDemoSiteTests.BOARD_NAMES[1:]
 
     @classmethod
     def setUpTestData(cls):
@@ -1733,32 +1735,60 @@ class DemoSiteRolloutBoardTests(TestCase):
     def test_each_wave_cards_agree_with_its_target_go_live(self):
         """The board answers "which waves are ready to go live", so a wave that
         has not reached its target date cannot hold a Complete card, and a wave
-        past its date holds nothing before Stabilizing."""
+        past its date holds nothing before Stabilizing.
+
+        Ages and due dates tell the same story: a card cannot have entered a
+        post-go-live column (Stabilizing, Complete) before its wave went live,
+        and an open card of a wave not yet live is due by the wave's date."""
         spec = self.spec()
         names = [c[0] for c in spec["columns"]]
         lanes = [n for n, _c in spec["swimlanes"]]
         for lane_i, lane in enumerate(lanes):
             marker, offset = spec["swimlane_field_values"][lane]["Target go-live"]
             self.assertEqual(marker, "days_from_today")
-            cols = [c[2] for c in spec["cards"] if c[3] == lane_i]
+            cards = [c for c in spec["cards"] if c[3] == lane_i]
+            cols = [c[2] for c in cards]
             if offset > 0:
                 self.assertNotIn(names.index("Complete"), cols, lane)
             else:
                 self.assertGreaterEqual(min(cols), names.index("Stabilizing"), lane)
+            for title, _d, col_i, _l, _p, _a, _labels, _comments, age, due in cards:
+                if col_i >= names.index("Stabilizing"):
+                    # Days since go-live is -offset; the card's last move
+                    # (``age`` days ago) cannot predate it.
+                    self.assertLessEqual(age, -offset, (lane, title))
+                elif offset > 0 and due is not None:
+                    self.assertLessEqual(due, offset, (lane, title))
 
     @override_settings(**_DEMO_SITE_SETTINGS)
     def test_a_reseed_writes_the_same_board(self):
         def snapshot():
             board = Board.objects.get(name="Rollout Waves")
             cards = sorted(
-                (c.title, c.column.name, c.swimlane.name, c.priority, c.assignee_id, tuple(sorted(c.labels.values_list("name", flat=True))))
-                for c in Card.objects.filter(board=board).select_related("column", "swimlane").prefetch_related("labels")
+                (
+                    c.title, c.column.name, c.swimlane.name, c.priority, c.assignee.username if c.assignee else None,
+                    c.due_date, tuple(sorted(c.labels.values_list("name", flat=True))),
+                )
+                for c in Card.objects.filter(board=board).select_related("column", "swimlane", "assignee").prefetch_related("labels")
             )
             lane_values = sorted(
                 (v.swimlane.name, v.field_definition.name, v.value)
                 for v in SwimlaneCustomFieldValue.objects.filter(swimlane__board=board).select_related("swimlane", "field_definition")
             )
-            return cards, lane_values
+            card_values = sorted(
+                CustomFieldValue.objects.filter(card__board=board).values_list(
+                    "card__title", "field_definition__name", "value",
+                )
+            )
+            checklists = sorted(
+                CardChecklist.objects.filter(card__board=board).values_list("card__title", "text", "is_checked", "position")
+            )
+            relations = sorted(
+                CardRelation.objects.filter(from_card__board=board).values_list(
+                    "from_card__title", "relation_type", "to_card__title",
+                )
+            )
+            return cards, lane_values, card_values, checklists, relations
 
         _seed(demo_site=True)
         first = snapshot()
@@ -1989,8 +2019,8 @@ def _sample(slug):
 class DemoSiteHistoryReconciliationTests(TestCase):
     """Every card on every board the hosted demo shows is explained by its history.
 
-    Walks the generic demo board, the six hand-built showcase boards and the
-    imported overlay board, and fails on any card holding a value (label,
+    Walks every seeded board (the generic demo board, the hand-built showcase
+    boards, the imported overlay and Trello boards and the rest), and fails on any card holding a value (label,
     assignee, priority, weight, due date, checklist state, comment, archive,
     cell) with no movement or activity in the API's form behind it, or whose
     history is not one coherent chain inside the card's life. See
