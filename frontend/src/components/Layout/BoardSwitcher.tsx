@@ -8,8 +8,8 @@ import { useShellNavData } from "../../contexts/ShellNavContext";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import { formatShortcut } from "../../utils/platform";
-import { buildSwitcherSections } from "./shellNavModel";
-import { ChevronDownIcon } from "./shellIcons";
+import { buildFlowIndex, buildSwitcherSections, homeGroupName } from "./shellNavModel";
+import { ArrowTurnIcon, ArrowTurnUpIcon, ChevronDownIcon } from "./shellIcons";
 
 /**
  * The board page's `h1` button and its "Switch board" popover (#2473). The
@@ -40,7 +40,18 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
   // The phone sheet dims the page, so it is modal: trap Tab, restore to the trigger.
   useFocusTrap(panelRef, open && isPhone, () => triggerRef.current);
 
-  const sections = useMemo(() => buildSwitcherSections(board, data, query), [board, data, query]);
+  // The current board's flow neighbors (#2643). A failed or pending load
+  // leaves them empty, so the flow sections are simply absent: finding a
+  // board still works, and no error is shown here.
+  const flowIndex = useMemo(() => buildFlowIndex(data.flows, data.boards), [data.flows, data.boards]);
+  const sections = useMemo(() => {
+    const downstream = flowIndex.down.get(board.id) ?? [];
+    const upstream = flowIndex.up.get(board.id) ?? [];
+    const flows = downstream.length > 0 || upstream.length > 0
+      ? { currentName: board.name, downstream, upstream, homeGroup: (b: Board) => homeGroupName(b, data.groups) }
+      : undefined;
+    return buildSwitcherSections(board, data, query, Date.now(), flows);
+  }, [board, data, query, flowIndex]);
   const flat = sections.flatMap((s) => s.options);
 
   const close = (refocus = true) => {
@@ -136,8 +147,12 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
             </div>
             <div id={listId} role="listbox" aria-label="Boards" className="flex-1 overflow-y-auto py-1">
               {sections.map((s, si) => (
-                <div key={s.title} role="group" aria-label={s.title}>
-                  <div role="presentation" className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">{s.title}</div>
+                <div key={s.title} role="group" aria-label={s.ariaLabel ?? s.title}>
+                  <div role="presentation" className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
+                    {s.icon === "downstream" && <ArrowTurnIcon className="w-3.5 h-3.5" />}
+                    {s.icon === "upstream" && <ArrowTurnUpIcon className="w-3.5 h-3.5" />}
+                    {s.title}
+                  </div>
                   {s.options.map((o, oi) => {
                     const i = offsets[si] + oi;
                     const current = o.id === board.id;
@@ -148,6 +163,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                         role="option"
                         tabIndex={-1}
                         aria-selected={current}
+                        aria-label={o.label}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => go(o.id)}
                         onKeyDown={(e) => {
@@ -160,8 +176,9 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                       >
                         <StatusDot tone={o.tone} />
                         <span className={`flex-1 truncate${current ? " font-medium text-fg" : ""}`}>{o.name}</span>
-                        {current && <span className="text-xs text-fg-tertiary">Current</span>}
-                        {!current && o.ago && <span className="text-xs text-fg-tertiary">{o.ago}</span>}
+                        {o.meta && <span className="shrink-0 max-w-[10rem] truncate text-xs text-fg-tertiary">{o.meta}</span>}
+                        {!o.meta && current && <span className="text-xs text-fg-tertiary">Current</span>}
+                        {!o.meta && !current && o.ago && <span className="text-xs text-fg-tertiary">{o.ago}</span>}
                       </div>
                     );
                   })}

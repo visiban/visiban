@@ -39,6 +39,19 @@ A section with nothing in it is hidden. While your boards load, the sections sho
 
 To close the drawer, press `Escape`, press `[` again, click the X, or click outside it. Focus goes back to the menu button.
 
+### Downstream boards
+
+*(New in 1.3, #2643.)* When cards on one board have [child cards](card-links.md) on another, the parent's board is **upstream** and the child's board is **downstream**. Visiban works this out from the card links each time; there is nothing to set up and no folder to maintain.
+
+- A board that feeds other boards gets a small toggle after its name with an arrow icon and the number of boards it feeds. Select it to list them under the board, with the caption "Feeds N boards, from card links". The list starts closed, and this browser remembers which lists you opened.
+- Each downstream board shows its home group (or **Personal**) when that differs from the upstream board's group. Only direct downstream boards are listed: in a chain A, B, C, B is under A and C is under B.
+- The first five are listed, then **Show all N**.
+- A downstream board still appears in its own group, and group board counts do not change. Starred stays a flat list with no toggles.
+- In **Groups** the drawer lists groups, not their boards; a board that feeds other boards is listed under its group so its toggle has a row.
+- A link counts while at least one parent card that is not archived has a child card, also not archived, on the other board. Moving cards to a done column does not end it; archiving or unlinking the last such pair does.
+- **You only see boards you can open.** A board you cannot open adds nothing: no row, name or count, and a board whose downstream boards are all hidden from you shows no toggle. This is filtered on the server.
+- The drawer opens right away; the toggles appear when the links arrive. If they fail to load, one notice with **Retry** appears and everything else works as usual.
+
 ## Home
 
 Home (`/`) is a status page, not just a list of boards *(new in 1.3, #2474)*. The header shows **Home**; the page greets you ("Good morning, Jane") and sums up your workspace: how many boards across how many groups, how many boards are at risk, and the stale and blocked cards on the boards that have [auto health](health-status.md) on. A clause with a count of 0 is left out. The counts are a snapshot from each board's last health calculation, not a weekly total.
@@ -61,6 +74,8 @@ On a board, the board name in the header opens **Switch board**. Type to filter 
 1. **Starred** boards.
 2. **Recent on this device**: the last 5 boards you opened in this browser.
 3. The rest of the current board's group (or **Personal boards**, on a personal board).
+
+When the current board has [downstream boards](#downstream-boards) or boards that feed it, two lists come first: **Downstream of this board** and **Feeds this board**, each showing the board's home group *(1.3+, #2643)*. While you type, the results become one list, **Matching boards**, with the relation and group beside each board ("Downstream · Delivery").
 
 Each board appears once, in the first list that has it. The board you are on is marked **Current**. If nothing matches, press `⌘K` to search cards and actions too. On a phone the list opens as a sheet from the bottom of the screen.
 

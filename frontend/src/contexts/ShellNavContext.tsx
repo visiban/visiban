@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { MutableRefObject } from "react";
-import type { Board, Group } from "../types";
+import type { Board, BoardFlowLink, Group } from "../types";
 import type { RecentBoardEntry } from "../hooks/useRecentBoardsPref";
 
 /**
@@ -47,6 +47,16 @@ export interface ShellNavData {
   /** Adds the group, or merges it over the listed one (a rename). */
   addGroup: (group: Group) => void;
   removeGroup: (groupId: number) => void;
+  /**
+   * Upstream -> downstream board pairs (#2643), loaded separately from the
+   * board list so a slow or failed load never holds the drawer up. Both ends
+   * are boards the viewer can open. Optional: a surface with no flows (or a
+   * test fixture) renders exactly as before.
+   */
+  flows?: BoardFlowLink[];
+  flowsStatus?: "loading" | "loaded" | "failed";
+  /** Refetch the pairs: on drawer open (links change on other boards) and from Retry. */
+  reloadFlows?: () => void;
 }
 
 export const EMPTY_SHELL_NAV_DATA: ShellNavData = {

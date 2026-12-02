@@ -3461,3 +3461,18 @@ export interface DefaultChildBoardOptions {
  * and 503 `analytics_timeout` for a request that ran past the server's time limit (#2645).
  */
 export type AnalyticsErrorCode = "analytics_busy" | "analytics_timeout" | "analytics_too_large";
+
+/**
+ * One upstream -> downstream board pair (#2643): a card on `upstream` has a
+ * child card on `downstream`. Derived from card links on every read, never
+ * stored; both ids are boards the viewer can open (filtered on the server).
+ * Matches `BoardViewSet.flows` (`GET /api/v1/boards/flows/`).
+ */
+export interface BoardFlowLink {
+  upstream: number;
+  downstream: number;
+}
+
+export interface BoardFlows {
+  links: BoardFlowLink[];
+}
