@@ -551,4 +551,5 @@ export const getDimensionMatrix = (boardId: number, params: URLSearchParams, sig
 
 /** Upstream -> downstream board pairs among the boards the caller can open (#2643). */
 export const listBoardFlows = () =>
-  client.get<BoardFlows>("/api/v1/boards/flows/").then((r) => r.data.links);
+  // An answer without `links` (a proxy or a catch-all test route) reads as no pairs.
+  client.get<BoardFlows>("/api/v1/boards/flows/").then((r) => (Array.isArray(r.data?.links) ? r.data.links : []));
