@@ -67,7 +67,7 @@ interface Props {
   onParentRejected?: (parentId: number) => void;
   /** #2051 — the board's zone; a change refetches because every bucket moves. */
   timeZone?: string | null;
-  /** The column drill the URL names (#2765): opened once the page's numbers settle. */
+  /** The column drill the URL names now (#2765): the drawer follows it, opening once the page's numbers settle. */
   drillLink?: DrillLink | null;
   /** Reports the open column drill (and its expanded card) so the page can keep it in the URL. */
   onDrillLinkChange?: (link: DrillLink | null) => void;
@@ -251,23 +251,41 @@ export default function AnalyticsOverview({
     (uid: string) => setDrill(buildColumnSelection(uid, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered)),
     [setDrill, cumulative, dwell, wipAge, columns, filtered, shownDays],
   );
-  // A linked drill (#2765) opens once, from the settled results: before then there is nothing to
-  // resolve it against, and the drill hook's close-on-filter-change would wipe it on mount.
-  // Until it is consumed the URL is left alone, so the link survives the first load.
-  const linkPending = useRef(drillLink != null);
-  useEffect(() => {
-    if (!linkPending.current || loading || !wipAge || !dwell) return;
-    linkPending.current = false;
-    const selection = drillLink && resolveDrillLink(drillLink, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered);
-    // An unknown column is ignored, and its params dropped.
-    if (selection) setDrill(selection); else onDrillLinkChange?.(null);
-  }, [loading, wipAge, dwell, cumulative, columns, shownDays, filtered, drillLink, setDrill, onDrillLinkChange]);
+  // The column drill and the URL (#2765): the URL is the one source of truth, and these two
+  // effects keep the drawer and it in step. Each acts only when its own side changed, so neither
+  // undoes the other's change while the second one catches up. `seenUrl` is the URL drill this
+  // drawer last matched; it starts empty, so a drill the URL already names on mount is opened.
+  const urlKey = drillLink ? `${drillLink.column}|${drillLink.card ?? ""}` : "";
   const drillColumn = drill?.kind === "column" ? drill.uid : null;
   const drillCard = drill?.kind === "column" ? drill.expanded ?? null : null;
+  const drillKey = drillColumn === null ? "" : `${drillColumn}|${drillCard ?? ""}`;
+  const seenUrl = useRef("");
+  const seenDrill = useRef(drillKey);
+  // URL → drawer: a link, Back or Forward. Closing needs no data. Opening waits for the settled
+  // results: before then there is nothing to resolve it against, and the drill hook's
+  // close-on-filter-change would wipe it on mount.
   useEffect(() => {
-    if (linkPending.current) return;
+    if (urlKey === seenUrl.current) return;
+    if (urlKey === drillKey) { seenUrl.current = urlKey; return; }
+    if (!drillLink) {
+      seenUrl.current = "";
+      if (drill?.kind === "column") closeDrill();
+      return;
+    }
+    if (loading || !wipAge || !dwell) return;
+    seenUrl.current = urlKey;
+    const selection = resolveDrillLink(drillLink, { cumulative, dwell, wipAge, columns, days: shownDays }, filtered);
+    // An unknown column is ignored, and its params dropped.
+    if (selection) setDrill(selection); else onDrillLinkChange?.(null);
+  }, [urlKey, drillKey, drillLink, drill, loading, wipAge, dwell, cumulative, columns, shownDays, filtered, setDrill, closeDrill, onDrillLinkChange]);
+  // Drawer → URL: the reader opened, expanded, collapsed or closed a column drill. Left alone while
+  // a URL drill is still waiting to open, so a link survives the first load.
+  useEffect(() => {
+    if (drillKey === seenDrill.current) return;
+    seenDrill.current = drillKey;
+    if (urlKey !== seenUrl.current || drillKey === urlKey) return;
     onDrillLinkChange?.(drillColumn === null ? null : { column: drillColumn, card: drillCard });
-  }, [drillColumn, drillCard, onDrillLinkChange]);
+  }, [drillKey, urlKey, drillColumn, drillCard, onDrillLinkChange]);
   const empty = cycle && throughput && cumulative && wipAge ? isEmpty(cycle, throughput, cumulative, wipAge) : false;
   // The heatmap's failure joins the page's failure line (and its Retry) only while its view is on screen.
   const heatmapError = tableOpen && !empty ? heatmap.result?.error : undefined;

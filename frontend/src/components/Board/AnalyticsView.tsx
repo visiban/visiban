@@ -162,9 +162,10 @@ export default function AnalyticsView({
     const value = breakdownToParam(next);
     if (value === null) p.delete(ANALYTICS_PARAM.by); else p.set(ANALYTICS_PARAM.by, value);
   }), [updateUrl]);
-  // The column drill (#2765). Read once, for the Overview's first settled load; after that the
-  // Overview reports the open drill and the URL follows it.
-  const [drillLink] = useState(() => parseDrillLink(urlParams));
+  // The column drill (#2765) lives in the URL, its one source of truth: the Overview opens what the
+  // URL names and writes back what the reader opens or closes, so a remount (Swimlanes, then
+  // Overview again) shows what the URL says now, never a drill the reader already closed.
+  const drillLink = useMemo(() => parseDrillLink(urlParams), [urlParams]);
   const setDrillLink = useCallback((link: DrillLink | null) => updateUrl((p) => {
     const current = parseDrillLink(p);
     if (current?.column === link?.column && (current?.card ?? null) === (link?.card ?? null)) return;
@@ -172,7 +173,11 @@ export default function AnalyticsView({
   }), [updateUrl]);
   // Only a page in the router has a URL worth sharing; without one there is no Copy link.
   const copyDrillLink = useMemo(() => (urlSource
-    ? () => navigator.clipboard.writeText(analyticsShareUrl(urlSource.searchParams, window.location))
+    ? async () => {
+      // No clipboard outside a secure context (a self-hosted install on plain http://): a failed copy, not a crash.
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(analyticsShareUrl(urlSource.searchParams, window.location));
+    }
     : undefined), [urlSource]);
   // One update: the Overview mounts already filtered to the lane, never unfiltered first.
   const openSwimlane = useCallback((swimlaneId: number) => {

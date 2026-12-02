@@ -125,6 +125,16 @@ describe('column drawer expand-in-place (#2765)', () => {
 })
 
 describe('drill link (#2765)', () => {
+  it('wraps a long card title in its row rather than clipping it (#2747)', () => {
+    const long = 'A card title long enough that a 540px drawer row cannot hold it on one line at all'
+    const titled = new Map(cards)
+    titled.set('c2', card(12, 'c2', long))
+    render(<FlowDrillDrawer boardId={1} selection={buildColumnSelection('build', data)} cards={titled} onChange={() => {}} onClose={() => {}} columns={boardColumns} />)
+    const name = screen.getByText(long)
+    expect(name).toHaveClass('break-words')
+    expect(name).not.toHaveClass('truncate')
+  })
+
   it('parses only uid-shaped values and a card only with a column', () => {
     expect(parseDrillLink(new URLSearchParams('a_drill=build&a_card=c2'))).toEqual({ column: 'build', card: 'c2' })
     expect(parseDrillLink(new URLSearchParams('a_card=c2'))).toBeNull()
@@ -181,6 +191,12 @@ describe('drill link (#2765)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(await screen.findByText('Could not copy the link')).toBeInTheDocument()
     unmount2()
+    // A handler that throws before it returns a promise (no clipboard at all) is a failed copy too.
+    const throwing = () => { throw new TypeError("Cannot read properties of undefined (reading 'writeText')") }
+    const { unmount: unmount3 } = render(<Host pick={buildColumnSelection('build', data)} onCopyLink={throwing} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(await screen.findByText('Could not copy the link')).toBeInTheDocument()
+    unmount3()
     render(<Host pick={{ kind: 'card', uid: 'c1', facts: [] }} onCopyLink={onCopyLink} />)
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
   })

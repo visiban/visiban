@@ -531,7 +531,8 @@ function ColumnBody({
                     onClick={() => onChange({ ...selection, expanded: open ? undefined : card.uid, linkMissing: false })}
                     className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
                   >
-                    <span className="text-fg-secondary min-w-0 truncate" title={cards.get(card.uid)?.title ?? card.uid}>
+                    {/* The title wraps, never clips (#2747): a row is read in full by keyboard and touch too, not only in a hover title. */}
+                    <span className="text-fg-secondary min-w-0 break-words">
                       <span aria-hidden="true" className="text-fg-tertiary group-hover:text-fg-secondary mr-1">{open ? "▾" : "▸"}</span>
                       {cards.get(card.uid)?.title ?? card.uid}
                     </span>
@@ -702,8 +703,15 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
   // The status describes the link at the time of copying: a different drill or row makes it stale.
   const linkKey = selection.kind === "column" ? `${selection.uid}|${selection.expanded ?? ""}` : "";
   useEffect(() => { setCopied("idle"); }, [linkKey]);
-  const copyLink = () => {
-    onCopyLink?.().then(() => setCopied("done"), () => setCopied("failed"));
+  // A copy that throws, synchronously or not, is a failed copy: the line says so instead of the error escaping.
+  const copyLink = async () => {
+    if (!onCopyLink) return;
+    try {
+      await onCopyLink();
+      setCopied("done");
+    } catch {
+      setCopied("failed");
+    }
   };
   useEscapeStack(onClose, 30);
   useFocusTrap(panelRef, true);
@@ -750,7 +758,7 @@ export default function FlowDrillDrawer({ boardId, selection, cards, onChange, o
           {selection.kind === "column" && onCopyLink && (
             <button
               type="button"
-              onClick={copyLink}
+              onClick={() => { void copyLink(); }}
               className="text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover rounded px-2 py-1 transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
               Copy link
