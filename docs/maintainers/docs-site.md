@@ -19,6 +19,7 @@ Every other URL mike published (all 22 full-version directories, such as `/v1.2.
 
 - **New and changed docs go in `docs/`,** as before. The build converts them; see `docs-site/scripts/mkdocs-convert.mjs` for the syntax it understands. `!!!` admonitions, `=== "Tab"` blocks, relative `.md` links and `#anchor` links keep working.
 - **A new page needs a sidebar entry** in `docs-site/sidebar.mjs`, or a place on its [`unpublished` list](#unpublished-pages). `npm run check:sidebar` fails on a page that has neither or both, or is listed twice.
+- **Pick the sidebar group by the reader's task, not the `docs/` directory.** The groups are **Start here** (home, why Visiban), **Get started** (install and first boot), **Use Visiban** (day-to-day features, in the subgroups Boards & cards, Flow & rules, Teams & access, and Notifications & live updates), **Integrate** (tokens, webhooks, MCP, card links, the API reference), **Run Visiban** (Configure, Operate, and Secure, for operators) and **How it works** (architecture). **Contributing** comes last. A page stays where its reader works, so `features/feature-toggles` sits under Run Visiban, and `features/webhooks` and `features/card-links` sit under Integrate. A new feature page goes in the matching Use Visiban subgroup.
 - **A fix to the released docs goes in the snapshot,** `docs-site/src/content/docs/vX.Y/`. Every `main` pipeline rebuilds and republishes `/` and `/vX.Y/` from it, so the fix is live once it merges. Fix `docs/` too if `main` has the same problem.
 
 ## Unpublished pages
