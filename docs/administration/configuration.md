@@ -186,7 +186,7 @@ Three features are dormant until an operator opts in. Set these in your `.env` f
 - **`GIT_LENS_MAX_PAGES`:** see [Lens page cap](#lens-page-cap).
 - **`MCP_SERVER_ENABLED`:** AI agents reach boards through it with a personal access token. While off, `/mcp` returns `404 Not Found` and the MCP SDK is never imported.
 - **`MCP_ALLOWED_HOSTS`:** comma-separated, checked against the `Host` header as DNS-rebinding protection. Set it explicitly when `ALLOWED_HOSTS` is `*`, because a wildcard cannot serve as the allowlist. When set, it takes precedence over `ALLOWED_HOSTS`. See [MCP Server API](../api/mcp.md).
-- **`MCP_THROTTLE_COMPUTE_RATE`:** the expensive reads are `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` and `board://{board_id}`; the limit is spent on top of the baseline.
+- **`MCP_THROTTLE_COMPUTE_RATE`:** the expensive reads are `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}`; the limit is spent on top of the baseline.
 - **`MCP_THROTTLE_PREAUTH_RATE`:** once an IP is over budget, all of its requests (valid ones too) are refused until the window slides. See [Failed authentication limit](../api/mcp.md#failed-authentication-limit-per-ip).
 - **`WEBHOOKS_ENABLED`:** the dispatcher must also run. Tuning is in [Webhook limits](limits.md#webhooks).
 

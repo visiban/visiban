@@ -50,18 +50,20 @@ from rest_framework.fields import DateTimeField as _DRFDateTimeField
 
 from accounts.models import User
 from boards.models import (
-    Board, BoardMembership, Card, CardMovement, Column, Label, SubColumn, Swimlane,
+    Board, BoardMembership, Card, CardMovement, Column, ComputedValueDefinition, Label, SubColumn,
+    Swimlane,
 )
 from boards.permissions import (
     GROUP_ANCESTOR_SELECT_RELATED, SITE_ADMIN, get_board_role, get_board_roles,
 )
 from boards.serializers import (
     BlockCardSerializer, CardChecklistSerializer, CardMovementSerializer, CardSerializer,
-    ColumnEntryRequirementSerializer, SubColumnSerializer, UnblockCardSerializer,
+    ColumnEntryRequirementSerializer, ComputedValueDefinitionSerializer, SubColumnSerializer, UnblockCardSerializer,
     _board_health_start, _card_checklist_items, _card_dimension_plans, _card_queryset,
     dimension_plans_prefetch, entry_requirements_prefetch,
 )
 from boards.services import cards as card_services
+from boards.services import computed_values
 from boards.services import flow_metrics
 from boards.services.entry_requirements import warn_record_items
 from boards.services.analytics_admission import AnalyticsBusy, AnalyticsTimedOut, AnalyticsTooLarge, analytics_slot
@@ -887,6 +889,32 @@ def list_swimlanes(*, board_id):
     except CardServiceError as exc:
         return _error_payload(exc)
     return _swimlanes_payload(board, role)
+
+
+def list_computed_values(*, board_id):
+    """A board's computed value definitions, each with its value per swimlane (#2857).
+
+    Every board role may call it, as it may the REST definitions list and
+    ``computed-values/results/``. The definition keys are the REST
+    serializer's and ``lanes`` comes from the same
+    ``boards.services.computed_values.evaluate``, so no number is computed
+    here. MCP has no board filter, so every definition counts every
+    unarchived card in its scope, as ``results/`` does with no card list.
+    """
+    user = get_current_user()
+    try:
+        board, _role = _resolve_board(user, board_id)
+    except CardServiceError as exc:
+        return _error_payload(exc)
+    definitions = list(
+        ComputedValueDefinition.objects.filter(board=board)
+        .select_related("field").order_by("position", "id")
+    )
+    lanes = {r["id"]: r["lanes"] for r in computed_values.evaluate(board, definitions)}
+    return [
+        {**ComputedValueDefinitionSerializer(d).data, "lanes": lanes[d.id]}
+        for d in definitions
+    ]
 
 
 # Hard cap on list_cards rows, matching CardViewSet.list()'s `_LIST_MAX_ROWS`

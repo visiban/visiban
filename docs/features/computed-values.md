@@ -8,7 +8,7 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **Why it matters:** a team that tracks a number per card (estimate, cost, seats) can read the total for a swimlane without exporting the board to a spreadsheet.
 
-**The big picture:** board admins define the values; everyone who can open the board reads them. The server computes every value, so every client reads the same number. Today the REST API serves the results; MCP and board export do not carry computed values yet (tracked in #2857 and #2856).
+**The big picture:** board admins define the values; everyone who can open the board reads them. The server computes every value, so every client reads the same number. The REST API and the [MCP server](mcp-server.md)'s `list_computed_values` tool serve the results, and a [JSON board export](board.md#export-import) carries the definitions.
 
 **By the numbers:** up to **8** computed values per board, labels up to **24** characters.
 

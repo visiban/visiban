@@ -275,6 +275,7 @@ class ThrottleCoverageTests(ThrottleIntegrationTestCase):
         "board_flow_metrics": {"board_id": 1},
         "aging_cards": {"board_id": 1},
         "needs_attention": {"board_id": 1},
+        "list_computed_values": {"board_id": 1},
     }
 
     def _tool_names(self, token):
