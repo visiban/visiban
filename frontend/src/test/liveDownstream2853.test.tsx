@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { ReactNode } from 'react'
-import { act, render, renderHook, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import NavDrawer from '../components/Layout/NavDrawer'
 import { NavDrawerContext, ShellNavDataContext } from '../contexts/ShellNavContext'
@@ -97,7 +97,7 @@ describe('Added now (#2853)', () => {
     expect(toggleOf('Sales')).toHaveTextContent('2')
     const added = row('Alpha')
     expect(added).toHaveTextContent('Added now')
-    expect(added).toHaveAccessibleName(/^Alpha\s*, in Delivery\s*,\s*Added now\s*, downstream of Sales$/)
+    expect(added).toHaveAccessibleName(/^Alpha\s*,\s*Added now\s*, in Delivery\s*, downstream of Sales$/)
     expect(added.className).toContain('motion-reduce:animate-none')
     expect(row('Beta')).not.toHaveTextContent('Added now')
     // Sorted place, not appended.
@@ -186,6 +186,19 @@ describe('focus when a focused control leaves (#2853)', () => {
     } finally {
       boards.splice(boards.length - many.length)
     }
+  })
+
+  it('does not pull focus after a blur to nowhere, but does after a window switch', () => {
+    const view = renderDrawer([pair(1, 2), pair(1, 3)])
+    act(() => row('Alpha').focus())
+    // A window switch blurs while the element stays the active one.
+    fireEvent.focusOut(row('Alpha'))
+    view.poll([pair(1, 3)])
+    expect(document.activeElement).toBe(toggleOf('Sales'))
+    act(() => row('Beta').focus())
+    act(() => row('Beta').blur())
+    view.poll([])
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('leaves focus alone when the user has moved elsewhere, and does not pull it back on reopen', () => {

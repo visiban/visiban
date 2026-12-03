@@ -83,6 +83,9 @@ export function useAddedNow(open: boolean, down: Map<number, Board[]>, fromPoll:
  * board link's new node; anything else goes to the toggle, then the board link.
  * Under Groups the whole row leaves with its last downstream board, so the group
  * link is next, then Close. Nothing is announced: the focus move says it.
+ * Only a control that still held focus is replaced: a blur to nowhere (a click
+ * on blank space) ends tracking, a window or tab switch does not. React sends no
+ * blur for a node its own commit removes, so a removal keeps the record.
  */
 export function useFlowFocusRestore(open: boolean, panelRef: RefObject<HTMLElement | null>, fallbackRef: RefObject<HTMLElement | null>) {
   const last = useRef<{ el: HTMLElement; row: string; group?: string; wasLink: boolean } | null>(null);
@@ -109,11 +112,16 @@ export function useFlowFocusRestore(open: boolean, panelRef: RefObject<HTMLEleme
     target?.focus();
   });
 
-  return useCallback((event: FocusEvent<HTMLElement>) => {
+  const onBlur = useCallback((event: FocusEvent<HTMLElement>) => {
+    // On a window switch the element stays document.activeElement.
+    if (!event.relatedTarget && document.activeElement !== event.target) last.current = null;
+  }, []);
+  const onFocus = useCallback((event: FocusEvent<HTMLElement>) => {
     const el = event.target;
     const row = el.closest<HTMLElement>("[data-flow-row]")?.dataset.flowRow;
     last.current = row
       ? { el, row, group: el.closest<HTMLElement>("[data-flow-group]")?.dataset.flowGroup, wasLink: el.dataset.flowLink !== undefined }
       : null;
   }, []);
+  return { onFocus, onBlur };
 }

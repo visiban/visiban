@@ -142,7 +142,7 @@ export default function NavDrawer({ user }: { user: User }) {
   }, [open, reloadFlows]);
   useFlowsPoll(open, reloadFlows);
   const addedNow = useAddedNow(open, flowIndex.down, !!flowsFromPoll);
-  const trackFocus = useFlowFocusRestore(open, panelRef, closeRef);
+  const focusTracking = useFlowFocusRestore(open, panelRef, closeRef);
   const [slowFlows, setSlowFlows] = useState(false);
   useEffect(() => {
     setSlowFlows(false);
@@ -244,22 +244,22 @@ export default function NavDrawer({ user }: { user: User }) {
                     <Link
                       to={dHref}
                       aria-current={pathname === dHref ? "page" : undefined}
-                      className={`${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
+                      className={`group ${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
                     >
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
                       <span className="min-w-0 truncate">{d.name}</span>
                       {/* "Added now" takes the home group's place for 10s; the name keeps the group (#2853). */}
                       {isNew && (
                         <>
-                          {home !== ownHome && <span className="sr-only">, in {home}</span>}
                           <span className="sr-only">, </span>
-                          <span className="ml-auto shrink-0 text-xs text-info">Added now</span>
+                          <span className={`ml-auto shrink-0 text-xs ${pathname === dHref ? "text-fg" : "text-info group-hover:text-info-on-tint"}`}>Added now</span>
+                          {home !== ownHome && <span className="sr-only">, in {home}</span>}
                         </>
                       )}
                       {!isNew && home !== ownHome && (
                         <>
                           <span className="sr-only">, in </span>
-                          <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs text-fg-tertiary">{home}</span>
+                          <span className={`ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs ${pathname === dHref ? "text-fg-secondary" : "text-fg-tertiary group-hover:text-fg-secondary"}`}>{home}</span>
                         </>
                       )}
                       {/* After the visible text, not an aria-label (WCAG 2.5.3, axe label-content-name-mismatch). */}
@@ -330,7 +330,7 @@ export default function NavDrawer({ user }: { user: User }) {
       <div className="fixed inset-0 z-40 bg-backdrop/60" aria-hidden="true" onClick={close} data-testid="nav-drawer-backdrop" />
       <div
         ref={panelRef}
-        onFocus={trackFocus}
+        {...focusTracking}
         role="dialog"
         aria-modal="true"
         aria-label="Main navigation"

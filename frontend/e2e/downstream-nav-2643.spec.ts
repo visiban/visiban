@@ -70,6 +70,33 @@ test.describe('downstream boards in the nav (#2643)', () => {
     await expect(list.getByRole('link')).toHaveCount(5)
   })
 
+  // #2853: a real browser fires blur on removal, which jsdom does not; the focus
+  // hand-off has to survive that.
+  test('drawer: the poll marks a new row and moves focus off a removed one', async ({ page }) => {
+    await page.clock.install()
+    await mock(page)
+    let links = LINKS.slice(0, 2)
+    await page.route('**/api/v1/boards/flows/', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ links }) }))
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Main navigation' })
+    const toggle = drawer.getByTestId('nav-downstream-toggle-1')
+    await toggle.click()
+    const list = drawer.getByRole('list', { name: 'Downstream of Test Board' })
+    await expect(list.getByRole('link')).toHaveCount(2)
+    await list.getByRole('link', { name: /^Delivery 2/ }).focus()
+
+    links = LINKS.slice(1, 3)
+    await page.clock.fastForward(30_000)
+    await expect(list.getByRole('link', { name: /^Delivery 4\s*,\s*Added now/ })).toBeVisible()
+    await expect(list.getByRole('link', { name: /^Delivery 2/ })).toHaveCount(0)
+    await expect(toggle).toBeFocused()
+    await scan(page, 'the drawer with an Added now row')
+    await page.clock.fastForward(10_000)
+    await expect(list.getByText('Added now')).toHaveCount(0)
+  })
+
   test('switcher: downstream section, axe', async ({ page }) => {
     await mock(page)
     await page.goto('/boards/1')
