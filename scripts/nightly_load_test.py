@@ -1151,6 +1151,28 @@ def _self_test():
             failures.append(f"exit run: {key}={bad} did not fail its bar")
     if all(r["passed"] for r in _evaluate_exit_run({**good, "over_cap": (False, "x")})):
         failures.append("exit run: a failed over-cap check did not fail the run")
+    # #2854: the payload margin is recorded, and a body that ate the server's reserved margin fails
+    # even though it is still under 1 MiB; at exactly half the margin it passes.
+    _payload = {r["check"]: r for r in _evaluate_exit_run(good)}
+    if _payload["overview_payload_bytes"].get("margin_bytes") != EXIT_OVERVIEW_PAYLOAD_BYTES - 1000:
+        failures.append("exit run: the overview payload record does not carry its margin")
+    for size, want in ((EXIT_OVERVIEW_PAYLOAD_BYTES - EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES, True),
+                       (EXIT_OVERVIEW_PAYLOAD_BYTES - EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES + 1, False),
+                       (None, False)):
+        rec = {r["check"]: r for r in _evaluate_exit_run({**good, "overview_payload_bytes": size})}
+        if rec["overview_payload_margin_bytes"]["passed"] != want:
+            failures.append(f"exit run: overview_payload_bytes={size} gave margin passed != {want}")
+    try:
+        with open(_ANALYTICS_VIEW_SOURCE, encoding="utf-8") as fh:
+            _view_src = fh.read()
+        for name, mine in (("_OVERVIEW_BYTE_MARGIN", EXIT_SERVER_OVERVIEW_BYTE_MARGIN),
+                           ("OVERVIEW_BYTE_BUDGET", EXIT_OVERVIEW_PAYLOAD_BYTES)):
+            found = re.search(rf"^{name} = (\d+) \* (\d+)$", _view_src, re.M)
+            if not found or int(found.group(1)) * int(found.group(2)) != mine:
+                failures.append(f"exit run: analytics.py {name} is {found.group(0) if found else 'missing'}, "
+                                f"the script mirrors {mine}")
+    except OSError as exc:
+        failures.append(f"exit run: could not read {_ANALYTICS_VIEW_SOURCE}: {exc}")
     if CONTAINER_MEMORY_LIMIT_MB != 512:
         failures.append("exit run: the container memory limit constant is not 512 MB")
 
@@ -2074,6 +2096,15 @@ EXIT_OVERVIEW_PEAK_RSS_MB = CONTAINER_MEMORY_LIMIT_MB   # one metrics/overview/ 
 EXIT_ANALYTICS_365_GROWTH_MB = 150          # analytics/?days=365 RSS growth (#2451)
 EXIT_ANALYTICS_365_MS = 3000                # analytics/?days=365 latency (#2451)
 EXIT_OVERVIEW_PAYLOAD_BYTES = 1024 * 1024   # one overview response body
+# #2854: the server cuts the Overview's card lists to a byte budget that leaves this much of the
+# 1 MiB unused (_OVERVIEW_BYTE_MARGIN in backend/boards/views/analytics.py, mirrored; --self-test
+# fails on drift). The record keeps the measured margin (bar minus body), and a second bar fails when
+# the margin falls under half of it: the server's budget no longer held, even if the body is still
+# under 1 MiB. Half, because the section keys and braces of the outer object use a little of it.
+EXIT_SERVER_OVERVIEW_BYTE_MARGIN = 16 * 1024
+EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES = EXIT_SERVER_OVERVIEW_BYTE_MARGIN // 2
+_ANALYTICS_VIEW_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
+                                      "backend", "boards", "views", "analytics.py")
 EXIT_UNREAD_COUNT_P95_MS = 100              # notifications/unread-count/ under concurrent opens (#2428)
 EXIT_STALL_SECONDS = 60                     # an over-cap request slower than this is a stall
 EXIT_MIN_UNREAD_SAMPLES = 20                # fewer unread-count samples than this say nothing about p95
@@ -2190,6 +2221,18 @@ def _bar(name, value, limit, unit, lower_is_better=True):
     passed = value is not None and (value < limit if lower_is_better else value >= limit)
     return {"check": name, "value": None if value is None else round(value, 1), "bar": limit,
             "unit": unit, "passed": bool(passed)}
+
+
+def _payload_margin(payload_bytes):
+    """Bytes left under the 1 MiB Overview bar (#2854); None when the body was not measured."""
+    return None if payload_bytes is None else EXIT_OVERVIEW_PAYLOAD_BYTES - payload_bytes
+
+
+def _payload_bar(payload_bytes):
+    """The 1 MiB Overview bar, with the measured margin recorded beside it (#2854)."""
+    record = _bar("overview_payload_bytes", payload_bytes, EXIT_OVERVIEW_PAYLOAD_BYTES, "bytes")
+    record["margin_bytes"] = _payload_margin(payload_bytes)
+    return record
 
 
 def _classify_analytics_response(status, code, retry_after):
@@ -2436,7 +2479,9 @@ def _evaluate_exit_run(m):
         _bar("overview_peak_rss_mb", m.get("overview_peak_rss_mb"), EXIT_OVERVIEW_PEAK_RSS_MB, "MB"),
         _bar("analytics_365_rss_growth_mb", m.get("analytics_365_rss_growth_mb"), EXIT_ANALYTICS_365_GROWTH_MB, "MB"),
         _bar("analytics_365_ms", m.get("analytics_365_ms"), EXIT_ANALYTICS_365_MS, "ms"),
-        _bar("overview_payload_bytes", m.get("overview_payload_bytes"), EXIT_OVERVIEW_PAYLOAD_BYTES, "bytes"),
+        _payload_bar(m.get("overview_payload_bytes")),
+        _bar("overview_payload_margin_bytes", _payload_margin(m.get("overview_payload_bytes")),
+             EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES, "bytes", lower_is_better=False),
         _bar("unread_count_p95_ms_under_load", unread, EXIT_UNREAD_COUNT_P95_MS, "ms"),
         _bar("concurrent_peak_rss_mb", m.get("concurrent_peak_rss_mb"), CONTAINER_MEMORY_LIMIT_MB, "MB"),
     ]
@@ -2550,7 +2595,8 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
     if dd is not None:
         m["drill_down_peak_rss_mb"] = dd
     saved()
-    ov = attempt(("overview_peak_rss_mb", "overview_payload_bytes"), ops.overview_open)
+    ov = attempt(("overview_peak_rss_mb", "overview_payload_bytes", "overview_payload_margin_bytes"),
+                 ops.overview_open)
     payload = 0
     if ov:
         m["overview_peak_rss_mb"], payload = ov

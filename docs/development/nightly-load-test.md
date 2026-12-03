@@ -196,7 +196,8 @@ A `refused` record still fails its bar: the bars are about the 3-year, 12k-card 
 | `metrics/cumulative-flow/?date=` drill-down, peak RSS | under 512 MB (the container limit) | [#2444](https://gitlab.com/visiban/visiban/-/issues/2444) |
 | One `metrics/overview/` open, peak RSS | under 512 MB | [#2426](https://gitlab.com/visiban/visiban/-/issues/2426) |
 | `analytics/?days=365`, RSS growth and time | under 150 MB and under 3 s | [#2451](https://gitlab.com/visiban/visiban/-/issues/2451) |
-| Overview payload | under 1 MB | |
+| Overview payload | under 1 MiB (1,048,576 bytes); the record also keeps `margin_bytes`, the bar minus the body | |
+| Overview payload margin | at least 8 KiB left under 1 MiB. The server cuts the Overview's card lists to a byte budget that leaves 16 KiB unused (`_OVERVIEW_BYTE_MARGIN` in `backend/boards/views/analytics.py`, mirrored as `EXIT_SERVER_OVERVIEW_BYTE_MARGIN`; `--self-test` fails on drift). Less than half of that left means the budget did not hold, even if the body is still under 1 MiB | [#2854](https://gitlab.com/visiban/visiban/-/issues/2854) |
 | `notifications/unread-count/` p95 while N overview opens run (as demo2, at least 20 samples) | under 100 ms | [#2428](https://gitlab.com/visiban/visiban/-/issues/2428) |
 | Peak RSS during those concurrent opens | under 512 MB | [#2428](https://gitlab.com/visiban/visiban/-/issues/2428) |
 | Over-cap requests | N exceeds the cap plus 4 waiters and every open is a distinct user; each response is 200, `503 analytics_busy` with `Retry-After`, `422 analytics_too_large`, or `503 analytics_timeout`; none stalls (60 s); **at least one open was admitted (a 200, a 422 or a bound-stopped 503 `analytics_timeout`, each of which took the slot) and at least one was refused (a 503)**; no round admitted more than the cap plus 4 (5 at the default cap); the server still answers afterward (no OOM) | [#2595](https://gitlab.com/visiban/visiban/-/issues/2595) |

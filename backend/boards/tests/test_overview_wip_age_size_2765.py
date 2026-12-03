@@ -36,9 +36,10 @@ ONE_MIB = 1024 * 1024
 # decision, 2026-12-02): this fixture is a heavy but not extreme case, and the bounds below hold
 # for it, not for every legal payload. Known remaining gap, measured at 170 samples: 500-character
 # EMOJI titles (4 bytes per character) 1,123,487 B; plus the longest legal user fields 1,282,947 B;
-# plus a 255-character emoji swimlane name 1,455,667 B. Other sections are nearly empty here, so
-# they are not measured. CI measured about 1,290 B more than a local run, and each sample adds
-# ~5.9 KB, so a cap raised past ~172 or one more field per sub-column row would break it.
+# plus a 255-character emoji swimlane name 1,455,667 B. #2854 closed that gap with a per-section
+# byte budget (views/analytics.py, OVERVIEW_BYTE_BUDGET); test_overview_byte_budget_2854.py holds
+# every section at its worst. CI measured about 1,290 B more than a local run, and each sample
+# here adds ~5.9 KB.
 OVERVIEW_SAMPLE_CAP = _OVERVIEW_WIP_AGE_SAMPLE_CAP
 WIP_AGE_BOUND = ONE_MIB - 30_000
 RESPONSE_BOUND = ONE_MIB
@@ -104,8 +105,11 @@ class OverviewWipAgeSizeTests(EndpointFixture):
 
     def test_the_worst_case_at_limit_300_fits_the_1_mib_budget(self):
         resp, wip_age = self.wip_age({"limit": str(LIMIT)})
-        # The cap, not the requested limit, sets the count; the response says it was cut.
-        self.assertEqual(len(wip_age["samples"]), OVERVIEW_SAMPLE_CAP)
+        # The cap, not the requested limit, sets the count; the response says it was cut. At
+        # 170 this fixture sits right at the edge of the Overview's byte budget (#2854), which may
+        # trim a sample or two more (169 locally): the budget, not the cap, now guarantees 1 MiB.
+        self.assertLessEqual(len(wip_age["samples"]), OVERVIEW_SAMPLE_CAP)
+        self.assertGreater(len(wip_age["samples"]), OVERVIEW_SAMPLE_CAP - 10)
         self.assertEqual(wip_age["samples_total"], CARDS)
         self.assertTrue(wip_age["sampled"])
         size = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())

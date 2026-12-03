@@ -18,6 +18,7 @@ from drf_spectacular.utils import (
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.renderers import JSONRenderer
+from rest_framework.utils.encoders import JSONEncoder as DRFJSONEncoder
 from rest_framework import serializers, status
 
 from accounts.serializers import BoardUserSerializer
@@ -1041,7 +1042,7 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
         "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, when a `limit` is sent, "
         "`wip_age.samples` is cut to at most 170 when an integer `limit` is sent (#2848); it is uncapped without `limit` or with `limit=all`, and on `metrics/wip-age/`. "
-        "That bounds the `wip_age` list only: the other Overview sections are not separately capped, so the Overview can still pass 1 MiB for extreme titles and names."
+        "With an integer `limit` the Overview also cuts each section's card list to a byte budget, so the whole response stays under 1 MiB however long its titles and names are (#2854); each cut list says `sampled: true`."
     ),
 )
 
@@ -1825,13 +1826,164 @@ def _throughput_payload(flow, flow_range, period, grouping, limit=None):
 # CJK titles plus an assignee: whole Overview 1,035,087 B at 170 samples, 868,487 B with ASCII
 # titles; 220 was 1,329,424 B). It is NOT guaranteed for every legal payload. Measured at 170
 # samples / limit=300: 500-character emoji titles 1,123,487 B (over 1 MiB); plus the longest
-# legal user fields 1,282,947 B; plus a 255-character emoji swimlane name 1,455,667 B. The other
-# Overview sections are not separately capped here (in the fixture cycle_time, throughput and
-# attention were nearly empty), so they can add more. A per-section byte budget is a follow-up.
+# legal user fields 1,282,947 B; plus a 255-character emoji swimlane name 1,455,667 B. The
+# per-section byte budget below (#2854) now holds 1 MiB for those; this count cap stays, as the
+# most samples the Overview's chart draws.
 # Each sample adds ~5.9 KB. The field shape is unchanged: ``samples_total`` and ``sampled``
 # already say the list was cut, and every count and percentile is computed on the whole set
 # before the cut. A client that wants more asks ``metrics/wip-age``, which this cap does not touch.
 _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
+
+
+# Per-section byte budget for ``metrics/overview`` (#2854). The 170-sample cap above bounds the
+# COUNT of WIP-age samples; this bounds the BYTES of each section that carries per-card lists,
+# because the size of one row depends on content the count cannot see.
+#
+# Worst legal content per card-directory row (one per card a section names): a 500-character
+# emoji title (2,000 B in UTF-8), a 255-character emoji swimlane name (1,020 B) and an assignee
+# with the longest user fields (~940 B), about 4.2 KB with keys and ids. Measured per list row at
+# ``limit=300`` with that content (#2854):
+#   - wip_age:    ~8.5 KB per sample (the work/wait split of six gated stages, #2765, plus its
+#                 directory row). 170 samples were 1,455,667 B on their own.
+#   - cycle_time: ~4.6 KB per card (a cycle and a lead sample, ~200 B each, sharing one directory
+#                 row). Up to 300 + 300 samples naming up to 600 cards: ~2.6 MB.
+#   - throughput: ~4.2 KB per uid (a directory row per distinct card). Every period's list is cut
+#                 at ``limit`` on its own, so 13 weekly periods can name 3,900 cards: ~16 MB.
+#   - attention:  ~4.5 KB per item (reasons and a block reason, plus its directory row): ~1.3 MB.
+# Each is over 1 MiB alone, so no count cap can hold the budget. Instead the four list sections
+# share the room the other three leave:
+#   room = 1 MiB - _OVERVIEW_BYTE_MARGIN - bytes(cumulative_flow + dwell + blocked)
+# The three aggregate sections hold counts per column and day, never per-card text, so they do
+# not grow with titles or names. Each list section is guaranteed its share of the room
+# (_OVERVIEW_SECTION_SHARES, which sum to 1); room a smaller section does not use goes to the
+# others (_section_budgets). The shares follow the per-row costs above, so when every section is
+# at its worst each chart still keeps a readable number of rows (the test fixture keeps 47
+# WIP-age samples, 56 cycle-time cards, 46 throughput cards and 28 attention items, 1,022,278 B
+# in all, where the uncut lists were several MB). Because the budgets never add up
+# to more than the room, the whole Overview stays under 1 MiB. With ordinary titles (tens of
+# ASCII characters) a row is a few hundred bytes and nothing is cut.
+# The margin covers the section keys and braces of the outer object and the ~1.3 KB a CI run
+# measured above a local one (#2848).
+# What it does NOT hold: a board whose aggregate sections alone pass 1 MiB (hundreds of columns
+# over a year). Those sections grow with columns x days, not with card content, and are not cut.
+# Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
+# each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
+# Without ``limit``, or with ``limit=all``, the response is unchanged and uncapped. No field is
+# added, removed or retyped; every count and percentile is still computed before the cut.
+OVERVIEW_BYTE_BUDGET = 1024 * 1024
+_OVERVIEW_BYTE_MARGIN = 16 * 1024
+_OVERVIEW_SECTION_SHARES = {"wip_age": 0.40, "cycle_time": 0.25, "throughput": 0.20, "attention": 0.15}
+
+
+def _json_bytes(data):
+    """Bytes of ``data`` as the API renders it: compact, UTF-8, non-ASCII kept (DRF defaults)."""
+    return len(json.dumps(data, cls=DRFJSONEncoder, ensure_ascii=False, separators=(",", ":")).encode())
+
+
+def _fit_rows(payload, budget, rows, apply):
+    """Call ``apply(n)`` with the largest ``n`` in 0..rows-1 that brings ``payload`` under ``budget``.
+
+    Returns True when it cut. ``apply(n)`` rebuilds the section's lists at ``n`` rows (from the
+    lists it holds, not from what an earlier trial left) and its card directory, so each trial is
+    measured as it would be sent. A binary search: the size grows with ``n``, and the search only
+    runs when the section is already over its budget. ``n`` 0 empties the lists, leaving the
+    section's counts, which is the best that can be done when even one row does not fit.
+    """
+    if _json_bytes(payload) <= budget:
+        return False
+    best, lo, hi = 0, 1, rows - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        apply(mid)
+        if _json_bytes(payload) <= budget:
+            best, lo = mid, mid + 1
+        else:
+            hi = mid - 1
+    apply(best)
+    return True
+
+
+def _section_budgets(room, sizes):
+    """Each list section's byte budget: its share of ``room``, plus what smaller sections leave.
+
+    Sections are taken smallest first (by size over share). One that fits its fair share of the
+    room still left keeps its whole size and is not cut; the rest of the room is split again
+    among the others by their shares. So a section is cut only when it is over its share AND the
+    others did not leave enough, and the budgets never add up to more than ``room``.
+    """
+    budgets, left = {}, room
+    pending = sorted(sizes, key=lambda name: sizes[name] / _OVERVIEW_SECTION_SHARES[name])
+    for i, name in enumerate(pending):
+        shares = sum(_OVERVIEW_SECTION_SHARES[other] for other in pending[i:])
+        fair = int(left * _OVERVIEW_SECTION_SHARES[name] / shares)
+        budgets[name] = min(sizes[name], fair)
+        left -= budgets[name]
+    return budgets
+
+
+def _downsampled(samples, n):
+    return flow_metrics.downsample(samples, n)[0] if n else []
+
+
+def _fit_overview_sections(sections, flow):
+    """Cut the Overview's four per-card lists to their byte budgets (#2854), see the comment above.
+
+    ``sections`` is the Overview built with an integer ``limit``, so every list already carries its
+    ``sampled`` flag and its full size; this only sets ``sampled`` to true where it cuts further.
+    """
+    fixed = sum(_json_bytes(sections[name]) for name in ("cumulative_flow", "dwell", "blocked"))
+    budgets = _section_budgets(
+        max(OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed, 0),
+        {name: _json_bytes(sections[name]) for name in _OVERVIEW_SECTION_SHARES},
+    )
+
+    wip = sections["wip_age"]
+    wip_samples = wip["samples"]
+
+    def apply_wip(n):
+        wip["samples"] = _downsampled(wip_samples, n)
+        wip["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in wip["samples"]))
+
+    if _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip):
+        wip["sampled"] = True
+
+    cycle = sections["cycle_time"]
+    lead = cycle["lead_time"]
+    cycle_samples, lead_samples = cycle["samples"], lead["samples"]
+
+    def apply_cycle(n):
+        cycle["samples"], lead["samples"] = _downsampled(cycle_samples, n), _downsampled(lead_samples, n)
+        cycle["cards"] = flow_metrics.card_directory(
+            flow, (s["card_uid"] for samples in (cycle["samples"], lead["samples"]) for s in samples),
+        )
+
+    if _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle):
+        cycle["sampled"] = cycle["sampled"] or len(cycle["samples"]) < len(cycle_samples)
+        lead["sampled"] = lead["sampled"] or len(lead["samples"]) < len(lead_samples)
+
+    throughput = sections["throughput"]
+    entries = [
+        (entry, entry["card_uids"])
+        for sample in throughput["samples"] for entry in (sample, *sample.get("by_group", ()))
+    ]
+
+    def apply_throughput(n):
+        for entry, uids in entries:
+            entry["card_uids"] = uids[:n]
+        throughput["cards"] = flow_metrics.card_directory(flow, (u for entry, _ in entries for u in entry["card_uids"]))
+
+    if _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput):
+        throughput["sampled"] = True
+
+    attention = sections["attention"]
+    items = attention["items"]
+
+    def apply_attention(n):
+        attention["items"] = items[:n]
+        attention["cards"] = flow_metrics.card_directory(flow, (item["card_uid"] for item in attention["items"]))
+
+    if _fit_rows(attention, budgets["attention"], len(items), apply_attention):
+        attention["sampled"] = True
 
 
 def _wip_age_payload(flow, flow_range, grouping, limit=None, cap=None):
@@ -2718,7 +2870,7 @@ class BoardAnalyticsMixin:
             )
             grouping = _grouping(board, params, flow, request.user)
             limit = params.get("limit")
-            return _rendered(self, request, {
+            sections = {
                 "cycle_time": _cycle_time_payload(flow, flow_range, grouping, limit),
                 "throughput": _throughput_payload(flow, flow_range, params["period"], grouping, limit),
                 "cumulative_flow": flow_metrics.cumulative_flow(flow, flow_range),
@@ -2726,7 +2878,11 @@ class BoardAnalyticsMixin:
                 "dwell": _dwell_payload(flow, flow_range, grouping),
                 "blocked": flow_metrics.blocked_summary(flow, flow_range),
                 "attention": _attention_payload(board, flow, flow_range, limit),
-            })
+            }
+            if limit is not None:
+                # Only with an integer ``limit``, when every list already says it was cut (#2854).
+                _fit_overview_sections(sections, flow)
+            return _rendered(self, request, sections)
 
     @extend_schema(
         summary="List board-level movement history with filtering and offset pagination",
