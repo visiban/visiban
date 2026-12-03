@@ -133,6 +133,20 @@ python manage.py seed_demo_data --force --wipe --demo-site
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
 - **Not seeded:** an MCP connection (the demo mints no tokens) and an Issue Board Lens board (it needs `GIT_LENS_ENABLED` and a live public repository).
 
+### Gallery samples come from the demo boards
+
+The demo boards are the single source for the [import gallery's sample boards](../getting-started/sample-boards.md). A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is also a sample: `export_sample_boards` seeds it on its own, dated from the fixed anchor `2026-03-15`, exports it through the real board exporter and writes the sample's JSON, CSV, manifest entry and the generated docs tables.
+
+```bash
+cd backend
+python manage.py export_sample_boards           # rewrite the sample files
+python manage.py export_sample_boards --check   # fail if a committed file differs
+```
+
+- The sample ships the generic cast `demo1` to `demo5`. The demo accounts (`admin`, `visitor`, `maya`, `jordan`) are renamed in every user field and `@mention`, and no real email address is written.
+- The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
+- `--check` is the drift check. `SampleBoardDriftTests` runs it, so a change to a demo board, to the exporter (`views/import_export.py`), to date shifting or to the seed history helpers that is committed without regenerating the sample files fails the test suite. Boards still built by `boards/seed_data/generate_seed_data.py` keep their committed files until they are ported.
+
 ### Accounts
 
 - The **published visitor** (`DEMO_LOGIN_USERNAME`, default `visitor`; `DEMO_LOGIN_PASSWORD`): a plain MEMBER on every seeded board, never a site admin, board admin or moderator.

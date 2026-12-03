@@ -1157,6 +1157,12 @@ backend-test-slow:
         - backend/boards/tests/test_seed_demo_data.py
         - backend/boards/tests/test_sample_boards.py
         - backend/boards/tests/test_seed_analytics_history_2759.py
+        # The exporter's own tests, and the files the drift check compares (#2774):
+        # the demo specs and the exporter are under _*.py below, the committed
+        # samples and CSVs under sample_boards/ and sample-boards/, the docs table here.
+        - backend/boards/tests/test_sample_export_2774.py
+        - backend/boards/management/commands/export_sample_boards.py
+        - docs/getting-started/sample-boards.md
         - backend/boards/services/flow_metrics.py
         - backend/boards/tests/test_container_delete_vs_card_entry_lock.py
         - backend/boards/tests/history_reconciliation.py
