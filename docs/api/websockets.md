@@ -269,6 +269,24 @@ arrives as `swimlane.updated`, whose payload carries the swimlane's
 | `swimlane_custom_field.reordered` | Definition order changed | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
 | `swimlane_custom_field.bulk_updated` | *(1.3+, #2712)* One write changed several definitions at once. Today that is the first write that sets lane field tiers on a board whose fields have none (a `band_visibility` change, a new field, or a `lane_details_cap` change), which gives every field its tier | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — only the definitions that changed, in position order. Replace each by `id`, all in one step. The same rows then follow as one `swimlane_custom_field.updated` each, for clients that predate this event; a client that applied this event can apply them again with no change. Applying only those per-row events, one at a time, can show a field as hidden on the lane band for one frame |
 
+### Computed value events (since 1.3)
+
+Definition changes only (#1851). A computed value's **numbers** are not sent on the
+socket: they change whenever a card's value, column, swimlane or archive state changes,
+so re-read [`GET /api/v1/boards/{id}/computed-values/results/`](../features/computed-values.md#api)
+on the card and swimlane events you already handle.
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `computed_value.created` | Admin added a computed value | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope or filter behavior | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.deleted` | Admin removed a computed value | `{ "id": <int>, "uid": <string> }` |
+| `computed_value.reordered` | Band order changed | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
+
+Deleting the number field a computed value reads deletes the computed value too, with no
+`computed_value.deleted` frame: drop definitions whose `field` matches the id in
+`custom_field.deleted`.
+
 !!! warning "Admin-only values never travel over the board channel"
     A board's WebSocket group holds every role at once, so every `swimlane.updated`
     payload is built from the **public** swimlane serializer. A field defined with

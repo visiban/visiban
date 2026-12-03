@@ -842,3 +842,33 @@ Why:
 > **Watch out:** a change to a user's **group** membership sends no `member.*` frame on the board channel except removal. Joining a group, by invite link or at registration, a role change on a group, and a group ownership transfer are sent only on the [group channel](../api/websockets.md#group-channel-since-11). Every board in that group and its subgroups lists the user, with a role taken from the nearest group they belong to, but no `member.added` or `member.updated` frame announces it. Until a client re-reads `GET /api/v1/boards/{id}/full/`, its roster lacks a user who joined, or shows their old role. A user whose own role changed this way keeps the old `current_user_role` until that re-read, although the server enforces the new role at once and the socket applies it within the [access re-check](../api/websockets.md#access-re-check-and-eviction) window. The Visiban web app re-reads on reconnect, on tab focus and on **Refresh board** (see [Missed frames](../api/websockets.md#missed-frames)). This is by decision (#1743; see [Technology Decisions](#group-membership-board-frames)): it is not a security gap, because access is re-checked within about 7 seconds; sending these frames would add a per-board fan-out on every group join; and no one has reported a stale roster. The payload shape is a secondary consideration: `member.added` and `member.updated` carry a board membership row with a numeric `id`, and a group-inherited member has no such row.
 
 And in `:513` and `:719`, the list of changes that publish no board-channel frame becomes "joining a group, a group-membership role change or ownership transfer, a board moved to another group, or a change to the user's all-content access".
+
+---
+
+<a id="computed-values"></a>
+
+## Computed values
+
+**Status:** Accepted, 2026-12-02. Tracking: #1851. Owner decisions of 2026-11-27 on the issue; follow-ons #2664 (Summary and board-header widgets), #2665, #2666, #2667 (convert the existing rollup), #2698 (lane sorting).
+
+**The question:** where a per-board aggregate of a card number field ("Seats total 870") is computed, how its definition is stored, which aggregates exist, and how many a board may have.
+
+**Evaluation location: the server.** `GET /api/v1/boards/{id}/computed-values/results/` computes every definition for every swimlane (`boards.services.computed_values`).
+- *Why:* API, MCP and export clients read the same number the band shows, and the value stays right when a client has not loaded every card. Client-side derivation (option B on the issue) was not chosen by the owner.
+- *Not on `/full/`:* a separate read keeps `/full/`'s query count and p95 unchanged (#1212). The results read is a fixed five queries at most (swimlanes, cards, values, plus done columns and card labels only when a definition needs them), flat in definitions and cards; `test_computed_values_1851.py` asserts it.
+- *Filters:* "of shown" follows everything that hides a card, search text included (owner decision 3). The server cannot know a client's filter, so the client sends the ids it shows (`cards`) or hides (`hidden`), whichever is shorter, at most 1,000. The ids only narrow: anything that is not an unarchived card of the board matches nothing. *Known limit:* a filter that both shows and hides more than 1,000 cards cannot be expressed in one request; a board that size is past the tested `/full/` envelope today. Revisit with a body-carrying read if it is reported.
+- *Live updates:* definition writes send `computed_value.created`, `.updated`, `.deleted` and `.reordered` through `record_board_event` (after commit, `{event, data}`). Card changes send no new event: clients re-read `results` on the card events they already receive. A per-card push of recomputed lane values was rejected: it costs a recomputation per write for every board, read or not.
+
+**Storage: a definition table, values stay text.** `ComputedValueDefinition` (`computed_value_definitions`) holds `aggregate`, `field`, `card_scope` (`all`, `open`, `label`, `columns`), `scope_label`, `scope_column_ids`, `filter_mode`, `placement`, `label` and `position`.
+- *Generic, not band-specific:* `placement` names where a definition renders and only `swimlane` exists. #2664 adds placements to this table instead of a second one.
+- *No typed value column:* `CustomFieldValue.value` stays text and is parsed in Python per value. A SQL cast fails the whole query on one non-numeric string, which a field retyped away from number still holds; per-value parsing skips that value and reports it in `without_number`. The `CustomFieldValue` docstring's deferral of typed columns to enterprise analytics stands; nothing here needs one at eight definitions per board.
+- *Deletes:* deleting the field deletes its definitions (`CASCADE`, no `computed_value.deleted` frame; clients drop them on `custom_field.deleted`). Deleting a scope label sets it to null and the definition counts no cards until edited (deny on absent input, #1075), so an admin's definition is never removed silently by a label delete.
+- *Migration:* `CreateModel` only, every column nullable or with a `db_default`; no index on an existing table.
+
+**Aggregate set:** sum, average, minimum, maximum, count. A count with a field counts cards with a number; with no field it counts cards. No numbers gives `null` (an em dash), never 0; a count is never null. Archived cards are never counted; the issue's "unless the definition says otherwise" option is not built. "Count where" is the `card_scope`; a filter-model condition (#1847) is not built.
+
+**Cap: 8 per board,** checked under the board row lock so concurrent creates cannot pass it. Raising it later is backward compatible.
+
+**Permissions:** board admins (owners and site admins resolve to admin) write; every role that can open the board reads definitions and results. Anonymous share links are not served by this endpoint; the shared-board read lands with the web app half of #1851.
+
+**Existing rollup:** `Board.swimlane_rollup_field` (#2275) is unchanged and stays separate (owner decision 1); converting it is #2667.

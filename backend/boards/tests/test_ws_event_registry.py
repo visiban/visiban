@@ -58,6 +58,10 @@ FROZEN_BOARD_EVENTS = {
     "EVT_SWIMLANE_CUSTOM_FIELD_DELETED": "swimlane_custom_field.deleted",
     "EVT_SWIMLANE_CUSTOM_FIELD_REORDERED": "swimlane_custom_field.reordered",
     "EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED": "swimlane_custom_field.bulk_updated",
+    "EVT_COMPUTED_VALUE_CREATED": "computed_value.created",  # 1.3, #1851
+    "EVT_COMPUTED_VALUE_UPDATED": "computed_value.updated",  # 1.3, #1851
+    "EVT_COMPUTED_VALUE_DELETED": "computed_value.deleted",  # 1.3, #1851
+    "EVT_COMPUTED_VALUE_REORDERED": "computed_value.reordered",  # 1.3, #1851
     "EVT_CARD_CREATED": "card.created",
     "EVT_CARD_UPDATED": "card.updated",
     "EVT_CARD_DELETED": "card.deleted",

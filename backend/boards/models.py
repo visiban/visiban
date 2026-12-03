@@ -3843,3 +3843,114 @@ class ColumnEntryRequirement(models.Model):
 
     def __str__(self):
         return f"{self.column_id} / {self.operator}"
+
+
+class ComputedValueDefinition(models.Model):
+    """One per-board aggregate over a card number field (#1851).
+
+    "Seats total", "Average deal": a sum, average, minimum, maximum or count
+    over the cards of each swimlane, computed by the server
+    (``boards.services.computed_values``) so the web app, API and MCP clients
+    all read the same number. The design record is "Computed values" in
+    ``docs/architecture/decisions.md``.
+
+    **Generic on purpose.** A definition is an aggregate plus a field plus a
+    card scope, not a band setting: ``placement`` says where it renders, and
+    only ``swimlane`` exists today. The Summary and board-header widgets
+    (#2664) add placements to this table rather than a second table.
+
+    **Why no typed value column.** Values stay text-backed in
+    ``CustomFieldValue.value`` and are parsed in Python at evaluation time. A
+    cast in SQL fails the whole query on one non-numeric string, which a field
+    retyped away from number still holds; parsing per value skips that value
+    and counts it as "no number" instead.
+
+    The cap of eight is enforced in the view under the board row lock, not by
+    a constraint: it is a count over a board's rows. ``position`` carries no
+    unique constraint, so a reorder is one ``bulk_update`` with no parking pass.
+    """
+
+    #: Per-board cap (design decision 5 on #1851). Raising it later is backward
+    #: compatible; lowering it is not.
+    MAX_PER_BOARD = 8
+    #: "Label on the band (24 characters max)".
+    LABEL_MAX_LENGTH = 24
+    #: Columns a "Cards in chosen columns" scope may name.
+    MAX_SCOPE_COLUMNS = 50
+
+    class Aggregate(models.TextChoices):
+        SUM = "sum", "Sum"
+        AVERAGE = "average", "Average"
+        MIN = "min", "Minimum"
+        MAX = "max", "Maximum"
+        COUNT = "count", "Count"
+
+    class CardScope(models.TextChoices):
+        ALL = "all", "All cards"
+        OPEN = "open", "Cards not in a done column"
+        LABEL = "label", "Cards with a label"
+        COLUMNS = "columns", "Cards in chosen columns"
+
+    class FilterMode(models.TextChoices):
+        # Counts only the cards the viewer can see while a filter is on: the
+        # client sends the shown card ids to the results endpoint.
+        FOLLOW = "follow", "Follow the filter"
+        # Always counts every card in the lane, whatever the client sends.
+        WHOLE_LANE = "whole_lane", "Whole swimlane"
+
+    class Placement(models.TextChoices):
+        SWIMLANE = "swimlane", "Swimlane band"
+
+    uid = models.CharField(max_length=16, unique=True, editable=False, default=_generate_uid)
+    board = models.ForeignKey(
+        Board, on_delete=models.CASCADE, related_name="computed_value_definitions"
+    )
+    position = models.IntegerField(default=0, db_default=0)
+    label = models.CharField(
+        max_length=LABEL_MAX_LENGTH, blank=True, default="", db_default="",
+    )
+    aggregate = models.CharField(
+        max_length=10, choices=Aggregate.choices,
+        default=Aggregate.SUM, db_default=Aggregate.SUM,
+    )
+    # Nullable: a count may count cards rather than a field's values. CASCADE
+    # because a definition over a deleted field has nothing left to compute;
+    # clients drop it on the existing ``custom_field.deleted`` frame.
+    field = models.ForeignKey(
+        "CustomFieldDefinition", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="computed_value_definitions",
+    )
+    card_scope = models.CharField(
+        max_length=10, choices=CardScope.choices,
+        default=CardScope.ALL, db_default=CardScope.ALL,
+    )
+    # SET_NULL, not CASCADE: deleting a label must not silently delete an
+    # admin's definition. A ``label`` scope with no label counts no cards
+    # (the evaluator denies on the absent input, #1075) until an admin edits it.
+    scope_label = models.ForeignKey(
+        "Label", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
+    # Column ids, validated on write to belong to this board. Not a M2M: the
+    # evaluator only needs the id set, and an id of a deleted column simply
+    # matches no card.
+    scope_column_ids = models.JSONField(
+        default=list, blank=True,
+        db_default=models.Value([], output_field=models.JSONField()),
+    )
+    filter_mode = models.CharField(
+        max_length=12, choices=FilterMode.choices,
+        default=FilterMode.FOLLOW, db_default=FilterMode.FOLLOW,
+    )
+    placement = models.CharField(
+        max_length=12, choices=Placement.choices,
+        default=Placement.SWIMLANE, db_default=Placement.SWIMLANE,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "computed_value_definitions"
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.board_id} / {self.aggregate} / {self.label}"
