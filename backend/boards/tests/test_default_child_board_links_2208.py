@@ -4,7 +4,7 @@ The default is a preference for the NEXT "Add child", never a relationship, so a
 ``CardParentLink`` and every child card exactly where it was.
 """
 from boards.models import Board, BoardMembership, Card, CardActivity, CardParentLink
-from boards.tests.test_default_child_board_2208 import AddChildFixture, make_board
+from boards.tests.test_default_child_board_2208 import AddChildFixture, client_for, make_board
 
 Role = BoardMembership.Role
 
@@ -46,14 +46,21 @@ class DefaultWriteLeavesLinksAloneTests(AddChildFixture):
         self.assertEqual(self.parent.default_child_board_id, other.pk)
         self.assertEqual(self.snapshot(), before)
         self.assertTrue(CardParentLink.objects.filter(pk=self.link.pk).exists())
-        self.assertEqual(Board.objects.get(pk=self.child.pk).pk, self.child.pk)
+        self.assertTrue(Board.objects.filter(pk=self.child.pk).exists())
 
-    def test_a_parent_with_children_still_adds_to_its_board_after_the_default_changes(self):
+    def test_a_parent_with_children_stays_fixed_to_its_board_after_the_default_changes(self):
         other = make_board(self.admin, "Onboarding")
         BoardMembership.objects.create(board=other, user=self.admin, role=Role.ADMIN)
         BoardMembership.objects.create(board=other, user=self.member, role=Role.MEMBER)
         self.patch_board(self.admin, {"default_child_board": other.pk})
-        # The parent already has a child on Delivery, so a new one still lands there: no split (#2206 decision A).
-        self.assertEqual(self.add_child(self.member, title="Second").status_code, 201)
+        # The parent already has a child on Delivery: the options endpoint pins that board whatever the default
+        # says, and a post to any other board is refused, so no split (#2206 decision A). The server never reads
+        # the default on the write.
+        opts = client_for(self.member).get(
+            f"/api/v1/boards/{self.parent.pk}/cards/{self.parent_card.pk}/child-board-options/").json()
+        self.assertEqual(opts["default"]["id"], other.pk)
+        self.assertEqual(opts["fixed_board"]["id"], self.child.pk)
+        r = self.add_child(self.member, board_id=other.pk, title="Second")
+        self.assertEqual((r.status_code, r.json()["code"]), (400, "children_on_other_board"))
         self.assertEqual(Card.objects.filter(board=other).count(), 0)
-        self.assertEqual(CardParentLink.objects.filter(parent=self.parent_card).count(), 2)
+        self.assertEqual(CardParentLink.objects.filter(parent=self.parent_card).count(), 1)

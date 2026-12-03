@@ -12,6 +12,7 @@ const STATES = [
   { id: 41, title: 'S Planned', text: 'Planned for Proposal', kind: 'planned', f: { planned: true, due_date: null } },
   { id: 42, title: 'S Planned dated', text: 'Planned for Proposal · Dec 4, counts once needed', kind: 'planned', f: { planned: true, due_date: '2099-12-04' } },
   { id: 43, title: 'S Passed', text: 'Dec 4 passed while planned', kind: 'planned-passed', f: { planned: true, due_date: '2020-12-04' } },
+  { id: 47, title: 'S Planned hidden parent', text: 'Planned for a later stage', kind: 'planned', f: { planned: true, due_date: null, needed_at_column: null, needed_at_column_name: null, parent: { hidden: true } } },
   { id: 44, title: 'S Needed now', text: 'Needed now: parent is in Proposal', kind: 'needed-now', f: { planned: false, needed_now: true, needed_now_reason: 'parent', due_date: null } },
   { id: 45, title: 'S Needed hidden', text: 'Needed now: the parent moved on', kind: 'needed-now', f: { planned: false, needed_now: true, needed_now_reason: 'parent', due_date: null, parent: { hidden: true } } },
   { id: 46, title: 'S Pulled overdue', text: 'Overdue Dec 4', kind: 'overdue', f: { planned: false, due_date: '2020-12-04' } },
@@ -33,6 +34,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`planned card-face states at 390px, ${scheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: scheme })
+    await page.addInitScript((t) => localStorage.setItem('user:prefs:theme', t), scheme)
     await routeAuth(page)
     await routeBoard(page, BOARD as typeof BOARD_FULL)
     await page.goto(`/boards/${BOARD.id}`)
@@ -46,6 +48,15 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(line, s.title).toHaveAttribute('data-status-kind', s.kind)
       const ratio = await line.evaluate(contrast)
       expect(ratio, `${s.title} contrast ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
+      if (s.kind === 'overdue') {
+        // Urgency owns the border: the pulled overdue card draws the danger border, a calm card does not.
+        const border = (el: Element) => getComputedStyle(el).borderTopColor
+        const calm = await page.locator('[data-card-id="41"]').first().evaluate(border)
+        const overdue = await card.evaluate(border)
+        expect(overdue, `${s.title} danger border`).not.toBe(calm)
+        const danger = await page.evaluate(() => { const d = document.createElement('i'); d.style.color = 'rgb(var(--danger-emphasis))'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c })
+        expect(overdue, `${s.title} border is the danger token`).toBe(danger)
+      }
       const box = (await line.boundingBox())!
       expect(box.x + box.width, `${s.title} stays on screen`).toBeLessThanOrEqual(390)
     }
