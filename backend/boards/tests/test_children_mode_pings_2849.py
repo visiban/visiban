@@ -235,3 +235,61 @@ class DeletedAssigneePingTests(_Fixture):
         # 99 new parents + the fixture's parent = 100: at the cap, one ping each.
         self.assertEqual(len(frames), cap)
         self.assertEqual({f[1] for f in frames}, {CHILDREN})
+
+
+class OtherCountWritePathTests(_CountsFixture):
+    """#2849 broadcast-check: a lane delete and the Django admin's card writes also send the counts frame."""
+
+    def setUp(self):
+        from django.contrib import admin as django_admin
+        from django.test import RequestFactory
+
+        super().setUp()
+        self.site = django_admin.site
+        self.request = RequestFactory().post("/")
+        self.request.user = self.owner
+
+    def test_rest_swimlane_delete_with_cards_pings(self):
+        lane2 = Swimlane.objects.create(board=self.cboard, name="Doomed", position=1)
+        Card.objects.create(board=self.cboard, column=self.todo, swimlane=lane2, title="Gone")
+        frames = self.sent(lambda: self.api("delete", f"swimlanes/{lane2.pk}/"))
+        self.assertEqual(self.counts_frames(frames), [(self.pboard.pk, BULK, COUNTS_FRAME)])
+
+    def test_admin_card_delete_and_bulk_delete_ping(self):
+        from boards.admin import CardAdmin
+
+        def one():
+            with transaction.atomic():
+                CardAdmin(Card, self.site).delete_model(self.request, Card.objects.get(pk=self.loose.pk))
+        self.assertEqual(self.counts_frames(self.sent(one)), [(self.pboard.pk, BULK, COUNTS_FRAME)])
+        cache.delete(_key(self.cboard))
+        a = Card.objects.create(board=self.cboard, column=self.todo, swimlane=self.clane, title="A")
+        b = Card.objects.create(board=self.cboard, column=self.todo, swimlane=self.clane, title="B")
+
+        def bulk():
+            CardAdmin(Card, self.site).delete_queryset(self.request, Card.objects.filter(pk__in=[a.pk, b.pk]))
+        self.assertEqual(self.counts_frames(self.sent(bulk)), [(self.pboard.pk, BULK, COUNTS_FRAME)])
+
+    def test_admin_card_lane_change_pings_the_parent(self):
+        from boards.admin import CardAdmin
+
+        lane2 = Swimlane.objects.create(board=self.cboard, name="Team 2", position=1)
+        card = Card.objects.get(pk=self.child.pk)
+        card.swimlane = lane2
+
+        class _Form:
+            changed_data = ["swimlane"]
+
+        def run():
+            with transaction.atomic():
+                CardAdmin(Card, self.site).save_model(self.request, card, _Form(), True)
+        frames = self.sent(run)
+        self.assertIn((self.pboard.pk, CHILDREN, {"parent_id": self.parent.pk}), self.only(frames, CHILDREN))
+
+    def test_ids_helper_reads_nothing_for_no_ids_and_skips_parent_tiers(self):
+        with self.assertNumQueries(0):
+            card_links.announce_child_boards_counts_changed([], actor_id=None)
+        frames = self.sent(lambda: card_links.announce_child_boards_counts_changed(
+            [self.pboard.pk, self.cboard.pk], actor_id=None,
+        ))
+        self.assertEqual(frames, [(self.pboard.pk, BULK, COUNTS_FRAME)])

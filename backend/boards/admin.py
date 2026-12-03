@@ -529,12 +529,13 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
 
                     announce_parent_changed(obj.pk, obj.board, actor_id=request.user.pk)
                 # A child's title and assignee show in its parent board's
-                # Children mode (#2654), as update_card pings them. From the
+                # Children mode (#2654), as update_card pings them; so do its
+                # lane and position (#2850), as move_card pings them. From the
                 # form, like the parent branch above: ``stored`` loads only the
                 # placement fields, and reading a deferred one costs a query.
                 if (
                     stored is not None and stored.board_id == obj.board_id
-                    and form is not None and {"title", "assignee"} & set(form.changed_data)
+                    and form is not None and {"title", "assignee", "swimlane", "position"} & set(form.changed_data)
                 ):
                     from .services.card_links import announce_child_shown_changed
 
@@ -555,6 +556,11 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                     from .services.card_links import announce_children_changed
 
                     announce_children_changed([obj.pk], board=obj.board, actor_id=request.user.pk)
+                    # Any card's column or archived change moves a column count
+                    # Children mode shows (#2849), throttled.
+                    from .services.card_links import announce_child_board_counts_changed
+
+                    announce_child_board_counts_changed(obj.board, actor_id=request.user.pk)
                     # Planned children (#2371): a column change here releases
                     # what a move_card column change releases (the only
                     # column write that bypasses _move_card_attempt).
@@ -592,6 +598,11 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             # Deleted meanwhile: its delete already told the peers.
             return
         _broadcast.record_board_event(board.id, event, card_data, actor_id=request.user.pk)
+        if not change:
+            # A new card adds to a column count Children mode shows (#2849), throttled.
+            from .services.card_links import announce_child_board_counts_changed
+
+            announce_child_board_counts_changed(board, actor_id=request.user.pk)
         # After the card's own frame, rendered from the saved state so each
         # peer carries its new count. changeform_view's transaction is still
         # open here, so the feed rows commit with the save and the publish
@@ -648,6 +659,10 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_CARD_DELETED, {"card_uid": card_uid}, actor_id=request.user.pk
             )
+            # A column count Children mode shows dropped (#2849), throttled.
+            from .services.card_links import announce_child_boards_counts_changed
+
+            announce_child_boards_counts_changed([board_id], actor_id=request.user.pk)
             publish_blocked_peers(peers, request)
 
     def delete_queryset(self, request, queryset):
@@ -668,6 +683,10 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                 _broadcast.record_board_event(
                     board_id, _broadcast.EVT_CARD_DELETED, {"card_uid": card_uid}, actor_id=request.user.pk
                 )
+            # Column counts Children mode shows dropped (#2849), throttled, once per board.
+            from .services.card_links import announce_child_boards_counts_changed
+
+            announce_child_boards_counts_changed({b for b, _uid in deleted}, actor_id=request.user.pk)
             publish_blocked_peers(peers, request)
 
 
@@ -1072,6 +1091,11 @@ class _BoardEventAdminMixin:
             super().delete_model(request, obj)
             self._after_delete({board_id})
             self._emit(board_id, self.event_deleted, payload, request)
+            if cards is not None:
+                # Cascaded cards left column counts Children mode shows (#2849), throttled.
+                from .services.card_links import announce_child_boards_counts_changed
+
+                announce_child_boards_counts_changed([board_id], actor_id=request.user.pk)
             publish_blocked_peers(peers, request)
 
     def delete_queryset(self, request, queryset):
@@ -1095,6 +1119,11 @@ class _BoardEventAdminMixin:
             self._after_delete({board_id for board_id, _ in deleted})
             for board_id, payload in deleted:
                 self._emit(board_id, self.event_deleted, payload, request)
+            if cards is not None:
+                # Cascaded cards left column counts Children mode shows (#2849), throttled.
+                from .services.card_links import announce_child_boards_counts_changed
+
+                announce_child_boards_counts_changed({b for b, _ in deleted}, actor_id=request.user.pk)
             publish_blocked_peers(peers, request)
 
 

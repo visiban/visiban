@@ -2332,6 +2332,9 @@ def announce_child_board_counts_changed(board, *, actor_id):
     ``recheck_after_s``: the frame tells the client to re-read once more when
     the window ends. So counts are at most one window late, and a steady stream
     of writes costs each viewer about one read per window, not one per write.
+    The bound is per CHILD board: a parent board with N busy child boards gets
+    up to N frames per window, and each viewer's own 2 s re-read throttle is
+    then the ceiling (accepted; perf-check, #2849).
 
     The frame is ``card.children_bulk_changed {"parent_ids": [],
     "recheck_after_s": N}``: the #2654 empty-list shape (no rollup changed; ids
@@ -2346,7 +2349,23 @@ def announce_child_board_counts_changed(board, *, actor_id):
     if board.cards_can_have_children:
         return
     board_id = board.pk
-    transaction.on_commit(lambda: _send_child_board_counts_ping(board_id, actor_id))
+    # robust: the write has committed, so a failure here (the parent-board read
+    # or the feed insert) must neither turn it into a 500 nor skip the
+    # on_commit callbacks registered after this one (perf-check, #2849).
+    transaction.on_commit(lambda: _send_child_board_counts_ping(board_id, actor_id), robust=True)
+
+
+def announce_child_boards_counts_changed(board_ids, *, actor_id):
+    """:func:`announce_child_board_counts_changed` for boards known by id (#2849).
+
+    For the Django-admin bulk deletes, which hold board ids, not boards. One
+    read for the boards that are not parent tiers; none for no ids.
+    """
+    ids = sorted({b for b in board_ids if b is not None})
+    if not ids:
+        return
+    for board in Board.objects.filter(pk__in=ids, cards_can_have_children=False).only("pk", "cards_can_have_children"):
+        announce_child_board_counts_changed(board, actor_id=actor_id)
 
 
 def _send_child_board_counts_ping(board_id, actor_id):

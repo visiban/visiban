@@ -1006,8 +1006,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const childrenRecheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleChildrenRecheck = useCallback((seconds: number) => {
     if (childrenRecheckTimer.current) clearTimeout(childrenRecheckTimer.current);
-    // Capped, so a bad value cannot park a timer for hours.
-    const ms = Math.min(seconds, CHILDREN_RECHECK_MAX_S) * 1000;
+    // Capped, so a bad value cannot park a timer for hours. The margin past the window (one throttle period plus
+    // its jitter) lets the next window's frame, under a steady stream of writes, restart the timer before it
+    // fires, so a steady stream costs one read per window, not two (perf-check, #2849).
+    const ms = Math.min(seconds, CHILDREN_RECHECK_MAX_S) * 1000 + CHILDREN_VIEW_REFETCH_MS + 500;
     childrenRecheckTimer.current = setTimeout(() => { childrenRecheckTimer.current = null; bumpChildrenView(); }, ms);
   }, [bumpChildrenView]);
   useEffect(() => {
