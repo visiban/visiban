@@ -55,17 +55,26 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   // so toggles never flicker; only the first load shows "loading".
   const [flows, setFlows] = useState<BoardFlowLink[]>([]);
   const [flowsStatus, setFlowsStatus] = useState<"loading" | "loaded" | "failed">("loading");
+  // Whether the pairs on screen came from the open drawer's poll (#2853):
+  // only those changes are marked "Added now".
+  const [flowsFromPoll, setFlowsFromPoll] = useState(false);
   const flowsSeq = useRef(0);
+  const flowsPending = useRef(false);
   const flowsLoadedAt = useRef(0);
   const flowsStatusRef = useRef(flowsStatus);
   flowsStatusRef.current = flowsStatus;
   // A drawer open refetches at most every 30s (perf-check, #2643): the pairs
   // are cheap but polling on every open adds up. Retry and a failed load
-  // always fetch. No server-side cache: it would need invalidating on every
+  // always fetch. "poll" (#2853) is the open drawer's quiet refresh: it runs
+  // only over loaded pairs, never on top of a read in flight, and a failure
+  // keeps the last pairs without a notice. No server-side cache: it would need invalidating on every
   // link, archive and membership change, and a stale entry could list a pair
   // the viewer may no longer see.
-  const reloadFlows = useCallback((force = false) => {
-    if (!force && flowsStatusRef.current === "loaded" && Date.now() - flowsLoadedAt.current < 30_000) return;
+  const reloadFlows = useCallback((mode: boolean | "poll" = false) => {
+    const poll = mode === "poll";
+    if (poll && (flowsStatusRef.current !== "loaded" || flowsPending.current)) return;
+    if (!mode && flowsStatusRef.current === "loaded" && Date.now() - flowsLoadedAt.current < 30_000) return;
+    flowsPending.current = true;
     const seq = ++flowsSeq.current;
     setFlowsStatus((prev) => (prev === "failed" ? "loading" : prev));
     // Through a resolved promise so a throw (or a test's API mock without
@@ -74,13 +83,16 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
       .then(() => listBoardFlows())
       .then((links) => {
         if (seq !== flowsSeq.current) return;
+        flowsPending.current = false;
         flowsLoadedAt.current = Date.now();
+        setFlowsFromPoll(poll);
         setFlows(links);
         setFlowsStatus("loaded");
       })
       .catch(() => {
         if (seq !== flowsSeq.current) return;
-        setFlowsStatus("failed");
+        flowsPending.current = false;
+        if (!poll) setFlowsStatus("failed");
       });
   }, []);
   useEffect(() => {
@@ -124,5 +136,5 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
     setGroups((prev) => prev.filter((g) => g.id !== groupId));
   }, []);
 
-  return { loading, groups, boards, starredBoards, recentBoards, addBoard, removeBoard, addGroup, removeGroup, flows, flowsStatus, reloadFlows };
+  return { loading, groups, boards, starredBoards, recentBoards, addBoard, removeBoard, addGroup, removeGroup, flows, flowsStatus, flowsFromPoll, reloadFlows };
 }
