@@ -424,6 +424,8 @@ function parentRowChanged(shown: Card | undefined, next: Card): boolean {
 }
 /** At most one children-view re-read per this many ms, trailing: a burst of pings is one read (#2370 item 9). */
 export const CHILDREN_VIEW_REFETCH_MS = 2000;
+/** The longest `recheck_after_s` (#2849) honored; the server sends 10. */
+export const CHILDREN_RECHECK_MAX_S = 60;
 /** The matrix re-reads this long after the last card event of a burst (#1924). */
 const MATRIX_REFETCH_MS = 1000;
 /** Above this many ids, a `card.parent_changed` re-reads the board, not each card (#1104). */
@@ -998,6 +1000,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       setChildrenViewTick((n) => n + 1);
     }, wait);
   }, []);
+  // A column-count frame (#2849) says the server sends no other one for `recheck_after_s` seconds, so writes in
+  // that window are covered by one more read when it ends. One timer, restarted by each frame: a later frame's
+  // window ends later, so its read still covers the earlier window.
+  const childrenRecheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleChildrenRecheck = useCallback((seconds: number) => {
+    if (childrenRecheckTimer.current) clearTimeout(childrenRecheckTimer.current);
+    // Capped, so a bad value cannot park a timer for hours.
+    const ms = Math.min(seconds, CHILDREN_RECHECK_MAX_S) * 1000;
+    childrenRecheckTimer.current = setTimeout(() => { childrenRecheckTimer.current = null; bumpChildrenView(); }, ms);
+  }, [bumpChildrenView]);
   useEffect(() => {
     const onVisible = () => {
       if (!document.hidden && childrenTickMissed.current) { childrenTickMissed.current = false; bumpChildrenView(); }
@@ -1007,6 +1019,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       document.removeEventListener("visibilitychange", onVisible);
       if (childrenTickTimer.current) clearTimeout(childrenTickTimer.current);
       childrenTickTimer.current = null;
+      if (childrenRecheckTimer.current) clearTimeout(childrenRecheckTimer.current);
+      childrenRecheckTimer.current = null;
     };
   }, [bumpChildrenView]);
   // Matrix live updates (#1924): a burst of card events is one trailing re-read, not one per event.
@@ -1094,7 +1108,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         const wanted = [...new Set(ids.filter((id): id is number => typeof id === "number" && shown.has(id)))];
         if (wanted.length > PARENT_REFETCH_MAX_CARDS) silentReload();
         else wanted.forEach((id) => refetchChildrenRollup(id));
-        if (open != null && wanted.includes(open)) setChildrenRefreshTick((t) => t + 1);
+        const recheck = (d as { recheck_after_s?: unknown }).recheck_after_s;
+        const countsOnly = typeof recheck === "number" && recheck > 0;
+        if (typeof recheck === "number" && recheck > 0) scheduleChildrenRecheck(recheck);
+        // An empty list (#2654) means the child board's name or columns changed. The open parent's Children tab
+        // shows column names too, so it re-reads (#2852), unless the card is known to have no children. A
+        // column-count frame (#2849) skips it: the tab shows no column counts.
+        const openRollup = open != null ? boardRef.current?.cards.find((c) => c.id === open)?.children_rollup : undefined;
+        const boardChanged = ids.length === 0 && !countsOnly && (openRollup == null || openRollup.total > 0);
+        if (open != null && (wanted.includes(open) || boardChanged)) setChildrenRefreshTick((t) => t + 1);
       }
     } else if (event.event === "card.deleted") {
       evictCardByUid((d as { card_uid: string }).card_uid);
@@ -1277,7 +1299,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "lens_connection.removed") {
       setLensConnection(null);
     }
-  }, [bumpMatrix, bumpChildrenView, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
+  }, [bumpMatrix, bumpChildrenView, scheduleChildrenRecheck, refetchCardParents, refetchSiblingParents, refetchChildrenRollup, refetchRollupIfParentTier, onCardAdded, onCardUpdated, onCardUnarchived, evictCardByUid, archiveCardByUid, onColumnAdded, handleColumnUpdated, evictColumn, onColumnOrderApplied, onSwimlaneAdded, onSwimlaneUpdated, evictSwimlane, onSwimlaneOrderApplied, onLabelAdded, onLabelUpdated, onLabelDeleted, onCustomFieldDefinitionsApplied, onFieldSetsApplied, silentReload, reloadForMemberFlag, allContentUnknown, onSwimlaneFieldDefinitionsApplied, onMemberAdded, onMemberUpdated, onMemberRemoved, mergeBoardState, onBoardDeleted, currentUser, refreshFilters, onSavedFilterEvicted]);
 
   // Collect a subset of WS events into the activity feed for the drawer.
   // Runs alongside handleSocketEvent — does not interfere with board state updates.
