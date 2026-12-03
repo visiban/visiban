@@ -78,6 +78,7 @@ export const sidebar = [
           ['breaking-work-down', 'Breaking Work Down: Which Tool?'],
           ['card-descriptions', 'Card Descriptions'],
           ['custom-fields', 'Custom Fields'],
+          ['computed-values', 'Computed Values'],
           ['card-relations', 'Card Relations'],
           ['saved-filters', 'Saved Filters'],
           ['card-archiving', 'Card Archiving'],

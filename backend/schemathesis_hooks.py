@@ -152,6 +152,8 @@ def _query_real_ids():
         # seed_demo_data too; without a real board_pk their writes 404 in the
         # viewset before any definition validation runs under fuzz.
         "swimlane_custom_field_id": None,
+        # #1851 — a computed value definition, when the board has one.
+        "computed_value_id": None,
         "saved_filter_id": None,
         "attachment_id": None,
         "group_invite_link_id": None,
@@ -190,6 +192,10 @@ def _query_real_ids():
     swimlane_field = board.swimlane_custom_field_definitions.order_by("id").first()
     if swimlane_field is not None:
         ids["swimlane_custom_field_id"] = swimlane_field.id
+
+    computed_value = board.computed_value_definitions.order_by("id").first()
+    if computed_value is not None:
+        ids["computed_value_id"] = computed_value.id
 
     saved_filter = board.saved_filters.order_by("id").first()
     if saved_filter is not None:
@@ -673,6 +679,13 @@ _PATH_PARAM_OVERRIDES = {
     "/api/v1/boards/{board_pk}/swimlane-custom-fields/reorder/": {"board_pk": "board_pk"},
     "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/": {
         "board_pk": "board_pk", "id": "swimlane_custom_field_id",
+    },
+    # #1851 — computed value definitions, mapped like the sibling field routes.
+    "/api/v1/boards/{board_pk}/computed-values/": {"board_pk": "board_pk"},
+    "/api/v1/boards/{board_pk}/computed-values/reorder/": {"board_pk": "board_pk"},
+    "/api/v1/boards/{board_pk}/computed-values/results/": {"board_pk": "board_pk"},
+    "/api/v1/boards/{board_pk}/computed-values/{id}/": {
+        "board_pk": "board_pk", "id": "computed_value_id",
     },
     "/api/v1/boards/{id}/": {"id": "board_pk"},
     "/api/v1/boards/{id}/analytics/": {"id": "board_pk"},

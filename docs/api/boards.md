@@ -3181,6 +3181,117 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, a
 
 ---
 
+## Computed values (since 1.3)
+
+Per-board definitions of a number the swimlane band shows for each row: an aggregate (sum, average, minimum, maximum, count) of a card number custom field over the cards in that swimlane (#1851). The server computes every value; clients read definitions from the CRUD routes and numbers from `results/`. Results are not part of `GET /api/v1/boards/{id}/full/`. For the user-facing behavior see [Computed values](../features/computed-values.md).
+
+**Permissions:** any role with access to the board (viewers included) reads. Writes (create, update, delete, reorder) need board admin, owner or site admin; any lower role gets `403` before the body is validated, so an invalid body does not answer `400` for them. A board the caller cannot read answers `404` on every route, and a definition id from another board is a `404`. An unauthenticated request gets `401`.
+
+**Limits:** at most **8** definitions per board.
+
+The list is unpaginated (at most 8 rows) and always in band order; `?ordering=` is not accepted.
+
+| Field | Type | Read-only | Description |
+|---|---|---|---|
+| `id` | integer | yes | Database primary key |
+| `uid` | string | yes | Stable 16-character UID |
+| `position` | integer | yes | Band order; set on create (appended) and changed only via `reorder/` |
+| `label` | string | no | Label on the band, at most 24 characters. Empty or blank derives one on the server, e.g. `"Seats total"`, `"Average Seats"`, `"Lowest Seats"`, `"Highest Seats"`, `"Seats count"` (`"Card count"` with no field) |
+| `aggregate` | string | no | `"sum"` (default), `"average"`, `"min"`, `"max"` or `"count"` |
+| `field` | integer \| null | no | Id of a **number** custom field on this board. Required unless `aggregate` is `"count"`; with `"count"` and no field, counts cards |
+| `card_scope` | string | no | `"all"` (default), `"open"` (cards not in a done column), `"label"` or `"columns"` |
+| `scope_label` | integer \| null | no | Label id on this board. Required when `card_scope` is `"label"`; reset to `null` when the scope changes to another value |
+| `scope_column_ids` | integer[] | no | Column ids on this board, at most 50. At least one required when `card_scope` is `"columns"`; reset to `[]` when the scope changes to another value |
+| `filter_mode` | string | no | `"follow"` (default; counts only the shown cards while a board filter is on) or `"whole_lane"` (always counts every card in the lane) |
+| `placement` | string | no | `"swimlane"` (default; the only value today) |
+| `created_at` | string | yes | ISO 8601 creation timestamp |
+| `updated_at` | string | yes | ISO 8601 last-update timestamp |
+
+```json
+{
+  "id": 12,
+  "uid": "3a9f1c2d7e4b8a05",
+  "position": 0,
+  "label": "Seats total",
+  "aggregate": "sum",
+  "field": 31,
+  "card_scope": "open",
+  "scope_label": null,
+  "scope_column_ids": [],
+  "filter_mode": "follow",
+  "placement": "swimlane",
+  "created_at": "2026-11-20T14:02:11.482913Z",
+  "updated_at": "2026-11-20T14:02:11.482913Z"
+}
+```
+
+### `GET /api/v1/boards/{id}/computed-values/`
+List the board's definitions in band order. Any board role. Returns a plain JSON array of the objects above (no pagination envelope).
+
+### `GET /api/v1/boards/{id}/computed-values/{value_id}/`
+Get one definition. Any board role. `404` for an id on another board.
+
+### `POST /api/v1/boards/{id}/computed-values/`
+Create a definition. Board admin or above. Returns `201` with the object above.
+
+**Request** `{ "aggregate": "sum", "field": 31, "card_scope": "label", "scope_label": 7, "filter_mode": "whole_lane" }`
+
+All fields are optional except as noted in the table (`field` for any aggregate but `"count"`, `scope_label` / `scope_column_ids` for their scopes). `position` is server-assigned and ignored if supplied.
+
+**Errors:**
+- `400 Bad Request` if `field` is missing for a non-count aggregate, is not on this board (the same `Invalid pk` error as an id that does not exist, so no other board's ids can be probed), or is not a number field (`"Only number fields can be aggregated."`); if `scope_label` is missing for a `"label"` scope or not on this board; if `scope_column_ids` is empty for a `"columns"` scope or names a column not on this board; if `label` is over 24 characters; or at the cap, with `{"detail": "This board has 8 of 8 swimlane values, the most allowed. Remove one to add another."}`.
+- `403 Forbidden` below board admin; `404 Not Found` without access to the board.
+
+### `PATCH /api/v1/boards/{id}/computed-values/{value_id}/` / `PUT /api/v1/boards/{id}/computed-values/{value_id}/`
+Update a definition. Board admin or above. Writable fields are the ones marked not read-only above. `PATCH` changes only the fields you send; `PUT` is also accepted and leaves any field it omits unchanged. The same rules and `400` errors as create apply, checked against the merged result. `403` below admin, `404` for an unknown id or a board without access.
+
+### `DELETE /api/v1/boards/{id}/computed-values/{value_id}/`
+Delete a definition. Board admin or above. Returns `204`. Deleting the number custom field a definition reads deletes the definition too, and sends `computed_value.deleted` for it.
+
+### `POST /api/v1/boards/{id}/computed-values/reorder/`
+Reorder definitions. Board admin or above. `POST` only.
+
+**Request** `{ "order": [14, 12, 13] }`: definition ids in the new order. Ids from another board are ignored; ids the body leaves out keep their relative order after the listed ones. A body that is not a JSON object, an `order` that is not a list, or an entry that is not an integer in range is a `400`.
+
+**Response** the full list in the new order (plain array).
+
+### `GET /api/v1/boards/{id}/computed-values/results/`
+Every definition's value for every swimlane of the board, computed on the server over unarchived cards, in band order. Any board role.
+
+| Query parameter | Description |
+|---|---|
+| `cards` | Optional. Comma-separated ids of the cards a board filter shows, at most 1000 |
+| `hidden` | Optional. Comma-separated ids of the cards a board filter hides, at most 1000. Use whichever list is shorter |
+
+Send at most one of the two. Definitions with `filter_mode: "follow"` then count only the shown cards and return `"shown_only": true`; `"whole_lane"` definitions ignore the list. Ids that are not unarchived cards of this board match nothing. With neither parameter every definition counts every card in scope.
+
+```json
+[
+  {
+    "id": 12,
+    "uid": "3a9f1c2d7e4b8a05",
+    "shown_only": false,
+    "lanes": [
+      {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},
+      {"swimlane_id": 5, "value": null, "cards": 0, "without_number": 0}
+    ]
+  }
+]
+```
+
+| Lane field | Type | Description |
+|---|---|---|
+| `swimlane_id` | integer | The swimlane |
+| `value` | number \| null | The aggregate, or `null` when no card in scope has a number (shown as an em dash). A count is never `null` |
+| `cards` | integer | Cards in scope in this swimlane |
+| `without_number` | integer | Cards in scope with no numeric value for the field; left out of the aggregate |
+
+**Errors:** `400 Bad Request` if both `cards` and `hidden` are sent (`{"detail": "Send cards or hidden, not both."}`), more than 1000 ids are sent, or an entry is not a card id; `404` without access to the board.
+
+**WebSocket:** definition changes arrive as `computed_value.*` events ([reference](websockets.md#computed-value-events-since-13)); the numbers do not, so re-read `results/` on card and swimlane events.
+
+---
+
 ## Parent boards (since 1.3)
 
 ### `GET /api/v1/boards/{id}/parent-boards/`

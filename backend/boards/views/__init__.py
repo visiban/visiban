@@ -13,6 +13,7 @@ from .labels import LabelViewSet  # noqa: F401
 from .custom_fields import CustomFieldDefinitionViewSet  # noqa: F401
 from .field_sets import CustomFieldSetViewSet  # noqa: F401
 from .swimlane_custom_fields import SwimlaneCustomFieldDefinitionViewSet  # noqa: F401
+from .computed_values import ComputedValueDefinitionViewSet  # noqa: F401
 from .cards import CardViewSet, CardFilter  # noqa: F401
 from .card_query import CardQueryViewSet, CardQueryFilter, CardQuerySerializer  # noqa: F401
 

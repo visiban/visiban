@@ -5,7 +5,7 @@ from .views import (
     BoardViewSet, BoardTemplateListView, SampleBoardListView, SampleBoardDetailView,
     ColumnViewSet, SwimlaneViewSet, LabelViewSet, CardViewSet,
     CardQueryViewSet, CustomFieldDefinitionViewSet, CustomFieldSetViewSet,
-    SwimlaneCustomFieldDefinitionViewSet,
+    SwimlaneCustomFieldDefinitionViewSet, ComputedValueDefinitionViewSet,
     NotificationListView, NotificationMarkReadView, NotificationUnreadCountView,
     VersionView, JoinBoardView,
 )
@@ -38,6 +38,11 @@ boards_router.register(
     r"swimlane-custom-fields",
     SwimlaneCustomFieldDefinitionViewSet,
     basename="board-swimlane-custom-field",
+)
+boards_router.register(
+    r"computed-values",
+    ComputedValueDefinitionViewSet,
+    basename="board-computed-value",
 )
 
 urlpatterns = [

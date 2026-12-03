@@ -81,6 +81,13 @@ EVT_SWIMLANE_CUSTOM_FIELD_REORDERED = "swimlane_custom_field.reordered"
 # Hidden for one event. A new name, not a new shape of ``.updated`` (one row,
 # frozen) or ``.reordered`` (an order change, which webhook consumers act on).
 EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED = "swimlane_custom_field.bulk_updated"
+# Computed value definitions (#1851). Definition writes only: a card change
+# sends no computed_value frame, clients re-read GET computed-values/results/
+# on the card events they already receive.
+EVT_COMPUTED_VALUE_CREATED = "computed_value.created"
+EVT_COMPUTED_VALUE_UPDATED = "computed_value.updated"
+EVT_COMPUTED_VALUE_DELETED = "computed_value.deleted"
+EVT_COMPUTED_VALUE_REORDERED = "computed_value.reordered"
 
 EVT_CARD_CREATED = "card.created"
 EVT_CARD_UPDATED = "card.updated"
@@ -190,6 +197,10 @@ BOARD_CHANNEL_EVENTS: frozenset[str] = frozenset({
     EVT_SWIMLANE_CUSTOM_FIELD_DELETED,
     EVT_SWIMLANE_CUSTOM_FIELD_REORDERED,
     EVT_SWIMLANE_CUSTOM_FIELD_BULK_UPDATED,
+    EVT_COMPUTED_VALUE_CREATED,
+    EVT_COMPUTED_VALUE_UPDATED,
+    EVT_COMPUTED_VALUE_DELETED,
+    EVT_COMPUTED_VALUE_REORDERED,
     EVT_CARD_CREATED,
     EVT_CARD_UPDATED,
     EVT_CARD_DELETED,
@@ -221,6 +232,10 @@ DEPRECATED_BOARD_EVENTS: dict[str, str] = {}
 # Emitted names with deliberately no frontend handler. The reason string is not
 # decoration: without it the gate cannot tell a considered omission from a
 # forgotten one, which is the exact failure this whole job exists to catch.
+# Temporary (#1851): the backend and the API contract ship first, and the web
+# app's swimlane band and Board settings section, which handle these frames,
+# land in #1851's follow-up MR. That MR deletes these four entries; until then
+# API and MCP clients get the frames and the web app ignores them.
 INTENTIONALLY_UNHANDLED_BOARD_EVENTS: dict[str, str] = {
     EVT_BOARD_CREATED: (
         "Board-channel board.created can only reach a client already subscribed "
@@ -228,6 +243,26 @@ INTENTIONALLY_UNHANDLED_BOARD_EVENTS: dict[str, str] = {
         "that did not exist a moment ago. It is broadcast for symmetry with the "
         "group channel (where it does drive the boards list) and to put the row "
         "in the change feed; BoardView has nothing to do with it."
+    ),
+    EVT_COMPUTED_VALUE_CREATED: (
+        "Computed value definitions (#1851) ship backend-first; the web app's "
+        "band and settings handlers land in #1851's follow-up MR, which removes "
+        "this entry."
+    ),
+    EVT_COMPUTED_VALUE_UPDATED: (
+        "Computed value definitions (#1851) ship backend-first; the web app's "
+        "band and settings handlers land in #1851's follow-up MR, which removes "
+        "this entry."
+    ),
+    EVT_COMPUTED_VALUE_DELETED: (
+        "Computed value definitions (#1851) ship backend-first; the web app's "
+        "band and settings handlers land in #1851's follow-up MR, which removes "
+        "this entry."
+    ),
+    EVT_COMPUTED_VALUE_REORDERED: (
+        "Computed value definitions (#1851) ship backend-first; the web app's "
+        "band and settings handlers land in #1851's follow-up MR, which removes "
+        "this entry."
     ),
 }
 

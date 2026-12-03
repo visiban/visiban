@@ -806,6 +806,57 @@ export interface SwimlaneCustomFieldDefinition {
   created_at: string;
 }
 
+/** Calculation a computed value applies (#1851). */
+export type ComputedValueAggregate = 'sum' | 'average' | 'min' | 'max' | 'count';
+/** Which cards a computed value counts (#1851). */
+export type ComputedValueCardScope = 'all' | 'open' | 'label' | 'columns';
+/** Whether a computed value follows the board filter or counts the whole lane (#1851). */
+export type ComputedValueFilterMode = 'follow' | 'whole_lane';
+/** Where a computed value renders; only the swimlane band so far (#1851). */
+export type ComputedValuePlacement = 'swimlane';
+
+/**
+ * A board's computed value definition — mirrors
+ * `ComputedValueDefinitionSerializer` field for field (#1851).
+ * Read from `GET /boards/{id}/computed-values/`.
+ */
+export interface ComputedValueDefinition {
+  id: number
+  uid: string
+  position: number
+  label: string
+  aggregate: ComputedValueAggregate
+  /** Card number field id; null only for a count of cards. */
+  field: number | null
+  card_scope: ComputedValueCardScope
+  scope_label: number | null
+  scope_column_ids: number[]
+  filter_mode: ComputedValueFilterMode
+  placement: ComputedValuePlacement
+  created_at: string
+  updated_at: string
+}
+
+/** One swimlane's value — mirrors `ComputedValueLaneResultSerializer` (#1851). */
+export interface ComputedValueLaneResult {
+  swimlane_id: number
+  /** null when no card in scope has a number (shown as an em dash); a count is never null. */
+  value: number | null
+  cards: number
+  without_number: number
+}
+
+/**
+ * One definition's values — mirrors `ComputedValueResultSerializer` (#1851).
+ * Read from `GET /boards/{id}/computed-values/results/`.
+ */
+export interface ComputedValueResult {
+  id: number
+  uid: string
+  shown_only: boolean
+  lanes: ComputedValueLaneResult[]
+}
+
 /** A swimlane field's tier on the lane band (#2439). */
 export type LaneTier = "band" | "details" | "hidden";
 

@@ -22,7 +22,7 @@ from visiban import field_enforcement
 from visiban.colors import ColorValidationMixin
 from visiban.invite_email import InviteEmailField
 from visiban.parsers import first_lone_surrogate
-from visiban.request_shape import MAX_DB_INT
+from visiban.request_shape import MAX_DB_INT, id_in_db_range
 from visiban.query_fallbacks import note_fallback
 from visiban.exceptions import CodedValidationError
 from visiban.utils import MAX_ALLOWED_PRIORITIES_LENGTH, check_allowed_priorities_length
@@ -59,7 +59,7 @@ from .models import (
     ColumnEntryRequirement, Swimlane, Label, Card,
     CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
-    SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue,
+    SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, ComputedValueDefinition,
     CardGateTransition, StageTrack, SubColumn,
     validate_external_ref_ref, validate_external_ref_url,
 )
@@ -7909,3 +7909,163 @@ class CardGateTransitionSerializer(serializers.ModelSerializer):
     @extend_schema_field({"type": "string", "nullable": True})
     def get_actor(self, obj):
         return obj.actor.username if obj.actor_id else None
+
+
+_COMPUTED_DEFAULT_LABELS = {
+    ComputedValueDefinition.Aggregate.SUM: "{name} total",
+    ComputedValueDefinition.Aggregate.AVERAGE: "Average {name}",
+    ComputedValueDefinition.Aggregate.MIN: "Lowest {name}",
+    ComputedValueDefinition.Aggregate.MAX: "Highest {name}",
+    ComputedValueDefinition.Aggregate.COUNT: "{name} count",
+}
+
+
+def default_computed_value_label(aggregate, field):
+    """The band label when an admin leaves it empty, e.g. "Seats total" (#1851).
+
+    Derived on the server so API and MCP clients read the same label the band
+    shows. Truncated to the 24-character label cap.
+    """
+    name = field.name if field is not None else "Card"
+    template = _COMPUTED_DEFAULT_LABELS.get(aggregate, "{name}")
+    return template.format(name=name)[: ComputedValueDefinition.LABEL_MAX_LENGTH]
+
+
+class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
+    """A board's computed value definition (#1851): aggregate, field, scope.
+
+    ``position`` is read-only and changes only through ``reorder``. Every id
+    the body names (``field``, ``scope_label``, ``scope_column_ids``) must
+    belong to the board in context, which the view sets; without a board in
+    context validation fails rather than skipping the ownership checks (#1075).
+    """
+
+    field = serializers.PrimaryKeyRelatedField(
+        queryset=CustomFieldDefinition.objects.all(), allow_null=True, required=False,
+        help_text="Card number field the aggregate reads. Required unless aggregate is 'count'.",
+    )
+    scope_label = serializers.PrimaryKeyRelatedField(
+        queryset=Label.objects.all(), allow_null=True, required=False,
+        help_text="Label a 'label' card scope counts. Required when card_scope is 'label'.",
+    )
+    scope_column_ids = serializers.ListField(
+        child=serializers.IntegerField(), required=False,
+        max_length=ComputedValueDefinition.MAX_SCOPE_COLUMNS,
+        help_text="Column ids a 'columns' card scope counts. Required when card_scope is 'columns'.",
+    )
+    label = serializers.CharField(
+        max_length=ComputedValueDefinition.LABEL_MAX_LENGTH, allow_blank=True, required=False,
+        help_text="Label on the band, at most 24 characters. Empty derives one, e.g. 'Seats total'.",
+    )
+
+    def get_fields(self):
+        # Scope the related querysets to the board in context, so an id on
+        # another board and an id that does not exist give the same error (no
+        # cross-board existence oracle). No board in context: nothing resolves
+        # (#1075), and validate() rejects the body anyway.
+        fields = super().get_fields()
+        board = self.context.get("board")
+        if board is None:
+            fields["field"].queryset = CustomFieldDefinition.objects.none()
+            fields["scope_label"].queryset = Label.objects.none()
+        else:
+            fields["field"].queryset = CustomFieldDefinition.objects.filter(board=board)
+            fields["scope_label"].queryset = Label.objects.filter(board=board)
+        return fields
+
+    class Meta:
+        model = ComputedValueDefinition
+        fields = [
+            "id", "uid", "position", "label", "aggregate", "field", "card_scope",
+            "scope_label", "scope_column_ids", "filter_mode", "placement",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "uid", "position", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        board = self.context.get("board")
+        if board is None:
+            # Deny on absent input (#1075): without a board the ownership
+            # checks below cannot run, so nothing is valid.
+            raise serializers.ValidationError("Board context is required.")
+        instance = self.instance
+
+        def current(name, default=None):
+            if name in attrs:
+                return attrs[name]
+            return getattr(instance, name, default) if instance is not None else default
+
+        aggregate = current("aggregate", ComputedValueDefinition.Aggregate.SUM)
+        field = current("field")
+        if field is not None:
+            if field.board_id != board.id:
+                raise serializers.ValidationError({"field": "Field not found on this board."})
+            if "field" in attrs and field.field_type != CustomFieldDefinition.FieldType.NUMBER:
+                raise serializers.ValidationError({"field": "Only number fields can be aggregated."})
+        elif aggregate != ComputedValueDefinition.Aggregate.COUNT:
+            raise serializers.ValidationError(
+                {"field": "A number field is required for this calculation."}
+            )
+
+        scope = current("card_scope", ComputedValueDefinition.CardScope.ALL)
+        scope_label = current("scope_label")
+        if scope_label is not None and scope_label.board_id != board.id:
+            raise serializers.ValidationError({"scope_label": "Label not found on this board."})
+        if scope == ComputedValueDefinition.CardScope.LABEL and scope_label is None:
+            raise serializers.ValidationError({"scope_label": "Choose a label for this scope."})
+        if scope != ComputedValueDefinition.CardScope.LABEL and "card_scope" in attrs:
+            attrs["scope_label"] = None
+
+        column_ids = current("scope_column_ids", [])
+        if "scope_column_ids" in attrs:
+            column_ids = list(dict.fromkeys(attrs["scope_column_ids"]))
+            # An id past the database integer range would raise OverflowError
+            # in the pk__in lookup (a 500); reject it like any foreign id.
+            if not all(id_in_db_range(i) for i in column_ids):
+                raise serializers.ValidationError(
+                    {"scope_column_ids": "Every column must be on this board."}
+                )
+            found = set(board.columns.filter(pk__in=column_ids).values_list("id", flat=True))
+            if len(found) != len(column_ids):
+                raise serializers.ValidationError(
+                    {"scope_column_ids": "Every column must be on this board."}
+                )
+            attrs["scope_column_ids"] = column_ids
+        if scope == ComputedValueDefinition.CardScope.COLUMNS and not column_ids:
+            raise serializers.ValidationError(
+                {"scope_column_ids": "Choose at least one column for this scope."}
+            )
+        if scope != ComputedValueDefinition.CardScope.COLUMNS and "card_scope" in attrs:
+            attrs["scope_column_ids"] = []
+
+        label = current("label", "")
+        if not (label or "").strip():
+            attrs["label"] = default_computed_value_label(aggregate, field)
+        else:
+            attrs["label"] = label.strip()
+        return attrs
+
+
+class ComputedValueLaneResultSerializer(serializers.Serializer):
+    """One swimlane's value for one definition. Schema only; built by the service."""
+
+    swimlane_id = serializers.IntegerField()
+    value = serializers.FloatField(
+        allow_null=True,
+        help_text="The aggregate, or null when no card in scope has a number (shown as an em dash). A count is never null.",
+    )
+    cards = serializers.IntegerField(help_text="Cards in scope in this swimlane.")
+    without_number = serializers.IntegerField(
+        help_text="Cards in scope with no numeric value for the field; left out of the aggregate.",
+    )
+
+
+class ComputedValueResultSerializer(serializers.Serializer):
+    """One definition's per-swimlane values (#1851). Schema only."""
+
+    id = serializers.IntegerField()
+    uid = serializers.CharField()
+    shown_only = serializers.BooleanField(
+        help_text="True when the value counts only the shown cards the request named.",
+    )
+    lanes = ComputedValueLaneResultSerializer(many=True)

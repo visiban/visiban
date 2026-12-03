@@ -83,7 +83,10 @@ copy_tree "$TMP/drift"
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])
 lines = p.read_text().splitlines(keepends=True)
-hits = [i for i, l in enumerate(lines) if "EVT_LABEL_DELETED" in l]
+# record_cascade_updated (#1851) is a second broadcast in the same handler; the
+# gate sees through the helper, so it must go too or the write still broadcasts.
+hits = [i for i, l in enumerate(lines)
+        if "EVT_LABEL_DELETED" in l or "record_cascade_updated" in l]
 assert hits, "fixture drift: labels.py no longer emits label.deleted"
 for i in reversed(hits):
     lines[i] = "            pass\n"

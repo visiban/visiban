@@ -227,6 +227,19 @@ LOOP_FANOUT_BY_DESIGN: dict[str, str] = {
         "publish with on_commit, so a request that fails afterward rolls the "
         "writes and the events back together."
     ),
+    "backend/boards/services/computed_values.py::record_cascade_deleted": (
+        "One computed_value.deleted per definition a custom field delete "
+        "cascaded (#1851), each with its own id and uid, to the one board "
+        "channel. Bounded by the per-board definition cap (8). "
+        "record_board_event() defers each publish with on_commit."
+    ),
+    "backend/boards/services/computed_values.py::record_cascade_updated": (
+        "One computed_value.updated per definition a label delete rewrote "
+        "(#1851; scope_label is SET_NULL), each with its own serializer "
+        "payload, to the one board channel. Bounded by the per-board "
+        "definition cap (8). record_board_event() defers each publish with "
+        "on_commit."
+    ),
     "backend/boards/services/stages.py::record_lane_updates": (
         "One swimlane.updated per lane whose track exceptions changed: a stage "
         "save (#1921), or a column or field delete that removed a field's last "

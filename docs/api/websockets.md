@@ -228,7 +228,7 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 |---|---|---|
 | `label.created` | New label created | Full `LabelSerializer` object |
 | `label.updated` | Label renamed or recolored | Full `LabelSerializer` object |
-| `label.deleted` | Label deleted | `{ "label_uid": <string> }` |
+| `label.deleted` | Label deleted. A `computed_value.updated` follows for each computed value scoped to the label, with `scope_label: null` (since 1.3, #1851) | `{ "label_uid": <string> }` |
 
 ### Custom field events (since 1.2)
 
@@ -239,7 +239,7 @@ payload carries the card's `custom_field_values`. Since 1.3 (#2651) it also carr
 |---|---|---|
 | `custom_field.created` | New custom field definition created | Full `CustomFieldDefinitionSerializer` object |
 | `custom_field.updated` | Any change to the definition: name, type, choices, pinning, help text, number format, choice colors, or thresholds (since 1.3). The payload is the full definition after the change, with no previous values. *(since 1.3)* When `is_dimension` changes, cards change too (turning it off deletes their dimension plans; turning it on adds `dimension_states`) and no `card.*` event says so: re-read the board (#2830) | Full `CustomFieldDefinitionSerializer` object |
-| `custom_field.deleted` | Definition deleted (and every card value with it). When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3, #2275) | `{ "custom_field_uid": <string> }` |
+| `custom_field.deleted` | Definition deleted (and every card value with it). When it was the board's `swimlane_rollup_field`, a `board.updated` with `swimlane_rollup_field: null` follows it (since 1.3, #2275). A `computed_value.deleted` follows for each computed value that read the field (since 1.3, #1851) | `{ "custom_field_uid": <string> }` |
 | `custom_field.reordered` | Definition order changed | `{ "custom_fields": [<CustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
 
 ### Field set events (since 1.3)
@@ -268,6 +268,25 @@ arrives as `swimlane.updated`, whose payload carries the swimlane's
 | `swimlane_custom_field.deleted` | Definition deleted (and every swimlane value with it) | `{ "swimlane_custom_field_uid": <string> }` |
 | `swimlane_custom_field.reordered` | Definition order changed | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — all definitions in new order |
 | `swimlane_custom_field.bulk_updated` | *(1.3+, #2712)* One write changed several definitions at once. Today that is the first write that sets lane field tiers on a board whose fields have none (a `band_visibility` change, a new field, or a `lane_details_cap` change), which gives every field its tier | `{ "swimlane_custom_fields": [<SwimlaneCustomFieldDefinitionSerializer>, ...] }` — only the definitions that changed, in position order. Replace each by `id`, all in one step. The same rows then follow as one `swimlane_custom_field.updated` each, for clients that predate this event; a client that applied this event can apply them again with no change. Applying only those per-row events, one at a time, can show a field as hidden on the lane band for one frame |
+
+### Computed value events (since 1.3)
+
+Definition changes only (#1851). A computed value's **numbers** are not sent on the
+socket: they change whenever a card's value, column, swimlane or archive state changes,
+so re-read [`GET /api/v1/boards/{id}/computed-values/results/`](../features/computed-values.md#api)
+on the card and swimlane events you already handle.
+
+| Event | Trigger | `data` shape |
+|---|---|---|
+| `computed_value.created` | Admin added a computed value | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.updated` | Admin changed a computed value's label, calculation, field, card scope or filter behavior | Full `ComputedValueDefinitionSerializer` object |
+| `computed_value.deleted` | Admin removed a computed value | `{ "id": <int>, "uid": <string> }` |
+| `computed_value.reordered` | Band order changed | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
+
+Deleting the number field a computed value reads deletes the computed value too, and sends
+one `computed_value.deleted` per computed value after `custom_field.deleted`. Deleting the
+label a computed value is scoped to clears its `scope_label` and sends one
+`computed_value.updated` per computed value after `label.deleted`.
 
 !!! warning "Admin-only values never travel over the board channel"
     A board's WebSocket group holds every role at once, so every `swimlane.updated`
