@@ -285,13 +285,15 @@ class ChildrenChangedPingTests(_RollupFixture, TestCase):
         self.assertEqual(self._pings(), [(self.pboard.pk, {"parent_id": self.parent.pk})])
         BoardEvent.objects.filter(event="card.children_changed").delete()
 
-    def test_column_move_pings_and_lane_move_does_not(self):
+    def test_column_move_and_lane_move_each_ping_once(self):
         lane2 = _make_swimlane(self.cboard, name="lane two")
         move = f"{self.cbase}{self.todo.pk}/move/"
         with self.captureOnCommitCallbacks(execute=True):
             res = self.client.post(move, {"column_id": self.col_c.pk, "swimlane_id": lane2.pk, "position": 0}, format="json")
         self.assertEqual(res.status_code, 200, res.content)
-        self.assertEqual(self._pings(), [])
+        # A lane move changes no rollup state, but Children mode shows the
+        # child's lane, so it sends the same ids-only ping (#2850).
+        self._expect_one()
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(move, {"column_id": self.col_doing.pk, "swimlane_id": lane2.pk, "position": 0}, format="json")
         self._expect_one()
@@ -569,7 +571,8 @@ class ColumnBulkPingTests(_RollupFixture, TestCase):
         # ids-free ``{"parent_ids": []}`` Children mode re-read when the column
         # list changes (#2654, tested in test_children_mode_pings_2654).
         rows = BoardEvent.objects.filter(event=self.EVT).order_by("pk").values_list("board_id", "data")
-        return [(b, d) for b, d in rows if d != {"parent_ids": []}]
+        # The throttled column-count frame (#2849) is tested in test_children_mode_pings_2849.
+        return [(b, d) for b, d in rows if d != {"parent_ids": []} and "recheck_after_s" not in d]
 
     def _expect_one(self, parent_ids=None):
         self.assertEqual(self._pings(), [(self.pboard.pk, {"parent_ids": parent_ids or [self.parent.pk]})])
@@ -798,7 +801,8 @@ class ColumnDeleteBulkPingTests(_RollupFixture, TestCase):
         # ids-free ``{"parent_ids": []}`` Children mode re-read when the column
         # list changes (#2654, tested in test_children_mode_pings_2654).
         rows = BoardEvent.objects.filter(event=self.EVT).order_by("pk").values_list("board_id", "data")
-        return [(b, d) for b, d in rows if d != {"parent_ids": []}]
+        # The throttled column-count frame (#2849) is tested in test_children_mode_pings_2849.
+        return [(b, d) for b, d in rows if d != {"parent_ids": []} and "recheck_after_s" not in d]
 
     def _delete(self, column, board=None):
         with self.captureOnCommitCallbacks(execute=True):

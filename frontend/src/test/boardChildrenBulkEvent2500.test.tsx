@@ -23,19 +23,25 @@ import type { BoardContextType } from '../contexts/BoardContext'
 const { getOnEvent } = vi.hoisted(() => {
   let _onEvent: ((e: BoardEvent) => void) | null = null
   let _onReconnected: (() => void) | undefined
+  let _onFirstConnected: (() => void) | undefined
   return {
     getOnEvent: {
-      capture: (cb: (e: BoardEvent) => void, onReconnected?: () => void) => { _onEvent = cb; _onReconnected = onReconnected },
+      capture: (cb: (e: BoardEvent) => void, onReconnected?: () => void, onFirstConnected?: () => void) => {
+        _onEvent = cb
+        _onReconnected = onReconnected
+        _onFirstConnected = onFirstConnected
+      },
       dispatch: (e: BoardEvent) => _onEvent?.(e),
       reconnect: () => _onReconnected?.(),
+      firstConnect: () => _onFirstConnected?.(),
     },
   }
 })
 
 let mockSearchParams = new URLSearchParams()
 vi.mock('../hooks/useBoardSocket', () => ({
-  useBoardSocket: (_boardId: number, onEvent: (e: BoardEvent) => void, options?: { onReconnected?: () => void }) => {
-    getOnEvent.capture(onEvent, options?.onReconnected)
+  useBoardSocket: (_boardId: number, onEvent: (e: BoardEvent) => void, options?: { onReconnected?: () => void; onFirstConnected?: () => void }) => {
+    getOnEvent.capture(onEvent, options?.onReconnected, options?.onFirstConnected)
     return { connected: true, status: 'connected', lastEventAt: null, reconnectAttempt: 0 }
   },
 }))
@@ -403,6 +409,161 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
     expect(signal()).toBe('2')
     expect(screen.getByTestId('card-detail').getAttribute('data-refresh-signal')).toBe('0')
     spy.mockRestore()
+  })
+
+  it("a child-board column rename's empty-list frame refreshes the open parent's Children tab (#2852)", async () => {
+    const spy = vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue(rollup)
+    const leafRollup = { visible: true as const, total: 0, done: 0, doing: 0, todo: 0, blocked: 0, last_moved_at: null }
+    mockBoardContextValue = makeContext({ board: makeBoard({
+      cards_can_have_children: true,
+      cards: [makeCard({ id: 7, children_rollup: rollup }), makeCard({ id: 8, uid: 'crd008', children_rollup: leafRollup })],
+    }) })
+    render(<BoardView />)
+    await act(async () => {})
+    const signal = () => screen.getByTestId('card-detail').getAttribute('data-children-refresh-signal')
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 7 } })) })
+    // What the server sends on a child-board column rename (#2654): no parent id, no reload.
+    await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [] } }) })
+    expect(signal()).toBe('1')
+    // A column-count frame (#2849) does not: the tab shows no column counts.
+    await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 10 } }) })
+    expect(signal()).toBe('1')
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('an empty-list frame does not refresh the tab of an open card known to have no children (#2852)', async () => {
+    const leafRollup = { visible: true as const, total: 0, done: 0, doing: 0, todo: 0, blocked: 0, last_moved_at: null }
+    mockBoardContextValue = makeContext({ board: makeBoard({
+      cards_can_have_children: true, cards: [makeCard({ id: 8, uid: 'crd008', children_rollup: leafRollup })],
+    }) })
+    render(<BoardView />)
+    await act(async () => {})
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:open-card', { detail: { cardId: 8 } })) })
+    await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [] } }) })
+    expect(screen.getByTestId('card-detail').getAttribute('data-children-refresh-signal')).toBe('0')
+  })
+
+  it('a column-count frame re-reads Children mode now and once more when its window ends (#2849)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
+    const spy = vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue(rollup)
+    try {
+      const ctx = makeContext({ board: parentBoard() })
+      mockBoardContextValue = ctx
+      render(<BoardView />)
+      await act(async () => {})
+      const before = view.mock.calls.length
+      const frame = { event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 10 } }
+      await act(async () => { getOnEvent.dispatch(frame) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(before + 1)
+      // A second frame 3 s in restarts the window: no read at the first window's end...
+      await act(async () => { getOnEvent.dispatch(frame) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(before + 2)
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+      expect(view.mock.calls.length).toBe(before + 2)
+      // ...and one trailing read when the second window ends.
+      await act(async () => { await vi.advanceTimersByTimeAsync(5500) })
+      expect(view.mock.calls.length).toBe(before + 3)
+      await act(async () => { await vi.advanceTimersByTimeAsync(20000) })
+      expect(view.mock.calls.length).toBe(before + 3)
+      expect(spy).not.toHaveBeenCalled()
+      expect(ctx.silentReload).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      view.mockRestore()
+      spy.mockRestore()
+      random.mockRestore()
+    }
+  })
+
+  it('re-reads Children mode once, one window after it loads and after a reconnect (#2849)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
+    mockSearchParams = new URLSearchParams('show=children')
+    try {
+      mockBoardContextValue = makeContext({ board: parentBoard() })
+      render(<BoardView />)
+      await act(async () => {})
+      const loaded = view.mock.calls.length
+      expect(loaded).toBeGreaterThan(0)
+      await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+      expect(view.mock.calls.length).toBe(loaded)
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(loaded + 1)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      expect(view.mock.calls.length).toBe(loaded + 1)
+      // A reconnect reads at once, then once more a window later, and no more.
+      await act(async () => { getOnEvent.reconnect() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(loaded + 2)
+      await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+      expect(view.mock.calls.length).toBe(loaded + 3)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      expect(view.mock.calls.length).toBe(loaded + 3)
+    } finally {
+      mockSearchParams = new URLSearchParams()
+      vi.useRealTimers()
+      view.mockRestore()
+      random.mockRestore()
+    }
+  })
+
+  it("restarts the load recheck from the socket's first connect (#2849)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
+    mockSearchParams = new URLSearchParams('show=children')
+    try {
+      mockBoardContextValue = makeContext({ board: parentBoard() })
+      render(<BoardView />)
+      await act(async () => {})
+      const loaded = view.mock.calls.length
+      expect(loaded).toBeGreaterThan(0)
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      await act(async () => { getOnEvent.firstConnect() })
+      // Render + 14 s: past the load's own recheck (12.5 s), short of connect + 12.5 s.
+      await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+      expect(view.mock.calls.length).toBe(loaded)
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(loaded + 1)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      expect(view.mock.calls.length).toBe(loaded + 1)
+    } finally {
+      mockSearchParams = new URLSearchParams()
+      vi.useRealTimers()
+      view.mockRestore()
+      random.mockRestore()
+    }
+  })
+
+  it('ignores a non-positive or non-numeric recheck_after_s (#2849)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
+    try {
+      mockBoardContextValue = makeContext({ board: parentBoard() })
+      render(<BoardView />)
+      await act(async () => {})
+      const before = view.mock.calls.length
+      await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: 0 } }) })
+      await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [], recheck_after_s: '10' } }) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      // The one throttled read the frames ask for, and no trailing one.
+      expect(view.mock.calls.length).toBe(before + 1)
+    } finally {
+      vi.useRealTimers()
+      view.mockRestore()
+      random.mockRestore()
+    }
   })
 })
 

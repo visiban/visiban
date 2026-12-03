@@ -1831,7 +1831,7 @@ class CardMutationQueryCountTests(TestCase):
     # the moved card's parent so its board gets the ids-only
     # card.children_changed ping. Constant: one query whatever the card.
     BUDGET_MOVE_COLUMN_CHANGE = 33  # +1 #1922: dimension_plans prefetch (constant); measured 31 (30 pre-#2210, 29 pre-#1883; was 25 pre-#449, 24 pre-#371)
-    BUDGET_MOVE_REORDER = 26        # +1 #1922: dimension_plans prefetch (constant); measured 24 (25 pre-#1883; was 20 pre-#449, 19 pre-#371)
+    BUDGET_MOVE_REORDER = 27        # +1 #2850: announce_child_shown_changed reads the moved card's parent links on a reorder or lane move (none on a parent tier); measured 27. +1 #1922: dimension_plans prefetch (constant); measured 24 (25 pre-#1883; was 20 pre-#449, 19 pre-#371)
     # Archive, unarchive and destroy each carry one further query: the lookup
     # of the cards this one actively blocks, whose blocker_count moves when it
     # leaves the board and which therefore need their own `card.updated` frame

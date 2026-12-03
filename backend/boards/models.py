@@ -3421,6 +3421,20 @@ def clear_assigned_by_of_deleted_assignee(sender, instance, **kwargs):
     Card._base_manager.filter(assignee=instance).update(assigned_by=None)
 
 
+@receiver(pre_delete, sender=settings.AUTH_USER_MODEL, dispatch_uid="boards_ping_parents_of_deleted_assignee")
+def ping_parents_of_deleted_assignee_children(sender, instance, **kwargs):
+    """Tell parent boards that a deleted user's child cards lose their assignee (#2851).
+
+    The ``SET_NULL`` runs after ``pre_delete`` with no save, so no card write
+    path sends the #2654 Children ping. Read here, while the cards still name
+    the user; the frames publish on commit of the deletion, so a rolled-back
+    deletion sends nothing.
+    """
+    from .services.card_links import announce_deleted_assignee_children
+
+    announce_deleted_assignee_children(instance)
+
+
 @receiver(pre_delete, sender=settings.AUTH_USER_MODEL, dispatch_uid="boards_revoke_deleted_creator_links")
 def revoke_board_invite_links_of_deleted_creator(sender, instance, **kwargs):
     """Revoke a user's pending board invite links before the user row goes (#1578).
