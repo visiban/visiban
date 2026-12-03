@@ -82,3 +82,10 @@ class NonFiniteNumberTests(TestCase):
 
     def test_share_link_expires_in_days(self):
         self._assert_400("post", f"{self.base}/share/", '{"expires_in_days": 1e999}')
+
+    def test_move_group_id(self):
+        # A malformed group id is the same 404 as an unknown one.
+        response = self.client.post(
+            f"{self.base}/move-group/", '{"group_id": 1e999}', content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 404, response.content)
