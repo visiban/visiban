@@ -97,6 +97,16 @@ test.describe('child board settings at 390px', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
+  test('the blocked-reasons group is readable in dark at 390px', async ({ page }) => {
+    const dialog = await openRules(page, 'dark', 'default-of')
+    const link = dialog.getByRole('link', { name: 'Change on Pipeline' })
+    await expect(link).toBeVisible()
+    const ratio = contrastRatio(await textColor(link), await surfaceColor(link))
+    expect(ratio).toBeGreaterThanOrEqual(4.5)
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
   test('a failed blockers read stays readable at 390px', async ({ page }) => {
     const dialog = await openRules(page, 'dark', 'fail')
     await expect(dialog.getByTestId('children-blockers-unavailable')).toBeVisible()
