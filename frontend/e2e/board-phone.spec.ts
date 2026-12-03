@@ -429,11 +429,11 @@ test.describe('board phone layout', () => {
     }).toPass({ timeout: 5_000 })
   })
 
-  test('the tab strip fade is on at 320px once the Lens tab mounts late, with no scroll (#2395)', async ({ page }) => {
-    // #2763: the History tab left the strip (Board, Summary, Analytics, Lens remain), so 390px no longer
-    // overflows once Lens mounts. 320px keeps the strip honestly overflowing, which is what the late-tab
-    // observer (#2395) needs to be exercised against.
-    await page.setViewportSize({ width: 320, height: 700 })
+  test('the tab strip fade is on at 280px once the Lens tab mounts late, with no scroll (#2395)', async ({ page }) => {
+    // The late-tab observer (#2395) needs a strip that honestly overflows. The History tab (#2763) and the
+    // Analytics Beta chip (#2647) are gone, and the four plain-text tabs (284px on Linux) fit the 296px strip
+    // at 320px. 280px leaves a 256px strip, so they overflow with room to spare for font differences.
+    await page.setViewportSize({ width: 280, height: 700 })
     const lensUser = { ...USER, git_lens_enabled: true }
     await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, async (route) => {
       await new Promise((r) => setTimeout(r, 1500))
