@@ -37,7 +37,7 @@ export async function routeAuth(page: Page): Promise<void> {
   )
   // Boards list — the sidebar calls both GET /boards/ and GET /boards/?starred=true.
   // Match both with an explicit starred handler and a fallback for the bare list.
-  await page.route(/\/api\/v1\/boards\/(\?starred=true)?$/, (route) =>
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, results: [BOARD_LIST_ITEM] }) }),
   )
   // Upstream/downstream pairs for the drawer and switcher (#2643). The shell fetches this on every mount;

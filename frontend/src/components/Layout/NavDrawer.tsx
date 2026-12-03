@@ -241,8 +241,13 @@ export default function NavDrawer({ user }: { user: User }) {
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
                       <span className="min-w-0 truncate">{d.name}</span>
                       {home !== ownHome && (
-                        <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs text-fg-tertiary">{home}</span>
+                        <>
+                          <span className="sr-only">, in </span>
+                          <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs text-fg-tertiary">{home}</span>
+                        </>
                       )}
+                      {/* After the visible text, not an aria-label (WCAG 2.5.3, axe label-content-name-mismatch). */}
+                      <span className="sr-only">, downstream of {b.name}</span>
                     </Link>
                   </li>
                 );
@@ -288,8 +293,9 @@ export default function NavDrawer({ user }: { user: User }) {
           >
             <FolderIcon className="w-4 h-4 text-fg-tertiary" />
             <span className="flex-1 truncate">{node.group.name}</span>
+            <span className="sr-only">, group, </span>
             <span className="text-xs text-fg-tertiary tabular-nums">
-              {countBoards(node)}<span className="sr-only"> boards</span>
+              {countBoards(node)}<span className="sr-only">{countBoards(node) === 1 ? " board" : " boards"}</span>
             </span>
           </Link>
           {upstreamIn(node).length > 0 && (

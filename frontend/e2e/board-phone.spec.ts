@@ -1213,7 +1213,7 @@ const REMAINING: Array<[string, string | RegExp, Extra, (page: Page) => Promise<
   ['Connect provider', '', { user: { pending_connect_provider: 'github', pending_connect_identity: 'someone' }, start: '/' }, async () => {}],
   ['Join a group', 'Join a group', {
     start: '/',
-    setup: async (page) => { await page.route(/\/api\/v1\/boards\/(\?starred=true)?$/, (r) => r.fulfill({ json: { count: 0, results: [] } })) },
+    setup: async (page) => { await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (r) => r.fulfill({ json: { count: 0, results: [] } })) },
   }, async (page) => { await page.getByRole('button', { name: /invite link/i }).first().dispatchEvent('click') }],
   ['Create group', 'New Group', { start: '/' }, async (page) => { await page.getByRole('button', { name: 'New group' }).first().dispatchEvent('click') }],
   ['Move board', 'Move board', { start: '/' }, async (page) => {

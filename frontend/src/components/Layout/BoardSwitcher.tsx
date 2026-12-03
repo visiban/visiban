@@ -175,6 +175,7 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                       >
                         <StatusDot tone={o.tone} />
                         <span className={`flex-1 truncate${current ? " font-medium text-fg" : ""}`}>{o.name}</span>
+                        {o.meta && o.metaIsGroup && <span className="sr-only">, in </span>}
                         {o.meta && <span className="shrink-0 max-w-[10rem] truncate text-xs text-fg-tertiary">{o.meta}</span>}
                         {!o.meta && current && <span className="text-xs text-fg-tertiary">Current</span>}
                         {!o.meta && !current && o.ago && <span className="text-xs text-fg-tertiary">{o.ago}</span>}

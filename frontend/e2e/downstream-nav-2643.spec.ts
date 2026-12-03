@@ -30,7 +30,7 @@ async function mock(page: Page) {
   await routeBoard(page)
   const json = (body: unknown) => (route: { fulfill: (o: object) => Promise<void> }) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-  await page.route(/\/api\/v1\/boards\/(\?starred=true)?$/, json({ count: BOARDS.length, results: BOARDS }))
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, json({ count: BOARDS.length, results: BOARDS }))
   await page.route(/\/api\/v1\/groups\/(\?starred=true)?$/, json({ count: GROUPS.length, results: GROUPS }))
   await page.route('**/api/v1/boards/flows/', json({ links: LINKS }))
 }
@@ -60,6 +60,8 @@ test.describe('downstream boards in the nav (#2643)', () => {
 
     const list = drawer.getByRole('list', { name: 'Downstream of Test Board' })
     await expect(list.getByRole('link')).toHaveCount(5)
+    // The accessible name carries the relation, computed from content.
+    await expect(list.getByRole('link', { name: /, downstream of Test Board$/ }).first()).toBeVisible()
     await scan(page, 'the drawer with a downstream list open')
 
     await list.getByRole('button', { name: /Show all 6/ }).click()

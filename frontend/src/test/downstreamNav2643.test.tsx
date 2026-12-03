@@ -12,6 +12,7 @@ import type { Board, BoardFlowLink, Group, User } from '../types'
 const mockListBoardFlows = vi.fn()
 vi.mock('../api/boards', () => ({
   listBoards: vi.fn(() => Promise.resolve([])),
+  listAllBoards: vi.fn(() => Promise.resolve([])),
   listStarredBoards: vi.fn(() => Promise.resolve([])),
   listBoardFlows: () => mockListBoardFlows(),
 }))
@@ -130,7 +131,7 @@ describe('switcher flow sections (#2643)', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Sales Pipeline, switch board' }))
     const down = screen.getByRole('group', { name: 'Downstream of Sales Pipeline' })
-    expect(within(down).getByRole('option', { name: /Customer Onboarding\s*Delivery\s*, downstream of Sales Pipeline/ })).toHaveTextContent('Delivery')
+    expect(within(down).getByRole('option', { name: /Customer Onboarding\s*,\s*in\s+Delivery\s*,\s*downstream of Sales Pipeline$/ })).toHaveTextContent('Delivery')
     expect(screen.getByRole('group', { name: 'Upstream of Sales Pipeline' })).toBeInTheDocument()
   })
 })
@@ -152,7 +153,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(toggle).toHaveTextContent('2')
     // Sales Pipeline is listed under its group, which keeps its own name and count.
     expect(screen.getByRole('list', { name: 'Boards in Revenue that feed other boards' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Revenue 2 boards' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^Revenue\s*,\s*group\s*,\s*2\s+boards$/ })).toBeInTheDocument()
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const list = screen.getByRole('list', { name: 'Downstream of Sales Pipeline' })
@@ -160,6 +161,9 @@ describe('NavDrawer downstream boards (#2643)', () => {
     expect(screen.getByText('Feeds 2 boards, from card links')).toHaveAttribute('aria-hidden', 'true')
     const row = within(list).getByRole('link', { name: /^Customer Onboarding/ })
     expect(row).toHaveTextContent('Delivery')
+    // Relation and home group are in the name from content (no aria-label).
+    expect(within(list).getByRole('link', { name: /Customer Onboarding\s*,\s*in\s+Delivery\s*,\s*downstream of Sales Pipeline$/ })).toBe(row)
+    expect(within(list).getByRole('link', { name: /^Partner Onboarding\s*,\s*downstream of Sales Pipeline$/ })).toBeInTheDocument()
     // Same group as the upstream board: no home-group meta.
     expect(within(list).getByRole('link', { name: /Partner Onboarding/ })).not.toHaveTextContent('Revenue')
     expect(JSON.parse(localStorage.getItem('visiban.navDownstream')!)).toEqual({ open: [1], all: [] })

@@ -101,7 +101,7 @@ export const listAllBoards = async () => {
     const { data } = await client.get<{ count: number; results: Board[] }>("/api/v1/boards/", { params: { offset, page_size: 200 } });
     boards.push(...data.results);
     offset += data.results.length;
-    if (data.results.length === 0 || offset >= data.count) return boards;
+    if (data.results.length === 0 || offset >= (data.count ?? offset)) return boards;
   }
 };
 
