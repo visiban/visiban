@@ -108,21 +108,32 @@ def _call_export(board, user, export_format):
 
 
 def _csv_bytes(raw, archived_ids):
-    """The CSV the gallery ships: personas renamed, LF line endings, no archived history cards."""
+    """The CSV the gallery ships: personas renamed, LF line endings, no archived history cards.
+
+    ``Card ID`` is the database pk in the board export. A sample must not carry
+    it: the pk depends on how many rows the database already holds, and on
+    Postgres a rolled-back seed still advances the sequence, so two exports
+    would differ. The cards are numbered 1..N in the order the exporter wrote
+    them, which is what the committed CSVs have always had. ``Card ID`` is the
+    only pk-valued column the CSV export writes (``views/import_export.py``);
+    a future column that refers to a card must be remapped through ``number``.
+    """
     rows = list(csv.reader(io.StringIO(raw.decode("utf-8"), newline="")))
     header, body = rows[0], rows[1:]
     free_text = {i for i, name in enumerate(header) if name in ("Title", "Description") or name.startswith("Custom:")}
     card_id = header.index("Card ID")
+    # The CSV is the board's face: the archived history behind the Analytics
+    # tab has no place in it, and a CSV import has nowhere to put it.
+    body = [row for row in body if row[card_id] not in archived_ids]
+    number = {row[card_id]: str(n) for n, row in enumerate(body, start=1)}
     out = io.StringIO(newline="")
     writer = csv.writer(out, lineterminator="\n")
     writer.writerow(header)
     for row in body:
-        # The CSV is the board's face: the archived history behind the Analytics
-        # tab has no place in it, and a CSV import has nowhere to put it.
-        if row[card_id] in archived_ids:
-            continue
         writer.writerow(
-            cell if i in free_text else _PERSONA_RE.sub(lambda m: PERSONA_TO_SAMPLE_USER[m.group(1)], cell)
+            number[cell] if i == card_id
+            else cell if i in free_text
+            else _PERSONA_RE.sub(lambda m: PERSONA_TO_SAMPLE_USER[m.group(1)], cell)
             for i, cell in enumerate(row)
         )
     return out.getvalue().encode("utf-8")

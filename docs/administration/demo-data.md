@@ -141,12 +141,17 @@ The [import gallery's samples](../getting-started/sample-boards.md) are still wr
 cd backend
 python manage.py export_sample_boards           # rewrite the sample files
 python manage.py export_sample_boards --check   # fail if a committed file differs
+python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging)
 ```
 
+- **Development and CI only.** Like `seed_demo_data`, the command (`--check` included) refuses to run when `DEBUG` is `False` unless `--force` is passed. The export seeds the demo boards and accounts into the database it runs against, and the seeder re-applies the passwords of any existing `admin`, `maya`, `jordan` and `visitor` accounts before the rollback undoes it, so never point it at a live database.
 - An exported sample ships the generic cast `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
+- No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
-- `SampleBoardDriftTests` runs `--check`. Today it guards only the manifest and the two generated docs tables; it will also catch a change to a demo board, the exporter, date shifting or the seed history helpers once a board carries a `gallery` entry.
-- **Remaining work:** the exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted (#2774).
+- `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). Today it guards only the manifest and the two generated docs tables; once a board carries a `gallery` entry it will also catch a change to that demo board, the exporter or the seed history helpers.
+- **Remaining work** (#2774):
+    - The exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted.
+    - The next change ports the Sales Territory (Overlay) board to the ORM spec with a `gallery` entry (id `sales_overlay`), makes the generator skip `sales_overlay.json`, and compares that sample against what `seed_demo_data` builds at run time.
 
 ### Accounts
 

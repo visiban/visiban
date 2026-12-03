@@ -19,13 +19,14 @@ from unittest import mock
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from boards.management.commands import _sample_export as sample_export
 from boards.management.commands._demo_site_data import BOARDS
 from django.contrib.auth import get_user_model
 
 from boards.models import Board
+from boards.tests.conftest import _make_board, _make_card, _make_column, _make_swimlane, _make_user
 
 User = get_user_model()
 
@@ -35,27 +36,51 @@ GALLERY = {
 }
 
 
+def _advance_id_sequences(count=3):
+    """Create and delete throwaway rows so the next board, card and user get higher pks.
+
+    Postgres sequences are not rolled back with a transaction and SQLite
+    AUTOINCREMENT never reuses a deleted id, so the export that follows sees
+    database ids the previous one did not: a sample that carried a pk would
+    change.
+    """
+    owner = _make_user()
+    board = _make_board(owner, name="2774 throwaway")
+    column, swimlane = _make_column(board), _make_swimlane(board)
+    for n in range(count):
+        _make_card(column, swimlane, title=f"2774 throwaway {n}")
+    board.delete()
+    owner.delete()
+
+
 def _gallery_spec():
     spec = dict(next(b for b in BOARDS if b["name"] == "Logistics Exceptions"))
     spec["gallery"] = dict(GALLERY)
     return spec
 
 
+@pytest.mark.slow
 class SampleBoardDriftTests(TestCase):
-    """The committed sample files are what the demo boards export."""
+    """The committed sample files are what the demo boards export.
+
+    Marked slow so it runs in ``backend-test-slow``, the job whose MR ``changes:``
+    list carries every file the check compares (the committed samples and CSVs,
+    ``sample-boards/README.md`` and ``docs/getting-started/sample-boards.md``);
+    ``backend-test`` only fires on ``backend/**``.
+    """
 
     # Until the first real `gallery` spec lands (#2774 MR 2) this guards only the manifest and the
     # two generated docs tables; no demo board is exported yet.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.
-        call_command("export_sample_boards", "--check", stdout=out)
+        call_command("export_sample_boards", "--check", "--force", stdout=out)
         self.assertIn("match the demo boards", out.getvalue())
 
     def test_check_fails_and_names_the_file_when_a_spec_exports_something_uncommitted(self):
         with mock.patch("boards.management.commands.export_sample_boards.BOARDS", [_gallery_spec()]):
             with self.assertRaises(CommandError) as ctx:
-                call_command("export_sample_boards", "--check", stdout=io.StringIO())
+                call_command("export_sample_boards", "--check", "--force", stdout=io.StringIO())
         self.assertIn("logistics_probe.json", str(ctx.exception))
         self.assertIn("export_sample_boards", str(ctx.exception))
         self.assertFalse((sample_export.SAMPLE_DIR / "logistics_probe.json").exists())
@@ -81,7 +106,11 @@ class SampleExportTests(TestCase):
         cls.paths["docs_page"].parent.mkdir()
         shutil.copy(sample_export.DOCS_PAGE, cls.paths["docs_page"])
         cls.spec = spec
+        # Move the id sequences before each run, so neither export starts from
+        # pk 1 by chance and the two exports see different pks (#2774).
+        _advance_id_sequences()
         cls.outputs = sample_export.expected_outputs([spec], **cls.paths)
+        _advance_id_sequences()
         cls.second = sample_export.expected_outputs([spec], **cls.paths)
         cls.boards_after = Board.objects.count()
         cls.users_after = User.objects.count()
@@ -94,8 +123,19 @@ class SampleExportTests(TestCase):
     def _json(self):
         return json.loads(self.outputs[self.paths["sample_dir"] / "logistics_probe.json"])
 
+    def _csv_rows(self):
+        raw = self.outputs[self.paths["csv_dir"] / "logistics_probe.csv"].decode()
+        return list(csv.DictReader(io.StringIO(raw)))
+
     def test_the_export_is_deterministic(self):
+        # The id sequences moved between the two runs, so this fails if any
+        # database pk reaches a file.
         self.assertEqual(self.outputs, self.second)
+
+    def test_csv_cards_are_numbered_from_one_not_by_database_pk(self):
+        ids = [row["Card ID"] for row in self._csv_rows()]
+        self.assertTrue(ids)
+        self.assertEqual(ids, [str(n) for n in range(1, len(ids) + 1)])
 
     def test_nothing_is_left_in_the_database(self):
         self.assertEqual(self.boards_before, self.boards_after)
@@ -112,6 +152,14 @@ class SampleExportTests(TestCase):
         text += self.outputs[self.paths["csv_dir"] / "logistics_probe.csv"].decode()
         self.assertFalse(re.search(r'"(admin|visitor|maya|jordan)"', text))
         self.assertFalse(re.search(r"@(admin|visitor|maya|jordan)\b", text))
+        for row in self._csv_rows():
+            user_cells = [row["Assignee"], row["Created By"]]
+            # A Movement History record is ``moved_at|from|to|moved_by``; the
+            # moved_by part is the username (empty for a seeded entry with none).
+            user_cells += [record.split("|")[3] for record in row["Movement History"].split("; ") if record]
+            for cell in user_cells:
+                self.assertFalse(re.search(r"\b(admin|visitor|maya|jordan)\b", cell), cell)
+                self.assertRegex(cell, r"^(demo[1-5])?$")
         for address in re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text):
             # Fictional addresses only: the reserved ``.example`` TLD, or a host under example.com.
             domain = address.split("@", 1)[1]
@@ -163,12 +211,12 @@ class SampleExportTests(TestCase):
         before = {p: (p.read_bytes() if p.exists() else None) for p in self.outputs}
         self.addCleanup(lambda: [p.write_bytes(b) if b is not None else p.unlink(missing_ok=True) for p, b in before.items()])
         with mock.patch(target, return_value=self.outputs):
-            call_command("export_sample_boards", stdout=io.StringIO())
+            call_command("export_sample_boards", "--force", stdout=io.StringIO())
             self.assertEqual(sample.read_bytes(), self.outputs[sample])
-            call_command("export_sample_boards", "--check", stdout=io.StringIO())
+            call_command("export_sample_boards", "--check", "--force", stdout=io.StringIO())
             sample.write_text(sample.read_text().replace("Logistics Probe", "Hand edited"), encoding="utf-8")
             with self.assertRaises(CommandError) as ctx:
-                call_command("export_sample_boards", "--check", stdout=io.StringIO())
+                call_command("export_sample_boards", "--check", "--force", stdout=io.StringIO())
             self.assertIn(str(sample), str(ctx.exception))
 
 
@@ -194,3 +242,30 @@ class SampleExportHelperTests(SimpleTestCase):
 
     def test_specs_without_a_gallery_are_not_samples(self):
         self.assertEqual(sample_export.gallery_specs([{"name": "Plain"}]), [])
+
+
+class ExportSampleBoardsGuardTests(SimpleTestCase):
+    """The export seeds the demo boards and accounts, so it has seed_demo_data's DEBUG guard."""
+
+    target = "boards.management.commands.export_sample_boards.sample_export.expected_outputs"
+
+    @override_settings(DEBUG=False)
+    def test_refused_without_debug_or_force_and_nothing_is_seeded(self):
+        for args in ((), ("--check",)):
+            with self.subTest(args=args), mock.patch(self.target) as expected:
+                with self.assertRaisesMessage(CommandError, "Refusing to export: DEBUG is False"):
+                    call_command("export_sample_boards", *args, stdout=io.StringIO())
+                expected.assert_not_called()
+
+    @override_settings(DEBUG=False)
+    def test_force_runs_it_when_debug_is_false(self):
+        for args in (("--force",), ("--check", "--force")):
+            with self.subTest(args=args), mock.patch(self.target, return_value={}) as expected:
+                call_command("export_sample_boards", *args, stdout=io.StringIO())
+                expected.assert_called_once()
+
+    @override_settings(DEBUG=True)
+    def test_debug_runs_it_without_force(self):
+        with mock.patch(self.target, return_value={}) as expected:
+            call_command("export_sample_boards", "--check", stdout=io.StringIO())
+        expected.assert_called_once()
