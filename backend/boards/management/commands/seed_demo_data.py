@@ -155,11 +155,13 @@ from ._load_test_fixtures import (
     LOAD_TEST_AGED_BOARD_NAME,
     LOAD_TEST_CHILDREN_VIEW_BOARD_NAME,
     LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
+    LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
     LOAD_TEST_LINKED_BOARD_NAME,
     LOAD_TEST_PARENT_BOARD_PREFIX,
     copy_archived_generations,
     ensure_analytics_user,
     seed_children_view_boards,
+    seed_computed_values_board,
     seed_gate_rows,
     seed_linked_boards,
 )
@@ -638,6 +640,15 @@ class Command(BaseCommand):
             ),
         )
         parser.add_argument(
+            "--computed-values-board",
+            action="store_true",
+            help=(
+                "Also seed the computed-values fixture (#2858): a 5,000-card board with two "
+                "number fields and the maximum 8 computed-value definitions, for the "
+                "computed_values_results scenario. Requires --scale > 1. Off by default."
+            ),
+        )
+        parser.add_argument(
             "--demo-site",
             action="store_true",
             help=(
@@ -814,8 +825,10 @@ class Command(BaseCommand):
         aged_generations = options["aged_generations"]
         if aged_generations < 0:
             raise CommandError("--aged-generations must be >= 0.")
-        if (aged_generations or options["linked_boards"]) and scale == 1:
-            raise CommandError("--aged-generations and --linked-boards require --scale > 1.")
+        if (aged_generations or options["linked_boards"] or options["computed_values_board"]) and scale == 1:
+            raise CommandError(
+                "--aged-generations, --linked-boards and --computed-values-board require --scale > 1."
+            )
 
         if options["wipe"]:
             # With the container-delete locks (#1602): the demo cronjob runs
@@ -828,6 +841,7 @@ class Command(BaseCommand):
                     | Q(name__in=(
                         LOAD_TEST_AGED_BOARD_NAME, LOAD_TEST_LINKED_BOARD_NAME,
                         LOAD_TEST_CHILDREN_VIEW_BOARD_NAME, LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME,
+                        LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
                     ))
                     | Q(name__startswith=LOAD_TEST_PARENT_BOARD_PREFIX)
                 )
@@ -929,6 +943,9 @@ class Command(BaseCommand):
             self.stdout.write(f"Seeded the linked-board fixture: {n_links} card parent links.")
             _, _, n_cv = seed_children_view_boards(ensure_analytics_user(), self._create_columns)
             self.stdout.write(f"Seeded the children-view fixture: {n_cv} card parent links.")
+        if options["computed_values_board"]:
+            _, n_defs = seed_computed_values_board(ensure_analytics_user(), self._create_columns)
+            self.stdout.write(f"Seeded the computed-values fixture: {n_defs} definitions.")
 
         self.stdout.write(
             self.style.SUCCESS(

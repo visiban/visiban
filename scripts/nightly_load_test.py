@@ -39,6 +39,7 @@ cursor page, as a one-board user (#1805).
   - board_movements_exclude_type, board_movements_swimlane  filtered first pages (#2785)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
+  - computed_values_results GET  .../{computed-values board}/computed-values/results/  (#2858, 5,000 cards, 8 definitions)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -508,6 +509,10 @@ _AGED_SCENARIOS = (
 )
 _LINKED_SCENARIOS = ("linked_board_full", "linked_card_list")
 _CHILDREN_VIEW_SCENARIOS = ("children_view",)
+# #2858: the computed-values results read, on its own 5,000-card board with the maximum 8 definitions.
+_COMPUTED_VALUES_SCENARIOS = ("computed_values_results",)
+# ComputedValueDefinition.MAX_PER_BOARD; the fixture check refuses a board with fewer.
+COMPUTED_VALUES_DEFINITIONS = 8
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
@@ -557,6 +562,7 @@ def _check_measured(names, budgets, key, why):
 
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
+    + _COMPUTED_VALUES_SCENARIOS
 )
 
 
@@ -626,6 +632,25 @@ def _linked_endpoints(base_url, board_id):
     """The scenarios measured on the linked child board (#2424), name -> URL."""
     root = f"{base_url}/api/v1/boards/{board_id}"
     return {"linked_board_full": f"{root}/full/", "linked_card_list": f"{root}/cards/"}
+
+
+def _computed_values_endpoints(base_url, board_id):
+    """The scenario measured on the computed-values board (#2858), name -> URL.
+
+    No ``cards`` or ``hidden`` filter: the read the board makes when no filter is on, which
+    evaluates every definition over every card.
+    """
+    return {"computed_values_results": f"{base_url}/api/v1/boards/{board_id}/computed-values/results/"}
+
+
+def _check_computed_values_fixture(definitions):
+    """Raise unless the computed-values board has the maximum number of definitions (#2858)."""
+    if not isinstance(definitions, list) or len(definitions) != COMPUTED_VALUES_DEFINITIONS:
+        count = len(definitions) if isinstance(definitions, list) else definitions
+        raise RuntimeError(
+            f"The computed-values board has {count} definitions, not {COMPUTED_VALUES_DEFINITIONS}. Seed with "
+            "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
+        )
 
 
 def _children_view_endpoints(base_url, board_id):
@@ -1024,6 +1049,20 @@ def _self_test():
         failures.append("_children_view_endpoints must name the children-view first page")
     if set(_children_view_endpoints("http://x", 9)) != set(_CHILDREN_VIEW_SCENARIOS):
         failures.append("_children_view_endpoints and _CHILDREN_VIEW_SCENARIOS disagree")
+    # #2858: the computed-values read, unfiltered, on the board it was given; the fixture check
+    # refuses anything but the maximum number of definitions.
+    if _computed_values_endpoints("http://x", 9) != {
+        "computed_values_results": "http://x/api/v1/boards/9/computed-values/results/"
+    }:
+        failures.append("_computed_values_endpoints must name the unfiltered computed-values results read")
+    if set(_computed_values_endpoints("http://x", 9)) != set(_COMPUTED_VALUES_SCENARIOS):
+        failures.append("_computed_values_endpoints and _COMPUTED_VALUES_SCENARIOS disagree")
+    if not set(_COMPUTED_VALUES_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
+        failures.append("the computed-values scenario must be measured as the analytics user")
+    for _defs, _ok in (([{}] * COMPUTED_VALUES_DEFINITIONS, True), ([{}] * (COMPUTED_VALUES_DEFINITIONS - 1), False),
+                       ({"results": []}, False)):
+        if bool(_raises(_check_computed_values_fixture, _defs)) == _ok:
+            failures.append(f"_check_computed_values_fixture on {len(_defs)} definitions must {'pass' if _ok else 'raise'}")
     _cards = [{"id": i, "gates_passed": 0} for i in range(4)] + [{"id": 10 + i, "gates_passed": 2} for i in range(5)]
     _cards += [{"id": 20 + i, "gates_passed": 1} for i in range(9)]
     if _gated_sample_card(_cards)["id"] != 12:
@@ -1099,7 +1138,7 @@ def _self_test():
     if not _raises(_filter_ids, _fcards, {}):
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
-                 + _FILTERED_SCENARIOS):
+                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -3158,6 +3197,12 @@ def run(args):
                 "`manage.py seed_demo_data --force --scale N --linked-boards` (#2538)."
             )
         fixture["children_view_board_id"] = cv_board["id"]
+        values_board = _find_board(analytics_session, base_url, args.computed_values_board_name)
+        values_defs = analytics_session.get(
+            f"{base_url}/api/v1/boards/{values_board['id']}/computed-values/", timeout=60)
+        values_defs.raise_for_status()
+        _check_computed_values_fixture(values_defs.json())
+        fixture["computed_values_board_id"] = values_board["id"]
         fixture["aged_board_id"] = aged_board["id"]
         fixture["aged_archived_cards"] = archived_count
         fixture["linked_board_id"] = linked_board["id"]
@@ -3170,6 +3215,9 @@ def run(args):
                     args.iterations, args.warmup)
         # Each request is a full recompute of 500 parents x ~100 children: the aged iteration
         # count, not the default 40.
+        for name, url in _computed_values_endpoints(base_url, values_board["id"]).items():
+            measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
+                    args.iterations, args.warmup)
         for name, url in _children_view_endpoints(base_url, cv_board["id"]).items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
                     args.aged_iterations, args.aged_warmup)
@@ -3280,6 +3328,7 @@ def main():
     parser.add_argument("--aged-board-name", default="Visiban Load Test Aged Board")
     parser.add_argument("--linked-board-name", default="Visiban Load Test Linked Board")
     parser.add_argument("--children-view-board-name", default="Visiban Load Test Children View Board")
+    parser.add_argument("--computed-values-board-name", default="Visiban Load Test Computed Values Board")
     parser.add_argument(
         "--min-aged-archived", type=int, default=1000,
         help="Fail if the aged board has fewer archived cards than this (default: 1000).",

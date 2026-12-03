@@ -501,6 +501,15 @@
       "budget_p95_ms": null,
       "pending_budget": "#2785"
     },
+    "computed_values_results": {
+      "method": "GET",
+      "path": "/api/v1/boards/{computed_values_id}/computed-values/results/",
+      "measured_p95_ms": null,
+      "measured_p99_ms": null,
+      "budget_p95_ms": null,
+      "pending_budget": "#2870",
+      "note": "The computed-values results read (#1851, #2858) on its own 5,000-card board with the maximum 8 definitions (seed_demo_data --computed-values-board): two number fields with a value on every card, half the cards labeled, and every aggregate and card scope. No cards or hidden filter, so every definition is evaluated over every card. The web app will re-read it on each card event. Not measured yet: the budget comes from the first NUC run (#2870)."
+    },
     "dimension_matrix": {
       "method": "GET",
       "path": "/api/v1/boards/{id}/dimension-matrix/",

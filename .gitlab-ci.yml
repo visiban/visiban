@@ -6973,7 +6973,7 @@ nightly-load-test:
     # A dedicated, larger board — never the normal demo board — so this job's
     # fixture size is independent of and cannot collide with seed-demo-data's
     # manual refresh of "Visiban Demo Board".
-    - python manage.py seed_demo_data --force --scale ${LOAD_TEST_SCALE} --extra-boards ${LOAD_TEST_EXTRA_BOARDS} --with-notifications --aged-generations ${LOAD_TEST_AGED_GENERATIONS} --linked-boards
+    - python manage.py seed_demo_data --force --scale ${LOAD_TEST_SCALE} --extra-boards ${LOAD_TEST_EXTRA_BOARDS} --with-notifications --aged-generations ${LOAD_TEST_AGED_GENERATIONS} --linked-boards --computed-values-board
     # --set-random-password: same defense in depth as backend-schema-fuzz
     # (#1607, #1609); the load profile does not change passwords today, but the
     # token must not be revocable by one. Throwaway CI database only.

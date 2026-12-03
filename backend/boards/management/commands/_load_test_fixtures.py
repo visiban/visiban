@@ -43,6 +43,10 @@ from boards.models import (
     BoardMembership,
     Card,
     CardBlock,
+    ComputedValueDefinition,
+    CustomFieldDefinition,
+    CustomFieldValue,
+    Label,
     CardGateTransition,
     CardMovement,
     CardParentLink,
@@ -58,6 +62,11 @@ LOAD_TEST_PARENT_BOARD_PREFIX = "Visiban Load Test Parent Board"
 #: #2538: the parent-tier board Children mode reads, and its child board.
 LOAD_TEST_CHILDREN_VIEW_BOARD_NAME = "Visiban Load Test Children View Board"
 LOAD_TEST_CHILDREN_VIEW_CHILD_BOARD_NAME = "Visiban Load Test Children View Child Board"
+#: #2858: the board ``computed_values_results`` reads: 5,000 live cards and the most computed-value
+#: definitions a board may have (``ComputedValueDefinition.MAX_PER_BOARD``, 8).
+LOAD_TEST_COMPUTED_VALUES_BOARD_NAME = "Visiban Load Test Computed Values Board"
+COMPUTED_VALUES_CARDS = 5000
+COMPUTED_VALUES_LANES = 10
 
 #: Gap between archived generations. A generation is the board's active cards
 #: copied back in time, so N generations at this spacing is a board that has
@@ -351,3 +360,64 @@ def seed_gate_rows(board, columns):
     Card.objects.bulk_update(cards, ["gates_passed"], batch_size=_BULK_BATCH)
     CardGateTransition.objects.bulk_create(rows, batch_size=_BULK_BATCH)
     return len(rows), sum(1 for c in cards if c.gates_passed)
+
+
+def seed_computed_values_board(owner, create_columns):
+    """Create the #2858 fixture: 5,000 cards, two number fields and 8 computed-value definitions.
+
+    ``GET boards/{id}/computed-values/results/`` evaluates every definition on the board for
+    every swimlane on each call, and the web app will re-read it on each card event, so its cost
+    is cards x definitions. Every card has a value in both number fields (10,000 value rows), half
+    the cards carry the scope label, and the 8 definitions cover every aggregate and every card
+    scope (all, open, label, columns), so each evaluation path runs. Owned by ``owner`` alone, like
+    the other fixtures (see the module docstring). Returns ``(board, definition_count)``.
+    """
+    board = Board.objects.create(
+        name=LOAD_TEST_COMPUTED_VALUES_BOARD_NAME,
+        description="Computed-values load-test fixture (#2858). Not for demos.",
+        owner=owner,
+        staleness_threshold_days=7,
+    )
+    BoardMembership.objects.create(board=board, user=owner, role=BoardMembership.Role.ADMIN)
+    columns = create_columns(board)
+    lanes = [
+        Swimlane.objects.create(board=board, name=f"Lane {i + 1}", position=i)
+        for i in range(COMPUTED_VALUES_LANES)
+    ]
+    label = Label.objects.create(board=board, name="Estimated", color="#2563eb")
+    cards = Card.objects.bulk_create([
+        Card(board=board, column=columns[i % len(columns)], swimlane=lanes[i % len(lanes)],
+             title=f"Computed {i + 1}", position=i, created_by=owner)
+        for i in range(COMPUTED_VALUES_CARDS)
+    ], batch_size=1000)
+    Card.labels.through.objects.bulk_create(
+        [Card.labels.through(card_id=card.pk, label_id=label.pk) for card in cards[::2]], batch_size=2000,
+    )
+    number = CustomFieldDefinition.FieldType.NUMBER
+    points = CustomFieldDefinition.objects.create(board=board, name="Points", field_type=number, position=0)
+    hours = CustomFieldDefinition.objects.create(board=board, name="Hours", field_type=number, position=1)
+    CustomFieldValue.objects.bulk_create(
+        [CustomFieldValue(card=card, field_definition=points, value=str(i % 13)) for i, card in enumerate(cards)]
+        + [CustomFieldValue(card=card, field_definition=hours, value=str((i % 40) / 2)) for i, card in enumerate(cards)],
+        batch_size=2000,
+    )
+    agg, scope = ComputedValueDefinition.Aggregate, ComputedValueDefinition.CardScope
+    first_two = [column.pk for column in columns[:2]]
+    specs = [
+        ("Points", agg.SUM, points, scope.ALL, {}),
+        ("Avg points open", agg.AVERAGE, points, scope.OPEN, {}),
+        ("Min hours", agg.MIN, hours, scope.ALL, {}),
+        ("Max hours open", agg.MAX, hours, scope.OPEN, {}),
+        ("Cards", agg.COUNT, None, scope.ALL, {}),
+        ("Estimated points", agg.SUM, points, scope.LABEL, {"scope_label": label}),
+        ("Avg hours early", agg.AVERAGE, hours, scope.COLUMNS, {"scope_column_ids": first_two}),
+        ("Hours entered", agg.COUNT, hours, scope.LABEL,
+         {"scope_label": label, "filter_mode": ComputedValueDefinition.FilterMode.WHOLE_LANE}),
+    ]
+    assert len(specs) == ComputedValueDefinition.MAX_PER_BOARD
+    ComputedValueDefinition.objects.bulk_create([
+        ComputedValueDefinition(board=board, position=i, label=name, aggregate=aggregate, field=field,
+                                card_scope=card_scope, **extra)
+        for i, (name, aggregate, field, card_scope, extra) in enumerate(specs)
+    ])
+    return board, len(specs)
