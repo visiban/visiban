@@ -807,13 +807,13 @@ export interface SwimlaneCustomFieldDefinition {
 }
 
 /** Calculation a computed value applies (#1851). */
-export type ComputedValueAggregate = 'sum' | 'average' | 'min' | 'max' | 'count'
+export type ComputedValueAggregate = 'sum' | 'average' | 'min' | 'max' | 'count';
 /** Which cards a computed value counts (#1851). */
-export type ComputedValueCardScope = 'all' | 'open' | 'label' | 'columns'
+export type ComputedValueCardScope = 'all' | 'open' | 'label' | 'columns';
 /** Whether a computed value follows the board filter or counts the whole lane (#1851). */
-export type ComputedValueFilterMode = 'follow' | 'whole_lane'
+export type ComputedValueFilterMode = 'follow' | 'whole_lane';
 /** Where a computed value renders; only the swimlane band so far (#1851). */
-export type ComputedValuePlacement = 'swimlane'
+export type ComputedValuePlacement = 'swimlane';
 
 /**
  * A board's computed value definition — mirrors
