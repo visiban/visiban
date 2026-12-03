@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Locator } from '@playwright/test'
 import { routeAuth } from './helpers'
 import { BOARD_FULL, USER } from './fixtures/board'
 
@@ -48,6 +48,8 @@ function issue(number: number, title: string, state: 'open' | 'closed', column: 
 const OPEN_ISSUES = [
   { ...issue(1, 'Write the spec', 'open', 'backlog'), labels: [{ name: 'bug', color: 'ff0000' }], assignees: [{ username: 'zed', avatar_url: null as string | null }] },
   issue(2, 'Fix the login redirect', 'open', 'doing', '2.0'),
+  // Appears in two swimlanes, so the lane-count carrier renders (#2844).
+  { ...issue(4, 'Shared across lanes', 'open', 'backlog'), swimlane_keys: ['1.0', '2.0'] },
 ]
 const CLOSED_ISSUE = issue(3, 'Ship the beta', 'closed', 'done')
 
@@ -151,28 +153,39 @@ test.describe('Issue Board Lens', () => {
   test('card-face tooltips show on hover despite the stretched open button (#2844)', async ({ page }) => {
     await setup(page)
     await openLens(page)
-    // Every title-bearing carrier (label, milestone, branch, lane-count, avatar) must be the hit
-    // target at its center, not the stretched button.
+    // Every lifted carrier (label, milestone, branch, lane-count, avatar, title, number) must be
+    // the hit target at its center, not the stretched button.
+    const reachable = (loc: Locator) =>
+      loc.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        return hit !== null && el.contains(hit)
+      })
     const carriers = page.locator('[title]:not(a):not(button)')
     const n = await carriers.count()
-    let milestone = 0
+    const seen = { milestone: 0, branch: 0, label: 0, assignee: 0, lanes: 0 }
     for (let i = 0; i < n; i++) {
       const c = carriers.nth(i)
       if (!(await c.isVisible())) continue
       const t = (await c.getAttribute('title')) ?? ''
-      if (!/^(Milestone: |Linked branch: |bug$|zed$|This issue appears)/.test(t)) continue
-      if (t.startsWith('Milestone: ')) milestone++
-      const box = (await c.boundingBox())!
-      const ok = await c.evaluate(
-        (el, [x, y]) => {
-          const hit = document.elementFromPoint(x, y)
-          return hit !== null && el.contains(hit)
-        },
-        [box.x + box.width / 2, box.y + box.height / 2],
-      )
-      expect(ok, `title="${t}" is reachable`).toBe(true)
+      if (t.startsWith('Milestone: ')) seen.milestone++
+      else if (t.startsWith('Linked branch: ')) seen.branch++
+      else if (t === 'bug') seen.label++
+      else if (t === 'zed') seen.assignee++
+      else if (t.startsWith('This issue appears')) seen.lanes++
+      else continue
+      expect(await reachable(c), `title="${t}" is reachable`).toBe(true)
     }
-    expect(milestone).toBeGreaterThan(0)
+    for (const [kind, count] of Object.entries(seen)) {
+      expect(count, `${kind} carrier rendered`).toBeGreaterThan(0)
+    }
+    // Title and number carry no title attribute, so select them by text.
+    const title = page.getByText('Write the spec', { exact: true })
+    const number = page.getByText('#1', { exact: true })
+    await expect(title).toBeVisible()
+    await expect(number).toBeVisible()
+    expect(await reachable(title), 'title text is reachable').toBe(true)
+    expect(await reachable(number), 'issue number is reachable').toBe(true)
   })
 
   test('a State filter is sent to the server and narrows the cards to its answer', async ({ page }) => {

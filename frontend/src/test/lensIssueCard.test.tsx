@@ -224,6 +224,22 @@ describe('LensIssueCard', () => {
       expect(screen.getByText('!91')).toBeInTheDocument()
     })
 
+    it('lifts the unsafe-url MR number so it can be selected, and clicking it opens the issue (#2844)', async () => {
+      const user = userEvent.setup()
+      render(
+        <LensIssueCard
+          issue={makeIssue({
+            has_open_pr: true,
+            pipeline_evidence: { branch: null, mr_number: 91, mr_url: 'javascript:alert(1)', mr_closes: true },
+          })}
+        />,
+      )
+      const lifted = screen.getByText('!91').parentElement as HTMLElement
+      expect(lifted.className).toMatch(/\brelative\b/)
+      await user.click(screen.getByText('!91'))
+      expect(openSpy).toHaveBeenCalledTimes(1)
+    })
+
     it('labels a referencing (non-closing) MR distinctly', () => {
       render(
         <LensIssueCard

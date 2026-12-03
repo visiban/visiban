@@ -180,10 +180,13 @@ export default function LensIssueCard({
             {ev?.mr_number != null &&
               ev.mr_url &&
               !isSafeHttpUrl(ev.mr_url) && (
-                <span className="flex items-center gap-0.5 shrink-0 text-fg-tertiary">
+                <Lifted
+                  onActivate={openUnlessSelecting}
+                  className="flex items-center gap-0.5 shrink-0 text-fg-tertiary"
+                >
                   <span aria-hidden="true">{ev.mr_closes ? "⮰" : "↗"}</span>
                   <span className="font-mono">!{ev.mr_number}</span>
-                </span>
+                </Lifted>
               )}
             {ev?.mr_number != null && isSafeHttpUrl(ev.mr_url) && (
               <a
