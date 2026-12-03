@@ -13,7 +13,7 @@ board. Now:
 
 each on commit, ids only (no title, name or board id), and never to a board
 with no parent linked to the edited board. Column card counts moved by
-parentless cards are out of scope (see ``announce_child_board_shown_changed``).
+cards with no parent are #2849's (``test_children_mode_pings_2849``).
 """
 from unittest.mock import patch
 

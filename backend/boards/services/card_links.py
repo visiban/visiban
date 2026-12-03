@@ -2201,9 +2201,34 @@ def announce_child_shown_changed(card_ids, *, board, actor_id):
     ids = list(card_ids)
     if not ids or board.cards_can_have_children:
         return
+    _ping_parents_of_shown_children(CardParentLink.objects.filter(child_id__in=ids), actor_id=actor_id)
+
+
+def announce_deleted_assignee_children(user):
+    """Ping the parent boards of a user's child cards before the user is deleted (#2851).
+
+    ``Card.assignee`` is ``SET_NULL``, so deleting a user clears the assignee
+    that Children mode and the parent's Children tab show for each of that
+    user's live child cards. Call from a ``pre_delete`` receiver, while the
+    cards still name the user. The frames are the same as
+    :func:`announce_child_shown_changed`'s, with the same per-parent-board cap
+    (one reload frame above :data:`CONTAINER_RENAME_ID_CAP` parents), because a
+    long-standing user can be the assignee of children of thousands of
+    parents. One read, whatever the number of cards; no actor (the deletion
+    may come from the admin, a command or SCIM).
+    """
+    _ping_parents_of_shown_children(CardParentLink.objects.filter(child__assignee=user), actor_id=None)
+
+
+def _ping_parents_of_shown_children(links, *, actor_id):
+    """Send the #2654 shown-change frames for the live children in ``links``.
+
+    One ``card.children_changed {parent_id}`` per distinct parent, or ONE
+    ``card.children_bulk_changed {"parent_ids": [], "reload": true}`` for a
+    parent board above :data:`CONTAINER_RENAME_ID_CAP` parents. One read.
+    """
     pairs = sorted(set(
-        CardParentLink.objects.filter(child_id__in=ids, child__archived_at__isnull=True)
-        .values_list("parent__board_id", "parent_id")
+        links.filter(child__archived_at__isnull=True).values_list("parent__board_id", "parent_id")
     ))
     by_board = {}
     for parent_board_id, parent_id in pairs:
@@ -2282,6 +2307,67 @@ def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):
         )
         pinged.add(parent_board_id)
     return pinged
+
+
+#: The longest a parent board's Children mode column counts can lag a write on
+#: the child board (#2849), in seconds. See :func:`announce_child_board_counts_changed`.
+CHILD_COUNTS_PING_WINDOW_S = 10
+
+
+def announce_child_board_counts_changed(board, *, actor_id):
+    """Tell parent boards that a column's card count on ``board`` changed (#2849).
+
+    Children mode shows each child-board column's ``card_count``, which counts
+    EVERY live card, also the cards that have no parent. Creating, moving to
+    another column, archiving, restoring or deleting such a card sends no other
+    Children ping. Call this from those writes; zero queries on a parent tier.
+
+    **Why it is throttled** (#2654 rejected one ping per write): each frame makes
+    every viewer of the parent board re-run the Children mode read (nightly p95
+    about 325 ms), and a busy child board takes many writes a minute. So each
+    child board sends at most ONE frame per parent board per
+    :data:`CHILD_COUNTS_PING_WINDOW_S` seconds, on the first write of a window
+    (a shared cache key; with the production Redis cache that holds across
+    processes). Later writes in the window send nothing, and are covered by
+    ``recheck_after_s``: the frame tells the client to re-read once more when
+    the window ends. So counts are at most one window late, and a steady stream
+    of writes costs each viewer about one read per window, not one per write.
+
+    The frame is ``card.children_bulk_changed {"parent_ids": [],
+    "recheck_after_s": N}``: the #2654 empty-list shape (no rollup changed; ids
+    and counts never sent, Rule 8), plus one additive field. A client that does
+    not know the field re-reads once, the #2654 behavior.
+
+    Runs on commit, so a rolled-back write neither sends a frame nor uses up the
+    window. A cache error sends the frame anyway: a fresh count is worth more
+    than the bound while the cache is down, and each client still throttles
+    its own re-reads.
+    """
+    if board.cards_can_have_children:
+        return
+    board_id = board.pk
+    transaction.on_commit(lambda: _send_child_board_counts_ping(board_id, actor_id))
+
+
+def _send_child_board_counts_ping(board_id, actor_id):
+    from django.core.cache import cache
+
+    try:
+        opened = cache.add(f"children-counts-ping:{board_id}", 1, timeout=CHILD_COUNTS_PING_WINDOW_S)
+    except Exception:  # noqa: BLE001 - a cache outage must not fail the committed write
+        opened = True
+    if not opened:
+        return
+    parent_board_ids = sorted(set(
+        CardParentLink.objects.filter(
+            child__board_id=board_id, child__archived_at__isnull=True, parent__archived_at__isnull=True,
+        ).order_by().values_list("parent__board_id", flat=True).distinct()
+    ))
+    for parent_board_id in parent_board_ids:
+        _broadcast.record_board_event(
+            parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
+            {"parent_ids": [], "recheck_after_s": CHILD_COUNTS_PING_WINDOW_S}, actor_id=actor_id,
+        )
 
 
 #: Above this many linked children on one child board, a parent container

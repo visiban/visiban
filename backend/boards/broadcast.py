@@ -120,6 +120,10 @@ EVT_CARD_PARENT_CHANGED = "card.parent_changed"
 # Since #2654 also ``{parent_ids: []}`` with no ``reload``: the child board's
 # name, WIP enforcement or columns changed but no rollup did, so the client
 # re-reads Children mode only (``card_links.announce_child_board_shown_changed``).
+# Since #2849 also ``{parent_ids: [], recheck_after_s: N}``: a card write on the
+# child board changed a column's card count. Sent at most once per child board
+# per N seconds; the client re-reads now and again after N seconds
+# (``card_links.announce_child_board_counts_changed``).
 EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
 
 EVT_MEMBER_ADDED = "member.added"

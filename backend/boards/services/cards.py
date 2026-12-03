@@ -1163,6 +1163,9 @@ def create_card(
             # Additive (#1923): present only when a limit was overridden.
             payload = {**payload, "override": override}
         _broadcast_after_commit(board_id, _broadcast.EVT_CARD_CREATED, payload, actor.id)
+        # A new card changes a column count on parents' Children mode (#2849), throttled.
+        from .card_links import announce_child_board_counts_changed
+        announce_child_board_counts_changed(board, actor_id=actor.id)
         _fire_hooks("card.created", card.id, board_id, actor.id)
         if card.description:
             # Notify any @mentioned board members in the initial description.
@@ -2465,6 +2468,7 @@ def _move_card_attempt(
         # Sibling compaction does not bump ``version``, so the position read
         # before the lock may be stale; the locked row's is current.
         card.position = locked.position
+        position_before = card.position
 
         column_changed = card.column_id != target_column.pk
         swimlane_changed = card.swimlane_id != target_swimlane.pk
@@ -2654,10 +2658,20 @@ def _move_card_attempt(
             from .card_links import announce_parent_changed
             child_ids = announce_parent_changed(card.pk, board, actor_id=actor.id)
         # A child's column is its rollup state on the parent (#2210): ping the
-        # parent's board, ids only. A lane change alone changes no state.
+        # parent's board, ids only. A lane change alone changes no state, but
+        # Children mode shows each child's lane and lists children in position
+        # order (#2850), so a lane-only move or a reorder in the column sends
+        # the lighter shown-change ping: no sibling re-read, as no count moved.
+        # A drag is one deliberate write and one frame per parent of ONE card,
+        # the same volume #2654 accepted for a title edit.
+        if not column_changed and (swimlane_changed or card.position != position_before):
+            from .card_links import announce_child_shown_changed
+            announce_child_shown_changed([card.pk], board=board, actor_id=actor.id)
         if column_changed:
-            from .card_links import announce_children_changed
+            from .card_links import announce_child_board_counts_changed, announce_children_changed
             with_parent = announce_children_changed([card.pk], board=board, actor_id=actor.id)
+            # Column card counts on the parent's Children mode (#2849), throttled.
+            announce_child_board_counts_changed(board, actor_id=actor.id)
             # Planned children (#2371): a pulled child, or a parent reaching
             # the column its planned children are needed at, releases them.
             # The two pings above already read this card's links (under the
@@ -2863,6 +2877,9 @@ def archive_card(*, actor, board, card_id, render, role=None, render_many=None):
                 announce_parent_changed(card.pk, board, actor_id=actor.id)
                 # An archived child leaves its parent's rollup (#2210).
                 announce_children_changed([card.pk], board=board, actor_id=actor.id)
+                # Any archived card leaves a column count Children mode shows (#2849), throttled.
+                from .card_links import announce_child_board_counts_changed
+                announce_child_board_counts_changed(board, actor_id=actor.id)
                 # Archiving a blocker drops its targets' blocker_count (#449).
                 # Rendered after the save so each peer payload reflects the new
                 # state, and inside the transaction so it rolls back with it.
@@ -2976,6 +2993,9 @@ def unarchive_card(
         announce_parent_changed(card.pk, board, actor_id=actor.id)
         # A restored child rejoins its parent's rollup (#2210).
         announce_children_changed([card.pk], board=board, actor_id=actor.id)
+        # Any restored card rejoins a column count Children mode shows (#2849), throttled.
+        from .card_links import announce_child_board_counts_changed
+        announce_child_board_counts_changed(board, actor_id=actor.id)
         # Restoring a blocker puts its targets back into a blocked state (#449)
         # — the mirror of the archive case above.
         _broadcast_blocked_peers(board_id, peer_ids, actor, render, render_many)
@@ -3289,6 +3309,10 @@ def delete_card(*, actor, board, card, role=None, render=None, render_many=None)
         announce_card_removal(card, actor=actor)
         card.delete()
         _broadcast_after_commit(board_id, _broadcast.EVT_CARD_DELETED, {"card_uid": card_uid}, actor.id)
+        # The card was live (archived cards are refused above), so a column
+        # count Children mode shows dropped (#2849), throttled.
+        from .card_links import announce_child_board_counts_changed
+        announce_child_board_counts_changed(board, actor_id=actor.id)
         _broadcast_blocked_peers(board_id, peer_ids, actor, render, render_many)
         # The id is still passed even though the row is gone, so a handler can
         # tell "deleted" apart from "never existed".
