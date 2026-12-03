@@ -110,6 +110,9 @@ EVT_CARD_PARENT_CHANGED = "card.parent_changed"
 # toggle, or a reorder that changes the first column). A new name rather than a
 # new shape of ``card.children_changed``, whose ``{parent_id}`` is frozen and
 # whose only handler reads that one field. Ids only, like the two above.
+# Since #2654 also ``{parent_ids: []}`` with no ``reload``: the child board's
+# name, WIP enforcement or columns changed but no rollup did, so the client
+# re-reads Children mode only (``card_links.announce_child_board_shown_changed``).
 EVT_CARD_CHILDREN_BULK_CHANGED = "card.children_bulk_changed"
 
 EVT_MEMBER_ADDED = "member.added"

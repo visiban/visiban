@@ -589,6 +589,8 @@ class BoardViewSet(
             old_name = board.name
             # #1923 / #2584: the enforcement toggles, read from the locked row.
             old_settings = setting_changes.snapshot_board_settings(board)
+            # What a parent board's Children mode shows about this board (#2654).
+            old_shown = {f: getattr(board, f) for f in card_links.CHILD_BOARD_SHOWN_FIELDS}
             serializer.save()
             board = serializer.instance
             setting_changes.record_board_setting_changes(
@@ -598,6 +600,11 @@ class BoardViewSet(
             # ids-only ping per child board, published on commit.
             if board.name != old_name:
                 card_links.announce_parent_container_renamed(board, actor_id=self.request.user.id)
+            # A child board's name and WIP enforcement show in each parent
+            # board's Children mode (#2654): one ids-free ping per parent
+            # board, on commit, and only when one of them changed.
+            if any(getattr(board, f) != v for f, v in old_shown.items()):
+                card_links.announce_child_board_shown_changed(board, actor_id=self.request.user.id)
             record_if_changed(
                 board, change_model=BoardHealthChange, from_status=old_health_status, user=self.request.user,
             )

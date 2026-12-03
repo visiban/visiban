@@ -21,7 +21,8 @@ from ..models import Board, BoardMembership, Card, Column
 from ..permissions import SITE_ADMIN
 from ..serializers import ColumnSerializer, entry_requirements_prefetch as _entry_requirements_prefetch
 from ..services.card_links import (
-    announce_cards_removal, announce_column_rollup_changed, column_rollup_state,
+    announce_cards_removal, announce_child_board_shown_changed, announce_column_rollup_changed,
+    column_rollup_state, CHILD_COLUMN_SHOWN_FIELDS,
 )
 from ._helpers import (
     CONTAINER_CHANGED_409, blocked_peers_of, get_board_for_user, lock_board_and_row_or_404,
@@ -110,6 +111,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 column_data = ColumnSerializer(column).data
                 board_id = board.id
                 _broadcast.record_board_event(board_id, _broadcast.EVT_COLUMN_CREATED, column_data, actor_id=self.request.user.id)
+                # A child board's columns show in each parent board's Children
+                # mode (#2654): one ids-free ping per parent board, on commit.
+                announce_child_board_shown_changed(board, actor_id=self.request.user.id)
         except IntegrityError:
             # Belt and braces for the race the serializer's validate() cannot fully
             # close (two concurrent creates can both pass validation before either
@@ -153,10 +157,19 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 rollup_before = (
                     column_rollup_state(board) if "is_done" in serializer.validated_data else None
                 )
+                shown_before = {f: getattr(serializer.instance, f) for f in CHILD_COLUMN_SHOWN_FIELDS}
                 column = serializer.save()
                 # One bounded, ids-only ping per parent board, on commit, and
                 # only when a child's bucket actually changed (#2500).
-                announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
+                pinged = announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
+                # The column's name, color and WIP limit show in each parent
+                # board's Children mode (#2654). Only when one changed, so an
+                # entry-requirement or sub-column edit pings nothing, and never
+                # a board the rollup ping above already reached.
+                if any(getattr(column, f) != v for f, v in shown_before.items()):
+                    announce_child_board_shown_changed(
+                        board, actor_id=self.request.user.id, already_pinged=pinged,
+                    )
                 # A parent's column name shows on each child (#2416): one
                 # coalesced, ids-only ping per child board, on commit.
                 if column.name != old_name:
@@ -226,7 +239,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
             lock_track_fields([board_id], tracked)
             instance.delete()
             record_lane_updates(board_id, clear_orphan_lane_exceptions(tracked), self.request.user.id)
-            announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
+            pinged = announce_column_rollup_changed(board, rollup_before, actor_id=self.request.user.id)
+            # The column leaves each parent board's Children mode (#2654).
+            announce_child_board_shown_changed(board, actor_id=self.request.user.id, already_pinged=pinged)
             _broadcast.record_board_event(board_id, _broadcast.EVT_COLUMN_DELETED, {"column_uid": column_uid}, actor_id=self.request.user.id)
             publish_blocked_peers(peers, self.request, boards=[board])
 
@@ -517,7 +532,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 board_id, _broadcast.EVT_COLUMN_REORDERED, {"columns": list(cols_data)},
                 actor_id=request.user.id,
             )
-            announce_column_rollup_changed(board, rollup_before, actor_id=request.user.id)
+            pinged = announce_column_rollup_changed(board, rollup_before, actor_id=request.user.id)
+            # Children mode lists a child board's columns in order (#2654).
+            announce_child_board_shown_changed(board, actor_id=request.user.id, already_pinged=pinged)
             # Planned children whose Needed column is now at or before the
             # parent's (#2553): released like a parent move would.
             from ..services.planned_children import release_on_reorder

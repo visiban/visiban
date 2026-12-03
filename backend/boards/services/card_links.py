@@ -2135,6 +2135,113 @@ def announce_children_changed(card_ids, *, board=None, actor_id):
     return {c for _pb, _p, c, _cb, _a in rows if c in idset}
 
 
+def announce_child_shown_changed(card_ids, *, board, actor_id):
+    """Ping each parent's board that a child's title or assignee changed (#2654).
+
+    Children mode (``children_view``) and the parent's Children tab show each
+    child's title and assignee, but neither is in the rollup, so
+    :func:`announce_children_changed` is not called for them: that would also
+    send every sibling board a ``card.parent_changed {siblings}`` re-read for
+    counts that did not change. This sends only ``card.children_changed
+    {parent_id}``, once per live parent link of each live child, on commit.
+    Above :data:`CONTAINER_RENAME_ID_CAP` parents on one parent board it sends
+    that board ONE ``card.children_bulk_changed {"parent_ids": [], "reload": true}``
+    instead (the #2500 bound), so a bulk write cannot flood viewers.
+
+    **Why the volume is acceptable** (#2654): a title or assignee edit is a
+    deliberate write (not a drag), and the frame is the existing ids-only ping
+    (never the title or the assignee, Rule 8). The cost is not bounded by the
+    write rate but per viewer: each frame costs one ``children_rollup`` card
+    read (unchanged by these edits; the price of reusing the frame), and the
+    Children mode re-read is throttled on the client to one per 2 s. Zero
+    queries on a parent tier, whose cards cannot be children; else one.
+    """
+    ids = list(card_ids)
+    if not ids or board.cards_can_have_children:
+        return
+    pairs = sorted(set(
+        CardParentLink.objects.filter(child_id__in=ids, child__archived_at__isnull=True)
+        .values_list("parent__board_id", "parent_id")
+    ))
+    by_board = {}
+    for parent_board_id, parent_id in pairs:
+        by_board.setdefault(parent_board_id, []).append(parent_id)
+    for parent_board_id, parent_ids in by_board.items():
+        if len(parent_ids) > CONTAINER_RENAME_ID_CAP:
+            # A bulk write (``clear_viewer_assignees``) can touch children of
+            # thousands of parents; one frame each would make every viewer
+            # run that many rollup reads. Same bound as #2500: one reload.
+            _broadcast.record_board_event(
+                parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
+                {"parent_ids": [], "reload": True}, actor_id=actor_id,
+            )
+            continue
+        for parent_id in parent_ids:
+            _broadcast.record_board_event(
+                parent_board_id, _broadcast.EVT_CARD_CHILDREN_CHANGED,
+                {"parent_id": parent_id}, actor_id=actor_id,
+            )
+
+
+#: Child-board fields that Children mode shows on a parent board (#2654):
+#: ``child_boards[].name`` and its WIP enforcement settings.
+CHILD_BOARD_SHOWN_FIELDS = frozenset({"name", "enforce_wip_limits", "enforce_wip_hard"})
+#: Child-board column fields that Children mode shows (``child_boards[].columns``).
+CHILD_COLUMN_SHOWN_FIELDS = frozenset({"name", "color", "wip_limit", "is_done"})
+
+
+def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):
+    """Ping every parent board whose Children mode shows ``board`` (#2654).
+
+    For a change to what Children mode shows about the child board itself,
+    not about any one child: its name or WIP enforcement settings, or a
+    column's name, color or WIP limit (also a column added, removed or
+    reordered). Each parent board with a live parent linked to a live child
+    on ``board`` gets ONE ``card.children_bulk_changed {"parent_ids": []}``.
+
+    **Why an empty id list** (#2654): no parent's rollup changed, so there is
+    no card to re-read. An empty list is the existing event's shape (additive
+    meaning, no new event type): the client re-reads Children mode (throttled,
+    the same as any other Children ping) and, finding no id it shows, reads no
+    rollup. Listing parent ids instead would make every viewer re-read up to
+    :data:`CONTAINER_RENAME_ID_CAP` unchanged rollups, or reload the whole
+    board above it. It carries no board id, name or column (Rule 8): only the
+    timing of a change on a board the viewer may not open, the accepted
+    residual of every Children ping.
+
+    **Why the volume is acceptable:** board settings and column edits are rare
+    admin writes, and the fan-out is bounded by the number of parent boards,
+    not parents or children: one frame per parent board per write, on commit.
+    Zero queries on a parent tier; else one.
+
+    ``already_pinged`` is the parent board ids the same write already sent a
+    ``card.children_bulk_changed`` (from :func:`announce_column_rollup_changed`):
+    that frame re-reads Children mode too, so they are skipped, keeping one
+    frame per parent board per write.
+
+    Returns the parent board ids pinged (empty when none), so a write that
+    announces for two boards can pass this set on as the second call's
+    ``already_pinged`` and keep one frame per parent board.
+    """
+    if board.cards_can_have_children:
+        return set()
+    parent_board_ids = sorted(set(
+        CardParentLink.objects.filter(
+            child__board_id=board.pk, child__archived_at__isnull=True, parent__archived_at__isnull=True,
+        ).order_by().values_list("parent__board_id", flat=True).distinct()
+    ))
+    pinged = set()
+    for parent_board_id in parent_board_ids:
+        if parent_board_id in already_pinged:
+            continue
+        _broadcast.record_board_event(
+            parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
+            {"parent_ids": []}, actor_id=actor_id,
+        )
+        pinged.add(parent_board_id)
+    return pinged
+
+
 #: Above this many linked children on one child board, a parent container
 #: rename pings that board with ``{"card_ids": [], "reload": true}`` instead of
 #: listing every id (#2416, bounded fan-out). Same as the per-parent cap, so a
@@ -2216,16 +2323,19 @@ def announce_column_rollup_changed(board, before, *, actor_id):
     no child between "to do" and "doing", so it sends nothing). Absent input
     fails safe (#1075): ``before`` of ``None`` (a parent tier, or no snapshot
     taken) sends nothing and reads nothing.
+
+    Returns the parent board ids it pinged (an empty set when none), so the
+    same write can skip them in :func:`announce_child_board_shown_changed`.
     """
     if before is None:
-        return
+        return set()
     after = column_rollup_state(board)
     if after is None:
-        return
+        return set()
     changed = set(before[1] ^ after[1])
     if before[0] != after[0]:
         changed |= {before[0], after[0]} - {None}
-    announce_columns_children_changed(board, changed, actor_id=actor_id)
+    return announce_columns_children_changed(board, changed, actor_id=actor_id)
 
 
 def announce_columns_children_changed(board, column_ids, *, actor_id):
@@ -2247,10 +2357,12 @@ def announce_columns_children_changed(board, column_ids, *, actor_id):
     boards (cap + 1 each); the database still ranks every distinct parent of
     those children before the cut, a one-off sort on an ``is_done`` flip or
     first-column change, never per card.
+
+    Returns the set of parent board ids it pinged (#2654).
     """
     ids = sorted({c for c in column_ids if c is not None})
     if not ids or board.cards_can_have_children:
-        return
+        return set()
     links = CardParentLink.objects.filter(child__column_id__in=ids, child__archived_at__isnull=True)
     rows = (
         Card.objects.filter(pk__in=links.values("parent_id"))
@@ -2270,3 +2382,4 @@ def announce_columns_children_changed(board, column_ids, *, actor_id):
         _broadcast.record_board_event(
             parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED, data, actor_id=actor_id,
         )
+    return set(by_board)

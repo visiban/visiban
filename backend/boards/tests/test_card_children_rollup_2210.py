@@ -565,7 +565,11 @@ class ColumnBulkPingTests(_RollupFixture, TestCase):
         self.cols = f"/api/v1/boards/{self.cboard.pk}/columns/"
 
     def _pings(self):
-        return list(BoardEvent.objects.filter(event=self.EVT).order_by("pk").values_list("board_id", "data"))
+        # The rollup pings only: a column write on a child board also sends the
+        # ids-free ``{"parent_ids": []}`` Children mode re-read when the column
+        # list changes (#2654, tested in test_children_mode_pings_2654).
+        rows = BoardEvent.objects.filter(event=self.EVT).order_by("pk").values_list("board_id", "data")
+        return [(b, d) for b, d in rows if d != {"parent_ids": []}]
 
     def _expect_one(self, parent_ids=None):
         self.assertEqual(self._pings(), [(self.pboard.pk, {"parent_ids": parent_ids or [self.parent.pk]})])
@@ -634,8 +638,15 @@ class ColumnBulkPingTests(_RollupFixture, TestCase):
             self._patch(self.col_doing, {"is_done": True})
         # Only the parent with a child in the toggled column; never the child board.
         self.assertEqual(self._pings(), [(self.pboard.pk, {"parent_ids": [self.parent.pk]})])
+        # The other parent board gets only the ids-free Children mode frame, as
+        # is_done shows per column there (#2654); never the child board.
         self.assertEqual(
-            sorted({c.args[0] for c in sent.call_args_list if c.args[1] == self.EVT}), [self.pboard.pk],
+            sorted({c.args[0] for c in sent.call_args_list if c.args[1] == self.EVT}),
+            sorted([self.pboard.pk, pboard2.pk]),
+        )
+        self.assertEqual(
+            [c.args[2] for c in sent.call_args_list if c.args[1] == self.EVT and c.args[0] == pboard2.pk],
+            [{"parent_ids": []}],
         )
         BoardEvent.objects.filter(event=self.EVT).delete()
         self._patch(self.col_done, {"is_done": False})
@@ -783,7 +794,11 @@ class ColumnDeleteBulkPingTests(_RollupFixture, TestCase):
         self.client = self._client(self.owner)
 
     def _pings(self):
-        return list(BoardEvent.objects.filter(event=self.EVT).order_by("pk").values_list("board_id", "data"))
+        # The rollup pings only: a column write on a child board also sends the
+        # ids-free ``{"parent_ids": []}`` Children mode re-read when the column
+        # list changes (#2654, tested in test_children_mode_pings_2654).
+        rows = BoardEvent.objects.filter(event=self.EVT).order_by("pk").values_list("board_id", "data")
+        return [(b, d) for b, d in rows if d != {"parent_ids": []}]
 
     def _delete(self, column, board=None):
         with self.captureOnCommitCallbacks(execute=True):

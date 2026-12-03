@@ -200,4 +200,10 @@ class Command(BaseCommand):
                     broadcast.record_board_event(
                         board.pk, broadcast.EVT_CARD_UPDATED, card_data
                     )
+            # A cleared assignee shows in the parent boards' Children mode
+            # (#2654); the bulk update bypasses the card write path.
+            if cards:
+                from boards.services.card_links import announce_child_shown_changed
+
+                announce_child_shown_changed([c.pk for c in cards], board=board, actor_id=None)
         return len(cards), len(items)

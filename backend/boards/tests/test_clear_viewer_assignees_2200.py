@@ -162,3 +162,35 @@ class ClearViewerChecklistAssigneesTests(TestCase):
         self.assertIsNone(self.stale_item.assignee_id)
         self.assertIn("and 1 checklist item(s).", output)
         self.assertFalse(CardActivity.objects.filter(card=late_card).exists())
+
+
+class ClearViewerAssigneeParentPingTests(TestCase):
+    """A cleared child assignee pings the parent board's Children mode (#2654)."""
+
+    def test_cleared_child_card_pings_its_parent_board(self):
+        from boards.models import CardParentLink
+
+        owner = User.objects.create_user(username="cp_owner", password="pass")
+        viewer = User.objects.create_user(username="cp_viewer", password="pass")
+        pboard = Board.objects.create(name="Parents", owner=owner, cards_can_have_children=True)
+        cboard = Board.objects.create(name="Kids", owner=owner)
+        BoardMembership.objects.create(board=cboard, user=viewer, role=BoardMembership.Role.VIEWER)
+        pcol = Column.objects.create(board=pboard, name="P", position=0)
+        pswim = Swimlane.objects.create(board=pboard, name="G", position=0)
+        ccol = Column.objects.create(board=cboard, name="C", position=0)
+        cswim = Swimlane.objects.create(board=cboard, name="G", position=0)
+        parent = Card.objects.create(board=pboard, column=pcol, swimlane=pswim, title="Parent", created_by=owner)
+        child = Card.objects.create(
+            board=cboard, column=ccol, swimlane=cswim, title="Kid", created_by=owner, assignee=viewer,
+        )
+        CardParentLink.objects.create(parent=parent, child=child)
+        with patch(PATCH_BROADCAST) as bc, self.captureOnCommitCallbacks(execute=True):
+            call_command("clear_viewer_assignees", stdout=io.StringIO())
+        child.refresh_from_db()
+        self.assertIsNone(child.assignee_id)
+        frames = [(c.args[0], c.args[1], c.args[2]) for c in bc.call_args_list]
+        self.assertEqual(
+            [f for f in frames if f[1].startswith("card.children")],
+            [(pboard.pk, "card.children_changed", {"parent_id": parent.pk})],
+        )
+
