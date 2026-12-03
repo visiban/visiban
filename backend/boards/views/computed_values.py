@@ -40,7 +40,7 @@ from visiban.permissions import (
 from visiban.request_shape import id_in_db_range, require_json_object
 
 from .. import broadcast as _broadcast
-from ..models import BoardMembership, ComputedValueDefinition
+from ..models import BoardMembership, ComputedValueDefinition, CustomFieldDefinition, Label
 from ..permissions import SITE_ADMIN
 from ..serializers import ComputedValueDefinitionSerializer, ComputedValueResultSerializer
 from ..services import computed_values
@@ -70,6 +70,31 @@ def _parse_id_list(raw, name):
     if not all(id_in_db_range(i) for i in ids):
         raise ValidationError({name: "Every entry must be a card id."})
     return ids
+
+
+def _recheck_references_under_lock(serializer, board):
+    """Answer 400 if the field or label the body names was deleted after validation.
+
+    The serializer resolves ``field`` and ``scope_label`` before the board lock
+    is taken. A custom-field or label delete holds that lock and can commit in
+    between; the save would then insert a foreign key to a deleted row, which
+    PostgreSQL rejects at COMMIT (a 500). Both deletes lock the board row
+    first, so checking again here, with the lock held until commit, closes the
+    gap. The error is the one the serializer gives for a missing id.
+    ``scope_column_ids`` is a JSON list, not a foreign key: a column deleted
+    meanwhile matches no card at evaluation, as after any column delete.
+    """
+    checks = (
+        ("field", CustomFieldDefinition),
+        ("scope_label", Label),
+    )
+    for name, model in checks:
+        obj = serializer.validated_data.get(name)
+        if obj is None:
+            continue
+        if not model.objects.filter(pk=obj.pk, board_id=board.pk).exists():
+            message = serializer.fields[name].error_messages["does_not_exist"]
+            raise ValidationError({name: [message.format(pk_value=obj.pk)]})
 
 
 class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
@@ -131,6 +156,7 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
                 raise ValidationError(
                     {"detail": CAP_MESSAGE.format(max=ComputedValueDefinition.MAX_PER_BOARD)}
                 )
+            _recheck_references_under_lock(serializer, board)
             top = board.computed_value_definitions.aggregate(m=Max("position"))["m"]
             definition = serializer.save(board=board, position=0 if top is None else top + 1)
             _broadcast.record_board_event(
@@ -153,6 +179,7 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
             # Reload under the lock: save() writes every column, and a reorder
             # queued ahead of this update must keep its new position.
             serializer.instance.refresh_from_db()
+            _recheck_references_under_lock(serializer, board)
             definition = serializer.save()
             _broadcast.record_board_event(
                 board.id,
@@ -193,12 +220,13 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         order = require_json_object(request).get("order", [])
         if not isinstance(order, list):
             raise ValidationError({"order": "Expected a list of computed value ids."})
-        try:
-            order_ints = [int(i) for i in order]
-        except (TypeError, ValueError):
-            raise ValidationError({"order": "Every entry must be a computed value id."}) from None
-        if not all(id_in_db_range(i) for i in order_ints):
+        # Only JSON integers: ``int()`` would turn ``1.5`` and ``true`` into id 1,
+        # accept ``"12"``, and raise OverflowError (a 500) on ``1e999``, which
+        # JSON parses to infinity. ``bool`` is an ``int`` subclass, so the
+        # check is on the exact type.
+        if not all(type(i) is int and id_in_db_range(i) for i in order):
             raise ValidationError({"order": "Every entry must be a computed value id."})
+        order_ints = order
         with transaction.atomic():
             lock_board_row_or_404(board, no_key=True)
             # Board-scoped lookup: an id from another board is ignored (IDOR).

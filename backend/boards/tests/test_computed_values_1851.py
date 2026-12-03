@@ -552,3 +552,96 @@ class ComputedValueHardeningTests(ComputedValueTestBase):
         self.assertEqual(len(updated), 1)
         self.assertEqual(updated[0]["id"], d.id)
         self.assertIsNone(updated[0]["scope_label"])
+
+
+class ComputedValueReorderShapeTests(ComputedValueTestBase):
+    """Reorder accepts only JSON integers in the database id range (#1851)."""
+
+    def test_non_integer_or_out_of_range_entries_are_400(self):
+        d = self.define()
+        bodies = {
+            "1e999": '{"order": [1e999]}',  # JSON parses this to infinity
+            "1.5": '{"order": [1.5]}',
+            "true": '{"order": [true]}',
+            "string digits": '{"order": ["%d"]}' % d.id,
+            "2**64": '{"order": [%d]}' % 2 ** 64,
+            "-1": '{"order": [-1]}',
+        }
+        for name, body in bodies.items():
+            with self.subTest(name):
+                response = self.client.post(
+                    self.base + "reorder/", body, content_type="application/json",
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.data, {"order": "Every entry must be a computed value id."},
+                )
+
+    def test_valid_permutation_is_200(self):
+        a, b = self.define(), self.define()
+        response = self.client.post(
+            self.base + "reorder/", f'{{"order": [{b.id}, {a.id}]}}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row["id"] for row in response.data], [b.id, a.id])
+
+
+class ComputedValueReferenceDeletedUnderLockTests(ComputedValueTestBase):
+    """The field or label the body names is deleted between validation and the
+    board lock (#1851). A concurrent delete holds the board lock and commits in
+    that gap; here the delete runs at the lock call instead, which reproduces
+    the same state deterministically (SQLite has no row locks)."""
+
+    def _delete_at_lock(self, helper, obj):
+        real = getattr(__import__("boards.views.computed_values", fromlist=[helper]), helper)
+
+        def delete_then_lock(*args, **kwargs):
+            obj.delete()
+            return real(*args, **kwargs)
+
+        return patch(f"boards.views.computed_values.{helper}", side_effect=delete_then_lock)
+
+    def test_create_with_a_field_deleted_meanwhile_is_400(self):
+        with self._delete_at_lock("lock_board_row_or_404", self.seats):
+            response = self.client.post(
+                self.base, {"aggregate": "sum", "field": self.seats.pk}, format="json",
+            )
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("object does not exist", str(response.data["field"][0]))
+        self.assertFalse(ComputedValueDefinition.objects.filter(board=self.board).exists())
+
+    def test_create_with_a_label_deleted_meanwhile_is_400(self):
+        label = Label.objects.create(board=self.board, name="vip")
+        with self._delete_at_lock("lock_board_row_or_404", label):
+            response = self.client.post(
+                self.base,
+                {"aggregate": "count", "card_scope": "label", "scope_label": label.pk},
+                format="json",
+            )
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("object does not exist", str(response.data["scope_label"][0]))
+        self.assertFalse(ComputedValueDefinition.objects.filter(board=self.board).exists())
+
+    def test_update_to_a_field_deleted_meanwhile_is_400(self):
+        d = self.define()
+        budget = CustomFieldDefinition.objects.create(
+            board=self.board, name="Budget", field_type=F.NUMBER, position=2,
+        )
+        with self._delete_at_lock("lock_board_and_row_or_404", budget):
+            response = self.client.patch(f"{self.base}{d.id}/", {"field": budget.pk}, format="json")
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("object does not exist", str(response.data["field"][0]))
+        d.refresh_from_db()
+        self.assertEqual(d.field_id, self.seats.pk)
+
+    def test_update_to_a_label_deleted_meanwhile_is_400(self):
+        d = self.define(A.COUNT, field=None)
+        label = Label.objects.create(board=self.board, name="vip")
+        with self._delete_at_lock("lock_board_and_row_or_404", label):
+            response = self.client.patch(
+                f"{self.base}{d.id}/", {"card_scope": "label", "scope_label": label.pk},
+                format="json",
+            )
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("object does not exist", str(response.data["scope_label"][0]))

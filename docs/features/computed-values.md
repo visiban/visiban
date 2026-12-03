@@ -30,7 +30,7 @@ Rules that apply to every value:
 - **Cards with no number are left out**, not counted as zero. The result says how many (`without_number`).
 - **No numbers at all** gives `null` for a sum, average, minimum or maximum, which the band shows as an em dash. A count is a real number and can be `0`.
 - **A field changed away from number** keeps its computed values, but they count no numbers until the field is a number field again.
-- **Values of 10^15 or more** (or finer than 10^-30) are treated as "no number". The bound is ±10^15, exclusive: `9.9e14` counts, `1e15` does not.
+- **Values of 10^15 or more**, and nonzero values smaller than 10^-30 (such as `1e-31`), are treated as "no number". The bound is ±10^15, exclusive: `9.9e14` counts, `1e15` does not. The bounds look at the number's leading digit only, so a value with many decimal places, such as `1.000…0001` with 40 decimals, still counts.
 - **Deleting the field** deletes the computed values that read it. Deleting the label of a `label` scope keeps the value, which then counts no cards until an admin picks another label.
 - The existing [swimlane rollup](board.md) ("$413k open", **Rules & limits → Swimlane rollup**) is a separate setting and keeps working unchanged.
 
@@ -60,7 +60,7 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 [
   {
     "id": 12,
-    "uid": "k3J9xQ2mPa0w",
+    "uid": "k3J9xQ2mPa0w1b7d",
     "shown_only": false,
     "lanes": [
       {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},
