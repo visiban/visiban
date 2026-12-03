@@ -91,10 +91,14 @@ For any changed write operation (create, update, delete, move):
 
 Read `docs/development/new-resource-checklist.md`. Map the diff's new symbols to its trigger table and report every triggered row the diff did not touch as a **registry miss**:
 
-- A new helper called from a view (a name in a `perform_*`, `create`, `update`, `destroy` or `@action` body) triggers `NOT_A_GATE_NAMES` in `scripts/check-rbac-coverage.py`, and `RAW_EMIT_FUNCS` or `DEFERRING_EMIT_FUNCS` in `scripts/check-broadcast-deferral.py` if it emits. Run `bash scripts/tests/check-rbac-coverage.test.sh` and `bash scripts/tests/check-broadcast-deferral.test.sh`: the fixture tests fail on an unregistered helper even when the real checker passes.
+Every registry row in that page is named by at least one trigger (its checker enforces this), so the trigger table is the complete map. The rows that miss most often:
+
+- A new helper called from a view triggers `NOT_A_GATE_NAMES` (or `NOT_A_GATE_SUBSTRINGS`) in `scripts/check-rbac-coverage.py`, and `RAW_EMIT_FUNCS` or `DEFERRING_EMIT_FUNCS` in `scripts/check-broadcast-deferral.py` if it emits. "Called from a view" means a name in any handler the rbac checker scans: `perform_*`, `create`, `update`, `partial_update`, `destroy`, an `@action` with a write method, or an `APIView` `post`, `put`, `patch` or `delete` method. Run `bash scripts/tests/check-rbac-coverage.test.sh` and `bash scripts/tests/check-broadcast-deferral.test.sh`: the fixture tests fail on an unregistered helper even when the real checker passes.
+- A new emit helper (the !2253 shape) also triggers `EMIT_DEFINITION_SITES` and the `emit_funcs` of `BOARD` or `GROUP` in `scripts/check-ws-event-reachability.py`; a new backend app or frontend socket handler file triggers their `source_roots` or `handlers`.
+- A new view action, viewset or non-DRF view triggers the forced-change entry-point allowlists in `backend/accounts/tests/test_auth_entry_points.py` and `DEMO_ALLOWED_WRITES` in `backend/visiban/demo.py` when the view is ungated or a demo write.
 - A new model or id path parameter triggers the Schemathesis `LoadRealIdsTests` keys.
 - A new board-channel event triggers the webhook `SubscribableTypesTests` and the `docs/api/events.md` "Event coverage" list.
-- A new serializer field or TS type alias triggers `COMPONENT_MAP` and `frontend/src/types/index.ts` (check each `type X = ...` ends in `;`).
+- A new serializer the frontend reads triggers `COMPONENT_MAP`; a new serializer field or TS type alias triggers `frontend/src/types/index.ts` (check each `type X = ...` ends in `;`).
 
 ### 7. Run the affected test suites
 

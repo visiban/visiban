@@ -76,7 +76,7 @@ Explicitly call out any of the following if they apply:
 
 #### Registry checklist
 
-Read `docs/development/new-resource-checklist.md`. List every row its trigger table says this design activates (new model, view action, helper called from a view, broadcast or event type, webhook type, serializer field, TS type alias), by constant or test name, so the implementer plans those edits up front rather than finding them in CI.
+Read `docs/development/new-resource-checklist.md`. List every row its trigger table says this design activates (new model, view action or non-DRF view, backend app, helper or emit helper called from a view, frontend socket handler, broadcast or event type, webhook type, serializer or serializer field, TS type alias), by constant or test name, so the implementer plans those edits up front rather than finding them in CI.
 
 #### Security invariants registry
 
