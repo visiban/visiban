@@ -78,7 +78,11 @@ def coerce_int_id(value, field="id"):
     if isinstance(value, int):
         parsed = value
     elif isinstance(value, str) and value.isascii() and value.isdigit():
-        parsed = int(value)
+        try:
+            parsed = int(value)
+        except ValueError:
+            # Past Python's int-from-string digit limit: a 500 if unguarded (#2863).
+            parsed = None
     else:
         parsed = None
     if parsed is not None and id_in_db_range(parsed):
