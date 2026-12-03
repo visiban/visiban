@@ -32,7 +32,7 @@ function withoutLaneIds(laneFilter: LaneFilter | undefined) {
   const items = laneFilter.items.map((it) => {
     if (it.kind === "rule") return rule(it);
     const { id: _id, rules, ...group } = it;
-    return { ...group, rules: rules.map(rule) };
+    return { ...group, rules: rules.map((r) => rule(r)) };
   });
   return { ...laneFilter, items };
 }
