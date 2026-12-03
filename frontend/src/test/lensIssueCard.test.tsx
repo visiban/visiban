@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import LensIssueCard from '../components/Board/Lens/LensIssueCard'
@@ -112,6 +112,40 @@ describe('LensIssueCard', () => {
     )
   })
 
+  it('lifts tooltip and text carriers above the stretched button (#2844)', () => {
+    render(
+      <LensIssueCard
+        laneCount={2}
+        issue={makeIssue({ title: 'Selectable title', milestone: '1.3', labels: [{ name: 'bug', color: 'ff0000' }] as never, assignees: [{ username: 'zed', avatar_url: null }] as never })}
+      />,
+    )
+    expect(screen.getByText('Selectable title').className).toContain('z-[1]')
+    expect(screen.getByTitle('Milestone: 1.3').className).toContain('z-[1]')
+    expect(screen.getByTitle('bug').className).toContain('z-[1]')
+    expect(screen.getByTitle('zed').closest('[class*="z-[1]"]')).not.toBeNull()
+    expect(screen.getByText('#42').className).toContain('z-[1]')
+    expect(screen.getByTitle('This issue appears in 2 swimlanes').className).toContain('z-[1]')
+  })
+
+  it('clicking lifted text opens the issue, but not while text is selected (#2844)', async () => {
+    const user = userEvent.setup()
+    render(<LensIssueCard issue={makeIssue({ title: 'Selectable title' })} />)
+    await user.click(screen.getByText('Selectable title'))
+    expect(openSpy).toHaveBeenCalledTimes(1)
+    const sel = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'Selectable' } as Selection)
+    await user.click(screen.getByText('Selectable title'))
+    expect(openSpy).toHaveBeenCalledTimes(1)
+    sel.mockRestore()
+  })
+
+  it('a double-click (detail > 1) does not open the issue (#2844)', () => {
+    render(<LensIssueCard issue={makeIssue({ title: 'Selectable title' })} />)
+    fireEvent.click(screen.getByText('Selectable title'), { detail: 2 })
+    expect(openSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Selectable title'), { detail: 1 })
+    expect(openSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('does not open a non-http(s) issue url (fails closed)', async () => {
     const user = userEvent.setup()
     render(<LensIssueCard issue={makeIssue({ url: 'javascript:alert(1)' })} />)
@@ -188,6 +222,22 @@ describe('LensIssueCard', () => {
       expect(screen.queryByRole('link')).toBeNull()
       expect(document.querySelector('[href^="javascript"]')).toBeNull()
       expect(screen.getByText('!91')).toBeInTheDocument()
+    })
+
+    it('lifts the unsafe-url MR number so it can be selected, and clicking it opens the issue (#2844)', async () => {
+      const user = userEvent.setup()
+      render(
+        <LensIssueCard
+          issue={makeIssue({
+            has_open_pr: true,
+            pipeline_evidence: { branch: null, mr_number: 91, mr_url: 'javascript:alert(1)', mr_closes: true },
+          })}
+        />,
+      )
+      const lifted = screen.getByText('!91').parentElement as HTMLElement
+      expect(lifted.className).toMatch(/\brelative\b/)
+      await user.click(screen.getByText('!91'))
+      expect(openSpy).toHaveBeenCalledTimes(1)
     })
 
     it('labels a referencing (non-closing) MR distinctly', () => {
