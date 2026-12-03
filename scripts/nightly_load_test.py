@@ -3213,11 +3213,11 @@ def run(args):
         for name, url in _linked_endpoints(base_url, linked_board["id"]).items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
-        # Each request is a full recompute of 500 parents x ~100 children: the aged iteration
-        # count, not the default 40.
         for name, url in _computed_values_endpoints(base_url, values_board["id"]).items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
+        # Each request is a full recompute of 500 parents x ~100 children: the aged iteration
+        # count, not the default 40.
         for name, url in _children_view_endpoints(base_url, cv_board["id"]).items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.aged_iterations, args.aged_warmup),
                     args.aged_iterations, args.aged_warmup)

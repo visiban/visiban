@@ -1879,16 +1879,22 @@ _OVERVIEW_BYTE_MARGIN = 16 * 1024
 _OVERVIEW_SECTION_SHARES = {"wip_age": 0.40, "cycle_time": 0.25, "throughput": 0.20, "attention": 0.15}
 
 
-def _json_bytes(data):
-    """Bytes of ``data`` as the API renders it, by DRF's own renderer.
+def _json_bytes(data, media_type=None):
+    """Bytes of ``data`` as the API renders it for ``media_type``, by DRF's own renderer.
 
     Not ``json.dumps`` alone: the renderer also escapes U+2028 and U+2029 to six bytes each,
-    so a title full of them would be undercounted by half (#2854).
+    so a title full of them would be undercounted by half (#2854). ``media_type`` is the
+    negotiated one: ``application/json; indent=4`` makes the body much larger. An indented
+    section is measured inside a list, because every one of its lines is sent one level deeper
+    than it would be on its own.
     """
-    return len(JSONRenderer().render(data))
+    renderer = JSONRenderer()
+    if renderer.get_indent(media_type or "", {}):
+        data = [data]
+    return len(renderer.render(data, media_type))
 
 
-def _fit_rows(payload, budget, rows, apply):
+def _fit_rows(payload, budget, rows, apply, media_type=None):
     """Call ``apply(n)`` with the largest ``n`` in 0..rows-1 that brings ``payload`` under ``budget``.
 
     Returns True when it cut. ``apply(n)`` rebuilds the section's lists at ``n`` rows (from the
@@ -1897,14 +1903,14 @@ def _fit_rows(payload, budget, rows, apply):
     runs when the section is already over its budget. ``n`` 0 empties the lists, leaving the
     section's counts, which is the best that can be done when even one row does not fit.
     """
-    if rows == 0 or _json_bytes(payload) <= budget:
+    if rows == 0 or _json_bytes(payload, media_type) <= budget:
         return False  # nothing to cut: an empty list is not reported as sampled
     best, lo, hi = 0, 1, rows - 1
     while lo <= hi:
         check_deadline()  # each trial re-renders the section; keep the request bound (#2854)
         mid = (lo + hi) // 2
         apply(mid)
-        if _json_bytes(payload) <= budget:
+        if _json_bytes(payload, media_type) <= budget:
             best, lo = mid, mid + 1
         else:
             hi = mid - 1
@@ -1934,18 +1940,18 @@ def _downsampled(samples, n):
     return flow_metrics.downsample(samples, n)[0] if n else []
 
 
-def _fit_overview_sections(sections, flow):
+def _fit_overview_sections(sections, flow, media_type=None):
     """Cut the Overview's four per-card lists to their byte budgets (#2854), see the comment above.
 
     ``sections`` is the Overview built with an integer ``limit``, so every list already carries its
     ``sampled`` flag and its full size; this only sets ``sampled`` to true where it cuts further.
     """
-    fixed = sum(_json_bytes(sections[name]) for name in ("cumulative_flow", "dwell", "blocked"))
+    fixed = sum(_json_bytes(sections[name], media_type) for name in ("cumulative_flow", "dwell", "blocked"))
     if fixed >= OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
         # The uncut sections alone fill the budget, so no cut can hold it: keep the lists as the
         # ``limit`` cut left them rather than send empty charts beside non-zero counts.
         return
-    sizes = {name: _json_bytes(sections[name]) for name in _OVERVIEW_SECTION_SHARES}
+    sizes = {name: _json_bytes(sections[name], media_type) for name in _OVERVIEW_SECTION_SHARES}
     budgets = _section_budgets(max(OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed, 0), sizes)
 
     wip = sections["wip_age"]
@@ -1955,7 +1961,7 @@ def _fit_overview_sections(sections, flow):
         wip["samples"] = _downsampled(wip_samples, n)
         wip["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in wip["samples"]))
 
-    if sizes["wip_age"] > budgets["wip_age"] and _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip):
+    if sizes["wip_age"] > budgets["wip_age"] and _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip, media_type):
         wip["sampled"] = True
 
     cycle = sections["cycle_time"]
@@ -1968,7 +1974,7 @@ def _fit_overview_sections(sections, flow):
             flow, (s["card_uid"] for samples in (cycle["samples"], lead["samples"]) for s in samples),
         )
 
-    if sizes["cycle_time"] > budgets["cycle_time"] and _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle):
+    if sizes["cycle_time"] > budgets["cycle_time"] and _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle, media_type):
         cycle["sampled"] = cycle["sampled"] or len(cycle["samples"]) < len(cycle_samples)
         lead["sampled"] = lead["sampled"] or len(lead["samples"]) < len(lead_samples)
 
@@ -1983,7 +1989,7 @@ def _fit_overview_sections(sections, flow):
             entry["card_uids"] = uids[:n]
         throughput["cards"] = flow_metrics.card_directory(flow, (u for entry, _ in entries for u in entry["card_uids"]))
 
-    if sizes["throughput"] > budgets["throughput"] and _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput):
+    if sizes["throughput"] > budgets["throughput"] and _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput, media_type):
         throughput["sampled"] = True
 
     attention = sections["attention"]
@@ -1993,7 +1999,7 @@ def _fit_overview_sections(sections, flow):
         attention["items"] = items[:n]
         attention["cards"] = flow_metrics.card_directory(flow, (item["card_uid"] for item in attention["items"]))
 
-    if sizes["attention"] > budgets["attention"] and _fit_rows(attention, budgets["attention"], len(items), apply_attention):
+    if sizes["attention"] > budgets["attention"] and _fit_rows(attention, budgets["attention"], len(items), apply_attention, media_type):
         attention["sampled"] = True
 
 
@@ -2894,7 +2900,7 @@ class BoardAnalyticsMixin:
             # Only with an integer ``limit``, when every list already says it was cut, and only
             # when the body is near 1 MiB, so an ordinary Overview is rendered once (#2854).
             if limit is not None and len(response.content) > OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
-                _fit_overview_sections(sections, flow)
+                _fit_overview_sections(sections, flow, request.accepted_media_type)
                 return _rendered(self, request, sections)
             return response
 

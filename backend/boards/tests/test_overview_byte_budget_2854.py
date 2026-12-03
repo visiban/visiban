@@ -27,6 +27,7 @@ from django.test import SimpleTestCase
 
 from boards.models import Card, Column, SubColumn
 from boards.services import flow_metrics
+from boards.services.analytics_admission import AnalyticsTimedOut
 from boards.tests.test_flow_metrics import EndpointFixture
 from boards.views import analytics
 from boards.views.analytics import (
@@ -125,13 +126,13 @@ class OverviewByteBudgetTests(EndpointFixture):
         ]
         return payload
 
-    def overview(self, params):
+    def overview(self, params, status=200, **headers):
         with mock.patch.multiple(
             flow_metrics, age=self.age, cycle_time=self.cycle_time, lead_time=self.lead_time,
             throughput=self.throughput, needs_attention=self.needs_attention,
         ):
-            resp = self.client.get(self.url("overview"), {"days": "90", **params})
-        self.assertEqual(resp.status_code, 200, resp.content[:500])
+            resp = self.client.get(self.url("overview"), {"days": "90", **params}, **headers)
+        self.assertEqual(resp.status_code, status, resp.content[:500])
         return resp
 
     # ── Tests ───────────────────────────────────────────────────────────────
@@ -150,6 +151,23 @@ class OverviewByteBudgetTests(EndpointFixture):
         )
         # The four list sections together stay inside the room the aggregate sections leave.
         self.assertLessEqual(sum(_size(body[name]) for name in LIST_SECTIONS), room)
+
+    def test_an_indented_response_fits_1_mib_too(self):
+        # The budget is measured as negotiated: indentation adds bytes the compact size lacks.
+        for indent in (4, 8):
+            resp = self.overview({"limit": str(LIMIT)}, HTTP_ACCEPT=f"application/json; indent={indent}")
+            self.assertTrue(resp.content.startswith(b"{\n" + b" " * indent), resp.content[:40])
+            self.assertLess(len(resp.content), OVERVIEW_BYTE_BUDGET, indent)
+            self.assertTrue(resp.json()["wip_age"]["samples"], indent)
+
+    def test_the_trimming_loop_keeps_the_request_deadline(self):
+        # Call 1 is the first render and call 2 the first trial cut. Call 3 is the second trial:
+        # without the check inside the loop the only other call is the second render, so the
+        # request would finish with a 200.
+        with mock.patch.object(analytics, "check_deadline", side_effect=[None, None, AnalyticsTimedOut()]) as check:
+            resp = self.overview({"limit": str(LIMIT)}, status=503)
+        self.assertEqual(resp.json()["code"], "analytics_timeout")
+        self.assertEqual(check.call_count, 3)
 
     def test_every_list_says_it_was_cut_and_keeps_its_full_counts(self):
         body = self.overview({"limit": str(LIMIT)}).json()
