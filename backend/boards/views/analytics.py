@@ -1867,7 +1867,8 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # The margin covers the section keys and braces of the outer object and the ~1.3 KB a CI run
 # measured above a local one (#2848).
 # What it does NOT hold: a board whose aggregate sections alone pass 1 MiB (hundreds of columns
-# over a year). Those sections grow with columns x days, not with card content, and are not cut.
+# over a year). Those sections grow with columns x days, not with card content, and are not cut;
+# when they alone fill the budget the card lists are left as ``limit`` cut them, not emptied.
 # Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
 # each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
 # Without ``limit``, or with ``limit=all``, the response is unchanged and uncapped. No field is
@@ -1895,8 +1896,8 @@ def _fit_rows(payload, budget, rows, apply):
     runs when the section is already over its budget. ``n`` 0 empties the lists, leaving the
     section's counts, which is the best that can be done when even one row does not fit.
     """
-    if _json_bytes(payload) <= budget:
-        return False
+    if rows == 0 or _json_bytes(payload) <= budget:
+        return False  # nothing to cut: an empty list is not reported as sampled
     best, lo, hi = 0, 1, rows - 1
     while lo <= hi:
         check_deadline()  # each trial re-renders the section; keep the request bound (#2854)
@@ -1939,6 +1940,10 @@ def _fit_overview_sections(sections, flow):
     ``sampled`` flag and its full size; this only sets ``sampled`` to true where it cuts further.
     """
     fixed = sum(_json_bytes(sections[name]) for name in ("cumulative_flow", "dwell", "blocked"))
+    if fixed >= OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
+        # The uncut sections alone fill the budget, so no cut can hold it: keep the lists as the
+        # ``limit`` cut left them rather than send empty charts beside non-zero counts.
+        return
     sizes = {name: _json_bytes(sections[name]) for name in _OVERVIEW_SECTION_SHARES}
     budgets = _section_budgets(max(OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed, 0), sizes)
 

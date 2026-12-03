@@ -331,7 +331,7 @@ The job seeds a dedicated, larger board, never the real demo board:
 ```bash
 cd backend
 python manage.py seed_demo_data --force --scale 20 --extra-boards 199 --with-notifications \
-    --aged-generations 4 --linked-boards
+    --aged-generations 4 --linked-boards --computed-values-board
 ```
 
 The large fixture is regenerated fresh in an ephemeral CI database on every run and is never committed anywhere.

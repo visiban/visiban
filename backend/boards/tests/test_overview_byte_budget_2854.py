@@ -236,6 +236,9 @@ class FitRowsTests(SimpleTestCase):
         self.assertTrue(_fit_rows(self.payload, budget, len(self.full), self.apply))
         self.assertEqual(len(self.payload["rows"]), 17)
 
+    def test_an_empty_list_is_not_reported_as_cut(self):
+        self.assertFalse(_fit_rows({"rows": [], "big": "x" * 500}, 5, 0, self.apply))
+
     def test_nothing_fits_leaves_no_rows(self):
         self.assertTrue(_fit_rows(self.payload, 5, len(self.full), self.apply))
         self.assertEqual(self.payload["rows"], [])
