@@ -110,6 +110,28 @@ describe('chip-anchored filter editor (#2741)', () => {
     expect(document.activeElement).toBe(label)
   })
 
+  it('stays open on a scroll that cannot move its chip', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={two} />)
+    await user.click(chip(/^Label: Bug\./))
+    // A scroller beside the chip, like the board clamping its scroll position after filtering.
+    const scroller = document.body.appendChild(document.createElement('div'))
+    fireEvent.scroll(scroller)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    scroller.remove()
+  })
+
+  it('closes on a scroll of an element holding its chip, returning focus to the chip', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={two} />)
+    const label = chip(/^Label: Bug\./)
+    await user.click(label)
+    within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Bug' }).focus()
+    fireEvent.scroll(label.parentElement!)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(label)
+  })
+
   it('opens a radio group on its checked value and treats it as one Tab stop', async () => {
     const user = userEvent.setup()
     render(<Harness initial={{ ...EMPTY_FILTER, dueDate: 'today' }} />)

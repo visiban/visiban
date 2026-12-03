@@ -4,6 +4,7 @@ import { EMPTY_FILTER, type FilterState } from '../components/Board/FilterBar'
 import FilterResultCount from '../components/Board/FilterResultCount'
 import { useAppliedSavedFilter } from '../hooks/useAppliedSavedFilter'
 import { filterMatchKey } from '../utils/savedFilterMatch'
+import { parseLaneFilterParam, serializeLaneFilterParam, type LaneFilter } from '../utils/laneFilter'
 import type { SavedFilter } from '../types'
 
 const f = (patch: Partial<FilterState>): FilterState => ({ ...EMPTY_FILTER, ...patch })
@@ -30,6 +31,19 @@ describe('filterMatchKey (#2706)', () => {
     const rules = (a: string, b: string) => f({ laneFilter: { items: [{ kind: 'rule', field: 1, op: 'is', value: a }, { kind: 'rule', field: 2, op: 'is', value: b }] } as never })
     expect(filterMatchKey(rules('a', 'b'))).toBe(filterMatchKey(rules('a', 'b')))
     expect(filterMatchKey(rules('a', 'b'))).not.toBe(filterMatchKey(rules('b', 'a')))
+  })
+
+  it('matches a lane preset after the URL codec has renumbered its rule and group ids', () => {
+    const preset: LaneFilter = { items: [
+      { kind: 'rule', id: 7, join: 'and', field: 1, op: 'is', value: 'a' },
+      { kind: 'group', id: 12, join: 'or', rules: [
+        { kind: 'rule', id: 4, join: 'and', field: 'name', op: 'contains', value: 'x' },
+        { kind: 'rule', id: 9, join: 'or', field: 2, op: 'is', value: 'b' },
+      ] },
+    ] }
+    const fromUrl = parseLaneFilterParam(serializeLaneFilterParam(preset))!
+    expect(fromUrl.items.map((i) => i.id)).not.toEqual(preset.items.map((i) => i.id))
+    expect(filterMatchKey(f({ laneFilter: fromUrl }))).toBe(filterMatchKey(f({ laneFilter: preset })))
   })
 })
 
