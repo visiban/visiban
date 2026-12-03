@@ -25,6 +25,7 @@ When writing any backend code, apply these by default — no need to be asked:
 - **Frontend: no `dangerouslySetInnerHTML`** unless the content is sanitized server-side and the reason is documented inline
 
 - **Security rules that span transports are listed in the registry** — before changing a rule in [`docs/development/security-invariants.md`](docs/development/security-invariants.md) (account-state gates, access revocation, consume-once tokens, import user scoping), check every surface in that rule's table, not just the one in the diff; add new rules there (see "How to add a rule")
+- **Adding a resource, view helper, broadcast, webhook type or serializer field means updating hand-maintained registries** — walk [`docs/development/new-resource-checklist.md`](docs/development/new-resource-checklist.md) (`NOT_A_GATE_NAMES`, `LOOP_FANOUT_BY_DESIGN`, webhook types, Schemathesis ids, TS parity) before pushing
 
 These apply to all new code and to any existing code touched in a change. CI (`bandit`, `eslint-plugin-security`) enforces a subset of these automatically, but do not rely on CI as the first line of defense.
 

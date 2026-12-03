@@ -27,6 +27,7 @@ export const unpublished = [
   'development/kaizen-fastpath-proposal',
   'development/kaizen-yield-watch',
   'development/mutation-testing',
+  'development/new-resource-checklist',
   'development/rbac-and-broadcast-gates',
   'development/serializer-ts-parity',
   'development/sonarcloud',
