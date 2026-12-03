@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import {
-  BREAKDOWN_GROUPS, answerMetric, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, throughput, wipAge,
+  BREAKDOWN_GROUPS, answerMetric, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, owner, throughput, wipAge,
 } from './fixtures/analytics'
 
 // The Analytics Overview against mocked `metrics/*` and `analytics/` responses (#448, #2261, #2426). jsdom cannot
@@ -124,6 +124,61 @@ test.describe('flow metrics dashboard', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Doing' })).toBeHidden()
     await expect(box).toBeFocused()
+  })
+
+  test('the column drawer header keeps its title and buttons inside the drawer at 320px (#2847)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await openAnalytics(page)
+    await page.getByTestId('flow-column-box').filter({ hasText: 'Doing' }).click()
+    const drawer = page.getByRole('dialog', { name: 'Doing' })
+    await expect(drawer).toBeVisible()
+    // Make the status text appear whatever the clipboard allows: it is the longest thing the header can hold.
+    await drawer.getByRole('button', { name: 'Copy link' }).click()
+    await expect(drawer.getByRole('status')).not.toBeEmpty()
+    const geometry = await drawer.evaluate((el) => {
+      const header = el.firstElementChild as HTMLElement
+      const bounds = el.getBoundingClientRect()
+      return {
+        scrolls: header.scrollWidth > header.clientWidth,
+        outside: Array.from(header.querySelectorAll('h2, button, [role="status"]')).filter((child) => {
+          const box = child.getBoundingClientRect()
+          return box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5
+        }).length,
+        titleWidth: header.querySelector('h2')!.getBoundingClientRect().width,
+      }
+    })
+    expect(geometry.scrolls).toBe(false)
+    expect(geometry.outside).toBe(0)
+    // The title is never squeezed to a sliver beside the buttons: it wraps onto its own line first.
+    expect(geometry.titleWidth).toBeGreaterThanOrEqual(64)
+  })
+
+  test('a long owner name leaves a card row its title at 320px (#2847)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    // The owner's name is the one thing in a row a user types. The mock bodies are serialized per request, so
+    // renaming the shared fixture owner before the page loads is enough; it is put back for the next test.
+    const longName = 'Bartholomew Featherstonehaugh-Cholmondeley the Third'
+    const original = owner.display_name
+    owner.display_name = longName
+    try {
+      await openAnalytics(page)
+      await page.getByTestId('flow-throughput').getByRole('button', { name: /^Week of .*: [23] cards/ }).first().click()
+      const drawer = page.getByRole('dialog')
+      await expect(drawer).toBeVisible()
+      const rows = drawer.locator('li > button').filter({ hasText: longName.slice(0, 10) })
+      await expect(rows.first()).toBeVisible()
+      const geometry = await rows.evaluateAll((buttons) => buttons.map((button) => {
+        const [title, owner] = Array.from(button.children) as HTMLElement[]
+        return { titleWidth: title.getBoundingClientRect().width, ownerFits: owner.getBoundingClientRect().right <= button.getBoundingClientRect().right + 0.5 }
+      }))
+      for (const row of geometry) {
+        // The title keeps room beside the owner and the owner stays inside the row.
+        expect(row.titleWidth).toBeGreaterThanOrEqual(64)
+        expect(row.ownerFits).toBe(true)
+      }
+    } finally {
+      owner.display_name = original
+    }
   })
 
   test('draws all four charts with direct labels and percentile lines', async ({ page }) => {

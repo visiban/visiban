@@ -619,7 +619,7 @@ Every number a response states (`sample_size`, `percentiles`, `cycle_time_percen
 | `wip-age` | `samples`, downsampled the same way: the oldest are always kept | `samples_total`, `past_p85_count` (samples older than the cycle-time p85, strict `>`), each column's `sample_count` and `past_p85_count`, `sampled` |
 | `throughput` | each period's `card_uids` (and `by_group[].card_uids`) to the first `limit`; `count` is never cut | `sampled` |
 | `attention` | `items` to the first `limit`, in their usual order: cards in progress first, oldest first, then the rest by days without movement, so a card not in progress is cut before any card in progress | `items_total`, `sampled` |
-| `overview` | each section as its own endpoint does | as above, per section |
+| `overview` | each section as its own endpoint does, except that, when an integer `limit` is sent, `wip_age.samples` is cut to at most 170 (*changed in 1.3*, #2848: with the per-card split a full list of 300 would pass 1 MiB on the test fixture), so `limit=300` returns 170 and `sampled: true`; without `limit`, or with `limit=all`, it is not cut; use `metrics/wip-age` for more | as above, per section |
 | [`cumulative-flow` with `date`](#flow-metric-day-cards) (#2779) | each `columns[]` entry's `card_uids` to the first `limit` | each entry's `card_uids_total`, `sampled` |
 | [`analytics`](#get-apiv1boardsidanalytics) | the `swimlanes` rows to `limit`, the most stalled and hottest kept in board order (#2548), then the shown rows' `stalled_cards` together to `limit`, the longest-unmoved kept, then the two `*_sub_column_medians` maps emptied (`{}`) on the shown rows past the first 100 the cut ranks (#2833) | `swimlanes_total`, each row's `stalled_cards_total`, `sampled`, `sub_column_medians_truncated`, `sub_column_medians_row_limit` |
 
@@ -1004,7 +1004,7 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 
 *Added in 1.3 (#2426).* Every chart of the Analytics overview in one response, computed from **one** load of the board's history. Calling `cycle-time`, `throughput`, `cumulative-flow`, `wip-age`, `dwell`, `blocked` and `attention` separately loads and replays that history seven times, which on a board with years of archived work holds several copies of it in the server process at once; the Analytics page uses this endpoint instead. The single-metric endpoints are unchanged and still answer on their own.
 
-**Query parameters:** the [shared filters](#flow-metrics) (`days`, or `from_date`/`to_date`, plus `swimlane_id`, `label_id`, `parent_id`), `group_by` and `group_by_field_id` as on the four breakdown endpoints, `period` (`day` or `week`, default `week`) as on `throughput`, and `limit` (see [Capped lists](#flow-metric-limit)), which caps each section's lists as its own endpoint does. A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoints. The cumulative-flow `date` drill-down is not taken here; use `metrics/cumulative-flow/?date=` for it.
+**Query parameters:** the [shared filters](#flow-metrics) (`days`, or `from_date`/`to_date`, plus `swimlane_id`, `label_id`, `parent_id`), `group_by` and `group_by_field_id` as on the four breakdown endpoints, `period` (`day` or `week`, default `week`) as on `throughput`, and `limit` (see [Capped lists](#flow-metric-limit)), which caps each section's lists as its own endpoint does, except that, when an integer `limit` is sent, `wip_age.samples` is cut to at most 170 (*changed in 1.3*, #2848); without `limit`, or with `limit=all`, it is not cut. A bad value gets the same `400` (`code: invalid_query_param`) as on those endpoints. The cumulative-flow `date` drill-down is not taken here; use `metrics/cumulative-flow/?date=` for it.
 
 ```json
 {
@@ -1021,6 +1021,8 @@ It differs from the `stalled_cards` list on the analytics endpoint in two ways: 
 - Each section is exactly the response its own endpoint returns for the same query string (shortened above). `group_by` breaks down `cycle_time`, `throughput`, `wip_age` and `dwell`, and `period` buckets `throughput`; the other sections ignore both, as their endpoints do.
 - The request succeeds or fails as a whole: there is no partial response.
 - `metrics/swimlanes` is not included; the Swimlanes view calls it on its own.
+
+**Known limit:** the cap on `wip_age.samples` bounds that list only, and its 1 MiB budget is verified on a test fixture with 500-character CJK card titles and an assignee (whole Overview 1,035,087 B at 170 samples with `limit=300`), not for every legal payload. Other sections are not separately capped. Measured at 170 samples: 500-character emoji titles (4 bytes per character) give 1,123,487 B, over 1 MiB; adding the longest legal user fields (150-character display name and username, 200-character avatar URL) gives 1,282,947 B; adding a 255-character emoji swimlane name gives 1,455,667 B. A per-section byte budget is a follow-up.
 
 **Permissions:** any board member (`viewer` and above), as on every `metrics/*` endpoint.
 

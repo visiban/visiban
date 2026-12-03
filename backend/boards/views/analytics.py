@@ -759,7 +759,7 @@ def _swimlane_row_rank(item):
 # At most this many heatmap rows carry the two sub-column median maps when the
 # request has a ``limit`` (#2833). Each median row adds up to ~3.1 KB (1,000
 # lanes, 6 gated columns of 4 sub-columns, both modes: 1.56 MiB at ``limit=300``),
-# so 100 rows keep that worst case under the 1 MiB the Overview must fit in.
+# so 100 rows bound that list's worst case (the rest of the Overview is not capped by this).
 _SUB_COLUMN_MEDIANS_ROW_CAP = 100
 
 
@@ -1039,7 +1039,9 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "values, at least one, always kept), other lists truncated in their documented order. Every count and percentile is still "
         "computed from the whole set. With `limit`, the response adds `sampled` and the full sizes "
         "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
-        "it also caps the heatmap's swimlane rows, #2548)."
+        "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, when a `limit` is sent, "
+        "`wip_age.samples` is cut to at most 170 when an integer `limit` is sent (#2848); it is uncapped without `limit` or with `limit=all`, and on `metrics/wip-age/`. "
+        "That bounds the `wip_age` list only: the other Overview sections are not separately capped, so the Overview can still pass 1 MiB for extreme titles and names."
     ),
 )
 
@@ -1814,7 +1816,25 @@ def _throughput_payload(flow, flow_range, period, grouping, limit=None):
     return payload
 
 
-def _wip_age_payload(flow, flow_range, grouping, limit=None):
+# The most WIP-age samples ``metrics/overview`` sends when an integer ``limit`` is sent (#2848).
+# Without ``limit`` or with ``limit=all`` the Overview is uncapped (``_cap_samples`` returns
+# early). With the per-card work/wait split (#2765) a sample is up to ~4.4 KB (six gated
+# stages of four sub-columns, every row non-zero) plus its card directory row.
+# NARROWED CLAIM (owner decision, 2026-12-02): the 1 MiB budget is verified on the ``wip_age``
+# list with realistic titles, the fixture in test_overview_wip_age_size_2765.py (500-character
+# CJK titles plus an assignee: whole Overview 1,035,087 B at 170 samples, 868,487 B with ASCII
+# titles; 220 was 1,329,424 B). It is NOT guaranteed for every legal payload. Measured at 170
+# samples / limit=300: 500-character emoji titles 1,123,487 B (over 1 MiB); plus the longest
+# legal user fields 1,282,947 B; plus a 255-character emoji swimlane name 1,455,667 B. The other
+# Overview sections are not separately capped here (in the fixture cycle_time, throughput and
+# attention were nearly empty), so they can add more. A per-section byte budget is a follow-up.
+# Each sample adds ~5.9 KB. The field shape is unchanged: ``samples_total`` and ``sampled``
+# already say the list was cut, and every count and percentile is computed on the whole set
+# before the cut. A client that wants more asks ``metrics/wip-age``, which this cap does not touch.
+_OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
+
+
+def _wip_age_payload(flow, flow_range, grouping, limit=None, cap=None):
     payload = flow_metrics.age(flow, flow_range)
     if grouping is not None:
         flow_grouping.group_wip_age(payload, flow, flow_range, grouping)
@@ -1833,7 +1853,7 @@ def _wip_age_payload(flow, flow_range, grouping, limit=None):
         for column in payload["columns"]:
             column["sample_count"] = per_column[column["column_uid"]]
             column["past_p85_count"] = past[column["column_uid"]]
-    _cap_samples(payload, limit)
+    _cap_samples(payload, limit if cap is None or limit is None else min(limit, cap))
     payload["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in payload["samples"]))
     return payload
 
@@ -2702,7 +2722,7 @@ class BoardAnalyticsMixin:
                 "cycle_time": _cycle_time_payload(flow, flow_range, grouping, limit),
                 "throughput": _throughput_payload(flow, flow_range, params["period"], grouping, limit),
                 "cumulative_flow": flow_metrics.cumulative_flow(flow, flow_range),
-                "wip_age": _wip_age_payload(flow, flow_range, grouping, limit),
+                "wip_age": _wip_age_payload(flow, flow_range, grouping, limit, cap=_OVERVIEW_WIP_AGE_SAMPLE_CAP),
                 "dwell": _dwell_payload(flow, flow_range, grouping),
                 "blocked": flow_metrics.blocked_summary(flow, flow_range),
                 "attention": _attention_payload(board, flow, flow_range, limit),

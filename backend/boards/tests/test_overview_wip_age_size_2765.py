@@ -20,6 +20,7 @@ from unittest import mock
 from boards.models import Card, Column, SubColumn
 from boards.services import flow_metrics
 from boards.tests.test_flow_metrics import EndpointFixture
+from boards.views.analytics import _OVERVIEW_WIP_AGE_SAMPLE_CAP
 
 CARDS = 1000
 LIMIT = 300
@@ -27,24 +28,21 @@ GATED_COLUMNS = 6
 # Widest values a float day count serializes to (17 significant digits).
 WIDE = 1234.5678901234567
 ONE_MIB = 1024 * 1024
-# The worst case as measured when the split landed: ``wip_age`` alone is 1,331,556 B
-# (1.27 MiB), of which the split is 1,069,200 B (594 B per gated entry; 262,356 B
-# without it), and the whole Overview response 1,364,766 B (1.30 MiB). That is OVER the 1 MiB the Overview has to fit in
-# (views/analytics.py, #2833), so this bound is a ratchet, not a budget: it documents
-# the worst case and fails if anything grows it further. Bringing it under 1 MiB (a
-# row cap like #2833's, or a leaner entry) is an open decision, tracked by follow-up #2848
-# (which also covers the nightly load test's EXIT_OVERVIEW_PAYLOAD_BYTES bar).
-# Rows with no time and no blocked time are omitted from ``sub_columns``, but this fixture
-# is the real worst case, a card with time in every sub-column of every gated stage, so the
-# omission leaves its size unchanged and the bound stays.
-# Each bound sits ~1.5% above its own measured size, because the byte count differs slightly
-# between environments (CI measured 1,366,056 B for the whole response, 1,290 B more than the
-# local 1,364,766 B; ``wip_age`` alone is 1,331,556 B locally, ~1,332,850 B on CI). ``wip_age``
-# and the whole response are separate quantities and must not share one bound. The headroom
-# absorbs that jitter, yet stays far below the ~150 KB one extra field per sub-column row adds,
-# which is the growth this ratchet exists to catch.
-WIP_AGE_BOUND = 1_352_000
-RESPONSE_BOUND = 1_385_000
+# The worst case at ``limit=300`` as first measured was 1,364,766 B for the whole Overview
+# (1.30 MiB) with ASCII titles; with 500-character CJK titles and an assignee, a cap of 220
+# gave 1,329,424 B, over the 1 MiB budget (views/analytics.py, #2833). #2848 added a server-side
+# cap on the Overview's ``wip_age`` (``_OVERVIEW_WIP_AGE_SAMPLE_CAP``, 170: 1,035,087 B with CJK
+# titles, 868,487 B with ASCII ones); no field or type changed. The claim is NARROWED (owner
+# decision, 2026-12-02): this fixture is a heavy but not extreme case, and the bounds below hold
+# for it, not for every legal payload. Known remaining gap, measured at 170 samples: 500-character
+# EMOJI titles (4 bytes per character) 1,123,487 B; plus the longest legal user fields 1,282,947 B;
+# plus a 255-character emoji swimlane name 1,455,667 B. Other sections are nearly empty here, so
+# they are not measured. CI measured about 1,290 B more than a local run, and each sample adds
+# ~5.9 KB, so a cap raised past ~172 or one more field per sub-column row would break it.
+OVERVIEW_SAMPLE_CAP = _OVERVIEW_WIP_AGE_SAMPLE_CAP
+WIP_AGE_BOUND = ONE_MIB - 30_000
+RESPONSE_BOUND = ONE_MIB
+WORST_TITLE_LENGTH = 500  # Card.title max_length
 
 
 class OverviewWipAgeSizeTests(EndpointFixture):
@@ -61,8 +59,14 @@ class OverviewWipAgeSizeTests(EndpointFixture):
             ]
             for column in gated
         }
+        # The widest legal card: ``Card.title`` allows 500 characters and CJK ones are three bytes each in
+        # UTF-8, so ``card_directory`` carries a heavy title beside a populated assignee. Not the extreme: emoji are
+        # four bytes per character (see the known gap above).
         Card.objects.bulk_create(
-            Card(board=self.board, column=self.doing, swimlane=self.lane, title=f"Card {i:04d} " + "x" * 80)
+            Card(
+                board=self.board, column=self.doing, swimlane=self.lane, assignee=self.user,
+                title=f"Card {i:04d} ".ljust(WORST_TITLE_LENGTH, "漢"),
+            )
             for i in range(CARDS)
         )
         self.card_uids = list(Card.objects.filter(board=self.board, title__startswith="Card ").values_list("uid", flat=True))
@@ -98,23 +102,36 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         self.assertEqual(resp.status_code, 200, resp.content)
         return resp, resp.json()["wip_age"]
 
-    def test_the_worst_case_at_limit_300_stays_under_its_ratchet(self):
+    def test_the_worst_case_at_limit_300_fits_the_1_mib_budget(self):
         resp, wip_age = self.wip_age({"limit": str(LIMIT)})
-        self.assertEqual(len(wip_age["samples"]), LIMIT)
+        # The cap, not the requested limit, sets the count; the response says it was cut.
+        self.assertEqual(len(wip_age["samples"]), OVERVIEW_SAMPLE_CAP)
         self.assertEqual(wip_age["samples_total"], CARDS)
-        size = len(json.dumps(wip_age, separators=(",", ":")).encode())
+        self.assertTrue(wip_age["sampled"])
+        size = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
         self.assertLess(size, WIP_AGE_BOUND)
         self.assertLess(len(resp.content), RESPONSE_BOUND)
-        # Over budget today (see WIP_AGE_BOUND): pinned so a fix shows up here as a change to make.
-        self.assertGreater(len(resp.content), ONE_MIB)
+
+    def test_a_limit_under_the_cap_is_honored(self):
+        _, wip_age = self.wip_age({"limit": "50"})
+        self.assertEqual(len(wip_age["samples"]), 50)
+
+    def test_direct_wip_age_is_not_capped(self):
+        # ``metrics/wip-age`` keeps the caller's ``limit``; only the Overview is cut.
+        self.real_age = flow_metrics.age
+        with mock.patch.object(flow_metrics, "age", self.worst_case):
+            resp = self.client.get(self.url("wip-age"), {"days": "90", "limit": str(LIMIT)})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(len(resp.json()["samples"]), LIMIT)
 
     def test_the_split_is_most_of_that_size(self):
         # What the bound is guarding: the same samples without the split are a fraction of it.
         _, wip_age = self.wip_age({"limit": str(LIMIT)})
-        with_split = len(json.dumps(wip_age, separators=(",", ":")).encode())
+        with_split = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
         for sample in wip_age["samples"]:
             sample["dwell_by_column"] = [
                 {"column_uid": e["column_uid"], "value_days": e["value_days"]} for e in sample["dwell_by_column"]
             ]
-        without = len(json.dumps(wip_age, separators=(",", ":")).encode())
-        self.assertGreater(with_split - without, (with_split * 3) // 4)
+        without = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
+        # More than half, not three quarters: the card directory's 500-character titles are now a real share too.
+        self.assertGreater(with_split - without, with_split // 2)
