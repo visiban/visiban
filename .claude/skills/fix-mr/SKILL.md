@@ -44,7 +44,8 @@ glab api "projects/:id/merge_requests/<MR>" | jq -r '
   "state:          \(.state)",
   "pipeline:       \(.head_pipeline.status // "none") (\(.head_pipeline.id // "-"))",
   "merge_status:   \(.detailed_merge_status // .merge_status)",
-  "has_conflicts:  \(.has_conflicts)"'
+  "has_conflicts:  \(.has_conflicts)",
+  "pipeline_updated: \(.head_pipeline.updated_at // "none")"'
 git fetch origin main <source-branch> --quiet
 git rev-list --count origin/<source-branch>..origin/main   # commits behind main
 ```
@@ -55,7 +56,7 @@ and this table is what tells them apart.
 Include the **behind** count (the `rev-list` line above) for every MR in that table.
 
 **Over 100 commits behind main (or a head pipeline older than 14 days) means rebase first.**
-Go to Step 3b before Step 2 and do not diagnose code against that pipeline: it tested a
+Compare `pipeline_updated` to today's date for the 14-day half. Go to Step 3b before Step 2 and do not diagnose code against that pipeline: it tested a
 tree that no longer exists, and its red is the same stale-base red Step 2 describes
 (`scripts/check-stale-mrs.sh` reports these project-wide, #2867). Re-read both axes after the push.
 
@@ -171,6 +172,9 @@ Using the sub-agent results:
 
 Not a pipeline failure — the branch cannot merge into `main`. It has its own
 procedure because two things reliably go wrong here.
+
+This step also covers the stale-base case from Step 1 (no conflict markers expected; the rebase
+alone is the fix).
 
 **First: check the worktree before resolving anything.** The resolution is often already
 on disk, unpushed, leaving no trace on the forge. In the issue's worktree
