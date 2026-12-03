@@ -2,7 +2,7 @@
 
 <a id="summary-view"></a>
 
-Open **Summary** in the toolbar toggle for a health check across all swimlanes: card counts, velocity and blocked cards. **Beta.**
+Open **Summary** in the toolbar toggle for a health check across all swimlanes: card counts, finished cards and blocked cards. **Beta.**
 
 **Why it matters:** It shows which pipelines are finishing work without opening each one.
 
@@ -11,15 +11,15 @@ Open **Summary** in the toolbar toggle for a health check across all swimlanes: 
 One row per swimlane, with:
 
 - the total card count and an inline proportional bar
-- **7-day velocity:** cards that first entered a column marked `is_done = true` in the last 7 days, archived since or not. A card counts once, even if it later moves between done columns or is reopened.
-- **30-day velocity:** the same over 30 days
+- **Finished (30d):** the same over 30 days
+- **Finished (7d):** cards that first entered a column marked `is_done = true` in the last 7 days, archived since or not. A card counts once, even if it later moves between done columns or is reopened.
 - **Blocked** *(1.3+)*: how many active cards in the swimlane (not in a done column) are [blocked](blocked-cards.md) right now, manually or by a relation
 
 Mark columns as done in the **Edit Column** modal ("Mark as done column"). Multiple done columns are supported: a board with both "Done" and "Released" counts the first entry into either as completion. See [Board & Cards — Columns](board.md#columns).
 
 > **Changed in 1.3**
 
-The velocity columns count cards by first completion, not moves into done columns. `avg_cycle_days` in the API is the mean [cycle time](flow-metrics.md#flow-metric-definitions), so it starts at a card's first move out of its creation column rather than at its creation.
+The **Finished (7d)** and **Finished (30d)** columns count cards by first completion, not moves into done columns. `avg_cycle_days` in the API is the mean [cycle time](flow-metrics.md#flow-metric-definitions), so it starts at a card's first move out of its creation column rather than at its creation.
 
 **API:** `GET /api/v1/boards/{id}/summary/`
 
