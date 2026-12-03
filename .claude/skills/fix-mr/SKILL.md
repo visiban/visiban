@@ -45,11 +45,19 @@ glab api "projects/:id/merge_requests/<MR>" | jq -r '
   "pipeline:       \(.head_pipeline.status // "none") (\(.head_pipeline.id // "-"))",
   "merge_status:   \(.detailed_merge_status // .merge_status)",
   "has_conflicts:  \(.has_conflicts)"'
+git fetch origin main <source-branch> --quiet
+git rev-list --count origin/<source-branch>..origin/main   # commits behind main
 ```
 
 With several MRs, report the two-axis state of each **before** working any of them — a
 batch where one MR is conflicted and another is red needs different treatment per MR,
 and this table is what tells them apart.
+Include the **behind** count (the `rev-list` line above) for every MR in that table.
+
+**Over 100 commits behind main (or a head pipeline older than 14 days) means rebase first.**
+Go to Step 3b before Step 2 and do not diagnose code against that pipeline: it tested a
+tree that no longer exists, and its red is the same stale-base red Step 2 describes
+(`scripts/check-stale-mrs.sh` reports these project-wide, #2867). Re-read both axes after the push.
 
 Route on the pair. The axes are independent, so check both even when one of them is
 already an answer:
