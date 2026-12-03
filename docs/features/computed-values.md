@@ -8,7 +8,7 @@ A computed value is a per-board total, average, minimum, maximum or count of a c
 
 **Why it matters:** a team that tracks a number per card (estimate, cost, seats) can read the total for a swimlane without exporting the board to a spreadsheet.
 
-**The big picture:** board admins define the values; everyone who can open the board reads them. The server computes every value, so the web app, the REST API and MCP clients all read the same number.
+**The big picture:** board admins define the values; everyone who can open the board reads them. The server computes every value, so every client reads the same number. Today the REST API serves the results; MCP and board export do not carry computed values yet (tracked in #2857 and #2856).
 
 **By the numbers:** up to **8** computed values per board, labels up to **24** characters.
 
@@ -30,7 +30,7 @@ Rules that apply to every value:
 - **Cards with no number are left out**, not counted as zero. The result says how many (`without_number`).
 - **No numbers at all** gives `null` for a sum, average, minimum or maximum, which the band shows as an em dash. A count is a real number and can be `0`.
 - **A field changed away from number** keeps its computed values, but they count no numbers until the field is a number field again.
-- **Values above 10^15** (or finer than 10^-30) are treated as "no number".
+- **Values of 10^15 or more** (or finer than 10^-30) are treated as "no number". The bound is ±10^15, exclusive: `9.9e14` counts, `1e15` does not.
 - **Deleting the field** deletes the computed values that read it. Deleting the label of a `label` scope keeps the value, which then counts no cards until an admin picks another label.
 - The existing [swimlane rollup](board.md) ("$413k open", **Rules & limits → Swimlane rollup**) is a separate setting and keeps working unchanged.
 

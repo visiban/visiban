@@ -36,7 +36,9 @@ FilterMode = ComputedValueDefinition.FilterMode
 #: The number-field write path accepts any finite Decimal up to 500 characters,
 #: so "1e999999999" can be stored; summing or rendering it would build a huge
 #: int, overflow, or produce an infinite float (a 500 for every viewer). Values
-#: outside +/-10^15 or finer than 10^-30 count as "no number" instead.
+#: at or beyond +/-10^15 (magnitude >= 10^15) or finer than 10^-30 count as
+#: "no number" instead. ``adjusted()`` is the exponent of the leading digit, so
+#: it must stay strictly below this to keep the bound at 10^15.
 MAX_ADJUSTED_EXPONENT = 15
 MIN_ADJUSTED_EXPONENT = -30
 #: Decimal precision for the arithmetic: 1e15 x any realistic card count fits.
@@ -54,7 +56,7 @@ def parse_number(raw):
     if not number.is_finite():
         return None
     if number and not (
-        MIN_ADJUSTED_EXPONENT <= number.adjusted() <= MAX_ADJUSTED_EXPONENT
+        MIN_ADJUSTED_EXPONENT <= number.adjusted() < MAX_ADJUSTED_EXPONENT
     ):
         return None
     return number

@@ -25,7 +25,7 @@ from rest_framework import serializers as drf_serializers
 from rest_framework.test import APIClient
 
 from boards.models import (
-    BoardMembership, ComputedValueDefinition, CustomFieldDefinition, CustomFieldValue, Label,
+    Board, BoardMembership, ComputedValueDefinition, CustomFieldDefinition, CustomFieldValue, Label,
 )
 from boards.serializers import ComputedValueDefinitionSerializer
 from boards.services import computed_values
@@ -139,6 +139,13 @@ class ComputedValueEvaluationTests(ComputedValueTestBase):
         self.c1.save(update_fields=["archived_at"])
         d = self.define(A.SUM)
         self.assertEqual(self.lane(self.results(), d, self.north)["value"], 2.5)
+        # Also assert on results that depend on the card query itself, so the
+        # card query's own archived filter is proven (not only the value query's).
+        count_all = self.define(A.COUNT, field=None)
+        count_numbers = self.define(A.COUNT)
+        results = self.results()
+        self.assertEqual(self.lane(results, count_all, self.north)["value"], 2)
+        self.assertEqual(self.lane(results, count_numbers, self.north)["value"], 1)
 
     def test_count_without_field_counts_cards(self):
         d = self.define(A.COUNT, field=None)
@@ -198,6 +205,13 @@ class ComputedValueEvaluationTests(ComputedValueTestBase):
     def test_parse_number(self):
         self.assertEqual(computed_values.parse_number(" 3.50 "), computed_values.Decimal("3.50"))
         for raw in (None, "", "abc", "NaN", "Infinity"):
+            self.assertIsNone(computed_values.parse_number(raw), raw)
+
+    def test_parse_number_bound_is_ten_to_the_fifteenth(self):
+        D = computed_values.Decimal
+        self.assertEqual(computed_values.parse_number("9.9e14"), D("9.9e14"))
+        self.assertEqual(computed_values.parse_number("-9.9e14"), D("-9.9e14"))
+        for raw in ("1e15", "9.9e15", "-1e15", "1e999999999"):
             self.assertIsNone(computed_values.parse_number(raw), raw)
 
 
@@ -300,6 +314,49 @@ class ComputedValueRbacTests(ComputedValueTestBase):
             self.assertEqual(
                 self.client.post(self.base + "reorder/", {"order": [d.id]}, format="json").status_code, 403,
             )
+
+    def test_site_admin_without_membership_can_write(self):
+        site_admin = _make_user("cv_site_admin", is_staff=True, is_superuser=True)
+        self.assertFalse(BoardMembership.objects.filter(board=self.board, user=site_admin).exists())
+        self.client.force_authenticate(site_admin)
+        response = self.client.post(self.base, {"aggregate": "count"}, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+
+    def test_owner_without_membership_row_can_write(self):
+        owner = _make_user("cv_owner_no_row")
+        board = Board.objects.create(name="Owner board", owner=owner)
+        self.assertFalse(BoardMembership.objects.filter(board=board, user=owner).exists())
+        self.client.force_authenticate(owner)
+        response = self.client.post(
+            f"/api/v1/boards/{board.id}/computed-values/", {"aggregate": "count"}, format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+
+    def test_put_admin_succeeds_and_keeps_omitted_fields_member_denied(self):
+        d = self.define(A.SUM, label="Keep me")
+        url = f"{self.base}{d.id}/"
+        self.client.force_authenticate(self.member)
+        self.assertEqual(
+            self.client.put(url, {"aggregate": "max"}, format="json").status_code, 403,
+        )
+        site_admin = _make_user("cv_site_admin_put", is_staff=True, is_superuser=True)
+        self.client.force_authenticate(site_admin)
+        response = self.client.put(url, {"aggregate": "max"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        d.refresh_from_db()
+        self.assertEqual(d.aggregate, A.MAX)
+        self.assertEqual(d.label, "Keep me")
+        self.assertEqual(d.field_id, self.seats.id)
+
+    def test_scope_column_id_out_of_database_range_is_400(self):
+        for bad in (2**64, -1):
+            response = self.client.post(
+                self.base,
+                {"aggregate": "count", "card_scope": "columns", "scope_column_ids": [bad]},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 400, bad)
+            self.assertIn("scope_column_ids", response.data)
 
     def test_outsider_gets_404(self):
         d = self.define()

@@ -22,7 +22,7 @@ from visiban import field_enforcement
 from visiban.colors import ColorValidationMixin
 from visiban.invite_email import InviteEmailField
 from visiban.parsers import first_lone_surrogate
-from visiban.request_shape import MAX_DB_INT
+from visiban.request_shape import MAX_DB_INT, id_in_db_range
 from visiban.query_fallbacks import note_fallback
 from visiban.exceptions import CodedValidationError
 from visiban.utils import MAX_ALLOWED_PRIORITIES_LENGTH, check_allowed_priorities_length
@@ -8019,6 +8019,12 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         column_ids = current("scope_column_ids", [])
         if "scope_column_ids" in attrs:
             column_ids = list(dict.fromkeys(attrs["scope_column_ids"]))
+            # An id past the database integer range would raise OverflowError
+            # in the pk__in lookup (a 500); reject it like any foreign id.
+            if not all(id_in_db_range(i) for i in column_ids):
+                raise serializers.ValidationError(
+                    {"scope_column_ids": "Every column must be on this board."}
+                )
             found = set(board.columns.filter(pk__in=column_ids).values_list("id", flat=True))
             if len(found) != len(column_ids):
                 raise serializers.ValidationError(
