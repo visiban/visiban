@@ -31,6 +31,12 @@ Every successful export is recorded in an audit log capturing the actor, the rol
 
 This per-board export log is a data-exfiltration safeguard scoped to individual board admins, and it is part of the open-source core. It is intentionally distinct from the site-wide, compliance-oriented **audit log** in Visiban Enterprise, which records administrative activity across the whole instance.
 
+#### Computed values in a JSON export
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A JSON export also carries the board's [computed values](computed-values.md) (their definitions, not the numbers), and a JSON import restores them against the new board's fields, labels and columns by name. If you leave **Labels** out of an import, a computed value scoped to a label is kept but counts no cards until an admin picks a label, and the import notice says so. CSV carries none. Field details: [Boards API](../api/boards.md#export-import).
+
 #### Board settings in a JSON export
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

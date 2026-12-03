@@ -47,7 +47,7 @@ from ..services.entry_requirements import (
 from ..models import (
     Board, BoardExportLog, BoardFavorite, BoardMembership as BoardMembershipModel, Card,
     CardActivity, CardBlock, CardChecklist, CardComment, CardDimensionPlan, CardExternalRef, CardGateTransition,
-    CardMovement, CardRelation, Column, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, Label, StageTrack,
+    CardMovement, CardRelation, Column, ColumnEntryRequirement, ComputedValueDefinition, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, Label, StageTrack,
     SubColumn,
     Swimlane, SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, SwimlaneTeamMember, SwimlaneTrackException,
 )
@@ -56,6 +56,7 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..permissions import SITE_ADMIN
+from ..serializers import default_computed_value_label
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
     _available_time_zones,
@@ -1032,6 +1033,69 @@ def _import_entry_requirements(col_data, column_map, field_map, field_set_map):
     return warnings
 
 
+def _import_computed_values(board, entries, column_map, field_map, label_map):
+    """Create the file's computed value definitions (#2856); return warnings.
+
+    Every reference is a name, resolved only against the maps of the rows this
+    import just created on ``board``, so nothing in a file can attach to
+    another board's field, label or column. No id is read from the file.
+
+    A definition whose field cannot be resolved to a number field has nothing
+    to compute and is skipped. An unresolved label or column keeps the
+    definition with that reference empty, the state deleting the label or
+    column leaves behind: it counts no cards until an admin edits it (#1075),
+    never every card.
+    """
+    rows, warnings = [], []
+    for entry in entries:
+        aggregate = entry.get("aggregate", ComputedValueDefinition.Aggregate.SUM)
+        field_name = entry.get("field")
+        field = None
+        if field_name is not None:
+            field = field_map.get(field_name)
+            if field is None or field.field_type != CustomFieldDefinition.FieldType.NUMBER:
+                warnings.append(
+                    f"Skipped a computed value: {_bounded_repr(field_name)} is not "
+                    "a number field in this file."
+                )
+                continue
+        scope = entry.get("card_scope", ComputedValueDefinition.CardScope.ALL)
+        scope_label, column_ids = None, []
+        if scope == ComputedValueDefinition.CardScope.LABEL:
+            name = entry.get("scope_label")
+            if name is not None:
+                scope_label = label_map.get(name)
+                if scope_label is None:
+                    warnings.append(
+                        f"A computed value imports with no label: {_bounded_repr(name)} was not "
+                        "imported. It counts no cards until an admin picks a label."
+                    )
+        elif scope == ComputedValueDefinition.CardScope.COLUMNS:
+            for name in dict.fromkeys(entry.get("scope_columns") or ()):
+                if name in column_map:
+                    column_ids.append(column_map[name].pk)
+                else:
+                    warnings.append(
+                        f"A computed value imports without a column: {_bounded_repr(name)} "
+                        "is not a column in this file."
+                    )
+        label = (entry.get("label") or "").strip()
+        rows.append(ComputedValueDefinition(
+            board=board,
+            position=len(rows),
+            label=label or default_computed_value_label(aggregate, field),
+            aggregate=aggregate,
+            field=field,
+            card_scope=scope,
+            scope_label=scope_label,
+            scope_column_ids=column_ids,
+            filter_mode=entry.get("filter_mode", ComputedValueDefinition.FilterMode.FOLLOW),
+            placement=entry.get("placement", ComputedValueDefinition.Placement.SWIMLANE),
+        ))
+    ComputedValueDefinition.objects.bulk_create(rows)
+    return warnings
+
+
 def _validate_import_lane_tiers(swimlane_field_defs, raw_cap):
     """Return ``(lane_details_cap, error_detail)`` for a JSON import (#2439).
 
@@ -1777,6 +1841,58 @@ def _entry_requirements_error(value):
     return None
 
 
+def _computed_values_error(value):
+    """The top-level ``computed_values`` list (#2856): structure only.
+
+    As for entry requirements, a name that matches nothing is the importer's
+    warning, not an error here; a row the API could never store is refused.
+    Null or absent is none (a file from before the key existed).
+    """
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        return "'computed_values' must be a list"
+    cap = ComputedValueDefinition.MAX_PER_BOARD
+    if len(value) > cap:
+        return _limit_error(
+            f"Import contains {len(value)} computed values, which exceeds the limit of {cap}."
+        )
+    choices = (
+        ("aggregate", ComputedValueDefinition.Aggregate),
+        ("card_scope", ComputedValueDefinition.CardScope),
+        ("filter_mode", ComputedValueDefinition.FilterMode),
+        ("placement", ComputedValueDefinition.Placement),
+    )
+    max_columns = ComputedValueDefinition.MAX_SCOPE_COLUMNS
+    for i, entry in enumerate(value):
+        where = f"Computed value at index {i}"
+        if not isinstance(entry, dict):
+            return f"{where} must be an object"
+        for key, enum in choices:
+            if key in entry and not (isinstance(entry[key], str) and entry[key] in enum.values):
+                return f"{where}: unknown '{key}' {_bounded_repr(entry[key])}"
+        label = entry.get("label")
+        if label is not None:
+            max_length = ComputedValueDefinition.LABEL_MAX_LENGTH
+            if problem := _text_error(label.strip() if isinstance(label, str) else label, max_length):
+                return f"{where}: 'label' {problem}"
+        for key in ("field", "scope_label"):
+            name = entry.get(key)
+            if name is not None and (not isinstance(name, str) or not name.strip()):
+                return f"{where}: '{key}' must be a non-empty name or null"
+        columns = entry.get("scope_columns")
+        if columns is not None and not (
+            isinstance(columns, list)
+            and len(columns) <= max_columns
+            and all(isinstance(c, str) for c in columns)
+        ):
+            return f"{where}: 'scope_columns' must be a list of at most {max_columns} column names"
+        aggregate = entry.get("aggregate", ComputedValueDefinition.Aggregate.SUM)
+        if entry.get("field") is None and aggregate != ComputedValueDefinition.Aggregate.COUNT:
+            return f"{where}: a number 'field' is required unless 'aggregate' is \"count\""
+    return None
+
+
 def _sub_columns_error(value):
     """A stage's sub-column names (#1102): none, or 2 to the cap, like the stage action."""
     if problem := _name_list_error(value):
@@ -1799,6 +1915,9 @@ def _validate_json_import_values(data):
         _coerce_text(data, "description")
         if problem := _text_error(data["description"]):
             return f"Board 'description' {problem}"
+
+    if error := _computed_values_error(data.get("computed_values")):
+        return error
 
     labels = data.get("labels", [])
     if len(labels) > _IMPORT_MAX_LABELS:
@@ -3233,6 +3352,11 @@ class BoardImportExportMixin:
             import_warnings = _import_entry_requirements(
                 col_data, column_map, card_field_map, field_set_map,
             )
+            # Computed values (#2856), after the fields, labels and columns
+            # they name exist.
+            import_warnings += _import_computed_values(
+                board, data.get("computed_values") or (), column_map, card_field_map, label_map,
+            )
             if swimlane_field_map:
                 SwimlaneCustomFieldValue.objects.bulk_create([
                     SwimlaneCustomFieldValue(
@@ -4521,6 +4645,8 @@ class BoardImportExportMixin:
                         "swimlane_custom_fields": drf_serializers.ListField(child=drf_serializers.DictField()),
                         # Field sets (#2570).
                         "field_sets": drf_serializers.ListField(child=drf_serializers.DictField()),
+                        # Computed value definitions (#2856), by name.
+                        "computed_values": drf_serializers.ListField(child=drf_serializers.DictField()),
                         "cards": drf_serializers.ListField(child=drf_serializers.DictField()),
                         # Retained history of hard-deleted cards (#1796).
                         "deleted_card_history": drf_serializers.ListField(child=drf_serializers.DictField()),
@@ -4754,6 +4880,10 @@ class BoardImportExportMixin:
             # From the prefetch cache: no query.
             column_names_by_id = {col.pk: col.name for col in columns}
             labels = sorted(board.labels.all(), key=_label_order)
+            # Names of this board's own rows only (#2856): a stored reference
+            # to anything else exports as empty rather than leaking its name.
+            field_names_by_id = {cf.pk: cf.name for cf in custom_field_definitions}
+            label_names_by_id = {lbl.pk: lbl.name for lbl in labels}
             # Manual block history (#1149): JSON only, so the CSV branch does
             # not pay for queries it never reads. On the queryset, so it runs
             # per chunk like the other prefetches.
@@ -5050,6 +5180,24 @@ class BoardImportExportMixin:
                         "swimlanes": sorted(sw.name for sw in fs.swimlanes.all()),
                     }
                     for fs in board.custom_field_sets.prefetch_related("fields", "swimlanes").order_by("position", "id")
+                ],
+                # Computed value definitions (#2856), band order. Additive; the
+                # field, label and columns are carried by name, like every other
+                # cross-reference, since an import mints new ids.
+                "computed_values": [
+                    {
+                        "label": cv.label,
+                        "aggregate": cv.aggregate,
+                        "field": field_names_by_id.get(cv.field_id),
+                        "card_scope": cv.card_scope,
+                        "scope_label": label_names_by_id.get(cv.scope_label_id),
+                        "scope_columns": [
+                            column_names_by_id[pk] for pk in cv.scope_column_ids if pk in column_names_by_id
+                        ],
+                        "filter_mode": cv.filter_mode,
+                        "placement": cv.placement,
+                    }
+                    for cv in board.computed_value_definitions.order_by("position", "id")
                 ],
                 "cards": cards_data,
                 # Retained history of hard-deleted cards (#1796), after "cards"
