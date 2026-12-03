@@ -35,6 +35,7 @@ function tree(flows: BoardFlowLink[], flowsFromPoll: boolean) {
   const drawer = { open, setOpen: vi.fn(), toggle: vi.fn(), menuButtonRef: { current: null }, registerHeader: () => () => {} }
   return (
     <MemoryRouter>
+      <button type="button">Outside the drawer</button>
       <NavDrawerContext.Provider value={drawer}>
         <ShellNavDataContext.Provider value={value}>
           <NavDrawer user={user} />
@@ -204,10 +205,11 @@ describe('focus when a focused control leaves (#2853)', () => {
   it('leaves focus alone when the user has moved elsewhere, and does not pull it back on reopen', () => {
     const view = renderDrawer([pair(1, 2), pair(1, 3)])
     act(() => row('Alpha').focus())
-    const close = screen.getByRole('button', { name: 'Close navigation' })
-    act(() => close.focus())
+    // Outside the panel, so its onFocus never sees the move and the row stays on record.
+    const outside = screen.getByRole('button', { name: 'Outside the drawer' })
+    act(() => outside.focus())
     view.poll([pair(1, 3)])
-    expect(document.activeElement).toBe(close)
+    expect(document.activeElement).toBe(outside)
     act(() => row('Beta').focus())
     open = false
     view.read([pair(1, 3)])

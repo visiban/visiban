@@ -52,7 +52,7 @@ To close the drawer, press `Escape`, press `[` again, click the X, or click outs
 - **You only see boards you can open.** A board you cannot open adds nothing: no row, name or count, and a board whose downstream boards are all hidden from you shows no toggle. This is filtered on the server.
 - The pairs load with the rest of the navigation data and are read again when the drawer opens, at most every 30 seconds; the board switcher uses what is already loaded and never refetches.
 - *(1.3+, #2853.)* While the drawer is open and the browser tab is visible, the pairs are read again every 30 seconds, so a link added or removed elsewhere shows up within about 30 seconds. A new downstream board slides into place, marked **Added now** for 10 seconds, and the count updates. A removed one leaves the list; if it had keyboard focus, focus moves to the upstream board's toggle. When the last one goes, the toggle goes too and focus moves to the board (under **Groups**, where the board's row also leaves, to its group).
-- A board you did not have when the page loaded (newly created or newly shared with you) does not appear until you reload.
+- A board someone else created or shared with you after the page loaded does not appear until you reload.
 - **Limitation:** the drawer lists groups, not every board, so a board gets a row under its group only when it feeds other boards; boards that feed nothing are reached through their group or the switcher.
 - The drawer opens right away; the toggles appear when the links arrive. If they fail to load, one notice with **Retry** appears and everything else works as usual.
 
