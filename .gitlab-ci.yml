@@ -4462,14 +4462,38 @@ suppressions-check:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
   before_script:
-    - apk add --no-cache bash curl jq python3  # python3: the ci-hermetic-run.sh canary
+    - apk add --no-cache bash curl jq python3 perl  # python3: the ci-hermetic-run.sh canary; perl: check-stale-mrs.sh's call bound
   script:
+    - bash scripts/tests/check-stale-mrs.test.sh  # #2867: stubbed glab, no network
     # The tests run poisoned (#2461); the real check-suppression-issues.sh run below is
     # NOT wrapped, so it still reads the real API with the job's real variables.
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/gitlab-issues.test.sh  # #2461: poisoned + canary
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-suppression-issues.test.sh  # #2461: poisoned + canary
     - bash scripts/check-suppression-issues.sh --self-test
     - bash scripts/check-suppression-issues.sh
+
+# ─── Stale open-MR report (#2867) ────────────────────────────────────────────
+#
+# !2140 sat 786 commits behind main with a pipeline from days earlier, and a red on
+# a stale base reads as a code failure. This lists open MRs more than 100 commits
+# behind main, or whose head pipeline is over 14 days old, so they get rebased or
+# closed. Report-only (allow_failure; the script also exits 0 on API trouble).
+# Rides the consolidated Nightly schedule (CVE_SCAN=true), so no new schedule needs
+# registering with check-pipeline-schedules.sh. Needs GITLAB_API_TOKEN (read_api);
+# without it the lookup is inconclusive and the job just warns. Unit test:
+# scripts/tests/check-stale-mrs.test.sh (run in suppressions-check). See
+# docs/development/ci-gates.md.
+stale-mr-report:
+  stage: lint
+  needs: []
+  image: ${DOCKERHUB_MIRROR}/alpine:3.19
+  allow_failure: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CVE_SCAN == "true"'
+  before_script:
+    - apk add --no-cache bash curl jq perl
+  script:
+    - bash scripts/check-stale-mrs.sh
 
 # ─── Kaizen yield watch (scheduled, report-only by default) ──────────────────
 #
