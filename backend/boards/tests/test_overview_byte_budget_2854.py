@@ -254,5 +254,10 @@ class FitRowsTests(SimpleTestCase):
         self.assertEqual(budgets["wip_age"], 970)  # takes what the others left
         self.assertLessEqual(sum(budgets.values()), 1000)
 
+    def test_bytes_count_line_separators_as_the_renderer_escapes_them(self):
+        # DRF escapes U+2028 and U+2029 to six bytes each after json.dumps; json.dumps alone
+        # counts three, which would let a title full of them pass the budget at twice its size.
+        self.assertEqual(_json_bytes({"t": "\u2028\u2029"}), len('{"t":""}') + 12)
+
     def test_bytes_count_utf8_not_characters(self):
         self.assertEqual(_json_bytes({"t": EMOJI}), len('{"t":""}') + 4)

@@ -18,7 +18,6 @@ from drf_spectacular.utils import (
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.renderers import JSONRenderer
-from rest_framework.utils.encoders import JSONEncoder as DRFJSONEncoder
 from rest_framework import serializers, status
 
 from accounts.serializers import BoardUserSerializer
@@ -1040,9 +1039,11 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "values, at least one, always kept), other lists truncated in their documented order. Every count and percentile is still "
         "computed from the whole set. With `limit`, the response adds `sampled` and the full sizes "
         "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
-        "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, when a `limit` is sent, "
-        "`wip_age.samples` is cut to at most 170 when an integer `limit` is sent (#2848); it is uncapped without `limit` or with `limit=all`, and on `metrics/wip-age/`. "
-        "With an integer `limit` the Overview also cuts each section's card list to a byte budget, so the whole response stays under 1 MiB however long its titles and names are (#2854); each cut list says `sampled: true`."
+        "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, when an integer `limit` is sent, "
+        "`wip_age.samples` is cut to at most 170 (#2848), and each section's card list is cut to a byte budget so the "
+        "response stays under 1 MiB however long its titles and names are (#2854); each cut list says `sampled: true`. "
+        "The sections with no card list are never cut, so a board whose columns and days alone pass 1 MiB still can. "
+        "Without `limit`, with `limit=all`, and on `metrics/wip-age/`, nothing is cut this way."
     ),
 )
 
@@ -1185,7 +1186,7 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
             required=False, help_text="Only with `limit` (#2429): samples before downsampling, equal to `sample_size`.",
         ),
         "sampled": serializers.BooleanField(
-            required=False, help_text="Only with `limit` (#2429): true when a list in this response was cut to it.",
+            required=False, help_text="Only with `limit` (#2429): true when a list in this response was cut to it, or, on `metrics/overview/`, by its byte budget (#2854).",
         ),
         "grouping": _grouping_field("FlowCycleTime", {
             "sample_size": serializers.IntegerField(),
@@ -1234,7 +1235,7 @@ _CYCLE_TIME_RESPONSE = inline_serializer(
                     required=False, help_text="Only with `limit`: samples before downsampling.",
                 ),
                 "sampled": serializers.BooleanField(
-                    required=False, help_text="Only with `limit`: true when `samples` was cut to it.",
+                    required=False, help_text="Only with `limit`: true when `samples` was cut to it, or, on `metrics/overview/`, by its byte budget (#2854).",
                 ),
             },
         ),
@@ -1369,7 +1370,7 @@ _THROUGHPUT_RESPONSE = inline_serializer(
         ),
         "cards": _FLOW_CARD_FIELD,
         "sampled": serializers.BooleanField(
-            required=False, help_text="Only with `limit` (#2429): true when a period's `card_uids` was cut to it; `count` is never cut.",
+            required=False, help_text="Only with `limit` (#2429): true when a period's `card_uids` was cut to it, or, on `metrics/overview/`, by its byte budget (#2854); `count` is never cut.",
         ),
         "grouping": _grouping_field("FlowThroughput", {
             "total": serializers.IntegerField(),
@@ -1544,7 +1545,7 @@ _WIP_AGE_RESPONSE = inline_serializer(
             help_text="Only with `limit` (#2429): samples older than `cycle_time_percentiles.p85`, from the whole set.",
         ),
         "sampled": serializers.BooleanField(
-            required=False, help_text="Only with `limit` (#2429): true when a list in this response was cut to it.",
+            required=False, help_text="Only with `limit` (#2429): true when a list in this response was cut to it, or, on `metrics/overview/`, by its byte budget (#2854).",
         ),
         "grouping": _grouping_field("FlowWipAge", {"sample_size": serializers.IntegerField()}),
     },
@@ -1715,7 +1716,7 @@ _ATTENTION_RESPONSE = inline_serializer(
             required=False, help_text="Only with `limit` (#2429): items before the cut.",
         ),
         "sampled": serializers.BooleanField(
-            required=False, help_text="Only with `limit` (#2429): true when a list in this response was cut to it.",
+            required=False, help_text="Only with `limit` (#2429): true when a list in this response was cut to it, or, on `metrics/overview/`, by its byte budget (#2854).",
         ),
     },
 )
@@ -1723,7 +1724,8 @@ _ATTENTION_RESPONSE = inline_serializer(
 _OVERVIEW_RESPONSE = inline_serializer(
     name="FlowOverview",
     help_text=(
-        "Each section is exactly what its own `metrics/*` endpoint returns for the same query (#2426): "
+        "Each section is exactly what its own `metrics/*` endpoint returns for the same query (#2426), except that "
+        "with an integer `limit` its card lists may be cut further to keep the response under 1 MiB (#2848, #2854): "
         "`group_by` breaks down cycle_time, throughput, wip_age and dwell, and `period` buckets throughput."
     ),
     fields={
@@ -1853,8 +1855,8 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # Each is over 1 MiB alone, so no count cap can hold the budget. Instead the four list sections
 # share the room the other three leave:
 #   room = 1 MiB - _OVERVIEW_BYTE_MARGIN - bytes(cumulative_flow + dwell + blocked)
-# The three aggregate sections hold counts per column and day, never per-card text, so they do
-# not grow with titles or names. Each list section is guaranteed its share of the room
+# The three aggregate sections hold no per-card list (only counts per column and day, column
+# names, and blocked's top 10 block reasons), so they do not grow with the number of cards. Each list section is guaranteed its share of the room
 # (_OVERVIEW_SECTION_SHARES, which sum to 1); room a smaller section does not use goes to the
 # others (_section_budgets). The shares follow the per-row costs above, so when every section is
 # at its worst each chart still keeps a readable number of rows (the test fixture keeps 47
@@ -1876,8 +1878,12 @@ _OVERVIEW_SECTION_SHARES = {"wip_age": 0.40, "cycle_time": 0.25, "throughput": 0
 
 
 def _json_bytes(data):
-    """Bytes of ``data`` as the API renders it: compact, UTF-8, non-ASCII kept (DRF defaults)."""
-    return len(json.dumps(data, cls=DRFJSONEncoder, ensure_ascii=False, separators=(",", ":")).encode())
+    """Bytes of ``data`` as the API renders it, by DRF's own renderer.
+
+    Not ``json.dumps`` alone: the renderer also escapes U+2028 and U+2029 to six bytes each,
+    so a title full of them would be undercounted by half (#2854).
+    """
+    return len(JSONRenderer().render(data))
 
 
 def _fit_rows(payload, budget, rows, apply):
@@ -1893,6 +1899,7 @@ def _fit_rows(payload, budget, rows, apply):
         return False
     best, lo, hi = 0, 1, rows - 1
     while lo <= hi:
+        check_deadline()  # each trial re-renders the section; keep the request bound (#2854)
         mid = (lo + hi) // 2
         apply(mid)
         if _json_bytes(payload) <= budget:
@@ -1932,10 +1939,8 @@ def _fit_overview_sections(sections, flow):
     ``sampled`` flag and its full size; this only sets ``sampled`` to true where it cuts further.
     """
     fixed = sum(_json_bytes(sections[name]) for name in ("cumulative_flow", "dwell", "blocked"))
-    budgets = _section_budgets(
-        max(OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed, 0),
-        {name: _json_bytes(sections[name]) for name in _OVERVIEW_SECTION_SHARES},
-    )
+    sizes = {name: _json_bytes(sections[name]) for name in _OVERVIEW_SECTION_SHARES}
+    budgets = _section_budgets(max(OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN - fixed, 0), sizes)
 
     wip = sections["wip_age"]
     wip_samples = wip["samples"]
@@ -1944,7 +1949,7 @@ def _fit_overview_sections(sections, flow):
         wip["samples"] = _downsampled(wip_samples, n)
         wip["cards"] = flow_metrics.card_directory(flow, (s["card_uid"] for s in wip["samples"]))
 
-    if _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip):
+    if sizes["wip_age"] > budgets["wip_age"] and _fit_rows(wip, budgets["wip_age"], len(wip_samples), apply_wip):
         wip["sampled"] = True
 
     cycle = sections["cycle_time"]
@@ -1957,7 +1962,7 @@ def _fit_overview_sections(sections, flow):
             flow, (s["card_uid"] for samples in (cycle["samples"], lead["samples"]) for s in samples),
         )
 
-    if _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle):
+    if sizes["cycle_time"] > budgets["cycle_time"] and _fit_rows(cycle, budgets["cycle_time"], max(len(cycle_samples), len(lead_samples)), apply_cycle):
         cycle["sampled"] = cycle["sampled"] or len(cycle["samples"]) < len(cycle_samples)
         lead["sampled"] = lead["sampled"] or len(lead["samples"]) < len(lead_samples)
 
@@ -1972,7 +1977,7 @@ def _fit_overview_sections(sections, flow):
             entry["card_uids"] = uids[:n]
         throughput["cards"] = flow_metrics.card_directory(flow, (u for entry, _ in entries for u in entry["card_uids"]))
 
-    if _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput):
+    if sizes["throughput"] > budgets["throughput"] and _fit_rows(throughput, budgets["throughput"], max((len(u) for _, u in entries), default=0), apply_throughput):
         throughput["sampled"] = True
 
     attention = sections["attention"]
@@ -1982,7 +1987,7 @@ def _fit_overview_sections(sections, flow):
         attention["items"] = items[:n]
         attention["cards"] = flow_metrics.card_directory(flow, (item["card_uid"] for item in attention["items"]))
 
-    if _fit_rows(attention, budgets["attention"], len(items), apply_attention):
+    if sizes["attention"] > budgets["attention"] and _fit_rows(attention, budgets["attention"], len(items), apply_attention):
         attention["sampled"] = True
 
 
@@ -2879,10 +2884,13 @@ class BoardAnalyticsMixin:
                 "blocked": flow_metrics.blocked_summary(flow, flow_range),
                 "attention": _attention_payload(board, flow, flow_range, limit),
             }
-            if limit is not None:
-                # Only with an integer ``limit``, when every list already says it was cut (#2854).
+            response = _rendered(self, request, sections)
+            # Only with an integer ``limit``, when every list already says it was cut, and only
+            # when the body is near 1 MiB, so an ordinary Overview is rendered once (#2854).
+            if limit is not None and len(response.content) > OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
                 _fit_overview_sections(sections, flow)
-            return _rendered(self, request, sections)
+                response = _rendered(self, request, sections)
+            return response
 
     @extend_schema(
         summary="List board-level movement history with filtering and offset pagination",
