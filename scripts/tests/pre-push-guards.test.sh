@@ -38,7 +38,7 @@ for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachabilit
 done
 printf '#!/usr/bin/env bash\nexit 0\n' >"$FX/scripts/check-script-tests-wired.sh"
 # CI file fixture: the real job names, regenerated from the guard table.
-bash "$SCRIPT" --list | cut -f2 | sort -u | sed 's/$/:/' >"$FX/.gitlab-ci.yml"
+bash "$SCRIPT" --list | cut -f2 | sed "s/:subset//" | sort -u | sed 's/$/:/' >"$FX/.gitlab-ci.yml"
 export STUB_FAIL=""
 # Django is not available in the fixture; needs-django guards must skip, not fail.
 run() { RC=0; bash "$SCRIPT" --root "$FX" "$@" >"$TMP/out" 2>&1 || RC=$?; }
@@ -85,6 +85,47 @@ run --files-from "$TMP/files"
 expect "removed CI job fails and names it" 1 "CI job 'rbac-coverage'"
 run --check-drift
 expect "--check-drift fails on removed job" 1 "DRIFT"
+
+bash "$SCRIPT" --list | cut -f2 | sed "s/:subset//" | sort -u | sed 's/$/:/' >"$FX/.gitlab-ci.yml"  # restore after the drift case
+echo "trigger paths (supersets of CI rules:changes)"
+files scripts/compat-baseline/x.json
+run --files-from "$TMP/files"
+grep -Eq "^(pass|skipped-no-django) +api-compat" "$TMP/out" && ok "baseline-only diff runs api-compat" || bad "baseline-only diff did not run api-compat"
+files docs/api/websockets.md
+run --files-from "$TMP/files"
+expect "websockets.md runs ws-event-reachability-test" 0 "pass                 ws-event-reachability-test"
+
+echo "skipped-no-django is loud; --strict fails on it"
+mkdir -p "$FX/backend/.venv/bin"
+printf '#!/bin/sh\nexit 1\n' >"$FX/backend/.venv/bin/python"; chmod +x "$FX/backend/.venv/bin/python"
+files backend/boards/views/cards.py
+run --files-from "$TMP/files"
+expect "no-django skip keeps exit 0 and the summary counts both skips" 0 "2 skipped-no-django"
+expect "no-django skip prints a WARNING" 0 "WARNING"
+run --strict --files-from "$TMP/files"
+expect "--strict exits non-zero on a no-django skip" 1 "WARNING"
+rm -rf "$FX/backend"
+
+echo "drift: rules:changes globs"
+if python3 -c 'import yaml' >/dev/null 2>&1 || "$REPO_ROOT/backend/.venv/bin/python" -c 'import yaml' >/dev/null 2>&1; then
+  cp "$FX/.gitlab-ci.yml" "$TMP/ci.bak"
+  printf 'rbac-coverage:\n  rules:\n    - changes:\n        - nowhere/**/*\n' >>"$FX/.gitlab-ci.yml"
+  run --check-drift
+  expect "a CI glob the row does not match fails drift" 1 "glob 'nowhere/**/*'"
+  cp "$TMP/ci.bak" "$FX/.gitlab-ci.yml"
+else
+  echo "  skip: python3 yaml unavailable"
+fi
+
+echo "real guard scripts (the !2253 shape)"
+REAL="$TMP/real"
+mkdir -p "$REAL"
+( cd "$REPO_ROOT" && tar cf - scripts .gitlab-ci.yml backend/boards backend/groups backend/git_lens backend/webhooks ) | ( cd "$REAL" && tar xf - )
+sed -i.bak '/^    "announce_column_rollup_changed",$/d' "$REAL/scripts/check-rbac-coverage.py"
+cmp -s "$REAL/scripts/check-rbac-coverage.py" "$REPO_ROOT/scripts/check-rbac-coverage.py" && bad "fixture edit did not change NOT_A_GATE_NAMES"
+files backend/boards/views/cards.py
+RC=0; bash "$SCRIPT" --root "$REAL" --files-from "$TMP/files" >"$TMP/out" 2>&1 || RC=$?
+expect "a helper missing from NOT_A_GATE_NAMES fails locally naming rbac-coverage" 1 "FAIL                 rbac-coverage"
 
 echo "real repo"
 RC=0; bash "$SCRIPT" --check-drift >"$TMP/out" 2>&1 || RC=$?

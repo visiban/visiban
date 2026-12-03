@@ -17,11 +17,15 @@ bash scripts/pre-push-guards.sh --list     # the guard table
 bash scripts/pre-push-guards.sh --check-drift
 ```
 
-Each guard prints `pass`, `FAIL` (with the CI job name and the last output lines), `skipped-not-matched` (the diff does not touch its trigger paths), or `skipped-no-django` (the guard imports the backend and Django is not installed; use `backend/.venv`). The exit status is non-zero when any guard fails. A docs-only diff runs no backend guards.
+Each guard prints `pass`, `FAIL` (with the CI job name and the last output lines), `skipped-not-matched` (the diff does not touch its trigger paths), or `skipped-no-django` (the guard imports the backend and Django is not installed; use `backend/.venv`). The exit status is non-zero when any guard fails. A skipped-no-django guard still runs in CI, so the summary counts those skips and prints a `WARNING`; pass `--strict` to exit non-zero on them too (use this before a backend-heavy push from a machine without Django). A docs-only diff runs no backend guards.
+
+## Known macOS pitfall
+
+With `TMPDIR` unset, macOS `mktemp` creates files under `/var/folders/...` while Python's `tempfile.gettempdir()` returns `/tmp`, so `scripts/_paths.py` rejects the test fixtures (`path escapes the allowed directories`; 8 of 15 `check-serializer-ts-parity.test.sh` cases) even on `main`. The root cause is the mismatch, not a `/var` vs `/private/var` realpath issue, and the containment check is deliberately unchanged. The script sets `TMPDIR` for itself when it is unset; if you run the test files by hand, export `TMPDIR` first.
 
 ## The guard table
 
-The guard-to-paths-to-commands mapping lives in one array, `GUARDS`, in `scripts/pre-push-guards.sh`. Each row names the CI job it mirrors. The script, and `scripts/tests/pre-push-guards.test.sh` in CI, fail when a row's job is no longer a top-level job in `.gitlab-ci.yml`, so a renamed or removed job cannot drift silently. Trigger path regexes are not machine-checked: when you change a job's `rules:changes`, update its row.
+The guard-to-paths-to-commands mapping lives in one array, `GUARDS`, in `scripts/pre-push-guards.sh`. Each row names the CI job it mirrors. The script, and `scripts/tests/pre-push-guards.test.sh` in CI, fail when a row's job is no longer a top-level job in `.gitlab-ci.yml`, so a renamed or removed job cannot drift silently. `--check-drift` also parses each non-bundle job's `rules:changes` globs (needs python3 with `yaml`) and fails when a row's regex does not match one, so the local trigger stays a superset of CI's. Rows for the `script-tests` bundle job are marked `:subset`: each is one test's read-set, and only the job's existence is checked. When you change a job's `rules:changes`, update its row.
 
 When you add a guard job to CI, add a row. Wrap `scripts/tests/*.test.sh` commands in `sh scripts/ci-hermetic-run.sh`, as CI does.
 

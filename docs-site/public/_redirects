@@ -157,6 +157,9 @@
 /next/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
 /development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
 /v1.2/development/wave-budget-stop/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/wave-budget-stop.md 302
+/next/development/pre-push-guards/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/pre-push-guards.md 302
+/development/pre-push-guards/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/pre-push-guards.md 302
+/v1.2/development/pre-push-guards/ https://gitlab.com/visiban/visiban/-/blob/main/docs/development/pre-push-guards.md 302
 /next/maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/ci-runners.md 302
 /next/maintainers/ci-variables/ https://gitlab.com/visiban/visiban/-/blob/main/docs/maintainers/ci-variables.md 302
 /maintainers/ci-runners/ https://gitlab.com/visiban/visiban/-/blob/v1.2.0/docs/maintainers/ci-runners.md 302
