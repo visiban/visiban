@@ -2,10 +2,12 @@
 # scripts/tests/pre-push-guards.test.sh (#2864)
 #
 # scripts/pre-push-guards.sh must (1) run only guards whose CI trigger paths match
-# the diff, (2) fail naming the guard when one fails (the !2253 rbac-coverage
-# class), (3) run nothing on a docs-only diff, (4) fail when a table CI job is
-# gone from .gitlab-ci.yml. Uses a fixture root with stub guard scripts, so no
-# backend dependency and no real CI behavior is exercised here.
+# the changed files, (2) fail naming the guard when one fails (the !2253 rbac-coverage
+# class), (3) run only the docs guards on a docs-only diff, (4) fail when a table CI
+# job is gone from .gitlab-ci.yml, (5) see staged, unstaged and untracked files, not
+# only commits, and warn loudly when the changed set is empty, (6) reject empty option
+# values. Uses fixture roots with stub guard scripts (plus one real-copy case), so no
+# backend dependency.
 #
 # Run: bash scripts/tests/pre-push-guards.test.sh
 set -uo pipefail
@@ -29,20 +31,31 @@ refute() { grep -qF -- "$2" "$TMP/out" && bad "$1 (output has: $2)" || ok "$1"; 
 FX="$TMP/fx"
 mkdir -p "$FX/scripts/tests"
 for s in _paths.py check-rbac-coverage.py check-broadcast-deferral.py check-ws-event-reachability.py \
-         check-serializer-ts-parity.py check-api-compat.py; do
+         check-serializer-ts-parity.py check-api-compat.py check-help-link-anchors.py check-frontend-claude-md.py; do
   printf 'import os, sys\nsys.exit(1 if os.environ.get("STUB_FAIL") == "%s" else 0)\n' "$s" >"$FX/scripts/$s"
 done
 printf '#!/bin/sh\nexec "$@"\n' >"$FX/scripts/ci-hermetic-run.sh"
-for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachability check-serializer-ts-parity check-api-compat; do
+for t in check-rbac-coverage check-broadcast-deferral check-ws-event-reachability check-serializer-ts-parity check-api-compat pre-push-guards; do
   printf '#!/usr/bin/env bash\nexit 0\n' >"$FX/scripts/tests/$t.test.sh"
 done
-printf '#!/usr/bin/env bash\nexit 0\n' >"$FX/scripts/check-script-tests-wired.sh"
+for s in check-script-tests-wired.sh check-migration-numbering.sh check-docs-version-accuracy.sh \
+         check-gate-selftest-parity.sh check-pipefail-grep-q.sh check-skill-positionals.sh; do
+  # shellcheck disable=SC2016 # the stub body is literal; STUB_FAIL expands when the stub runs
+  printf '#!/usr/bin/env bash\n[ "${STUB_FAIL:-}" = "%s" ] && exit 1\nexit 0\n' "$s" >"$FX/scripts/$s"
+  chmod +x "$FX/scripts/$s"
+done
 # CI file fixture: the real job names, regenerated from the guard table.
 bash "$SCRIPT" --list | cut -f2 | sed "s/:subset//" | sort -u | sed 's/$/:/' >"$FX/.gitlab-ci.yml"
 export STUB_FAIL=""
 # Django is not available in the fixture; needs-django guards must skip, not fail.
 run() { RC=0; bash "$SCRIPT" --root "$FX" "$@" >"$TMP/out" 2>&1 || RC=$?; }
 files() { printf '%s\n' "$@" >"$TMP/files"; }
+# The exact set of guards that ran (pass or FAIL), space-separated and sorted.
+expect_ran() { # <desc> <names>
+  local got
+  got="$(awk '$1 == "pass" || $1 == "FAIL" { print $2 }' "$TMP/out" | sort | tr '\n' ' ')"
+  if [[ "$got" == "${2:+$2 }" ]]; then ok "$1"; else bad "$1 (ran: '$got', want: '$2')"; sed 's/^/      /' "$TMP/out"; fi
+}
 
 echo "matching"
 files backend/boards/views/cards.py
@@ -53,12 +66,41 @@ refute "view change does not run api-compat guard (skipped no-django or matched)
 
 files docs/features/boards.md README.md
 run --files-from "$TMP/files"
-expect "docs-only diff exits 0" 0 "0 ran, 0 failed"
-refute "docs-only diff runs no guard" "pass  "
+expect "docs-only diff exits 0" 0 "2 ran, 0 failed"
+expect_ran "docs-only diff runs only the docs guards" "docs-version-accuracy help-link-anchors"
+
+files docs/api/websockets.md
+run --files-from "$TMP/files"
+expect_ran "docs/api/websockets.md also runs ws-event-reachability (as in CI)" \
+  "docs-version-accuracy help-link-anchors ws-event-reachability ws-event-reachability-test"
 
 files frontend/src/components/Foo.tsx
 run --files-from "$TMP/files"
-expect "unrelated frontend diff runs nothing" 0 "0 ran, 0 failed"
+expect_ran "unrelated frontend diff runs only the every-MR guard" "docs-version-accuracy"
+
+echo "newly mirrored guards (#2864 round 3)"
+files frontend/ui-conventions/modals.md
+run --files-from "$TMP/files"
+expect_ran "ui-conventions change runs frontend-claude-md-size" "docs-version-accuracy frontend-claude-md-size"
+files backend/boards/migrations/0099_x.py
+STUB_FAIL=check-migration-numbering.sh run --files-from "$TMP/files"
+expect "a migration collision fails naming migration-numbering" 1 "FAIL                 migration-numbering (CI job: migration-numbering-check)"
+files .claude/skills/wave/SKILL.md
+run --files-from "$TMP/files"
+expect_ran "a SKILL.md change runs skill-positionals" "docs-version-accuracy skill-positionals"
+files .claude/hooks/x.sh
+run --files-from "$TMP/files"
+expect_ran "a hook script change runs pipefail-grep-q" "docs-version-accuracy pipefail-grep-q"
+
+echo "wrapper files re-run every wrapped test (script-tests runs on scripts/**/*)"
+for w in scripts/ci-hermetic-run.sh scripts/ci-poison-env.sh scripts/ci-api-canary.py; do
+  files "$w"
+  run --files-from "$TMP/files"
+  for g in rbac-coverage broadcast-deferral-test ws-event-reachability-test serializer-ts-parity-test pre-push-guards-test; do
+    if grep -q "^pass  *$g\$" "$TMP/out"; then ok "$w runs $g"; else bad "$w did not run $g"; fi
+  done
+  if grep -Eq "^(pass|skipped-no-django) +api-compat" "$TMP/out"; then ok "$w matches api-compat"; else bad "$w did not match api-compat"; fi
+done
 
 files frontend/src/types/index.ts
 run --files-from "$TMP/files"
@@ -78,6 +120,55 @@ echo "--all"
 files docs/x.md
 run --all
 expect "--all runs guards despite docs-only diff" 0 "pass                 rbac-coverage"
+
+echo "--only"
+files backend/boards/views/cards.py
+run --only rbac-coverage --files-from "$TMP/files"
+expect_ran "--only limits the run to the named guard" "rbac-coverage"
+run --only rbac-coverage --only broadcast-deferral --files-from "$TMP/files"
+expect_ran "--only is repeatable" "broadcast-deferral rbac-coverage"
+files docs/x.md
+run --only rbac-coverage --files-from "$TMP/files"
+expect_ran "--only still needs a trigger match" ""
+run --only no-such-guard --files-from "$TMP/files"
+expect "--only with an unknown name exits 2" 2 "no guard named 'no-such-guard'"
+
+echo "empty option values are rejected (no silent empty-base pass)"
+for args in "--base ''" "--base" "--files-from ''" "--root ''" "--only"; do
+  eval "set -- $args"
+  run "$@"
+  expect "$args exits 2" 2 "needs a non-empty value"
+done
+
+echo "changed set = committed + staged + unstaged + untracked (the /wave Step 5 state)"
+GX="$TMP/gx"
+cp -R "$FX" "$GX"
+mkdir -p "$GX/backend/boards/views" && echo "x = 1" >"$GX/backend/boards/views/cards.py"
+g() { git -C "$GX" -c user.email=t@example.invalid -c user.name=t "$@" >/dev/null 2>&1; }
+g init -q && g add -A && g commit -qm base
+grun() { RC=0; bash "$SCRIPT" --root "$GX" --base HEAD "$@" >"$TMP/out" 2>&1 || RC=$?; }
+grun
+expect "a clean tree warns that nothing was checked" 0 "WARNING: no changed files found"
+expect "a clean tree reports 0 changed files" 0 "0 changed file(s)"
+grun --strict
+expect "--strict exits non-zero when nothing was checked" 1 "no changed files found"
+RC=0; bash "$SCRIPT" --root "$GX" --base '' >"$TMP/out" 2>&1 || RC=$?
+expect "--base '' in a git repo exits 2 (was a silent empty-diff pass)" 2 "needs a non-empty value"
+echo "x = 2" >"$GX/backend/boards/views/cards.py"
+grun
+expect "an unstaged change runs rbac-coverage" 0 "pass                 rbac-coverage"
+expect "the changed-file count is printed" 0 "1 changed file(s)"
+refute "an unstaged change does not warn" "WARNING: no changed files"
+g add -A
+grun
+expect "a staged change runs rbac-coverage" 0 "pass                 rbac-coverage"
+g commit -qm two
+mkdir -p "$GX/backend/groups" && echo "y = 1" >"$GX/backend/groups/views.py"
+grun --only rbac-coverage
+expect "an untracked new file runs rbac-coverage" 0 "pass                 rbac-coverage"
+rm -f "$GX/backend/groups/views.py"
+RC=0; bash "$SCRIPT" --root "$GX" --base HEAD~1 >"$TMP/out" 2>&1 || RC=$?
+expect "a committed change vs --base still runs rbac-coverage" 0 "pass                 rbac-coverage"
 
 echo "drift against .gitlab-ci.yml"
 sed -i.bak '/^rbac-coverage:/d' "$FX/.gitlab-ci.yml"
@@ -124,7 +215,8 @@ mkdir -p "$REAL"
 sed -i.bak '/^    "announce_column_rollup_changed",$/d' "$REAL/scripts/check-rbac-coverage.py"
 cmp -s "$REAL/scripts/check-rbac-coverage.py" "$REPO_ROOT/scripts/check-rbac-coverage.py" && bad "fixture edit did not change NOT_A_GATE_NAMES"
 files backend/boards/views/cards.py
-RC=0; bash "$SCRIPT" --root "$REAL" --files-from "$TMP/files" >"$TMP/out" 2>&1 || RC=$?
+# --only: frontend/ and docs/ are not copied, so other guards would fail here as noise.
+RC=0; bash "$SCRIPT" --root "$REAL" --only rbac-coverage --files-from "$TMP/files" >"$TMP/out" 2>&1 || RC=$?
 expect "a helper missing from NOT_A_GATE_NAMES fails locally naming rbac-coverage" 1 "FAIL                 rbac-coverage"
 
 echo "real repo"
