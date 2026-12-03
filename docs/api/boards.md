@@ -3210,7 +3210,7 @@ The list is unpaginated (at most 8 rows) and always in band order; `?ordering=` 
 ```json
 {
   "id": 12,
-  "uid": "k3J9xQ2mPa0w1b7d",
+  "uid": "3a9f1c2d7e4b8a05",
   "position": 0,
   "label": "Seats total",
   "aggregate": "sum",
@@ -3269,7 +3269,7 @@ Send at most one of the two. Definitions with `filter_mode: "follow"` then count
 [
   {
     "id": 12,
-    "uid": "k3J9xQ2mPa0w1b7d",
+    "uid": "3a9f1c2d7e4b8a05",
     "shown_only": false,
     "lanes": [
       {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},

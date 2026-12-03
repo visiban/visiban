@@ -60,7 +60,7 @@ All routes are under `/api/v1/boards/{board_id}/computed-values/`. See the [REST
 [
   {
     "id": 12,
-    "uid": "k3J9xQ2mPa0w1b7d",
+    "uid": "3a9f1c2d7e4b8a05",
     "shown_only": false,
     "lanes": [
       {"swimlane_id": 4, "value": 870, "cards": 9, "without_number": 1},
