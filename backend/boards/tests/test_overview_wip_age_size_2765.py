@@ -30,13 +30,15 @@ WIDE = 1234.5678901234567
 ONE_MIB = 1024 * 1024
 # The worst case at ``limit=300`` as first measured was 1,364,766 B for the whole Overview
 # (1.30 MiB) with ASCII titles; with 500-character CJK titles and an assignee, a cap of 220
-# gave 1,329,424 B, still over the 1 MiB it has to fit in (views/analytics.py, #2833). #2848
-# fixed that with a server-side cap on the Overview's ``wip_age`` (``_OVERVIEW_WIP_AGE_SAMPLE_CAP``,
-# 170: 1,035,087 B with CJK titles, 868,487 B with ASCII ones), a cap on a list ``limit``
-# already defines as cut, so no field or type changed. These bounds are a budget: the whole
-# response must stay under 1 MiB, and ``wip_age`` under its own bound. CI measured about
-# 1,290 B more than a local run for the same payload, and each sample adds ~5.9 KB, so a cap
-# raised past ~172 or one more field per sub-column row would break it.
+# gave 1,329,424 B, over the 1 MiB budget (views/analytics.py, #2833). #2848 added a server-side
+# cap on the Overview's ``wip_age`` (``_OVERVIEW_WIP_AGE_SAMPLE_CAP``, 170: 1,035,087 B with CJK
+# titles, 868,487 B with ASCII ones); no field or type changed. The claim is NARROWED (owner
+# decision, 2026-12-02): this fixture is a heavy but not extreme case, and the bounds below hold
+# for it, not for every legal payload. Known remaining gap, measured at 170 samples: 500-character
+# EMOJI titles (4 bytes per character) 1,123,487 B; plus the longest legal user fields 1,282,947 B;
+# plus a 255-character emoji swimlane name 1,455,667 B. Other sections are nearly empty here, so
+# they are not measured. CI measured about 1,290 B more than a local run, and each sample adds
+# ~5.9 KB, so a cap raised past ~172 or one more field per sub-column row would break it.
 OVERVIEW_SAMPLE_CAP = _OVERVIEW_WIP_AGE_SAMPLE_CAP
 WIP_AGE_BOUND = ONE_MIB - 30_000
 RESPONSE_BOUND = ONE_MIB
@@ -58,7 +60,8 @@ class OverviewWipAgeSizeTests(EndpointFixture):
             for column in gated
         }
         # The widest legal card: ``Card.title`` allows 500 characters and CJK ones are three bytes each in
-        # UTF-8, so ``card_directory`` carries the most bytes a title can, beside a populated assignee.
+        # UTF-8, so ``card_directory`` carries a heavy title beside a populated assignee. Not the extreme: emoji are
+        # four bytes per character (see the known gap above).
         Card.objects.bulk_create(
             Card(
                 board=self.board, column=self.doing, swimlane=self.lane, assignee=self.user,
@@ -114,7 +117,7 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         self.assertEqual(len(wip_age["samples"]), 50)
 
     def test_direct_wip_age_is_not_capped(self):
-        # ``metrics/wip-age`` keeps the caller's ``limit``; only the Overview has the 1 MiB budget.
+        # ``metrics/wip-age`` keeps the caller's ``limit``; only the Overview is cut.
         self.real_age = flow_metrics.age
         with mock.patch.object(flow_metrics, "age", self.worst_case):
             resp = self.client.get(self.url("wip-age"), {"days": "90", "limit": str(LIMIT)})
