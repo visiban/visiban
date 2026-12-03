@@ -56,7 +56,7 @@ Card creation requires the column's *Allow card creation* setting and at least t
 
 The board toolbar (Row 2) is one row that wraps onto a second line on narrow screens instead of scrolling sideways. From left to right it holds:
 
-- **View tabs** (Board / Summary / History / Analytics)
+- **View tabs** (Board / Summary / Analytics, and Lens when connected). History is not a tab: open it from the Activity drawer or the overflow menu
 - **Filters** button, which opens the [Filter panel](filtering.md#filter-panel) (press `f` to toggle the filter bar instead)
 - **View** button, which opens the View menu
 - **Activity** button, which opens the activity drawer
@@ -66,7 +66,7 @@ The board toolbar (Row 2) is one row that wraps onto a second line on narrow scr
 
 **Export and Settings buttons:** to the right of Activity, **Export** (shown when you are allowed to export) and **Settings** (board admins) open the export dialog and Board settings. On a phone they show only their icons. The shortcuts are `⌘⇧E` and `⌘,`.
 
-**Overflow menu (`...`):** lists Export board, Board settings and Keyboard shortcuts. To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
+**Overflow menu (`...`):** lists **Full history** and **Keyboard shortcuts** (Export and Settings are the toolbar buttons above). To replay the onboarding tour, use **Restart tour** in the keyboard shortcuts overlay or **Restart onboarding tour** in Settings. A small first-run dot marks the menu until you open it.
 
 ## Collapsed columns
 
@@ -117,7 +117,7 @@ Dragging a column reorders it. Deleting by drag needs ⌥ (Alt); the column keba
 Dragging a column shows a **Hold ⌥ to delete** hint on the drag overlay.
 
 - Hold ⌥ (Alt) to reveal a red **Delete** drop target at the right edge of the board; the hint flips to **Drop on trash to delete**. Release ⌥ to hide it again.
-- Dropping a column there opens the same confirmation as the kebab's `Delete column` action: type the column name to confirm if it holds cards, or delete an empty column with a single click.
+- Dropping a column there opens the same confirmation as the kebab's `Delete column` action: type the column name to confirm if it holds cards, or delete an empty column with a single click. If the column is the last stage tracking a field that some swimlanes mark "not applicable", and a Block or Hard entry requirement on another stage needs that field done, the confirmation names those swimlanes and stages: deleting the column removes the marks, so the requirements apply there.
 
 ### Hard WIP enforcement
 
@@ -205,7 +205,7 @@ The **Filter** button beside the tabs opens a small panel with two choices. Sele
 
 While either choice differs from its default (*All* and *24h*), the button is highlighted and shows how many are active, so a filtered feed is never mistaken for a quiet board.
 
-The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Open the full History view** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
+The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
 
 ## Find the rest of the board docs
 
