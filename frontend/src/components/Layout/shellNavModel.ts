@@ -130,7 +130,7 @@ export function buildSwitcherSections(
   const flowOpts = (list: Board[] | undefined, relation: "downstream of" | "feeds") =>
     (list ?? []).map((b): SwitcherOption => {
       const home = flows!.homeGroup(b);
-      return { ...fromBoard(b), meta: home, label: `${b.name}, ${relation} ${flows!.currentName}, in ${home}` };
+      return { ...fromBoard(b), meta: home, label: `${relation} ${flows!.currentName}` };
     }).filter((element) => take(element));
   const downstream = flows ? flowOpts(flows.downstream, "downstream of") : [];
   const upstream = flows ? flowOpts(flows.upstream, "feeds") : [];
@@ -176,7 +176,7 @@ function flowSections(
 ): SwitcherSection[] {
   // Every other option is named with its group, and the current board says so.
   const withGroup = (opts: SwitcherOption[]) =>
-    opts.map((o) => ({ ...o, label: `${o.name}, in ${groupOfId(o.id)}${o.id === current.id ? ", current board" : ""}` }));
+    opts.map((o) => ({ ...o, label: `in ${groupOfId(o.id)}` }));
   if (q) {
     // Search flattens into one list, each board once, with the relation in the meta.
     const rel = (o: SwitcherOption, kind: string) => ({ ...o, meta: `${kind} · ${o.meta}` });

@@ -163,7 +163,6 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                         role="option"
                         tabIndex={-1}
                         aria-selected={current}
-                        aria-label={o.label}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => go(o.id)}
                         onKeyDown={(e) => {
@@ -179,6 +178,9 @@ export default function BoardSwitcher({ board }: { board: Pick<Board, "id" | "na
                         {o.meta && <span className="shrink-0 max-w-[10rem] truncate text-xs text-fg-tertiary">{o.meta}</span>}
                         {!o.meta && current && <span className="text-xs text-fg-tertiary">Current</span>}
                         {!o.meta && !current && o.ago && <span className="text-xs text-fg-tertiary">{o.ago}</span>}
+                        {/* Context for screen readers goes after the visible text, not in an aria-label, so the
+                            accessible name always contains what is on screen (WCAG 2.5.3, axe label-content-name-mismatch). */}
+                        {o.label && <span className="sr-only">, {o.label}</span>}
                       </div>
                     );
                   })}

@@ -236,7 +236,6 @@ export default function NavDrawer({ user }: { user: User }) {
                     <Link
                       to={dHref}
                       aria-current={pathname === dHref ? "page" : undefined}
-                      aria-label={`${d.name}, downstream of ${b.name}, in ${home}`}
                       className={`${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}`}
                     >
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />

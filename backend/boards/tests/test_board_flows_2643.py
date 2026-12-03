@@ -5,6 +5,8 @@ test is Rule 8: a board the viewer cannot open contributes nothing, not a
 name, an id or a count, so every case below asserts on the whole response.
 """
 
+import json
+
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.test import TestCase
@@ -33,6 +35,13 @@ class BoardFlowsTests(TestCase):
         for board in (self.sales, self.onboard):
             BoardMembership.objects.create(board=board, user=self.viewer, role=Role.VIEWER)
 
+    def _raw(self, user):
+        client = APIClient()
+        client.force_authenticate(user)
+        res = client.get(URL)
+        self.assertEqual(res.status_code, 200, res.content)
+        return res.content.decode()
+
     def _get(self, user):
         client = APIClient()
         client.force_authenticate(user)
@@ -45,7 +54,15 @@ class BoardFlowsTests(TestCase):
         self.assertEqual(body, {"links": [{"upstream": self.sales.pk, "downstream": self.onboard.pk}]})
         # Nothing of the hidden board reaches the response, not even its id.
         self.assertNotIn(str(self.hidden.pk), {str(v) for link in body["links"] for v in link.values()})
-        self.assertNotIn(b"SECRET", APIClient().get(URL).content)
+        # The serialized JSON of the response, not just its link values: a leaked name or id anywhere fails.
+        self.assertNotIn("SECRET-B", self._raw(self.viewer))
+
+    def test_non_member_response_never_carries_the_hidden_board(self):
+        """An authenticated user who can open none of the boards gets no trace of any of them."""
+        raw = self._raw(_make_user("fl2643_outsider"))
+        for needle in ("SECRET-B", "Sales", "Onboarding"):
+            self.assertNotIn(needle, raw)
+        self.assertEqual(json.loads(raw), {"links": []})
 
     def test_non_member_of_every_board_sees_no_pairs(self):
         self.assertEqual(self._get(_make_user("fl2643_stranger")), {"links": []})

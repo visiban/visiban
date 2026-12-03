@@ -99,12 +99,12 @@ describe('switcher flow sections (#2643)', () => {
       ['Revenue', 'Rest of Revenue'],
     ])
     expect(sections[0].options.map((o) => o.label)).toEqual([
-      'Customer Onboarding, downstream of Sales Pipeline, in Delivery',
-      'Partner Onboarding, downstream of Sales Pipeline, in Revenue',
+      'downstream of Sales Pipeline',
+      'downstream of Sales Pipeline',
     ])
-    expect(sections[1].options[0].label).toBe('My follow-ups, feeds Sales Pipeline, in Personal')
+    expect(sections[1].options[0].label).toBe('feeds Sales Pipeline')
     // Partner Onboarding is in the flow section, so the group section has only the current board.
-    expect(sections[2].options.map((o) => o.label)).toEqual(['Sales Pipeline, in Revenue, current board'])
+    expect(sections[2].options.map((o) => o.label)).toEqual(['in Revenue'])
   })
 
   it('flattens search into one Matching boards list with the relation in the meta', () => {
@@ -130,7 +130,7 @@ describe('switcher flow sections (#2643)', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Sales Pipeline, switch board' }))
     const down = screen.getByRole('group', { name: 'Downstream of Sales Pipeline' })
-    expect(within(down).getByRole('option', { name: 'Customer Onboarding, downstream of Sales Pipeline, in Delivery' })).toHaveTextContent('Delivery')
+    expect(within(down).getByRole('option', { name: /Customer Onboarding\s*Delivery\s*, downstream of Sales Pipeline/ })).toHaveTextContent('Delivery')
     expect(screen.getByRole('group', { name: 'Upstream of Sales Pipeline' })).toBeInTheDocument()
   })
 })
@@ -158,7 +158,7 @@ describe('NavDrawer downstream boards (#2643)', () => {
     const list = screen.getByRole('list', { name: 'Downstream of Sales Pipeline' })
     expect(toggle).toHaveAttribute('aria-controls', list.id)
     expect(screen.getByText('Feeds 2 boards, from card links')).toHaveAttribute('aria-hidden', 'true')
-    const row = within(list).getByRole('link', { name: 'Customer Onboarding, downstream of Sales Pipeline, in Delivery' })
+    const row = within(list).getByRole('link', { name: /^Customer Onboarding/ })
     expect(row).toHaveTextContent('Delivery')
     // Same group as the upstream board: no home-group meta.
     expect(within(list).getByRole('link', { name: /Partner Onboarding/ })).not.toHaveTextContent('Revenue')
