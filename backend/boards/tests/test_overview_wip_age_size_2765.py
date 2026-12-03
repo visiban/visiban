@@ -28,17 +28,19 @@ GATED_COLUMNS = 6
 # Widest values a float day count serializes to (17 significant digits).
 WIDE = 1234.5678901234567
 ONE_MIB = 1024 * 1024
-# The worst case at ``limit=300`` as measured when the split landed was 1,331,556 B for
-# ``wip_age`` (1.27 MiB) and 1,364,766 B for the whole Overview (1.30 MiB), over the 1 MiB it
-# has to fit in (views/analytics.py, #2833). #2848 fixed that with a server-side cap of
-# 220 samples on the Overview's ``wip_age`` (``_OVERVIEW_WIP_AGE_SAMPLE_CAP``), a cap on a
-# list ``limit`` already defines as cut, so no field or type changed. These bounds are now a
-# budget: the whole response must stay under 1 MiB, and ``wip_age`` under its own bound.
-# CI measured about 1,290 B more than a local run for the same payload, so the bound has
-# slack; a cap raised past ~230 or one more field per sub-column row would break it.
+# The worst case at ``limit=300`` as first measured was 1,364,766 B for the whole Overview
+# (1.30 MiB) with ASCII titles; with 500-character CJK titles and an assignee, a cap of 220
+# gave 1,329,424 B, still over the 1 MiB it has to fit in (views/analytics.py, #2833). #2848
+# fixed that with a server-side cap on the Overview's ``wip_age`` (``_OVERVIEW_WIP_AGE_SAMPLE_CAP``,
+# 170: 1,035,087 B with CJK titles, 868,487 B with ASCII ones), a cap on a list ``limit``
+# already defines as cut, so no field or type changed. These bounds are a budget: the whole
+# response must stay under 1 MiB, and ``wip_age`` under its own bound. CI measured about
+# 1,290 B more than a local run for the same payload, and each sample adds ~5.9 KB, so a cap
+# raised past ~172 or one more field per sub-column row would break it.
 OVERVIEW_SAMPLE_CAP = _OVERVIEW_WIP_AGE_SAMPLE_CAP
 WIP_AGE_BOUND = ONE_MIB - 30_000
 RESPONSE_BOUND = ONE_MIB
+WORST_TITLE_LENGTH = 500  # Card.title max_length
 
 
 class OverviewWipAgeSizeTests(EndpointFixture):
@@ -55,8 +57,13 @@ class OverviewWipAgeSizeTests(EndpointFixture):
             ]
             for column in gated
         }
+        # The widest legal card: ``Card.title`` allows 500 characters and CJK ones are three bytes each in
+        # UTF-8, so ``card_directory`` carries the most bytes a title can, beside a populated assignee.
         Card.objects.bulk_create(
-            Card(board=self.board, column=self.doing, swimlane=self.lane, title=f"Card {i:04d} " + "x" * 80)
+            Card(
+                board=self.board, column=self.doing, swimlane=self.lane, assignee=self.user,
+                title=f"Card {i:04d} ".ljust(WORST_TITLE_LENGTH, "漢"),
+            )
             for i in range(CARDS)
         )
         self.card_uids = list(Card.objects.filter(board=self.board, title__startswith="Card ").values_list("uid", flat=True))
@@ -98,7 +105,7 @@ class OverviewWipAgeSizeTests(EndpointFixture):
         self.assertEqual(len(wip_age["samples"]), OVERVIEW_SAMPLE_CAP)
         self.assertEqual(wip_age["samples_total"], CARDS)
         self.assertTrue(wip_age["sampled"])
-        size = len(json.dumps(wip_age, separators=(",", ":")).encode())
+        size = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
         self.assertLess(size, WIP_AGE_BOUND)
         self.assertLess(len(resp.content), RESPONSE_BOUND)
 
@@ -117,10 +124,11 @@ class OverviewWipAgeSizeTests(EndpointFixture):
     def test_the_split_is_most_of_that_size(self):
         # What the bound is guarding: the same samples without the split are a fraction of it.
         _, wip_age = self.wip_age({"limit": str(LIMIT)})
-        with_split = len(json.dumps(wip_age, separators=(",", ":")).encode())
+        with_split = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
         for sample in wip_age["samples"]:
             sample["dwell_by_column"] = [
                 {"column_uid": e["column_uid"], "value_days": e["value_days"]} for e in sample["dwell_by_column"]
             ]
-        without = len(json.dumps(wip_age, separators=(",", ":")).encode())
-        self.assertGreater(with_split - without, (with_split * 3) // 4)
+        without = len(json.dumps(wip_age, separators=(",", ":"), ensure_ascii=False).encode())
+        # More than half, not three quarters: the card directory's 500-character titles are now a real share too.
+        self.assertGreater(with_split - without, with_split // 2)

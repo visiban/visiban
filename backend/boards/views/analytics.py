@@ -1039,8 +1039,8 @@ _LIMIT_PARAMETER = OpenApiParameter(
         "values, at least one, always kept), other lists truncated in their documented order. Every count and percentile is still "
         "computed from the whole set. With `limit`, the response adds `sampled` and the full sizes "
         "(`samples_total`, `items_total`, `stalled_cards_total`, and on `analytics/` `swimlanes_total`: "
-        "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, `wip_age.samples` is cut to "
-        "at most 220 whatever `limit` is (#2848); `metrics/wip-age/` is not."
+        "it also caps the heatmap's swimlane rows, #2548). On `metrics/overview/`, when a `limit` is sent, "
+        "`wip_age.samples` is cut to at most 170 whatever its value (#2848); without `limit`, and on `metrics/wip-age/`, it is not."
     ),
 )
 
@@ -1816,14 +1816,18 @@ def _throughput_payload(flow, flow_range, period, grouping, limit=None):
 
 
 # The most WIP-age samples ``metrics/overview`` sends, whatever its ``limit`` (#2848).
-# With the per-card work/wait split (#2765) a sample is up to ~4.4 KB (six gated
-# stages of four sub-columns, every row non-zero), so ``limit=300`` reached 1.30 MiB
-# against the 1 MiB the Overview must fit in (#2833). 220 samples keep that worst
-# case under it. The field shape is unchanged: ``samples_total`` and ``sampled``
+# Applies only when a ``limit`` is sent: without one the Overview is uncapped
+# (``_cap_samples`` returns early). With the per-card work/wait split (#2765) a sample
+# is up to ~4.4 KB (six gated stages of four sub-columns, every row non-zero) plus
+# its card directory row, up to ~1.5 KB for a 500-character CJK title and an assignee.
+# Measured on the worst case in test_overview_wip_age_size_2765.py, the whole Overview
+# is 1,035,087 B at 170 samples (500 CJK characters; 868,487 B with ASCII titles) against
+# the 1 MiB (1,048,576 B) it must fit in (#2833); 220 was 1,329,424 B. Each sample adds
+# ~5.9 KB, so 172 is the last count that fits; 170 leaves room for CI jitter. The field shape is unchanged: ``samples_total`` and ``sampled``
 # already say the list was cut, and every count and percentile is computed on the
 # whole set before the cut. A client that wants more asks ``metrics/wip-age``,
 # which this cap does not touch.
-_OVERVIEW_WIP_AGE_SAMPLE_CAP = 220
+_OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 
 
 def _wip_age_payload(flow, flow_range, grouping, limit=None, cap=None):

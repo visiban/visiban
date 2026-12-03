@@ -614,8 +614,9 @@ function CardGroup({
               onClick={() => onSelectCard(uid)}
               className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              <span className="text-fg-secondary min-w-0 truncate">{cards.get(uid)?.title ?? uid}</span>
-              <span className="text-xs text-fg-tertiary group-hover:text-fg-secondary shrink-0">{ownerName(cards.get(uid))}</span>
+              <span className="text-fg-secondary min-w-[8ch] flex-1 truncate">{cards.get(uid)?.title ?? uid}</span>
+              {/* The owner name yields to the title (truncates past half the row) so a long display name cannot squeeze it (#2847). */}
+              <span className="text-xs text-fg-tertiary group-hover:text-fg-secondary min-w-0 max-w-[50%] truncate">{ownerName(cards.get(uid))}</span>
             </button>
           </li>
         ))}

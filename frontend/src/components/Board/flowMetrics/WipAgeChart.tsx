@@ -67,7 +67,7 @@ export default function WipAgeChart({ data, cards, labelledBy, onSelect, isolate
   };
   const columnIndex = new Map(data.columns.map((column, index) => [column.column_uid, index]));
   const bandwidth = (x0: number, x1: number) => (x1 - x0) / Math.max(1, data.columns.length);
-  // The dots are one tab stop (a roving tabindex, #2787): up to 300 of them would otherwise be 300.
+  // The dots are one tab stop (a roving tabindex, #2787): up to 300 of them (170 on the Overview, whose server cap is #2848) would otherwise be that many tab stops.
   // Arrow keys walk them column by column, oldest first.
   const order = [...plotted]
     .sort((a, b) => (columnIndex.get(a.column_uid) as number) - (columnIndex.get(b.column_uid) as number) || b.value_days - a.value_days)
