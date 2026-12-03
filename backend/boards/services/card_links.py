@@ -2330,8 +2330,15 @@ def announce_child_board_counts_changed(board, *, actor_id):
     (a shared cache key; with the production Redis cache that holds across
     processes). Later writes in the window send nothing, and are covered by
     ``recheck_after_s``: the frame tells the client to re-read once more when
-    the window ends. So counts are at most one window late, and a steady stream
-    of writes costs each viewer about one read per window, not one per write.
+    the window ends. A viewer who loads or reconnects inside a window gets no
+    frame for it, so the web client also schedules one recheck then. So counts
+    are at most one window plus the client's re-read delay late, and a steady
+    stream of writes costs each viewer about one read per window, not one per
+    write.
+
+    The window is only kept when a frame went out: with no parent board, or when
+    the send fails, the key is released so the next write tries again. A child
+    board with no links therefore runs the one parent lookup on every write.
     The bound is per CHILD board: a parent board with N busy child boards gets
     up to N frames per window, and each viewer's own 2 s re-read throttle is
     then the ceiling (accepted; perf-check, #2849).
@@ -2371,22 +2378,34 @@ def announce_child_boards_counts_changed(board_ids, *, actor_id):
 def _send_child_board_counts_ping(board_id, actor_id):
     from django.core.cache import cache
 
+    key = f"children-counts-ping:{board_id}"
     try:
-        opened = cache.add(f"children-counts-ping:{board_id}", 1, timeout=CHILD_COUNTS_PING_WINDOW_S)
+        opened = cache.add(key, 1, timeout=CHILD_COUNTS_PING_WINDOW_S)
     except Exception:  # noqa: BLE001 - a cache outage must not fail the committed write
         opened = True
     if not opened:
         return
-    parent_board_ids = sorted(set(
-        CardParentLink.objects.filter(
-            child__board_id=board_id, child__archived_at__isnull=True, parent__archived_at__isnull=True,
-        ).order_by().values_list("parent__board_id", flat=True).distinct()
-    ))
-    for parent_board_id in parent_board_ids:
-        _broadcast.record_board_event(
-            parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
-            {"parent_ids": [], "recheck_after_s": CHILD_COUNTS_PING_WINDOW_S}, actor_id=actor_id,
-        )
+    sent = False
+    try:
+        parent_board_ids = sorted(set(
+            CardParentLink.objects.filter(
+                child__board_id=board_id, child__archived_at__isnull=True, parent__archived_at__isnull=True,
+            ).order_by().values_list("parent__board_id", flat=True).distinct()
+        ))
+        for parent_board_id in parent_board_ids:
+            _broadcast.record_board_event(
+                parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
+                {"parent_ids": [], "recheck_after_s": CHILD_COUNTS_PING_WINDOW_S}, actor_id=actor_id,
+            )
+        sent = bool(parent_board_ids)
+    finally:
+        # A window that sent nothing must not suppress the next write. A failure
+        # still propagates, so ``robust=True`` logs it.
+        if not sent:
+            try:
+                cache.delete(key)
+            except Exception:  # noqa: BLE001 - a cache outage; the key expires by itself
+                pass
 
 
 #: Above this many linked children on one child board, a parent container

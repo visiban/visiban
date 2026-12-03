@@ -475,6 +475,40 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
     }
   })
 
+  it('re-reads Children mode once, one window after it loads and after a reconnect (#2849)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
+    mockSearchParams = new URLSearchParams('show=children')
+    try {
+      mockBoardContextValue = makeContext({ board: parentBoard() })
+      render(<BoardView />)
+      await act(async () => {})
+      const loaded = view.mock.calls.length
+      expect(loaded).toBeGreaterThan(0)
+      await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+      expect(view.mock.calls.length).toBe(loaded)
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(loaded + 1)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      expect(view.mock.calls.length).toBe(loaded + 1)
+      // A reconnect reads at once, then once more a window later, and no more.
+      await act(async () => { getOnEvent.reconnect() })
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(loaded + 2)
+      await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+      expect(view.mock.calls.length).toBe(loaded + 3)
+      await act(async () => { await vi.advanceTimersByTimeAsync(30000) })
+      expect(view.mock.calls.length).toBe(loaded + 3)
+    } finally {
+      mockSearchParams = new URLSearchParams()
+      vi.useRealTimers()
+      view.mockRestore()
+      random.mockRestore()
+    }
+  })
+
   it('ignores a non-positive or non-numeric recheck_after_s (#2849)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const random = vi.spyOn(Math, 'random').mockReturnValue(0)

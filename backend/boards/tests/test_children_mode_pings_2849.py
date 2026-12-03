@@ -129,6 +129,17 @@ class ParentlessCardCountPingTests(_CountsFixture):
         self.addCleanup(cache.delete, _key(lonely))
         frames = self.sent(lambda: card_links.announce_child_board_counts_changed(lonely, actor_id=None))
         self.assertEqual(frames, [])
+        # No frame went out, so no window stays open to suppress a later write.
+        self.assertIsNone(cache.get(_key(lonely)))
+
+    def test_a_failed_send_releases_the_window_and_still_raises(self):
+        with patch.object(card_links._broadcast, "record_board_event", side_effect=RuntimeError("down")):
+            with self.assertRaises(RuntimeError):
+                card_links._send_child_board_counts_ping(self.cboard.pk, None)
+        self.assertIsNone(cache.get(_key(self.cboard)))
+        # The next write sends.
+        frames = self.sent(lambda: card_links.announce_child_board_counts_changed(self.cboard, actor_id=None))
+        self.assertEqual(frames, [(self.pboard.pk, BULK, COUNTS_FRAME)])
 
     def test_the_frame_carries_no_count_name_or_id(self):
         frames = self.sent(lambda: self.move(self.loose, self.doing, self.clane))
@@ -285,6 +296,27 @@ class OtherCountWritePathTests(_CountsFixture):
                 CardAdmin(Card, self.site).save_model(self.request, card, _Form(), True)
         frames = self.sent(run)
         self.assertIn((self.pboard.pk, CHILDREN, {"parent_id": self.parent.pk}), self.only(frames, CHILDREN))
+
+    def test_admin_card_board_move_pings_for_both_boards(self):
+        from boards.admin import CardAdmin
+
+        other = Board.objects.create(name="Other", owner=self.owner)
+        column = other.columns.create(name="To do", position=0)
+        lane = Swimlane.objects.create(board=other, name="L", position=0)
+        card = Card.objects.get(pk=self.loose.pk)
+        card.board, card.column, card.swimlane = other, column, lane
+
+        class _Form:
+            changed_data = ["board", "column", "swimlane"]
+
+        def run():
+            with transaction.atomic():
+                CardAdmin(Card, self.site).save_model(self.request, card, _Form(), True)
+        with patch.object(card_links, "announce_child_boards_counts_changed",
+                          wraps=card_links.announce_child_boards_counts_changed) as announce:
+            frames = self.sent(run)
+        announce.assert_called_once_with([self.cboard.pk, other.pk], actor_id=self.owner.pk)
+        self.assertEqual(self.counts_frames(frames), [(self.pboard.pk, BULK, COUNTS_FRAME)])
 
     def test_ids_helper_reads_nothing_for_no_ids_and_skips_parent_tiers(self):
         with self.assertNumQueries(0):

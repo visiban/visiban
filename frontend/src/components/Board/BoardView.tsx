@@ -426,6 +426,8 @@ function parentRowChanged(shown: Card | undefined, next: Card): boolean {
 export const CHILDREN_VIEW_REFETCH_MS = 2000;
 /** The longest `recheck_after_s` (#2849) honored; the server sends 10. */
 export const CHILDREN_RECHECK_MAX_S = 60;
+/** The server's counts-ping window (`CHILD_COUNTS_PING_WINDOW_S`), for the recheck on load and reconnect (#2849). */
+const CHILDREN_RECHECK_WINDOW_S = 10;
 /** The matrix re-reads this long after the last card event of a burst (#1924). */
 const MATRIX_REFETCH_MS = 1000;
 /** Above this many ids, a `card.parent_changed` re-reads the board, not each card (#1104). */
@@ -1419,15 +1421,19 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const lastFullFetchAtRef = useRef(getLastFullFetchAt);
   lastFullFetchAtRef.current = getLastFullFetchAt;
   const onFirstConnected = useCallback(() => {
+    // A counts frame sent before the socket joined is lost (#2849): restart the one recheck from here.
+    if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
     const fetchedAt = lastFullFetchAtRef.current?.() ?? null;
     if (fetchedAt === null || Date.now() - fetchedAt > FIRST_OPEN_RESYNC_MS) reconnectResync();
-  }, [reconnectResync]);
+  }, [reconnectResync, scheduleChildrenRecheck]);
   const onReconnected = useCallback(() => {
     reconnectResync();
     setSocketReconnectSeq((n) => n + 1);
     // Events missed while offline can change Children mode and the lane counts (#2370 perf-check).
     bumpChildrenView();
-  }, [reconnectResync, bumpChildrenView]);
+    // A counts window already open sends this viewer nothing more (#2849).
+    if (childrenModeRef.current) scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
+  }, [reconnectResync, bumpChildrenView, scheduleChildrenRecheck]);
   const { status: socketStatus, lastEventAt: socketLastEventAt, reconnectAttempt: socketReconnectAttempt } = useBoardSocket(board.id, combinedSocketHandler, { onReconnected, onFirstConnected, onServerClose });
   // Access loss reaches the client as a 4001/4003 close (status "failed") or,
   // for a direct member removal, a server-sent 1000 (onServerClose above).
@@ -2774,6 +2780,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   const childrenMode = childrenModeAvailable && (showParam === "children" || restoringChildren);
   childrenModeRef.current = childrenMode;
+  // Opening Children mode inside a counts window gets no frame for it (#2849), so one recheck follows the load.
+  useEffect(() => {
+    if (childrenMode && view === "board") scheduleChildrenRecheck(CHILDREN_RECHECK_WINDOW_S);
+  }, [board.id, childrenMode, view, scheduleChildrenRecheck]);
   // Matrix layout (#1924): `?layout=matrix`, remembered per board like Children mode. Offered when the board has a
   // dimension; a board admin also sees it on a board with none, where it opens on the setup empty state. Not on a
   // phone: there the switch takes its own toolbar row, and a board with no dimensions has nothing to show in it.

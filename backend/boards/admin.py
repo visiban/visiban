@@ -521,6 +521,12 @@ class CardAdmin(ContainerChangedAdminMixin, admin.ModelAdmin):
                     from .services.card_links import unlink_all
 
                     unlink_all(obj, actor=request.user, old_board_id=stored.board_id)
+                    # The card left one column count and joined another (#2849).
+                    from .services.card_links import announce_child_boards_counts_changed
+
+                    announce_child_boards_counts_changed(
+                        [stored.board_id, obj.board_id], actor_id=request.user.pk,
+                    )
                 # A parent's title, cell and archived state show on each of its
                 # children (#1104), as update_card / move / archive ping them.
                 # A board change already pinged the children through unlink_all.
