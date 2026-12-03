@@ -5191,8 +5191,12 @@ class BoardImportExportMixin:
                         "field": field_names_by_id.get(cv.field_id),
                         "card_scope": cv.card_scope,
                         "scope_label": label_names_by_id.get(cv.scope_label_id),
+                        # A non-list can only come from a direct database
+                        # write; export it as none, as ``evaluate`` reads it.
                         "scope_columns": [
-                            column_names_by_id[pk] for pk in cv.scope_column_ids if pk in column_names_by_id
+                            column_names_by_id[pk]
+                            for pk in (cv.scope_column_ids if isinstance(cv.scope_column_ids, list) else ())
+                            if pk in column_names_by_id
                         ],
                         "filter_mode": cv.filter_mode,
                         "placement": cv.placement,

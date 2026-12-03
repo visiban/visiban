@@ -1,11 +1,13 @@
 """The MCP ``list_computed_values`` tool (#2857)."""
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from boards.models import (
     Board, BoardMembership, Card, Column, ComputedValueDefinition, CustomFieldDefinition,
-    CustomFieldValue, Swimlane,
+    CustomFieldValue, Label, Swimlane,
 )
 from mcp_server import tools
 from mcp_server.context import reset_current_user, set_current_user
@@ -81,3 +83,19 @@ class ListComputedValuesTests(TestCase):
     def test_board_with_no_definitions_is_an_empty_list(self):
         self.definition.delete()
         self.assertEqual(self.call(self.owner, self.board.pk), [])
+
+    def test_query_count_does_not_grow_with_definitions(self):
+        label = Label.objects.create(board=self.board, name="VIP", color="#EAB308")
+        seats = self.definition.field
+        for scope in ({"card_scope": "open"}, {"card_scope": "label", "scope_label": label}):
+            ComputedValueDefinition.objects.create(board=self.board, aggregate="sum", field=seats, **scope)
+        with CaptureQueriesContext(connection) as three:
+            self.call(self.owner, self.board.pk)
+        for position in range(3, 8):
+            ComputedValueDefinition.objects.create(
+                board=self.board, aggregate="max", field=seats, position=position,
+                card_scope="label", scope_label=label,
+            )
+        with CaptureQueriesContext(connection) as eight:
+            self.assertEqual(len(self.call(self.owner, self.board.pk)), 8)
+        self.assertEqual(len(eight), len(three))

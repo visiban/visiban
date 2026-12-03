@@ -159,6 +159,25 @@ class ComputedValueExportImportTests(TestCase):
                 self.assertEqual(response.status_code, 400, response.data)
         self.assertEqual(Board.objects.count(), 1)
 
+    def test_lone_surrogates_are_never_a_500(self):
+        payload = self._export()
+        payload["computed_values"] = [{"aggregate": "count", "label": "a\ud800"}]
+        self.assertEqual(self._import(payload).status_code, 400)
+        self.assertEqual(Board.objects.count(), 1)
+        # An unmatched name is only echoed in a warning.
+        payload["computed_values"] = [
+            {"aggregate": "sum", "field": "\ud800"},
+            {"aggregate": "count", "card_scope": "label", "scope_label": "\ud800"},
+            {"aggregate": "count", "card_scope": "columns", "scope_columns": ["\ud800"]},
+        ]
+        _, _, response = self._imported(payload)
+        self.assertEqual(len(self._warnings(response)), 3)
+        response.content.decode("utf-8")
+
+    def test_export_tolerates_a_stored_scope_that_is_not_a_list(self):
+        ComputedValueDefinition.objects.filter(board=self.board).update(scope_column_ids=5)
+        self.assertEqual({tuple(v["scope_columns"]) for v in self._export()["computed_values"]}, {()})
+
     def test_over_the_cap_is_limit_exceeded(self):
         payload = self._export()
         payload["computed_values"] = [{"aggregate": "count"}] * (ComputedValueDefinition.MAX_PER_BOARD + 1)

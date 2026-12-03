@@ -1355,10 +1355,10 @@ Each swimlane also carries `default_team`, the usernames of its [default team](.
 
 On JSON import every name is matched only against the fields, labels and columns of the file itself, as created on the new board; other keys such as ids are ignored. The rules:
 
-- `400` for a value that is not a list, an entry that is not an object, an unknown `aggregate`, `card_scope`, `filter_mode` or `placement`, a `label` over 24 characters, a `field` or `scope_label` that is not a non-empty string or `null`, a `scope_columns` that is not a list of at most 50 strings, or a missing `field` when `aggregate` is not `count`. More than 8 entries is `400` with code `limit_exceeded`.
+- `400` for a value that is not a list, an entry that is not an object, an unknown `aggregate`, `card_scope`, `filter_mode` or `placement`, a `label` that is not a string or `null`, contains a NUL character or is over 24 characters after trimming, a `field` or `scope_label` that is not a non-empty string or `null`, a `scope_columns` that is not a list of at most 50 strings, or a missing `field` when `aggregate` is not `count`. More than 8 entries is `400` with code `limit_exceeded`.
 - An entry whose `field` is not a number field of the file's `custom_fields` is skipped, with a line in `import_summary.warnings`.
 - A `scope_label` that was not imported (including when the `labels` option is off) or a `scope_columns` name that is not a column of the file is dropped with a warning. The definition is kept, and counts only what is left: nothing, if no label or column is left.
-- An empty `label` is derived as on create.
+- An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode` or `placement` takes the create default (`sum`, `all`, `follow`, `swimlane`).
 
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
@@ -1670,7 +1670,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
 
 The response gains `import_summary.warnings`, a list of strings (always present on a CSV
 import, `[]` when nothing was dropped). It holds at most 20 entries followed by one
-`…and N more` entry. A JSON import does not return the key.
+`…and N more` entry. A JSON import returns the key only when something was skipped or dropped (for example an entry requirement or a computed value), with the same cap.
 
 ```json
 "import_summary": {
