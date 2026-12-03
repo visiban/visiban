@@ -141,6 +141,14 @@ t.start(); t.join()
 
 **Proving a thread waits on a lock:** use `boards.tests.lock_wait.assert_blocked_on_lock` (it reads `pg_stat_activity`), never `thread.join(<small timeout>)` plus `is_alive()`. A thread that is still alive may just be slow, and on a loaded runner that makes the test flaky (#1700).
 
+### Leak-check sentinels — never pure digits (#2866)
+
+A value planted to prove it never leaks (`assertNotIn(SENTINEL, response_text)`) must not be a
+pure digit string. Autoincrement ids and timestamps are serialized into the same response, so
+`"12345"` fails whenever a real row lands on id 12345, with no leak at all. Use a value with a
+decimal point or letters (`"7319.58"`), and keep it in a module constant used for both the
+planted row and the assertion.
+
 ---
 
 ### Guards — test the absent-input branch (#1075)

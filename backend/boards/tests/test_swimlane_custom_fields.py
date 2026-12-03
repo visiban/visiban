@@ -53,6 +53,11 @@ from boards.tests.conftest import (
 T = SwimlaneCustomFieldDefinition.FieldType
 
 
+# Planted hidden value for leak checks. Never a pure digit string: it could match an
+# autoincrement id or timestamp in the response and fail without any leak (#2866).
+HIDDEN_VALUE = "250000.50"
+
+
 def _definition(board, name="Region", field_type=T.TEXT, position=0, **kwargs):
     kwargs.setdefault("is_admin_only", False)
     return SwimlaneCustomFieldDefinition.objects.create(
@@ -574,7 +579,7 @@ class SwimlaneCustomFieldVisibilityTests(SwimlaneCustomFieldTestBase):
             swimlane=self.lane, field_definition=self.open_field, value="EMEA"
         )
         SwimlaneCustomFieldValue.objects.create(
-            swimlane=self.lane, field_definition=self.secret_field, value="250000"
+            swimlane=self.lane, field_definition=self.secret_field, value=HIDDEN_VALUE
         )
 
     def test_is_admin_only_defaults_to_true_on_the_model(self):
@@ -593,16 +598,16 @@ class SwimlaneCustomFieldVisibilityTests(SwimlaneCustomFieldTestBase):
         r = self._client_for(self.viewer).get(self.lane_url)
         values = {v["field_definition"] for v in r.data["custom_field_values"]}
         self.assertEqual(values, {self.open_field.id})
-        self.assertNotIn("250000", str(r.data))
+        self.assertNotIn(HIDDEN_VALUE, str(r.data))
 
     def test_member_sees_only_the_open_field(self):
         r = self._client_for(self.member).get(self.lane_url)
-        self.assertNotIn("250000", str(r.data))
+        self.assertNotIn(HIDDEN_VALUE, str(r.data))
 
     def test_board_full_respects_the_flag_for_a_viewer(self):
         r = self._client_for(self.viewer).get(f"/api/v1/boards/{self.board.id}/full/")
         self.assertEqual(r.status_code, status.HTTP_200_OK)
-        self.assertNotIn("250000", str(r.data["swimlanes"]))
+        self.assertNotIn(HIDDEN_VALUE, str(r.data["swimlanes"]))
         self.assertIn("EMEA", str(r.data["swimlanes"]))
 
     def test_board_full_carries_the_row_field_schema(self):
@@ -625,7 +630,7 @@ class SwimlaneCustomFieldVisibilityTests(SwimlaneCustomFieldTestBase):
         body = str(r.data)
         self.assertNotIn("custom_field_values", body)
         self.assertNotIn("EMEA", body)
-        self.assertNotIn("250000", body)
+        self.assertNotIn(HIDDEN_VALUE, body)
 
     def test_both_swimlane_serializers_expose_the_field(self):
         self.assertIn("custom_field_values", SwimlaneSerializer().fields)
@@ -665,14 +670,14 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
             self.client.patch(
                 self.lane_url,
                 {"custom_field_values": [
-                    {"field_definition": self.secret_field.id, "value": "250000"},
+                    {"field_definition": self.secret_field.id, "value": HIDDEN_VALUE},
                     {"field_definition": self.open_field.id, "value": "EMEA"},
                 ]},
                 format="json",
             )
         payload = json.dumps(self._last_payload())
         self.assertIn("EMEA", payload)
-        self.assertNotIn("250000", payload)
+        self.assertNotIn(HIDDEN_VALUE, payload)
 
     def test_an_admin_only_value_is_not_broadcast_on_create_either(self):
         """The create path builds its payload the same way — prove it.
@@ -688,7 +693,7 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
                 {
                     "name": "Globex",
                     "custom_field_values": [
-                        {"field_definition": self.secret_field.id, "value": "250000"},
+                        {"field_definition": self.secret_field.id, "value": HIDDEN_VALUE},
                         {"field_definition": self.open_field.id, "value": "EMEA"},
                     ],
                 },
@@ -697,7 +702,7 @@ class SwimlaneCustomFieldBroadcastTests(SwimlaneCustomFieldTestBase):
         self.assertEqual(r.status_code, status.HTTP_201_CREATED)
         payload = json.dumps(self._last_payload())
         self.assertIn("EMEA", payload)
-        self.assertNotIn("250000", payload)
+        self.assertNotIn(HIDDEN_VALUE, payload)
 
     def test_the_swimlane_payload_keeps_omitting_pii(self):
         """Regression guard: the payload still must not carry contact_email."""
@@ -842,7 +847,7 @@ class SwimlaneCustomFieldExportTests(SwimlaneCustomFieldTestBase):
             swimlane=self.lane, field_definition=self.open_field, value="EMEA"
         )
         SwimlaneCustomFieldValue.objects.create(
-            swimlane=self.lane, field_definition=self.secret_field, value="250000"
+            swimlane=self.lane, field_definition=self.secret_field, value=HIDDEN_VALUE
         )
         self.export_url = f"/api/v1/boards/{self.board.id}/export/"
 
@@ -865,7 +870,7 @@ class SwimlaneCustomFieldExportTests(SwimlaneCustomFieldTestBase):
             self.skipTest("board export is admin-restricted in this configuration")
         body = r.getvalue().decode()
         self.assertNotIn("Swimlane Custom: ARR", body)
-        self.assertNotIn("250000", body)
+        self.assertNotIn(HIDDEN_VALUE, body)
 
     def test_json_export_carries_the_schema_and_the_values(self):
         r = self.client.get(f"{self.export_url}?format=json")
@@ -875,7 +880,7 @@ class SwimlaneCustomFieldExportTests(SwimlaneCustomFieldTestBase):
         )
         self.assertEqual(
             payload["swimlanes"][0]["custom_field_values"],
-            {"Region": "EMEA", "ARR": "250000"},
+            {"Region": "EMEA", "ARR": HIDDEN_VALUE},
         )
 
     def test_json_export_keys_values_by_name_not_id(self):
@@ -1482,7 +1487,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
             number_prefix="$", number_decimals=2,
         )
         SwimlaneCustomFieldValue.objects.create(
-            swimlane=self.lane, field_definition=secret, value="250000"
+            swimlane=self.lane, field_definition=secret, value=HIDDEN_VALUE
         )
         url = f"/api/v1/boards/{self.board.id}/export/?format=json"
         member_payload = json.loads(
@@ -1491,7 +1496,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
         self.assertNotIn(
             "ARR", [f["name"] for f in member_payload["swimlane_custom_fields"]]
         )
-        self.assertNotIn("250000", json.dumps(member_payload))
+        self.assertNotIn(HIDDEN_VALUE, json.dumps(member_payload))
         admin_payload = json.loads(self.client.get(url).content.decode())
         schema = next(
             f for f in admin_payload["swimlane_custom_fields"] if f["name"] == "ARR"
@@ -1508,7 +1513,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
         )
         r = self.client.patch(
             self.lane_url,
-            {"custom_field_values": [{"field_definition": definition.id, "value": "250000"}]},
+            {"custom_field_values": [{"field_definition": definition.id, "value": HIDDEN_VALUE}]},
             format="json",
         )
         self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
@@ -1516,7 +1521,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
             SwimlaneCustomFieldValue.objects.get(
                 swimlane=self.lane, field_definition=definition
             ).value,
-            "250000",
+            HIDDEN_VALUE,
         )
 
     def test_the_definition_event_carries_the_format(self):
@@ -1536,7 +1541,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
             number_prefix="$", number_suffix="", number_decimals=2,
         )
         SwimlaneCustomFieldValue.objects.create(
-            swimlane=self.lane, field_definition=definition, value="250000"
+            swimlane=self.lane, field_definition=definition, value=HIDDEN_VALUE
         )
         export_url = f"/api/v1/boards/{self.board.id}/export/"
         payload = json.loads(self.client.get(f"{export_url}?format=json").content.decode())
@@ -1546,7 +1551,7 @@ class SwimlaneCustomFieldNumberFormatTests(SwimlaneCustomFieldTestBase):
             ("$", "", 2),
         )
         rows = list(csv.reader(io.StringIO(self.client.get(export_url).getvalue().decode())))
-        self.assertEqual(rows[1][rows[0].index("Swimlane Custom: ARR")], "250000")
+        self.assertEqual(rows[1][rows[0].index("Swimlane Custom: ARR")], HIDDEN_VALUE)
 
 
 class SwimlaneCustomFieldChoiceColorTests(SwimlaneCustomFieldTestBase):
