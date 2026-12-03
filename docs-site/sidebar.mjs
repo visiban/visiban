@@ -28,6 +28,7 @@ export const unpublished = [
   'development/kaizen-yield-watch',
   'development/mutation-testing',
   'development/new-resource-checklist',
+  'development/pre-push-guards',
   'development/rbac-and-broadcast-gates',
   'development/serializer-ts-parity',
   'development/sonarcloud',

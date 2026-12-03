@@ -3709,6 +3709,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-trivyignore-expiry.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/drill-image.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-ws-event-reachability.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-push-guards.test.sh  # #2864: guard table drift vs this file
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/close-milestone-issues.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/kaizen_fastpath_proposal.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/kaizen_yield_watch.test.sh

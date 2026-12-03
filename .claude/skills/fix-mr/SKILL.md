@@ -161,7 +161,10 @@ Using the sub-agent results:
    cd frontend && npx tsc -p tsconfig.app.json --noEmit   # frontend type errors
    ```
    (Run the linter named in the failing job for lint failures.) Reproduce the failing
-   job's local equivalent before every push — each push is a full pipeline. The repo's
+   job's local equivalent before every push — each push is a full pipeline. Run
+   `bash scripts/pre-push-guards.sh` as well: it runs the repo guard scripts (`rbac-coverage`,
+   `broadcast-deferral`, `serializer-ts-parity`, ...) whose CI trigger paths match your diff,
+   and a red there names the CI job to look at. The repo's
    only `pre-push` hook (optional, from `scripts/setup-hooks.sh`) just checks for issue
    collisions; it is not a lint, type, or test gate, so that local reproduction is the
    whole check.

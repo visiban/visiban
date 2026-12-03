@@ -29,6 +29,9 @@ command -v "$PYTHON" >/dev/null 2>&1 || { echo "SKIP: python3 not installed"; ex
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# Same as check-api-compat.test.sh: with TMPDIR unset on macOS, mktemp uses /var/folders/...
+# while Python's tempfile uses /tmp, so scripts/_paths.py rejects these fixtures (#2864).
+export TMPDIR="$TMP"
 
 fail=0
 pass=0

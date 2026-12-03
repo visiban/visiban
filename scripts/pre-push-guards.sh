@@ -1,0 +1,234 @@
+#!/usr/bin/env bash
+# scripts/pre-push-guards.sh — run the CI guard scripts locally before push (#2864).
+#
+# Several CI jobs are repo guard scripts (rbac-coverage, broadcast-deferral,
+# serializer-ts-parity, ...) that implementers never ran locally, so each
+# violation cost a full pipeline although the scripts take seconds. This runs
+# every guard whose CI trigger paths match the changed files, with the same
+# commands CI runs, and prints one line per guard. The changed files are the union of
+# `git diff --name-only BASE...HEAD` (committed), `git diff --name-only HEAD` (staged
+# and unstaged) and `git ls-files --others --exclude-standard` (untracked), so it
+# checks a tree before its first commit too.
+#
+# Usage: scripts/pre-push-guards.sh [--all] [--base REF] [--files-from FILE] [--only NAME]...
+#                                   [--root DIR] [--list] [--check-drift] [--strict]
+#   --all          run every guard regardless of the changed files
+#   --base REF     diff base for the committed part (default origin/main)
+#   --files-from F read changed paths from F (one per line) instead of git
+#   --only NAME    consider only guard NAME (repeatable; still needs a match unless --all)
+#   --root DIR     repo root to run in (default: this script's repo; used by tests)
+#   --list         print the guard table (name, CI job, effective trigger regex) and exit
+#   --check-drift  fail if a table CI job is missing from .gitlab-ci.yml, or a
+#                  rules:changes glob of a non-subset job is not matched by its row
+#                  (needs python3 yaml; skipped with a warning if absent)
+#   --strict       exit non-zero when a guard was skipped for lack of Django, or when
+#                  no changed files were found (nothing was checked)
+# Exit: 0 all matched guards pass, 1 a guard failed, drift found or a --strict
+# condition, 2 usage error.
+#
+# gate-selftest-exempt: a local runner, not a gate; covered by scripts/tests/pre-push-guards.test.sh
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SELF_ROOT="$ROOT"
+
+# ── The guard table — the ONE place the guard→paths→commands mapping lives. ───
+# Fields (TAB-separated): name, CI job (must exist as a top-level key in
+# .gitlab-ci.yml; --check-drift and the test enforce it), trigger ERE matched
+# against changed paths (mirrors the job's rules:changes), commands joined by ' ;; '.
+# A job suffixed `:subset` is a bundle job (script-tests runs many tests); its row is that
+# one test's read-set, so --check-drift checks the job exists but not every glob.
+# `needs-django` marks guards that import the backend; they are skipped (not
+# failed) when Django is not installed locally.
+# Keep trigger regexes in step with the job's rules:changes in .gitlab-ci.yml.
+TAB=$'\t'
+GUARDS=(
+"rbac-coverage${TAB}rbac-coverage${TAB}^(backend/boards/views/|backend/boards/(models|permissions|serializers)\\.py$|backend/groups/views\\.py$|backend/git_lens/views\\.py$|backend/webhooks/views\\.py$|scripts/(check-rbac-coverage\\.py|_paths\\.py|tests/check-rbac-coverage\\.test\\.sh)$)${TAB}python3 scripts/_paths.py --self-test ;; python3 scripts/check-rbac-coverage.py --self-test ;; python3 scripts/check-rbac-coverage.py ;; sh scripts/ci-hermetic-run.sh bash scripts/tests/check-rbac-coverage.test.sh"
+"broadcast-deferral${TAB}broadcast-deferral${TAB}^(backend/(boards|groups|git_lens|webhooks)/|scripts/(check-broadcast-deferral\\.py|check-rbac-coverage\\.py|_paths\\.py)$)${TAB}python3 scripts/check-broadcast-deferral.py --self-test ;; python3 scripts/check-broadcast-deferral.py"
+"broadcast-deferral-test${TAB}script-tests:subset${TAB}^(backend/(boards|groups|git_lens|webhooks)/|scripts/(check-broadcast-deferral\\.py|check-rbac-coverage\\.py|_paths\\.py|tests/check-broadcast-deferral\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/check-broadcast-deferral.test.sh"
+"ws-event-reachability${TAB}ws-event-reachability${TAB}^(backend/(boards|groups|git_lens)/|frontend/src/hooks/|frontend/src/components/Board/BoardView\\.tsx$|frontend/src/pages/GroupDetail\\.tsx$|docs/api/websockets\\.md$|scripts/(check-ws-event-reachability\\.py|_paths\\.py)$)${TAB}python3 scripts/check-ws-event-reachability.py --self-test ;; python3 scripts/check-ws-event-reachability.py"
+"ws-event-reachability-test${TAB}script-tests:subset${TAB}^(backend/(boards|groups|git_lens)/|frontend/src/hooks/|frontend/src/components/Board/BoardView\\.tsx$|frontend/src/pages/GroupDetail\\.tsx$|docs/api/websockets\\.md$|scripts/(check-ws-event-reachability\\.py|_paths\\.py|tests/check-ws-event-reachability\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/check-ws-event-reachability.test.sh"
+"serializer-ts-parity${TAB}serializer-ts-parity${TAB}^(backend/|frontend/src/types/index\\.ts$|scripts/(check-serializer-ts-parity\\.py|_paths\\.py)$)${TAB}needs-django python3 scripts/check-serializer-ts-parity.py --self-test ;; python3 scripts/check-serializer-ts-parity.py"
+"serializer-ts-parity-test${TAB}script-tests:subset${TAB}^(backend/|frontend/src/types/index\\.ts$|scripts/(check-serializer-ts-parity\\.py|_paths\\.py|tests/check-serializer-ts-parity\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/check-serializer-ts-parity.test.sh"
+"api-compat${TAB}api-compat-check${TAB}^(backend/|scripts/compat-baseline/|scripts/(check-api-compat\\.py|_paths\\.py|tests/check-api-compat\\.test\\.sh)$)${TAB}needs-django python3 scripts/check-api-compat.py --self-test ;; sh scripts/ci-hermetic-run.sh bash scripts/tests/check-api-compat.test.sh ;; python3 scripts/check-api-compat.py"
+"script-tests-wired${TAB}script-tests:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/check-script-tests-wired.sh --self-test ;; sh scripts/ci-hermetic-run.sh bash scripts/check-script-tests-wired.sh"
+"pre-push-guards-test${TAB}script-tests:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/(pre-push-guards\\.sh|tests/pre-push-guards\\.test\\.sh)$)${TAB}sh scripts/ci-hermetic-run.sh bash scripts/tests/pre-push-guards.test.sh"
+# Local runs pass --no-fetch: CI's bare call runs `git fetch origin main --depth=100`, which
+# would make a full local clone shallow. Run `git fetch origin` first; the comparison is the same.
+# It compares COMMITTED migrations (git diff --diff-filter=A merge-base HEAD), so commit them first.
+"migration-numbering${TAB}migration-numbering-check${TAB}^(backend/|scripts/check-migration-numbering\\.sh$)${TAB}bash scripts/check-migration-numbering.sh --self-test ;; scripts/check-migration-numbering.sh --no-fetch"
+# docs-version-accuracy has no rules:changes: it runs on every MR, so it matches any changed path.
+"docs-version-accuracy${TAB}docs-version-accuracy${TAB}.${TAB}bash scripts/check-docs-version-accuracy.sh --self-test ;; bash scripts/check-docs-version-accuracy.sh"
+"help-link-anchors${TAB}help-link-anchors${TAB}^(docs/|frontend/src/help/|scripts/check-help-link-anchors\\.py$)${TAB}python3 scripts/check-help-link-anchors.py --self-test ;; python3 scripts/check-help-link-anchors.py"
+"frontend-claude-md-size${TAB}frontend-claude-md-size${TAB}^(frontend/CLAUDE\\.md$|frontend/ui-conventions/|scripts/(check-frontend-claude-md\\.py|_paths\\.py)$|\\.gitlab-ci\\.yml$)${TAB}python3 scripts/check-frontend-claude-md.py --self-test ;; python3 scripts/check-frontend-claude-md.py"
+# Members of the folded lint-selftests-alpine job (#2523); each row is that member's read-set.
+"gate-selftest-parity${TAB}lint-selftests-alpine:subset${TAB}^(\\.gitlab-ci\\.yml$|scripts/)${TAB}bash scripts/check-gate-selftest-parity.sh --self-test ;; bash scripts/check-gate-selftest-parity.sh"
+"pipefail-grep-q${TAB}lint-selftests-alpine:subset${TAB}(\\.sh$|^scripts/wt$|^\\.gitlab-ci\\.yml$|^\\.gitlab/.*\\.yml$)${TAB}bash scripts/check-pipefail-grep-q.sh --self-test ;; bash scripts/check-pipefail-grep-q.sh"
+"skill-positionals${TAB}lint-selftests-alpine:subset${TAB}^(\\.claude/skills/.*SKILL\\.md$|\\.claude/commands/.*\\.md$|scripts/check-skill-positionals\\.sh$)${TAB}bash scripts/check-skill-positionals.sh --self-test ;; bash scripts/check-skill-positionals.sh"
+)
+
+# script-tests re-runs every test when a file under scripts/ changes, so a change to the
+# hermetic wrapper (or what it sources/starts) re-runs every wrapped test in CI. Any row whose
+# commands go through the wrapper therefore also triggers on these paths.
+WRAPPER_RX='^scripts/(ci-hermetic-run\.sh|ci-poison-env\.sh|ci-api-canary\.py)$'
+eff_regex() { # <row regex> <row commands>
+  if [[ "$2" == *scripts/ci-hermetic-run.sh* ]]; then printf '(%s)|%s' "$1" "$WRAPPER_RX"; else printf '%s' "$1"; fi
+}
+
+strict=0 all=0 base="origin/main" files_from="" list=0 drift=0 only=" "
+# An option that takes a value must get a non-empty one: `--base ''` or a trailing `--base`
+# used to give an empty `...HEAD` diff, so nothing ran and the exit was 0.
+need_val() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "ERROR: $1 needs a non-empty value" >&2; exit 2; }; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all) all=1 ;;
+    --base) need_val "$@"; base="$2"; shift ;;
+    --files-from) need_val "$@"; files_from="$2"; shift ;;
+    --root) need_val "$@"; ROOT="$2"; shift ;;
+    --only) need_val "$@"; only="$only$2 "; shift ;;
+    --list) list=1 ;;
+    --strict) strict=1 ;;
+    --check-drift) drift=1 ;;
+    -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; exit 0 ;;
+    *) echo "ERROR: unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [ "$only" != " " ]; then
+  names=" "; for g in "${GUARDS[@]}"; do names="$names${g%%$'\t'*} "; done
+  for o in $only; do
+    [[ "$names" == *" $o "* ]] || { echo "ERROR: --only: no guard named '$o' (see --list)" >&2; exit 2; }
+  done
+fi
+
+if [ "$list" -eq 1 ]; then
+  for g in "${GUARDS[@]}"; do IFS=$'\t' read -r n j r c <<<"$g"; printf '%s\t%s\t%s\n' "$n" "$j" "$(eff_regex "$r" "$c")"; done
+  exit 0
+fi
+
+# CI jobs are top-level keys; a renamed/removed job must fail here, not drift silently.
+check_drift() {
+  local ci="$ROOT/.gitlab-ci.yml" rc=0 g n j
+  [ -f "$ci" ] || { echo "ERROR: $ci not found" >&2; return 1; }
+  for g in "${GUARDS[@]}"; do
+    IFS=$'\t' read -r n j _ <<<"$g"
+    j="${j%:subset}"
+    if ! grep -qE "^${j}:[[:space:]]*(#.*)?$" "$ci"; then
+      echo "DRIFT: guard '$n' maps to CI job '$j', which is not a top-level job in .gitlab-ci.yml" >&2
+      rc=1
+    fi
+  done
+  check_globs || rc=1
+  return $rc
+}
+# Every rules:changes glob of a non-subset job must be matched by the row's regex, so the
+# local trigger stays a superset of CI's. Representative path: `**/*` -> a/b.txt, `*` -> a.
+check_globs() {
+  local ci="$ROOT/.gitlab-ci.yml" g n j r rc=0
+  local py=python3
+  "$py" -c 'import yaml' >/dev/null 2>&1 || { for v in "$ROOT" "$SELF_ROOT"; do [ -x "$v/backend/.venv/bin/python" ] && py="$v/backend/.venv/bin/python" && break; done; }
+  "$py" -c 'import yaml' >/dev/null 2>&1 || { echo "WARNING: python3 yaml unavailable; skipping rules:changes glob drift check" >&2; return 0; }
+  # One python process parses .gitlab-ci.yml once for every row (it is large).
+  for g in "${GUARDS[@]}"; do
+    IFS=$'\t' read -r n j r c <<<"$g"
+    [[ "$j" == *:subset ]] && continue
+    printf '%s\t%s\t%s\n' "$n" "$j" "$(eff_regex "$r" "$c")"
+  done | "$py" -c '
+import re, sys, yaml
+class L(yaml.SafeLoader): pass
+L.add_multi_constructor("!", lambda loader, suffix, node: None)  # !reference etc.
+doc = yaml.load(open(sys.argv[1]), Loader=L) or {}
+bad = 0
+for line in sys.stdin:
+    name, job, rx = line.rstrip("\n").split("\t", 2)
+    for rule in (doc.get(job) or {}).get("rules") or []:
+        for g in (rule.get("changes") or []) if isinstance(rule, dict) else []:
+            if not isinstance(g, str):
+                continue
+            rep = g.replace("**/*", "a/b.txt").replace("*", "a")
+            if not re.search(rx, rep):
+                print(f"DRIFT: guard {name!r} trigger does not match CI glob {g!r} of job {job!r}", file=sys.stderr)
+                bad = 1
+sys.exit(bad)
+' "$ci" || rc=1
+  return $rc
+}
+if [ "$drift" -eq 1 ]; then
+  check_drift && echo "OK: every guard's CI job exists in .gitlab-ci.yml."
+  exit $?
+fi
+check_drift >&2 || { echo "ERROR: guard table drifted from .gitlab-ci.yml; update GUARDS in scripts/pre-push-guards.sh" >&2; exit 1; }
+
+# The changed set. Committed-only (`BASE...HEAD`) reported "0 ran" over an uncommitted tree,
+# which is exactly the state /wave Step 5 runs this in, so staged, unstaged and untracked
+# files are part of it.
+changed="" nchanged=0
+if [ -n "$files_from" ]; then
+  [ -r "$files_from" ] || { echo "ERROR: --files-from: cannot read $files_from" >&2; exit 2; }
+  changed="$(sed '/^[[:space:]]*$/d' "$files_from" | sort -u)"
+  src="from $files_from"
+elif [ "$all" -eq 0 ]; then
+  committed="$(cd "$ROOT" && git diff --name-only "$base"...HEAD 2>/dev/null)" \
+    || { echo "ERROR: git diff $base...HEAD failed (run 'git fetch origin' first, or pass --base/--all)" >&2; exit 2; }
+  uncommitted="$(cd "$ROOT" && git diff --name-only HEAD 2>/dev/null)" \
+    || { echo "ERROR: git diff HEAD failed in $ROOT" >&2; exit 2; }
+  untracked="$(cd "$ROOT" && git ls-files --others --exclude-standard 2>/dev/null)" \
+    || { echo "ERROR: git ls-files failed in $ROOT" >&2; exit 2; }
+  changed="$(printf '%s\n%s\n%s\n' "$committed" "$uncommitted" "$untracked" | sed '/^$/d' | sort -u)"
+  src="committed vs $base, staged, unstaged and untracked"
+fi
+if [ "$all" -eq 1 ]; then
+  echo "pre-push-guards: --all, ignoring the changed files"
+else
+  [ -z "$changed" ] || nchanged="$(printf '%s\n' "$changed" | wc -l | tr -d ' ')"
+  echo "pre-push-guards: $nchanged changed file(s) ($src)"
+  if [ "$nchanged" -eq 0 ]; then
+    echo "WARNING: no changed files found — nothing was checked. Pass --all to run every guard, or check --base." >&2
+  fi
+fi
+# Backend defaults mirror the CI job variables; the schema generators never open a connection.
+export DATABASE_URL="${DATABASE_URL:-postgres://u:p@localhost:5432/d}" REDIS_URL="${REDIS_URL:-redis://localhost:6379/0}"
+export DJANGO_SECRET_KEY="${DJANGO_SECRET_KEY:-local-guard-key}" DEBUG="${DEBUG:-True}" ALLOWED_HOSTS="${ALLOWED_HOSTS:-localhost}" GIT_LENS_ENABLED="${GIT_LENS_ENABLED:-True}"
+PY="python3"; [ -x "$ROOT/backend/.venv/bin/python" ] && PY="$ROOT/backend/.venv/bin/python"
+have_django() { "$PY" -c 'import django, rest_framework' >/dev/null 2>&1; }
+
+fails=0 ran=0 nodj=0
+for g in "${GUARDS[@]}"; do
+  IFS=$'\t' read -r name job regex cmds <<<"$g"
+  [ "$only" = " " ] || [[ "$only" == *" $name "* ]] || continue
+  regex="$(eff_regex "$regex" "$cmds")"
+  if [ "$all" -eq 0 ] && ! grep -Eq "$regex" <<<"$changed"; then
+    printf 'skipped-not-matched  %s\n' "$name"; continue
+  fi
+  if [[ "$cmds" == needs-django* ]]; then
+    cmds="${cmds#needs-django }"
+    if ! have_django; then printf 'skipped-no-django    %s (install backend deps or use backend/.venv)\n' "$name"; nodj=$((nodj + 1)); continue; fi
+    cmds="${cmds//python3 /$PY }"
+  fi
+  out="$(mktemp "${TMPDIR:-/tmp}/ppg.XXXXXX")"
+  rc=0
+  while IFS= read -r c; do
+    c="${c# }"; [ -n "$c" ] || continue
+    (cd "$ROOT" && bash -c "$c") >>"$out" 2>&1 || { rc=$?; echo "--- failed: $c" >>"$out"; break; }
+  done <<<"${cmds// ;; /$'\n'}"
+  ran=$((ran + 1))
+  if [ "$rc" -eq 0 ]; then
+    printf 'pass                 %s\n' "$name"
+  else
+    printf 'FAIL                 %s (CI job: %s)\n' "$name" "$job"; sed 's/^/    | /' "$out" | tail -40
+    fails=$((fails + 1))
+  fi
+  rm -f "$out"
+done
+echo "pre-push-guards: $ran ran, $fails failed, $nodj skipped-no-django."
+rc=0
+[ "$fails" -eq 0 ] || rc=1
+if [ "$nodj" -gt 0 ]; then
+  echo "WARNING: $nodj guard(s) skipped because Django is not installed; CI will still run them. Use backend/.venv or pass --strict to fail." >&2
+  [ "$strict" -eq 0 ] || rc=1
+fi
+if [ "$all" -eq 0 ] && [ "$nchanged" -eq 0 ]; then
+  echo "WARNING: no changed files found — nothing was checked." >&2
+  [ "$strict" -eq 0 ] || rc=1
+fi
+exit $rc
