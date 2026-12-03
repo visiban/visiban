@@ -37,7 +37,7 @@ from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
 )
-from visiban.request_shape import id_in_db_range, require_json_object
+from visiban.request_shape import id_in_db_range, is_json_id, require_json_object
 
 from .. import broadcast as _broadcast
 from ..models import BoardMembership, ComputedValueDefinition, CustomFieldDefinition, Label
@@ -220,11 +220,8 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         order = require_json_object(request).get("order", [])
         if not isinstance(order, list):
             raise ValidationError({"order": "Expected a list of computed value ids."})
-        # Only JSON integers: ``int()`` would turn ``1.5`` and ``true`` into id 1,
-        # accept ``"12"``, and raise OverflowError (a 500) on ``1e999``, which
-        # JSON parses to infinity. ``bool`` is an ``int`` subclass, so the
-        # check is on the exact type.
-        if not all(type(i) is int and id_in_db_range(i) for i in order):
+        # JSON integers only; see ``is_json_id``.
+        if not all(is_json_id(i) for i in order):
             raise ValidationError({"order": "Every entry must be a computed value id."})
         order_ints = order
         with transaction.atomic():

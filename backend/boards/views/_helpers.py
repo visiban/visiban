@@ -32,7 +32,7 @@ from rest_framework.exceptions import (
     APIException, NotFound, ValidationError as _DRFValidationError,
 )
 
-from visiban.request_shape import id_in_db_range
+from visiban.request_shape import is_json_id
 
 from ..models import (
     Board, BoardFavorite, BoardMembership, Card, Column, CustomFieldDefinition, StageTrack,
@@ -708,22 +708,13 @@ def validate_full_reorder_order(order, existing_ids, *, item_label, scope_label)
     any write within it) so that a rejected request leaves every position
     untouched.
     """
-    try:
-        # Cast IDs to int — request JSON sends strings, DB PKs are ints. A
-        # non-integer entry (or a body where `order` isn't even a list)
-        # must surface as a 400 naming the field, not a 500 from int()
-        # reached unguarded mid-transaction.
-        order_ints = [int(iid) for iid in order]
-    except (TypeError, ValueError):
-        raise _DRFValidationError(
-            {"order": f"order must be a list of integer {item_label} IDs."}
-        ) from None
-    # An id beyond the database integer range would overflow in the lookup (a
-    # 500) rather than simply not match (#1669).
-    if not all(id_in_db_range(i) for i in order_ints):
+    # A list of JSON integers only (#2863). This also refuses a string or an
+    # object as ``order``, which iterate as characters and keys.
+    if not isinstance(order, list) or not all(is_json_id(i) for i in order):
         raise _DRFValidationError(
             {"order": f"order must be a list of integer {item_label} IDs."}
         )
+    order_ints = list(order)
     if len(order_ints) != len(set(order_ints)):
         raise _DRFValidationError(
             {"order": f"order must not contain duplicate {item_label} IDs."}

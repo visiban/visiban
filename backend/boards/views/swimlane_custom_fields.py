@@ -41,7 +41,7 @@ from visiban.permissions import (
     MustNotHavePendingUsernameChange,
 )
 
-from visiban.request_shape import id_in_db_range, require_json_object
+from visiban.request_shape import is_json_id, require_json_object
 
 from .. import broadcast as _broadcast
 from ..models import BoardMembership, SwimlaneCustomFieldDefinition
@@ -279,16 +279,12 @@ class SwimlaneCustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             raise drf_serializers.ValidationError(
                 {"order": "Expected a list of swimlane custom field IDs."}
             )
-        try:
-            order_ints = [int(fid) for fid in order]
-        except (TypeError, ValueError):
-            raise drf_serializers.ValidationError(
-                {"order": "Every entry must be a swimlane custom field ID."}
-            ) from None
-        if not all(id_in_db_range(i) for i in order_ints):
+        # JSON integers only (#2863); see ``is_json_id``.
+        if not all(is_json_id(i) for i in order):
             raise drf_serializers.ValidationError(
                 {"order": "Every entry must be a swimlane custom field ID."}
             )
+        order_ints = order
 
         with transaction.atomic():
             # Two-pass bulk_update to stay inside unique_together(board,
