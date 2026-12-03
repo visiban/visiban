@@ -1869,6 +1869,7 @@ _OVERVIEW_WIP_AGE_SAMPLE_CAP = 170
 # What it does NOT hold: a board whose aggregate sections alone pass 1 MiB (hundreds of columns
 # over a year). Those sections grow with columns x days, not with card content, and are not cut;
 # when they alone fill the budget the card lists are left as ``limit`` cut them, not emptied.
+# Tracked in #2873 (needs a trim, or an owner decision raising the budget).
 # Like the sample cap, the budget applies only when an integer ``limit`` is sent: that is when
 # each list already says it was cut (``sampled``, with ``samples_total`` or ``items_total``).
 # Without ``limit``, or with ``limit=all``, the response is unchanged and uncapped. No field is
@@ -2894,7 +2895,7 @@ class BoardAnalyticsMixin:
             # when the body is near 1 MiB, so an ordinary Overview is rendered once (#2854).
             if limit is not None and len(response.content) > OVERVIEW_BYTE_BUDGET - _OVERVIEW_BYTE_MARGIN:
                 _fit_overview_sections(sections, flow)
-                response = _rendered(self, request, sections)
+                return _rendered(self, request, sections)
             return response
 
     @extend_schema(

@@ -567,7 +567,7 @@ _ANALYTICS_USER_SCENARIOS = (
 
 
 def _check_analytics_measured(analytics_session, budgets):
-    """The 17 loadtest_analytics scenarios must be measured once any has a committed budget."""
+    """The 18 loadtest_analytics scenarios must be measured once any has a committed budget."""
     if analytics_session is not None:
         return
     for key in ("budget_p95_ms", "budget_peak_rss_mb"):

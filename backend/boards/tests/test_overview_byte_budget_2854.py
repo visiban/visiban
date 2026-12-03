@@ -178,6 +178,29 @@ class OverviewByteBudgetTests(EndpointFixture):
         # The tail a cycle-time chart is read for is kept: the largest sample survives the cut.
         self.assertEqual(max(s["value_days"] for s in cycle["samples"]), WIDE + CARDS - 1)
 
+    def test_the_byte_cut_alone_marks_every_list_sampled(self):
+        # ``limit`` equals the number of cards, so it cuts nothing: only the byte cut can set these.
+        body = self.overview({"limit": str(CARDS)}).json()
+        cycle = body["cycle_time"]
+        self.assertTrue(cycle["sampled"])
+        self.assertTrue(cycle["lead_time"]["sampled"])
+        self.assertTrue(body["throughput"]["sampled"])
+        self.assertTrue(body["attention"]["sampled"])
+
+    def test_lists_keep_limit_rows_when_the_aggregate_sections_fill_the_budget(self):
+        real = flow_metrics.cumulative_flow
+
+        def huge(flow, flow_range):
+            return {**real(flow, flow_range), "padding": "x" * OVERVIEW_BYTE_BUDGET}
+
+        with mock.patch.object(flow_metrics, "cumulative_flow", huge):
+            body = self.overview({"limit": str(LIMIT)}).json()
+        self.assertEqual(len(body["wip_age"]["samples"]), analytics._OVERVIEW_WIP_AGE_SAMPLE_CAP)
+        self.assertEqual(len(body["cycle_time"]["samples"]), LIMIT)
+        self.assertEqual(len(body["cycle_time"]["lead_time"]["samples"]), LIMIT)
+        self.assertTrue(all(len(p["card_uids"]) == LIMIT for p in body["throughput"]["samples"]))
+        self.assertEqual(len(body["attention"]["items"]), LIMIT)
+
     def test_without_limit_nothing_is_cut(self):
         # The byte budget, like the sample cap, applies only with an integer ``limit``: without one
         # the response is unchanged, with no ``sampled`` key to say a list was cut.
