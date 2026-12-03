@@ -84,6 +84,22 @@ class ChildCardEditPingTests(_Fixture):
             frames = self.sent(lambda: self.patch_card(card, body, user=self.owner))
             self.assertEqual(self.only(frames, CHILDREN, BULK), [], body)
 
+    def test_bulk_shown_change_above_the_cap_sends_one_reload_frame_per_parent_board(self):
+        # The command path (clear_viewer_assignees) passes many children at once.
+        second = Card.objects.get(board=self.cboard, title="Second")
+        ids = [self.child.pk, second.pk]
+        with patch(PATCH_BROADCAST) as bc, self.captureOnCommitCallbacks(execute=True):
+            card_links.announce_child_shown_changed(ids, board=self.cboard, actor_id=None)
+        below = [(c.args[0], c.args[1]) for c in bc.call_args_list]
+        self.assertEqual(below, [(self.pboard.pk, CHILDREN)] * len(below))
+        with patch.object(card_links, "CONTAINER_RENAME_ID_CAP", 0), patch(PATCH_BROADCAST) as bc, \
+                self.captureOnCommitCallbacks(execute=True):
+            card_links.announce_child_shown_changed(ids, board=self.cboard, actor_id=None)
+        self.assertEqual(
+            [(c.args[0], c.args[1], c.args[2]) for c in bc.call_args_list],
+            [(self.pboard.pk, BULK, {"parent_ids": [], "reload": True})],
+        )
+
     def test_parent_tier_card_edit_reads_nothing(self):
         with self.assertNumQueries(0):
             card_links.announce_child_shown_changed([self.parent.pk], board=self.pboard, actor_id=None)
@@ -145,6 +161,14 @@ class ChildBoardEditPingTests(_Fixture):
         self.assertEqual(
             self.bulk_only(frames), [(self.pboard.pk, BULK, {"parent_ids": [self.parent.pk]})],
         )
+
+    def test_done_flip_with_no_linked_child_sends_one_empty_list_frame(self):
+        # "Doing" holds no linked child, so the rollup frame does not fire; Children
+        # mode still shows is_done per column, so the shown-fields frame does.
+        frames = self.sent(lambda: client_for(self.owner).patch(
+            f"/api/v1/boards/{self.cboard.pk}/columns/{self.doing.pk}/", {"is_done": True}, format="json",
+        ))
+        self.assertEqual(self.bulk_only(frames), [(self.pboard.pk, BULK, {"parent_ids": []})])
 
     def test_column_create_reorder_and_delete_ping_once_each(self):
         base = f"/api/v1/boards/{self.cboard.pk}/columns/"

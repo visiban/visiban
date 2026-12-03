@@ -2144,6 +2144,9 @@ def announce_child_shown_changed(card_ids, *, board, actor_id):
     send every sibling board a ``card.parent_changed {siblings}`` re-read for
     counts that did not change. This sends only ``card.children_changed
     {parent_id}``, once per live parent link of each live child, on commit.
+    Above :data:`CONTAINER_RENAME_ID_CAP` parents on one parent board it sends
+    that board ONE ``card.children_bulk_changed {"parent_ids": [], "reload": true}``
+    instead (the #2500 bound), so a bulk write cannot flood viewers.
 
     **Why the volume is acceptable** (#2654): a title or assignee edit is a
     deliberate write (not a drag), and the frame is the existing ids-only ping
@@ -2160,18 +2163,31 @@ def announce_child_shown_changed(card_ids, *, board, actor_id):
         CardParentLink.objects.filter(child_id__in=ids, child__archived_at__isnull=True)
         .values_list("parent__board_id", "parent_id")
     ))
+    by_board = {}
     for parent_board_id, parent_id in pairs:
-        _broadcast.record_board_event(
-            parent_board_id, _broadcast.EVT_CARD_CHILDREN_CHANGED,
-            {"parent_id": parent_id}, actor_id=actor_id,
-        )
+        by_board.setdefault(parent_board_id, []).append(parent_id)
+    for parent_board_id, parent_ids in by_board.items():
+        if len(parent_ids) > CONTAINER_RENAME_ID_CAP:
+            # A bulk write (``clear_viewer_assignees``) can touch children of
+            # thousands of parents; one frame each would make every viewer
+            # run that many rollup reads. Same bound as #2500: one reload.
+            _broadcast.record_board_event(
+                parent_board_id, _broadcast.EVT_CARD_CHILDREN_BULK_CHANGED,
+                {"parent_ids": [], "reload": True}, actor_id=actor_id,
+            )
+            continue
+        for parent_id in parent_ids:
+            _broadcast.record_board_event(
+                parent_board_id, _broadcast.EVT_CARD_CHILDREN_CHANGED,
+                {"parent_id": parent_id}, actor_id=actor_id,
+            )
 
 
 #: Child-board fields that Children mode shows on a parent board (#2654):
 #: ``child_boards[].name`` and its WIP enforcement settings.
 CHILD_BOARD_SHOWN_FIELDS = frozenset({"name", "enforce_wip_limits", "enforce_wip_hard"})
 #: Child-board column fields that Children mode shows (``child_boards[].columns``).
-CHILD_COLUMN_SHOWN_FIELDS = frozenset({"name", "color", "wip_limit"})
+CHILD_COLUMN_SHOWN_FIELDS = frozenset({"name", "color", "wip_limit", "is_done"})
 
 
 def announce_child_board_shown_changed(board, *, actor_id, already_pinged=()):

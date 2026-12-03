@@ -319,6 +319,31 @@ describe('BoardView — card.children_bulk_changed (#2500)', () => {
     spy.mockRestore()
   })
 
+  it('an empty parent_ids list without reload re-reads Children mode only (#2654)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const empty = { board_total: { in_progress: 0, total: 0, blocked: 0, hidden: 0, planned: 0 }, lanes: [], rows: [], child_boards: [], next_cursor: null }
+    const view = vi.spyOn(cardsApi, 'getChildrenView').mockResolvedValue(empty)
+    const spy = vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue(rollup)
+    try {
+      const ctx = makeContext({ board: parentBoard() })
+      mockBoardContextValue = ctx
+      render(<BoardView />)
+      await act(async () => {})
+      const before = view.mock.calls.length
+      await act(async () => { getOnEvent.dispatch({ event: 'card.children_bulk_changed', data: { parent_ids: [] } }) })
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+      expect(view.mock.calls.length).toBe(before + 1)
+      expect(spy).not.toHaveBeenCalled()
+      expect(ctx.silentReload).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      view.mockRestore()
+      spy.mockRestore()
+      random.mockRestore()
+    }
+  })
+
   it('ignores a malformed frame', async () => {
     const spy = vi.spyOn(cardsApi, 'getCardChildrenRollup').mockResolvedValue(rollup)
     const ctx = makeContext({ board: parentBoard() })

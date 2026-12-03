@@ -3212,7 +3212,7 @@ cards cannot have children answers `400` with `code: "children_not_enabled"`.
 Not available on [share links](#public-share-endpoint), which carry none of
 this.
 
-*(1.3+, #2654)* Children mode stays current over the socket: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. See [WebSockets](websockets.md).
+*(1.3+, #2654)* Children mode refreshes over the socket for most edits: a child's title or assignee change sends `card.children_changed` and a child board's name, WIP enforcement or column change (name, color, WIP limit, `is_done`, added, deleted, reordered) sends `card.children_bulk_changed` `{ "parent_ids": [] }` to this board; re-read this endpoint on either. Known limits: column card counts changed only by cards with no parent, and a user deletion that clears a child's assignee, send nothing and refresh on the next read. See [WebSockets](websockets.md).
 
 `in_progress` (on a row, a lane and `board_total`) is `todo + doing + blocked`: children planned for a later parent column (#2551) are neither to do nor in progress, so a parent with only planned work has `in_progress` `0` and is `folded`. Planned children are counted on their own in `planned` (since 1.3, #2370), and `planned_only` marks the folded parents whose remaining open work is all planned. Lane and `board_total` values are the sums of the visible rows.
 

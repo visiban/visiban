@@ -638,8 +638,15 @@ class ColumnBulkPingTests(_RollupFixture, TestCase):
             self._patch(self.col_doing, {"is_done": True})
         # Only the parent with a child in the toggled column; never the child board.
         self.assertEqual(self._pings(), [(self.pboard.pk, {"parent_ids": [self.parent.pk]})])
+        # The other parent board gets only the ids-free Children mode frame, as
+        # is_done shows per column there (#2654); never the child board.
         self.assertEqual(
-            sorted({c.args[0] for c in sent.call_args_list if c.args[1] == self.EVT}), [self.pboard.pk],
+            sorted({c.args[0] for c in sent.call_args_list if c.args[1] == self.EVT}),
+            sorted([self.pboard.pk, pboard2.pk]),
+        )
+        self.assertEqual(
+            [c.args[2] for c in sent.call_args_list if c.args[1] == self.EVT and c.args[0] == pboard2.pk],
+            [{"parent_ids": []}],
         )
         BoardEvent.objects.filter(event=self.EVT).delete()
         self._patch(self.col_done, {"is_done": False})
