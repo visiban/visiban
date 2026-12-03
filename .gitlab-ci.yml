@@ -3705,6 +3705,7 @@ script-tests:
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-docs-version-accuracy.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-gate-selftest-parity.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-serializer-ts-parity.test.sh
+    - sh scripts/ci-hermetic-run.sh bash scripts/tests/new-resource-checklist.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-trivyignore-expiry.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/drill-image.test.sh
     - sh scripts/ci-hermetic-run.sh bash scripts/tests/check-ws-event-reachability.test.sh

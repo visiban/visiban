@@ -74,6 +74,10 @@ Explicitly call out any of the following if they apply:
 - **Test coverage gaps** — what edge cases are likely to be missed?
 - **Reversibility** — how hard is this to undo if requirements change?
 
+#### Registry checklist
+
+Read `docs/development/new-resource-checklist.md`. List every row its trigger table says this design activates (new model, view action, helper called from a view, broadcast or event type, webhook type, serializer field, TS type alias), by constant or test name, so the implementer plans those edits up front rather than finding them in CI.
+
 #### Security invariants registry
 
 Read `docs/development/security-invariants.md`. If the design or diff touches a rule listed there (account-state gates, access revocation, grants and their revocation paths, consume-once tokens, import user scoping), check every surface in that rule's table, not only the surface in the diff, and report any sibling surface that does not enforce the rule as a finding. Report such a finding to the maintainer privately or file it as a confidential issue; never paste it into an MR description, commit message or public doc.
