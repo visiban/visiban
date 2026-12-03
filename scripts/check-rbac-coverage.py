@@ -294,6 +294,12 @@ NOT_A_GATE_NAMES = frozenset({
     # read of two column facts and a broadcast, handed a board, deciding nothing
     # about who is asking.
     "column_rollup_state",
+    # Cascade broadcasts for computed values (#1851): read the rows a delete
+    # rewrote and emit computed_value.* frames, handed a board id and the actor
+    # only to stamp them. They decide nothing about who may delete; without
+    # this, label.destroy deferred to them and the missing-gate fixture passed.
+    "record_cascade_deleted",
+    "record_cascade_updated",
     "announce_column_rollup_changed",
     # Ids-free ping to each parent board whose Children mode shows this board
     # (#2654): same shape as the rollup ping above, a broadcast handed a board
