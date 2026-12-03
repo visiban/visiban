@@ -196,7 +196,9 @@ interface Props {
    */
   onChangeUndoable?: (next: FilterState, message: string) => void;
   /** #2696 — click or Enter on a chip: open the Filter panel on that field's editor; Esc returns focus to `from`. */
-  onEditChip?: (rowId: string, from: HTMLElement) => void;
+  onEditChip?: (rowId: string, from: HTMLElement, chipKey: string) => void;
+  /** #2741 — the chip whose anchored editor is open. */
+  editingChipKey?: string | null;
   /** #2696 — "+N more": open the Filter panel on the Active section, focusing the first row the bar does not show. */
   onShowMoreChips?: (rowId: string, from: HTMLElement) => void;
 }
@@ -288,7 +290,7 @@ const FACET_OPTIONS: { value: FacetId; label: string }[] = [
   { value: "blocked", label: "Blocked" },
 ];
 
-export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips }: Props) {
+export default function FilterBar({ board, filters, onChange, searchRef, isSearching, currentUser, hiddenCount = 0, scope = "board", onScopeChange, userDateFormat = "MM/DD/YYYY", hiddenLaneCount = 0, lanesTriggerRef, cardFilterActive = false, ignoredLaneRuleCount = 0, lanePreselectField = null, onLanePreselectConsumed, onChangeUndoable, onEditChip, onShowMoreChips, editingChipKey = null }: Props) {
   const activeCount = countActiveFilters(filters);
   // #2205 — the swimlane fields this viewer may rule on. Admin-only fields are
   // offered to admins only: their values are never sent to other roles.
@@ -440,7 +442,8 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           colorDot={chip.colorDot}
           avatarUser={chip.avatarUser}
           field={chipFieldName(chip.key)}
-          onEdit={onEditChip ? (el) => onEditChip(chipRowId(chip.key), el) : undefined}
+          onEdit={onEditChip ? (el) => onEditChip(chipRowId(chip.key), el, chip.key) : undefined}
+          expanded={editingChipKey === chip.key}
           onDismiss={() => dismissWithUndo(`${chip.label} removed`, chip.onDismiss)}
         />
       ),
@@ -457,7 +460,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
             label={chip.label}
             dataLaneChip
             field={onEditChip ? "Lanes" : undefined}
-            onEdit={onEditChip ? (el) => onEditChip("lanes", el) : undefined}
+            onEdit={onEditChip ? (el) => onEditChip("lanes", el, "lanes") : undefined}
             onDismiss={() => {
               if (!filters.laneFilter) return;
               const laneFilter = removeLaneItem(filters.laneFilter, chip.id);
@@ -513,9 +516,11 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
 
   return (
     // #2697 — on a phone the two rows become one line (controls, then chips) inside the bar's sideways scroller.
-    <div className="flex flex-col w-full max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:w-max">
+    <div className="flex flex-col flex-1 min-w-0 max-sm:flex-none max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:w-max">
       {/* Row 1: filter controls */}
-      <div className="flex items-center gap-2 flex-wrap max-sm:flex-nowrap" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
+      {/* #2744 — one line: what does not fit scrolls sideways. Every menu these controls open is portaled; the
+          padding keeps focus rings clear of the scroll box. */}
+      <div data-testid="filter-controls-row" className="flex items-center gap-2 flex-nowrap max-sm:flex-nowrap sm:overflow-x-auto sm:-m-1 sm:p-1 sm:[&>*]:shrink-0" onKeyDown={handleRow1KeyDown} onKeyDownCapture={handleRow1KeyDownCapture}>
         <span className="w-px h-4 bg-surface-active shrink-0" />
 
         {currentUser && (
@@ -553,8 +558,9 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
           />
         )}
 
-        <div className="flex flex-col shrink-0">
-          <div className="relative shrink-0">
+        {/* #2744 — the search box gives up room first, so the one line scrolls only when that is not enough. */}
+        <div className="flex flex-col shrink-0 w-36 sm:!shrink sm:min-w-24">
+          <div className="relative min-w-0">
             <input
               ref={searchRef}
               type="text"
@@ -566,7 +572,7 @@ export default function FilterBar({ board, filters, onChange, searchRef, isSearc
               onChange={(e) => onChange({ ...filters, search: e.target.value })}
               data-board-search="true"
               aria-keyshortcuts="/"
-              className="bg-surface border border-line rounded px-2 py-1 pr-12 text-sm text-fg-secondary placeholder-fg-muted w-36 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
+              className="bg-surface border border-line rounded px-2 py-1 pr-12 text-sm text-fg-secondary placeholder-fg-muted w-full min-w-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:border-transparent disabled:opacity-40 disabled:cursor-not-allowed"
             />
             {/* `/` chip — makes the shortcut discoverable without needing to
                 open the shortcuts overlay. Hidden while typing (filter has

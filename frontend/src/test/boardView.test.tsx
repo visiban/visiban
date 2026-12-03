@@ -28,6 +28,7 @@ let capturedOnDragOver: ((e: DragOverEvent) => void) | undefined
 let capturedCollisionDetection: ((args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>) | undefined
 let capturedSensors: unknown[] | undefined
 
+import { loadRecent } from '../utils/filterRecent'
 vi.mock('@dnd-kit/core', () => ({
   DndContext: ({ children, onDragStart, onDragEnd, onDragOver, collisionDetection, sensors }: { children: React.ReactNode; onDragStart?: (e: DragStartEvent) => void; onDragEnd?: (e: DragEndEvent) => void; onDragOver?: (e: DragOverEvent) => void; collisionDetection?: (args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>; sensors?: unknown[] }) => {
     capturedSensors = sensors
@@ -256,8 +257,8 @@ vi.mock('../components/Board/FilterBar', () => ({
     )
   },
   EMPTY_FILTER: { search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] },
-  // Real enough for #2459: labels and assignees count, so the trigger's "N active" label tracks the filters.
-  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[]; laneFilter?: unknown }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0) + (f.laneFilter ? 1 : 0),
+  // Real enough for #2459 and #2706: labels, assignees and priorities count, so the trigger's "N active" label tracks the filters.
+  countActiveFilters: (f: { labelIds?: number[]; assigneeIds?: number[]; priorities?: string[]; laneFilter?: unknown }) => (f.labelIds?.length ?? 0) + (f.assigneeIds?.length ?? 0) + (f.priorities?.length ?? 0) + (f.laneFilter ? 1 : 0),
   // Real enough for the #1928 tests: only a non-empty text query counts as active.
   isCustomFieldFilterActive: (v: { kind: string; query?: string }) => v.kind === 'text' && !!v.query,
 }))
@@ -5001,6 +5002,100 @@ describe('BoardView lane filters (#2205)', () => {
       expect(within(panel).getByRole('button', { name: /^Priority/ })).toHaveTextContent('High')
     })
 
+    it('names the applied preset beside the count, and marks it changed after an edit (#2706)', async () => {
+      const user = userEvent.setup()
+      const card = (id: number, priority: string) => ({ id, title: `C${id}`, description: '', priority, column: 10, swimlane: 20, position: id, labels: [], custom_field_values: [], blocked_by: [] })
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card(1, 'high'), card(2, 'low')] as never }) })
+      render(<BoardView {...defaultProps()} />)
+      const panel = await openPanel(user)
+      await user.click(within(panel).getByRole('button', { name: 'High only' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' })).toBeInTheDocument()
+      const again = await openPanel(user)
+      await user.click(within(again).getByRole('button', { name: /^Priority/ }))
+      await user.click(within(again).getByRole('checkbox', { name: 'Low' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only, changed since saved, 2 of 2 cards' })).toBeInTheDocument()
+    })
+
+    const priorityCards = () => [[1, 'high'], [2, 'low']].map(([id, priority]) => ({ id, title: `C${id}`, description: '', priority, column: 10, swimlane: 20, position: id, labels: [], custom_field_values: [], blocked_by: [] })) as never
+    const asPhone = () => {
+      const original = window.matchMedia
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true, writable: true,
+        value: (query: string) => ({ matches: query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {} }),
+      })
+      return () => { Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: original }) }
+    }
+    const lanePreset = () => {
+      mockHydrateFilter.mockReturnValue({
+        search: '', assigneeIds: [], labelIds: [], priorities: [], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [],
+        laneFilter: { items: [{ kind: 'rule', id: 1, join: 'and', field: 1, op: 'is', value: 'Priya' }] },
+      })
+      const def = {
+        id: 1, uid: 'sfuid0000001', name: 'F1', field_type: 'text' as const, choices: [], position: 1,
+        show_on_row: false, is_admin_only: false, is_required: false, help_text: '',
+        number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, created_at: '',
+      }
+      mockBoardContextValue = defaultContext({ board: makeBoard({ swimlane_custom_field_definitions: [def] }) })
+    }
+
+    it.each(['desktop', 'phone'])('names a lane-rules-only preset without a count on %s (#2706)', async (device) => {
+      const restore = device === 'phone' ? asPhone() : () => {}
+      try {
+        const user = userEvent.setup()
+        lanePreset()
+        render(<BoardView {...defaultProps()} />)
+        const panel = await openPanel(user)
+        await user.click(within(panel).getByRole('button', { name: 'High only' }))
+        expect(screen.getByRole('group', { name: 'Saved filter High only' }).textContent).toBe('High only')
+      } finally { restore() }
+    })
+
+    it('on a phone a chip opens the sheet, not a popover, and the count line names the preset (#2741, #2706)', async () => {
+      const restore = asPhone()
+      try {
+        const user = userEvent.setup()
+        mockBoardContextValue = defaultContext({ board: makeBoard({ cards: priorityCards() }) })
+        capturedFilterBarProps = {}
+        render(<BoardView {...defaultProps()} />)
+        const panel = await openPanel(user)
+        await user.click(within(panel).getByRole('button', { name: 'High only' }))
+        expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' }).tagName).toBe('P')
+        if (!('onEditChip' in capturedFilterBarProps)) fireEvent.keyDown(document, { key: 'f' })
+        const chip = document.body.appendChild(document.createElement('span'))
+        chip.dataset.chipField = 'Priority'
+        const props = capturedFilterBarProps as unknown as { onEditChip: (row: string, el: HTMLElement, key: string) => void }
+        act(() => { props.onEditChip('priority', chip, 'priority:high') })
+        expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog', { name: 'Edit Priority filter' })).toBeNull()
+        chip.remove()
+      } finally { restore() }
+    })
+
+    it('still matches a preset that names a deleted label (#2706)', async () => {
+      const user = userEvent.setup()
+      mockHydrateFilter.mockReturnValue({ search: '', assigneeIds: [], labelIds: [999], priorities: ['high'], dueDate: null, customFields: {}, visibleCustomFieldFilterIds: [] })
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: priorityCards() }) })
+      render(<BoardView {...defaultProps()} />)
+      const panel = await openPanel(user)
+      await user.click(within(panel).getByRole('button', { name: 'High only' }))
+      expect(screen.getByRole('group', { name: 'Saved filter High only, 1 of 2 cards' })).toBeInTheDocument()
+    })
+
+    it('a value applied in a chip popover enters Recent (#2741)', async () => {
+      const user = userEvent.setup()
+      localStorage.clear()
+      render(<BoardView {...defaultProps()} currentUser={{ id: 7 } as never} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      const chip = document.body.appendChild(document.createElement('span'))
+      chip.dataset.chipField = 'Priority'
+      const props = capturedFilterBarProps as unknown as { onEditChip: (row: string, el: HTMLElement, key: string) => void }
+      act(() => { props.onEditChip('priority', chip, 'priority:high') })
+      await user.click(within(screen.getByRole('dialog', { name: 'Edit Priority filter' })).getByRole('checkbox', { name: 'High' }))
+      expect(loadRecent(makeBoard().id, 7)).toEqual([{ kind: 'priority', value: 'high' }])
+      chip.remove()
+      localStorage.clear()
+    })
+
     it('editing a filter in the panel clears the active preset, like the filter bar', async () => {
       const user = userEvent.setup()
       render(<BoardView {...defaultProps()} />)
@@ -5011,6 +5106,25 @@ describe('BoardView lane filters (#2205)', () => {
       await user.click(within(panel).getByRole('button', { name: /^Priority/ }))
       await user.click(within(panel).getByRole('checkbox', { name: 'High' }))
       expect(within(panel).getByRole('button', { name: 'High only' })).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('a bar chip opens its editor popover, not the panel, and hiding the bar closes it (#2741)', async () => {
+      const user = userEvent.setup()
+      render(<BoardView {...defaultProps()} />)
+      fireEvent.keyDown(document, { key: 'f' })
+      const chip = document.createElement('span')
+      chip.dataset.chipField = 'Priority'
+      document.body.appendChild(chip)
+      const props = () => capturedFilterBarProps as unknown as { onEditChip: (row: string, el: HTMLElement, key: string) => void; editingChipKey: string | null }
+      act(() => { props().onEditChip('priority', chip, 'priority:high') })
+      expect(screen.getByRole('dialog', { name: 'Edit Priority filter' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull()
+      expect(props().editingChipKey).toBe('priority:high')
+      await user.click(within(screen.getByRole('dialog', { name: 'Edit Priority filter' })).getByRole('checkbox', { name: 'High' }))
+      expect(screen.getByRole('button', { name: /^Filters, 1 active/ })).toBeInTheDocument()
+      fireEvent.keyDown(document, { key: 'f' })
+      expect(screen.queryByRole('dialog', { name: 'Edit Priority filter' })).toBeNull()
+      chip.remove()
     })
 
     it('the Lanes row closes the panel and opens the filter bar for the Lanes popover', async () => {

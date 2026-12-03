@@ -34,7 +34,7 @@ import {
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent, DragOverEvent, CollisionDetection } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
-import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
+import type { BoardMembership, Card, CardMovedEventPayload, CardParent, Column, CustomFieldDefinition, CustomFieldSet, Label, SavedFilter, ShareLinkUpdatedPayload, Swimlane, SwimlaneCustomFieldDefinition, User, WebhookChangedPayload } from "../../types";
 import { activityActorName, userDisplayName } from "../../types";
 import { mergeSwimlaneFromBroadcast } from "../../utils/swimlaneMerge";
 import { placementVerdict, trippedLimitSentence } from "../../utils/placementLimits";
@@ -80,6 +80,12 @@ import SavedFiltersDropdown from "./SavedFiltersDropdown";
 import SavedFilterTabs from "./SavedFilterTabs";
 import FilterPanel, { type FilterPanelRequest } from "./FilterPanel";
 import { useFilterUndo } from "../../hooks/useFilterUndo";
+import { useAppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
+import FilterResultCount from "./FilterResultCount";
+import FilterBarReveal from "./FilterBarReveal";
+import FilterChipEditor, { type ChipEditorRequest } from "./FilterChipEditor";
+import { addedValues, recordRecent } from "../../utils/filterRecent";
+import { captureMenuAnchor } from "../../utils/menuAnchor";
 import KeyboardShortcutsOverlay from "./KeyboardShortcutsOverlay";
 import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
@@ -1834,10 +1840,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   const [showFilters, setShowFilters] = useState(false);
   const filterBarFirstRef = useRef<HTMLButtonElement>(null);
-  // Tracks which saved filter preset is currently active. Cleared to null whenever the
-  // user edits any filter dimension manually — a manual edit means the preset no longer
-  // represents the live filter state.
-  const [activeFilterId, setActiveFilterId] = useState<number | null>(null);
   // Forwarded to SavedFiltersDropdown so the "+ Save current" pill in SavedFilterTabs can
   // programmatically open the dropdown's save flow without duplicating the save-form UI.
   const savedFiltersDropdownTriggerRef = useRef<HTMLButtonElement>(null);
@@ -2652,8 +2654,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // other field (deleted, or admin-only for a non-admin) is pruned the same way.
   const swimlaneFieldDefs = board.swimlane_custom_field_definitions;
   const laneFields = useMemo(() => laneFilterFields(swimlaneFieldDefs ?? [], isAdmin), [swimlaneFieldDefs, isAdmin]);
-  const effectiveFilters = useMemo(() => {
-    const pruned = pruneStaleFilters(filters, {
+  const pruneFilters = useCallback((raw: typeof filters) => {
+    const pruned = pruneStaleFilters(raw, {
       labels: boardLabels,
       custom_field_definitions: boardCustomFieldDefs,
       columns: boardColumns,
@@ -2663,7 +2665,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     const next = { ...pruned, laneFilter };
     if (!laneFilter) delete next.laneFilter;
     return next;
-  }, [filters, boardLabels, boardCustomFieldDefs, boardColumns, laneFields]);
+  }, [boardLabels, boardCustomFieldDefs, boardColumns, laneFields]);
+  const effectiveFilters = useMemo(() => pruneFilters(filters), [pruneFilters, filters]);
+  // #2706 — a saved filter is compared after the same pruning the live filters get.
+  const savedAsFilters = useCallback((saved: SavedFilter) => pruneFilters(hydrateFilter(saved)), [pruneFilters, hydrateFilter]);
+  const { activeFilterId, appliedId: appliedFilterId, setAppliedId: setAppliedFilterId, display: appliedFilter } =
+    useAppliedSavedFilter(effectiveFilters, savedFilters, savedAsFilters);
 
   // #2205 / #2251 — lanes the lane rules reject. The rules decide WHICH lanes show; focus
   // mode decides which one is expanded. The focused lane always shows, even when it fails
@@ -2927,13 +2934,26 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const activeFilterCount = countActiveFilters(effectiveFilters);
   // #2696 — one undo toast for every clear or removal (bar chips and Clear all, the panel, Show all cards).
   const { changeWithUndo, endRun: endFilterUndoRun } = useFilterUndo({
-    filters, setFilters, activeFilterId, setActiveFilterId, notify: notifyToast, dismiss: dismissToast,
+    filters, setFilters, activeFilterId: appliedFilterId, setActiveFilterId: setAppliedFilterId, notify: notifyToast, dismiss: dismissToast,
   });
   // #2696 — a bar chip or "+N more" asks the panel to open; `seq` makes each ask a new one.
   const [panelRequest, setPanelRequest] = useState<FilterPanelRequest | null>(null);
   const requestPanel = useCallback((target: FilterPanelRequest["target"], rowId: string, returnTo: HTMLElement | null) => {
     setPanelRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, target, rowId, returnTo }));
   }, []);
+  // #2741 — a chip edits in a popover anchored to it. Lane rules keep their own popover, and a phone keeps the
+  // Filters sheet: the bar there scrolls sideways and a soft keyboard would resize an anchored popover away.
+  const [chipEditor, setChipEditor] = useState<ChipEditorRequest | null>(null);
+  const closeChipEditor = useCallback(() => setChipEditor(null), []);
+  const editChip = useCallback((rowId: string, from: HTMLElement, chipKey: string) => {
+    const anchor = captureMenuAnchor(from);
+    if (isPhone || rowId === "lanes" || !anchor) return requestPanel("editor", rowId, from);
+    setChipEditor((open) => (open?.chipKey === chipKey ? null : { rowId, chipKey, field: from.dataset.chipField ?? "Filter", chip: from, anchor }));
+  }, [isPhone, requestPanel]);
+  // The popover belongs to the bar: hiding the bar, or leaving the board's cards, takes it with it.
+  useEffect(() => {
+    if (!showFilters || childrenMode || view !== "board") setChipEditor(null);
+  }, [showFilters, childrenMode, view]);
   // "Show filter bar" in the no-match state lands on the bar's first chip, so one filter can go instead of all.
   const focusFirstChipRef = useRef(false);
   const showFilterBarFromNoMatch = useCallback(() => {
@@ -3800,16 +3820,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               currentUserId={currentUser?.id ?? null}
               board={board}
               filters={effectiveFilters}
-              onChange={(next) => { endFilterUndoRun(); setActiveFilterId(null); setFilters(next); }}
+              onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
               onChangeUndoable={changeWithUndo}
               request={panelRequest}
               resultCount={filterResultCount}
+              appliedFilter={appliedFilter}
               activeCount={activeCount}
               icon={FilterIcon}
               savedFilters={savedFilters}
               savedFiltersLoading={savedFiltersLoading}
               activeFilterId={activeFilterId}
-              onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setActiveFilterId(sf.id); }}
+              onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setAppliedFilterId(sf.id); }}
               filterBarShown={showFilters}
               onToggleFilterBar={() => setShowFilters((v) => !v)}
               onOpenLaneFilters={openLaneFilters}
@@ -4003,28 +4024,26 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       </nav>
 
       {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}
-      {isPhone && !childrenMode && filterResultCount && (
-        <p data-testid="filters-result-count" className="px-3 py-1 text-xs text-fg-secondary bg-surface border-b border-line shrink-0">
-          {filterResultCount.shown} of {filterResultCount.total} cards
-        </p>
+      {isPhone && !childrenMode && (filterResultCount || appliedFilter) && (
+        <FilterResultCount as="p" resultCount={filterResultCount} preset={appliedFilter} className="px-3 py-1 bg-surface border-b border-line shrink-0" />
       )}
 
       {/* Filter row — own row so it doesn't compress the toolbar. Children mode never honors it (#2370 fix A8). */}
-      {showFilters && !childrenMode && (
-        <>
+      {/* #2744 — shown and hidden with a 150ms height animation; Children mode drops it at once. */}
+      {!childrenMode && (
+        <FilterBarReveal shown={showFilters}>
           {/* Preset tab pills — one-click load of saved filters, above the chip row */}
           {savedFilters.length > 0 && (
-            <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0">
+            <div data-filter-row className="px-3 pt-1.5 bg-surface border-t border-line shrink-0 max-sm:[&_button]:min-h-11">
               <SavedFilterTabs
                 savedFilters={savedFilters}
                 activeFilterId={activeFilterId}
                 onLoad={(saved) => {
                   setFilters(hydrateFilter(saved));
-                  setActiveFilterId(saved.id);
+                  setAppliedFilterId(saved.id);
                 }}
                 onClearAll={() => {
                   setFilters(EMPTY_FILTER);
-                  setActiveFilterId(null);
                 }}
                 onSaveCurrentClick={() => {
                   // Delegate to the existing SavedFiltersDropdown save flow by clicking
@@ -4032,13 +4051,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                   savedFiltersDropdownTriggerRef.current?.click();
                 }}
                 hasActiveFilters={activeCount > 0}
+                onShowMore={(id, from) => requestPanel("saved", String(id), from)}
               />
             </div>
           )}
           {/* Phone (#2333): every control in the bar is a 44px target; the text inputs are lifted but a checkbox or radio is not (its row is the target); the facet menus are CheckboxDropdown and carry their own rules (#2350); the Lane filters popover is portaled (#2697) and lifts its own controls. */}
           {/* #2697 — on a phone the bar is one line: the saved-filters menu, controls and chips scroll sideways together
               and the hide chevron stays fixed at the right edge, outside the scroller. */}
-          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
+          <div role="search" data-filter-row aria-label="Board filters" className="px-3 py-1.5 bg-surface border-b border-line shrink-0 flex items-start max-sm:items-center gap-2 flex-nowrap max-sm:[&_button]:min-h-11 max-sm:[&_input:not([type=checkbox]):not([type=radio])]:min-h-11">
             <div data-filter-bar-scroll className="contents max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:flex-1 max-sm:min-w-0 max-sm:overflow-x-auto">
             <SavedFiltersDropdown
               boardId={board.id}
@@ -4048,7 +4068,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               onLoad={(sf) => {
                 endFilterUndoRun();
                 setFilters(hydrateFilter(sf));
-                setActiveFilterId(sf.id);
+                setAppliedFilterId(sf.id);
               }}
               onSave={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
               onDelete={removeFilter}
@@ -4059,13 +4079,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               board={board}
               filters={effectiveFilters}
               onChange={(next) => {
-                // Any manual edit means the active preset no longer matches live state.
                 endFilterUndoRun();
-                setActiveFilterId(null);
                 setFilters(next);
               }}
               onChangeUndoable={changeWithUndo}
-              onEditChip={(rowId, from) => requestPanel("editor", rowId, from)}
+              onEditChip={editChip}
+              editingChipKey={chipEditor?.chipKey ?? null}
               onShowMoreChips={(rowId, from) => requestPanel("active", rowId, from)}
               searchRef={searchRef}
               isSearching={isSearching}
@@ -4084,7 +4103,23 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </div>
             <HideFilterBarButton onHide={() => { setShowFilters(false); focusFiltersTrigger(); }} />
           </div>
-        </>
+          {chipEditor && (
+            <FilterChipEditor
+              key={chipEditor.chipKey}
+              board={board}
+              request={chipEditor}
+              filters={effectiveFilters}
+              onChange={(next) => {
+                endFilterUndoRun();
+                // #2693 — a value applied in an editor enters Recent, as one applied in the panel's row does.
+                const added = addedValues(effectiveFilters, next);
+                if (added.length > 0) recordRecent(board.id, currentUser?.id ?? null, added, () => true);
+                setFilters(next);
+              }}
+              onClose={closeChipEditor}
+            />
+          )}
+        </FilterBarReveal>
       )}
       {/* Always-mounted live region (text swapped inside) so the notice is announced reliably;
           margins live on the inner div so the empty wrapper takes no layout space. */}
@@ -4125,7 +4160,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               // Clears the rules; "Hide lanes with no matching cards" is a setting and stays (#2214).
               const next = { ...effectiveFilters, laneFilter: withLaneItems(effectiveFilters.laneFilter, []) };
               if (!next.laneFilter) delete next.laneFilter;
-              setActiveFilterId(null);
               setFilters(next);
             }}
             className="text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 max-sm:min-h-11 max-sm:px-3 rounded text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
@@ -4258,7 +4292,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCard={(id) => { const c = board.cards.find((x) => x.id === id); if (c) handleCardClick(c); }}
             onBackToCards={() => setShowMode("cards")}
             onSetUpDimensions={isAdmin ? openCardFields : undefined}
-            onClearFilters={() => { setFilters(EMPTY_FILTER); setActiveFilterId(null); }}
+            onClearFilters={() => { setFilters(EMPTY_FILTER); }}
             userDateFormat={userDateFormat}
             phone={isPhone}
           />

@@ -10,6 +10,8 @@ interface Props {
   panelRef: RefObject<HTMLDivElement | null>;
   /** Called on window resize and on any scroll outside the panel (#1455). */
   onDismiss: () => void;
+  /** A scroll that cannot have moved the trigger does not dismiss (see `useAnchoredPlacement`). */
+  ignoreScrollFrom?: (target: Element) => boolean;
   /** Which trigger edge the panel lines up with. */
   align?: "left" | "right";
   /** Width the panel is expected to need; only used to keep it on screen horizontally. */
@@ -56,7 +58,7 @@ interface Props {
  * child of the trigger's wrapper.
  */
 export default function AnchoredMenuPanel({
-  anchor, panelRef, onDismiss, align = "left", minWidth, mode = "portal",
+  anchor, panelRef, onDismiss, ignoreScrollFrom, align = "left", minWidth, mode = "portal",
   inputAnchored = false, deps = [], onPlaced, returnFocusRef, className = "", children, ...aria
 }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -65,6 +67,7 @@ export default function AnchoredMenuPanel({
     deps,
     onResize: onDismiss,
     onOutsideScroll: onDismiss,
+    ignoreScrollFrom,
     inputAnchored,
   });
   const { moreBelow, onScroll } = useOverflowFade(listRef, [anchor !== null, ...deps]);
@@ -92,8 +95,10 @@ export default function AnchoredMenuPanel({
         'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
       ),
     );
+    // A native radio group is one tab stop, wherever in it focus sits (#2741).
+    const stop = (el: Element | null | undefined) => (el instanceof HTMLInputElement && el.type === "radio" && el.name ? `radio:${el.name}` : el);
     const edge = e.shiftKey ? tabbables[0] : tabbables[tabbables.length - 1];
-    if (tabbables.length > 0 && document.activeElement !== edge) return;
+    if (tabbables.length > 0 && stop(document.activeElement) !== stop(edge)) return;
     onDismiss();
     returnFocusRef.current?.focus();
     // Forward Tab then moves on from the trigger; Shift+Tab stays on it.

@@ -120,7 +120,7 @@ describe('chip edited in place (#2696)', () => {
     render(<FilterBar board={board(2)} filters={labelFilter(1)} onChange={onChange} onEditChip={onEdit} />)
     const chip = screen.getByRole('button', { name: /Enter to edit/ })
     await u.click(chip)
-    expect(onEdit).toHaveBeenLastCalledWith('label', chip)
+    expect(onEdit).toHaveBeenLastCalledWith('label', chip, 'label:100')
     act(() => chip.focus())
     await u.keyboard('{Enter}')
     expect(onEdit).toHaveBeenCalledTimes(2)

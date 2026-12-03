@@ -61,7 +61,6 @@ export function useFilterUndo({ filters, setFilters, activeFilterId, setActiveFi
   const changeWithUndo = useCallback((next: FilterState, message: string, opts: FilterUndoOptions = {}) => {
     const cur = latest.current;
     if (!run.current) run.current = { filters: cur.filters, activeFilterId: cur.activeFilterId };
-    cur.setActiveFilterId(null);
     lastWritten.current = JSON.stringify(next);
     cur.setFilters(next);
     cur.notify({

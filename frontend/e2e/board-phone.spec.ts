@@ -61,6 +61,9 @@ async function overlappingControls(page: Page): Promise<string[]> {
 }
 
 // Phone layout (#2277): one column at a time, lanes stacked, 44px targets in the board body.
+/** #2744 — the filter bar grows over 150ms; wait for it to settle before opening an anchored menu in it. */
+const barSettled = (page: Page) => expect(page.locator('[data-testid="filter-bar-reveal"] > .overflow-clip')).toHaveCount(0)
+
 test.describe('board phone layout', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
@@ -311,6 +314,7 @@ test.describe('board phone layout', () => {
     await page.getByRole('button', { name: 'Filters and view options' }).click()
     await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
+    await barSettled(page)
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
     const addFilter = bar.getByRole('button', { name: '+ Filter' })
@@ -343,6 +347,7 @@ test.describe('board phone layout', () => {
     await page.getByRole('button', { name: 'Filters and view options' }).click()
     await page.getByRole('button', { name: 'Show filter bar', exact: true }).click()
     await page.keyboard.press('Escape')
+    await barSettled(page)
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
     expect(await smallControls(page, ['[role="search"]'])).toEqual([])
@@ -497,6 +502,7 @@ test.describe('board phone layout', () => {
     await page.keyboard.press('/')
     const bar = page.getByRole('search', { name: 'Board filters' })
     await expect(bar).toBeVisible()
+    await barSettled(page)
     const lanes = bar.getByRole('button', { name: /^Lane filters/ })
     await lanes.scrollIntoViewIfNeeded()
     await lanes.click()

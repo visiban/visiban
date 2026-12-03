@@ -1,24 +1,24 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { dueRangeLabel } from "../../utils/dueRangeFilter";
-import { DueDateEditor } from "./DueDateEditor";
 import { createPortal } from "react-dom";
-import type { BoardFull, BoardUser, CustomFieldDefinition, SavedFilter } from "../../types";
+import type { BoardFull, SavedFilter } from "../../types";
 import { userDisplayName } from "../../types";
 import { POPOVER_VIEWPORT_MARGIN, getVisibleViewport, subscribeVisualViewport, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { isCardBlocked } from "../../utils/blockedState";
-import { parentFilterAvailable, parentFilterLabel, parentFilterOptions, parentLaneFilterLabel, parentLaneFilterOptions, type ParentFilter } from "../../utils/parentFilter";
-import { plannedFilterAvailable, plannedFilterLabel, type PlannedFilter } from "../../utils/plannedFilter";
-import { entryFilterLabel, type EntryFilter } from "../../utils/entryFilter";
-import { boardHasEntryRequirements, cardEntryUnmetCount } from "../../utils/entryRequirements";
-import { choiceColor, explicitChoiceColor, formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
-import { choiceColorBase } from "../../constants/choiceColors";
+import { parentFilterAvailable, parentFilterLabel, parentLaneFilterLabel } from "../../utils/parentFilter";
+import { plannedFilterAvailable, plannedFilterLabel } from "../../utils/plannedFilter";
+import { entryFilterLabel } from "../../utils/entryFilter";
+import { boardHasEntryRequirements } from "../../utils/entryRequirements";
+import { formatCustomFieldValue, CUSTOM_FIELD_TYPE_LABEL } from "../../utils/customFieldValue";
 import { isLaneBuiltinField, laneValueLabel, type LaneFieldKey, isLaneFilterActive, laneFilterAvailable, laneFilterFields, laneTextValueChoices, summarizeLaneFilter } from "../../utils/laneFilter";
 import LaneFilterPopover from "./LaneFilterPopover";
+import FilterResultCount from "./FilterResultCount";
+import FilterRowEditor, { EDITOR_FOCUSABLE, useFilterOptions } from "./FilterRowEditor";
+import type { AppliedSavedFilter } from "../../hooks/useAppliedSavedFilter";
 import Tooltip from "../Common/Tooltip";
 import ActiveMark from "../Common/ActiveMark";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
-import { stageSubColumns } from "../../utils/stages";
-import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, emptyCustomFieldFilterValue, isCustomFieldFilterActive } from "./filterOptions";
+import { DUE_DATE_OPTIONS, TRACK_STATE_OPTIONS, PRIORITY_OPTIONS, isCustomFieldFilterActive } from "./filterOptions";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
@@ -31,14 +31,11 @@ import { filterCards } from "../../utils/filterCards";
 import { applyValueHit, matchRange, searchFields, valueHitKey, type BuiltinFacetOptions, type SearchScope, type ValueHit, type NameHit } from "../../utils/filterFieldSearch";
 import { isImeComposing } from "../../utils/imeComposition";
 import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/fieldRules";
-import DimensionFilterEditor from "./DimensionFilterEditor";
 import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
-import { isDimensionField } from "../../utils/stages";
-import NumberFilterEditor from "./NumberFilterEditor";
 import { numberFilterDisplay } from "../../utils/numberFilter";
 import { makeLaneValueFormatter } from "./filterChips";
 import { addedValues, applyRecent, entryKey, isRecentActive, loadGroupState, loadRecent, recordRecent, saveGroupState, RECENT_SHOWN, type GroupId, type RecentEntry } from "../../utils/filterRecent";
-import { EMPTY_FILTER, type CustomFieldFilterValue, type FilterState } from "./FilterBar";
+import { EMPTY_FILTER, type FilterState } from "./FilterBar";
 
 interface Props {
   board: BoardFull;
@@ -83,6 +80,8 @@ interface Props {
   onChangeUndoable?: (next: FilterState, message: string, opts: { announce: boolean }) => void;
   /** #2696 — "24 of 61 cards" beside the button while any filter is active; null shows no count. */
   resultCount?: { shown: number; total: number } | null;
+  /** #2706 — the saved filter named before the count. */
+  appliedFilter?: AppliedSavedFilter | null;
   /** #2696 — the bar asks the panel to open: on one field's editor (a chip) or on Active ("+N more"). */
   request?: FilterPanelRequest | null;
 }
@@ -90,7 +89,8 @@ interface Props {
 /** #2696 — a bar chip or "+N more" opening the panel; a new `seq` is a new request. */
 export interface FilterPanelRequest {
   seq: number;
-  target: "editor" | "active";
+  /** "saved" (#2744): the Saved pill whose id is `rowId`, from the bar's "+N more" saved filters. */
+  target: "editor" | "active" | "saved";
   rowId: string;
   /** Esc closes the panel back to this element (the chip) rather than to the Filters button. */
   returnTo: HTMLElement | null;
@@ -102,38 +102,6 @@ const PANEL_WIDTH = 520;
 const panelMaxHeight = (visible: string) => `min(600px, 80vh, ${visible})`;
 /** #2697 — the phone sheet opens to this share of the visible viewport, and grows to all of it. */
 const SHEET_OPEN_FRACTION = 0.82;
-
-/** #2694 — a checklist with more options than this gets an inner search. */
-const OPTION_SEARCH_AT = 8;
-const EDITOR_FOCUSABLE = "input:not([disabled]),select:not([disabled]),button:not([disabled])";
-
-interface ChecklistOption { key: string; label: string; checked: boolean; onToggle: () => void; dot?: string; count?: number }
-
-/**
- * #2694 — a checklist editor: options with card counts and, over 8 options, an inner search that narrows them.
- * Its query lives here, so closing the row resets it; every toggle applies at once through `onToggle`.
- */
-function ChecklistOptions({ label, options, renderOption }: { label: string; options: ChecklistOption[]; renderOption: (o: ChecklistOption) => React.ReactNode }) {
-  const [q, setQ] = useState("");
-  const needle = q.trim().toLowerCase();
-  const shown = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
-  return (
-    <div role="group" aria-label={label}>
-      {options.length > OPTION_SEARCH_AT && (
-        <input
-          type="text"
-          aria-label={`Search ${label} options`}
-          placeholder="Search options"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="w-full mb-1 bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-        />
-      )}
-      {shown.map((o) => renderOption(o))}
-      {needle && shown.length === 0 && <p className="px-2 py-1 text-sm text-fg-secondary">No matching options.</p>}
-    </div>
-  );
-}
 
 /** A control that takes typed text: F types there, it never toggles the filter bar (#2691 F rule). */
 function isTextEntry(el: EventTarget | null): boolean {
@@ -193,7 +161,7 @@ function ScopeTag({ scope }: { scope: "card" | "lane" }) {
  */
 export default function FilterPanel({
   board, filters, onChange: onChangeProp, activeCount, icon, savedFilters, savedFiltersLoading = false, activeFilterId, onLoadSaved,
-  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
+  filterBarShown, onToggleFilterBar, onOpenLaneFilters, onSaveFilter, userDateFormat = "MM/DD/YYYY", onOpenViewOptions, phoneOrder = false, currentUserId = null, onChangeUndoable, resultCount = null, appliedFilter = null, request = null, laneCardFilterActive = false, ignoredLaneRuleCount = 0,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ top: number; right: number } | null>(null);
@@ -380,43 +348,14 @@ export default function FilterPanel({
     setOpen(true);
   };
 
-  // Assignee choices: board members plus any assignee on a card who is not in
-  // the member list (same rule as FilterBar, #1714).
-  const assigneeUsers = useMemo(() => {
-    const m = new Map<number, BoardUser>(board.members.map((mem) => [mem.user.id, mem.user]));
-    for (const c of board.cards) if (c.assignee && !m.has(c.assignee.id)) m.set(c.assignee.id, c.assignee);
-    return [...m.values()];
-  }, [board.members, board.cards]);
-  const subColumnOptions = useMemo(
-    () => board.columns.flatMap((c) => stageSubColumns(c).map((s) => ({ id: s.id, label: `${c.name}: ${s.name}` }))),
-    [board.columns],
-  );
+  const { assigneeUsers, subColumnOptions, counts, customDefs } = useFilterOptions(board);
   const hasSubColumns = subColumnOptions.length > 0;
   const hasTracks = board.columns.some((c) => (c.tracks?.length ?? 0) > 0);
   const blockedCount = useMemo(() => board.cards.filter(isCardBlocked).length, [board.cards]);
-  /** #2694 — how many cards each checklist option matches; an option no card has reads 0. */
-  const counts = useMemo(() => {
-    const bump = (m: Map<string, number>, k: string | number) => m.set(String(k), (m.get(String(k)) ?? 0) + 1);
-    const assignee = new Map<string, number>(), label = new Map<string, number>(), priority = new Map<string, number>(), custom = new Map<string, number>();
-    for (const c of board.cards) {
-      bump(assignee, c.assignee ? c.assignee.id : -1);
-      for (const l of c.labels ?? []) bump(label, l.id);
-      bump(priority, c.priority);
-      for (const v of c.custom_field_values ?? []) bump(custom, `${v.field_definition}:${v.value}`);
-    }
-    return { assignee, label, priority, custom };
-  }, [board.cards]);
-  const parentOptions = useMemo(() => parentFilterOptions(board.cards), [board.cards]);
-  const parentLaneOptions = useMemo(() => parentLaneFilterOptions(board.cards), [board.cards]);
   const isBoardAdmin = board.current_user_role === "admin" || board.current_user_role === "site_admin";
   const laneFields = useMemo(
     () => laneFilterFields(board.swimlane_custom_field_definitions ?? [], isBoardAdmin),
     [board.swimlane_custom_field_definitions, isBoardAdmin],
-  );
-
-  const customDefs = useMemo(
-    () => [...board.custom_field_definitions].sort((a, b) => a.position - b.position),
-    [board.custom_field_definitions],
   );
 
   // #2692 — Recent: what an entry reads as ("Assignee: Laura Bennett"), or null when its value is gone from
@@ -714,6 +653,10 @@ export default function FilterPanel({
     if (!pendingFocus || !open || !anchor) return;
     const rowId = pendingFocus.rowId as RowId;
     setPendingFocus(null);
+    if (pendingFocus.target === "saved") {
+      panelRef.current?.querySelector<HTMLElement>(`[data-saved-id="${pendingFocus.rowId}"]`)?.focus();
+      return;
+    }
     if (pendingFocus.target === "editor" && rowId !== "blocked") setExpanded(rowId);
     rowButton(rowId)?.focus();
   }, [pendingFocus, open, anchor]);
@@ -825,200 +768,6 @@ export default function FilterPanel({
     onKeyDown: onResultKeyDown,
   });
 
-  const toggleIn = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-
-  // The count is described, not part of the name, so "Jane" stays the option's name and a screen reader adds "3 cards".
-  const checkbox = (key: string, label: string, checked: boolean, onToggle: () => void, dot?: string, count?: number) => (
-    <Fragment key={key}>
-    <label className={`flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis`}>
-      <input type="checkbox" checked={checked} onChange={onToggle} className="accent-primary" aria-describedby={count === undefined ? undefined : `${id}-n-${key}`} />
-      {dot && <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: dot }} />}
-      <span className="min-w-0 flex-1 break-words">{label}</span>
-      {count !== undefined && <span aria-hidden="true" className="shrink-0 text-xs tabular-nums text-fg-secondary">{count}</span>}
-    </label>
-    {count !== undefined && <span id={`${id}-n-${key}`} className="sr-only">{count === 1 ? "1 card" : `${count} cards`}</span>}
-    </Fragment>
-  );
-  /** A checklist editor over these options (counts, and an inner search past 8 of them). */
-  const checklist = (label: string, options: ChecklistOption[]) => (
-    <ChecklistOptions label={label} options={options} renderOption={(o) => checkbox(o.key, o.label, o.checked, o.onToggle, o.dot, o.count)} />
-  );
-
-  const setCustom = (defId: number, v: CustomFieldFilterValue) =>
-    onChange({ ...filters, customFields: { ...filters.customFields, [defId]: v } });
-
-  const customEditor = (def: CustomFieldDefinition) => {
-    const v = filters.customFields[def.id] ?? emptyCustomFieldFilterValue(def);
-    const inputClass = "w-full bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
-    if (v.kind === "text") {
-      return <input type="text" aria-label={def.name} value={v.query} placeholder={`${def.name} contains…`} onChange={(e) => setCustom(def.id, { kind: "text", query: e.target.value })} className={inputClass} />;
-    }
-    if (v.kind === "number") {
-      return <NumberFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} inputClass={inputClass} />;
-    }
-    if (v.kind === "date") {
-      return <input type="date" aria-label={def.name} value={v.equals} onChange={(e) => setCustom(def.id, { kind: "date", equals: e.target.value })} className={inputClass} />;
-    }
-    if (v.kind !== "choice" && v.kind !== "multi_choice") return null;
-    const kind = v.kind;
-    const values = v.values;
-    const choices = def.field_type === "checkbox" ? [{ value: "true", label: "Yes", color: undefined as string | undefined }, { value: "false", label: "No", color: undefined as string | undefined }] : def.choices.map((c) => {
-      // Same dot as the filter bar's dropdown filter; multi-select entries carry none there.
-      if (def.field_type === "multi_select") return { value: c, label: c, color: undefined };
-      const key = explicitChoiceColor(def, c);
-      return { value: c, label: c, color: key ? choiceColorBase(key) : choiceColor(c) };
-    });
-    // #2653 — a dimension field: Resolution, Unassigned, Stale, exact states collapsed.
-    if (v.kind === "choice" && isDimensionField(def)) {
-      return <DimensionFilterEditor definition={def} value={v} onChange={(next) => setCustom(def.id, next)} choices={choices} stalenessDays={board.staleness_threshold_days ?? 14} />;
-    }
-    // Counts for the exact-value types; a multi-select stores its values in one string, so it shows none.
-    const counted = def.field_type !== "multi_select";
-    return checklist(def.name, choices.map((c) => ({
-      key: c.value, label: c.label, checked: values.includes(c.value), dot: c.color,
-      onToggle: () => setCustom(def.id, { kind, values: toggleIn(values, c.value) }),
-      count: counted ? counts.custom.get(`${def.id}:${c.value}`) ?? 0 : undefined,
-    })));
-  };
-
-  const editor = (row: Row) => {
-    switch (row.id) {
-      case "search":
-        // Same binding as the filter bar's search box: filters.search, which FilterBar/URL sync already persist.
-        return (
-          <input
-            type="text"
-            aria-label="Search cards"
-            value={filters.search}
-            placeholder="Search cards"
-            onChange={(e) => onChange({ ...filters, search: e.target.value })}
-            className="w-full bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg-secondary placeholder-fg-muted focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-          />
-        );
-      case "assignee":
-        return checklist("Assignee", [
-          { key: "-1", label: "Unassigned", checked: filters.assigneeIds.includes(-1), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, -1) }), count: counts.assignee.get("-1") ?? 0 },
-          ...assigneeUsers.map((u) => ({ key: String(u.id), label: userDisplayName(u), checked: filters.assigneeIds.includes(u.id), onToggle: () => onChange({ ...filters, assigneeIds: toggleIn(filters.assigneeIds, u.id) }), count: counts.assignee.get(String(u.id)) ?? 0 })),
-        ]);
-      case "label":
-        if (board.labels.length === 0) return <div role="group" aria-label="Label"><p className="px-2 py-1 text-sm text-fg-secondary">No labels on this board.</p></div>;
-        return checklist("Label", board.labels.map((l) => ({ key: String(l.id), label: l.name, checked: filters.labelIds.includes(l.id), onToggle: () => onChange({ ...filters, labelIds: toggleIn(filters.labelIds, l.id) }), dot: l.color, count: counts.label.get(String(l.id)) ?? 0 })));
-      case "priority":
-        return checklist("Priority", PRIORITY_OPTIONS.map((o) => ({ key: o.value, label: o.label, checked: filters.priorities.includes(o.value), onToggle: () => onChange({ ...filters, priorities: toggleIn(filters.priorities, o.value) }), dot: o.color, count: counts.priority.get(o.value) ?? 0 })));
-      case "dueDate":
-        return <DueDateEditor filters={filters} onChange={onChange} name={`${id}-due`} />;
-      case "entry": {
-        // Counts follow the blockedCount pattern: live cards on the whole board.
-        const ctx = { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets };
-        let unmetCount = 0;
-        let overriddenCount = 0;
-        for (const c of board.cards) {
-          if (c.archived_at || cardEntryUnmetCount(c, board.columns, board.swimlanes, ctx) === 0) continue;
-          unmetCount += 1;
-          if (c.entry_override_at) overriddenCount += 1;
-        }
-        const setEntry = (v: EntryFilter | undefined) => {
-          const { entryFilter: _dropped, ...rest } = filters;
-          onChange(v === undefined ? rest : { ...rest, entryFilter: v });
-        };
-        return (
-          <div role="radiogroup" aria-label="Entry requirements">
-            {([[undefined, "Any"], ["unmet", `Unmet entry requirements (${unmetCount})`], ["overridden", `Overridden (${overriddenCount})`]] as const).map(([v, label]) => (
-              <label key={v ?? "any"} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
-                <input type="radio" name={`${id}-entry`} checked={filters.entryFilter === v} onChange={() => setEntry(v)} className="accent-primary" />
-                {label}
-              </label>
-            ))}
-          </div>
-        );
-      }
-      case "planned": {
-        const setPlanned = (v: PlannedFilter | undefined) => {
-          const { plannedFilter: _dropped, ...rest } = filters;
-          onChange(v === undefined ? rest : { ...rest, plannedFilter: v });
-        };
-        return (
-          <div role="radiogroup" aria-label="Planned">
-            {([[undefined, "Any"], ["hide", "Hide planned"], ["only", "Only planned"]] as const).map(([v, label]) => (
-              <label key={v ?? "any"} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
-                <input type="radio" name={`${id}-planned`} checked={filters.plannedFilter === v} onChange={() => setPlanned(v)} className="accent-primary" />
-                {label}
-              </label>
-            ))}
-          </div>
-        );
-      }
-      case "subColumn":
-        return (
-          <div role="group" aria-label="Sub-column">
-            {subColumnOptions.map((o) => checkbox(`sub-${o.id}`, o.label, (filters.subColumnIds ?? []).includes(o.id), () => {
-              const next = toggleIn(filters.subColumnIds ?? [], o.id);
-              onChange({ ...filters, subColumnIds: next.length > 0 ? next : undefined });
-            }))}
-          </div>
-        );
-      case "trackState":
-        return (
-          <div role="group" aria-label="Track state" aria-describedby={`${id}-track-hint`}>
-            <p id={`${id}-track-hint`} className="px-2 py-1 text-xs text-fg-tertiary">Cards with at least one track in a chosen state</p>
-            {TRACK_STATE_OPTIONS.map((o) => checkbox(`track-${o.value}`, o.label, (filters.trackStates ?? []).includes(o.value), () => {
-              const next = toggleIn(filters.trackStates ?? [], o.value);
-              onChange({ ...filters, trackStates: next.length > 0 ? next : undefined });
-            }))}
-          </div>
-        );
-      case "parent": {
-        // The standard single-select (as Due date): Any, Any parent, No parent, then each parent the viewer
-        // can open, read from the cards' own `parent`; a parent on a board they cannot open is never offered.
-        const setParent = (v: ParentFilter | undefined) => {
-          const { parentFilter: _dropped, ...rest } = filters;
-          onChange(v === undefined ? rest : { ...rest, parentFilter: v });
-        };
-        const options: { key: string; value: ParentFilter | undefined; label: string }[] = [
-          { key: "any-value", value: undefined, label: "Any" },
-          { key: "any", value: "any", label: "Any parent" },
-          { key: "none", value: "none", label: "No parent" },
-          ...parentOptions.map((o) => ({ key: `p-${o.id}`, value: o.id as ParentFilter, label: o.label })),
-        ];
-        return (
-          <div role="radiogroup" aria-label="Parent" className="max-h-64 overflow-y-auto">
-            {options.map((o) => (
-              <label key={o.key} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
-                <input type="radio" name={`${id}-parent`} checked={filters.parentFilter === o.value} onChange={() => setParent(o.value)} className="accent-primary" />
-                <span className="min-w-0 break-words">{o.label}</span>
-              </label>
-            ))}
-          </div>
-        );
-      }
-      case "parentLane": {
-        // Any, then each lane of a parent the viewer can open: never a lane on a board they cannot open.
-        const setLane = (v: number | undefined) => {
-          const { parentLaneFilter: _dropped, ...rest } = filters;
-          onChange(v === undefined ? rest : { ...rest, parentLaneFilter: v });
-        };
-        const options: { key: string; value: number | undefined; label: string }[] = [
-          { key: "any-value", value: undefined, label: "Any" },
-          ...parentLaneOptions.map((o) => ({ key: `l-${o.id}`, value: o.id, label: o.label })),
-        ];
-        return (
-          <div role="radiogroup" aria-label="Parent lane" className="max-h-64 overflow-y-auto">
-            {options.map((o) => (
-              <label key={o.key} className="flex items-center gap-2 px-2 py-1 max-sm:min-h-11 rounded text-sm text-fg cursor-pointer hover:bg-surface-hover focus-within:ring-2 focus-within:ring-primary-emphasis">
-                <input type="radio" name={`${id}-parent-lane`} checked={filters.parentLaneFilter === o.value} onChange={() => setLane(o.value)} className="accent-primary" />
-                <span className="min-w-0 break-words">{o.label}</span>
-              </label>
-            ))}
-          </div>
-        );
-      }
-      default: {
-        const def = customDefs.find((d) => `cf:${d.id}` === row.id);
-        return def ? customEditor(def) : null;
-      }
-    }
-  };
-
   /**
    * One field row. "active" is an Active-section row: the value reads as a removable chip (capped at 210px,
    * the full value in a tooltip) and Delete or the × removes the filter. "search" is a result of a typed
@@ -1104,7 +853,7 @@ export default function FilterPanel({
         ) : button}
         {isSwitch && <span id={`${id}-blocked-count`} className="sr-only">{blockedCount === 1 ? "1 blocked card" : `${blockedCount} blocked cards`}</span>}
         {isOpen && (
-          <div data-fp-editor={row.id} onKeyDown={onEditorKeyDown} className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto">{editor(row)}</div>
+          <div data-fp-editor={row.id} onKeyDown={onEditorKeyDown} className="pl-2 pr-1 pb-1 max-h-48 overflow-y-auto"><FilterRowEditor board={board} rowId={row.id} filters={filters} onChange={onChange} idPrefix={id} /></div>
         )}
       </li>
     );
@@ -1244,6 +993,7 @@ export default function FilterPanel({
                       <button
                         type="button"
                         aria-pressed={applied}
+                        data-saved-id={sf.id}
                         onClick={() => { onLoadSaved(sf); close(); triggerRef.current?.focus(); }}
                         className={`inline-flex items-center gap-1 max-w-[210px] text-xs rounded-full border px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${applied ? "bg-primary-emphasis/10 text-info-on-tint border-info/40 font-semibold" : "text-fg border-line-boundary hover:bg-surface-hover"}`}
                       >
@@ -1537,10 +1287,8 @@ export default function FilterPanel({
       </Tooltip>
       {/* #2696 — the result count lives here, once, whether the bar is open or hidden. On a phone BoardView puts it
           on its own line under the toolbar instead (#2697). */}
-      {!isPhone && activeCount > 0 && resultCount && (
-        <span data-testid="filters-result-count" className="text-xs text-fg-secondary whitespace-nowrap shrink-0">
-          {resultCount.shown} of {resultCount.total} cards
-        </span>
+      {!isPhone && activeCount > 0 && (resultCount || appliedFilter) && (
+        <FilterResultCount resultCount={resultCount} preset={appliedFilter} className="shrink" />
       )}
       {panel && isPhone && createPortal(
         <div ref={scrimRef} data-testid="filter-sheet-scrim" aria-hidden="true" onClick={closeAndRestore} className="fixed inset-0 z-40 bg-backdrop/60" />,
