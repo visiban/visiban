@@ -133,9 +133,9 @@ python manage.py seed_demo_data --force --wipe --demo-site
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
 - **Not seeded:** an MCP connection (the demo mints no tokens) and an Issue Board Lens board (it needs `GIT_LENS_ENABLED` and a live public repository).
 
-### Gallery samples come from the demo boards
+### Gallery sample exporter
 
-The demo boards are the single source for the [import gallery's sample boards](../getting-started/sample-boards.md). A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is also a sample: `export_sample_boards` seeds it on its own, dated from the fixed anchor `2026-03-15`, exports it through the real board exporter and writes the sample's JSON, CSV, manifest entry and the generated docs tables.
+The [import gallery's samples](../getting-started/sample-boards.md) are still written by `boards/seed_data/generate_seed_data.py`, which owns all 12. The exporter that will replace it exists: a demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables). No demo board has a `gallery` entry yet.
 
 ```bash
 cd backend
@@ -143,9 +143,10 @@ python manage.py export_sample_boards           # rewrite the sample files
 python manage.py export_sample_boards --check   # fail if a committed file differs
 ```
 
-- The sample ships the generic cast `demo1` to `demo5`. The demo accounts (`admin`, `visitor`, `maya`, `jordan`) are renamed in every user field and `@mention`, and no real email address is written.
+- An exported sample ships the generic cast `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
-- `--check` is the drift check. `SampleBoardDriftTests` runs it, so a change to a demo board, to the exporter (`views/import_export.py`), to date shifting or to the seed history helpers that is committed without regenerating the sample files fails the test suite. Boards still built by `boards/seed_data/generate_seed_data.py` keep their committed files until they are ported.
+- `SampleBoardDriftTests` runs `--check`. Today it guards only the manifest and the two generated docs tables; it will also catch a change to a demo board, the exporter, date shifting or the seed history helpers once a board carries a `gallery` entry.
+- **Remaining work:** the exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted (#2774).
 
 ### Accounts
 

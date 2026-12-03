@@ -209,7 +209,12 @@ def export_gallery_boards(specs, command=None):
 
 
 def _load_generator():
-    """The generator module, which still owns the boards not yet ported (removed in the last port)."""
+    """The generator module, which still owns the boards not yet ported (removed in the last port).
+
+    The exporter borrows ``render_docs_table``, ``render_readme_table`` and ``splice_table`` from it
+    so the docs tables stay byte-identical while both writers exist. Those three must move into this
+    module (or a shared one) before ``boards/seed_data/`` is deleted, or the exporter breaks (#2774).
+    """
     sys.path.insert(0, str(SEED_DATA_DIR))
     try:
         spec = importlib.util.spec_from_file_location("generate_seed_data_for_export", SEED_DATA_DIR / "generate_seed_data.py")

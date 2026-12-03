@@ -44,6 +44,8 @@ def _gallery_spec():
 class SampleBoardDriftTests(TestCase):
     """The committed sample files are what the demo boards export."""
 
+    # Until the first real `gallery` spec lands (#2774 MR 2) this guards only the manifest and the
+    # two generated docs tables; no demo board is exported yet.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.
@@ -153,6 +155,21 @@ class SampleExportTests(TestCase):
         # A second write restores it.
         self.assertEqual(sample_export.write_outputs(self.outputs), [sample])
         self.assertEqual(sample_export.drifted_paths(self.outputs), [])
+
+    def test_the_command_writes_and_check_names_an_edited_file(self):
+        target = "boards.management.commands.export_sample_boards.sample_export.expected_outputs"
+        sample = self.paths["sample_dir"] / "logistics_probe.json"
+        # The class temp dir is shared: put every file back so the other tests see the committed copy.
+        before = {p: (p.read_bytes() if p.exists() else None) for p in self.outputs}
+        self.addCleanup(lambda: [p.write_bytes(b) if b is not None else p.unlink(missing_ok=True) for p, b in before.items()])
+        with mock.patch(target, return_value=self.outputs):
+            call_command("export_sample_boards", stdout=io.StringIO())
+            self.assertEqual(sample.read_bytes(), self.outputs[sample])
+            call_command("export_sample_boards", "--check", stdout=io.StringIO())
+            sample.write_text(sample.read_text().replace("Logistics Probe", "Hand edited"), encoding="utf-8")
+            with self.assertRaises(CommandError) as ctx:
+                call_command("export_sample_boards", "--check", stdout=io.StringIO())
+            self.assertIn(str(sample), str(ctx.exception))
 
 
 class SampleExportHelperTests(SimpleTestCase):
