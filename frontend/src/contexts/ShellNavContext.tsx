@@ -55,8 +55,13 @@ export interface ShellNavData {
    */
   flows?: BoardFlowLink[];
   flowsStatus?: "loading" | "loaded" | "failed";
-  /** Refetch the pairs: on drawer open (links change on other boards) and from Retry. */
-  reloadFlows?: (force?: boolean) => void;
+  /** True when `flows` came from the open drawer's poll (#2853). */
+  flowsFromPoll?: boolean;
+  /**
+   * Refetch the pairs: on drawer open (links change on other boards), from Retry
+   * (`true`) and every 30s while the drawer is open (`"poll"`, quiet).
+   */
+  reloadFlows?: (mode?: boolean | "poll") => void;
 }
 
 export const EMPTY_SHELL_NAV_DATA: ShellNavData = {

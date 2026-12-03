@@ -10,6 +10,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { shouldIgnoreGlobalShortcut, shouldIgnoreShortcut } from "../../utils/keyboard";
 import { useNavDrawer, useShellNavData } from "../../contexts/ShellNavContext";
 import { boardTone, buildFlowIndex, DOWNSTREAM_PREVIEW, homeGroupName, stepIndentRem } from "./shellNavModel";
+import { pairKey, useAddedNow, useFlowFocusRestore, useFlowsPoll } from "./useLiveDownstream";
 import { ArrowTurnIcon, CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
 
 
@@ -74,7 +75,7 @@ function SkeletonRows() {
  */
 export default function NavDrawer({ user }: { user: User }) {
   const drawer = useNavDrawer();
-  const { loading, groups, boards, starredBoards, flows, flowsStatus, reloadFlows } = useShellNavData();
+  const { loading, groups, boards, starredBoards, flows, flowsStatus, flowsFromPoll, reloadFlows } = useShellNavData();
   const { pathname } = useLocation();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -125,7 +126,8 @@ export default function NavDrawer({ user }: { user: User }) {
   }, [drawer]);
 
   // Upstream -> downstream (#2643). Links change on other boards, so the
-  // pairs are refetched each time the drawer opens; until they land, the
+  // pairs are refetched each time the drawer opens and polled while it stays
+  // open (#2853); until they land, the
   // drawer renders without toggles; on first load they appear (and feeding
   // boards gain a row under their group). A reload keeps the last pairs, so
   // later opens do not shift.
@@ -138,6 +140,9 @@ export default function NavDrawer({ user }: { user: User }) {
   useEffect(() => {
     if (open) reloadFlows?.();
   }, [open, reloadFlows]);
+  useFlowsPoll(open, reloadFlows);
+  const addedNow = useAddedNow(open, flowIndex.down, !!flowsFromPoll);
+  const trackFocus = useFlowFocusRestore(open, panelRef, closeRef);
   const [slowFlows, setSlowFlows] = useState(false);
   useEffect(() => {
     setSlowFlows(false);
@@ -168,12 +173,12 @@ export default function NavDrawer({ user }: { user: User }) {
   const personalBoards = boards.filter((b) => b.group === null || !groupIds.has(b.group));
   const tree = buildSidebarTree(groups, boards);
 
-  const boardLink = (b: Board) => {
+  const boardLink = (b: Board, flowRow = false) => {
     const href = `/boards/${b.id}`;
     const current = pathname === href;
     return (
-      <li key={b.id}>
-        <Link to={href} aria-current={current ? "page" : undefined} className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}>
+      <li key={b.id} data-flow-row={flowRow ? b.id : undefined}>
+        <Link to={href} data-flow-link={flowRow ? b.id : undefined} aria-current={current ? "page" : undefined} className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}>
           <StatusDot tone={boardTone(b)} />
           <span className="flex-1 truncate">{b.name}</span>
         </Link>
@@ -186,7 +191,7 @@ export default function NavDrawer({ user }: { user: User }) {
   // shown only with a count of at least one visible downstream board.
   const flowBoardRow = (b: Board, depth: number) => {
     const downs = flowIndex.down.get(b.id) ?? [];
-    if (downs.length === 0) return boardLink(b);
+    if (downs.length === 0) return boardLink(b, true);
     const href = `/boards/${b.id}`;
     const current = pathname === href;
     const listId = `nav-downstream-${b.id}`;
@@ -196,10 +201,11 @@ export default function NavDrawer({ user }: { user: User }) {
     const indent = 0.75 + stepIndentRem(depth);
     const ownHome = homeGroupName(b, groups);
     return (
-      <li key={b.id}>
+      <li key={b.id} data-flow-row={b.id}>
         <div className="flex items-center gap-1">
           <Link
             to={href}
+            data-flow-link={b.id}
             aria-current={current ? "page" : undefined}
             className={`${ROW} flex-1 min-w-0 ${current ? ROW_ACTIVE : ROW_IDLE}`}
             style={depth > 0 ? { paddingLeft: `${indent}rem` } : undefined}
@@ -209,6 +215,7 @@ export default function NavDrawer({ user }: { user: User }) {
           </Link>
           <button
             type="button"
+            data-flow-toggle={b.id}
             aria-expanded={expanded}
             aria-controls={listId}
             aria-label={`${plural(downs.length, "downstream board", "downstream boards")} of ${b.name}`}
@@ -231,16 +238,25 @@ export default function NavDrawer({ user }: { user: User }) {
               {shown.map((d) => {
                 const home = homeGroupName(d, groups);
                 const dHref = `/boards/${d.id}`;
+                const isNew = addedNow.has(pairKey(b.id, d.id));
                 return (
                   <li key={d.id}>
                     <Link
                       to={dHref}
                       aria-current={pathname === dHref ? "page" : undefined}
-                      className={`${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}`}
+                      className={`${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}${isNew ? " animate-row-slide-in motion-reduce:animate-none" : ""}`}
                     >
                       <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
                       <span className="min-w-0 truncate">{d.name}</span>
-                      {home !== ownHome && (
+                      {/* "Added now" takes the home group's place for 10s; the name keeps the group (#2853). */}
+                      {isNew && (
+                        <>
+                          {home !== ownHome && <span className="sr-only">, in {home}</span>}
+                          <span className="sr-only">, </span>
+                          <span className="ml-auto shrink-0 text-xs text-info">Added now</span>
+                        </>
+                      )}
+                      {!isNew && home !== ownHome && (
                         <>
                           <span className="sr-only">, in </span>
                           <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs text-fg-tertiary">{home}</span>
@@ -287,6 +303,7 @@ export default function NavDrawer({ user }: { user: User }) {
         <li key={node.group.id}>
           <Link
             to={href}
+            data-nav-group={node.group.id}
             aria-current={current ? "page" : undefined}
             className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}
             style={depth > 0 ? { paddingLeft: `${0.75 + stepIndentRem(depth)}rem` } : undefined}
@@ -299,7 +316,7 @@ export default function NavDrawer({ user }: { user: User }) {
             </span>
           </Link>
           {upstreamIn(node).length > 0 && (
-            <ul aria-label={`Boards in ${node.group.name} that feed other boards`} className="flex flex-col gap-0.5 pt-0.5">
+            <ul data-flow-group={node.group.id} aria-label={`Boards in ${node.group.name} that feed other boards`} className="flex flex-col gap-0.5 pt-0.5">
               {upstreamIn(node).map((b) => flowBoardRow(b, depth + 1))}
             </ul>
           )}
@@ -313,6 +330,7 @@ export default function NavDrawer({ user }: { user: User }) {
       <div className="fixed inset-0 z-40 bg-backdrop/60" aria-hidden="true" onClick={close} data-testid="nav-drawer-backdrop" />
       <div
         ref={panelRef}
+        onFocus={trackFocus}
         role="dialog"
         aria-modal="true"
         aria-label="Main navigation"

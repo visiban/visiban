@@ -119,8 +119,14 @@ export default {
           "0%": { opacity: "0", transform: "scale(0.5)" },
           "100%": { opacity: "1", transform: "scale(1)" },
         },
+        // #2853 — a downstream row that arrived while the drawer is open.
+        "row-slide-in": {
+          "0%": { opacity: "0", transform: "translateX(-8px)" },
+          "100%": { opacity: "1", transform: "translateX(0)" },
+        },
       },
       animation: {
+        "row-slide-in": "row-slide-in 150ms ease-out 1 both",
         "fade-in": "fade-in 120ms ease-out forwards",
         "badge-pop": "badge-pop 200ms ease-out 1 both",
       },
