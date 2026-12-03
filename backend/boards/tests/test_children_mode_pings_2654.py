@@ -91,7 +91,8 @@ class ChildCardEditPingTests(_Fixture):
         with patch(PATCH_BROADCAST) as bc, self.captureOnCommitCallbacks(execute=True):
             card_links.announce_child_shown_changed(ids, board=self.cboard, actor_id=None)
         below = [(c.args[0], c.args[1]) for c in bc.call_args_list]
-        self.assertEqual(below, [(self.pboard.pk, CHILDREN)] * len(below))
+        # Two children of ONE parent on one board: exactly one frame (the set() dedup).
+        self.assertEqual(below, [(self.pboard.pk, CHILDREN)])
         with patch.object(card_links, "CONTAINER_RENAME_ID_CAP", 0), patch(PATCH_BROADCAST) as bc, \
                 self.captureOnCommitCallbacks(execute=True):
             card_links.announce_child_shown_changed(ids, board=self.cboard, actor_id=None)
@@ -100,19 +101,64 @@ class ChildCardEditPingTests(_Fixture):
             [(self.pboard.pk, BULK, {"parent_ids": [], "reload": True})],
         )
 
+    def test_the_cap_is_per_parent_board(self):
+        from boards.models import CardParentLink
+
+        # pboard gets two linked parents (over a cap of 1); pboard2 gets one (under it).
+        parent2 = Card.objects.create(
+            board=self.pboard, column=self.parent.column, swimlane=self.parent.swimlane, title="P2",
+        )
+        pboard2 = Board.objects.create(name="Parents 2", owner=self.owner, cards_can_have_children=True)
+        col2 = Column.objects.create(board=pboard2, name="P", position=0)
+        lane2 = Swimlane.objects.create(board=pboard2, name="G", position=0)
+        parent3 = Card.objects.create(board=pboard2, column=col2, swimlane=lane2, title="P3")
+        kid2 = Card.objects.create(board=self.cboard, column=self.todo, swimlane=self.clane, title="K2")
+        kid3 = Card.objects.create(board=self.cboard, column=self.todo, swimlane=self.clane, title="K3")
+        CardParentLink.objects.create(parent=parent2, child=kid2)
+        CardParentLink.objects.create(parent=parent3, child=kid3)
+        with patch.object(card_links, "CONTAINER_RENAME_ID_CAP", 1), patch(PATCH_BROADCAST) as bc, \
+                self.captureOnCommitCallbacks(execute=True):
+            card_links.announce_child_shown_changed(
+                [self.child.pk, kid2.pk, kid3.pk], board=self.cboard, actor_id=None,
+            )
+        frames = sorted((c.args[0], c.args[1], repr(c.args[2])) for c in bc.call_args_list)
+        self.assertEqual(frames, sorted([
+            (self.pboard.pk, BULK, repr({"parent_ids": [], "reload": True})),
+            (pboard2.pk, CHILDREN, repr({"parent_id": parent3.pk})),
+        ]))
+
     def test_parent_tier_card_edit_reads_nothing(self):
         with self.assertNumQueries(0):
             card_links.announce_child_shown_changed([self.parent.pk], board=self.pboard, actor_id=None)
 
-    def test_ping_waits_for_commit_and_a_rollback_sends_nothing(self):
-        with patch(PATCH_BROADCAST) as bc:
+    def _rolled_back(self, fn):
+        with patch(PATCH_BROADCAST) as bc, self.captureOnCommitCallbacks(execute=True):
             try:
                 with transaction.atomic():
-                    card_links.announce_child_shown_changed([self.child.pk], board=self.cboard, actor_id=None)
+                    fn()
                     raise RuntimeError("roll back")
             except RuntimeError:
                 pass
-        bc.assert_not_called()
+        return bc
+
+    def _committed(self, fn):
+        with patch(PATCH_BROADCAST) as bc, self.captureOnCommitCallbacks(execute=True):
+            with transaction.atomic():
+                fn()
+        return bc
+
+    def test_ping_waits_for_commit_and_a_rollback_sends_nothing(self):
+        def fn():
+            card_links.announce_child_shown_changed([self.child.pk], board=self.cboard, actor_id=None)
+        self._rolled_back(fn).assert_not_called()
+        # Positive control: the same write, committed, does send.
+        self.assertEqual(self._committed(fn).call_count, 1)
+
+    def test_board_ping_waits_for_commit_and_a_rollback_sends_nothing(self):
+        def fn():
+            card_links.announce_child_board_shown_changed(self.cboard, actor_id=None)
+        self._rolled_back(fn).assert_not_called()
+        self.assertEqual(self._committed(fn).call_count, 1)
 
 
 class ChildBoardEditPingTests(_Fixture):

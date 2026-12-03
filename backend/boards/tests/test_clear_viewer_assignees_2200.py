@@ -189,5 +189,8 @@ class ClearViewerAssigneeParentPingTests(TestCase):
         child.refresh_from_db()
         self.assertIsNone(child.assignee_id)
         frames = [(c.args[0], c.args[1], c.args[2]) for c in bc.call_args_list]
-        self.assertIn((pboard.pk, "card.children_changed", {"parent_id": parent.pk}), frames)
+        self.assertEqual(
+            [f for f in frames if f[1].startswith("card.children")],
+            [(pboard.pk, "card.children_changed", {"parent_id": parent.pk})],
+        )
 
