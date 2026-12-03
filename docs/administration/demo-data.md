@@ -133,6 +133,26 @@ python manage.py seed_demo_data --force --wipe --demo-site
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
 - **Not seeded:** an MCP connection (the demo mints no tokens) and an Issue Board Lens board (it needs `GIT_LENS_ENABLED` and a live public repository).
 
+### Gallery sample exporter
+
+The [import gallery's samples](../getting-started/sample-boards.md) are still written by `boards/seed_data/generate_seed_data.py`, which owns all 12. The exporter that will replace it exists: a demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables). No demo board has a `gallery` entry yet.
+
+```bash
+cd backend
+python manage.py export_sample_boards           # rewrite the sample files
+python manage.py export_sample_boards --check   # fail if a committed file differs
+python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging)
+```
+
+- **Development and CI only.** Like `seed_demo_data`, the command (`--check` included) refuses to run when `DEBUG` is `False` unless `--force` is passed. The export seeds the demo boards and accounts into the database it runs against, and the seeder re-applies the passwords of any existing `admin`, `maya`, `jordan` and `visitor` accounts before the rollback undoes it, so never point it at a live database.
+- An exported sample ships the generic cast `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
+- No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
+- The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
+- `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). Today it guards only the manifest and the two generated docs tables; once a board carries a `gallery` entry it will also catch a change to that demo board, the exporter or the seed history helpers.
+- **Remaining work** (#2774):
+    - The exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted.
+    - The next change ports the Sales Territory (Overlay) board to the ORM spec with a `gallery` entry (id `sales_overlay`), makes the generator skip `sales_overlay.json`, and compares that sample against what `seed_demo_data` builds at run time.
+
 ### Accounts
 
 - The **published visitor** (`DEMO_LOGIN_USERNAME`, default `visitor`; `DEMO_LOGIN_PASSWORD`): a plain MEMBER on every seeded board, never a site admin, board admin or moderator.

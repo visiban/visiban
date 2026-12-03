@@ -138,7 +138,10 @@ def write_activity_trail(card, *, actors, earlier_assignee=None, earlier_assigne
     actors = list(actors)
     start, end = history_window(card)
     span = end - start
-    seed = zlib.crc32(f"{card.board_id}|{card.title}".encode())
+    # Keyed by the board's name, not its pk: the gallery samples are exported
+    # from these boards (#2774), and a pk depends on what the database already
+    # holds, so the same spec would credit different actors on another database.
+    seed = zlib.crc32(f"{card.board.name}|{card.title}".encode())
     rows = []
 
     def add(frac, event_type, from_value, to_value, k):
