@@ -1553,6 +1553,13 @@ def _self_test():
             failures.append(f"overview refusal ({label}): the detail does not name the cap, or the run did not pass: {_recs}")
         if want_flag is None and any("refused by design" in _recs[c].get("detail", "") for c in EXIT_OVERVIEW_CHECKS):
             failures.append(f"overview refusal ({label}): the detail claims the cap refused it: {_recs}")
+        # An unexpected 422's detail must not first claim over-cap and then deny it (or say it is unshown).
+        if want_flag is False:
+            _why = "was not read" if "unread" in label else "not over ANALYTICS_MAX_MOVEMENTS"
+            for _c in EXIT_OVERVIEW_CHECKS:
+                _d = _recs[_c]["detail"]
+                if "is over the movement cap" in _d or "Unexpected refusal" not in _d or _why not in _d:
+                    failures.append(f"overview refusal ({label}): {_c} detail contradicts itself or lacks the reason: {_d}")
         if not want_pass and all(r["passed"] for r in _recs.values()):
             failures.append(f"overview refusal ({label}): the run still said every bar was met")
     # A refused overview open does not excuse another check: the expected refusal is the overview's alone.
@@ -1824,11 +1831,10 @@ def _self_test():
     conc = rec_ops.concurrent()
     if not math.isclose(conc[4], hwm_mb) or conc[3] != 55:
         failures.append(f"exit run ops: concurrent returned peak {conc[4]}, payload {conc[3]}")
-    _fixture_timeouts = {t for u, t in timeouts_used if "/cards/archived/" in u or u.endswith("/full/")}
     _365_timeouts = {t for u, t in timeouts_used if u.endswith("/analytics/?days=365")}
     if _365_timeouts != {EXIT_ANALYTICS_365_TIMEOUT}:
         failures.append(f"exit run ops: analytics_365 used timeouts {_365_timeouts}, not {EXIT_ANALYTICS_365_TIMEOUT}")
-    _measured_timeouts = {t for u, t in timeouts_used if not u.endswith("/analytics/?days=365")} - _fixture_timeouts
+    _measured_timeouts = {t for u, t in timeouts_used if not u.endswith("/analytics/?days=365")}
     if _measured_timeouts != {EXIT_REQUEST_TIMEOUT}:
         failures.append(f"exit run ops: measured requests used timeouts {_measured_timeouts}, not {EXIT_REQUEST_TIMEOUT}")
     if not isinstance(_raises(rec_ops.wait_idle), str):
@@ -1843,6 +1849,11 @@ def _self_test():
             or (fx["active_cards"], fx["archived_cards"], fx.get("declared_scale"), fx.get("swimlane_count"),
                 fx.get("movement_count")) != (10, 120, 100, 3, 150001):
         failures.append(f"exit run ops: fixture() read {requested} -> {fx}")
+    # Collected after fixture() ran: before it, no fixture read is in timeouts_used.
+    _fixture_timeouts = {t for u, t in timeouts_used
+                         if "/cards/archived/" in u or u.endswith("/full/") or u.endswith("/movements/")}
+    if _fixture_timeouts != {EXIT_FIXTURE_TIMEOUT_SECONDS}:
+        failures.append(f"exit run ops: fixture reads used timeouts {_fixture_timeouts}, not {EXIT_FIXTURE_TIMEOUT_SECONDS}")
 
     # A movements/ read that raises leaves movement_count None without failing the fixture read (#2622).
     class _NoMovesSession(_RecSession):
@@ -2549,8 +2560,8 @@ def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
         except (ValueError, AttributeError):
             code = None
         if resp.status_code == 422 and code == TOO_LARGE_CODE:
-            return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. The board is "
-                                    "over the movement cap (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
+            return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. This is the "
+                                    "movement cap's code (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
                                     "fails because the server did not answer for this board")
         if resp.status_code == 503 and code == ANALYTICS_TIMEOUT_CODE:
             return STATUS_REFUSED, (f"503 {ANALYTICS_TIMEOUT_CODE} from {resp.url}: refused, not measured. The server "
