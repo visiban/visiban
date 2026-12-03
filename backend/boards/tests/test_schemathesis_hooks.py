@@ -65,6 +65,7 @@ class LoadRealIdsTests(TestCase):
                 "group_pk": None,
                 "custom_field_id": None,
                 "swimlane_custom_field_id": None,
+                "computed_value_id": None,
                 "saved_filter_id": None,
                 "attachment_id": None,
                 "group_invite_link_id": None,
