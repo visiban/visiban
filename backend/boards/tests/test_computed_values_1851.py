@@ -442,3 +442,56 @@ class ComputedValueQueryCountTests(ComputedValueTestBase):
         for i in range(20):
             self.card(self.south if i % 2 else self.north, i)
         self.assertEqual(self._count(), baseline)
+
+
+class ComputedValueHardeningTests(ComputedValueTestBase):
+    """Gate findings on the first pass: bounded numbers, cascade frames, no oracle."""
+
+    def test_huge_or_tiny_exponents_count_as_no_number(self):
+        for raw in ("1e999999999", "9e999999", "1e400", "1e16", "1e-31"):
+            self.card(self.north, raw)
+        self.card(self.north, 5)
+        d, top = self.define(A.SUM), self.define(A.MAX)
+        response = self.results()
+        self.assertEqual(response.status_code, 200)
+        entry = self.lane(response, d, self.north)
+        self.assertEqual(entry["value"], 5)
+        self.assertEqual(entry["without_number"], 5)
+        self.assertEqual(self.lane(response, top, self.north)["value"], 5)
+
+    def test_largest_allowed_values_sum_exactly(self):
+        for _ in range(3):
+            self.card(self.north, "999999999999999")
+        d = self.define(A.SUM)
+        self.assertEqual(self.lane(self.results(), d, self.north)["value"], 2999999999999997)
+
+    def test_foreign_and_missing_ids_give_the_same_error(self):
+        other = _make_board(self.admin, name="Other")
+        foreign = CustomFieldDefinition.objects.create(board=other, name="Seats", field_type=F.NUMBER)
+        missing = foreign.pk + 1000
+        r1 = self.client.post(self.base, {"aggregate": "sum", "field": foreign.pk}, format="json")
+        r2 = self.client.post(self.base, {"aggregate": "sum", "field": missing}, format="json")
+        self.assertEqual(r1.status_code, 400)
+        self.assertEqual(
+            str(r1.data["field"][0]).replace(str(foreign.pk), "N"),
+            str(r2.data["field"][0]).replace(str(missing), "N"),
+        )
+
+    def test_field_delete_sends_computed_value_deleted(self):
+        d = self.define()
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.delete(f"/api/v1/boards/{self.board.id}/custom-fields/{self.seats.id}/")
+        self.assertEqual(response.status_code, 204)
+        sent = [(c.args[1], c.args[2]) for c in self.broadcast.call_args_list]
+        self.assertIn(("computed_value.deleted", {"id": d.id, "uid": d.uid}), sent)
+
+    def test_label_delete_sends_computed_value_updated(self):
+        label = Label.objects.create(board=self.board, name="vip")
+        d = self.define(A.COUNT, field=None, card_scope=S.LABEL, scope_label=label)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.delete(f"/api/v1/boards/{self.board.id}/labels/{label.id}/")
+        self.assertEqual(response.status_code, 204)
+        updated = [c.args[2] for c in self.broadcast.call_args_list if c.args[1] == "computed_value.updated"]
+        self.assertEqual(len(updated), 1)
+        self.assertEqual(updated[0]["id"], d.id)
+        self.assertIsNone(updated[0]["scope_label"])

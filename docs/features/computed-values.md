@@ -30,6 +30,7 @@ Rules that apply to every value:
 - **Cards with no number are left out**, not counted as zero. The result says how many (`without_number`).
 - **No numbers at all** gives `null` for a sum, average, minimum or maximum, which the band shows as an em dash. A count is a real number and can be `0`.
 - **A field changed away from number** keeps its computed values, but they count no numbers until the field is a number field again.
+- **Values above 10^15** (or finer than 10^-30) are treated as "no number".
 - **Deleting the field** deletes the computed values that read it. Deleting the label of a `label` scope keeps the value, which then counts no cards until an admin picks another label.
 - The existing [swimlane rollup](board.md) ("$413k open", **Rules & limits → Swimlane rollup**) is a separate setting and keeps working unchanged.
 

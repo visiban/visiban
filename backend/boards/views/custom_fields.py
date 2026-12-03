@@ -35,7 +35,9 @@ from visiban.request_shape import id_in_db_range, require_json_object
 from ..services.stages import record_lane_updates
 from ..services.swimlane_team import team_prefetch
 from .. import broadcast as _broadcast
+from ..services import computed_values
 from ..models import (
+    ComputedValueDefinition,
     Board, BoardMembership, CardDimensionPlan, Column, ColumnEntryRequirement, CustomFieldDefinition, StageTrack,
     Swimlane, SwimlaneTrackException,
 )
@@ -261,6 +263,12 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             # values are meaningless without the schema that types them, and
             # keeping orphans would resurrect them if a field of the same name
             # were recreated.
+            # The delete also CASCADEs the computed values that read this
+            # field (#1851); read them first so each gets its own frame.
+            computed_rows = list(
+                ComputedValueDefinition.objects.filter(field_id=instance.pk)
+                .values_list("id", "uid")
+            )
             instance.delete()
             # record_board_event, not a bare on_commit broadcast: it persists a
             # BoardEvent row so a client replaying /events/?after= learns about
@@ -268,6 +276,9 @@ class CustomFieldDefinitionViewSet(viewsets.ModelViewSet):
             _broadcast.record_board_event(
                 board_id, _broadcast.EVT_CUSTOM_FIELD_DELETED,
                 {"custom_field_uid": field_uid}, actor_id=self.request.user.id,
+            )
+            computed_values.record_cascade_deleted(
+                board_id, computed_rows, self.request.user.id,
             )
             if was_rollup_field:
                 self._broadcast_board_updated(board_id)

@@ -23,7 +23,7 @@ Archived cards are never counted.
 from __future__ import annotations
 
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation, localcontext
 
 from ..models import Card, ComputedValueDefinition, CustomFieldDefinition, CustomFieldValue
 
@@ -32,8 +32,19 @@ CardScope = ComputedValueDefinition.CardScope
 FilterMode = ComputedValueDefinition.FilterMode
 
 
+#: Largest and smallest decimal exponent a value may have to be aggregated.
+#: The number-field write path accepts any finite Decimal up to 500 characters,
+#: so "1e999999999" can be stored; summing or rendering it would build a huge
+#: int, overflow, or produce an infinite float (a 500 for every viewer). Values
+#: outside +/-10^15 or finer than 10^-30 count as "no number" instead.
+MAX_ADJUSTED_EXPONENT = 15
+MIN_ADJUSTED_EXPONENT = -30
+#: Decimal precision for the arithmetic: 1e15 x any realistic card count fits.
+_PRECISION = 60
+
+
 def parse_number(raw):
-    """Return ``raw`` as a finite Decimal, or None when it is not a number."""
+    """Return ``raw`` as a bounded finite Decimal, or None when it is not one."""
     if raw is None:
         return None
     try:
@@ -41,6 +52,10 @@ def parse_number(raw):
     except (InvalidOperation, ValueError):
         return None
     if not number.is_finite():
+        return None
+    if number and not (
+        MIN_ADJUSTED_EXPONENT <= number.adjusted() <= MAX_ADJUSTED_EXPONENT
+    ):
         return None
     return number
 
@@ -53,6 +68,17 @@ def _to_json_number(number):
 
 
 def _aggregate(aggregate, numbers):
+    with localcontext() as ctx:
+        ctx.prec = _PRECISION
+        try:
+            return _aggregate_in_context(aggregate, numbers)
+        except DecimalException:
+            # Defense in depth: parse_number bounds every input, so this
+            # should not happen; degrade to "no value", never a 500.
+            return None if aggregate != Aggregate.COUNT else len(numbers)
+
+
+def _aggregate_in_context(aggregate, numbers):
     if aggregate == Aggregate.COUNT:
         return len(numbers)
     if not numbers:
@@ -69,7 +95,7 @@ def _aggregate(aggregate, numbers):
     raise ValueError(f"unknown aggregate {aggregate!r}")
 
 
-def _in_scope(definition, card, done_columns, card_labels):
+def _in_scope(definition, card, done_columns, card_labels, scope_columns):
     """Whether ``card`` (id, swimlane_id, column_id) counts for ``definition``.
 
     Every branch that depends on an optional input denies when the input is
@@ -87,23 +113,23 @@ def _in_scope(definition, card, done_columns, card_labels):
             return False
         return definition.scope_label_id in card_labels.get(card_id, ())
     if scope == CardScope.COLUMNS:
-        columns = definition.scope_column_ids
-        if not isinstance(columns, list) or not columns:
-            return False
-        return column_id in set(columns)
+        # Precomputed per definition (``scope_columns``); empty denies.
+        return column_id in scope_columns
     # Unknown scope (a newer release wrote it during a rolling upgrade):
     # count nothing rather than everything.
     return False
 
 
-def evaluate(board, definitions, *, shown_card_ids=None):
+def evaluate(board, definitions, *, shown_card_ids=None, hidden_card_ids=None):
     """Return one result per definition, each with one entry per swimlane.
 
     ``shown_card_ids`` is the set of cards the viewer can see while a board
     filter is on, or None when no filter is on. It only ever narrows: ids that
     are not unarchived cards of ``board`` match nothing, so a caller cannot
-    widen the read past the board it is authorized for. Definitions with
-    ``filter_mode="whole_lane"`` ignore it.
+    widen the read past the board it is authorized for. ``hidden_card_ids``
+    is the complement form (every unarchived card except these); the caller
+    sends one or neither. Definitions with ``filter_mode="whole_lane"`` ignore
+    both.
     """
     definitions = list(definitions)
     swimlane_ids = list(
@@ -117,6 +143,9 @@ def evaluate(board, definitions, *, shown_card_ids=None):
         .values_list("id", "swimlane_id", "column_id")
     )
     shown = None if shown_card_ids is None else set(shown_card_ids)
+    if hidden_card_ids is not None:
+        hidden = set(hidden_card_ids)
+        shown = {card[0] for card in cards if card[0] not in hidden}
 
     done_columns = set()
     if any(d.card_scope == CardScope.OPEN for d in definitions):
@@ -155,12 +184,14 @@ def evaluate(board, definitions, *, shown_card_ids=None):
     results = []
     for definition in definitions:
         shown_only = shown is not None and definition.filter_mode == FilterMode.FOLLOW
+        columns = definition.scope_column_ids
+        scope_columns = set(columns) if isinstance(columns, list) else set()
         numbers = defaultdict(list)
         in_scope = defaultdict(int)
         for card in cards:
             if shown_only and card[0] not in shown:
                 continue
-            if not _in_scope(definition, card, done_columns, card_labels):
+            if not _in_scope(definition, card, done_columns, card_labels, scope_columns):
                 continue
             in_scope[card[1]] += 1
             if definition.field_id is None:
@@ -192,3 +223,37 @@ def evaluate(board, definitions, *, shown_card_ids=None):
             "lanes": lanes,
         })
     return results
+
+
+def record_cascade_deleted(board_id, rows, actor_id):
+    """Send ``computed_value.deleted`` for definitions a field delete cascaded.
+
+    ``rows`` is ``[(id, uid), ...]`` read before the delete. Call inside the
+    deleting transaction: ``record_board_event`` defers the publish to commit.
+    At most eight rows per board, so this is never a storm.
+    """
+    from .. import broadcast as _broadcast
+
+    for pk, uid in rows:
+        _broadcast.record_board_event(
+            board_id, _broadcast.EVT_COMPUTED_VALUE_DELETED,
+            {"id": pk, "uid": uid}, actor_id=actor_id,
+        )
+
+
+def record_cascade_updated(board_id, definition_ids, actor_id):
+    """Send ``computed_value.updated`` for definitions a label delete rewrote.
+
+    ``scope_label`` is ``SET_NULL``; ``label.deleted`` carries only the label
+    uid, so clients could not otherwise learn which definitions changed.
+    """
+    if not definition_ids:
+        return
+    from .. import broadcast as _broadcast
+    from ..serializers import ComputedValueDefinitionSerializer
+
+    for definition in ComputedValueDefinition.objects.filter(pk__in=definition_ids):
+        _broadcast.record_board_event(
+            board_id, _broadcast.EVT_COMPUTED_VALUE_UPDATED,
+            ComputedValueDefinitionSerializer(definition).data, actor_id=actor_id,
+        )

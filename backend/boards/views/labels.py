@@ -12,7 +12,8 @@ from visiban.permissions import (
 )
 
 from .. import broadcast as _broadcast
-from ..models import BoardMembership, Label
+from ..models import BoardMembership, ComputedValueDefinition, Label
+from ..services import computed_values
 from ..permissions import SITE_ADMIN
 from ..serializers import LabelSerializer
 from ._helpers import (
@@ -152,5 +153,12 @@ class LabelViewSet(viewsets.ModelViewSet):
             # Same order as perform_update (#1602): a second delete, or a
             # delete after an update, serializes and answers 404.
             lock_board_and_row_or_404(board, Label, instance.pk)
+            # SET_NULL rewrites the computed values scoped to this label
+            # (#1851); read them first so each gets a computed_value.updated.
+            computed_ids = list(
+                ComputedValueDefinition.objects.filter(scope_label_id=instance.pk)
+                .values_list("id", flat=True)
+            )
             instance.delete()
             _broadcast.record_board_event(board_id, _broadcast.EVT_LABEL_DELETED, {"label_uid": label_uid}, actor_id=self.request.user.id)
+            computed_values.record_cascade_updated(board_id, computed_ids, self.request.user.id)

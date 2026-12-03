@@ -247,16 +247,12 @@ class ComputedValueDefinitionViewSet(viewsets.ModelViewSet):
         hidden = _parse_id_list(request.query_params.get("hidden"), "hidden")
         if shown is not None and hidden is not None:
             raise ValidationError({"detail": "Send cards or hidden, not both."})
-        if hidden is not None:
-            hidden_set = set(hidden)
-            shown = [
-                cid for cid in board.cards.filter(archived_at__isnull=True)
-                .values_list("id", flat=True) if cid not in hidden_set
-            ]
         definitions = (
             ComputedValueDefinition.objects.filter(board=board)
             .select_related("field").order_by("position", "id")
         )
         return Response(
-            computed_values.evaluate(board, definitions, shown_card_ids=shown)
+            computed_values.evaluate(
+                board, definitions, shown_card_ids=shown, hidden_card_ids=hidden,
+            )
         )

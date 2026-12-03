@@ -283,9 +283,10 @@ on the card and swimlane events you already handle.
 | `computed_value.deleted` | Admin removed a computed value | `{ "id": <int>, "uid": <string> }` |
 | `computed_value.reordered` | Band order changed | `{ "computed_values": [<ComputedValueDefinitionSerializer>, ...] }`, all definitions in new order |
 
-Deleting the number field a computed value reads deletes the computed value too, with no
-`computed_value.deleted` frame: drop definitions whose `field` matches the id in
-`custom_field.deleted`.
+Deleting the number field a computed value reads deletes the computed value too, and sends
+one `computed_value.deleted` per computed value after `custom_field.deleted`. Deleting the
+label a computed value is scoped to clears its `scope_label` and sends one
+`computed_value.updated` per computed value after `label.deleted`.
 
 !!! warning "Admin-only values never travel over the board channel"
     A board's WebSocket group holds every role at once, so every `swimlane.updated`

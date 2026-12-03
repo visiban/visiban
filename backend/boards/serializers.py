@@ -7958,6 +7958,21 @@ class ComputedValueDefinitionSerializer(serializers.ModelSerializer):
         help_text="Label on the band, at most 24 characters. Empty derives one, e.g. 'Seats total'.",
     )
 
+    def get_fields(self):
+        # Scope the related querysets to the board in context, so an id on
+        # another board and an id that does not exist give the same error (no
+        # cross-board existence oracle). No board in context: nothing resolves
+        # (#1075), and validate() rejects the body anyway.
+        fields = super().get_fields()
+        board = self.context.get("board")
+        if board is None:
+            fields["field"].queryset = CustomFieldDefinition.objects.none()
+            fields["scope_label"].queryset = Label.objects.none()
+        else:
+            fields["field"].queryset = CustomFieldDefinition.objects.filter(board=board)
+            fields["scope_label"].queryset = Label.objects.filter(board=board)
+        return fields
+
     class Meta:
         model = ComputedValueDefinition
         fields = [
