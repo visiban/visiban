@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import type { Board, Group, User } from "../types";
+import type { Board, BoardFlowLink, Group, User } from "../types";
 import { listGroups } from "../api/groups";
-import { listBoards, listStarredBoards } from "../api/boards";
+import { listAllBoards, listBoardFlows, listStarredBoards } from "../api/boards";
 import { useRecentBoardsPref } from "./useRecentBoardsPref";
 import type { ShellNavData } from "../contexts/ShellNavContext";
 
@@ -33,7 +33,9 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   pruneRef.current = pruneByIds;
 
   useEffect(() => {
-    Promise.all([listGroups(), listBoards()])
+    // Every page: the flow index drops pairs whose ends are missing from this
+    // list, so page one alone would hide toggles for a viewer with >50 boards (#2643).
+    Promise.all([listGroups(), listAllBoards()])
       .then(([g, b]) => {
         setGroups(g);
         setBoards(b);
@@ -46,6 +48,44 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
   // pruneByIds is recreated each render but only reads storage; run once on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only load, see comment above
   }, []);
+
+  // Upstream/downstream pairs (#2643) load on their own: the drawer and
+  // switcher work without them, so a slow or failed load only hides the
+  // flow decoration. A reload keeps the last pairs on screen until it lands,
+  // so toggles never flicker; only the first load shows "loading".
+  const [flows, setFlows] = useState<BoardFlowLink[]>([]);
+  const [flowsStatus, setFlowsStatus] = useState<"loading" | "loaded" | "failed">("loading");
+  const flowsSeq = useRef(0);
+  const flowsLoadedAt = useRef(0);
+  const flowsStatusRef = useRef(flowsStatus);
+  flowsStatusRef.current = flowsStatus;
+  // A drawer open refetches at most every 30s (perf-check, #2643): the pairs
+  // are cheap but polling on every open adds up. Retry and a failed load
+  // always fetch. No server-side cache: it would need invalidating on every
+  // link, archive and membership change, and a stale entry could list a pair
+  // the viewer may no longer see.
+  const reloadFlows = useCallback((force = false) => {
+    if (!force && flowsStatusRef.current === "loaded" && Date.now() - flowsLoadedAt.current < 30_000) return;
+    const seq = ++flowsSeq.current;
+    setFlowsStatus((prev) => (prev === "failed" ? "loading" : prev));
+    // Through a resolved promise so a throw (or a test's API mock without
+    // this function) lands in the catch as a failed load, not a render error.
+    Promise.resolve()
+      .then(() => listBoardFlows())
+      .then((links) => {
+        if (seq !== flowsSeq.current) return;
+        flowsLoadedAt.current = Date.now();
+        setFlows(links);
+        setFlowsStatus("loaded");
+      })
+      .catch(() => {
+        if (seq !== flowsSeq.current) return;
+        setFlowsStatus("failed");
+      });
+  }, []);
+  useEffect(() => {
+    reloadFlows();
+  }, [reloadFlows]);
 
   useEffect(() => {
     listStarredBoards().then(setStarredBoards).catch(() => {});
@@ -84,5 +124,5 @@ export function useLoadShellNavData(user: User, starVersion: number): ShellNavDa
     setGroups((prev) => prev.filter((g) => g.id !== groupId));
   }, []);
 
-  return { loading, groups, boards, starredBoards, recentBoards, addBoard, removeBoard, addGroup, removeGroup };
+  return { loading, groups, boards, starredBoards, recentBoards, addBoard, removeBoard, addGroup, removeGroup, flows, flowsStatus, reloadFlows };
 }

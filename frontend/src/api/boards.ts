@@ -1,6 +1,6 @@
 import client from "./client";
 import { safeJoinToken, safeShareToken } from "./joinToken";
-import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, SwimlaneDefaultTeamAccess, DimensionMatrix } from "../types";
+import type { AffectedEntryRequirement, EntryEnforcement, EntryRequirementOperator, Board, BoardFull, HealthHistory, HealthStatus, BoardInviteLink, CreatedBoardInviteLink, InviteEmailSent, BoardExportLogEntry, BoardMembership, BoardTemplate, BoardPublic, CardMovement, Column, Swimlane, Label, ShareActionResponse, CustomFieldDefinition, CustomFieldSet, CustomFieldType, SwimlaneCustomFieldDefinition, ThresholdDirection, DimensionResolution, TrelloImportMapping, TrelloImportPreview, TrelloImportResult, ImportOptions, ImportBoardResponse, SampleBoardSummary, BoardSummary, ChildrenSettingBlockers, BoardDeleteImpact, DefaultChildBoardOptions, BoardFlows, SwimlaneDefaultTeamAccess, DimensionMatrix } from "../types";
 import type { AxiosProgressEvent } from "axios";
 
 export type BoardRole = "admin" | "member" | "collaborator" | "viewer";
@@ -101,7 +101,7 @@ export const listAllBoards = async () => {
     const { data } = await client.get<{ count: number; results: Board[] }>("/api/v1/boards/", { params: { offset, page_size: 200 } });
     boards.push(...data.results);
     offset += data.results.length;
-    if (data.results.length === 0 || offset >= data.count) return boards;
+    if (data.results.length === 0 || offset >= (data.count ?? offset)) return boards;
   }
 };
 
@@ -548,3 +548,8 @@ export const getBoardDeleteImpact = (id: number) =>
  */
 export const getDimensionMatrix = (boardId: number, params: URLSearchParams, signal?: AbortSignal) =>
   client.get<DimensionMatrix>(`/api/v1/boards/${boardId}/dimension-matrix/`, { params, signal }).then((r) => r.data);
+
+/** Upstream -> downstream board pairs among the boards the caller can open (#2643). */
+export const listBoardFlows = () =>
+  // An answer without `links` (a proxy or a catch-all test route) reads as no pairs.
+  client.get<BoardFlows>("/api/v1/boards/flows/").then((r) => (Array.isArray(r.data?.links) ? r.data.links : []));

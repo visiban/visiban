@@ -3200,6 +3200,40 @@ ordered by name, uncapped. `member` or higher on this board (`403` below it,
 Cards on `GET .../full/` carry a `parent` key; see
 [Cards: `parent` on a card](cards.md#parent-on-a-card).
 
+### `GET /api/v1/boards/flows/`
+
+> **Added in 1.3** (#2643); follows the 1.0+ compatibility rules from 1.3 GA (it may change before GA).
+
+The upstream to downstream board pairs, for the nav drawer and board switcher. A board's downstream boards are the boards its cards' children live on. **Minimum role:** any authenticated user; there is no board role to check because the result only ever names boards the caller can already open. Not paginated: the response is one object, not a `results` envelope. No query parameters.
+
+```json
+{
+  "links": [
+    {"upstream": 12, "downstream": 14},
+    {"upstream": 12, "downstream": 19},
+    {"upstream": 14, "downstream": 19}
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `links` | array | Pairs sorted by `upstream`, then `downstream`. Empty (`{"links": []}`) when the caller can open no linked boards. |
+| `links[].upstream` | integer | Board id of the board holding the parent card. |
+| `links[].downstream` | integer | Board id of the board holding the child card. |
+
+- A pair is listed while at least one non-archived parent card on `upstream` has a non-archived child card on `downstream`. A child in a done column does not end the link; archiving or unlinking the last such pair does. Each pair appears once, however many cards link the two boards.
+- A parent and child on the same board is never a pair.
+- Derived from card links on every call, never stored, so it is always current.
+- Only pairs where the caller can open **both** boards are returned. A board the caller cannot open contributes nothing: no id and no count.
+- Ids only. Board names come from [`GET /api/v1/boards/`](#get-apiv1boards).
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `401 Unauthorized` | `{"detail": "..."}` with a `WWW-Authenticate` header | Not authenticated |
+
 ## Children mode (since 1.3)
 
 ### `GET /api/v1/boards/{id}/children-view/`

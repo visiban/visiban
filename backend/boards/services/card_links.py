@@ -1245,6 +1245,48 @@ def board_delete_impact_for_viewer(board, user):
     }
 
 
+def board_flows_for_viewer(user):
+    """Every upstream -> downstream board pair ``user`` can see both ends of (#2643).
+
+    A board's downstream boards are the boards its cards' children live on:
+    derived from ``CardParentLink`` on every read, never stored (the #2207
+    decision). A pair counts while at least one parent card that is not
+    archived has a child card, also not archived, on the other board
+    (decision 3A, 2026-11-27): done columns do not end a link, archiving or
+    unlinking the last such pair does. A parent and child on one board is no
+    pair (a board is never its own downstream board).
+
+    Returns ``[{"upstream": board_id, "downstream": board_id}, ...]`` sorted
+    by both ids, ids only: the SPA already has the names of the boards the
+    viewer can open from the board list, so this read adds no name at all.
+
+    **Why both ends are filtered here, in SQL:** a board the viewer cannot
+    open contributes nothing, not a name, an id or a count (Rule 8). A pair
+    with one hidden end is dropped before it leaves the database, so the
+    toggle count the drawer shows is a count of visible boards only. The
+    visible set is ``get_accessible_boards_queryset``, the predicate
+    ``get_board_role`` is pinned to, so the drawer can never list a pair the
+    board list would not. One query, however many boards or links.
+
+    No user, or an anonymous one, fails closed to no pairs (#1075).
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return []
+    from ..views._helpers import get_accessible_boards_queryset
+
+    links = CardParentLink.objects.filter(
+        parent__archived_at__isnull=True, child__archived_at__isnull=True,
+    ).exclude(parent__board_id=F("child__board_id"))
+    if not user.can_access_all_content:
+        visible = get_accessible_boards_queryset(user).values("pk")
+        links = links.filter(parent__board_id__in=visible, child__board_id__in=visible)
+    pairs = (
+        links.values_list("parent__board_id", "child__board_id")
+        .distinct().order_by("parent__board_id", "child__board_id")
+    )
+    return [{"upstream": up, "downstream": down} for up, down in pairs]
+
+
 # ─── Read path ───────────────────────────────────────────────────────────────
 
 

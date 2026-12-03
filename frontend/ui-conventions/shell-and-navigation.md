@@ -208,6 +208,20 @@ There is **no persistent sidebar and no collapsed rail** (owner decision 2026-11
 - **A control that replaces a click-to-edit title keeps an edit path at every width** and returns focus to its trigger after save or cancel (the Rename board button, 44px on phones).
 - **Shell icons come from `shellIcons.tsx`**: 16px stroke icons in `currentColor`. No emoji anywhere in the header, drawer, switcher or account menu.
 
+## Downstream boards in the drawer and switcher (#2643)
+
+Upstream/downstream is derived from card links (`GET /boards/flows/`, ids only, both ends visible to the viewer), loaded apart from the board list by `useLoadShellNavData` (`flows`, `flowsStatus`, `reloadFlows`) and indexed by `buildFlowIndex` in `shellNavModel.ts`. The drawer refetches it on open, at most every 30 seconds (a failed load always retries); the switcher never refetches. The shell's board list walks every page (`listAllBoards`), since pairs whose ends are missing from it are dropped.
+
+1. **Downstream toggle:** a separate bordered button after the board link (Tab reaches the link, then the toggle), `ArrowTurnIcon` plus the count, 28px tall and at least 40px wide (52x44 on phones, never inside the row). Named "N downstream boards of <board>" whether open or closed; `aria-expanded` carries the state, `aria-controls` the list. Pressed: `border-primary-soft bg-primary/15 text-info`. Never rendered with a count of zero.
+2. **Cross-reference row:** `ArrowTurnIcon`, a dashed left guide (`border-l border-dashed`), the name, and the home group as `text-xs` meta only when it differs from the upstream board's group. The meta shrinks first (`shrink-[999]`, max 84px) so the name truncates last. Named "<board>, downstream of <upstream>, in <home group>". Rows are 34px. Groups keep the folder icon and a solid indent, so the two never read alike.
+3. **Computed-grouping caption:** "Feeds N boards, from card links", `aria-hidden` (the list's label, "Downstream of <board>", carries the meaning).
+4. **Show first five, then "Show all N"** (named "Show all N downstream boards of <board>"), one toggle that stays mounted and becomes "Show fewer" (`aria-expanded`), per the #2487 reveal-toggle rule; the open and show-all states are per board, per device (`localStorage` `visiban.navDownstream`, wrapped in try/catch: blocked storage starts every list closed).
+5. **Flow sections in the switcher:** for the current board only, "Downstream of this board" then "Feeds this board" first, icons in the labels, listbox groups named "Downstream of <board>" / "Upstream of <board>". Absent when empty or when the load failed. Search flattens into one "Matching boards" group with relation and group meta. With no flows, the switcher is exactly as #2473 built it.
+6. **Stepped drawer indent:** `stepIndentRem` gives 16px per group level for levels 1 to 3, then 8px.
+7. **Non-blocking decoration failure:** one quiet notice at the end of its section ("Downstream boards didn't load. Everything else works.") with a bordered Retry; the `role="status"` loading line is always mounted (empty, `sr-only`) and gets its text after 2 seconds, because a live region mounted with its text is often not announced. Never block the surface the decoration sits on.
+
+Group links are named by their content ("<group> N boards"; no aria-label, which axe flags as label-content-name-mismatch), and the boards listed under a group (only those that feed other boards) form a `ul` labeled "Boards in <group> that feed other boards".
+
 ## Global search entry (Row 1)
 
 The search button in `Navbar.tsx` is the single visible entry point for the command palette. Do not render a second palette trigger button anywhere in the chrome — the Row 2 icon was removed in #852. Clicking the button dispatches a `visiban:open-palette` window event; `GlobalCommandPalette` (#869) listens for it and opens the palette with the right mode for the current surface.

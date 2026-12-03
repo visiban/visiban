@@ -178,6 +178,7 @@ Top chrome, the board toolbar, the app drawer, Home, search, the command palette
 - **Ancestor breadcrumbs** — Use the shared breadcrumb markup whenever showing a full ancestor chain. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Version display** — No version badge in the Navbar; the version string shows only in Settings → About. → `frontend/ui-conventions/shell-and-navigation.md`
 - **App shell: header, drawer and board switcher (#2473)** — No persistent sidebar or rail: navigation is an on-demand drawer plus the header board switcher. → `frontend/ui-conventions/shell-and-navigation.md`
+- **Downstream boards in the drawer and switcher (#2643)** — Separate count toggle, dashed cross-reference rows, five then Show all, flow sections for the current board only, quiet Retry on failure. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Global search entry (Row 1)** — The Row 1 search button is the only visible command palette trigger. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Command palette ownership (#869)** — `GlobalCommandPalette` mounts at exactly two shell-level points. → `frontend/ui-conventions/shell-and-navigation.md`
 - **Keyboard shortcuts — noise budget and registry (#868)** — Shortcut wiring lives in three places, under a noise budget and one registry. → `frontend/ui-conventions/shell-and-navigation.md`

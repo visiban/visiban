@@ -26,6 +26,10 @@ export const MenuIcon = (p: P) => <Icon {...p}><path d="M2.5 4h11M2.5 8h11M2.5 1
 export const CloseIcon = (p: P) => <Icon {...p}><path d="M4 4l8 8M12 4l-8 8" /></Icon>;
 export const HomeIcon = (p: P) => <Icon {...p}><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h8V6.5" /></Icon>;
 export const StarIcon = (p: P) => <Icon {...p}><path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.6.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.6 3.8-.5z" /></Icon>;
+/** A downstream (cross-reference) board, never a group (#2643): an arrow that turns down-right. */
+export const ArrowTurnIcon = (p: P) => <Icon {...p}><path d="M4 3v5.5a2 2 0 0 0 2 2h6.5M10 8l2.5 2.5L10 13" /></Icon>;
+/** An upstream board ("Feeds this board", #2643): the same arrow turning up-left. */
+export const ArrowTurnUpIcon = (p: P) => <Icon {...p}><path d="M12 13V7.5a2 2 0 0 0-2-2H3.5M6 8L3.5 5.5 6 3" /></Icon>;
 export const FolderIcon = (p: P) => <Icon {...p}><path d="M2 4.5h4l1.5 1.5H14v6.5H2z" /></Icon>;
 export const BoardIcon = (p: P) => <Icon {...p}><rect x="2.5" y="3" width="11" height="10" rx="1.5" /><path d="M6 3v10M10 3v10" /></Icon>;
 export const GearIcon = (p: P) => (

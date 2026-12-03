@@ -37,8 +37,14 @@ export async function routeAuth(page: Page): Promise<void> {
   )
   // Boards list — the sidebar calls both GET /boards/ and GET /boards/?starred=true.
   // Match both with an explicit starred handler and a fallback for the bare list.
-  await page.route(/\/api\/v1\/boards\/(\?starred=true)?$/, (route) =>
+  await page.route(/\/api\/v1\/boards\/(\?[^/]*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 1, results: [BOARD_LIST_ITEM] }) }),
+  )
+  // Upstream/downstream pairs for the drawer and switcher (#2643). The shell fetches this on every mount;
+  // unmocked, a local dev stack on :8000 answers 401 and the app signs the test out (#2530, #2533).
+  // A spec that wants pairs registers its own route after routeAuth() (the latest registration wins).
+  await page.route('**/api/v1/boards/flows/', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ links: [] }) }),
   )
   await page.route(/\/api\/v1\/groups\/(\?starred=true)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, results: [] }) }),

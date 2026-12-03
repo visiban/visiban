@@ -1243,6 +1243,42 @@ class BoardViewSet(
         ).data)
 
     @extend_schema(
+        description=(
+            "Upstream -> downstream board pairs derived from cross-board card links "
+            "(#2643, since 1.3). A pair is listed while a parent card that is not "
+            "archived has a child card, also not archived, on the other board. Only "
+            "pairs whose two boards the caller can open: a board the caller cannot "
+            "open contributes nothing. Ids only; names come from the board list."
+        ),
+        responses={
+            200: inline_serializer(
+                name="BoardFlows",
+                fields={
+                    "links": serializers.ListField(
+                        child=inline_serializer(
+                            name="BoardFlowLink",
+                            fields={
+                                "upstream": serializers.IntegerField(),
+                                "downstream": serializers.IntegerField(),
+                            },
+                        ),
+                    ),
+                },
+            ),
+        },
+    )
+    @action(detail=False, methods=["get"], url_path="flows", pagination_class=None)
+    def flows(self, request):
+        """Upstream -> downstream board pairs for the nav drawer and switcher (#2643).
+
+        Derived from card links on every call, never stored (#2207). Both ends
+        of every pair are boards the caller can open; a pair with a hidden end
+        is filtered out in the service, never here, so a second transport that
+        reuses ``board_flows_for_viewer`` cannot show more than this does.
+        """
+        return Response({"links": card_links.board_flows_for_viewer(request.user)})
+
+    @extend_schema(
         operation_id="api_v1_boards_parent_boards_list",
         responses={
             200: inline_serializer(

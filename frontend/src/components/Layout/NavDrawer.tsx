@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { Board, User } from "../../types";
@@ -9,13 +9,39 @@ import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { shouldIgnoreGlobalShortcut, shouldIgnoreShortcut } from "../../utils/keyboard";
 import { useNavDrawer, useShellNavData } from "../../contexts/ShellNavContext";
-import { boardTone } from "./shellNavModel";
-import { CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
+import { boardTone, buildFlowIndex, DOWNSTREAM_PREVIEW, homeGroupName, stepIndentRem } from "./shellNavModel";
+import { ArrowTurnIcon, CloseIcon, FolderIcon, GearIcon, HomeIcon, LogoTile, ShieldIcon } from "./shellIcons";
 
 
-const ROW = "flex items-center gap-2.5 min-h-9 max-sm:min-h-11 px-3 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const ROW_BASE = "flex items-center gap-2.5 max-sm:min-h-11 px-3 rounded-md text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
+const ROW = `${ROW_BASE} min-h-9`;
 const ROW_IDLE = "text-fg-secondary hover:bg-surface-hover hover:text-fg";
 const ROW_ACTIVE = "bg-surface-active text-fg font-medium";
+
+// Which boards' downstream lists are open, and which show all rows, on this
+// device (#2643). Browser storage can be blocked or empty: the drawer then
+// starts every list closed and remembers changes for this page only.
+const DOWNSTREAM_PREF_KEY = "visiban.navDownstream";
+type DownstreamPref = { open: number[]; all: number[] };
+function readDownstreamPref(): DownstreamPref {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(DOWNSTREAM_PREF_KEY) ?? "null");
+    const ids = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is number => Number.isInteger(n)) : []);
+    const obj = (parsed ?? {}) as Record<string, unknown>;
+    return { open: ids(obj.open), all: ids(obj.all) };
+  } catch {
+    return { open: [], all: [] };
+  }
+}
+function writeDownstreamPref(pref: DownstreamPref) {
+  try {
+    localStorage.setItem(DOWNSTREAM_PREF_KEY, JSON.stringify(pref));
+  } catch {
+    // Storage blocked (private window): the state lasts until reload.
+  }
+}
+const toggleId = (ids: number[], id: number) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function countBoards(node: SidebarTreeNode): number {
   return node.boards.length + node.children.reduce((n, c) => n + countBoards(c), 0);
@@ -48,7 +74,7 @@ function SkeletonRows() {
  */
 export default function NavDrawer({ user }: { user: User }) {
   const drawer = useNavDrawer();
-  const { loading, groups, boards, starredBoards } = useShellNavData();
+  const { loading, groups, boards, starredBoards, flows, flowsStatus, reloadFlows } = useShellNavData();
   const { pathname } = useLocation();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -98,6 +124,28 @@ export default function NavDrawer({ user }: { user: User }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [drawer]);
 
+  // Upstream -> downstream (#2643). Links change on other boards, so the
+  // pairs are refetched each time the drawer opens; until they land, the
+  // drawer renders without toggles; on first load they appear (and feeding
+  // boards gain a row under their group). A reload keeps the last pairs, so
+  // later opens do not shift.
+  const flowIndex = useMemo(() => buildFlowIndex(flows, boards), [flows, boards]);
+  const [pref, setPref] = useState(readDownstreamPref);
+  const updatePref = (next: DownstreamPref) => {
+    setPref(next);
+    writeDownstreamPref(next);
+  };
+  useEffect(() => {
+    if (open) reloadFlows?.();
+  }, [open, reloadFlows]);
+  const [slowFlows, setSlowFlows] = useState(false);
+  useEffect(() => {
+    setSlowFlows(false);
+    if (!open || flowsStatus !== "loading") return;
+    const timer = setTimeout(() => setSlowFlows(true), 2000);
+    return () => clearTimeout(timer);
+  }, [open, flowsStatus]);
+
   useEscapeStack(() => {
     if (!open) return false;
     close();
@@ -133,6 +181,104 @@ export default function NavDrawer({ user }: { user: User }) {
     );
   };
 
+  // A board row with its downstream toggle and list (#2643). The toggle is a
+  // separate button after the link (Tab reaches the link, then the toggle),
+  // shown only with a count of at least one visible downstream board.
+  const flowBoardRow = (b: Board, depth: number) => {
+    const downs = flowIndex.down.get(b.id) ?? [];
+    if (downs.length === 0) return boardLink(b);
+    const href = `/boards/${b.id}`;
+    const current = pathname === href;
+    const listId = `nav-downstream-${b.id}`;
+    const expanded = pref.open.includes(b.id);
+    const showAll = pref.all.includes(b.id);
+    const shown = showAll ? downs : downs.slice(0, DOWNSTREAM_PREVIEW);
+    const indent = 0.75 + stepIndentRem(depth);
+    const ownHome = homeGroupName(b, groups);
+    return (
+      <li key={b.id}>
+        <div className="flex items-center gap-1">
+          <Link
+            to={href}
+            aria-current={current ? "page" : undefined}
+            className={`${ROW} flex-1 min-w-0 ${current ? ROW_ACTIVE : ROW_IDLE}`}
+            style={depth > 0 ? { paddingLeft: `${indent}rem` } : undefined}
+          >
+            <StatusDot tone={boardTone(b)} />
+            <span className="flex-1 truncate">{b.name}</span>
+          </Link>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            aria-label={`${plural(downs.length, "downstream board", "downstream boards")} of ${b.name}`}
+            onClick={() => updatePref({ ...pref, open: toggleId(pref.open, b.id) })}
+            className={`shrink-0 inline-flex items-center justify-center gap-1 h-7 min-w-10 px-1.5 max-sm:h-11 max-sm:w-[52px] rounded-md border text-xs tabular-nums transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+              expanded ? "border-primary-soft bg-primary/15 text-info" : "border-line-strong bg-surface text-fg-secondary hover:bg-surface-hover hover:text-fg"
+            }`}
+            data-testid={`nav-downstream-toggle-${b.id}`}
+          >
+            <ArrowTurnIcon className="w-3.5 h-3.5" />
+            {downs.length}
+          </button>
+        </div>
+        {expanded && (
+          <div style={{ paddingLeft: `${indent - 0.25}rem` }}>
+            <p aria-hidden="true" className="pl-3 pt-1 pb-0.5 text-xs text-fg-tertiary">
+              Feeds {plural(downs.length, "board", "boards")}, from card links
+            </p>
+            <ul id={listId} aria-label={`Downstream of ${b.name}`} className="ml-2 pl-1 border-l border-dashed border-line-strong flex flex-col gap-0.5">
+              {shown.map((d) => {
+                const home = homeGroupName(d, groups);
+                const dHref = `/boards/${d.id}`;
+                return (
+                  <li key={d.id}>
+                    <Link
+                      to={dHref}
+                      aria-current={pathname === dHref ? "page" : undefined}
+                      className={`${ROW_BASE} min-h-[34px] gap-2 ${pathname === dHref ? ROW_ACTIVE : ROW_IDLE}`}
+                    >
+                      <ArrowTurnIcon className="w-3.5 h-3.5 text-fg-tertiary" />
+                      <span className="min-w-0 truncate">{d.name}</span>
+                      {home !== ownHome && (
+                        <>
+                          <span className="sr-only">, in </span>
+                          <span className="ml-auto min-w-0 max-w-[84px] shrink-[999] truncate text-xs text-fg-tertiary">{home}</span>
+                        </>
+                      )}
+                      {/* After the visible text, not an aria-label (WCAG 2.5.3, axe label-content-name-mismatch). */}
+                      <span className="sr-only">, downstream of {b.name}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+              {downs.length > DOWNSTREAM_PREVIEW && (
+                <li>
+                  {/* Stays mounted, switching label, so focus never drops (#2487 rule). */}
+                  <button
+                    type="button"
+                    aria-expanded={showAll}
+                    aria-controls={listId}
+                    onClick={() => updatePref({ ...pref, all: toggleId(pref.all, b.id) })}
+                    aria-label={showAll ? `Show fewer downstream boards of ${b.name}` : `Show all ${downs.length} downstream boards of ${b.name}`}
+                    className={`${ROW_BASE} min-h-[34px] w-full text-left text-fg-secondary hover:bg-surface-hover hover:text-fg`}
+                  >
+                    {showAll ? "Show fewer" : `Show all ${downs.length}`}
+                  </button>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  // In Groups the drawer lists groups, not their boards; a board that feeds
+  // others is listed under its group so it has a row for its toggle (#2643).
+  // With no links nothing is added, so the drawer renders as before.
+  const upstreamIn = (node: SidebarTreeNode) => node.boards.filter((b) => (flowIndex.down.get(b.id)?.length ?? 0) > 0);
+
   const groupRows = (nodes: SidebarTreeNode[], depth: number): ReactNode[] =>
     nodes.flatMap((node) => {
       const href = `/groups/${node.group.id}`;
@@ -143,14 +289,20 @@ export default function NavDrawer({ user }: { user: User }) {
             to={href}
             aria-current={current ? "page" : undefined}
             className={`${ROW} ${current ? ROW_ACTIVE : ROW_IDLE}`}
-            style={depth > 0 ? { paddingLeft: `${0.75 + depth * 1}rem` } : undefined}
+            style={depth > 0 ? { paddingLeft: `${0.75 + stepIndentRem(depth)}rem` } : undefined}
           >
             <FolderIcon className="w-4 h-4 text-fg-tertiary" />
             <span className="flex-1 truncate">{node.group.name}</span>
+            <span className="sr-only">, group, </span>
             <span className="text-xs text-fg-tertiary tabular-nums">
-              {countBoards(node)}<span className="sr-only"> boards</span>
+              {countBoards(node)}<span className="sr-only">{countBoards(node) === 1 ? " board" : " boards"}</span>
             </span>
           </Link>
+          {upstreamIn(node).length > 0 && (
+            <ul aria-label={`Boards in ${node.group.name} that feed other boards`} className="flex flex-col gap-0.5 pt-0.5">
+              {upstreamIn(node).map((b) => flowBoardRow(b, depth + 1))}
+            </ul>
+          )}
         </li>,
         ...groupRows(node.children, depth + 1),
       ];
@@ -195,7 +347,23 @@ export default function NavDrawer({ user }: { user: User }) {
             <>
               {starredBoards.length > 0 && <Section title="Starred">{starredBoards.map((starredBoard) => boardLink(starredBoard))}</Section>}
               {tree.length > 0 && <Section title="Groups">{groupRows(tree, 0)}</Section>}
-              {personalBoards.length > 0 && <Section title="Personal boards">{personalBoards.map((personalBoard) => boardLink(personalBoard))}</Section>}
+              {flowsStatus === "failed" && (
+                <div className="flex items-center gap-2 px-3 py-2 text-xs text-fg-secondary">
+                  <span className="flex-1">Downstream boards didn&rsquo;t load. Everything else works.</span>
+                  <button
+                    type="button"
+                    onClick={() => reloadFlows?.(true)}
+                    className="inline-flex items-center h-7 max-sm:h-11 px-2 rounded border border-line-strong bg-surface text-fg font-medium transition hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              {/* Always mounted so the text is announced when it appears. */}
+              <p role="status" className={flowsStatus === "loading" && slowFlows ? "px-3 py-2 text-xs text-fg-muted" : "sr-only"}>
+                {flowsStatus === "loading" && slowFlows ? "Loading downstream boards…" : ""}
+              </p>
+              {personalBoards.length > 0 && <Section title="Personal boards">{personalBoards.map((personalBoard) => flowBoardRow(personalBoard, 0))}</Section>}
             </>
           )}
         </nav>
