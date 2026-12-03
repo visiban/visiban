@@ -18,6 +18,10 @@ from .test_entry_requirements_1923 import PATCH_BROADCAST, _Fixture
 from .test_import_history_attribution import ImportedHistoryAttributionTests
 from .test_import_history_attribution import _payload as _import_payload
 
+# Must never appear as a substring of an id or timestamp in a response: a bare
+# integer like 12345 collided with a real autoincrement CardMovement id (flaky).
+HIDDEN_VALUE = "7319.58"
+
 
 class WarnRecordItemsTests(_Fixture):
     def test_keeps_only_the_documented_keys(self):
@@ -47,7 +51,7 @@ class WarnRecordTransportTests(_Fixture):
         super().setUp()
         self.req = self._require("warn")
         # A value that does not meet the requirement: it must appear nowhere.
-        CustomFieldValue.objects.create(card=self.card, field_definition=self.amount, value="12345")
+        CustomFieldValue.objects.create(card=self.card, field_definition=self.amount, value=HIDDEN_VALUE)
         resp = self._move(self.member)
         self.assertEqual(resp.status_code, 200)
         self.expected = [{
@@ -59,7 +63,7 @@ class WarnRecordTransportTests(_Fixture):
     def _get(self, url):
         resp = self._client(self.member).get(url)
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.assertNotIn("12345", resp.content.decode())
+        self.assertNotIn(HIDDEN_VALUE, resp.content.decode())
         return resp.json()
 
     def test_card_movements(self):
@@ -83,7 +87,7 @@ class WarnRecordTransportTests(_Fixture):
         # purpose; the movement entry must not.
         (card,) = json.loads(resp.content)["cards"]
         self.assertEqual(card["movements"][-1]["entry_unmet"], self.expected)
-        self.assertNotIn("12345", json.dumps(card["movements"]))
+        self.assertNotIn(HIDDEN_VALUE, json.dumps(card["movements"]))
 
     def test_a_met_move_records_and_reads_null(self):
         other = Card.objects.create(
@@ -113,7 +117,7 @@ class WarnRecordRoleBoundaryTests(WarnRecordTransportTests):
         resp = self._client(self.viewer).get(f"/api/v1/boards/{self.board.pk}/movements/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["results"][0]["entry_unmet"], self.expected)
-        self.assertNotIn("12345", resp.content.decode())
+        self.assertNotIn(HIDDEN_VALUE, resp.content.decode())
 
     def test_non_member_is_refused(self):
         from django.contrib.auth import get_user_model
