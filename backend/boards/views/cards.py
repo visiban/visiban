@@ -2902,7 +2902,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 )
                 try:
                     lock_ids.add(int(raw_target))
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     # Not a usable id — the serializer will reject it in a
                     # moment; locking only the card in the URL is enough.
                     pass
