@@ -295,6 +295,10 @@ NOT_A_GATE_NAMES = frozenset({
     # about who is asking.
     "column_rollup_state",
     "announce_column_rollup_changed",
+    # Ids-free ping to each parent board whose Children mode shows this board
+    # (#2654): same shape as the rollup ping above, a broadcast handed a board
+    # that decides nothing about who is asking.
+    "announce_child_board_shown_changed",
     # Release of planned children after a column reorder (#2553): runs after the
     # handler's own admin gate, takes the actor only to stamp the broadcast, and
     # decides nothing about who may reorder.
