@@ -535,7 +535,9 @@ Every agent finishes by, in order:
 3. Local scoped checks green: `cd frontend && npm run lint -- src/ --max-warnings 15`
    and `npx tsc -p tsconfig.app.json --noEmit` for frontend changes;
    `cd backend && ruff check . && python manage.py makemigrations --check --dry-run`
-   for backend changes touching `models.py`. Log each long check to a **file** rather
+   for backend changes touching `models.py`; and `bash scripts/pre-push-guards.sh` for any
+   diff (it runs only the CI guard scripts whose trigger paths match, e.g. `rbac-coverage`,
+   `broadcast-deferral`, `serializer-ts-parity`; `docs/development/pre-push-guards.md`). Log each long check to a **file** rather
    than piping it through `tail` — the pipe swallows the diagnostic, and an OOM kill then
    reads as a bare exit code.
 4. **Commit and stop — do not push yet.** Report the commit SHA, the pre-MR
