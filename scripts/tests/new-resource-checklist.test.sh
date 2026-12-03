@@ -24,12 +24,17 @@ FOO_BY_DESIGN = {"a": "b"}
 BAR_NAMES = frozenset({"x"})
 _FIXTURE_BY_DESIGN = {"hidden": "fixture"}
 PLAIN_CONSTANT = ("not", "a", "registry")
+FOO_TAILS = ("a",)
+BAR_ROOTS = {"x"}
 PY
   cat > "$1/$DOC" <<'MD'
 | Constant | Script | When |
 |---|---|---|
 | `FOO_BY_DESIGN` | check-demo.py | x |
 | `BAR_NAMES` | check-demo.py | y |
+| `FOO_TAILS` | check-demo.py | z |
+| `BAR_ROOTS` | check-demo.py | w |
+| `PLAIN_CONSTANT` | check-demo.py | v |
 MD
 }
 
@@ -38,7 +43,7 @@ run() { python3 "$CHECK" --root "$1" >"$TMP/out" 2>"$TMP/err"; }
 # 1. The real tree is covered.
 python3 "$CHECK" >"$TMP/out" 2>"$TMP/err"; check "real tree is covered: $(cat "$TMP/err")" $?
 
-# 2. Synthetic tree: complete doc passes; underscore and non-registry names are ignored.
+# 2. Synthetic tree: complete doc passes; underscore-prefixed names are ignored.
 mk_tree "$TMP/ok"
 run "$TMP/ok"; check "complete synthetic doc passes" $?
 
@@ -66,6 +71,39 @@ if run "$TMP/newconst"; then check "undocumented new constant must fail" 1; else
 mk_tree "$TMP/nodoc"; rm "$TMP/nodoc/$DOC"
 set +e; run "$TMP/nodoc"; rc=$?; set -e
 [[ $rc -eq 2 ]]; check "missing doc exits 2" $?
+
+# 8. A constant whose name matches no suffix is still caught (no suffix allow-list).
+mk_tree "$TMP/nosuffix"
+grep -v 'FOO_TAILS' "$TMP/nosuffix/$DOC" > "$TMP/d" && mv "$TMP/d" "$TMP/nosuffix/$DOC"
+if run "$TMP/nosuffix"; then check "suffix-less constant without row must fail" 1; else grep -q "FOO_TAILS" "$TMP/err"; check "suffix-less constant is named" $?; fi
+grep -v 'BAR_ROOTS' "$TMP/nosuffix/$DOC" > "$TMP/d" && mv "$TMP/d" "$TMP/nosuffix/$DOC"
+if run "$TMP/nosuffix"; then check "second suffix-less constant must fail" 1; else grep -q "BAR_ROOTS" "$TMP/err"; check "second suffix-less constant is named" $?; fi
+
+# 9. An exemption row satisfies the check; a stale exemption row fails.
+cat >> "$TMP/nosuffix/$DOC" <<'MD'
+
+## Not a registry
+
+| Constant | Script | Why |
+|---|---|---|
+| `FOO_TAILS` | check-demo.py | internal tuning |
+| `BAR_ROOTS` | check-demo.py | internal tuning |
+MD
+run "$TMP/nosuffix"; check "exemption rows satisfy the check" $?
+echo '| `GONE_ROOTS` | check-demo.py | internal tuning |' >> "$TMP/nosuffix/$DOC"
+if run "$TMP/nosuffix"; then check "stale exemption must fail" 1; else grep -q "GONE_ROOTS" "$TMP/err"; check "stale exemption is named" $?; fi
+
+# 10. A constant named in the Triggers table must be in a constants table.
+mk_tree "$TMP/trig"
+cat >> "$TMP/trig/$DOC" <<'MD'
+
+## Triggers
+
+| You add | Update |
+|---|---|
+| A thing | `FOO_BY_DESIGN`, `NOT_DEFINED_ANYWHERE` |
+MD
+if run "$TMP/trig"; then check "unknown Triggers constant must fail" 1; else grep -q "NOT_DEFINED_ANYWHERE" "$TMP/err"; check "unknown Triggers constant is named" $?; fi
 
 if [[ $fail -ne 0 ]]; then echo "new-resource-checklist.test.sh: $fail check(s) FAILED"; exit 1; fi
 echo "new-resource-checklist.test.sh: all checks passed"
