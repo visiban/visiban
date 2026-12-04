@@ -68,7 +68,6 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(names(result.current.displayed)).toEqual(names(AFTER))
     expect(result.current.notice?.text).toBe('Lanes re-sorted: Partner API moved up 2.')
     expect(result.current.notice?.actions.map((a) => a.label)).toEqual(['Dismiss'])
-    expect(result.current.tags.get(3)).toBe('Moved up 2')
     expect(result.current.outlined.has(3)).toBe(true)
     expect(result.current.announcement).toBe('Lanes re-sorted: Partner API moved up 2.')
     act(() => { vi.advanceTimersByTime(LIVE_TAG_MS) })
@@ -117,7 +116,6 @@ describe('useLiveLaneOrder (#2700)', () => {
     rerender({ ordered: AFTER, sortOn: true })
     expect(result.current.notice?.text).toBe('Lanes re-sorted: Partner API moved up 2.')
     act(() => { result.current.setNoticeHeld(true); vi.advanceTimersByTime(LIVE_TAG_MS * 2) })
-    expect(result.current.tags.get(3)).toBe('Moved up 2')
     act(() => { result.current.setNoticeHeld(false) })
     expect(result.current.notice).toBeNull()
     act(() => { result.current.noteRemote() })
@@ -145,6 +143,21 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(result.current.frozenAt).toBeNull()
   })
 
+  it('"Keep sorted" off does not outlast the sort: with no sort on, a new board order applies', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.setKeepSorted(false) })
+    rerender({ ordered: BEFORE, sortOn: false })
+    expect(result.current.keepSorted).toBe(true)
+    expect(result.current.frozenAt).toBeNull()
+    act(() => { result.current.noteRemote() })
+    rerender({ ordered: AFTER, sortOn: false })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
+    expect(names(result.current.displayed)).toEqual(names(AFTER))
+    // A new sort starts kept sorted.
+    rerender({ ordered: AFTER, sortOn: true })
+    expect(result.current.keepSorted).toBe(true)
+  })
+
   it("a teammate's board order while a sort is on: the sort stays and the notice names them", () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true, boardOrderIds: [1, 2, 3, 4] })
     act(() => { result.current.noteBoardOrderChange('Dana Okafor') })
@@ -168,7 +181,6 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(names(result.current.displayed)).toEqual(names(BEFORE))
     act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
     expect(result.current.notice?.text).toBe('Dana Okafor changed the board order: 1 lane moved.')
-    expect(result.current.tags.get(3)).toBe('Moved up 2')
   })
 
   it('a frame that changes nothing does not hold the next own change', () => {

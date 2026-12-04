@@ -157,7 +157,6 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
     setPicked(null);
     announce(`Move canceled. ${nameOf(p.laneId)} is back in ${place(p.start, p.laneId)} place.`);
     return true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf and place read refs and arguments only
   }, [applySwimlaneOrder, byIds, announce]);
   useEscapeStack(() => {
     if (!cancelPickup(true)) return false;

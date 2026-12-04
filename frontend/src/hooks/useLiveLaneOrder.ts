@@ -149,6 +149,12 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const [shownIds, setShownIds] = useState<number[]>(target);
   const [keepSorted, setKeepSortedState] = useState(true);
   const [frozenAt, setFrozenAt] = useState<Date | null>(null);
+  // "Keep sorted" is about a sort: with none on, the board order always applies, and turning it off
+  // for one sort does not carry over to the next.
+  const keep = keepSorted || !sortOn;
+  useEffect(() => {
+    if (!sortOn) { setKeepSortedState(true); setFrozenAt(null); }
+  }, [sortOn]);
   const [held, setHeld] = useState(false);
   const [moved, setMoved] = useState<{ tags: Map<number, string>; text: string } | null>(null);
   const [orderNotice, setOrderNotice] = useState<{ author: string | null } | null>(null);
@@ -264,11 +270,11 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     if (sameIds(displayedIdsRef.current, target)) return;
     if (!fromRemote) {
       applyOrder(target, false);
-      if (!keepSorted) setFrozenAt(new Date(now()));
+      if (!keep) setFrozenAt(new Date(now()));
       return;
     }
     if (frameAuthor.current) batchAuthor.current = frameAuthor.current;
-    if (keepSorted && !holdTimer.current) tryApply();
+    if (keep && !holdTimer.current) tryApply();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
   }, [targetKey]);
 
@@ -321,17 +327,17 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   // Tags: moved (after a re-sort), Changed (held), Would move (frozen).
   const tags = new Map<number, string>(moved?.tags ?? []);
-  if (pending && !keepSorted) for (const [id, s] of diff) tags.set(id, `Would move ${upDown(s)}`);
+  if (pending && !keep) for (const [id, s] of diff) tags.set(id, `Would move ${upDown(s)}`);
   else if (pending && held) for (const id of diff.keys()) tags.set(id, "Changed");
 
   let notice: LiveNotice | null = null;
-  if (pending && held && keepSorted) {
+  if (pending && held && keep) {
     const [first] = diff.keys();
     const text = diff.size === 1
       ? `${byId.get(first)?.name ?? "A lane"} changed. Lanes will re-sort when you pause.`
       : `${plural(diff.size, "lane", "lanes")} changed. Lanes will re-sort when you pause.`;
     notice = { text, actions: [{ label: "Re-sort now", run: resortNow }], dismissible: false };
-  } else if (pending && !keepSorted && frozenAt && diff.size > 0) {
+  } else if (pending && !keep && frozenAt && diff.size > 0) {
     notice = {
       text: `${diff.size} ${diff.size === 1 ? "lane has" : "lanes have"} changed since ${formatFrozenTime(frozenAt)}.`,
       actions: [{ label: "Sort again", run: sortAgain }],
@@ -363,7 +369,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     displayed,
     tags,
     outlined: new Set(moved?.tags.keys() ?? []),
-    keepSorted,
+    keepSorted: keep,
     setKeepSorted,
     frozenAt,
     notice,
