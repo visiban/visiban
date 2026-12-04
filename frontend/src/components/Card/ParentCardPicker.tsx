@@ -317,8 +317,8 @@ export default function ParentCardPicker({ boardId, cardId, parentBoards, onLink
                 >
                   <span aria-hidden="true" className="w-4 shrink-0 text-primary-emphasis text-sm">{isSelected ? "✓" : ""}</span>
                   <span className="flex-1 min-w-0">
-                    <span className={`block text-sm truncate ${reason ? "text-fg-muted" : "text-fg"}`}>{c.title}</span>
-                    <span className="block text-xs text-fg-muted truncate">
+                    <span className={`block text-sm break-words ${reason ? "text-fg-muted" : "text-fg"}`}>{c.title}</span>
+                    <span className="block text-xs text-fg-muted break-words">
                       {boardName} › {c.column_name} · {reason ?? c.swimlane_name}
                     </span>
                   </span>

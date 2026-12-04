@@ -1271,7 +1271,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpToSetting(r); } }}
                   className={`flex items-center justify-between gap-3 px-3 py-1.5 text-sm cursor-pointer max-sm:min-h-11 ${i === findIndex ? "bg-surface-hover text-fg" : "text-fg-secondary hover:bg-surface-hover"}`}
                 >
-                  <span className="truncate">{r.label}</span>
+                  <span className="min-w-0 break-words">{r.label}</span>
                   <span className="shrink-0 text-xs text-fg-muted">{SECTION_LABELS[r.section]}</span>
                 </li>
               ))}
@@ -1473,7 +1473,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar user={m.user} size="sm" />
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-fg truncate">{userDisplayName(m.user)}</p>
+                          <p className="text-sm font-medium text-fg break-words">{userDisplayName(m.user)}</p>
                           {allContent && m.id !== null && storedRoleLabel && (
                             <p className="text-xs text-fg-tertiary">
                               Board role: {storedRoleLabel} — not in effect while this account has all-content access.
@@ -1726,8 +1726,8 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                             >
                               <Avatar user={u} size="sm" />
                               <div className="min-w-0">
-                                <p className="text-sm font-medium text-fg truncate">{userDisplayName(u)}</p>
-                                <p className="text-xs text-fg-muted group-hover:text-fg-secondary truncate">{u.email}</p>
+                                <p className="text-sm font-medium text-fg break-words">{userDisplayName(u)}</p>
+                                <p className="text-xs text-fg-muted group-hover:text-fg-secondary break-all">{u.email}</p>
                               </div>
                             </button>
                           ))}
@@ -1744,7 +1744,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                   <Avatar user={s.user} size="sm" />
-                                  <p className="text-sm text-fg truncate">{userDisplayName(s.user)}</p>
+                                  <p className="min-w-0 text-sm text-fg break-words">{userDisplayName(s.user)}</p>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                   <SelectDropdown
@@ -2467,7 +2467,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                       {exportHistory.map((entry) => (
                         <li key={entry.id} className="py-2 flex flex-col gap-0.5">
                           <div className="flex items-center justify-between text-sm text-fg">
-                            <span className="truncate">
+                            <span className="min-w-0 break-words">
                               {entry.actor ? userDisplayName(entry.actor) : "(deactivated user)"}
                             </span>
                             <span className="font-mono text-xs text-fg-muted">
@@ -2822,7 +2822,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col.color }} />
-                                <span className={`text-sm truncate ${isHidden ? "text-fg-muted line-through" : "text-fg"}`}>
+                                <span className={`min-w-0 text-sm break-words ${isHidden ? "text-fg-muted line-through" : "text-fg"}`}>
                                   {col.name}
                                 </span>
                               </div>
@@ -2853,7 +2853,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: lane.color }} />
-                                <span className={`text-sm truncate ${isHidden ? "text-fg-muted line-through" : "text-fg"}`}>
+                                <span className={`min-w-0 text-sm break-words ${isHidden ? "text-fg-muted line-through" : "text-fg"}`}>
                                   {lane.name}
                                 </span>
                               </div>

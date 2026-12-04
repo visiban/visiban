@@ -1626,7 +1626,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           >
             <span className="flex items-center gap-2 min-w-0">
               {boardIcon}
-              <span className="font-medium min-w-0 truncate">{b.name}</span>
+              <span className="font-medium min-w-0 break-words">{b.name}</span>
             </span>
             {b.description && <span className="block truncate text-xs text-fg-tertiary mt-0.5 ml-6">{b.description}</span>}
           </button>
@@ -1690,7 +1690,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         {boardIcon}
-                        <span className="font-medium flex-1 min-w-0 truncate">{b.name}</span>
+                        <span className="font-medium flex-1 min-w-0 break-words">{b.name}</span>
                         <BoardGroupPath
                           ancestors={b.group_detail?.ancestors ?? []}
                           currentGroupId={groupId}
@@ -1764,7 +1764,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-fg-tertiary shrink-0" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M2 6a2 2 0 012-2h4l2 2h4a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
                     </svg>
-                    <span className="text-fg font-medium min-w-0 truncate">{sg.name}</span>
+                    <span className="text-fg font-medium min-w-0 break-words">{sg.name}</span>
                     <HealthListingPill fields={sg} className="ml-auto" />
                   </span>
                   {/* Counts are withheld (0) for a navigation-only row (#1681). */}
@@ -1812,7 +1812,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           {members.map((m) => (
             <li key={m.user.id} className="flex items-center gap-2 min-w-0">
               <Avatar user={m.user} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm text-fg">{memberName(m)}</span>
+              <span className="min-w-0 flex-1 break-words text-sm text-fg">{memberName(m)}</span>
               <span className="shrink-0 text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap capitalize">
                 {m.user.id === group.owner.id ? "Owner" : m.role}
               </span>
@@ -1856,7 +1856,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                 <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Avatar user={m.user} size="sm" />
                   <div className="min-w-0">
-                    <p className={`text-sm truncate ${m.is_inherited ? "text-fg-secondary" : "text-fg"}`}>{memberName(m)}</p>
+                    <p className={`text-sm break-words ${m.is_inherited ? "text-fg-secondary" : "text-fg"}`}>{memberName(m)}</p>
                     {!m.is_inherited && m.has_all_content_access === true && GROUP_ROLES.includes(m.role) && (
                       <p className="text-xs text-fg-secondary">{groupRoleNote(m.role)}</p>
                     )}

@@ -306,7 +306,8 @@ export default function SelectDropdown<T extends string>({
             : "border-line-strong text-fg-secondary hover:border-line-emphasis"
           }`}
       >
-        <span className="truncate flex-1 text-left">{label}</span>
+        {/* A disabled trigger cannot open to show the option in full, so its label wraps (#2747). */}
+        <span className={`${disabled ? "min-w-0 break-words" : "truncate"} flex-1 text-left`}>{label}</span>
         <svg
           className={`w-3 h-3 shrink-0 text-fg-tertiary transition-transform ${open ? "rotate-180" : ""}`}
           viewBox="0 0 20 20"

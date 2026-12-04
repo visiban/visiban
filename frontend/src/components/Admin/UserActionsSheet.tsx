@@ -120,8 +120,8 @@ export default function UserActionsSheet({
         <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-line">
           <Avatar user={user} size="sm" />
           <div className="min-w-0">
-            <h2 id={headingId} className="text-sm font-semibold text-fg truncate">{name}</h2>
-            <p className="text-xs text-fg-secondary truncate">@{user.username}</p>
+            <h2 id={headingId} className="text-sm font-semibold text-fg break-words">{name}</h2>
+            <p className="text-xs text-fg-secondary break-all">@{user.username}</p>
           </div>
         </div>
         <div className="p-2 flex flex-col gap-2">

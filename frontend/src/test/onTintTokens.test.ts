@@ -875,7 +875,7 @@ describe('child text tones on a resting bg-surface-hover track (#2030)', () => {
     const rel = readFileSync('src/components/Card/CardRelationsSection.tsx', 'utf8')
     expect(rel.match(/text-fg-muted group-hover:text-fg-secondary/g)?.length).toBe(3)
     const settings = readFileSync('src/components/Board/BoardSettingsModal.tsx', 'utf8')
-    expect(settings).toContain('text-fg-muted group-hover:text-fg-secondary truncate">{u.email}')
+    expect(settings).toContain('text-fg-muted group-hover:text-fg-secondary break-all">{u.email}')
     expect(settings).toContain('className="group w-full text-left px-3 py-2.5 hover:bg-surface-hover')
     const mention = readFileSync('src/components/Card/MentionTextarea.tsx', 'utf8')
     expect(mention).toContain('i === selectedIndex ? "text-fg-secondary" : "text-fg-tertiary"')
