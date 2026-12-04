@@ -4,6 +4,7 @@ import { render, screen, act, fireEvent, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import BoardView from '../components/Board/BoardView'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
 import CustomFieldQuickEditPopover from '../components/Card/CustomFieldQuickEditPopover'
 import InlineBoardName from '../components/Board/InlineBoardName'
@@ -3750,6 +3751,30 @@ describe('BoardView', () => {
   })
 
   describe('drag cancel (Escape)', () => {
+    // #2701 — dnd-kit's mouse sensor cancels on Escape from its own listener; the escape stack must not
+    // also hand the press to the page-level handler (priority 0), which navigates back.
+    function PageBack({ onBack }: { onBack: () => void }) {
+      useEscapeStack(() => { onBack() }, 0)
+      return null
+    }
+
+    it.each([['lane', 'swim:20'], ['column', 'col:10'], ['card', '1']])('Escape during a %s drag does not reach the page-level go-back', (_kind, id) => {
+      const onBack = vi.fn()
+      const card = {
+        id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Dragged Card', description: '', priority: 'medium' as const,
+        assignee: null, labels: [], due_date: null, weight: 1, position: 0, created_by: null, created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z', last_moved_at: '2026-01-01T00:00:00Z',
+      }
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card as unknown as BoardFull['cards'][number]] }) })
+      render(<><BoardView {...defaultProps()} /><PageBack onBack={onBack} /></>)
+      act(() => { capturedOnDragStart!({ active: { id, data: { current: {} } } } as unknown as DragStartEvent) })
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onBack).not.toHaveBeenCalled()
+      act(() => { capturedOnDragCancel!() })
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onBack).toHaveBeenCalledTimes(1)
+    })
+
     it('a canceled lane drag clears the dragged lane: no overlay, and it says the move was canceled', () => {
       render(<BoardView {...defaultProps()} />)
       act(() => { capturedOnDragStart!({ active: { id: 'swim:20' } } as unknown as DragStartEvent) })

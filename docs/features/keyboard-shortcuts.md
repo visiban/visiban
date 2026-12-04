@@ -225,13 +225,14 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 8. The card, card peek or Analytics drill-down.
 9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
 10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
-11. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
-12. Text being edited on the board (add card, rename, search).
-13. The Matrix cell panel, while focus is inside it.
-14. The navigation drawer, connection status, and the bulk-delete confirmation.
-15. The activity drawer, then the History detail panel.
-16. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
-17. Nothing open: go back.
+11. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
+12. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
+13. Text being edited on the board (add card, rename, search).
+14. The Matrix cell panel, while focus is inside it.
+15. The navigation drawer, connection status, and the bulk-delete confirmation.
+16. The activity drawer, then the History detail panel.
+17. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
+18. Nothing open: go back.
 
 ## Chords and your browser
 

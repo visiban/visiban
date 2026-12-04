@@ -68,6 +68,24 @@ test.describe('manual lane reorder', () => {
     expect(bodies).toEqual([])
   })
 
+  test('Escape during a mouse drag cancels the drag and stays on the board', async ({ page }) => {
+    const bodies = await open(page)
+    const url = page.url()
+    const box = (await page.getByRole('button', { name: 'Reorder Acme' }).boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    // Past the mouse sensor's 5px activation distance.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 5 })
+    await expect(page.getByTestId('swimlane-drag-overlay')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('swimlane-drag-overlay')).toHaveCount(0)
+    await page.mouse.up()
+    // The page-level Escape (go back) must not also run.
+    expect(page.url()).toBe(url)
+    await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
+    expect(bodies).toEqual([])
+  })
+
   test('with a sort on, the handle offers the prompt and no lane moves', async ({ page }) => {
     const bodies = await open(page, '?lsort=f%3A7')
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
