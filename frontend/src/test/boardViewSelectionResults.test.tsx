@@ -182,8 +182,11 @@ vi.mock('../components/Common/Tooltip', () => ({
 // The real toolbar has its own suite; here it only shows the slot text BoardView
 // controls, so the routing of context-menu / palette results can be asserted (#2173).
 vi.mock('../components/Board/BulkActionToolbar', () => ({
-  default: ({ message, selectedCardIds }: { message: string | null; selectedCardIds: Set<number> }) => (
-    <div data-testid="bulk-toolbar"><span data-testid="bulk-count">{selectedCardIds.size}</span><span data-testid="bulk-message">{message}</span></div>
+  default: ({ message, selectedCardIds, held, onSelectCards }: { message: string | null; selectedCardIds: Set<number>; held?: { text: string; ids: number[] } | null; onSelectCards?: (ids: number[]) => void }) => (
+    <div data-testid="bulk-toolbar"><span data-testid="bulk-count">{selectedCardIds.size}</span><span data-testid="bulk-message">{message}</span>
+      {/* #2571: stands in for "Select held cards". */}
+      {held && held.text === message && <button type="button" data-testid="select-held" onClick={() => onSelectCards?.(held.ids)}>{held.ids.join(',')}</button>}
+    </div>
   ),
 }))
 const archivedPanelCalls: string[] = []
@@ -223,7 +226,7 @@ vi.mock('../api/cards', () => ({
   deleteCard: vi.fn(),
 }))
 
-import { archiveCard, deleteCard, getCardStatus } from '../api/cards'
+import { archiveCard, deleteCard, getCardStatus, moveCard } from '../api/cards'
 
 const fakeUser: User = {
   id: 1, username: 'jdoe', email: 'j@example.com', first_name: 'Jane',
@@ -355,6 +358,19 @@ describe('BoardView selection results (#2173)', () => {
     expect(screen.queryByTestId('card-action-toast')).not.toBeInTheDocument()
     // The selection is kept so the user can retry.
     expect(screen.getByTestId('bulk-toolbar')).toBeInTheDocument()
+  })
+
+  it('a context-menu move over the selection that holds cards offers them, and selecting narrows the selection (#2571)', async () => {
+    const entryRefused = Object.assign(new Error('x'), { isAxiosError: true, response: { status: 409, data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Done', mode: 'block', unmet: [], also: [] } } })
+    vi.mocked(moveCard).mockResolvedValueOnce({ card: { ...card1, column: 11 } } as never).mockRejectedValueOnce(entryRefused)
+    render(<ToastProvider><BoardView currentUser={fakeUser} /></ToastProvider>)
+    fireEvent.click(screen.getByTestId('select-card-1-20'))
+    fireEvent.click(screen.getByTestId('select-card-2-20'))
+    act(() => { window.dispatchEvent(new CustomEvent('visiban:card-action', { detail: { cardIds: [1, 2], action: 'move', value: 11 } })) })
+    await waitFor(() => expect(screen.getByTestId('bulk-message')).toHaveTextContent('1 moved, 1 held at Done: entry requirements not met.'))
+    expect(screen.getByTestId('select-held')).toHaveTextContent('2')
+    fireEvent.click(screen.getByTestId('select-held'))
+    await waitFor(() => expect(screen.getByTestId('bulk-count')).toHaveTextContent('1'))
   })
 
   it('with no selection the same failure is a toast', async () => {

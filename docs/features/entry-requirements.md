@@ -73,7 +73,8 @@ the same form, with **Save** only.
 
 **Bulk moves never override.** Cards a column's requirements refuse stay where
 they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
-requirements not met."
+requirements not met." Choose **Select held cards** beside it to narrow the
+selection to the held cards, so you can open each one and fill it in.
 
 ## When requirements are checked
 
