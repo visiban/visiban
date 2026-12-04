@@ -3230,7 +3230,7 @@ describe('CardDetail', () => {
         const onEntryFillIn = vi.fn()
         const { user, props } = await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody()) }, boardExtra: { custom_field_definitions: [amountDef], custom_field_sets: [] }, onEntryFillIn })
         await user.click(screen.getByRole('button', { name: 'Fill in' }))
-        expect(onEntryFillIn).toHaveBeenCalledWith({ cardId: props.card.id, columnName: 'In Progress', unmet: entryBody().unmet })
+        expect(onEntryFillIn).toHaveBeenCalledWith({ cardId: props.card.id, columnId: expect.any(Number), swimlaneId: expect.any(Number), position: 9999, columnName: 'In Progress', unmet: entryBody().unmet })
         expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()
       })
 

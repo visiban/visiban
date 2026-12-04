@@ -573,7 +573,10 @@ describe('CardPeekSheet', () => {
         const onEntryFillIn = vi.fn()
         const p = await refuse({ onEntryFillIn, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
         await userEvent.click(screen.getByRole('button', { name: 'Fill in' }))
-        expect(onEntryFillIn).toHaveBeenCalledWith({ cardId: card.id, columnName: 'Proposal', unmet })
+        expect(onEntryFillIn).toHaveBeenCalledWith({ cardId: card.id, columnId: expect.any(Number), swimlaneId: card.swimlane, position: 9999, columnName: 'Proposal', unmet })
+        // The same cell the refused Move named.
+        const [, columnId, swimlaneId] = vi.mocked(p.onMoveCard!).mock.calls[0]
+        expect(onEntryFillIn.mock.calls[0][0]).toMatchObject({ columnId, swimlaneId })
         expect(p.onOpenCard).not.toHaveBeenCalled()
         expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
       })

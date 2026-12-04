@@ -3081,10 +3081,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 <button
                   type="button"
                   onClick={() => {
-                    if (onEntryFillIn) {
+                    if (onEntryFillIn && moveTargetColumn !== null && moveTargetSwimlane !== null) {
                       // The dialog lists what the refused TARGET column needs and takes focus itself.
                       closeMovePopover(false);
-                      onEntryFillIn({ cardId: localCard.id, columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet });
+                      onEntryFillIn({
+                        cardId: localCard.id, columnId: moveTargetColumn, swimlaneId: moveTargetSwimlane, position: 9999, gatesPassed: moveTargetGates,
+                        columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet,
+                      });
                       return;
                     }
                     if (firstUnmetFieldId === null) return;

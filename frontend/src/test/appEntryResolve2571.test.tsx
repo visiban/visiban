@@ -1,0 +1,97 @@
+// App's wiring of "Fill in" (#2571): which move the dialog retries, the toast it takes down, and the portal.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../App'
+import type { EntryFillTarget } from '../components/Board/entryResolve'
+import { useAuth } from '../hooks/useAuth'
+import { useBoardContext } from '../contexts/BoardContext'
+import { useInstanceFlagsState } from '../hooks/useInstanceFlagsState'
+import { DEFAULT_INSTANCE_FLAGS } from '../contexts/InstanceFlagsContext'
+import { updateCard } from '../api/cards'
+
+vi.mock('../hooks/useAuth', () => ({ useAuth: vi.fn() }))
+vi.mock('../hooks/useInstanceFlagsState', () => ({ useInstanceFlagsState: vi.fn() }))
+vi.mock('../contexts/BoardContext', () => ({
+  BoardProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useBoardContext: vi.fn(),
+  useOptionalBoardContext: vi.fn().mockReturnValue(null),
+}))
+vi.mock('../api/cards', async (importOriginal) => ({ ...(await importOriginal<object>()), updateCard: vi.fn() }))
+
+const TARGET: EntryFillTarget = {
+  cardId: 7, columnId: 3, swimlaneId: 4, position: 9999, columnName: 'Proposal',
+  unmet: [{ requirement_uid: 'r1', operator: 'filled', operand: null, field_uid: 'f1', field_name: 'Amount', field_set_uid: null, field_set_name: null }],
+}
+// Stands in for the card sheet's Move popover and the peek's Move form.
+vi.mock('../components/Board/BoardView', () => ({
+  default: ({ onEntryFillIn }: { onEntryFillIn?: (t: EntryFillTarget) => void }) => (
+    <div data-testid="board-view">
+      <button type="button" onClick={() => onEntryFillIn?.(TARGET)}>inline fill in</button>
+    </div>
+  ),
+}))
+
+const board = {
+  id: 1, name: 'B', current_user_role: 'member', columns: [], swimlanes: [], labels: [], memberships: [],
+  cards: [{ id: 7, custom_field_values: [] }, { id: 8, custom_field_values: [] }],
+  custom_field_definitions: [], custom_field_sets: [],
+}
+
+describe('App "Fill in" wiring (#2571)', () => {
+  const retryMoveCard = vi.fn()
+  const clearMoveError = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    retryMoveCard.mockResolvedValue({ ok: true })
+    vi.mocked(updateCard).mockResolvedValue(board.cards[0] as never)
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 1, username: 'u', email: 'u@example.test', must_change_password: false, must_change_username: false },
+      loading: false, sessionUnavailable: false, logout: vi.fn(), updateUser: vi.fn(),
+    } as never)
+    vi.mocked(useInstanceFlagsState).mockReturnValue({ flags: DEFAULT_INSTANCE_FLAGS, loaded: true } as never)
+    // The pending refusal is ANOTHER card's: the inline dialog must not replay it.
+    vi.mocked(useBoardContext).mockReturnValue({
+      board, loading: false, error: null, unavailable: false, retryMoveCard, clearMoveError, forceMoveCard: vi.fn(),
+      pendingMoveCardId: 8,
+      moveError: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Won', mode: 'block', unmet: TARGET.unmet, also: [] },
+      updateCard: vi.fn(), reload: vi.fn(),
+    } as never)
+  })
+
+  const open = async () => {
+    render(<MemoryRouter initialEntries={['/boards/1']}><App /></MemoryRouter>)
+    await screen.findByTestId('board-view')
+    const toast = screen.getByTestId('toast-region')
+    await within(toast).findByRole('button', { name: 'Fill in and move' })
+    return toast
+  }
+
+  it("inline Fill in takes the toast down, portals the dialog and retries the surface's own target", async () => {
+    const user = userEvent.setup()
+    const toast = await open()
+    await user.click(screen.getByRole('button', { name: 'inline fill in' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Finish these to enter Proposal' })
+    expect(within(toast).queryByRole('button', { name: 'Fill in and move' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('board-view').parentElement!.contains(dialog)).toBe(false)
+    // A plain dismiss, not the toast's close: the refusal state is left alone.
+    expect(clearMoveError).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
+    await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith(TARGET))
+    expect(updateCard).toHaveBeenCalledWith(1, 7, { custom_field_values: [] })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it("the toast's Fill in and move retries the pending move", async () => {
+    const user = userEvent.setup()
+    const toast = await open()
+    await user.click(within(toast).getByRole('button', { name: 'Fill in and move' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Finish these to enter Won' })
+    await user.click(within(dialog).getByRole('button', { name: 'Save and move' }))
+    await waitFor(() => expect(retryMoveCard).toHaveBeenCalledWith())
+  })
+})

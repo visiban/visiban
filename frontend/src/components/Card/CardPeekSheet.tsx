@@ -766,7 +766,10 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
                 onClick={() => {
                   if (onEntryFillIn) {
                     setMoveOpen(false);
-                    onEntryFillIn({ cardId: card.id, columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet });
+                    onEntryFillIn({
+                      cardId: card.id, columnId: targetColumn, swimlaneId: targetSwimlane, position: 9999, gatesPassed: targetGates,
+                      columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet,
+                    });
                   } else onOpenCard(card);
                 }}
                 disabled={moving}
