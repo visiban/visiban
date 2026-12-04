@@ -1,6 +1,7 @@
 """BoardViewSet — the primary viewset for board CRUD and board-scoped actions."""
 
 import logging
+import re
 
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q
@@ -192,6 +193,31 @@ def _parse_events_cursor(raw):
     if after < 0:
         raise CodedValidationError(INVALID_QUERY_PARAM, "after must not be negative.")
     return after
+
+
+# An event type: dotted lowercase words, as ``EVT_*`` names are ("swimlane.reordered").
+_EVENT_TYPE_RE = re.compile(r"^[a-z_]+(?:\.[a-z_]+)+$")
+_EVENTS_MAX_TYPES = 20
+
+
+def _parse_events_types(raw):
+    """Coerce the optional ``event`` query param to a list of event types, or 400.
+
+    Added in 1.3 (#2699) so a reader that wants one kind of row (the Activity
+    drawer's saved board-order changes) need not page through every event the
+    board has. Absent means every type, exactly as before. The filter only
+    narrows rows the reader may already see: it is applied on top of
+    ``feed_queryset``, never instead of it.
+    """
+    if raw in (None, ""):
+        return None
+    types = [t.strip() for t in raw.split(",")]
+    if len(types) > _EVENTS_MAX_TYPES or not all(_EVENT_TYPE_RE.match(t) for t in types):
+        raise CodedValidationError(
+            INVALID_QUERY_PARAM,
+            f"event must be a comma-separated list of at most {_EVENTS_MAX_TYPES} event types, like swimlane.reordered.",
+        )
+    return types
 
 
 def _parse_events_limit(raw):
@@ -1490,6 +1516,14 @@ class BoardViewSet(
                 name="limit", type=int, location=OpenApiParameter.QUERY, required=False,
                 description=f"Maximum events to return (1–{_EVENTS_MAX_LIMIT}). Default {_EVENTS_DEFAULT_LIMIT}.",
             ),
+            OpenApiParameter(
+                name="event", type=str, location=OpenApiParameter.QUERY, required=False,
+                description=(
+                    "Added in 1.3 (#2699). Only events of these types, comma-separated "
+                    f"(at most {_EVENTS_MAX_TYPES}), e.g. `swimlane.reordered`. Omit for every type. "
+                    "Paging, the cursor and `410` work as without it."
+                ),
+            ),
         ],
         responses={
             200: inline_serializer(
@@ -1513,7 +1547,8 @@ class BoardViewSet(
             ),
             400: OpenApiResponse(
                 description=(
-                    "`after` or `limit` is not a valid integer, or is out of range "
+                    "`after` or `limit` is not a valid integer, or is out of range, or `event` "
+                    "is not a list of event types "
                     '(`{"detail": ..., "code": "invalid_query_param"}`).'
                 ),
                 response=INVALID_QUERY_PARAM_SCHEMA,
@@ -1565,6 +1600,7 @@ class BoardViewSet(
         board, role = get_board_for_user(pk, request.user, slim=True)
         after = _parse_events_cursor(request.query_params.get("after"))
         limit = _parse_events_limit(request.query_params.get("limit"))
+        event_types = _parse_events_types(request.query_params.get("event"))
 
         # Both redaction layers live in boards.services.feed (#863) so the
         # webhook dispatcher and enterprise readers apply exactly the same
@@ -1582,6 +1618,10 @@ class BoardViewSet(
         qs = feed_queryset(board.id, role=role, reader_id=request.user.id).filter(pk__lte=ceiling)
         if after:
             qs = qs.filter(pk__gt=after)
+        if event_types is not None:
+            # Narrows the reader's own rows only (#2699): feed_queryset has
+            # already excluded everything this reader may not see.
+            qs = qs.filter(event__in=event_types)
         rows = list(qs.order_by("id")[:limit])
 
         # Retention check: a cursor is expired iff an event after it that this
