@@ -18,7 +18,8 @@ const BOTTOM_SHEET_PANEL =
 interface ModalWrapperProps {
   open: boolean;
   onClose: () => void;
-  title: string;
+  /** A node so a sheet can lead with an `aria-hidden` glyph (the phone move summary, #2571). */
+  title: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: string;
   /** When true, the close button and backdrop click are disabled. */

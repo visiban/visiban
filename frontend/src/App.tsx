@@ -552,6 +552,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             onDismiss={clearMoveError}
             fields={board?.custom_field_definitions}
             valuesSaved={valuesSaved}
+            held={entryResolve !== null}
             onFillIn={canFillIn && retryMoveCard && moveError.code === "entry_requirements_unmet" && pendingMoveCardId != null
               ? () => setEntryResolve({ mode: "move", cardId: pendingMoveCardId, columnName: moveError.column_name, unmet: moveError.unmet })
               : undefined}

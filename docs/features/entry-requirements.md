@@ -57,8 +57,12 @@ then moves the card:
 - If only a WIP or weight limit still stops the move, the form closes and the
   limit notice says your values were saved.
 
-On a phone the form opens as a sheet from the bottom of the screen, with
-**Save and move** above **Cancel**.
+On a phone a refused move shows no notice. A sheet opens from the bottom of
+the screen instead: "Can't move to {column}", what the card needs (and any
+WIP limit it also hits), then **Fill in and move**, **Move anyway** when you
+can override, and **Cancel**. **Fill in and move** opens the form as a sheet
+too, with **Save and move** above **Cancel**. **Move anyway** asks for the
+reason; canceling the reason takes you back to the first sheet.
 
 Viewers and collaborators can't edit a card's fields, so they get no actions.
 
