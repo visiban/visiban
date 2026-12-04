@@ -33,6 +33,8 @@ interface Props {
   swimlane: Swimlane;
   /** #2698 — the lane sort's band slot (sorted value, Pinned tag, pin button); only while a sort is on. */
   sortBand?: ReactNode;
+  /** Live lane order (#2700): the lane just moved, so its band carries the selection outline for 6 seconds. */
+  outlined?: boolean;
   /** #2245: the board's auto health is on, so the lane shows its computed status. */
   healthAutoEnabled?: boolean;
   columns: Column[];
@@ -179,7 +181,7 @@ function lanePillVisible(lane: Swimlane, autoEnabled: boolean): boolean {
   return autoEnabled && !!lane.health_computed_at;
 }
 
-export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, getDropVerdict, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
+export default function SwimlaneRow({ swimlane, sortBand, outlined = false, healthAutoEnabled = false, columns, cards, boardId, isAdmin, laneDetailsCap = DEFAULT_LANE_DETAILS_CAP, bandSlots = BAND_DEFAULT_COUNT, canEdit, closeEditorOnEnter, collapsedColumnIds, hiddenColumnIds, filteredCardIds, noMatch = false, selectedCardIds, highlightedCardId, currentCardId, onToggleCardSelection, onOpenCardMenu, contextTargetCardId, showSubColumns = true, onCardClick, onCardAdded, onSwimlaneUpdated, onSwimlaneDeleted, collapsed, onToggleCollapse, onFocus, onExitFocus, childrenAction, isFocused, onHoverEnter, onHoverLeave, gridTemplate, colWidths, setColumnWidth, onInsertColumn, hoveredSepIndex, onSepHoverChange, minHeight, setSwimlaneHeight, density, userTimezone, currentUserId, userDateFormat, compact, staleness_threshold_days, stale_warning_pct, customFieldDefinitions, swimlaneFieldDefinitions, hideRowChipFieldNames, onEditFieldOrder, onManageSwimlaneFields, onCardUpdated, overlayCells, overlayLabel, limitFlags = NO_FLAGS, members, boardColors, getDropVerdict, getEntryCriteria, entryUnmetByCard, showWipAtLimit = false, rollupField = null }: Props) {
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -373,13 +375,14 @@ export default function SwimlaneRow({ swimlane, sortBand, healthAutoEnabled = fa
             the window the cap equals the band's own width and nothing moves. The
             cells below are not part of the band, so column alignment is untouched. */}
         <div
-          className={`group sticky left-4 mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 ${color ? "" : "bg-surface border-line"}`}
+          className={`group sticky left-4 mx-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 ${color ? "" : "bg-surface border-line"} ${outlined ? "ring-2 ring-primary-emphasis" : ""}`}
           style={{
             maxWidth: BAND_MAX_WIDTH,
             ...(color ? { backgroundColor: `color-mix(in srgb, ${color} 12%, rgb(var(--surface)))`, borderColor: `color-mix(in srgb, ${color} 45%, rgb(var(--border)))` } : {}),
           }}
           data-tour-step="swimlane"
           data-testid="swimlane-band"
+          data-lane-outlined={outlined || undefined}
           data-no-pan
           // A double-click on a control inside the band (rename input, chevron, Show N more, icons) is
           // that control's own gesture, never "open Edit Swimlane".

@@ -4582,6 +4582,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     <SwimlaneRow
                       healthAutoEnabled={board.health_auto_enabled}
                       swimlane={swimlane}
+                      outlined={liveLanes.outlined.has(swimlane.id)}
                       sortBand={laneSort.sort ? (
                         <LaneSortBandSlot
                           lane={swimlane}
