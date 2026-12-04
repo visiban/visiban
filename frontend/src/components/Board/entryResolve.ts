@@ -5,6 +5,14 @@
 import type { Card, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from "../../types";
 import { formatComparisonOperand } from "../../utils/entryRequirementsEditor";
 
+/** What "Fill in" on the Move popover or the peek's Move form hands the board's EntryResolveDialog (#2571). */
+export interface EntryFillTarget {
+  cardId: number;
+  /** The refused target column, whose requirements the dialog lists (never the card's current column). */
+  columnName: string;
+  unmet: EntryUnmetItem[];
+}
+
 /** Inside the dialog (Escape 40), its editors' menus close first (frontend/CLAUDE.md § Escape priorities). */
 export const ENTRY_RESOLVE_EDITOR_ESCAPE = 44;
 

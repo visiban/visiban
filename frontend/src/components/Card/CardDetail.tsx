@@ -20,7 +20,7 @@ import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
 import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
-import { unmetEditors } from "../Board/entryResolve";
+import { unmetEditors, type EntryFillTarget } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
@@ -105,6 +105,12 @@ interface Props {
   // the panel is open; the popover offers it itself (#1772). Omitted: no
   // override is shown.
   onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
+  /**
+   * "Fill in" on an entry refusal in the Move popover (#2571): opens the board's EntryResolveDialog for the
+   * refused target column, which lists every unmet item and sends the move again. Omitted, Fill in jumps to
+   * the first unmet field on this sheet.
+   */
+  onEntryFillIn?: (target: EntryFillTarget) => void;
   /**
    * The board is offline (#2325, spec § States): the Move button and the column
    * fact stay in place but are disabled, with the reason in text.
@@ -228,7 +234,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -1445,7 +1451,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : null;
   // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
   const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
-  // "Fill in" (#2571): the first unmet field this card can fill on its own sheet.
+  // "Fill in" without a dialog host (#2571): the first unmet field this card can fill on its own sheet. Its
+  // "Required to enter" marker names the card's current column, so with a host the dialog is used instead.
   const firstUnmetFieldId = moveEntryRefusal && canEdit
     ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
     : null;
@@ -3070,10 +3077,17 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               </p>
               {/* Outside the live region: the link is an action, not part of the announcement (#1772). */}
               {forceHint && <p id={`${moveErrorId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
-              {firstUnmetFieldId !== null && !overrideReasonOpen && (
+              {moveEntryRefusal && canEdit && (onEntryFillIn || firstUnmetFieldId !== null) && !overrideReasonOpen && (
                 <button
                   type="button"
                   onClick={() => {
+                    if (onEntryFillIn) {
+                      // The dialog lists what the refused TARGET column needs and takes focus itself.
+                      closeMovePopover(false);
+                      onEntryFillIn({ cardId: localCard.id, columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet });
+                      return;
+                    }
+                    if (firstUnmetFieldId === null) return;
                     // Close first: the field's focus must not be taken back by the popover's restore.
                     closeMovePopover();
                     jumpTo(`field:${firstUnmetFieldId}`);

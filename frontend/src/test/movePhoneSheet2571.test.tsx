@@ -142,6 +142,27 @@ describe('phone move summary sheet (#2571)', () => {
     expect(within(sheet).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
   })
 
+  it.each(['card sheet Move popover', 'peek Move form'])('does not open over a refusal the %s already reports inline', (surface) => {
+    const inline = document.createElement('div')
+    inline.setAttribute('data-move-popover', '')
+    inline.setAttribute('aria-label', surface)
+    document.body.appendChild(inline)
+    try {
+      const { onForce } = setup()
+      expect(screen.queryByTestId('move-blocked-sheet')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('move-blocked-toast')).not.toBeInTheDocument()
+      expect(onForce).not.toHaveBeenCalled()
+    } finally {
+      inline.remove()
+    }
+  })
+
+  it('the reason step is a bottom sheet too', async () => {
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Move anyway (admin override)' }))
+    expect(screen.getByRole('dialog', { name: 'Move to Proposal anyway?' })).toHaveAttribute('data-placement', 'bottom')
+  })
+
   it('other refusals stay toasts on a phone', () => {
     setup({ error: wipError })
     expect(screen.queryByTestId('move-blocked-sheet')).not.toBeInTheDocument()
