@@ -86,6 +86,8 @@ export interface SingleSelectDropdownProps<T extends string | number> {
    * too. Ignored without `ariaLabel`.
    */
   ariaLabelDetail?: string;
+  /** Id of text describing the trigger (#2571: an entry requirement's hint), set as its `aria-describedby`. */
+  ariaDescribedBy?: string;
   /**
    * #1146 — rendered after the trigger text, before the chevron (e.g. a
    * `Modified` tag). Visible text, not decorative: mirror it in
@@ -159,6 +161,7 @@ export default function SingleSelectDropdown<T extends string | number>({
   portalMenu = false,
   ariaLabel,
   ariaLabelDetail,
+  ariaDescribedBy,
   triggerSuffix,
   labelClassName,
   triggerTitle,
@@ -475,6 +478,7 @@ export default function SingleSelectDropdown<T extends string | number>({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
+        aria-describedby={ariaDescribedBy}
         title={triggerTitle}
         aria-label={
           ariaLabel !== undefined

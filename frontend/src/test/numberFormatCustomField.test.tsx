@@ -179,7 +179,8 @@ describe("number value editor adornments", () => {
     const { container } = render(<CustomFieldValueInput definition={numDef({ number_decimals: 2 })} value="5" onCommit={vi.fn()} />);
     const input = screen.getByRole("spinbutton");
     expect(input.parentElement).toBe(container);
-    expect(input).not.toHaveAttribute("aria-label");
+    // Named after the field (#2571): a surface with no visible label for it (EntryResolveDialog) still names it.
+    expect(input).toHaveAccessibleName("Budget");
     expect(input.className).toContain("border-line");
   });
 

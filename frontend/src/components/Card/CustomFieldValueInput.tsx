@@ -69,11 +69,16 @@ interface Props {
    * of a date field; the stored value and the native input stay ISO.
    */
   userDateFormat?: string;
+  /**
+   * Id of text that describes the field on this surface (#2571: the entry requirement's hint in
+   * EntryResolveDialog), set as the editor's `aria-describedby`. A URL error is described first.
+   */
+  ariaDescribedBy?: string;
 }
 
 const DEBOUNCE_MS = 600;
 
-export default function CustomFieldValueInput({ definition, value, onCommit, disabled, size = "md", autoFocus, debounceMs = DEBOUNCE_MS, escapePriority, serverError, onInvalidChange, userDateFormat = "MM/DD/YYYY", dashedWhenEmpty = false }: Props) {
+export default function CustomFieldValueInput({ definition, value, onCommit, disabled, size = "md", autoFocus, debounceMs = DEBOUNCE_MS, escapePriority, serverError, onInvalidChange, userDateFormat = "MM/DD/YYYY", dashedWhenEmpty = false, ariaDescribedBy }: Props) {
   const [local, setLocal] = useState(value ?? "");
   // URL type (#1390): client-side validation error, and the last value handed
   // to onCommit — so a blur right after an Enter does not save twice, and a
@@ -194,7 +199,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           aria-invalid={shownError ? true : undefined}
           // Only the error describes the input; the Open link helper is a
           // separate control, not a description of this field.
-          aria-describedby={shownError ? slotId : undefined}
+          aria-describedby={[shownError ? slotId : null, ariaDescribedBy].filter(Boolean).join(" ") || undefined}
           onChange={(e) => setLocal(e.target.value)}
           onFocus={(e) => { focusedEditRef.current = e.currentTarget; }}
           onBlur={() => { focusedEditRef.current = null; commitUrl(); }}
@@ -279,6 +284,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         <input
           type="text"
           className={`${inputClasses} w-full`}
+          aria-label={definition.name}
+          aria-describedby={ariaDescribedBy}
           value={local}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -306,6 +313,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
             <input
               type="number"
               aria-label={unit ? `${definition.name} (${unit})` : definition.name}
+              aria-describedby={ariaDescribedBy}
               className={`bg-transparent text-fg-secondary focus:outline-none min-w-[4rem] flex-1 ${size === "sm" ? "w-20" : "w-32"} ${
                 size === "sm" ? "py-1 text-xs" : "py-1.5 text-sm"
               } ${prefix !== "" ? "pl-1" : size === "sm" ? "pl-2" : "pl-3"} ${suffix !== "" ? "pr-1" : size === "sm" ? "pr-2" : "pr-3"}`}
@@ -322,6 +330,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
         <input
           type="number"
           className={`${inputClasses} ${size === "sm" ? "w-20" : "w-32"}`}
+          aria-label={definition.name}
+          aria-describedby={ariaDescribedBy}
           value={local}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -360,6 +370,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
               ref={dateInputRef}
               type="date"
               aria-label={definition.name}
+              aria-describedby={ariaDescribedBy}
               value={local}
               disabled={disabled}
               onChange={(e) => onCommit(e.target.value)}
@@ -398,6 +409,8 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           onChange={(v) => { const next = v ?? ""; setLocal(next); void onCommit(next); }}
           className={size === "md" ? `w-full justify-between ${dashed}` : dashed || undefined}
           escapePriority={escapePriority}
+          ariaLabel={definition.name}
+          ariaDescribedBy={ariaDescribedBy}
           // #1478: the menu must escape scroll-clipping ancestors (the Edit
           // Swimlane modal's field list is `overflow-y-auto`).
           portalMenu
@@ -419,6 +432,7 @@ export default function CustomFieldValueInput({ definition, value, onCommit, dis
           onChange={(checked) => { const next = checked ? "true" : "false"; setLocal(next); void onCommit(next); }}
           label={definition.name}
           description={definition.help_text || undefined}
+          aria-describedby={ariaDescribedBy}
           disabled={disabled}
           labelSize={size === "sm" ? "xs" : "sm"}
         />
