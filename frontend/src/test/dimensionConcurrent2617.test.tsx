@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CardDimensionsSection from "../components/Card/CardDimensionsSection";
-import { changedAgo, planEditFor } from "../utils/dimensionPanel";
+import { changedAgo, planEditFor, shortDate } from "../utils/dimensionPanel";
 import type { BoardFull, Card, CardActivity, CustomFieldDefinition } from "../types";
 
 /**
@@ -114,6 +114,58 @@ describe("concurrent-edit notice", () => {
     fireEvent.change(screen.getByLabelText("Next action"), { target: { value: "Same" } });
     view.rerender(<CardDimensionsSection {...props} card={card(plan({ next_action: "Same", updated_at: T1 }))} />);
     expect(screen.queryByTestId("dimension-conflict-1")).toBeNull();
+  });
+});
+
+describe("concurrent-edit notice on Target date", () => {
+  const startDraft = async (mine = "2026-12-10", theirs: string | null = "2026-12-20") => {
+    const base = plan({ target_date: "2026-12-01" });
+    const view = render(<CardDimensionsSection {...props} card={card(base)} />);
+    const input = screen.getByLabelText("Target date (optional)");
+    fireEvent.change(input, { target: { value: mine } });
+    getActivities.mockResolvedValue([edit("dimension_target_date_changed", T1)]);
+    view.rerender(<CardDimensionsSection {...props} card={card(plan({ target_date: theirs, updated_at: T1 }))} />);
+    await screen.findByText(/changed this/);
+    return input;
+  };
+
+  it("keeps the draft, shows theirs, and does not save on blur", async () => {
+    const input = await startDraft();
+    expect(input).toHaveValue("2026-12-10");
+    expect(screen.getByTestId("dimension-conflict-date-1")).toHaveTextContent(`Your draft is kept.Theirs: ${shortDate("2026-12-20")}`);
+    fireEvent.blur(input);
+    expect(putPlan).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("dimension-remote-date-1")).toBeNull();
+    expect(screen.queryByTestId("dimension-conflict-1")).toBeNull();
+  });
+
+  it("Use theirs drops the draft without saving and returns focus to the field", async () => {
+    const input = await startDraft();
+    fireEvent.click(screen.getByRole("button", { name: "Use theirs" }));
+    expect(input).toHaveValue("2026-12-20");
+    expect(screen.queryByTestId("dimension-conflict-date-1")).toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(putPlan).not.toHaveBeenCalled();
+  });
+
+  it("Keep mine saves the draft over theirs", async () => {
+    putPlan.mockResolvedValue(card(plan({ target_date: "2026-12-10", updated_at: "2026-11-21T10:06:00Z" })));
+    await startDraft();
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(putPlan).toHaveBeenCalledWith(3, 7, 1, { owner_id: 1, next_action: "Draft MSA", target_date: "2026-12-10" }));
+    expect(screen.queryByTestId("dimension-conflict-date-1")).toBeNull();
+  });
+
+  it("says No target date when they cleared it", async () => {
+    await startDraft("2026-12-10", null);
+    expect(screen.getByTestId("dimension-conflict-date-1")).toHaveTextContent("Theirs: No target date");
+  });
+
+  it("shows no notice when their date equals the draft", () => {
+    const view = render(<CardDimensionsSection {...props} card={card(plan())} />);
+    fireEvent.change(screen.getByLabelText("Target date (optional)"), { target: { value: "2026-12-10" } });
+    view.rerender(<CardDimensionsSection {...props} card={card(plan({ target_date: "2026-12-10", updated_at: T1 }))} />);
+    expect(screen.queryByTestId("dimension-conflict-date-1")).toBeNull();
   });
 });
 

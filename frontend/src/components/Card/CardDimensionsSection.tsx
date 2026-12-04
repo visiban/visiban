@@ -55,6 +55,30 @@ interface SaveError {
 /** The text-input tier inside the card sheet (CustomFieldValueInput's 44); see useEscapeStack. */
 const NEXT_ACTION_ESCAPE_PRIORITY = 44;
 
+/** The concurrent-edit notice under a field whose draft someone else's save has overtaken. */
+function ConflictNotice({ testId, who, when, theirs, onKeepMine, onTakeTheirs }: {
+  testId: string;
+  who: string;
+  when: string;
+  theirs: string;
+  onKeepMine: () => void;
+  onTakeTheirs: () => void;
+}) {
+  return (
+    <div data-testid={testId} className="flex flex-col gap-1 rounded border border-info/40 bg-info/10 p-2 text-xs">
+      <p className="text-info-on-tint">
+        <span className="font-medium">{`${who} changed this ${when}.`}</span>
+        {" Your draft is kept."}
+      </p>
+      <p className="break-words text-fg-secondary">{`Theirs: ${theirs}`}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onKeepMine} className="rounded border border-line-strong bg-surface px-2 py-1 font-medium text-fg hover:bg-surface-hover max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep mine</button>
+        <button type="button" onClick={onTakeTheirs} className="rounded px-2 py-1 text-fg-secondary hover:bg-surface-hover hover:text-fg max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Use theirs</button>
+      </div>
+    </div>
+  );
+}
+
 function DimensionBlockView({
   block, board, card, canEdit, userDateFormat, activities, activitiesState, initiallyOpen, onCardUpdated, onChangeValue, onOpenHistory, laneName,
 }: {
@@ -82,9 +106,10 @@ function DimensionBlockView({
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ownerBusy = useRef(false);
   const ownerQueued = useRef<{ id: number | null } | null>(null);
-  // The server's Next action when the current draft began. When the plan changes under the draft, the
-  // concurrent-edit notice asks Keep mine / Use theirs; the draft is never overwritten.
+  // The server's Next action / Target date when the current draft began. When the plan changes under a draft,
+  // the concurrent-edit notice asks Keep mine / Use theirs; the draft is never overwritten.
   const [nextBase, setNextBase] = useState<string | null>(null);
+  const [dateBase, setDateBase] = useState<string | null>(null);
   const [remoteNotes, setRemoteNotes] = useState<ReadonlySet<RemoteField>>(new Set());
   const remoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Plan versions this sheet saved itself, so its own saves never read as someone else's change.
@@ -100,6 +125,9 @@ function DimensionBlockView({
   const nextActionRef = useRef<HTMLTextAreaElement>(null);
   const serverNext = plan?.next_action ?? "";
   const conflict = nextDraft !== null && nextBase !== null && serverNext !== nextBase && nextDraft !== serverNext;
+  const dateRef = useRef<HTMLInputElement>(null);
+  const serverDate = plan?.target_date ?? "";
+  const dateConflict = dateDraft !== null && dateBase !== null && serverDate !== dateBase && dateDraft !== serverDate;
   const drafts = useRef({ next: nextDraft, date: dateDraft });
   drafts.current = { next: nextDraft, date: dateDraft };
 
@@ -161,10 +189,10 @@ function DimensionBlockView({
   };
 
   const saveDate = (value: string) => {
-    if (value === (plan?.target_date ?? "")) { setDateDraft(null); return; }
+    if (value === (plan?.target_date ?? "")) { setDateDraft(null); setDateBase(null); return; }
     const attempt = () => void send(
       { owner_id: ownerId, next_action: plan?.next_action ?? "", target_date: value || null },
-      () => { setDateDraft(null); flash("Target date saved"); },
+      () => { setDateDraft(null); setDateBase(null); flash("Target date saved"); },
       { kind: "date", message: "Couldn't save. Your date is kept here.", retry: attempt },
     );
     attempt();
@@ -213,6 +241,17 @@ function DimensionBlockView({
     setNextDraft(null);
     setNextBase(null);
     nextActionRef.current?.focus();
+  };
+
+  const keepMyDate = () => {
+    setDateBase(serverDate);
+    saveDate(dateDraft ?? "");
+    dateRef.current?.focus();
+  };
+  const takeTheirDate = () => {
+    setDateDraft(null);
+    setDateBase(null);
+    dateRef.current?.focus();
   };
 
   const values = valueChanges(activities, def.name);
@@ -311,14 +350,28 @@ function DimensionBlockView({
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Target date (optional)
                   <input
+                    ref={dateRef}
                     type="date"
                     className={FIELD}
                     value={targetDate}
-                    onChange={(e) => setDateDraft(e.target.value)}
-                    onBlur={(e) => saveDate(e.target.value)}
+                    onChange={(e) => {
+                      if (dateDraft === null) setDateBase(serverDate);
+                      setDateDraft(e.target.value);
+                    }}
+                    onBlur={(e) => { if (!dateConflict) saveDate(e.target.value); }}
                   />
                 </label>
                 {remoteNote("date")}
+                {dateConflict && (
+                  <ConflictNotice
+                    testId={`dimension-conflict-date-${def.id}`}
+                    who={changerName ?? "Someone"}
+                    when={changedAgo(plan?.updated_at ?? "")}
+                    theirs={serverDate ? shortDate(serverDate) : "No target date"}
+                    onKeepMine={keepMyDate}
+                    onTakeTheirs={takeTheirDate}
+                  />
+                )}
                 </div>
               </div>
               <div className="flex flex-col gap-1">
@@ -340,17 +393,14 @@ function DimensionBlockView({
                 />
                 {remoteNote("next")}
                 {conflict && (
-                  <div data-testid={`dimension-conflict-${def.id}`} className="flex flex-col gap-1 rounded border border-info/40 bg-info/10 p-2 text-xs">
-                    <p className="text-info-on-tint">
-                      <span className="font-medium">{`${changerName ?? "Someone"} changed this ${changedAgo(plan?.updated_at ?? "")}.`}</span>
-                      {" Your draft is kept."}
-                    </p>
-                    <p className="break-words text-fg-secondary">{`Theirs: "${serverNext || "No next action"}"`}</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={keepMine} className="rounded border border-line-strong bg-surface px-2 py-1 font-medium text-fg hover:bg-surface-hover max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep mine</button>
-                      <button type="button" onClick={takeTheirs} className="rounded px-2 py-1 text-fg-secondary hover:bg-surface-hover hover:text-fg max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Use theirs</button>
-                    </div>
-                  </div>
+                  <ConflictNotice
+                    testId={`dimension-conflict-${def.id}`}
+                    who={changerName ?? "Someone"}
+                    when={changedAgo(plan?.updated_at ?? "")}
+                    theirs={`"${serverNext || "No next action"}"`}
+                    onKeepMine={keepMine}
+                    onTakeTheirs={takeTheirs}
+                  />
                 )}
                 {counter && (
                   <p id={countId} data-testid={`dimension-counter-${def.id}`} className={`text-xs ${counter.atLimit ? "text-warning-on-tint" : "text-fg-secondary"}`}>
