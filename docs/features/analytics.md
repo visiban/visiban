@@ -43,7 +43,7 @@ Time-in-stage and flow data derived from `CardMovement` records, on one scrollin
 
 From 1024px wide the paired panels sit side by side; below that every panel takes the full width, and the page never scrolls sideways. When the board has no flow history, or no card matches the filters, one message replaces the four sections (see [Page states](#page-states)).
 
-<span class="vb-version" title="Changed in 1.3">1.3+</span> On boards with years of history some views are refused to protect the server. See [Known limits on old boards](#known-limits-on-old-boards).
+<span class="vb-version" title="Changed in 1.3">1.3+</span> On boards with years of history some views are refused to protect the server. See [Known limits](#known-limits-on-old-boards).
 
 ### Swimlanes view
 
@@ -280,9 +280,13 @@ Every empty state names the next action, except **Needs attention** with nothing
 
 When the selected window has no movement data at all (a new board, or a period before any activity), the view shows an informational message instead of an empty heatmap. Widen the period or add some card movements.
 
-### Known limits on old boards
+<a id="known-limits-on-old-boards"></a>
 
-These limits show on a board with about three years of history and 12k active cards. They were measured with `ANALYTICS_MAX_CONCURRENT=1` on `daphne`.
+### Known limits
+
+While an analytics view is loading, other requests to the server can respond more slowly. This applies to boards of any age and is more noticeable on large ones.
+
+The limits below show on a board with about three years of history and 12k active cards. They were measured with `ANALYTICS_MAX_CONCURRENT=1` on `daphne`.
 
 - **Drill-down memory.** One cumulative-flow day drill-down (`?date=`) peaks at about 676-720 MB of process memory. The chart's default backend memory limit is `1Gi` for this reason. See [Backend memory and CPU sizing](../administration/sizing.md#backend-memory-and-cpu-sizing).
 - **Overview and cumulative flow are refused.** A board that old holds more movements than `ANALYTICS_MAX_MOVEMENTS` (150000 by default), so the Overview and the cumulative flow chart without a date return `422 analytics_too_large`. This is by design: the limit protects the backend from running out of memory. See [Analytics limits](../administration/limits.md#analytics-limits).

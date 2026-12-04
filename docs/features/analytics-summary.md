@@ -2,7 +2,7 @@
 
 <a id="summary-view"></a>
 
-Open **Summary** in the toolbar toggle for a health check across all swimlanes: card counts, finished cards and blocked cards. **Beta.**
+Open **Summary** in the toolbar toggle for a health check across all swimlanes: card counts, finished cards and blocked cards.
 
 **Why it matters:** It shows which pipelines are finishing work without opening each one.
 
