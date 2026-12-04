@@ -1745,8 +1745,8 @@ class CardActivity(models.Model):
         db_index=False,  # pragma: no mutate -- covered by activity_assigned_by_idx
         related_name="+",  # pragma: no mutate -- schema constant (migration-check)
     )
-    # #2571: on an ``override_used`` row, the name of the column the card was
-    # moved into, snapshotted at the override like ``CardOverride.column_name``,
+    # #2571: on an ``override_used`` row, the name of the column the override
+    # applied to (a move's destination, else the card's own), snapshotted at the override like ``CardOverride.column_name``,
     # so History can say "Moved this to Proposal anyway". A column field, not a
     # read-time join to ``CardOverride``: the activity row has no key to its
     # override rows, and matching by card, actor and time is a heuristic that
