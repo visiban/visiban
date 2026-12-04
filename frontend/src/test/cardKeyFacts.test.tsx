@@ -36,6 +36,8 @@ vi.mock('../api/cards', () => ({
   addCardRelation: vi.fn(),
   deleteCardRelation: vi.fn(),
   searchCards: vi.fn().mockResolvedValue([]),
+  // The Dimensions section (#2617) reads the card's activity rows for its history lines.
+  getCardActivities: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('../api/boards', () => ({ createLabel: vi.fn() }))
 vi.mock('../components/Card/ActivityTabPanel', () => ({ default: () => <div>Activity</div> }))
@@ -565,5 +567,26 @@ describe('CardDetail entry requirements (#2571)', () => {
     render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: dealField.id, value: 'x' }] })} board={requiring()} />)
     expect(screen.queryByTestId('card-entry-status')).toBeNull()
     expect(screen.queryByTestId('required-to-enter')).toBeNull()
+  })
+})
+
+// #2617: "Set value" / "Change value" lands on the field's control and tints its row for 2 seconds.
+describe('CardDetail Dimensions Change value (#2617)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('focuses the field control and tints the row for 2 seconds', async () => {
+    const dimension = {
+      ...dealField, id: 57, uid: 'dimuid57', name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'],
+      is_dimension: true, position: 0, choice_resolutions: { Approved: 'satisfied' },
+    } as unknown as CustomFieldDefinition
+    render(<CardDetail {...baseProps()} board={makeBoard({ custom_field_definitions: [dimension], custom_field_sets: [] })} />)
+    await act(async () => {})
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Set value of Security in Custom fields' }))
+    const row = document.querySelector<HTMLElement>('[data-fact-section="field:57"]')!
+    expect(row.dataset.jumpTint).toBe('true')
+    expect(row.contains(document.activeElement)).toBe(true)
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(row.dataset.jumpTint).toBeUndefined()
   })
 })

@@ -113,10 +113,11 @@ A board with at least one dimension field shows a **Dimensions** section in the 
 - **Readiness:** this key fact in the sheet's key-facts row ("Readiness: 2 of 4 done · 1 needs attention") jumps to the section.
 - **Tone:** a dimension that needs attention shows in the warning (amber) tone with an icon and words; red stays for overdue cards and errors.
 
-Each dimension is a block with its state (Open, Done, Not applicable), its current value and a **Change value** link (**Set value** when there is no value) that jumps to the field's control in Custom fields.
+Each dimension is a block with its state (Open, Done, Not applicable), its current value and a **Change value** link (**Set value** when there is no value) that jumps to the field's control in Custom fields and highlights its row for 2 seconds.
 
 - **Plan:** the block expands to **Owner** (an assignable board member, or Unassigned), **Target date** (optional) and **Next action** (a counter shows from 160 of 200 characters).
-- **Saving:** the plan saves when you leave a field. If a save fails, your text stays in the field and a message offers Retry; a failed owner change reverts and says so.
+- **Saving:** the plan saves when you leave a field. If a save fails, your text stays in the field and a message offers Retry; a failed owner change reverts and says so. A failed save is retried by itself when your connection comes back.
+- **Someone else edits the plan:** if they change the next action while you are typing one, your draft is kept and a box shows their text with **Keep mine** (saves yours) and **Use theirs**. Fields you are not editing update in place and say "Updated by {person} just now" for 10 seconds.
 - **Order:** needs attention, open with a target date (soonest first), open without one, then done and not applicable. Blocks that need attention and open blocks start expanded, the others collapsed. At 12 or more dimensions the done and not applicable blocks fold behind one button.
 - **History in the block:** "Plan updated by {person}, {date}", "Last value change" and a **Value history (n)** list of the 5 most recent value changes. Plan edits are listed in the card's History, not here.
 - **Viewers** see the same information as plain text.

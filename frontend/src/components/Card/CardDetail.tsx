@@ -10,6 +10,7 @@ import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection from "./CardDimensionsSection";
+import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -1593,7 +1594,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Key-facts jump (#1916): switch to Details if needed, open a collapsed
   // section, then (after the render that makes the target exist) scroll it to
   // the top of the body, under the fixed header, and focus its first control.
-  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number } | null>(null);
+  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number; tint?: boolean } | null>(null);
+  const jumpTintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current); }, []);
   const focusMovePopoverNext = useRef(false);
   // Short windows (design 1.2): below 720px tall a non-fullscreen sheet shows
   // one line of facts so the body keeps at least half the sheet.
@@ -1608,7 +1611,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [hadFieldSets, setHadFieldSets] = useState(false);
   if (!hadFieldSets && (board.custom_field_sets?.length ?? 0) > 0) setHadFieldSets(true);
   const [revealFieldId, setRevealFieldId] = useState<number | null>(null);
-  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement) => {
+  /** `tint`: the field row is tinted for 2 seconds after the jump (a Dimensions "Change value" link, #2617). */
+  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement, tint = false) => {
     if (target === "move") {
       if (!canEdit || !onMoveCard) return;
       focusMovePopoverNext.current = !showMovePopover;
@@ -1621,11 +1625,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       setRevealFieldId(Number(target.slice("field:".length)));
     }
     if (tab !== "details") selectTab("details");
-    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1 }));
+    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1, tint }));
   };
   useEffect(() => {
     if (!pendingJump || tab !== "details") return;
-    const { target } = pendingJump;
+    const { target, tint } = pendingJump;
     setPendingJump(null);
     const run = () => {
     const section = bodyScrollRef.current?.querySelector<HTMLElement>(`[data-fact-section="${target}"]`);
@@ -1641,6 +1645,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
+    if (tint) {
+      // The row's own `data-[jump-tint]` class; a DOM flag, so no re-render of the field list.
+      document.querySelectorAll<HTMLElement>("[data-jump-tint]").forEach((el) => { delete el.dataset.jumpTint; });
+      section.dataset.jumpTint = "true";
+      if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current);
+      jumpTintTimer.current = setTimeout(() => { delete section.dataset.jumpTint; }, JUMP_TINT_MS);
+    }
     };
     // A field inside a set block only exists after the block has expanded (#2570).
     if (target.startsWith("field:") && hadFieldSets) requestAnimationFrame(() => requestAnimationFrame(run));
@@ -2374,7 +2385,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                           .map((definition) => {
                             const existing = localCard.custom_field_values.find((v) => v.field_definition === definition.id);
                             return (
-                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className="focus:outline-none">
+                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className={`focus:outline-none ${JUMP_TINT_CLASS}`}>
                                 <CustomFieldEditRow
                                   definition={definition}
                                   value={existing?.value}
@@ -2406,7 +2417,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
-                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`)}
+                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
                     onOpenHistory={() => selectTab("history")}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
                   />
