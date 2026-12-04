@@ -192,12 +192,17 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
     notify({
       ...moveBlockedToast(
         error, e, () => (needsReason(kind, error) ? openReason(error) : forceRef.current()), fieldsRef.current,
-        canFill ? () => fillRef.current?.() : undefined, valuesSaved,
+        // The toast leaves as the dialog opens (#2571): the region sits above
+        // every modal (z-55), so a toast left up covers the phone bottom
+        // sheet's Save and move. A plain dismiss, not onDismiss: the refused
+        // move must stay pending for the dialog's retry. Focus then returns
+        // to the card on close (the dialog's restoreFocusTo).
+        canFill ? () => { dismiss(MOVE_TOAST_KEY); fillRef.current?.(); } : undefined, valuesSaved,
       ),
       announce: !reportedByMovePopover(),
       onDismiss: () => dismissRef.current(),
     });
-  }, [error, kind, assigneeName, notify, canFill, valuesSaved]);
+  }, [error, kind, assigneeName, notify, dismiss, canFill, valuesSaved]);
 
   useEffect(() => () => dismiss(MOVE_TOAST_KEY), [dismiss]);
 
