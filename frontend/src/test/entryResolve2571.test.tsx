@@ -121,6 +121,22 @@ describe('MoveBlockedToast: two actions on the entry refusal (#2571)', () => {
     expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
   })
 
+  it('Fill in and move takes the toast down without dismissing the refusal (#2571 item 1)', async () => {
+    const onFillIn = vi.fn()
+    const onDismiss = vi.fn()
+    render(
+      <ToastProvider>
+        <MoveBlockedToast error={refusal()} eligibility={{ kind: 'admin' }} onForce={vi.fn()} onDismiss={onDismiss} onFillIn={onFillIn} />
+      </ToastProvider>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Fill in and move' }))
+    expect(onFillIn).toHaveBeenCalledTimes(1)
+    // The toast region sits above every modal; a toast left up covers the bottom sheet.
+    expect(screen.queryByTestId('move-blocked-toast')).not.toBeInTheDocument()
+    // The refused move stays pending for the dialog's retry.
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
   it('a viewer gets no action at all', () => {
     show({ kind: 'none' })
     expect(labels()).toEqual([])
