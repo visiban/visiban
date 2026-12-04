@@ -154,7 +154,7 @@ Scope: `backend/boards`, `backend/groups`, `backend/git_lens`, `backend/webhooks
 - **Each request has a real session** (`force_login`), because webhook create, rotate, test, and re-enable refuse anything else. Webhooks are turned on for the run.
 - **Ownership is held constant**: each request runs as the author of the fixture card, comment, checklist item, and attachment, so the role gate is what is measured. The ownership gate has its own tests (`test_ownership_gating.py`).
 
-A route with a new kind of path parameter needs a fixture row in `MatrixWorld`; `skip:` is accepted only while the parameter cannot be filled. Routes outside those two prefixes (`/api/v1/admin/`, `/api/v1/auth/`, notifications) are not in the matrix.
+A route with a new kind of path parameter needs a fixture row in `MatrixWorld`; `skip:` is accepted only while the parameter cannot be filled. Routes outside those two prefixes (`/api/v1/admin/`, `/api/v1/auth/`, notifications) are not in the matrix. The `/api/v1/git-lens/` routes are mounted only with `GIT_LENS_ENABLED`; `backend/git_lens/tests/test_principals_1899.py` covers their callers.
 
 ## Not done here
 
