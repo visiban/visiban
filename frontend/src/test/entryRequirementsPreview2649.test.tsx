@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardSettingsEntryRequirementsSection from '../components/Board/BoardSettingsEntryRequirementsSection'
 import type { EntryRequirementsPreview } from '../api/boards'
@@ -70,6 +70,20 @@ describe('entry-requirements preview (#2649)', () => {
       entry_enforcement: 'block', requirements: [{ field_uid: 'f1', operator: 'gt', operand: '70000' }],
     })
     expect(screen.queryByText(/Save and block entry\?/)).not.toBeInTheDocument()
+    // The confirm unmounted with its button: focus goes to the column's strip marker.
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Entering Proposal:/ })).toHaveFocus())
+  })
+
+  it('the confirm is described by its sentence, and Save by the always-mounted count status', async () => {
+    setup(async () => result(3, 2))
+    const status = screen.getAllByRole('status').find((el) => el.id.endsWith('-count'))!
+    expect(status).toBeEmptyDOMElement()
+    await raiseOperand()
+    await waitFor(() => expect(status).toHaveTextContent('3 cards in Discovery do not meet these requirements today.'), { timeout: 2000 })
+    expect(screen.getByRole('button', { name: 'Save requirements' }).getAttribute('aria-describedby')).toContain(status.id)
+    await save()
+    const group = await screen.findByRole('group', { name: 'Save and block entry' })
+    expect(group).toHaveAccessibleDescription(/^Save and block entry\? 3 cards in Discovery/)
   })
 
   it('reads singular for one card', async () => {

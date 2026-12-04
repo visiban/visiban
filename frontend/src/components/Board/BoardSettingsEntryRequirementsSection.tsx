@@ -236,6 +236,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   const atCap = draft.rows.length >= ENTRY_REQUIREMENTS_CAP;
   const capId = `${idBase}-cap`;
   const statusId = `${idBase}-status`;
+  const countId = `${idBase}-count`;
   const modesDisabled = saving || !draft.on;
   // "On" with no rows saves as off (the server has nothing to enforce): say so instead of letting the strip read "Off" unexplained.
   const onWithoutRows = draft.on && draft.rows.length === 0;
@@ -280,6 +281,8 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
       setConfirming(null);
       await onSave(selected.id, toWrite(draft));
       setAnnouncement(`Entry requirements saved for ${selected.name}.`);
+      // The confirm unmounted with its focused button: focus goes to this column's strip marker.
+      if (confirmed) setFocusMarker(selected.id);
     } catch (err) {
       setError({ index: null, message: saveErrorMessage(err) });
     } finally {
@@ -288,6 +291,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   };
 
   const pendingName = columns.find((c) => c.id === pendingSwitch)?.name ?? "";
+  const showCount = !!currentPreview && currentPreview.cards > 0 && !!currentPreview.source_column;
   const btnQuiet = "text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 min-h-11 sm:min-h-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
   const btnAdd = "text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 min-h-11 sm:min-h-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
   const selectCls = "bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg min-h-11 sm:min-h-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -532,12 +536,15 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
 
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-0 basis-full sm:basis-0">
-          {currentPreview && currentPreview.cards > 0 && currentPreview.source_column && (
-            <p className="text-xs text-warning-on-tint" data-testid="entry-affected-count">
-              <span aria-hidden="true">⚠ </span>
-              {cardCount(currentPreview.cards)} in {currentPreview.source_column.name} {currentPreview.cards === 1 ? "does" : "do"} not meet these requirements today.
-            </p>
-          )}
+          {/* Always mounted, so a count that arrives after an edit is announced; Save is described by it. */}
+          <p id={countId} role="status" aria-live="polite" aria-atomic="true" className="text-xs text-warning-on-tint">
+            {showCount && currentPreview?.source_column && (
+              <span data-testid="entry-affected-count">
+                <span aria-hidden="true">⚠ </span>
+                {cardCount(currentPreview.cards)} in {currentPreview.source_column.name} {currentPreview.cards === 1 ? "does" : "do"} not meet these requirements today.
+              </span>
+            )}
+          </p>
           <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4">
             <span className={error ? "text-danger" : "text-fg-tertiary"}>{error?.message ?? (onWithoutRows ? "Add at least one condition to turn requirements on." : dirty ? "Unsaved changes" : "")}</span>
           </p>
@@ -550,7 +557,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
             type="button"
             onClick={() => void save()} // save manages its own error state and never rejects
             disabled={!dirty || saving}
-            aria-describedby={error ? statusId : undefined}
+            aria-describedby={[error ? statusId : null, showCount ? countId : null].filter(Boolean).join(" ") || undefined}
             className="text-sm bg-button-primary text-on-primary px-4 py-1.5 min-h-11 sm:min-h-0 rounded hover:bg-button-primary-hover disabled:opacity-40 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis font-medium"
           >
             {saving ? "Saving…" : "Save requirements"}
