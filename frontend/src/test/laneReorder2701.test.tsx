@@ -218,6 +218,31 @@ describe('useLaneReorder while a sort is on (#2701)', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it('the prompt opens above a handle near the bottom of the screen, scrolls if it must, and closes when focus leaves it', () => {
+    const heightSpy = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150)
+    try {
+      render(<><Harness sorted notify={vi.fn()} announce={vi.fn()} /><button type="button">Elsewhere</button></>)
+      const h = handle('Partner API')
+      vi.spyOn(h, 'getBoundingClientRect').mockReturnValue({ top: window.innerHeight - 40, bottom: window.innerHeight - 8, left: 20, right: 52, width: 32, height: 32, x: 20, y: 0, toJSON: () => ({}) })
+      fireEvent.click(h)
+      const prompt = screen.getByRole('dialog', { name: 'Move Partner API' })
+      // Above: its bottom edge 4px over the handle's top.
+      expect(prompt.style.top).toBe(`${window.innerHeight - 40 - 4 - 150}px`)
+      expect(prompt.style.maxHeight).not.toBe('')
+      expect(prompt.className).toContain('overflow-y-auto')
+      expect(screen.getByRole('button', { name: 'Pin to the top' })).toHaveFocus()
+      // Focus moving within the prompt, or back to its handle, keeps it open.
+      fireEvent.blur(screen.getByRole('button', { name: 'Pin to the top' }), { relatedTarget: screen.getByRole('button', { name: 'Turn off the sort and reorder' }) })
+      fireEvent.blur(screen.getByRole('button', { name: 'Pin to the top' }), { relatedTarget: h })
+      expect(screen.getByRole('dialog', { name: 'Move Partner API' })).toBeInTheDocument()
+      // Tab past its last button closes it.
+      fireEvent.blur(screen.getByRole('button', { name: 'Turn off the sort and reorder' }), { relatedTarget: screen.getByRole('button', { name: 'Elsewhere' }) })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      heightSpy.mockRestore()
+    }
+  })
+
   it('P pins or unpins the focused lane only while a sort is on', () => {
     const togglePin = vi.fn()
     const { unmount } = render(<Harness sorted notify={vi.fn()} announce={vi.fn()} togglePin={togglePin} />)

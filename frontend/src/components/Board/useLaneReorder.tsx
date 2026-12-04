@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import { saveBoardOrder } from "../../api/boards";
 import type { ToastApi } from "../../contexts/useToast";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
 import { ordinal } from "../../utils/laneSort";
@@ -189,7 +190,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   }, [sort, applySwimlaneOrder, byIds]);
 
   // ---- The "Lanes are sorted" prompt ----
-  const [prompt, setPrompt] = useState<{ lane: Swimlane; anchor: HTMLElement } | null>(null);
+  const [prompt, setPrompt] = useState<{ lane: Swimlane; anchor: HTMLElement; rect: { top: number; bottom: number; left: number } } | null>(null);
   const promptRef = useRef<HTMLDivElement | null>(null);
   const closePrompt = useCallback((refocus: boolean) => {
     setPrompt((p) => {
@@ -197,13 +198,26 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       return null;
     });
   }, []);
+  const dismissPrompt = useCallback(() => closePrompt(false), [closePrompt]);
+  // Placed from its measured height like the other anchored popovers (#1455): below the handle,
+  // else above it (a lane near the bottom of the screen), else pinned and scrolling. It closes
+  // when the handle moves under it (a resize or a scroll outside it).
+  const promptTop = useAnchoredPlacement(promptRef, {
+    anchor: prompt ? { top: prompt.rect.top, bottom: prompt.rect.bottom } : null,
+    onResize: dismissPrompt,
+    onOutsideScroll: dismissPrompt,
+  });
+  const promptPlaced = promptTop !== null;
   useEscapeStack(() => {
     if (!prompt) return false;
     closePrompt(true);
   }, LANE_SORTED_PROMPT_ESCAPE_PRIORITY);
+  // Focus moves in once placed: a browser ignores focus() on the hidden measuring pass.
+  useEffect(() => {
+    if (prompt && promptPlaced) promptRef.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [prompt, promptPlaced]);
   useEffect(() => {
     if (!prompt) return;
-    promptRef.current?.querySelector<HTMLElement>("button")?.focus();
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!promptRef.current?.contains(t) && !prompt.anchor.contains(t)) closePrompt(false);
@@ -214,7 +228,10 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   // The prompt is about a sort; once it is off there is nothing to ask.
   useEffect(() => { if (!sort) setPrompt(null); }, [sort]);
 
-  const openPrompt = useCallback((lane: Swimlane, anchor: HTMLElement) => setPrompt({ lane, anchor }), []);
+  const openPrompt = useCallback((lane: Swimlane, anchor: HTMLElement) => {
+    const r = anchor.getBoundingClientRect();
+    setPrompt({ lane, anchor, rect: { top: r.top, bottom: r.bottom, left: r.left } });
+  }, []);
 
   const onHandleKeyDown = useCallback((e: ReactKeyboardEvent<HTMLElement>, lane: Swimlane) => {
     const up = e.key === "ArrowUp";
@@ -280,7 +297,6 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   const field = sort ? laneSort.options.find((o) => o.key === sort.key)?.label ?? "a field" : "";
   let promptNode: ReactNode = null;
   if (prompt && sort) {
-    const r = prompt.anchor.getBoundingClientRect();
     const lane = prompt.lane;
     const pinned = sort.pins.includes(lane.id);
     const btn = "text-left text-sm text-fg px-3 py-1.5 min-h-8 max-sm:min-h-11 rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -291,8 +307,19 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
         aria-label={`Move ${lane.name}`}
         data-shortcut-scope
         data-testid="lane-sorted-prompt"
-        className="fixed z-50 w-80 max-w-[calc(100vw-32px)] rounded-lg border border-line bg-surface p-3 shadow-lg text-sm text-fg"
-        style={{ top: r.bottom + 4, left: Math.max(16, Math.min(r.left, window.innerWidth - 336)) }}
+        className="fixed z-50 w-80 max-w-[calc(100vw-32px)] overflow-y-auto rounded-lg border border-line bg-surface p-3 shadow-lg text-sm text-fg"
+        style={{
+          top: promptTop ?? 0,
+          left: clampLeftToVisible(prompt.rect.left, Math.min(320, window.innerWidth - 32), 16),
+          maxHeight: visibleMaxHeight(),
+          visibility: promptPlaced ? undefined : "hidden",
+        }}
+        // Focus leaving the prompt (Tab past its last button) closes it, as a click outside does.
+        // Focus going back to the handle that opened it does not.
+        onBlur={(e) => {
+          const next = e.relatedTarget as Node | null;
+          if (next && !e.currentTarget.contains(next) && !prompt.anchor.contains(next)) closePrompt(false);
+        }}
       >
         <p>Lanes are sorted by {field}, so they can't be dragged. To move {lane.name}:</p>
         <div className="mt-2 flex flex-col gap-1">
