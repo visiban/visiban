@@ -28,7 +28,7 @@ from visiban.permissions import (
     MustNotHavePendingPasswordChange,
     MustNotHavePendingUsernameChange,
 )
-from visiban.request_shape import coerce_int_id, require_json_object
+from visiban.request_shape import coerce_int_id, is_json_id, require_json_object
 
 from .. import broadcast as _broadcast
 from ..models import BoardMembership, Column, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet
@@ -303,7 +303,10 @@ class CustomFieldSetViewSet(viewsets.ModelViewSet):
         order = require_json_object(request).get("order", [])
         if not isinstance(order, list) or len(order) > CustomFieldSet.SET_CAP:
             raise drf_serializers.ValidationError({"order": "Expected a list of field set ids."})
-        order_ints = [coerce_int_id(i, field="order") for i in order]
+        # JSON integers only (#2863); see ``is_json_id``.
+        if not all(is_json_id(i) for i in order):
+            raise drf_serializers.ValidationError({"order": "Every entry must be a field set ID."})
+        order_ints = order
         with transaction.atomic():
             lock_board_row_or_404(board)
             rows = {r.pk: r for r in CustomFieldSet.objects.filter(board=board, pk__in=order_ints)}

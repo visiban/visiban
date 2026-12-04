@@ -3020,6 +3020,9 @@ ungroups the set's fields; it never deletes a field or a value.
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`. Ids on another board are ignored;
 sets not listed keep their relative order after the listed ones. **Response** the full list.
 
+Since 1.3 (#2863), every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
+`1.5`, `true` and `1e999`.
+
 ### `POST /api/v1/boards/{id}/field-sets/copy/`
 A one-time copy of a set from another board, with no link between the two. Requires board
 admin on this board and read access (any role) to the source board; a source board you

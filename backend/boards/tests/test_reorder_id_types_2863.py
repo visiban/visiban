@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from boards.models import (
     Board, BoardMembership, Card, CardChecklist, Column, CustomFieldDefinition,
-    Swimlane, SwimlaneCustomFieldDefinition,
+    CustomFieldSet, Swimlane, SwimlaneCustomFieldDefinition,
 )
 
 User = get_user_model()
@@ -34,6 +34,9 @@ class ReorderIdTypeTests(TestCase):
             SwimlaneCustomFieldDefinition.objects.create(board=self.board, name=n, field_type="text", position=i)
             for i, n in enumerate("IJ")
         ]
+        field_sets = [
+            CustomFieldSet.objects.create(board=self.board, name=n, position=i) for i, n in enumerate("KL")
+        ]
         base = f"/api/v1/boards/{self.board.pk}"
         self.endpoints = {
             f"{base}/columns/reorder/": columns,
@@ -41,6 +44,7 @@ class ReorderIdTypeTests(TestCase):
             f"{base}/cards/{card.pk}/checklist/reorder/": items,
             f"{base}/custom-fields/reorder/": fields,
             f"{base}/swimlane-custom-fields/reorder/": lane_fields,
+            f"{base}/field-sets/reorder/": field_sets,
         }
         self.client = APIClient()
         self.client.force_authenticate(self.admin)
@@ -69,13 +73,6 @@ class ReorderIdTypeTests(TestCase):
                     response = self._post(url, f'{{"order": {bad}}}')
                     self.assertEqual(response.status_code, 400, response.content)
                     self.assertEqual(self._positions(rows), [0, 1])
-
-    def test_field_set_reorder_refuses_non_integers_without_a_500(self):
-        # Field sets keep accepting digit strings; a very long one was a 500.
-        url = f"/api/v1/boards/{self.board.pk}/field-sets/reorder/"
-        for bad in ("1e999", "1.5", "true", '"' + "9" * 5000 + '"'):
-            with self.subTest(entry=bad[:12]):
-                self.assertEqual(self._post(url, f'{{"order": [{bad}]}}').status_code, 400)
 
     def test_a_list_of_json_integers_reorders(self):
         for url, rows in self.endpoints.items():
