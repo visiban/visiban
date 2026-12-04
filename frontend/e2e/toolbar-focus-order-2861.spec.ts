@@ -55,7 +55,12 @@ for (const children of [false, true]) {
       const sameRow = Math.abs(a.y - b.y) < 20
       expect(sameRow ? b.x > a.x : b.y > a.y, `"${b.name}" follows "${a.name}" in Tab order but not on screen`).toBe(true)
     }
-    // The connection status is the last thing drawn, and the last Tab stop.
-    expect(stops.at(-1)!.name).toMatch(/Offline|Connect|connection/i)
+    // Tier 1 (#2763): the connection status leads the board-wide controls, so it comes before Activity, and
+    // the ⋮ menu is the last thing drawn and the last Tab stop.
+    const statusAt = stops.findIndex((s) => /Offline|Connect|connection/i.test(s.name))
+    const activity = stops.findIndex((s) => s.name === 'Activity and history')
+    expect(statusAt).toBeGreaterThan(-1)
+    expect(statusAt).toBeLessThan(activity)
+    expect(stops.at(-1)!.name).toBe('More board actions')
   })
 }

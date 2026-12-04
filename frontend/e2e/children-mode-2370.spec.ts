@@ -74,7 +74,7 @@ for (const width of [390, 1440]) {
       if (width === 390) {
         await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('link', { name: 'Board' }).or(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board', exact: true }))).toBeInViewport()
       } else {
-        await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByTestId('children-board-total')).toHaveText('4 in progress')
+        await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByTestId('children-board-total')).toHaveText(/^4 in progress · /)
       }
       await expect(mode.getByRole('grid', { name: /children on Delivery, by parent/ })).toBeVisible()
       await expect(mode.getByRole('button', { name: '1 planned · Show' })).toHaveAttribute('aria-expanded', 'false')

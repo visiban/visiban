@@ -95,12 +95,15 @@ test.describe('Lens toolbar', () => {
     const boardTab = page.getByRole('button', { name: 'Board', exact: true })
     await expect(boardTab).toBeVisible({ timeout: 30_000 })
     await showsView(page, 'Board')
-    const base = await boxOf(boardTab)
+    // The tab strip's own box, not the Board tab: tier 1's controls share the phone row on every tab (#2763), so the
+    // strip scrolls the active tab into view and the Board tab may sit scrolled left inside it.
+    const strip = page.getByTestId('view-tab-strip')
+    const base = await boxOf(strip)
     for (const view of ['Summary', 'History', 'Analytics'] as const) {
       await page.goto(`/boards/${BOARD_FULL.id}?view=${view.toLowerCase()}`, { timeout: 60_000 })
       await showsView(page, view)
       await showsContent(page, view)
-      const box = await boxOf(page.getByRole('button', { name: 'Board', exact: true }))
+      const box = await boxOf(strip)
       expect(Math.abs(box.y - base.y), `${view} tab y`).toBeLessThanOrEqual(1)
       expect(Math.abs(box.x - base.x), `${view} tab x`).toBeLessThanOrEqual(1)
       const noSideScroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)

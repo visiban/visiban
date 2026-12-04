@@ -63,7 +63,8 @@ interface Props {
   /** The board's stale threshold: a collapsed band reads "Work idle Nd" past it (the card rollup's idle rule). */
   stalenessDays?: number;
   /** Desktop: the host draws the board total beside the Show control; without it the view draws its own line. */
-  onBoardTotal?: (inProgress: number | null) => void;
+  /** The board-wide in-progress count and its blocked label ("none blocked", "3 blocked"), for tier 2 (#2763). */
+  onBoardTotal?: (inProgress: number | null, blockedLabel?: string | null) => void;
 }
 
 // 44px on phone and under a coarse pointer at any width; 32px only for a fine pointer from `sm` up (#2370 ruling).
@@ -379,7 +380,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const boardTotal = head ? shownInProgress(head.board_total) : null;
   // Layout effects (#2814): the board header's "N in progress" commits in the same paint as the grid it counts. A
   // passive effect runs after that paint for a read's update, so the header drew a frame late and popped in.
-  useLayoutEffect(() => { onBoardTotal?.(boardTotal); }, [boardTotal, onBoardTotal]);
+  const boardBlocked = head ? laneBlockedLabel(head.board_total) : null;
+  useLayoutEffect(() => { onBoardTotal?.(boardTotal, boardBlocked); }, [boardTotal, boardBlocked, onBoardTotal]);
   useLayoutEffect(() => () => onBoardTotal?.(null), [onBoardTotal]);
 
   // Escape leaves the grid (board tier, below the View menu's 25): focus goes to the lane's collapse button.

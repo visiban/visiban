@@ -71,8 +71,6 @@ import type { OverflowItem } from "../Layout/OverflowMenu";
 import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
 import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
-import ActiveMark from "../Common/ActiveMark";
-import { segmentPadding } from "../Common/segmentPadding";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
@@ -2880,7 +2878,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // The Children lane action's counts (#2370 way in 1), read only in Cards mode on the Board tab.
   const childrenLaneCounts = useChildrenLaneCounts(board.id, childrenModeAvailable && !childrenMode && view === "board", null, childrenViewTick);
   const [childrenEditLaneId, setChildrenEditLaneId] = useState<number | null>(null);
-  const [childrenTotal, setChildrenTotal] = useState<number | null>(null);
+  const [childrenTotal, setChildrenTotalState] = useState<number | null>(null);
+  // "none blocked" / "3 blocked" / "All blocked" for tier 2's board-wide count (#2763).
+  const [childrenBlocked, setChildrenBlocked] = useState<string | null>(null);
+  const setChildrenTotal = useCallback((n: number | null, blocked?: string | null) => {
+    setChildrenTotalState(n);
+    setChildrenBlocked(blocked ?? null);
+  }, []);
   const childrenEditLane = childrenMode && isAdmin ? board.swimlanes.find((l) => l.id === childrenEditLaneId) ?? null : null;
   const [childrenOptions, setChildrenOptionsState] = useState<ChildrenModeOptions>(() => loadChildrenOptions(board.id));
   const setChildrenOptions = useCallback((next: ChildrenModeOptions) => {
@@ -3748,8 +3752,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           aria-label="Activity and history"
           aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "\\" })}
           data-tour-step="history"
-          className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
-            drawerOpen ? "text-info-on-tint bg-info/10 border-info/40" : "text-fg border-line-strong hover:bg-surface-hover"
+          className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${
+            drawerOpen ? "text-info-on-tint bg-info/10" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
           }`}
         >
           {ActivityDrawerIcon}
@@ -3762,7 +3766,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <button type="button"
             onClick={() => setShowExport(true)}
             aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, shift: true, key: "E" })}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 text-fg border-line-strong hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             {ExportIcon}
             {/* Icon-only on phones, like Activity; the text stays in the DOM as the accessible name (WCAG 2.5.3). */}
@@ -3775,7 +3779,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           <button type="button"
             onClick={() => setShowSettings(true)}
             aria-keyshortcuts={formatAriaKeyshortcuts({ mod: true, key: "," })}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded border transition shrink-0 text-fg border-line-strong hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 max-sm:h-11 max-sm:min-w-11 max-sm:px-0 text-sm rounded transition shrink-0 text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
           >
             {SettingsIcon}
             <span className="max-sm:sr-only">Settings</span>
@@ -3794,6 +3798,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const liveStatus = (
       <ConnectionStatus
         hideWhenHealthyOnPhone
+        // A phone hides the healthy status; `contents` keeps its empty wrapper from taking a flex gap in the one
+        // row, where 4px decides whether the Board tab fits at 320px (#2395).
+        className="sm:mr-1 max-sm:contents"
         status={socketStatus}
         lastEventAt={socketLastEventAt}
         reconnectAttempt={socketReconnectAttempt}
@@ -3915,20 +3922,27 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   );
   // The tab shell every non-Board branch shares: tier 1 (tabs, then the board-wide controls) over the tab's
   // content, which the Activity drawer overlays as it does the board grid.
+  // Live first, then the borderless Activity, Export and Settings, then ⋮ (#2763 tier 1). On a phone Live shows only
+  // when the connection is not healthy (hideWhenHealthyOnPhone).
+  const tierOneRight = (
+    <div data-testid="board-actions" className="flex items-center gap-1 shrink-0">
+      {liveStatus}
+      {tierOneButtons}
+    </div>
+  );
   const tabShell = (content: React.ReactNode, tabControls?: React.ReactNode) => (
     <div className="relative flex-1 flex flex-col min-h-0">
-      <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
-        <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
+      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+        <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${tabControls ? "" : "max-sm:flex-nowrap"}`}>
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
           <div className="flex-1 max-sm:hidden" />
           {/* On a phone the tab's own controls take a full row under tier 1, so they come last in the DOM too (#2861). */}
           {!isPhone && tabControls}
-          <div className="flex items-center gap-2 max-sm:gap-1 shrink-0">{tierOneButtons}</div>
+          {tierOneRight}
+          {isPhone && tabControls}
         </div>
-        <div className="flex items-center shrink-0 ml-auto max-sm:ml-0">{liveStatus}</div>
-        {isPhone && tabControls}
       </nav>
       {cardActionNotice}
       <div className="relative flex-1 flex flex-col min-h-0">
@@ -4080,25 +4094,192 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;
 
-  // Rendered before the view tabs on a phone (its own row above them) and after them elsewhere: DOM order
-  // follows what is on screen, so the toolbar never uses CSS `order` (WCAG 2.4.3, #2861).
+  // Tier 2's Cards / Children / Matrix switch (#2763): equal w-24 segments with the label centered, the active one
+  // shown by fill alone, so switching never changes the control's width. No visible "Show" label; the group keeps
+  // its name. On a phone it is its own row above the view tabs, rendered there so DOM order follows what is on
+  // screen and the toolbar never uses CSS `order` (WCAG 2.4.3, #2861).
   const showModeControl = boardLayouts.length > 1 && view === "board" && (
-    <div role="group" aria-label="Show" data-testid="show-mode" className="flex items-center gap-1.5 max-sm:basis-full max-sm:pt-1">
-      <span className="text-xs text-fg-secondary">Show</span>
-      <div className="flex border border-line-strong rounded overflow-hidden">
-        {boardLayouts.map((m, i) => (
+    <div role="group" aria-label="Show on board" data-testid="show-mode" className="flex max-sm:basis-full max-sm:pt-1">
+      <div className="inline-flex rounded-md border border-line-boundary p-0.5 gap-0.5">
+        {boardLayouts.map((m) => (
           <button
             key={m}
             type="button"
             aria-pressed={m === currentLayout}
             onClick={() => setShowMode(m)}
-            className={`text-sm ${segmentPadding(m === currentLayout, "px-3")} h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
+            className={`w-24 inline-flex items-center justify-center text-sm rounded h-11 sm:[@media(pointer:fine)]:h-7 ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
           >
-            <span className="inline-flex items-center gap-1">{m === currentLayout && <ActiveMark active />}{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
+            {m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}
           </button>
         ))}
       </div>
     </div>
+  );
+
+  // Filters and View open panels over the board, so they stay bordered and live in tier 2 (#2763); on a phone they
+  // stay in the one toolbar row (#2348).
+  const filtersAndView = (
+    <>
+              {childrenMode ? (
+                // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
+                // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
+                // options, as the design ruling says, and opens them directly.
+                isPhone && (
+                  <button
+                    type="button"
+                    data-filters-trigger
+                    aria-haspopup="dialog"
+                    aria-label="View options"
+                    onClick={(e) => openViewFromFilter(e.currentTarget)}
+                    className="inline-flex items-center justify-center h-11 min-w-11 rounded border border-line-strong text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+                  >
+                    {FilterIcon}
+                  </button>
+                )
+              ) : (
+              <FilterPanel
+                phoneOrder={isPhone}
+                currentUserId={currentUser?.id ?? null}
+                board={board}
+                filters={effectiveFilters}
+                onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
+                onChangeUndoable={changeWithUndo}
+                request={panelRequest}
+                resultCount={filterResultCount}
+                appliedFilter={appliedFilter}
+                activeCount={activeCount}
+                icon={FilterIcon}
+                savedFilters={savedFilters}
+                savedFiltersLoading={savedFiltersLoading}
+                activeFilterId={activeFilterId}
+                onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setAppliedFilterId(sf.id); }}
+                filterBarShown={showFilters}
+                onToggleFilterBar={() => setShowFilters((v) => !v)}
+                onOpenLaneFilters={openLaneFilters}
+                laneCardFilterActive={filteredCardIds !== null}
+                ignoredLaneRuleCount={ignoredLaneRuleCount}
+                onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
+                userDateFormat={userDateFormat}
+                onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
+              />
+              )}
+              <span ref={presetPickerRef} className="contents">
+                <BoardViewMenu
+                  icon={ViewMenuIcon}
+                  phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
+                  childrenOptions={childrenMode ? (
+                    <div role="group" aria-label="Children" className="space-y-2">
+                      <div>
+                      <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Lanes</span>
+                      <SingleSelectDropdown<number>
+                        label="Lanes"
+                        ariaLabel="Lanes"
+                        portalMenu
+                        className="w-full"
+                        escapePriority={26}
+                        options={[{ value: 0, label: "All lanes" }, ...board.swimlanes.map((l) => ({ value: l.id, label: l.name }))]}
+                        selected={focusedSwimlaneId ?? 0}
+                        onChange={(v) => setChildrenFocus(v ? v : null)}
+                      />
+                      </div>
+                      {/* Phone: switches in the Filter and view sheet (canvas 2f g); desktop: the View menu's checkbox rows. */}
+                      {([["showDone", "Show done cards"], ["blockedOnly", "Blocked only"]] as const).map(([key, label]) => isPhone ? (
+                        <div key={key} className="flex min-h-11 flex-col justify-center">
+                          <ToggleField label={label} checked={childrenOptions[key]} onChange={(v) => setChildrenOptions({ ...childrenOptions, [key]: v })} />
+                        </div>
+                      ) : (
+                        <label key={key} className="flex items-center gap-2 text-sm text-fg min-h-11 sm:[@media(pointer:fine)]:min-h-8">
+                          <input type="checkbox" className="accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis" checked={childrenOptions[key]} onChange={(e) => setChildrenOptions({ ...childrenOptions, [key]: e.target.checked })} />
+                          {label}
+                        </label>
+                      ))}
+                      <div>
+                      <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Planned</span>
+                      <SingleSelectDropdown<PlannedOption>
+                        label="Planned"
+                        ariaLabel="Planned"
+                        portalMenu
+                        className="w-full"
+                        escapePriority={26}
+                        options={[{ value: "any", label: "Any" }, { value: "hide", label: "Hide planned" }, { value: "only", label: "Only planned" }]}
+                        selected={childrenOptions.planned}
+                        onChange={(v) => setChildrenOptions({ ...childrenOptions, planned: v ?? "any" })}
+                      />
+                      </div>
+                    </div>
+                  ) : undefined}
+                  presetPicker={
+                    <SingleSelectDropdown<BoardPresetId>
+                      label="Preset"
+                      ariaLabel={activePreset ? "Preset" : undefined}
+                      ariaLabelDetail={presetModified ? "modified" : undefined}
+                      optionRole="menuitemradio"
+                      triggerPrefix={PresetIcon}
+                      portalMenu
+                      className="w-full"
+                      labelClassName="truncate min-w-0"
+                      triggerTitle={activePreset?.name}
+                      escapePriority={26}
+                      options={presetOptions}
+                      selected={activePreset?.id ?? null}
+                      onChange={handlePresetChange}
+                      triggerSuffix={
+                        presetModified ? (
+                          <span data-testid="preset-modified-tag" className="shrink-0 border border-dashed border-line-strong rounded px-1 text-fg-secondary">
+                            Modified
+                          </span>
+                        ) : undefined
+                      }
+                      menuHeader={
+                        presetModified && activePreset ? (
+                          <>
+                            <span className="block font-medium text-fg-secondary">Modified from “{activePreset.name}”</span>
+                            {boardPreset.differences.map((d) => (
+                              <span key={d.element} className="block">{formatPresetDifference(d)}</span>
+                            ))}
+                          </>
+                        ) : undefined
+                      }
+                      menuActions={presetMenuActions}
+                    />
+                  }
+                  density={effectiveCardDensity}
+                  onDensityChange={setCardDensityOverride}
+                  cardLayout={cardLayout}
+                  onCardLayoutChange={setCardLayout}
+                  overlayPicker={
+                    <SingleSelectDropdown
+                      label="Overlay"
+                      triggerPrefix={OverlayIcon}
+                      portalMenu
+                      className="w-full"
+                      escapePriority={26}
+                      unselectedLabel="None"
+                      ariaLabel="Overlay"
+                      options={gridOverlayOptions}
+                      selected={gridOverlayId === NONE_OVERLAY_ID ? null : gridOverlayId}
+                      onChange={handleGridOverlayChange}
+                    />
+                  }
+                  allSwimlanesCollapsed={allLanesCollapsed}
+                  allSwimlanesExpanded={allSwimlanesExpanded}
+                  allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
+                  allColumnsExpanded={allColumnsExpanded}
+                  laneCount={board.swimlanes.length}
+                  columnCount={board.columns.length}
+                  onCollapseSwimlanes={onHideAllSwimlanes}
+                  onExpandSwimlanes={onShowAllSwimlanes}
+                  onCollapseColumns={onHideAllColumns}
+                  onExpandColumns={onShowAllColumns}
+                  showArchived={showArchived}
+                  onToggleArchived={() => setShowArchived((v) => !v)}
+                  showSubColumns={showSubColumns}
+                  onShowSubColumnsChange={board.columns.some((element) => isGatedStage(element)) ? setShowSubColumns : undefined}
+                  cardFieldNames={board.custom_field_definitions.filter(isPinnedValueField).map((d) => d.name)}
+                  onChangeCardFields={isAdmin ? openCardFields : undefined}
+                />
+              </span>
+    </>
   );
 
   return (
@@ -4113,183 +4294,34 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* Phone (#2348): one 44px row, the tabs scrolling inside their own box with Filter, Activity and More after them, so the chrome is header + tab strip (about 92px) and the strip sits at the same y as the other views' (#2349). */}
       {/* A board whose cards can have children adds the Show control as its own phone row above the tabs (canvas 6b):
           beside five action buttons it would squeeze the view tabs to nothing. */}
-      <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${boardLayouts.length > 1 && view === "board" ? "" : "max-sm:flex-nowrap"}`}>
-        <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
+      <nav aria-label="Board toolbar" className="shrink-0 bg-surface border-b border-line">
+        {/* Tier 1 (#2763): the board as a whole, the same row on every tab (see tabShell). */}
+        <div data-testid="board-toolbar" className={`min-h-10 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 max-sm:gap-x-1 ${isPhone && showModeControl ? "" : "max-sm:flex-nowrap"}`}>
           {isPhone && showModeControl}
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
-          {!isPhone && showModeControl}
-          {childrenMode && view === "board" && !isPhone && childrenTotal != null && (
-            <span data-testid="children-board-total" className="text-xs text-fg-secondary">{childrenTotal} in progress</span>
-          )}
+          {/* Phone (#2348): one 44px row, so Filter (the route to View) stays beside the tabs instead of a tier 2 row. */}
+          {isPhone && <div className="flex items-center gap-1 shrink-0">{filtersAndView}</div>}
           <div className="flex-1 max-sm:hidden" />
-          <div className="flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:gap-1 max-sm:shrink-0">
-            {childrenMode ? (
-              // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
-              // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
-              // options, as the design ruling says, and opens them directly.
-              isPhone && (
-                <button
-                  type="button"
-                  data-filters-trigger
-                  aria-haspopup="dialog"
-                  aria-label="View options"
-                  onClick={(e) => openViewFromFilter(e.currentTarget)}
-                  className="inline-flex items-center justify-center h-11 min-w-11 rounded border border-line-strong text-fg hover:bg-surface-hover shrink-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                >
-                  {FilterIcon}
-                </button>
-              )
-            ) : (
-            <FilterPanel
-              phoneOrder={isPhone}
-              currentUserId={currentUser?.id ?? null}
-              board={board}
-              filters={effectiveFilters}
-              onChange={(next) => { endFilterUndoRun(); setFilters(next); }}
-              onChangeUndoable={changeWithUndo}
-              request={panelRequest}
-              resultCount={filterResultCount}
-              appliedFilter={appliedFilter}
-              activeCount={activeCount}
-              icon={FilterIcon}
-              savedFilters={savedFilters}
-              savedFiltersLoading={savedFiltersLoading}
-              activeFilterId={activeFilterId}
-              onLoadSaved={(sf) => { endFilterUndoRun(); setFilters(hydrateFilter(sf)); setAppliedFilterId(sf.id); }}
-              filterBarShown={showFilters}
-              onToggleFilterBar={() => setShowFilters((v) => !v)}
-              onOpenLaneFilters={openLaneFilters}
-              laneCardFilterActive={filteredCardIds !== null}
-              ignoredLaneRuleCount={ignoredLaneRuleCount}
-              onSaveFilter={(name) => { endFilterUndoRun(); return saveFilter(name, effectiveFilters); }}
-              userDateFormat={userDateFormat}
-              onOpenViewOptions={isPhone ? openViewFromFilter : undefined}
-            />
+          {tierOneRight}
+        </div>
+        {/* Tier 2 (#2763): only on the Board tab, so nothing jumps between tabs. */}
+        {!isPhone && (
+          <div data-testid="board-controls" className="min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 border-t border-line">
+            {showModeControl}
+            {/* Children mode only (board-grid Rule 19): the board-wide count, labeled, from board_total. */}
+            {childrenMode && childrenTotal != null && (
+              <span data-testid="children-board-total" className="text-sm text-fg-secondary">
+                <span className="font-semibold text-fg">{childrenTotal}</span> in progress{childrenBlocked ? ` · ${childrenBlocked}` : ""}
+              </span>
             )}
-            <span ref={presetPickerRef} className="contents">
-              <BoardViewMenu
-                icon={ViewMenuIcon}
-                phoneHandoff={isPhone ? { openRequest: viewOpenRequest, anchorRef: filterTriggerRef } : undefined}
-                childrenOptions={childrenMode ? (
-                  <div role="group" aria-label="Children" className="space-y-2">
-                    <div>
-                    <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Lanes</span>
-                    <SingleSelectDropdown<number>
-                      label="Lanes"
-                      ariaLabel="Lanes"
-                      portalMenu
-                      className="w-full"
-                      escapePriority={26}
-                      options={[{ value: 0, label: "All lanes" }, ...board.swimlanes.map((l) => ({ value: l.id, label: l.name }))]}
-                      selected={focusedSwimlaneId ?? 0}
-                      onChange={(v) => setChildrenFocus(v ? v : null)}
-                    />
-                    </div>
-                    {/* Phone: switches in the Filter and view sheet (canvas 2f g); desktop: the View menu's checkbox rows. */}
-                    {([["showDone", "Show done cards"], ["blockedOnly", "Blocked only"]] as const).map(([key, label]) => isPhone ? (
-                      <div key={key} className="flex min-h-11 flex-col justify-center">
-                        <ToggleField label={label} checked={childrenOptions[key]} onChange={(v) => setChildrenOptions({ ...childrenOptions, [key]: v })} />
-                      </div>
-                    ) : (
-                      <label key={key} className="flex items-center gap-2 text-sm text-fg min-h-11 sm:[@media(pointer:fine)]:min-h-8">
-                        <input type="checkbox" className="accent-primary focus:outline-none focus:ring-2 focus:ring-primary-emphasis" checked={childrenOptions[key]} onChange={(e) => setChildrenOptions({ ...childrenOptions, [key]: e.target.checked })} />
-                        {label}
-                      </label>
-                    ))}
-                    <div>
-                    <span aria-hidden="true" className="block text-xs text-fg-secondary mb-1">Planned</span>
-                    <SingleSelectDropdown<PlannedOption>
-                      label="Planned"
-                      ariaLabel="Planned"
-                      portalMenu
-                      className="w-full"
-                      escapePriority={26}
-                      options={[{ value: "any", label: "Any" }, { value: "hide", label: "Hide planned" }, { value: "only", label: "Only planned" }]}
-                      selected={childrenOptions.planned}
-                      onChange={(v) => setChildrenOptions({ ...childrenOptions, planned: v ?? "any" })}
-                    />
-                    </div>
-                  </div>
-                ) : undefined}
-                presetPicker={
-                  <SingleSelectDropdown<BoardPresetId>
-                    label="Preset"
-                    ariaLabel={activePreset ? "Preset" : undefined}
-                    ariaLabelDetail={presetModified ? "modified" : undefined}
-                    optionRole="menuitemradio"
-                    triggerPrefix={PresetIcon}
-                    portalMenu
-                    className="w-full"
-                    labelClassName="truncate min-w-0"
-                    triggerTitle={activePreset?.name}
-                    escapePriority={26}
-                    options={presetOptions}
-                    selected={activePreset?.id ?? null}
-                    onChange={handlePresetChange}
-                    triggerSuffix={
-                      presetModified ? (
-                        <span data-testid="preset-modified-tag" className="shrink-0 border border-dashed border-line-strong rounded px-1 text-fg-secondary">
-                          Modified
-                        </span>
-                      ) : undefined
-                    }
-                    menuHeader={
-                      presetModified && activePreset ? (
-                        <>
-                          <span className="block font-medium text-fg-secondary">Modified from “{activePreset.name}”</span>
-                          {boardPreset.differences.map((d) => (
-                            <span key={d.element} className="block">{formatPresetDifference(d)}</span>
-                          ))}
-                        </>
-                      ) : undefined
-                    }
-                    menuActions={presetMenuActions}
-                  />
-                }
-                density={effectiveCardDensity}
-                onDensityChange={setCardDensityOverride}
-                cardLayout={cardLayout}
-                onCardLayoutChange={setCardLayout}
-                overlayPicker={
-                  <SingleSelectDropdown
-                    label="Overlay"
-                    triggerPrefix={OverlayIcon}
-                    portalMenu
-                    className="w-full"
-                    escapePriority={26}
-                    unselectedLabel="None"
-                    ariaLabel="Overlay"
-                    options={gridOverlayOptions}
-                    selected={gridOverlayId === NONE_OVERLAY_ID ? null : gridOverlayId}
-                    onChange={handleGridOverlayChange}
-                  />
-                }
-                allSwimlanesCollapsed={allLanesCollapsed}
-                allSwimlanesExpanded={allSwimlanesExpanded}
-                allColumnsCollapsed={board.columns.length > 0 && collapsedColumnIds.size >= board.columns.length}
-                allColumnsExpanded={allColumnsExpanded}
-                laneCount={board.swimlanes.length}
-                columnCount={board.columns.length}
-                onCollapseSwimlanes={onHideAllSwimlanes}
-                onExpandSwimlanes={onShowAllSwimlanes}
-                onCollapseColumns={onHideAllColumns}
-                onExpandColumns={onShowAllColumns}
-                showArchived={showArchived}
-                onToggleArchived={() => setShowArchived((v) => !v)}
-                showSubColumns={showSubColumns}
-                onShowSubColumnsChange={board.columns.some((element) => isGatedStage(element)) ? setShowSubColumns : undefined}
-                cardFieldNames={board.custom_field_definitions.filter(isPinnedValueField).map((d) => d.name)}
-                onChangeCardFields={isAdmin ? openCardFields : undefined}
-              />
-            </span>
-            {tierOneButtons}
+            <div className="flex-1" />
+            <div className="flex items-center gap-2 flex-wrap">
+              {filtersAndView}
+            </div>
           </div>
-        </div>
-        <div className="flex items-center shrink-0 ml-auto max-sm:ml-0">
-          {liveStatus}
-        </div>
+        )}
       </nav>
 
       {/* #2697 — on a phone the result count is its own line under the toolbar, so the one-line bar keeps its width. */}

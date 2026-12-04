@@ -742,9 +742,9 @@ describe('BoardView', () => {
     render(<BoardView {...defaultProps()} />)
     await showFilterBar()
     const filterBar = screen.getByTestId('filter-bar')
-    const toolbar = screen.getByTestId('board-toolbar')
-    // FilterBar should not be a descendant of the toolbar row
-    expect(toolbar.contains(filterBar)).toBe(false)
+    // FilterBar should not be a descendant of either toolbar tier (#2763)
+    expect(screen.getByTestId('board-toolbar').contains(filterBar)).toBe(false)
+    expect(screen.getByTestId('board-controls').contains(filterBar)).toBe(false)
   })
 
   it('renders Filters button', () => {
@@ -3121,13 +3121,16 @@ describe('BoardView', () => {
   })
 
   describe('toolbar zone layout', () => {
-    it('toolbar carries tabs plus Filter, View and Activity buttons, with no zone dividers (#2269)', () => {
+    it('tier 1 carries tabs and Activity, tier 2 Filter and View, with no zone dividers (#2269, #2763)', () => {
       render(<BoardView {...defaultProps()} />)
       const toolbar = screen.getByTestId('board-toolbar')
+      const controls = screen.getByTestId('board-controls')
       expect(toolbar.querySelectorAll('.w-px')).toHaveLength(0)
+      expect(controls.querySelectorAll('.w-px')).toHaveLength(0)
       expect(within(toolbar).getByRole('button', { name: 'Board' })).toHaveAttribute('aria-current', 'page')
-      for (const name of [/^Filters/, 'View', 'Activity and history']) {
-        expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument()
+      expect(within(toolbar).getByRole('button', { name: 'Activity and history' })).toBeInTheDocument()
+      for (const name of [/^Filters/, 'View']) {
+        expect(within(controls).getByRole('button', { name })).toBeInTheDocument()
       }
       // Controls that left the toolbar are not direct buttons any more.
       expect(screen.queryByRole('button', { name: 'Show archived cards' })).not.toBeInTheDocument()
@@ -3180,19 +3183,18 @@ describe('BoardView', () => {
       expect(statusRegions.length).toBeGreaterThanOrEqual(1)
     })
 
-    it('Row 2 is a <nav> landmark labeled "Board toolbar" with a 40px minimum height', () => {
+    it('Row 2 is a <nav> landmark labeled "Board toolbar" whose tier 1 row has a 40px minimum height', () => {
       render(<BoardView {...defaultProps()} />)
       const nav = screen.getByRole('navigation', { name: 'Board toolbar' })
       expect(nav.tagName).toBe('NAV')
-      expect(nav.className).toMatch(/(^|\s)min-h-10(\s|$)/)
+      expect(screen.getByTestId('board-toolbar').className).toMatch(/(^|\s)min-h-10(\s|$)/)
       expect(nav.className).toMatch(/bg-surface/)
     })
 
     it('the toolbar row wraps instead of scrolling sideways', () => {
       render(<BoardView {...defaultProps()} />)
-      const nav = screen.getByRole('navigation', { name: 'Board toolbar' })
-      const row = screen.getByTestId('board-toolbar')
-      for (const el of [nav, row]) {
+      expect(screen.getByRole('navigation', { name: 'Board toolbar' }).className).not.toMatch(/overflow-x-auto|min-w-max/)
+      for (const el of [screen.getByTestId('board-toolbar'), screen.getByTestId('board-controls')]) {
         expect(el.className).toMatch(/(^|\s)flex-wrap(\s|$)/)
         expect(el.className).not.toMatch(/overflow-x-auto|min-w-max/)
       }

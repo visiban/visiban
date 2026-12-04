@@ -5,13 +5,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import BoardView from '../components/Board/BoardView'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
-import { getLensConnection } from '../api/gitLens'
 
 
 vi.mock('@dnd-kit/core', () => ({
@@ -308,8 +307,8 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
     })
   }
 
-  it('a viewer sees neither Export (export_min_role editor) nor Settings on any tab', () => {
-    mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'editor' }) })
+  it('a viewer sees neither Export (export_min_role admin) nor Settings on any tab', () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'admin' }) })
     for (const tab of TABS) {
       const { unmount } = render(<MemoryRouter initialEntries={[urlFor(tab)]}><BoardView /></MemoryRouter>)
       expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
@@ -318,4 +317,47 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
       unmount()
     }
   })
+})
+
+describe('the two tiers (#2763)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    mockBoardContextValue = defaultContext({ board: makeBoard() })
+  })
+
+  it('tier 1 reads Live, Activity, Export, Settings, then ⋮, after the tabs', () => {
+    mount('/boards/1')
+    const actions = screen.getByTestId('board-actions')
+    const names = [...actions.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent?.trim())
+    const order = ['Activity and history', 'Export', 'Settings', 'More board actions'].map((n) => names.findIndex((x) => x?.startsWith(n)))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    // The connection status leads the group: everything else in it follows the status.
+    const status = actions.querySelector('[data-tour-step="live-indicator"]')!
+    expect(status).not.toBeNull()
+    expect(status.compareDocumentPosition(screen.getByRole('button', { name: 'Activity and history' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // After the tabs, in the same tier 1 row.
+    expect(screen.getByTestId('board-toolbar').contains(actions)).toBe(true)
+  })
+
+  it('Activity, Export and Settings are borderless; Filters and View stay bordered in tier 2', () => {
+    mount('/boards/1')
+    for (const name of ['Activity and history', 'Export', 'Settings']) {
+      expect(screen.getByRole('button', { name }).className).not.toMatch(/(^|\s)border(\s|$)/)
+    }
+    const tier2 = screen.getByTestId('board-controls')
+    expect(within(tier2).getByRole('button', { name: /^Filters/ })).toBeInTheDocument()
+    expect(within(tier2).getByRole('button', { name: 'View' })).toBeInTheDocument()
+    expect(within(screen.getByTestId('board-toolbar')).queryByRole('button', { name: /^Filters/ })).toBeNull()
+  })
+
+  for (const tab of ['summary', 'analytics', 'history'] as const) {
+    it(`tier 2 does not render on ${tab}, and tier 1 does`, () => {
+      mount(`/boards/1?view=${tab}`)
+      expect(screen.queryByTestId('board-controls')).toBeNull()
+      expect(screen.getByTestId('board-actions')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
+    })
+  }
 })
