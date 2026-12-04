@@ -57,6 +57,11 @@ RUN pip install --no-cache-dir --no-index --no-deps --only-binary :all: /wheels/
 
 COPY . .
 
+# Fewer glibc malloc arenas (#2879): with the default (8 per core) much of the memory
+# one request frees stays resident in daphne. Override at run time with the same
+# variable; "0" or an empty value restores glibc's own default.
+ENV MALLOC_ARENA_MAX=2
+
 # Create /app/media and /app/staticfiles so they are owned by the service user
 # before docker-compose.prod.yml's named volumes mount over them. Without the
 # mkdir, Docker creates the mount point root:root on first boot and

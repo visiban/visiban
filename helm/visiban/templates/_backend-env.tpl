@@ -150,6 +150,11 @@ In-pod callers (probes, helm tests) send an explicit Host instead; see the
 - name: ANALYTICS_MAX_CONCURRENT
   {{- /* #2428. int64 before quote as above; the fallback covers `--reuse-values` from a release without the key. The schema keeps both at least 1. */}}
   value: {{ (hasKey $ctx.Values.backend.settings "analyticsMaxConcurrent" | ternary $ctx.Values.backend.settings.analyticsMaxConcurrent 1) | int64 | quote }}
+{{- if hasKey $ctx.Values.backend.settings "mallocArenaMax" }}
+- name: MALLOC_ARENA_MAX
+  {{- /* #2879. hasKey, not `with`: 0 (glibc's default) is a real value. Without the key (`--reuse-values`) nothing renders and the image's own value of 2 applies. */}}
+  value: {{ $ctx.Values.backend.settings.mallocArenaMax | int64 | quote }}
+{{- end }}
 - name: ANALYTICS_MAX_MOVEMENTS
   value: {{ (hasKey $ctx.Values.backend.settings "analyticsMaxMovements" | ternary $ctx.Values.backend.settings.analyticsMaxMovements 150000) | int64 | quote }}
 - name: ANALYTICS_MAX_SECONDS

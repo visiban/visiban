@@ -161,6 +161,11 @@
               "minimum": 1,
               "description": "ANALYTICS_MAX_CONCURRENT: analytics requests computed at once per backend process (#2428)."
             },
+            "mallocArenaMax": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "MALLOC_ARENA_MAX: glibc malloc arenas for the backend process (#2879). 0 = glibc's default."
+            },
             "analyticsMaxMovements": {
               "type": "integer",
               "minimum": 1,

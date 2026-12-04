@@ -6952,6 +6952,10 @@ nightly-load-test:
     LOAD_TEST_SERVER: "runserver"
     # ANALYTICS_MAX_CONCURRENT the exit-run server starts with (the shipped default is 1).
     LOAD_TEST_EXIT_MAX_CONCURRENT: "1"
+    # MALLOC_ARENA_MAX the exit-run server starts with: the value the backend images set
+    # (#2879). This job runs on a python image, not ours, so it must pass it itself. "0"
+    # measures glibc's default. The scheduled nightly's runserver is not given it.
+    LOAD_TEST_EXIT_MALLOC_ARENA_MAX: "2"
     # Overview opens fired together, one per distinct burst user, and how many times. Must exceed
     # the cap above plus the server's 4 waiters (analytics_admission.MAX_WAITERS), or no refusal is forced.
     LOAD_TEST_EXIT_CONCURRENT_OPENS: "8"
@@ -7043,6 +7047,7 @@ nightly-load-test:
     - |
       if [ "${LOAD_TEST_EXIT_RUN}" = "true" ]; then
         DEBUG=False ANALYTICS_MAX_CONCURRENT="${LOAD_TEST_EXIT_MAX_CONCURRENT}" \
+          MALLOC_ARENA_MAX="${LOAD_TEST_EXIT_MALLOC_ARENA_MAX}" \
           CORS_ALLOWED_ORIGINS="https://loadtest.invalid" \
           daphne -b 0.0.0.0 -p 8000 visiban.asgi:application > "${CI_PROJECT_DIR}/nightly-load-test-server.log" 2>&1 &
       else
