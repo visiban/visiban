@@ -72,16 +72,16 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 | **Analytics** *(beta)* | Cycle time, throughput, cumulative flow and WIP age charts *(new in 1.3)*, dwell-time heatmap per stage, stalled-card detection, 7/30-day throughput velocity, CSV export. [→ Analytics](https://docs.visiban.com/next/features/analytics/) |
 | **Real-time sync** | WebSocket-powered — card moves, edits, and structural changes appear instantly for all connected users. [→ Real-time](https://docs.visiban.com/next/features/realtime/) |
 | **Groups & RBAC** | Boards live inside nested groups (access is inherited through up to 6 levels; creating a subgroup or moving a group past that depth is refused). Four roles — admin, member, collaborator, viewer — plus a moderator entitlement, with automatic group inheritance. [→ Groups](https://docs.visiban.com/next/features/groups/) |
-| **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Board guide](https://docs.visiban.com/next/features/cards/#cards) |
+| **Card detail** | Rich-text description, priority, assignee, labels, due date, weight, checklist, file attachments, and threaded comments with @mentions. [→ Cards](https://docs.visiban.com/next/features/cards/#cards) |
 | **Board sharing** | Generate a read-only public link. Anyone with the URL can view the board — no account needed. Revoke it any time. [→ Sharing](https://docs.visiban.com/next/features/board-settings/#board-sharing) |
 | **Import & export** | JSON round-trip with full movement history, or CSV for spreadsheets. Import from the dashboard; export from the board toolbar. [→ Export & import](https://docs.visiban.com/next/features/export-import/#export-import) |
 | **Bulk operations** | Select multiple cards and move, reassign, reprioritize, archive, or delete them all at once. |
 | **OAuth & OIDC login** | Google, GitHub, and GitLab OAuth out of the box. Connect any OIDC provider via environment variables. [→ OAuth setup](https://docs.visiban.com/next/getting-started/oauth/) |
 | **Notifications** | In-app alerts for @mentions, card assignments, and stale cards. [→ Notifications](https://docs.visiban.com/next/features/notifications/) |
-| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Board guide](https://docs.visiban.com/next/features/filtering/#saved-filters) |
+| **Saved filters** | Save and restore filter presets per board — private to each user, synced across devices. [→ Saved filters](https://docs.visiban.com/next/features/filtering/#saved-filters) |
 | **Board history** | Board-level Full history with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
-| **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Board guide](https://docs.visiban.com/next/features/swimlanes/#swimlane-focus-mode) |
-| **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/next/features/board/) |
+| **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Swimlanes](https://docs.visiban.com/next/features/swimlanes/#swimlane-focus-mode) |
+| **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/next/features/board/#hard-wip-enforcement) |
 | **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Group invite links](https://docs.visiban.com/next/features/group-invites/) |
 | **Personal access tokens** | Token-based API access for scripts and integrations. [→ PATs](https://docs.visiban.com/next/features/personal-access-tokens/) |
 
@@ -95,7 +95,8 @@ Full documentation is at **[docs.visiban.com](https://docs.visiban.com/next/)**.
 |---|---|
 | Installation & configuration | [Getting started](https://docs.visiban.com/next/getting-started/installation/) |
 | First boot | [First boot](https://docs.visiban.com/next/getting-started/first-boot/) |
-| Board & cards | [Board guide](https://docs.visiban.com/next/features/board/) |
+| Board layout | [Lay out the board](https://docs.visiban.com/next/features/board/) |
+| Cards | [Work with cards](https://docs.visiban.com/next/features/cards/) |
 | Analytics & summary | [Analytics](https://docs.visiban.com/next/features/analytics/) |
 | Groups | [Groups](https://docs.visiban.com/next/features/groups/) |
 | Roles & permissions | [RBAC](https://docs.visiban.com/next/features/rbac/roles/) |

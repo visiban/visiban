@@ -6,7 +6,7 @@ Visiban has six ways to break work down or track progress inside a column. Pick 
 
 **Why it matters:** the six look alike on the board. A sign-off every card in Review needs can end up hand-typed into each card's checklist, and a piece of work that needs its own team and board can end up as a checklist item nobody else sees.
 
-**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A column is also called a **stage**, and a stage split into sub-columns is a **gated stage** (see [Board & Cards](board.md#board-cards)).
+**The big picture:** a checklist and a child card belong to one card. Sub-columns, tracks, entry criteria and entry requirements belong to the column, so a board admin sets them up once and they apply to every card that enters it. A column is also called a **stage**, and a stage split into sub-columns is a **gated stage** (see [Gate a stage with sub-columns and tracks](sub-columns.md)).
 
 ## Compare the six
 

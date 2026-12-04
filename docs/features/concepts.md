@@ -33,7 +33,7 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 
 - **Belongs to:** the board.
 - **Where do I find it?** The board grid. The column's header menu opens its settings.
-- **Full section:** [Board & Cards: Columns](board.md#board-columns).
+- **Full section:** [Lay out the board: Columns](board.md#columns).
 
 ### Stage settings
 
