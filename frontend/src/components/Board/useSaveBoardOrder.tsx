@@ -21,6 +21,11 @@ interface Args {
   hiddenLaneIds: ReadonlySet<number>;
   /** Active card filters as chip labels ("Label: Renewal"); empty when none. */
   cardFilterLabels: readonly string[];
+  /**
+   * The same filters as the saved record names them (boardOrderFilterLabels): generic text for
+   * anything on another board, within the server limits. Defaults to `cardFilterLabels`.
+   */
+  cardFilterRecord?: readonly string[];
   /** Applies a server-ordered lane list to board state (the socket handler's updater). */
   applySwimlaneOrder: (lanes: Swimlane[]) => void;
   notify: ToastApi["notify"];
@@ -40,7 +45,7 @@ interface Args {
  * from; a 409 means another admin changed it, so the board takes their order,
  * the preview rebuilds from it and the admin decides again.
  */
-export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, applySwimlaneOrder, notify, shownOrder }: Args) {
+export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, cardFilterRecord, applySwimlaneOrder, notify, shownOrder }: Args) {
   const [restoreFocus, setRestoreFocus] = useState<(() => HTMLElement | null) | null>(null);
   const open = useCallback((restoreFocusTo: () => HTMLElement | null) => setRestoreFocus(() => restoreFocusTo), []);
   // "Restore previous board order" (#2699, canvas 3f): the order a board-order change replaced.
@@ -66,7 +71,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
     const savedSort = sort;
     try {
       const lanes = await saveBoardOrder(boardId, next, previous, {
-        reason: "sort", sort_field: main.label, card_filters: cardFilters?.filters ?? [],
+        reason: "sort", sort_field: main.label, card_filters: cardFilters ? [...(cardFilterRecord ?? cardFilterLabels)] : [],
       });
       applySwimlaneOrder(lanes);
       // The board order now is the sorted order: turning the sort off moves nothing.
@@ -99,7 +104,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
       }
       return { ok: false };
     }
-  }, [sort, main, swimlanes, ordered, boardId, cardFilters, applySwimlaneOrder, setSort, notify, memberCount]);
+  }, [sort, main, swimlanes, ordered, boardId, cardFilters, cardFilterRecord, cardFilterLabels, applySwimlaneOrder, setSort, notify, memberCount]);
 
   // Rebuilt from the board order on every render, so a 409 (which applies the
   // other admin's order) rebuilds the preview, and lanes added or deleted since

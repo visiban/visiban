@@ -9,6 +9,7 @@ import { useSaveBoardOrder, BOARD_ORDER_UNDO_MS } from '../components/Board/useS
 import { useLaneSort } from '../hooks/useLaneSort'
 import client from '../api/client'
 import type { ToastInput } from '../utils/toastQueue'
+import { boardOrderFilterLabels } from '../components/Board/filterChips'
 import { boardOrderActivityText, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
 import BoardActivityDrawer, { type ActivityEntry } from '../components/Board/BoardActivityDrawer'
 import type { LaneSortOption } from '../utils/laneSort'
@@ -24,8 +25,8 @@ const START = [
   lane(3, 'Charlie'),
 ]
 
-function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], restoreFrom, start = START }: {
-  isAdmin: boolean; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]
+function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START }: {
+  isAdmin: boolean; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]; cardFilterRecord?: string[]
   /** The `previous_order` of a board-order Activity entry: renders a Restore opener (#2699, canvas 3f). */
   restoreFrom?: number[]; start?: Swimlane[]
 }) {
@@ -33,7 +34,7 @@ function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels
   const [searchParams, setSearchParams] = useSearchParams()
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const save = useSaveBoardOrder({
-    boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 14, hiddenLaneIds: hidden, cardFilterLabels,
+    boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 14, hiddenLaneIds: hidden, cardFilterLabels, cardFilterRecord,
     applySwimlaneOrder: setLanes, notify,
   })
   return (
@@ -133,6 +134,30 @@ describe('Save as board order (#2699)', () => {
     expect(post).toHaveBeenCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({
       board_order: { reason: 'sort', sort_field: 'Card count', card_filters: ['Label: Renewal'] },
     }))
+  })
+
+  it('the dialog names a parent card and lane, but the saved record does not', async () => {
+    const post = vi.spyOn(client, 'post').mockResolvedValueOnce({ data: START })
+    const user = userEvent.setup()
+    const chips = [
+      { key: 'parent', label: 'Parent: Secret merger' },
+      { key: 'parent-lane', label: 'Parent lane: Legal (M&A board)' },
+      { key: 'label:3', label: 'Renewal' },
+    ]
+    const labels = boardOrderFilterLabels(chips, 41)
+    renderAt('/b/5?lsort=card_count', { isAdmin: true, notify: vi.fn(), cardFilterLabels: labels.shown, cardFilterRecord: labels.sent })
+    await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by Card count/ }))
+    await user.click(screen.getByRole('button', { name: 'Save as board order…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Save this as the board order?' })
+    expect(dialog.querySelector('[data-card-filter-line]')).toHaveTextContent('Parent: Secret merger, Parent lane: Legal (M&A board)')
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    expect(post).toHaveBeenCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({
+      board_order: { reason: 'sort', sort_field: 'Card count', card_filters: ['Parent: a specific card', 'Parent lane: a specific lane', 'Label: Renewal'] },
+    }))
+    const body = JSON.stringify(post.mock.calls[0][1])
+    expect(body).not.toContain('Secret merger')
+    expect(body).not.toContain('Legal')
+    expect(body).not.toContain('M&A board')
   })
 
   it('a failed undo says so', async () => {
@@ -317,5 +342,20 @@ describe('Restore previous board order (#2699, canvas 3f)', () => {
     const dialog = await openDialog(user)
     await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
     expect(post).toHaveBeenCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ order: [3, 1, 2] }))
+  })
+})
+
+describe('boardOrderFilterLabels (#2699)', () => {
+  it('keeps Any parent and No parent, drops lane chips, and fits the server limits', () => {
+    expect(boardOrderFilterLabels([{ key: 'parent', label: 'Parent: Any parent' }], 'any').sent).toEqual(['Parent: Any parent'])
+    expect(boardOrderFilterLabels([{ key: 'parent', label: 'Parent: No parent' }], 'none').sent).toEqual(['Parent: No parent'])
+    expect(boardOrderFilterLabels([{ key: 'lane:1', label: 'Region is EU' }], undefined)).toEqual({ shown: [], sent: [] })
+    const long = boardOrderFilterLabels([{ key: 'label:1', label: `x${'y'.repeat(400)}\u0000` }], undefined).sent
+    expect(long[0]).toHaveLength(200)
+    expect(long[0]).not.toContain('\u0000')
+    const many = Array.from({ length: 25 }, (_, i) => ({ key: `label:${i}`, label: `L${i}` }))
+    const out = boardOrderFilterLabels(many, undefined)
+    expect(out.shown).toHaveLength(25)
+    expect(out.sent).toHaveLength(20)
   })
 })
