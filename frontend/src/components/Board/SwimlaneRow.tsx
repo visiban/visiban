@@ -45,6 +45,8 @@ interface Props {
     picked: boolean;
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void;
     onPress: (anchor: HTMLElement) => void;
+    /** Focus left the handle: cancels a keyboard pick-up (#2701). */
+    onBlur?: () => void;
   };
   /** #2245: the board's auto health is on, so the lane shows its computed status. */
   healthAutoEnabled?: boolean;
@@ -410,6 +412,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               aria-keyshortcuts={reorder?.sorted ? "P" : "Alt+ArrowUp Alt+ArrowDown Space"}
               title="Drag to reorder"
               onKeyDown={reorder?.onKeyDown}
+              onBlur={reorder?.onBlur}
               onClick={(e) => reorder?.onPress(e.currentTarget)}
               className={`inline-flex items-center justify-center w-8 h-8 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 -my-1 shrink-0 rounded text-sm select-none text-fg-secondary hover:text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${reorder?.sorted ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${reorder?.picked ? "bg-surface-hover ring-2 ring-primary-emphasis" : ""}`}
             >

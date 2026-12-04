@@ -32,7 +32,7 @@ function Harness({ sorted = false, notify, announce, togglePin = vi.fn(), setSor
       {lanes.map((l) => (
         <button key={l.id} type="button" data-lane-handle={l.id} aria-label={`Reorder ${l.name}`}
           aria-pressed={r.pickedLaneId === l.id || undefined}
-          onKeyDown={(e) => r.onHandleKeyDown(e, l)} onClick={(e) => r.onHandlePress(l, e.currentTarget)}>⠿</button>
+          onKeyDown={(e) => r.onHandleKeyDown(e, l)} onBlur={() => r.onHandleBlur(l)} onClick={(e) => r.onHandlePress(l, e.currentTarget)}>⠿</button>
       ))}
       <ol aria-label="order">{lanes.map((l) => <li key={l.id}>{l.name}</li>)}</ol>
       {r.prompt}
@@ -156,6 +156,29 @@ describe('useLaneReorder keyboard (#2701)', () => {
     expect(announce).toHaveBeenLastCalledWith('Move canceled. Checkout revamp is back in 2nd place.')
     expect(handle('Checkout revamp')).not.toHaveAttribute('aria-pressed')
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it('focus leaving a picked-up handle cancels the pick-up; the blur from a move does not', async () => {
+    vi.useFakeTimers()
+    try {
+      render(<Harness notify={notify} announce={announce} />)
+      const h = handle('Checkout revamp')
+      act(() => { h.focus() })
+      fireEvent.keyDown(h, { key: ' ' })
+      fireEvent.keyDown(h, { key: 'ArrowDown' })
+      // A move's re-insert blurs the handle, then the layout effect focuses it again.
+      act(() => { fireEvent.blur(handle('Checkout revamp')); handle('Checkout revamp').focus() })
+      act(() => { vi.runAllTimers() })
+      expect(handle('Checkout revamp')).toHaveAttribute('aria-pressed', 'true')
+      act(() => { handle('Checkout revamp').blur(); document.body.focus() })
+      act(() => { vi.runAllTimers() })
+      expect(handle('Checkout revamp')).not.toHaveAttribute('aria-pressed')
+      expect(announce).toHaveBeenLastCalledWith('Move canceled. Checkout revamp is back in 2nd place.')
+      expect(order()).toEqual(LANES.map((l) => l.name))
+      expect(save).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('plain ↑ / ↓ go to the next lane\'s handle', () => {
