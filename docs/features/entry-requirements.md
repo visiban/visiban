@@ -71,6 +71,15 @@ covers every limit the move trips, entry requirements and WIP together.
 In a **Warn** column the move goes through, and the notice's **Fill in** opens
 the same form, with **Save** only.
 
+### On the card
+
+Under the column name, the card says "1 entry requirement for Proposal not
+met", or "Moved in anyway · 2 not met" after an override. Each field the
+column still needs is marked "Required to enter Proposal". A field set that
+holds one opens to at least its summary, which names the fields, so a
+collapsed set never hides the reason; you can still collapse it again. With no
+field sets, the Custom fields section opens for the same reason.
+
 **Bulk moves never override.** Cards a column's requirements refuse stay where
 they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
 requirements not met." Choose **Select held cards** beside it to narrow the

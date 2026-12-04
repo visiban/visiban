@@ -49,7 +49,7 @@ import RichTextEditor from "./RichTextEditor";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
-import FieldSetBlocks from "./FieldSetBlocks";
+import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
 import CardExtensionSections from "./CardExtensionSections";
 import CardRelationsSection from "./CardRelationsSection";
 import CardParentSection from "./CardParentSection";
@@ -57,7 +57,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
-import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount } from "../../utils/entryRequirements";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -332,6 +332,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // panel, while still surfacing populated data without an extra click.
   const [customFieldsOpen, setCustomFieldsOpen] = useState(
     () => card.custom_field_values.some((v) => v.value !== "")
+      // #2571: open when the card's column still requires a field, so the
+      // collapsed section never hides "Required to enter {column}".
+      || cardEntryUnmetFieldIds(card, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }).size > 0
   );
   const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -1403,6 +1406,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       : 0,
     column?.name ?? "", !!localCard.entry_override_at,
   );
+  // #2571: each field the column still requires is marked on the sheet.
+  const entryRequiredFor = column && entryDetailLine
+    ? { columnName: column.name, fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
+    : null;
   const cardHasTracks = (column?.tracks?.length ?? 0) > 0;
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
@@ -2307,6 +2314,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     onOpenBoardSettings={onOpenBoardSettings}
                     reveal={revealFieldId}
                     onRevealed={() => setRevealFieldId(null)}
+                    requiredFor={entryRequiredFor}
                     userId={currentUser?.id}
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
@@ -2355,6 +2363,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                                     custom_field_values: withCustomFieldValue(localCard.custom_field_values, definition.id, v),
                                   })}
                                 />
+                                {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={entryRequiredFor.columnName} />}
                               </div>
                             );
                           })}

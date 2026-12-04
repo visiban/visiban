@@ -11,7 +11,7 @@ import { docsUrl } from '../help/docsUrl'
 import { ToastProvider } from '../contexts/ToastContext'
 import { toastAnnouncement } from '../utils/toastQueue'
 import { heldSummary, moveCardsToColumn } from '../utils/cardActions'
-import { cardEntryDetailLine } from '../utils/entryRequirements'
+import { cardEntryDetailLine, cardEntryUnmetFieldIds } from '../utils/entryRequirements'
 import { activityLabel } from '../utils/cardTimelineLabels'
 import type { OverrideEligibility } from '../utils/forceOverride'
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from '../types'
@@ -375,5 +375,32 @@ describe('override activity for entry requirements (#2571)', () => {
   })
   it('leaves WIP and weight overrides as they were', () => {
     expect(row('wip')).toBe('WIP limit overridden (admin override). Reason: Signed')
+  })
+})
+
+describe('cardEntryUnmetFieldIds (#2571)', () => {
+  const col = (over: Partial<Column> = {}) => ({
+    id: 10, uid: 'c10', name: 'Proposal', position: 1, color: '#000', wip_limit: null, weight_limit: null,
+    allow_card_creation: true, is_done: false, policy: null, entry_enforcement: 'block',
+    entry_requirements: [
+      { uid: 'r1', field_uid: 'f-amount', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 },
+      { uid: 'r3', field_uid: null, field_set_uid: 's-meddic', operator: 'set_complete', operand: null, position: 1 },
+      { uid: 'r9', field_uid: 'f-gone', field_set_uid: null, operator: 'filled', operand: null, position: 2 },
+    ],
+    ...over,
+  }) as Column
+  const lanes = [{ id: 20, not_applicable_field_ids: [] }]
+  const ctx = { customFieldDefinitions: [amount, owner, champion, metrics], customFieldSets: sets }
+
+  it("names a field rule's field and a set rule's empty fields, never a field the board no longer has", () => {
+    const card = makeCard({ custom_field_values: [{ field_definition: 1, value: '100' }, { field_definition: 3, value: 'Dana' }] })
+    expect([...cardEntryUnmetFieldIds(card, [col()], lanes, ctx)].sort()).toEqual([1, 4])
+  })
+
+  it('is empty once every rule is met, and on a column with no mode', () => {
+    const met = makeCard({ custom_field_values: [{ field_definition: 1, value: '60000' }, { field_definition: 3, value: 'a' }, { field_definition: 4, value: 'b' }] })
+    expect(cardEntryUnmetFieldIds(met, [col({ entry_requirements: col().entry_requirements!.slice(0, 2) })], lanes, ctx).size).toBe(0)
+    expect(cardEntryUnmetFieldIds(makeCard(), [col({ entry_enforcement: null })], lanes, ctx).size).toBe(0)
+    expect(cardEntryUnmetFieldIds(makeCard({ column: 99 }), [col()], lanes, ctx).size).toBe(0)
   })
 })

@@ -194,6 +194,8 @@ Rule: **dashed outline = planned, solid outline = to do.** The blocked count is 
 7. The Maximize scroll region keeps `scroll-pb-8` under its `h-8` bottom fade, pinned by a Vitest assertion (`fieldSets2570.test.tsx`), and by the Maximize case in `overflow-fade-focus.spec.ts`.
 8. Summary chips never shrink or truncate: missing fields first, then as many whole chips as fit (measured), then "+N". Never a fixed per-viewport count.
 
+- **Unmet entry requirements (#2571).** Each field the card's column still requires (`cardEntryUnmetFieldIds`) carries "Required to enter {column}" under its editor (`RequiredToEnter`, `text-warning-on-tint`), in a set block and in the flat Custom fields section. A block holding one opens to at least Summary when the sheet opens, and its Summary names the fields in one line; the viewer's later collapse is kept. The flat section opens for the same reason.
+
 ## Dimensions in the card sheet (#2617)
 
 `CardDimensionsSection` (after Custom fields; derivations in `utils/dimensionPanel.ts`). "Done" is the only resolution word in the UI, never "satisfied". Needs attention uses the warning tone (`text-warning-on-tint`, `border-l-warning-emphasis`) with the warning icon and the words; red is for overdue, over-limit and errors.
