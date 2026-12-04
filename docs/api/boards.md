@@ -2456,10 +2456,9 @@ list them, since they are deleted with the set.
 
 ### `POST /api/v1/boards/{id}/columns/{col_id}/entry-requirements-preview/` (since 1.3, #2649)
 
-A dry run of the PUT above: it takes the same body, validates it the same way
-(an invalid body is the same `400`) and saves nothing. Board admins and site
-admins only (`403` for any other role; a column on another board is `404`).
-The settings editor uses it for its "N cards in {column} do not meet these
+A dry run of the PUT above: it takes the same body (`entry_enforcement` and
+`requirements`, as in the PUT's field table), validates it the same way and
+saves nothing. Board admins and site admins only. The settings editor uses it for its "N cards in {column} do not meet these
 requirements today" line and its "Save and block entry?" confirm.
 
 Entry is checked on a forward move, so the cards counted are the active
@@ -2477,6 +2476,13 @@ evaluated in its own swimlane with the same lane scoping as a move.
 | `newly_blocked` | Of those, the cards a proposed `block` or `hard` mode would refuse that the saved requirements let in today (the saved mode is off or `warn`, or the card meets the saved rows). Always 0 for a `warn` or off proposal. |
 
 The query count does not grow with the number of cards.
+
+| Status | When |
+|---|---|
+| `400` | The body is invalid, with the same field errors as the PUT, or is not a JSON object. |
+| `401` | Not authenticated. |
+| `403` | The caller can see the board but is not a board or site admin, or uses a personal access token without write access (this is a `POST`, although it saves nothing). |
+| `404` | The board does not exist or the caller has no access to it, or the column is not on this board. |
 
 ## Swimlanes
 
