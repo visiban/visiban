@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import { borderColor, contrastRatio, effectiveBackground, fillColor, surfaceColor, textColor } from './contrast'

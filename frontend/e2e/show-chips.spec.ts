@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { routeAuth } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'
 

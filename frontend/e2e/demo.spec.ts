@@ -9,7 +9,7 @@
  * POST /api/v1/boards/ answers 403 `demo_read_only` whatever the UI does — is
  * proven by backend/accounts/tests/test_demo_mode.py's route sweep.
  */
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { AUTH_PROVIDERS, BOARD_FULL, CARD, COLUMN_DONE, SITE_CONFIG, USER } from './fixtures/board'
 

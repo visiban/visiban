@@ -103,7 +103,8 @@ Locally, Playwright auto-starts the Vite dev server on port 5173 (`playwright.co
 ```
 frontend/e2e/
 ├── fixtures/
-│   └── board.ts          # Single source of truth for USER, BOARD_FULL, CARD, etc.
+│   ├── board.ts          # Single source of truth for USER, BOARD_FULL, CARD, etc.
+│   └── test.ts           # The `test` every spec imports: fails on an unmocked API request
 ├── helpers.ts            # routeAuth(page), routeBoard(page), END_OF_LINE
 ├── login.spec.ts         # Unauth → login flow
 ├── board.spec.ts         # Board renders, card CRUD
@@ -140,6 +141,18 @@ const lockedBoard = {
 ```
 
 If you add a new serializer field on the backend, update the fixture in the same MR. A missing field silently breaks every spec that depends on the shape.
+
+### Unmocked requests fail the spec
+
+Import `test` and `expect` from `./fixtures/test`, not from `@playwright/test`:
+
+```ts
+import { test, expect, type Page } from './fixtures/test'
+```
+
+Any `/api/` request that no mock answers fails the spec, with the method and URL in the message. Without this, such a request left the page: CI has nothing listening on the API port, but with the local Docker stack up it reached the dev API, got a 401, and the app signed the test user out (#2533). A Vitest scan (`src/test/e2eApiGuardImport2533.test.ts`) fails when a spec imports `test` from `@playwright/test`.
+
+The fix for a failure is a `page.route()` mock for the URL. `fixtures/test.ts` also holds `REFUSED_READS`, a list of GETs that existing specs reach but do not use; each is refused, as it was before the guard. Do not extend it for a new spec. The guard does not cover WebSockets (use `routeWebSocket`) or a route that calls `route.continue()`.
 
 ### Route mocking
 

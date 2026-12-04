@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import { USER, SITE_CONFIG, AUTH_PROVIDERS } from './fixtures/board'
 
 test.describe('login flow', () => {
