@@ -15,7 +15,7 @@ Swimlanes represent entities moving through your pipeline (customers, projects, 
 
 The band wraps onto a second line when it runs out of room. The name is cut short only when it alone is wider than the band; the full name shows when you hover it. A lane showing more than two Band fields stays on one line instead: the name and long values are shortened to fit. The drag handle, the **Focus** button and, for admins, the **⋮** menu sit next to the swimlane name and appear when you hover over the band or move keyboard focus to them. On a touch device, which has no hover, they are always shown. **Focus** shows only that swimlane. The **⋮** menu (**Actions for swimlane**) holds **Edit swimlane…** and **Change field order…**. On a phone, the swimlane's action row has **Edit** and **Field order** buttons for admins.
 
-The band does not show the swimlane's card count. A lane over its WIP limit still shows the count in its limit line (`WIP 5 / 4 over`), and the collapsed strip shows the count per column. The edit button is hidden until you hover the band or focus it, like the drag handle and the focus button. The cards start at the left edge of the board.
+> **Changed in 1.3** — the band does not show the swimlane's card count. A lane over its WIP limit still shows the count in its limit line (`WIP 5 / 4 over`), and the collapsed strip shows the count per column. The edit button is hidden until you hover the band or focus it, like the drag handle and the focus button. The cards start at the left edge of the board.
 
 **Resizing:**
 
