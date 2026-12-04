@@ -80,7 +80,7 @@ Replace `<your-visiban-host>` with your instance's hostname and `<your-token>` w
 
 Once connected, Claude Desktop shows Visiban as an active MCP server with a green status indicator. The server's details list:
 
-- **Tools** — `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, and, if your token carries `mcp:write`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`
+- **Tools** — `list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values`, and, if your token carries `mcp:write`, `create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`
 - **Resources** — the `board` and `card` resource templates (`board://{board_id}`, `card://{card_id}`)
 
 **Watch out:** if the server doesn't appear, check that the URL includes `/mcp`, the token is prefixed `Bearer ` (not `Token `), and `MCP_SERVER_ENABLED` is set on the backend.
@@ -96,6 +96,7 @@ Once connected, Claude Desktop shows Visiban as an active MCP server with a gree
 | `board_flow_metrics` | Cycle time p50/p85/p95, weekly throughput, WIP per column and blocked time over a window, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
 | `aging_cards` | Cards sitting in their current column longer than a percentile of that column's historical dwell time, optionally for one swimlane and one label (*1.3*) | any | `mcp:read` |
 | `needs_attention` | The Analytics page's Needs attention list: blocked, past the cycle-time p85, or stalled, optionally for one swimlane and one label (*1.3*, #2789) | any | `mcp:read` |
+| `list_computed_values` | The board's [computed values](computed-values.md): each definition with its total, average, minimum, maximum or count per swimlane (*1.3*, #2857) | any | `mcp:read` |
 | `create_card` | Create a card in a column/swimlane cell | admin, member | `mcp:read` + `mcp:write` |
 | `move_card` | Move a card to a new column/swimlane/position; enforces WIP/weight limits | admin, member | `mcp:read` + `mcp:write` |
 | `update_card` | Update title/description/priority/assignee/labels/due date | admin, member | `mcp:read` + `mcp:write` |
@@ -121,7 +122,7 @@ Both resources are read-only and require only the `mcp:read` scope. See [API Ref
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-Every tool call and resource read counts against a per-token limit (`300/min` by default, configurable via `MCP_THROTTLE_READ_RATE`). `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` and `board://{board_id}` also count against a tighter, second limit for expensive reads (`30/min` by default, `MCP_THROTTLE_COMPUTE_RATE`).
+Every tool call and resource read counts against a per-token limit (`300/min` by default, configurable via `MCP_THROTTLE_READ_RATE`). `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}` also count against a tighter, second limit for expensive reads (`30/min` by default, `MCP_THROTTLE_COMPUTE_RATE`).
 
 - Limits are per token, not per IP. A separate per-IP cap, `MCP_THROTTLE_PREAUTH_RATE`, applies only to failed authentication attempts.
 - Limits hold across every backend replica.

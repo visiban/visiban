@@ -368,6 +368,8 @@ class ToolDiscoveryTests(McpTestCase):
                 "board_flow_metrics", "aging_cards",
                 # #2789
                 "needs_attention",
+                # #2857
+                "list_computed_values",
             },
         )
 

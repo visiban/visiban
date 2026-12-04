@@ -29,7 +29,8 @@ _EXPORT_KEYS = [
     "health_status_note", "health_review_days", "health_auto_enabled", "health_off_track_cards",
     "columns", "swimlanes",
     "labels",
-    "custom_fields", "swimlane_custom_fields", "field_sets", "cards", "deleted_card_history", "relations",
+    "custom_fields", "swimlane_custom_fields", "field_sets", "computed_values", "cards", "deleted_card_history",
+    "relations",
 ]
 
 

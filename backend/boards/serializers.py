@@ -786,7 +786,7 @@ class SwimlaneCustomFieldValuesField(serializers.Field):
                 self.fail("not_an_object")
             try:
                 definition_id = int(entry["field_definition"])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise serializers.ValidationError(
                     f"Invalid field_definition: {entry['field_definition']!r}."
                 ) from None
@@ -2780,7 +2780,7 @@ class CustomFieldValuesField(serializers.Field):
                 self.fail("not_an_object")
             try:
                 definition_id = int(entry["field_definition"])
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise serializers.ValidationError(
                     f"Invalid field_definition: {entry['field_definition']!r}."
                 ) from None

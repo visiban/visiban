@@ -27,6 +27,17 @@ def id_in_db_range(value):
     return 0 <= value <= MAX_DB_INT
 
 
+def is_json_id(value):
+    """True if ``value`` is a JSON integer that a database id column can hold.
+
+    For ids read from a JSON body. ``int()`` would turn ``1.5`` and ``true``
+    into id 1, accept ``"12"``, and raise OverflowError (a 500) on ``1e999``,
+    which JSON parses to infinity (#2863). ``bool`` is an ``int`` subclass, so
+    the check is on the exact type.
+    """
+    return type(value) is int and id_in_db_range(value)
+
+
 def require_json_object(request):
     """Return ``request.data`` if it is a JSON object, else raise a 400.
 
@@ -67,7 +78,11 @@ def coerce_int_id(value, field="id"):
     if isinstance(value, int):
         parsed = value
     elif isinstance(value, str) and value.isascii() and value.isdigit():
-        parsed = int(value)
+        try:
+            parsed = int(value)
+        except ValueError:
+            # Past Python's int-from-string digit limit: a 500 if unguarded (#2863).
+            parsed = None
     else:
         parsed = None
     if parsed is not None and id_in_db_range(parsed):

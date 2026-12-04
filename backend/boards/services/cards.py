@@ -1384,7 +1384,7 @@ def _reject_cell_change(board, card, submitted):
                 continue
             try:
                 raw_normalized = int(float(raw_value))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
             if raw_normalized != int(current_value):
                 raise UseMoveEndpoint(field_name, board_pk=board.pk, card_pk=card.pk)
@@ -1470,7 +1470,7 @@ def update_card(
     if expected_version is not None:
         try:
             expected_version = int(expected_version)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             raise InvalidVersion() from None
     # Same placement rule for the override reason (#1923).
     override_reason = clean_override_reason(override_reason)
@@ -2411,7 +2411,7 @@ def _move_card_attempt(
         if expected_version is not None:
             try:
                 expected_version = int(expected_version)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise InvalidVersion() from None
             if card.version != expected_version:
                 raise VersionConflict(card.version)

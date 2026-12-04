@@ -248,7 +248,8 @@ def _throttled(*, compute=False, as_resource=False):
     every wrapped call; the compute bucket (``throttling.check_compute``) is
     ADDITIONAL and only checked when ``compute=True``, for the calls #1177
     names as expensive (``list_cards``, ``board_snapshot``, ``board_flow_metrics``,
-    ``aging_cards``, and ``needs_attention`` from #2789). A compute-bucket
+    ``aging_cards``, ``needs_attention`` from #2789, and
+    ``list_computed_values`` from #2857). A compute-bucket
     call spends a unit from both buckets, never one or the other.
 
     For a tool, the wrapper also passes every result (the denial included)
@@ -402,6 +403,21 @@ def build_mcp_server():
     @_throttled()
     async def list_swimlanes(board_id: int) -> _TOOL_RESULT:
         return await request_sync_to_async(tools.list_swimlanes)(board_id=board_id)
+
+    @mcp.tool(
+        name="list_computed_values",
+        description=(
+            "A board's computed values (per-swimlane totals such as 'Seats total') in band order, at most 8: "
+            "each definition (id, uid, position, label, aggregate sum/average/min/max/count, field (card number "
+            "custom field id), card_scope all/open/label/columns, scope_label, scope_column_ids, filter_mode, "
+            "placement, created_at, updated_at) plus lanes, one {swimlane_id, value, cards, without_number} per "
+            "swimlane over unarchived cards. value is null when no card in scope has a number, never 0 for "
+            "that. Equals REST computed-values/results/ with no board filter. Any board role; requires mcp:read."
+        ),
+    )
+    @_throttled(compute=True)
+    async def list_computed_values(board_id: int) -> _TOOL_RESULT:
+        return await request_sync_to_async(tools.list_computed_values)(board_id=board_id)
 
     @mcp.tool(
         name="list_cards",

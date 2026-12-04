@@ -1076,7 +1076,7 @@ class BoardViewSet(
                 if expires_in_days is not None:
                     try:
                         days = int(expires_in_days)
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, OverflowError):
                         return Response(
                             {"detail": "expires_in_days must be an integer or null."},
                             status=status.HTTP_400_BAD_REQUEST,

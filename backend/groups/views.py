@@ -212,7 +212,7 @@ def resolve_group_for_board_placement(user, group_id):
 
     try:
         group_pk = int(group_id)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise Http404
     if not 0 < group_pk < 2**63:
         # Outside the primary key range: cannot match a group, and must not

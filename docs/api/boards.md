@@ -1351,6 +1351,15 @@ Since 1.3 (#2761), the payload also carries these board settings, all additive (
 
 Each swimlane also carries `default_team`, the usernames of its [default team](../features/export-import.md#export-import) in team order, limited to people still listed as active, non-viewer members of the board. Every board role that may export sees it, because the swimlane read already shows the team to every role. On import, usernames are matched case-insensitively against the same pool as assignees (people the importer shares a board or group with); an unmatched name is dropped and counted in `import_summary.skipped.team_members`. A list over 50 names, or a non-list, is `400`. A matched person who is not (yet) a member of the new board is stored but inert until they are added, since readers that act on the team (pre-assignment, the chooser, the Edit swimlane warning) filter it by the board's member list. The swimlane's `default_team` field still lists the stored person, as it does for a member who was later demoted.
 
+**Computed values (since 1.3, #2856).** The export carries a top-level `computed_values` array, before `cards`, with the board's [computed value definitions](#computed-values-since-13) in band order: `{label, aggregate, field, card_scope, scope_label, scope_columns, filter_mode, placement}`. `field` is a card custom field **name**, `scope_label` a label name and `scope_columns` a list of column names (each `null` or `[]` when unused); the file carries no ids, and the numbers are not exported. Additive: `schema_version` stays `2`, a file without the key (or with `null`) imports with no computed values, and an older importer ignores it.
+
+On JSON import every name is matched only against the fields, labels and columns of the file itself, as created on the new board; other keys such as ids are ignored. The rules:
+
+- `400` for a value that is not a list, an entry that is not an object, an unknown `aggregate`, `card_scope`, `filter_mode` or `placement`, a `label` that is not a string or `null`, contains a NUL character or is over 24 characters after trimming, a `field` or `scope_label` that is not a non-empty string or `null`, a `scope_columns` that is not a list of at most 50 strings, or a missing `field` when `aggregate` is not `count`. More than 8 entries is `400` with code `limit_exceeded`.
+- An entry whose `field` is not a number field of the file's `custom_fields` is skipped, with a line in `import_summary.warnings`.
+- A `scope_label` that was not imported (including when the `labels` option is off) or a `scope_columns` name that is not a column of the file is dropped with a warning. The definition is kept, and counts only what is left: nothing, if no label or column is left.
+- An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode` or `placement` takes the create default (`sum`, `all`, `follow`, `swimlane`).
+
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
 Since 1.3, each swimlane object also carries its [limits](#swimlane-limits-since-13): `wip_limit`, `weight_limit`, `limit_enforcement`, and `limit_columns`, the names of the columns that count (or `null` for the default, every column not marked done). Names, not ids, because the file keys columns by name and an import creates new ids. All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
@@ -1661,7 +1670,7 @@ export writes, so card and swimlane field values survive a CSV round trip.
 
 The response gains `import_summary.warnings`, a list of strings (always present on a CSV
 import, `[]` when nothing was dropped). It holds at most 20 entries followed by one
-`…and N more` entry. A JSON import does not return the key.
+`…and N more` entry. A JSON import returns the key only when something was skipped or dropped (for example an entry requirement or a computed value), with the same cap.
 
 ```json
 "import_summary": {
@@ -2394,7 +2403,9 @@ Since 1.2, if cards keep being created in, or moved into, the column during the 
 ### `POST /api/v1/boards/{id}/columns/reorder/`
 Reorder columns. Requires board admin.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Entries that are not integers were already a `400`; since 1.2 an entry beyond the 64-bit integer range is also a `400` (it returned `500` before).
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request` (it returned `500` before). Since 1.2 an entry beyond the 64-bit integer range is a `400` (it returned `500` before).
+
+Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [3, 1, 4, 2] }`. `order` must be **exactly** this board's current column IDs: every column once, no duplicates, no ID from another board. A partial list, a duplicate, a foreign ID, or (on a board that has columns) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, #1302 — same
 rule as checklist-item reorder, #1292.)*
@@ -2566,7 +2577,9 @@ A `swimlane.updated` WebSocket event is broadcast to all connected board clients
 ### `POST /api/v1/boards/{id}/swimlanes/reorder/`
 Reorder swimlanes. Requires board admin.
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before); non-integer entries were already a `400`.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
+
+Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [2, 1, 3] }`. `order` must be **exactly** this board's current swimlane IDs: every swimlane once, no duplicates, no ID from another board. A partial list, a duplicate, a foreign ID, or (on a board that has swimlanes) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, #1302 —
 same rule as checklist-item reorder, #1292.)*
@@ -2953,7 +2966,9 @@ with it.**
 ### `POST /api/v1/boards/{id}/custom-fields/reorder/`
 Reorder definitions. Requires board admin. `POST` only, like the column and swimlane reorder actions; since 1.2 (#1868) `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before); non-integer entries were already a `400`.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
+
+Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [3, 1, 2] }` — custom field IDs in the new order. IDs belonging to
 another board are ignored.
@@ -3004,6 +3019,9 @@ ungroups the set's fields; it never deletes a field or a value.
 ### `POST /api/v1/boards/{id}/field-sets/reorder/`
 Requires board admin. **Request** `{ "order": [3, 1, 2] }`. Ids on another board are ignored;
 sets not listed keep their relative order after the listed ones. **Response** the full list.
+
+Since 1.3 (#2863), every entry must be a JSON integer: a digit string such as `"12"` is a `400`, as are
+`1.5`, `true` and `1e999`.
 
 ### `POST /api/v1/boards/{id}/field-sets/copy/`
 A one-time copy of a set from another board, with no link between the two. Requires board
@@ -3175,7 +3193,9 @@ deleted with it.**
 ### `POST /api/v1/boards/{id}/swimlane-custom-fields/reorder/`
 Reorder definitions. Requires board admin. `POST` only, like the column, swimlane, and card-custom-field reorder actions; since 1.2 (#1868) `PUT` returns `405 Method Not Allowed`. (`PUT` was accepted briefly in the 1.2 pre-releases and never shipped in a GA release.)
 
-Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before); non-integer entries were already a `400`.
+Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, and since 1.2 so does an entry beyond the 64-bit integer range (each returned `500` before).
+
+Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
 **Request** `{ "order": [5, 3, 4] }`: swimlane custom field IDs in the new order. IDs from another board are silently ignored, neither reordered nor exposed.
 

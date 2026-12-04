@@ -188,9 +188,9 @@ These responses come from the MCP SDK rather than from a Visiban tool, so a clie
 | Bucket | Applies to | Default | Setting |
 |---|---|---|---|
 | Baseline (read) | Every tool call and every resource read | `300/min` per token | `MCP_THROTTLE_READ_RATE` |
-| Compute | `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
+| Compute | `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` and `board://{board_id}` only, **in addition to** the baseline limit above | `30/min` per token | `MCP_THROTTLE_COMPUTE_RATE` |
 
-A call to `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
+A call to `list_cards`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values` or `board://{board_id}` spends a unit from **both** buckets; every other tool/resource spends only the baseline unit.
 
 **Watch out:** There is no `DEBUG`-time bypass: unlike the REST throttle rates, these apply in local development too, since a runaway agent loop is exactly what the compute bucket exists to catch.
 
@@ -409,7 +409,7 @@ A successful call has `isError: false` and its payload in `structuredContent.res
 | `internal_error` | A tool error with no registered code. Should not occur; report it as a bug. |
 | `demo_read_only` | The instance is a shared demo (`DEMO_MODE`) and every MCP write is refused. |
 | `missing_scope` | Your token lacks the `mcp:write` scope required for this tool — see above. |
-| `maintenance_mode` | The instance is in [maintenance mode](admin.md#maintenance-mode) and your token does not belong to a site admin. Only ever returned by the write tools below (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) — the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `board_flow_metrics`, `aging_cards`) keep working regardless. Added in 1.2. |
+| `maintenance_mode` | The instance is in [maintenance mode](admin.md#maintenance-mode) and your token does not belong to a site admin. Only ever returned by the write tools below (`create_card`, `move_card`, `update_card`, `archive_card`, `block_card`, `unblock_card`, `set_dimension_plan`) — the read tools (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `list_computed_values`, `board_flow_metrics`, `aging_cards`, `needs_attention`) keep working regardless. Added in 1.2. |
 | `throttled` | Your token has exceeded its per-token rate limit. Carries a `retry_after` (seconds) — see [Rate limiting](#rate-limiting). Added in 1.2. |
 | `validation_error` | A field failed validation — includes an `errors` object keyed by field name, e.g. an `assignee` username or label name that does not resolve to an assignable board member/label, or an `assignee`, `labels`, `label` or `priority` argument that contains a NUL (0x00) character (refused before any lookup, #2033), or any string argument of any tool that contains an unpaired UTF-16 surrogate such as `"\ud800"` (valid JSON that PostgreSQL cannot store; refused before the tool runs, with `errors` keyed by the argument, #2085). On the legacy transport a surrogate escape written directly in the request body is refused earlier by the MCP SDK, as a JSON-RPC parse error (`-32700`, HTTP 400). Every unresolved `assignee` returns the same message, whether the username does not exist, belongs to someone with no role on the board, or belongs to a `viewer` (who cannot be assigned). |
 | `wip_limit_exceeded` / `wip_hard_blocked` | The target column is at its WIP limit. Returned by `move_card` and, since 1.2 (#1428), `create_card`. Neither tool overrides either — there is no `force` option over MCP. |
@@ -570,6 +570,20 @@ The Analytics page's **Needs attention** list: live cards outside done that are 
 
 The three flow tools follow the [stability rules](#stability-and-versioning): names and existing result keys are never removed. Result keys may be added.
 
+### `list_computed_values`
+
+> **Added in 1.3** (#2857)
+
+The board's [computed values](../features/computed-values.md) with their numbers. All board roles; `mcp:read`; compute bucket.
+
+**Arguments:** `board_id` (integer, required).
+
+**Returns:** an array in band order, at most 8 entries and `[]` when the board has none. Each entry is the [REST definition object](boards.md#computed-values-since-13) (`{id, uid, position, label, aggregate, field, card_scope, scope_label, scope_column_ids, filter_mode, placement, created_at, updated_at}`) plus `lanes`: one `{swimlane_id, value, cards, without_number}` per swimlane, as `GET /boards/{id}/computed-values/results/` returns them.
+
+There is no filter argument: every definition counts every unarchived card in its scope, whatever its `filter_mode`. `value` is `null` when no card in scope has a number (a count is never `null`). `field`, `scope_label` and `scope_column_ids` are integer ids; use `label` to name a value, and `list_swimlanes` / `list_columns` to name the lanes and columns.
+
+**Errors:** `board_not_found`, the same for a board that does not exist and one you cannot access.
+
 ### `create_card`
 
 Creates a card, appended to the end of its column/swimlane cell (or inserted at `position` if given). Requires `admin` or `member` board role and the `mcp:write` scope.
@@ -715,7 +729,7 @@ The same "raise, don't return" rule applies to a throttled resource read — see
 
 The MCP surface is a public contract from 1.2 and follows the same compatibility rules as the REST API from 1.0 onward. It is **not** experimental.
 
-- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`, `needs_attention`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
+- **Tool names** (`list_boards`, `list_columns`, `list_swimlanes`, `list_cards`, `create_card`, `move_card`, `update_card`, `archive_card`, and since 1.3 `block_card`, `unblock_card`, `set_dimension_plan`, `board_flow_metrics`, `aging_cards`, `needs_attention`, `list_computed_values`) and **resource URIs** (`board://{board_id}`, `card://{card_id}`) are never removed or renamed in a minor or patch release.
 - **Argument schemas** change additively only: new arguments are optional with a sensible default, and an existing argument is never removed, renamed, made required, or given a different type.
 - **Results and error payloads** only gain fields; existing fields keep their name and type. The error `code` values listed under [Tool errors](#tool-errors) are never removed.
 - A tool or resource that must go away is marked deprecated here for at least one minor release, and removal needs a major version bump.

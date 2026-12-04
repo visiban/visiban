@@ -3865,8 +3865,8 @@ class ComputedValueDefinition(models.Model):
     "Seats total", "Average deal": a sum, average, minimum, maximum or count
     over the cards of each swimlane, computed by the server
     (``boards.services.computed_values``) so every client reads the same
-    number. Today the REST API serves the results; MCP and board export do not
-    carry them yet (#1851 follow-ups). The design record is "Computed values" in
+    number. The REST API and the MCP ``list_computed_values`` tool serve the
+    results; JSON board export and import carry the definitions. The design record is "Computed values" in
     ``docs/architecture/decisions.md``.
 
     **Generic on purpose.** A definition is an aggregate plus a field plus a
