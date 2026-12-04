@@ -74,7 +74,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
       notify({
         key: TOAST_KEY,
         variant: "success",
-        title: `Board order saved for all ${memberCount} members.`,
+        title: `Board order saved for all ${memberCount} ${memberCount === 1 ? "member" : "members"}.`,
         durationMs: BOARD_ORDER_UNDO_MS,
         action: { label: "Undo", pendingLabel: "Undoing…", onAction: undo, undo: true },
       });

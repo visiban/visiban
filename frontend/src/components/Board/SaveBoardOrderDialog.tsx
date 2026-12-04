@@ -55,7 +55,7 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
     <ModalWrapper open onClose={close} title="Save this as the board order?" maxWidth="max-w-lg" dismissable={!saving} restoreFocusTo={restoreFocusTo}>
       <div className="flex flex-col gap-3.5 text-sm" data-save-board-order>
         <p className="m-0 text-fg-secondary">
-          This changes the lane order for all {memberCount} members. People who sort their own view keep their sort.
+          This changes the lane order for all {memberCount} {memberCount === 1 ? "member" : "members"}. People who sort their own view keep their sort.
         </p>
         {cardFilters && (
           <p className="m-0 flex items-start gap-2 rounded-md border border-line-strong px-2.5 py-2 text-fg" data-card-filter-line>
@@ -66,7 +66,7 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
         <div className="flex flex-col gap-1">
           <span className="text-xs font-semibold uppercase tracking-wide text-fg-tertiary">{heading}</span>
           {/* A focusable scroll region, so a keyboard user can scroll a long preview. */}
-          <ol aria-label="New board order" tabIndex={0} className="m-0 flex max-h-[300px] list-none flex-col gap-0.5 overflow-y-auto rounded-lg bg-surface-sunken p-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
+          <ol aria-label="New board order" tabIndex={0} className="m-0 flex max-h-[300px] list-none flex-col gap-0.5 overflow-y-auto rounded-lg bg-canvas p-1.5 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">
             {rows.map((r) => (
               <li key={r.lane.id} className="flex min-h-[30px] items-center gap-2.5 px-2 text-[13px]">
                 <span className="w-4 shrink-0 tabular-nums text-fg-tertiary">{r.place}</span>
