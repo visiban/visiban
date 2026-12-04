@@ -69,7 +69,7 @@ Blocked state, the flow charts (cycle time, throughput, cumulative flow, WIP age
 | [Analytics](features/analytics.md) | Summary, flow metrics, and bottleneck views |
 | [Notifications](features/notifications.md) | Assignment and staleness alerts |
 | [Real-time Updates](features/realtime.md) | WebSocket live sync |
-| [Board Sharing](features/board-settings.md#board-sharing) | Public read-only share links |
+| [Board Sharing](features/board.md#board-sharing) | Public read-only share links |
 | Deployment: [Docker Compose](getting-started/installation.md#production-deployment), [Helm](getting-started/kubernetes.md) | Run Visiban in production |
 | [Upgrading](administration/upgrade.md) | Move to a new release |
 | [Administration](administration/index.md) | Users, authentication, and instance settings |
