@@ -3014,6 +3014,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     cardFilterLabels,
     applySwimlaneOrder: onSwimlaneOrderApplied,
     notify: notifyToast,
+    // #2700 — a held or frozen live order is the order shown, so it is the order saved.
+    shownOrder: liveLanes.displayed,
   });
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).

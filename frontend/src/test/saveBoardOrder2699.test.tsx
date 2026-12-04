@@ -300,4 +300,20 @@ describe('Restore previous board order (#2699, canvas 3f)', () => {
     expect(screen.getByText('changed the board order: sorted by Priority, 4 lanes moved.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restore previous board order' })).not.toBeInTheDocument()
   })
+
+  it('saves the order shown when it differs from the computed sort (a held or frozen live order, #2700)', async () => {
+    const post = vi.spyOn(client, 'post').mockResolvedValueOnce({ data: lanesInOrder([3, 1, 2]) })
+    function Frozen() {
+      const [lanes, setLanes] = useState<Swimlane[]>(START)
+      const [searchParams, setSearchParams] = useSearchParams()
+      const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin: true, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+      const save = useSaveBoardOrder({ boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 2, hiddenLaneIds: new Set(), cardFilterLabels: [], applySwimlaneOrder: setLanes, notify: vi.fn(), shownOrder: lanesInOrder([3, 1, 2]) })
+      return <><LaneOrderControl state={state} lanes={lanes} isAdmin hiddenLaneCount={0} onSaveAsBoardOrder={save.open} />{save.dialog}</>
+    }
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={[SORTED]}><Frozen /></MemoryRouter>)
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    expect(post).toHaveBeenCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ order: [3, 1, 2] }))
+  })
 })
