@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
@@ -342,6 +342,32 @@ describe('Restore previous board order (#2699, canvas 3f)', () => {
     rerender(<BoardActivityDrawer feed={[entry]} onClose={vi.fn()} onOpenHistory={vi.fn()} />)
     expect(screen.getByText('changed the board order: sorted by Priority, 4 lanes moved.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Restore previous board order' })).not.toBeInTheDocument()
+  })
+
+  it('dropping the sort closes the dialog, and the sort coming back does not reopen it', async () => {
+    function Droppable() {
+      const [lanes, setLanes] = useState<Swimlane[]>(START)
+      const [searchParams, setSearchParams] = useSearchParams()
+      const laneSort = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin: true, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+      const save = useSaveBoardOrder({ boardId: 5, swimlanes: lanes, laneSort, memberCount: 2, hiddenLaneIds: new Set(), cardFilterLabels: [], applySwimlaneOrder: setLanes, notify: vi.fn() })
+      const [saved, setSaved] = useState(laneSort.sort)
+      return (
+        <>
+          <LaneOrderControl state={laneSort} lanes={lanes} isAdmin hiddenLaneCount={0} onSaveAsBoardOrder={save.open} />
+          {save.dialog}
+          <button type="button" onClick={() => { setSaved(laneSort.sort); laneSort.setSort(null) }}>Drop sort</button>
+          <button type="button" onClick={() => laneSort.setSort(saved)}>Sort again</button>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={[SORTED]}><Droppable /></MemoryRouter>)
+    await openDialog(user)
+    fireEvent.click(screen.getByRole('button', { name: 'Drop sort', hidden: true }))
+    expect(screen.queryByRole('dialog', { name: 'Save this as the board order?' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sort again' }))
+    expect(screen.getByRole('button', { name: /^Lanes: Sorted by Priority/ })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Save this as the board order?' })).toBeNull()
   })
 
   it('saves the order shown when it differs from the computed sort (a held or frozen live order, #2700)', async () => {
