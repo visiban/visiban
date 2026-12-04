@@ -62,6 +62,12 @@ export interface LiveLaneOrder {
   announcement: string;
   /** Call for every socket frame: the next change to the wanted order came from someone else. */
   noteRemote: () => void;
+  /**
+   * Call when a board refetch starts that no socket frame asked for (tab focus, reconnect resync),
+   * with its promise: until it settles, the changes it brings are someone else's, so they are held
+   * and never apply over a frozen order. A non-promise (no way to tell when it ends) is ignored.
+   */
+  noteReload: (done: unknown) => void;
   /** Call when a teammate's board-order change arrives; `author` null when unknown. */
   noteBoardOrderChange: (author: string | null) => void;
   /** The message is hovered or focused: it waits. */
@@ -182,6 +188,9 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const [announcement, setAnnouncement] = useState("");
 
   const remote = useRef(false);
+  // Refetches in flight that no frame asked for; their changes count as remote until they settle.
+  const reloads = useRef(0);
+  const [reloadsSettled, setReloadsSettled] = useState(0);
   // The author named by the frame being handled now, and by the batch waiting to apply.
   const frameAuthor = useRef<{ author: string | null } | undefined>(undefined);
   const batchAuthor = useRef<{ author: string | null } | undefined>(undefined);
@@ -286,7 +295,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
 
   // A new wanted order: apply an own change at once, hold a remote one.
   useEffect(() => {
-    const fromRemote = remote.current;
+    const fromRemote = remote.current || reloads.current > 0;
     remote.current = false;
     if (sameIds(displayedIdsRef.current, target)) return;
     if (!fromRemote) {
@@ -304,6 +313,14 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   useEffect(() => {
     if (frameAuthor.current && sortOnRef.current) setOrderNotice(frameAuthor.current);
   }, [boardOrderKey]);
+
+  // A settled refetch stops counting. Its state update and this one land in the same render, and
+  // this effect is declared after the one above, so the refetch's own change is still remote.
+  const seenSettled = useRef(0);
+  useEffect(() => {
+    reloads.current = Math.max(0, reloads.current - (reloadsSettled - seenSettled.current));
+    seenSettled.current = reloadsSettled;
+  }, [reloadsSettled]);
 
   // Declared last so it runs after the effects above: a frame that changed
   // nothing must not mark the next own change as remote, or name its author.
@@ -331,6 +348,12 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   useEffect(() => () => { clearHold(); if (tagTimer.current) clearTimeout(tagTimer.current); }, []);
 
   const noteRemote = useCallback(() => { remote.current = true; }, []);
+  const noteReload = useCallback((done: unknown) => {
+    if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
+    reloads.current += 1;
+    const settle = () => setReloadsSettled((n) => n + 1);
+    (done as PromiseLike<unknown>).then(settle, settle);
+  }, []);
   const noteBoardOrderChange = useCallback((author: string | null) => {
     remote.current = true;
     frameAuthor.current = { author };
@@ -397,6 +420,7 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     orderNotice: order,
     announcement,
     noteRemote,
+    noteReload,
     noteBoardOrderChange,
     setNoticeHeld,
   };
