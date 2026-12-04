@@ -7107,6 +7107,7 @@ nightly-load-test:
           --exit-burst-token-dir "${VISIBAN_LOAD_TEST_EXIT_BURST_TOKEN_DIR}" \
           --fixture-scale "${LOAD_TEST_SCALE}" \
           --fixture-aged-generations "${LOAD_TEST_AGED_GENERATIONS}" \
+          --exit-server-log "${CI_PROJECT_DIR}/nightly-load-test-server.log" \
           --exit-output nightly-load-test-exit-run.json
         exit $?
       fi
