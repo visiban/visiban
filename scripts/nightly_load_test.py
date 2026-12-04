@@ -1248,6 +1248,16 @@ def _self_test():
                                 f"{found.group(1) if found else 'missing'}, the script mirrors {mine}")
     except OSError as exc:
         failures.append(f"exit run: could not read {_ADMISSION_SOURCE}: {exc}")
+    # The default cap mirrors the server's (#2622); a drift would excuse or fail the wrong refusals.
+    try:
+        with open(_ANALYTICS_LIMITS_SOURCE, encoding="utf-8") as fh:
+            _limits_src = fh.read()
+        _found = re.search(r"^DEFAULT_ANALYTICS_MAX_MOVEMENTS = ([\d_]+)\b", _limits_src, re.MULTILINE)
+        if not _found or int(_found.group(1).replace("_", "")) != EXIT_DEFAULT_MAX_MOVEMENTS:
+            failures.append(f"exit run: analytics_limits.DEFAULT_ANALYTICS_MAX_MOVEMENTS is "
+                            f"{_found.group(1) if _found else 'missing'}, the script mirrors {EXIT_DEFAULT_MAX_MOVEMENTS}")
+    except OSError as exc:
+        failures.append(f"exit run: could not read {_ANALYTICS_LIMITS_SOURCE}: {exc}")
     if EXIT_DEFAULT_CONCURRENT_OPENS <= 1 + EXIT_SERVER_MAX_WAITERS:
         failures.append("exit run: the default burst does not exceed the shipped cap (1) plus the waiting room")
 
@@ -1406,7 +1416,8 @@ def _self_test():
                       ("overview_peak_rss_mb", 222.0), ("analytics_365_ms", 2000.0),
                       ("analytics_365_rss_growth_mb", 77.0), ("overview_payload_bytes", 9000),
                       ("unread_count_p95_ms", 10.0), ("concurrent_peak_rss_mb", 333.0)):
-        if wired.get(key) != want:
+        # math.isclose, not !=: these are floats (python:S1244, #2623); a missing key is nan, never close.
+        if not math.isclose(wired.get(key, math.nan), want):
             failures.append(f"exit run wiring: {key} = {wired.get(key)}, expected {want}")
     wired_records = _evaluate_exit_run(wired)
     if not all(r["passed"] for r in wired_records):
@@ -1492,6 +1503,118 @@ def _self_test():
     enough = {**good, "unread_samples": EXIT_MIN_UNREAD_SAMPLES}
     if not all(r["passed"] for r in _evaluate_exit_run(enough)):
         failures.append("exit run: the minimum number of unread-count samples did not pass")
+
+    # The overview open's refusal (#2622): a 422 analytics_too_large on an over-cap board passes as an
+    # expected refusal; every other way the open does not produce a figure still fails.
+    _cap = EXIT_DEFAULT_MAX_MOVEMENTS
+    _over_fx = {**stress, "movement_count": _cap + 1, "declared_max_movements": _cap}
+    _under_fx = {**stress, "movement_count": _cap, "declared_max_movements": _cap}
+
+    def _ov_records(exc, fx, **extra):
+        run = {**good, "fixture": fx, **extra}
+        if exc is not None:
+            for _k in EXIT_OVERVIEW_CHECKS:
+                run.pop(_k, None)  # a failed measurement stores no figure; the margin has no key of its own
+            run["failures"] = {c: _failure(exc) for c in EXIT_OVERVIEW_CHECKS}
+        return {r["check"]: r for r in _evaluate_exit_run(run)}
+
+    class _OvResp:
+        def __init__(self, status, code):
+            self.status_code, self._code, self.url, self.reason = status, code, "https://x/metrics/overview/", "R"
+
+        def json(self):
+            return {"code": self._code}
+
+    def _ov_exc(status, code):
+        exc = requests.exceptions.HTTPError(str(status))
+        exc.response = _OvResp(status, code)
+        return exc
+
+    for label, exc, fx, want_pass, want_status, want_flag in (
+        ("422 analytics_too_large, board over the cap", _ov_exc(422, TOO_LARGE_CODE), _over_fx, True, STATUS_REFUSED, True),
+        ("422 analytics_too_large, board at the cap", _ov_exc(422, TOO_LARGE_CODE), _under_fx, False, STATUS_REFUSED, False),
+        ("422 analytics_too_large, movement count unread", _ov_exc(422, TOO_LARGE_CODE), dict(stress), False, STATUS_REFUSED, False),
+        ("503 analytics_busy, board over the cap", _ov_exc(503, ANALYTICS_BUSY_CODE), _over_fx, False, STATUS_ERROR, None),
+        # STATUS_REFUSED like the 422, but the request bound is not the movement cap (#2644).
+        ("503 analytics_timeout, board over the cap", _ov_exc(503, ANALYTICS_TIMEOUT_CODE), _over_fx, False,
+         STATUS_REFUSED, None),
+        ("422 with another code, board over the cap", _ov_exc(422, "other"), _over_fx, False, STATUS_ERROR, None),
+        ("500, board over the cap", _ov_exc(500, None), _over_fx, False, STATUS_ERROR, None),
+        ("timeout, board over the cap", requests.exceptions.ReadTimeout("x"), _over_fx, False, STATUS_TIMEOUT, None),
+        ("connection error, board over the cap", requests.exceptions.ConnectionError("x"), _over_fx, False, STATUS_ERROR, None),
+    ):
+        _recs = _ov_records(exc, fx)
+        for _c in EXIT_OVERVIEW_CHECKS:
+            _r = _recs[_c]
+            if (_r["passed"], _r["status"], _r.get("expected_refusal"), _r["value"]) != (want_pass, want_status, want_flag, None):
+                failures.append(f"overview refusal ({label}): {_c} gave {_r}")
+        if want_pass and ("ANALYTICS_MAX_MOVEMENTS" not in _recs["overview_peak_rss_mb"]["detail"]
+                          or not all(r["passed"] for r in _recs.values())):
+            failures.append(f"overview refusal ({label}): the detail does not name the cap, or the run did not pass: {_recs}")
+        if want_flag is None and any("refused by design" in _recs[c].get("detail", "") for c in EXIT_OVERVIEW_CHECKS):
+            failures.append(f"overview refusal ({label}): the detail claims the cap refused it: {_recs}")
+        # An unexpected 422's detail must not first claim over-cap and then deny it (or say it is unshown).
+        if want_flag is False:
+            _why = "was not read" if "unread" in label else "not over ANALYTICS_MAX_MOVEMENTS"
+            for _c in EXIT_OVERVIEW_CHECKS:
+                _d = _recs[_c]["detail"]
+                if "is over the movement cap" in _d or "Unexpected refusal" not in _d or _why not in _d:
+                    failures.append(f"overview refusal ({label}): {_c} detail contradicts itself or lacks the reason: {_d}")
+        if not want_pass and all(r["passed"] for r in _recs.values()):
+            failures.append(f"overview refusal ({label}): the run still said every bar was met")
+    # A refused overview open does not excuse another check: the expected refusal is the overview's alone.
+    _cf_refused = {r["check"]: r for r in _evaluate_exit_run(
+        {**good, "fixture": _over_fx,
+         "failures": {"cumulative_flow_p95_ms": _failure(_ov_exc(422, TOO_LARGE_CODE)),
+                      "drill_down_peak_rss_mb": _failure(_ov_exc(422, TOO_LARGE_CODE))}})}
+    for _c in ("cumulative_flow_p95_ms", "drill_down_peak_rss_mb"):
+        if _cf_refused[_c]["passed"] or "expected_refusal" in _cf_refused[_c]:
+            failures.append(f"overview refusal: a 422 on {_c} on an over-cap board was excused: {_cf_refused[_c]}")
+    # An overview open that was NOT refused is still held to 512 MB and 1 MB.
+    for key, value, want_pass in (("overview_peak_rss_mb", 511, True), ("overview_peak_rss_mb", 513, False),
+                                  ("overview_peak_rss_mb", CONTAINER_MEMORY_LIMIT_MB, False),
+                                  ("overview_payload_bytes", EXIT_OVERVIEW_PAYLOAD_BYTES - 1, True),
+                                  ("overview_payload_bytes", EXIT_OVERVIEW_PAYLOAD_BYTES, False)):
+        _m_recs = _ov_records(None, _over_fx, **{key: value})
+        if (_m_recs[key]["passed"], _m_recs[key]["status"], "expected_refusal" in _m_recs[key]) != (want_pass, STATUS_MEASURED, False):
+            failures.append(f"overview measured on an over-cap board: {key}={value} gave {_m_recs[key]}")
+
+    # Burst payload over 1 MB is not hidden by an expected refusal; an absent value passes (#2622).
+    for label, extra, want in (("burst payload at the bar", {"overview_payload_bytes": EXIT_OVERVIEW_PAYLOAD_BYTES}, False),
+                               ("burst payload under the bar", {"overview_payload_bytes": EXIT_OVERVIEW_PAYLOAD_BYTES - 1}, True),
+                               ("no burst payload", {}, True)):
+        _run = {**good, "fixture": _over_fx, **extra}
+        if not extra:
+            _run.pop("overview_payload_bytes")
+        _run.pop("overview_peak_rss_mb")
+        _run["failures"] = {c: _failure(_ov_exc(422, TOO_LARGE_CODE)) for c in EXIT_OVERVIEW_CHECKS}
+        _pr = {r["check"]: r for r in _evaluate_exit_run(_run)}
+        if _pr["overview_payload_bytes"]["passed"] is not want or not _pr["overview_peak_rss_mb"]["passed"]:
+            failures.append(f"overview refusal ({label}): payload passed={_pr['overview_payload_bytes']['passed']}, want {want}")
+        # A failing payload says why in its detail; a passing one does not claim an over-bar payload.
+        _pd = _pr["overview_payload_bytes"]["detail"]
+        _over_bar = f"at or over the {EXIT_OVERVIEW_PAYLOAD_BYTES}-byte bar"
+        if (_over_bar in _pd) is want or "Expected refusal" not in _pd \
+                or (not want and f"payload was {EXIT_OVERVIEW_PAYLOAD_BYTES} bytes" not in _pd):
+            failures.append(f"overview refusal ({label}): the payload detail does not say why it passed or failed: {_pd}")
+
+    # The margin bar (#2854) under an expected refusal: exactly half the server's margin passes, one
+    # byte less fails and says why, though the same body is still under the 1 MiB bar.
+    _edge = EXIT_OVERVIEW_PAYLOAD_BYTES - EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES
+    for size, want in ((_edge, True), (_edge + 1, False)):
+        _run = {**good, "fixture": _over_fx, "overview_payload_bytes": size,
+                "failures": {c: _failure(_ov_exc(422, TOO_LARGE_CODE)) for c in EXIT_OVERVIEW_CHECKS}}
+        _run.pop("overview_peak_rss_mb")
+        _pr = {r["check"]: r for r in _evaluate_exit_run(_run)}
+        _md = _pr["overview_payload_margin_bytes"]["detail"]
+        if _pr["overview_payload_margin_bytes"]["passed"] is not want or not _pr["overview_payload_bytes"]["passed"] \
+                or "Expected refusal" not in _md or (f"payload was {size} bytes" in _md) is want:
+            failures.append(f"overview refusal (burst payload {size}): margin gave {_pr['overview_payload_margin_bytes']}")
+
+    # The declared dict run_exit hands the ops carries the cap (#2622).
+    _decl = _exit_declared(argparse.Namespace(fixture_scale=100, fixture_aged_generations=12, exit_max_movements=777))
+    if _decl.get("declared_max_movements") != 777 or _decl.get("declared_scale") != 100:
+        failures.append(f"exit run: _exit_declared gave {_decl}")
 
     # _failure (#2595): each way a measurement can fail names its own status.
     class _HttpResp:
@@ -1658,6 +1781,8 @@ def _self_test():
         def json(self):
             if self.url.endswith("/cards/archived/"):
                 return {"count": 120, "results": []}
+            if self.url.endswith("/movements/"):
+                return {"count": 150001, "results": []}
             return {"cards": [{}] * 10, "swimlanes": [{}] * 3}
 
     timeouts_used = []
@@ -1699,15 +1824,17 @@ def _self_test():
     dd = _one_call("drill_down", rec_ops.drill_down,
                    lambda u: u.startswith(f"{root9}/metrics/cumulative-flow/?date=")
                    and re.search(r"date=\d{4}-\d{2}-\d{2}$", u))
-    if dd != hwm_mb:
+    if not math.isclose(dd, hwm_mb):
         failures.append(f"exit run ops: drill_down returned {dd}, not the peak RSS (high-water mark)")
     ov = _one_call("overview_open", rec_ops.overview_open,
                    lambda u: u.startswith(f"{root9}/metrics/overview/?"))
-    if ov != (hwm_mb, 4321):
+    ov_peak, ov_bytes = ov
+    if not math.isclose(ov_peak, hwm_mb) or ov_bytes != 4321:
         failures.append(f"exit run ops: overview_open returned {ov}, not (peak RSS, payload bytes)")
     a365 = _one_call("analytics_365", rec_ops.analytics_365,
                      lambda u: u == f"{root9}/analytics/?days=365")
-    if a365 != ([float(EXIT_ANALYTICS_365_SAMPLES)], growth_mb):
+    a365_samples, a365_growth = a365
+    if a365_samples != [float(EXIT_ANALYTICS_365_SAMPLES)] or not math.isclose(a365_growth, growth_mb):
         failures.append(f"exit run ops: analytics_365 returned {a365}, not (samples, RSS growth)")
     # One request, no warm-up: the stub above ignores its counts, so pin them from what it was handed.
     _365_calls = [(i, w) for u, i, w in sample_calls if u == f"{root9}/analytics/?days=365"]
@@ -1715,13 +1842,12 @@ def _self_test():
         failures.append(f"exit run ops: analytics_365 sampled (iterations, warmup) {_365_calls}, not one request, no warm-up [(1, 0)]")
     _one_call("summary_probe", rec_ops.summary_probe, lambda u: u == f"{root9}/summary/")
     conc = rec_ops.concurrent()
-    if conc[4] != hwm_mb or conc[3] != 55:
+    if not math.isclose(conc[4], hwm_mb) or conc[3] != 55:
         failures.append(f"exit run ops: concurrent returned peak {conc[4]}, payload {conc[3]}")
-    _fixture_timeouts = {t for u, t in timeouts_used if "/cards/archived/" in u or u.endswith("/full/")}
     _365_timeouts = {t for u, t in timeouts_used if u.endswith("/analytics/?days=365")}
     if _365_timeouts != {EXIT_ANALYTICS_365_TIMEOUT}:
         failures.append(f"exit run ops: analytics_365 used timeouts {_365_timeouts}, not {EXIT_ANALYTICS_365_TIMEOUT}")
-    _measured_timeouts = {t for u, t in timeouts_used if not u.endswith("/analytics/?days=365")} - _fixture_timeouts
+    _measured_timeouts = {t for u, t in timeouts_used if not u.endswith("/analytics/?days=365")}
     if _measured_timeouts != {EXIT_REQUEST_TIMEOUT}:
         failures.append(f"exit run ops: measured requests used timeouts {_measured_timeouts}, not {EXIT_REQUEST_TIMEOUT}")
     if not isinstance(_raises(rec_ops.wait_idle), str):
@@ -1732,9 +1858,27 @@ def _self_test():
         failures.append("exit run ops: wait_idle does not run the wired probe")
     del requested[:]
     fx = rec_ops.fixture()
-    if sorted(requested) != sorted([f"{root9}/cards/archived/", f"{root9}/full/"]) \
-            or (fx["active_cards"], fx["archived_cards"], fx.get("declared_scale"), fx.get("swimlane_count")) != (10, 120, 100, 3):
+    if sorted(requested) != sorted([f"{root9}/cards/archived/", f"{root9}/full/", f"{root9}/movements/"]) \
+            or (fx["active_cards"], fx["archived_cards"], fx.get("declared_scale"), fx.get("swimlane_count"),
+                fx.get("movement_count")) != (10, 120, 100, 3, 150001):
         failures.append(f"exit run ops: fixture() read {requested} -> {fx}")
+    # Collected after fixture() ran: before it, no fixture read is in timeouts_used.
+    _fixture_timeouts = {t for u, t in timeouts_used
+                         if "/cards/archived/" in u or u.endswith("/full/") or u.endswith("/movements/")}
+    if _fixture_timeouts != {EXIT_FIXTURE_TIMEOUT_SECONDS}:
+        failures.append(f"exit run ops: fixture reads used timeouts {_fixture_timeouts}, not {EXIT_FIXTURE_TIMEOUT_SECONDS}")
+
+    # A movements/ read that raises leaves movement_count None without failing the fixture read (#2622).
+    class _NoMovesSession(_RecSession):
+        def get(self, url, timeout=None):
+            if url.endswith("/movements/"):
+                raise requests.exceptions.ConnectionError("movements down")
+            return super().get(url, timeout=timeout)
+
+    _nm_fx = _ExitOps(_NoMovesSession(), "https://x", 9, _rec_peak, concurrent=None, alive=None, iterations=1,
+                      warmup=0).fixture()
+    if _nm_fx.get("movement_count", "absent") is not None or _nm_fx.get("active_cards") != 10:
+        failures.append(f"exit run ops: a failing movements read gave {_nm_fx}")
 
     # The scale-100 summary probe (#2430): measured / refused / timeout / error / not-applicable,
     # and only measured passes; it never moves the run's own pass/fail and never runs on a small fixture.
@@ -2177,7 +2321,7 @@ _EXIT_CURRENT_USER_URL = "/api/v1/auth/user/"
 # than being lost. The first run's 30 s cut analytics/?days=365 off while the server was still running
 # it. A request slower than this is recorded as a timeout, never as a latency. It applies to the
 # requests the bars are measured on (EXIT_REQUEST_TIMEOUT); the others have their own: the unread-count
-# poller (EXIT_UNREAD_TIMEOUT_SECONDS), each burst open (EXIT_STALL_SECONDS), the two fixture reads
+# poller (EXIT_UNREAD_TIMEOUT_SECONDS), each burst open (EXIT_STALL_SECONDS), the three fixture reads
 # (EXIT_FIXTURE_TIMEOUT_SECONDS) and the idle probe (EXIT_IDLE_PROBE_TIMEOUT).
 EXIT_READ_TIMEOUT_SECONDS = 90
 EXIT_CONNECT_TIMEOUT_SECONDS = 10
@@ -2190,16 +2334,16 @@ EXIT_UNREAD_TIMEOUT_SECONDS = 30
 # warm-up and no repeats: its p95 is that one sample. Worst case inside the job's 3 h (10800 s)
 # timeout, less the 600 s the `timeout` wrapper in .gitlab-ci.yml leaves: seed and server start about
 # 2460 s (41 min, first run) + cumulative flow (2 warm-up + 10) x 90 s = 1080 + drill-down 10 x 90 =
-# 900 + overview 90 + burst (rounds x 60 s, 3 rounds = 180) + five idle waits x 300 = 1500 + the two
-# fixture reads 2 x 120 = 240 (always first) + this request 900 = about 7350 s, under the 10200 s the
-# wrapper allows (about 2850 s headroom). One 900 s request replaces the ten 90 s requests it used to
+# 900 + overview 90 + burst (rounds x 60 s, 3 rounds = 180) + five idle waits x 300 = 1500 + the three
+# fixture reads 3 x 120 = 360 (always first) + this request 900 = about 7470 s, under the 10200 s the
+# wrapper allows (about 2730 s headroom). One 900 s request replaces the ten 90 s requests it used to
 # be, so its worst case is the same 900 s. The 900 s is a per-socket-read limit, not an overall cap, so
 # a body that trickles could run longer; if it did, the `timeout` wrapper ends the script with exit 124
 # and the artifact holds the last checkpoint (`complete: false`, no analytics_365 entry).
 EXIT_ANALYTICS_365_READ_TIMEOUT_SECONDS = 900
 EXIT_ANALYTICS_365_TIMEOUT = (EXIT_CONNECT_TIMEOUT_SECONDS, EXIT_ANALYTICS_365_READ_TIMEOUT_SECONDS)
 EXIT_ANALYTICS_365_SAMPLES = 1
-EXIT_FIXTURE_TIMEOUT_SECONDS = 120   # both fixture reads: /cards/archived/ and /full/ on the 12k-card board
+EXIT_FIXTURE_TIMEOUT_SECONDS = 120   # each fixture read: /cards/archived/, /full/ and /movements/ on the 12k-card board
 # The idle wait before each analytics measurement (#2595), independent of the read timeout above. A
 # client timeout does not stop the server: it keeps running the request and holds the analytics slot
 # (ANALYTICS_MAX_CONCURRENT=1), so every later request would be refused busy or share the CPU. Before
@@ -2230,12 +2374,14 @@ EXIT_PROBE_DETAIL_CHARS = 200
 EXIT_IDLE_PROBE_TIMEOUT = (EXIT_CONNECT_TIMEOUT_SECONDS, 30)
 _EXIT_IDLE_PROBE_PATH = "metrics/wip-age/"
 # What each exit-run record's ``status`` says (#2595), so a refusal is never read as an error or a
-# timeout, nor any of them as a measurement. Only ``measured`` can pass a bar.
+# timeout, nor any of them as a measurement. Only ``measured`` can pass a bar, except the overview open's
+# expected refusal (#2622).
 #   measured: the figure was measured (it may still be over its bar).
 #   refused:  a documented refusal: 422 analytics_too_large (the board is over the movement cap,
 #             ANALYTICS_MAX_MOVEMENTS), or 503 analytics_timeout (the request ran past the server's
 #             ANALYTICS_MAX_SECONDS bound, #2644). Recorded with value null and still FAILS the bar: the bar is
-#             about this board, and the server did not answer for it.
+#             about this board, and the server did not answer for it. The one exception is the
+#             overview open's expected refusal (#2622), a 422 analytics_too_large only, which passes.
 #   timeout:  no response within EXIT_READ_TIMEOUT_SECONDS.
 #   error:    anything else, including a 503 analytics_busy on a single-request check (it runs alone,
 #             after the idle wait, so a busy there is a defect, not the cap working), a measurement
@@ -2252,6 +2398,15 @@ STATUS_NOT_APPLICABLE = "not-applicable"
 # until a run shows what the shape costs, so it is reported beside the checks and never changes
 # the run's pass/fail.
 EXIT_MIN_SWIMLANES = 1000
+# The server's ANALYTICS_MAX_MOVEMENTS default (150,000), used only to decide whether a 422
+# analytics_too_large on the overview open is the cap working as designed (#2622). Pass
+# --exit-max-movements if the exit run's server sets another value. --self-test reads
+# backend/visiban/analytics_limits.py and fails if this default drifts from DEFAULT_ANALYTICS_MAX_MOVEMENTS.
+EXIT_DEFAULT_MAX_MOVEMENTS = 150000
+_ANALYTICS_LIMITS_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
+                                        "backend", "visiban", "analytics_limits.py")
+# The records fed by the one overview open (#2622, #2854).
+EXIT_OVERVIEW_CHECKS = ("overview_peak_rss_mb", "overview_payload_bytes", "overview_payload_margin_bytes")
 EXIT_SUMMARY_PROBE = "summary_scale100_p95_ms"
 
 
@@ -2383,11 +2538,22 @@ def _timeout_part(timeout, index):
     return timeout[index] if isinstance(timeout, tuple) else timeout
 
 
+def _is_cap_refusal(status, detail):
+    """Whether a ``_failure`` result is the movement cap's 422 ``analytics_too_large``.
+
+    ``STATUS_REFUSED`` alone does not say so: it also covers the request bound's 503
+    ``analytics_timeout`` (#2644), which is never the overview's expected refusal (#2622).
+    Reads the prefix ``_failure`` writes; anything else, an empty detail included, is not it.
+    """
+    return status == STATUS_REFUSED and str(detail).startswith(f"422 {TOO_LARGE_CODE} ")
+
+
 def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
     """``(status, detail)`` for a measurement that raised *exc* (#2595): a refusal, a timeout or an error.
 
     Names a documented refusal as itself, and never as a figure. See the STATUS_* constants for
-    what each status means and why a refusal still fails its bar. *timeout* is the requests
+    what each status means and why a refusal still fails its bar (except the overview open's
+    expected refusal, #2622). *timeout* is the requests
     timeout the failed call used (a number, or a (connect, read) tuple), so a timeout's detail names
     the limit that actually applied, and a ConnectTimeout is not reported as a read timeout.
     """
@@ -2407,8 +2573,8 @@ def _failure(exc, timeout=EXIT_REQUEST_TIMEOUT):
         except (ValueError, AttributeError):
             code = None
         if resp.status_code == 422 and code == TOO_LARGE_CODE:
-            return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. The board is "
-                                    "over the movement cap (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
+            return STATUS_REFUSED, (f"422 {TOO_LARGE_CODE} from {resp.url}: refused, not measured. This is the "
+                                    "movement cap's code (ANALYTICS_MAX_MOVEMENTS), a documented limit; the bar "
                                     "fails because the server did not answer for this board")
         if resp.status_code == 503 and code == ANALYTICS_TIMEOUT_CODE:
             return STATUS_REFUSED, (f"503 {ANALYTICS_TIMEOUT_CODE} from {resp.url}: refused, not measured. The server "
@@ -2490,6 +2656,30 @@ def _wait_for_analytics_slot(probe, budget_s=EXIT_IDLE_WAIT_SECONDS, poll_s=EXIT
         sleep(poll_s)
 
 
+def _exit_declared(args):
+    """The fixture facts the operator declared on the command line, recorded beside what was read."""
+    return {"declared_scale": args.fixture_scale, "declared_aged_generations": args.fixture_aged_generations,
+            "declared_max_movements": args.exit_max_movements}
+
+
+def _overview_refusal_expected(fixture):
+    """(expected, reason): is a 422 analytics_too_large on the overview open the cap working (#2622)?
+
+    The 422 body carries no counts, so the evidence is the fixture's own: the board's movement
+    count (read off ``movements/``) against the configured cap. Over the cap, the refusal is the
+    designed outcome for 1.3 and passes. Either number unread, or the board at or under the cap,
+    is NOT expected: a refusal there is a defect and fails (#1075: absent input never passes).
+    """
+    fixture = fixture or {}
+    count, cap = fixture.get("movement_count"), fixture.get("declared_max_movements")
+    if not isinstance(count, int) or isinstance(count, bool) or not isinstance(cap, int) or isinstance(cap, bool):
+        return False, "the board's movement count or the configured cap was not read, so the refusal cannot be shown to be the cap"
+    if count > cap:
+        return True, (f"the board holds {count} movements, over ANALYTICS_MAX_MOVEMENTS={cap}: the server refuses an "
+                      "overview open on a board this size by design, so it is not measured")
+    return False, f"the board holds {count} movements, not over ANALYTICS_MAX_MOVEMENTS={cap}, so this refusal is not the cap"
+
+
 def _evaluate_exit_run(m):
     """Turn the measured figures *m* into the list of absolute-bar records (pure; self-tested).
 
@@ -2497,7 +2687,7 @@ def _evaluate_exit_run(m):
     measurement could not run (refused, timed out, errored, not run). Such a check is recorded
     as failed with that status and reason; the others are still evaluated, so one failure never
     hides the rest. Every record carries a ``status`` (the STATUS_* constants); only a
-    ``measured`` record can pass.
+    ``measured`` record can pass, except the overview open's expected refusal (#2622).
     """
     failures = m.get("failures", {})
     over_ok, over_detail = m.get("over_cap", (False, "not measured"))
@@ -2533,6 +2723,31 @@ def _evaluate_exit_run(m):
         if r["check"] in failures:
             r["status"], r["detail"] = failures[r["check"]]
             r["passed"] = False
+            if r["check"] in EXIT_OVERVIEW_CHECKS and _is_cap_refusal(r["status"], r["detail"]):
+                # #2622: a 422 analytics_too_large on an over-cap fixture is the designed outcome, not a
+                # defect. A 503 (analytics_timeout is also STATUS_REFUSED), another code, a timeout or an
+                # error stays a failure, as does a refusal on an under-cap board.
+                expected, why = _overview_refusal_expected(m.get("fixture"))
+                r["expected_refusal"] = expected
+                r["passed"] = expected
+                # The burst can still measure a payload (m[...] is max(open, burst)): one at or over
+                # the 1 MiB bar, or inside the margin (#2854), must not hide behind the refused open.
+                # An absent value passes.
+                burst = m.get("overview_payload_bytes") or 0
+                if expected and r["check"] == "overview_payload_bytes":
+                    r["passed"] = burst < EXIT_OVERVIEW_PAYLOAD_BYTES
+                elif expected and r["check"] == "overview_payload_margin_bytes":
+                    r["passed"] = _payload_margin(burst) >= EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES
+                if expected:
+                    # The generic refusal text says the bar fails; here it does not, so say what happened.
+                    r["detail"] = f"422 {TOO_LARGE_CODE}: refused by design, not measured. Expected refusal: {why}"
+                    if not r["passed"]:
+                        over = (f"leaving under the {EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES}-byte margin"
+                                if r["check"] == "overview_payload_margin_bytes"
+                                else f"at or over the {EXIT_OVERVIEW_PAYLOAD_BYTES}-byte bar")
+                        r["detail"] += f"; but the burst's overview payload was {burst} bytes, {over}"
+                else:
+                    r["detail"] += f". Unexpected refusal: {why}"
         elif r["check"] == "over_cap_refused_cleanly":
             r["status"] = STATUS_MEASURED if "over_cap" in m else STATUS_ERROR
         elif r["value"] is None:
@@ -2834,9 +3049,18 @@ class _ExitOps:
         full = self.session.get(f"{self.root}/full/", timeout=EXIT_FIXTURE_TIMEOUT_SECONDS)
         full.raise_for_status()
         body = full.json()
+        # The board's movement count, to tell an over-cap refusal from a defect (#2622). Best effort:
+        # unread means None, and an unread count never makes a refusal "expected".
+        try:
+            moves = self.session.get(f"{self.root}/movements/", timeout=EXIT_FIXTURE_TIMEOUT_SECONDS)
+            moves.raise_for_status()
+            movement_count = moves.json().get("count")
+        except Exception:  # noqa: BLE001 -- recorded as None, never fails the fixture read
+            movement_count = None
         return {**self.declared, "active_cards": len(body.get("cards", [])),
                 "swimlane_count": len(body.get("swimlanes", [])),
-                "archived_cards": _count_of(archived.json())}
+                "archived_cards": _count_of(archived.json()),
+                "movement_count": movement_count}
 
     def wait_idle(self):
         # Absent input never passes (#1075): with no probe wired there is no idle wait to skip to.
@@ -2976,7 +3200,7 @@ def run_exit(args):
         concurrent=lambda: _concurrent_overview(base_url, burst_headers, poll_headers, board["id"], args.exit_rounds),
         alive=lambda: _server_alive(base_url),
         iterations=args.aged_iterations, warmup=args.aged_warmup,
-        declared={"declared_scale": args.fixture_scale, "declared_aged_generations": args.fixture_aged_generations},
+        declared=_exit_declared(args),
         wait_idle=wait_idle, log=lambda msg: print(msg, flush=True),
     )
     out_path = resolve_within(cli_roots(), args.exit_output)
@@ -3374,6 +3598,10 @@ def main():
                         help="How many times that burst is repeated (default: 3).")
     parser.add_argument("--exit-max-concurrent", type=int, default=1,
                         help="The server's ANALYTICS_MAX_CONCURRENT (default 1, the shipped value); the burst must exceed it.")
+    parser.add_argument("--exit-max-movements", type=int, default=EXIT_DEFAULT_MAX_MOVEMENTS,
+                        help="The exit-run server's ANALYTICS_MAX_MOVEMENTS (default 150000, the shipped value): "
+                             "a 422 analytics_too_large on the overview open passes as an expected refusal only "
+                             "when the board's movement count is over it (#2622).")
     parser.add_argument(
         "--measure-only",
         action="store_true",
