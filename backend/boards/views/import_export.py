@@ -334,6 +334,9 @@ def _activity_export_entry(act):
         # ``override_used`` row, else null. Informational: import does not
         # resolve it back to an account (see _imported_activity).
         "assigned_by": act.assigned_by.username if act.assigned_by_id and act.assigned_by else None,
+        # Additive (#2571): the destination column's name on an
+        # ``override_used`` row, else null. Import restores it on that type.
+        "column_name": act.column_name,
     }
 
 
@@ -1778,6 +1781,17 @@ def _nullable_item_text(value):
     return _text_error(value, CardActivity._meta.get_field("item_text").max_length)
 
 
+def _nullable_activity_column_name(value):
+    """``CardActivity.column_name`` (#2571): null, or text that fits the column.
+
+    Like ``_nullable_item_text``, a number is refused rather than coerced: no
+    exporter ever wrote anything but a string or null.
+    """
+    if value is None:
+        return None
+    return _text_error(value, CardActivity._meta.get_field("column_name").max_length)
+
+
 def _name_list_error(value):
     """A list of names (#1921 stage tracks, lane exceptions); null or absent is none."""
     if value is None:
@@ -2040,6 +2054,8 @@ def _validate_json_import_values(data):
             ("imported_from_username", imported_name),
             # #2199: null (or absent, as in files from before 1.3) is no item name.
             ("item_text", _nullable_item_text),
+            # #2571: null (or absent, as in files from before it) is no column.
+            ("column_name", _nullable_activity_column_name),
         )),
         # Manual block history (#1149).
         "blocks": ("block", (
@@ -3638,6 +3654,12 @@ class BoardImportExportMixin:
                     # file cannot park text on other rows.
                     item_text=(
                         act_data.get("item_text") if event_type in _ITEM_TEXT_EVENT_TYPES else None
+                    ),
+                    # #2571: a name snapshot, not an account, so it imports;
+                    # kept only on override rows, where History shows it.
+                    column_name=(
+                        act_data.get("column_name")
+                        if event_type == CardActivity.EventType.OVERRIDE_USED else None
                     ),
                     # ``assigned_by`` (#2594) is never set from the file: like
                     # ``actor`` (#1675) and ``Card.assigned_by``, history is not

@@ -396,6 +396,20 @@ describe('override activity for entry requirements (#2571)', () => {
   })
   it('leaves WIP and weight overrides as they were', () => {
     expect(row('wip')).toBe('WIP limit overridden (admin override). Reason: Signed')
+    expect(activityLabel('override_used', { from_value: 'admin', to_value: 'wip', item_text: '', column_name: 'Proposal' }))
+      .toBe('WIP limit overridden (admin override)')
+  })
+  it('names the column when the row carries it (item 5)', () => {
+    const named = (to_value: string, from_value = 'admin', extra: Record<string, unknown> = {}) =>
+      activityLabel('override_used', { from_value, to_value, item_text: 'Signed', column_name: 'Proposal', ...extra })
+    expect(named('entry_requirements')).toBe('Moved this to Proposal anyway (admin override). Reason: Signed')
+    expect(named('wip,entry_requirements', 'assignee', { assigned_by: { id: 2, username: 'ann', display_name: 'Ann' } }))
+      .toBe('Moved this to Proposal anyway, past its entry requirements and the WIP limit (assignee override). Reason: Signed · Assigned by Ann')
+    // A null column (older or imported row) names none rather than guessing.
+    expect(named('entry_requirements', 'admin', { column_name: null }))
+      .toBe('Moved this in anyway past its entry requirements (admin override). Reason: Signed')
+    // An overlong name is capped like other names in a History row.
+    expect(named('entry_requirements', 'admin', { column_name: 'P'.repeat(300) })).toMatch(/^Moved this to P+\u2026 anyway/)
   })
 })
 
