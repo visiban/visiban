@@ -135,6 +135,49 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
   })
 
   for (const scheme of ['light', 'dark'] as const) {
+    // Phone: no toast. The refusal opens a summary bottom sheet (PhoneMove artboard), which hands off to
+    // the fill dialog. The refusal lands at desktop width (a drag), then the viewport narrows: the
+    // pending refusal moves from the toast to the sheet.
+    test(`a refused move opens the summary sheet on a phone, not a toast, ${scheme}`, async ({ page }, testInfo) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      await routeMove(page, [])
+      const toast = await dragToProposal(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const sheet = page.getByRole('dialog', { name: `Can't move to ${PROPOSAL.name}` })
+      await expect(sheet).toBeVisible()
+      await expect(toast.getByRole('button', { name: 'Fill in and move' })).toHaveCount(0)
+      await expect(sheet).toHaveAttribute('data-placement', 'bottom')
+      await expect(sheet).toContainText('Needs:')
+      await expect.poll(async () => {
+        const box = (await sheet.boundingBox())!
+        return [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)]
+      }).toEqual([0, 390, 844])
+      const fill = sheet.getByRole('button', { name: 'Fill in and move' })
+      const force = sheet.getByRole('button', { name: 'Move anyway (admin override)' })
+      const cancel = sheet.getByRole('button', { name: 'Cancel' })
+      const [f, o, c] = [(await fill.boundingBox())!, (await force.boundingBox())!, (await cancel.boundingBox())!]
+      expect(f.y).toBeLessThan(o.y)
+      expect(o.y).toBeLessThan(c.y)
+      expect(f.height).toBeGreaterThanOrEqual(44)
+      await page.screenshot({ path: testInfo.outputPath(`phone-summary-${scheme}.png`) })
+
+      for (let i = 0; i < 5; i += 1) {
+        await page.keyboard.press('Tab')
+        expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+      }
+      await fill.click()
+      await expect(sheet).toHaveCount(0)
+      const dialog = page.getByRole('dialog', { name: `Finish these to enter ${PROPOSAL.name}` })
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('spinbutton').fill('90000')
+      await dialog.getByRole('spinbutton').blur()
+      await dialog.getByRole('button', { name: 'Save and move' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    })
+  }
+
+  for (const scheme of ['light', 'dark'] as const) {
     test(`the dialog is a bottom sheet on a phone, ${scheme}`, async ({ page }, testInfo) => {
       await page.emulateMedia({ colorScheme: scheme })
       await routeMove(page, [])
@@ -156,9 +199,10 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
       // Save and move is first and full width; Cancel below it.
       const save = dialog.getByRole('button', { name: 'Save and move' })
       const cancel = dialog.getByRole('button', { name: 'Cancel' })
+      // The stacked layout follows the viewport after a render, so wait for it rather than measure once.
+      await expect.poll(async () => (await save.boundingBox())!.y < (await cancel.boundingBox())!.y).toBe(true)
       const s = (await save.boundingBox())!
       const c = (await cancel.boundingBox())!
-      expect(s.y).toBeLessThan(c.y)
       expect(s.height).toBeGreaterThanOrEqual(44)
       expect(Math.round(s.width)).toBe(Math.round(c.width))
       await page.screenshot({ path: testInfo.outputPath(`phone-sheet-${scheme}.png`) })

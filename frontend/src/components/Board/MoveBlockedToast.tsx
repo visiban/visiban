@@ -5,6 +5,7 @@ import type { ToastInput } from "../../utils/toastQueue";
 import { failureReason } from "../../utils/moveFailure";
 import { canOverride, overrideHint, overrideLabel, type OverrideEligibility } from "../../utils/forceOverride";
 import ModalWrapper from "../shared/ModalWrapper";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import OverrideReasonForm from "./OverrideReasonForm";
 import { entryRequirementCount, hardLimitContainer, isHardLimit, toastBody, toastTitle, type UnmetFields } from "./moveBlockedMessages";
 
@@ -24,6 +25,9 @@ interface Props {
   onFillIn?: () => void;
   /** "Fill in and move" saved the values, but another limit still refused the move (#2571). */
   valuesSaved?: boolean;
+  /** EntryResolveDialog is open (#2571): a refusal arriving now is its retry's, shown in the dialog, so the
+   *  phone summary sheet must not open over it. */
+  held?: boolean;
 }
 
 /** Coalescing key: a later move replaces a stale refusal in place. */
@@ -132,7 +136,7 @@ function focusMovedCard(cardId: number): boolean {
  * there is an error, and it raises, replaces and finally removes the `move`
  * toast.
  */
-export default function MoveBlockedToast({ error, eligibility, cardId, onForce, onDismiss, fields, onFillIn, valuesSaved = false }: Props) {
+export default function MoveBlockedToast({ error, eligibility, cardId, onForce, onDismiss, fields, onFillIn, valuesSaved = false, held = false }: Props) {
   const { notify, dismiss } = useToast();
   // Read when a refusal arrives, never a reason to re-raise it: board updates
   // hand down a fresh array, and re-notifying would re-announce the toast.
@@ -157,8 +161,21 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   // Whether the unmount cleanup has already run: a host can drop this component while the force is in flight.
   const mountedRef = useRef(true);
   const [failure, setFailure] = useState("");
+  // Phone (#2571, PhoneMove artboard): an entry refusal is never a toast. It opens a summary bottom sheet,
+  // the first step of the same flow, which hands off to EntryResolveDialog or the reason dialog. The sheet
+  // follows each new refusal, except one that arrives while the dialog is open (`held`): that is the
+  // dialog's own retry, reported in place. Closing the dialog later does not bring the sheet back.
+  const isPhone = useIsPhoneViewport();
+  const phoneEntry = isPhone && error.code === "entry_requirements_unmet";
+  const heldRef = useRef(held);
+  heldRef.current = held;
+  const [sheetFor, setSheetFor] = useState<MoveBlockedError | null>(null);
+  useEffect(() => {
+    if (phoneEntry && !heldRef.current) setSheetFor(error);
+  }, [error, phoneEntry]);
   const openReason = (e: MoveBlockedError) => { setFailure(""); setReasonFor(e); };
-  const closeReason = () => { setFailure(""); setReasonFor(null); };
+  // Canceling the reason from the phone sheet goes back to the sheet, its previous step.
+  const closeReason = () => { setFailure(""); setReasonFor(null); if (phoneEntry && reasonFor === error) setSheetFor(error); };
   const submitReason = async (reason: string) => {
     // Read now: both can change, and this component can unmount, while it runs.
     const movedId = cardId;
@@ -188,6 +205,7 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   const assigneeName = eligibility.kind === "other_member" ? eligibility.assigneeName : "";
 
   useEffect(() => {
+    if (phoneEntry) { dismiss(MOVE_TOAST_KEY); return; }
     const e = (kind === "other_member" ? { kind, assigneeName } : { kind }) as OverrideEligibility;
     notify({
       ...moveBlockedToast(
@@ -202,7 +220,7 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
       announce: !reportedByMovePopover(),
       onDismiss: () => dismissRef.current(),
     });
-  }, [error, kind, assigneeName, notify, dismiss, canFill, valuesSaved]);
+  }, [error, kind, assigneeName, notify, dismiss, canFill, valuesSaved, phoneEntry]);
 
   useEffect(() => () => dismiss(MOVE_TOAST_KEY), [dismiss]);
 
@@ -230,7 +248,52 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   }, []);
 
   const column = "column_name" in error ? error.column_name : null;
+  // The sheet shows the toast's own content, so the two never drift.
+  const sheet = phoneEntry
+    ? moveBlockedToast(error, eligibility, () => openReason(error), fields, onFillIn, valuesSaved)
+    : null;
+  const closeSheet = () => { setSheetFor(null); onDismiss(); };
+  const cardNode = () => (cardId == null ? null : document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`));
   return (
+    <>
+    {sheet && (
+      <ModalWrapper
+        open={sheetFor === error && reasonFor === null}
+        onClose={closeSheet}
+        title={<><span aria-hidden="true" className={`mr-2 ${sheet.hardGlyph ? "text-danger" : "text-warning"}`}>{sheet.hardGlyph ? "⛔" : "⚠"}</span>{sheet.title}</>}
+        maxWidth="max-w-md"
+        placement="bottom"
+        restoreFocusTo={cardNode}
+      >
+        <div data-testid="move-blocked-sheet" className="flex flex-col gap-3">
+          <div>
+            <p className="text-sm text-fg-secondary">{sheet.message}</p>
+            {sheet.details}
+          </div>
+          <div className="flex flex-col gap-2">
+            {sheet.leadAction && (
+              <button
+                type="button"
+                onClick={() => { setSheetFor(null); sheet.leadAction?.onAction(); }}
+                className="min-h-12 text-base font-medium bg-button-primary hover:bg-button-primary-hover text-on-primary px-3 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >{sheet.leadAction.label}</button>
+            )}
+            {sheet.action && (
+              <button
+                type="button"
+                onClick={() => { setSheetFor(null); void sheet.action?.onAction(); }}
+                className="min-h-12 text-base font-medium bg-surface border border-line-strong text-fg hover:bg-surface-hover px-3 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+              >{sheet.action.label}</button>
+            )}
+            <button
+              type="button"
+              onClick={closeSheet}
+              className="min-h-11 text-base text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
+            >Cancel</button>
+          </div>
+        </div>
+      </ModalWrapper>
+    )}
     <ModalWrapper
       open={reasonFor === error && needsReason(kind, error)}
       onClose={closeReason}
@@ -246,5 +309,6 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
       <p role="alert" className={failure ? "text-xs text-danger mb-2" : "sr-only"}>{failure}</p>
       <OverrideReasonForm busy={busy} onCancel={closeReason} onSubmit={(reason) => void submitReason(reason)} />
     </ModalWrapper>
+    </>
   );
 }
