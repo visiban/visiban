@@ -5,6 +5,8 @@ nothing, and counts the cards in the column before this one that the proposed
 requirements would hold back, with the evaluator's lane scoping.
 """
 
+from unittest import mock
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -142,4 +144,24 @@ class PreviewTests(_Fixture):
         from accounts.models import User
 
         outsider = User.objects.create_user(username="er_outsider", password="pass")
-        self.assertIn(self._preview(outsider, self._body()).status_code, (403, 404))
+        # Exactly 404: a non-member must not learn the board exists.
+        self.assertEqual(self._preview(outsider, self._body()).status_code, 404)
+
+    def test_takes_no_row_locks(self):
+        # A dry run: counting a large column must not hold FOR NO KEY UPDATE locks (or any FOR UPDATE).
+        with CaptureQueriesContext(connection) as ctx:
+            self.assertEqual(self._preview(self.admin, self._body()).status_code, 200)
+        self.assertFalse([q["sql"] for q in ctx.captured_queries if "FOR " in q["sql"] and "UPDATE" in q["sql"]])
+
+    def test_values_load_in_chunks(self):
+        from boards.services import entry_requirements as svc
+
+        before = self._preview(self.admin, self._body()).json()["cards"]
+        self._card("Low", amount="10")
+        self._card("High", amount="90000")
+        self._card("Empty")
+        whole = self._preview(self.admin, self._body()).json()
+        with mock.patch.object(svc, "_VALUE_CHUNK", 1):
+            chunked = self._preview(self.admin, self._body()).json()
+        self.assertEqual(whole["cards"], before + 2)
+        self.assertEqual(chunked, whole)

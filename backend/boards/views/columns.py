@@ -433,9 +433,9 @@ class ColumnViewSet(viewsets.ModelViewSet):
 
         Admin-only like the PUT: the count is derived from card values across a
         whole column, which a non-admin editor never needs. The column is
-        resolved on the URL's board, so another board's column is a 404. The
-        atomic block is for ``clean_requirements``'s field locks; nothing is
-        written.
+        resolved on the URL's board, so another board's column is a 404. No
+        transaction and no row locks: nothing is written, and counting a large
+        column must not hold locks a concurrent field write waits on.
         """
         from ..services import entry_requirements as entry_services
 
@@ -444,11 +444,10 @@ class ColumnViewSet(viewsets.ModelViewSet):
             raise PermissionDenied
         data = require_json_object(request)
         column = get_object_or_404(Column, pk=pk, board=board)
-        with transaction.atomic():
-            try:
-                result = entry_services.preview_requirements(board=board, column=column, data=data)
-            except entry_services.EntryRequirementsInvalid as exc:
-                raise ValidationError(exc.errors) from None
+        try:
+            result = entry_services.preview_requirements(board=board, column=column, data=data)
+        except entry_services.EntryRequirementsInvalid as exc:
+            raise ValidationError(exc.errors) from None
         return Response(result)
 
     @extend_schema(

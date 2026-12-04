@@ -2475,7 +2475,8 @@ evaluated in its own swimlane with the same lane scoping as a move.
 | `cards` | Cards in `source_column` that do not meet the proposed requirements. 0 when the proposed mode is off (`null`) or the list is empty. |
 | `newly_blocked` | Of those, the cards a proposed `block` or `hard` mode would refuse that the saved requirements let in today (the saved mode is off or `warn`, or the card meets the saved rows). Always 0 for a `warn` or off proposal. |
 
-The query count does not grow with the number of cards.
+The query count does not grow with the number of cards, except one value query per 1,000
+cards counted. It takes no row locks and runs in no transaction: nothing is written.
 
 | Status | When |
 |---|---|
