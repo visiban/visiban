@@ -3,6 +3,7 @@ import type { Card, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from
 import type { MoveOutcome } from "../../hooks/useBoard";
 import HelpLink from "../Common/HelpLink";
 import ModalWrapper from "../shared/ModalWrapper";
+import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import CustomFieldValueInput from "../Card/CustomFieldValueInput";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { failureReason } from "../../utils/moveFailure";
@@ -54,6 +55,7 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset per opening, not on every board update of the card
   }, [open, unmet, card.id]);
 
+  const isPhone = useIsPhoneViewport();
   const editors = useMemo(() => unmetEditors(remaining, card, definitions, sets), [remaining, card, definitions, sets]);
   const valueOf = (id: number) => values.find((v) => v.field_definition === id)?.value;
 
@@ -91,6 +93,14 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
   // Looked up at close, after the same commit, so a successful move finds the
   // card's node in its new column; Cancel finds it where it was.
   const cardNode = () => document.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`);
+  const submitButton = (
+    <button
+      type="button"
+      onClick={() => void submit()}
+      aria-disabled={busy || undefined}
+      className="max-sm:min-h-12 max-sm:text-base text-sm font-medium bg-button-primary hover:bg-button-primary-hover text-on-primary px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
+    >{busy ? (mode === "warn" ? "Saving…" : "Moving…") : submitLabel}</button>
+  );
   return (
     <ModalWrapper
       open={open}
@@ -99,9 +109,10 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
       title={mode === "warn" ? `Finish these for ${columnName}` : `Finish these to enter ${columnName}`}
       maxWidth="max-w-md"
       restoreFocusTo={cardNode}
-      // A phone sheet with text inputs: the back button and the scrolling body
-      // keep "Save and move" reachable above the on-screen keyboard.
-      phoneBack
+      // On a phone the dialog is a bottom sheet (PhoneMove artboard): its body
+      // scrolls inside a 90dvh cap, so "Save and move" stays reachable above
+      // the on-screen keyboard. The focus trap is ModalWrapper's own.
+      placement="bottom"
     >
       <div data-testid="entry-resolve-dialog" className="flex flex-col gap-3">
         {/* Always mounted, so a refused retry that swaps the editors announces it. */}
@@ -133,19 +144,17 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
         </ul>
         <HelpLink topic="entry-requirements.refused" variant="text" className="self-start" />
         <p role="alert" className={error ? "text-xs text-danger" : "sr-only"}>{error}</p>
-        <div className="flex justify-end gap-2">
+        {/* Phone: full-width stacked buttons, primary first, in DOM order so the
+            tab order matches the paint order (no flex-col-reverse). */}
+        <div className={isPhone ? "flex flex-col gap-2" : "flex justify-end gap-2"}>
+          {isPhone && submitButton}
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="max-sm:min-h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40"
+            className="max-sm:min-h-11 text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 max-sm:text-base"
           >Cancel</button>
-          <button
-            type="button"
-            onClick={() => void submit()}
-            aria-disabled={busy || undefined}
-            className="max-sm:min-h-11 text-sm font-medium bg-button-primary hover:bg-button-primary-hover text-on-primary px-3 py-1.5 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
-          >{busy ? (mode === "warn" ? "Saving…" : "Moving…") : submitLabel}</button>
+          {!isPhone && submitButton}
         </div>
       </div>
     </ModalWrapper>

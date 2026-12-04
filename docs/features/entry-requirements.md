@@ -57,6 +57,9 @@ then moves the card:
 - If only a WIP or weight limit still stops the move, the form closes and the
   limit notice says your values were saved.
 
+On a phone the form opens as a sheet from the bottom of the screen, with
+**Save and move** above **Cancel**.
+
 Viewers and collaborators can't edit a card's fields, so they get no actions.
 
 On a **Block** column, a board admin also sees **Move anyway (admin

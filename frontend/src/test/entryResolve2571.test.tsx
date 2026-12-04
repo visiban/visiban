@@ -306,9 +306,30 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
-  it('sets phoneBack so the primary action stays reachable on a phone', () => {
+  it('is a bottom sheet on a phone, not a full-screen sheet (#2571 item 1)', () => {
     setup()
-    expect(screen.getByRole('button', { name: /back to board/i })).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-placement', 'bottom')
+    expect(screen.queryByRole('button', { name: /back to board/i })).not.toBeInTheDocument()
+  })
+
+  it('stacks the actions primary first on a phone, in DOM order', () => {
+    const mq = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => mq) })
+    try {
+      setup()
+      const names = screen.getAllByRole('button').map((b) => b.textContent)
+      const primary = names.indexOf('Save and move')
+      expect(primary).toBeGreaterThan(-1)
+      expect(primary).toBeLessThan(names.indexOf('Cancel'))
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
+  })
+
+  it('keeps Cancel before the primary action on a wider screen', () => {
+    setup()
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names.indexOf('Cancel')).toBeLessThan(names.indexOf('Save and move'))
   })
 
   it('Cancel closes without saving', async () => {
