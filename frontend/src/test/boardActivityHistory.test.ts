@@ -5,14 +5,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import {
-  ACTIVITY_FEED_LIMIT, createEntryId, mergeActivityFeeds, movementActivityEntry, movementEntryId,
+  ACTIVITY_FEED_LIMIT, boardOrderEntryId, createEntryId, feedRowActivityEntry, mergeActivityFeeds, movementActivityEntry, movementEntryId,
   useBoardActivityHistory,
 } from '../components/Board/boardActivityHistory'
 import type { ActivityEntry } from '../components/Board/BoardActivityDrawer'
 import type { CardMovement } from '../types'
 
-const { getBoardMovements } = vi.hoisted(() => ({ getBoardMovements: vi.fn() }))
-vi.mock('../api/boards', () => ({ getBoardMovements }))
+const { getBoardMovements, getBoardEvents } = vi.hoisted(() => ({ getBoardMovements: vi.fn(), getBoardEvents: vi.fn() }))
+vi.mock('../api/boards', () => ({ getBoardMovements, getBoardEvents }))
 
 const movement = (over: Partial<CardMovement> = {}): CardMovement => ({
   id: 3, card_uid: 'card-uid', card_title: 'Lease renewal',
@@ -99,7 +99,58 @@ describe('useBoardActivityHistory', () => {
   })
   const ids = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i)
 
-  beforeEach(() => { getBoardMovements.mockReset() })
+  beforeEach(() => {
+    getBoardMovements.mockReset()
+    getBoardEvents.mockReset()
+    getBoardEvents.mockResolvedValue({ results: [], next_cursor: null })
+  })
+
+  // #2699: saved board-order changes come back after a reload, from the change feed.
+  const reorderRow = (id: number, createdAt: string, boardOrder?: object) => ({
+    id, event: 'swimlane.reordered', actor_id: 4, created_at: createdAt,
+    actor: { id: 4, username: 'jdiaz', display_name: 'Jordan Diaz', avatar_url: '' },
+    data: { swimlanes: [], ...(boardOrder ? { board_order: boardOrder } : {}) },
+  })
+  const BO = { reason: 'sort', sort_field: 'Priority', card_filters: [], lanes_moved: 4, previous_order: [3, 1, 2], actor_name: 'Jordan Diaz' }
+
+  it('loads saved board-order changes (not plain drags, not older than the window), with their previous order', async () => {
+    getBoardMovements.mockResolvedValue(page([], 0))
+    const now = Date.parse('2026-12-04T12:00:00Z')
+    getBoardEvents
+      .mockResolvedValueOnce({ results: [reorderRow(10, '2026-11-01T00:00:00Z', BO), reorderRow(11, '2026-12-03T09:00:00Z')], next_cursor: 11 })
+      .mockResolvedValueOnce({ results: [reorderRow(12, '2026-12-03T10:00:00Z', BO), reorderRow(13, '2026-12-04T10:00:00Z', { ...BO, reason: 'undo', actor_name: '' })], next_cursor: null })
+    const { result } = renderHook(() => useBoardActivityHistory(1, true, () => now))
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(getBoardEvents.mock.calls[0]).toEqual([1, { event: 'swimlane.reordered', limit: 500 }])
+    expect(getBoardEvents.mock.calls[1]).toEqual([1, { event: 'swimlane.reordered', limit: 500, after: 11 }])
+    expect(result.current.entries).toEqual([
+      expect.objectContaining({ id: boardOrderEntryId(13), kind: 'board', actor: 'Jordan Diaz', headline: 'undid a board order change.', previousOrder: [3, 1, 2] }),
+      expect.objectContaining({ id: boardOrderEntryId(12), kind: 'board', headline: 'changed the board order: sorted by Priority, 4 lanes moved.', timestamp: new Date('2026-12-03T10:00:00Z') }),
+    ])
+  })
+
+  it('stops reading the feed after its page cap', async () => {
+    getBoardMovements.mockResolvedValue(page([], 0))
+    getBoardEvents.mockResolvedValue({ results: [], next_cursor: 99 })
+    const { result } = renderHook(() => useBoardActivityHistory(1, true))
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(getBoardEvents).toHaveBeenCalledTimes(4)
+  })
+
+  it('a feed failure is an error too, and Retry fetches again', async () => {
+    getBoardMovements.mockResolvedValue(page([], 0))
+    getBoardEvents.mockRejectedValueOnce(new Error('offline'))
+    const { result } = renderHook(() => useBoardActivityHistory(1, true))
+    await waitFor(() => expect(result.current.status).toBe('error'))
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+  })
+
+  it('a malformed or plain row is not a board-order entry', () => {
+    expect(feedRowActivityEntry(reorderRow(1, '2026-12-03T10:00:00Z'))).toBeNull()
+    expect(feedRowActivityEntry({ ...reorderRow(2, '2026-12-03T10:00:00Z', BO), event: 'card.moved' })).toBeNull()
+    expect(feedRowActivityEntry(reorderRow(3, '2026-12-03T10:00:00Z', { ...BO, actor_name: '', previous_order: 'x' }))).toMatchObject({ actor: 'Jordan Diaz', previousOrder: undefined })
+  })
 
   it('is loading until the fetch lands, then ready; never fetches while disabled', async () => {
     getBoardMovements.mockResolvedValue(page([1], 1))

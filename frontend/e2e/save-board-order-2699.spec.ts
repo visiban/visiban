@@ -82,4 +82,53 @@ test.describe('save as board order', () => {
     await expect(dialog.getByRole('list', { name: 'New board order' }).getByRole('listitem').first()).toContainText('Up 1')
     if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/2699-conflict-dark.png` })
   })
+
+  test('after a reload, Activity lists the saved change and an admin restores the earlier order', async ({ page }) => {
+    await routeAuth(page)
+    // Now: Initech, Acme, Globex, plus Hooli created since the change. The change replaced [2, 1, 9, 3]; lane 9 is gone.
+    const hooli = lane(4, 'Hooli', null)
+    const now = [{ ...LANES[2], position: 0 }, { ...LANES[0], position: 1 }, { ...LANES[1], position: 2 }, { ...hooli, position: 3 }]
+    await routeBoard(page, { ...BOARD, swimlanes: now } as unknown as typeof BOARD_FULL)
+    await page.route(/\/api\/v1\/boards\/\d+\/movements\/(\?.*)?$/, (route) =>
+      route.fulfill({ json: { count: 0, results: [], offset: 0, page_size: 50 } }))
+    await page.route(/\/api\/v1\/boards\/\d+\/events\/(\?.*)?$/, (route) => route.fulfill({ json: {
+      results: [{
+        id: 41, event: 'swimlane.reordered', actor_id: 2, created_at: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+        actor: { id: 2, username: 'jdiaz', display_name: 'Jordan Diaz', avatar_url: '' },
+        data: { swimlanes: [], board_order: { reason: 'sort', sort_field: 'Priority', card_filters: [], lanes_moved: 4, previous_order: [2, 1, 9, 3], actor_name: 'Jordan Diaz' } },
+      }],
+      next_cursor: null, next: null,
+    } }))
+    const bodies: unknown[] = []
+    await page.route(`**/api/v1/boards/${BOARD.id}/swimlanes/reorder/`, async (route) => {
+      const body = route.request().postDataJSON() as { order: number[] }
+      bodies.push(body)
+      await route.fulfill({ json: body.order.map((id, position) => ({ ...(id === 4 ? hooli : LANES.find((l) => l.id === id)!), position })) })
+    })
+
+    await page.goto(`/boards/${BOARD.id}`)
+    await page.getByRole('button', { name: 'Activity and history' }).click()
+    const drawer = page.getByRole('complementary', { name: 'Activity' })
+    await expect(drawer.getByText('changed the board order: sorted by Priority, 4 lanes moved.')).toBeVisible()
+    if (SHOTS) {
+      for (const scheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: scheme })
+        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), scheme)
+        await drawer.screenshot({ path: `${SHOTS}/2699-activity-restore-${scheme}.png` })
+      }
+    }
+    const restore = drawer.getByRole('button', { name: 'Restore previous board order' })
+    await restore.click()
+    const dialog = page.getByRole('dialog', { name: 'Save this as the board order?' })
+    await expect(dialog.getByRole('list', { name: 'New board order' }).getByRole('listitem')).toHaveText([
+      /1\s*Globex\s*Up 2/, /2\s*Acme\s*Stays 2nd/, /3\s*Initech\s*Down 2/, /4\s*Hooli\s*Stays 4th/,
+    ])
+    if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/2699-restore-dialog-light.png` })
+    await dialog.getByRole('button', { name: 'Save board order' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(restore).toBeFocused()
+    expect(bodies).toEqual([{ order: [2, 1, 3, 4], expected_order: [3, 1, 2, 4], board_order: { reason: 'restore' } }])
+    await expect(page.getByTestId('toast-region').getByText('Board order restored.')).toBeVisible()
+    await expect.poll(() => laneOrder(page)).toEqual(['2', '1', '3', '4'])
+  })
 })

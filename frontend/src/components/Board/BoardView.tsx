@@ -77,7 +77,7 @@ import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive 
 import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
 import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { buildFilterChips, chipFieldName } from "./filterChips";
-import { boardOrderActivityText, type BoardOrderEvent } from "../../utils/boardOrder";
+import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
 import { laneSortBandValue } from "../../utils/laneSort";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
@@ -128,7 +128,7 @@ import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
 import type { ActivityEntry, DrawerTab } from "./BoardActivityDrawer";
-import { ACTIVITY_FEED_LIMIT, createEntryId, mergeActivityFeeds, movementEntryId, useBoardActivityHistory } from "./boardActivityHistory";
+import { ACTIVITY_FEED_LIMIT, boardOrderActivityEntry, boardOrderEntryId, createEntryId, mergeActivityFeeds, movementEntryId, useBoardActivityHistory } from "./boardActivityHistory";
 import { useCardSearch } from "../../hooks/useCardSearch";
 import { todayInTimezone } from "../../utils/date";
 import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
@@ -1347,14 +1347,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     } else if (event.event === "swimlane.reordered" && (d as { board_order?: unknown }).board_order) {
       // #2699 — a change to the shared order is recorded; a personal sort never reaches the server.
       const bo = (d as { board_order: BoardOrderEvent }).board_order;
-      entry = {
-        id: event.event_id !== undefined ? `board-order-${event.event_id}` : crypto.randomUUID(),
+      entry = boardOrderActivityEntry(bo, {
+        id: event.event_id !== undefined ? boardOrderEntryId(event.event_id) : crypto.randomUUID(),
         timestamp: new Date(),
-        kind: "board",
-        actor: bo.actor_name || "A board admin",
-        headline: boardOrderActivityText(bo),
-        detail: "",
-      };
+      });
     } else if (event.event === "member.removed") {
       entry = {
         id: crypto.randomUUID(),
@@ -4696,6 +4692,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             historyStatus={savedActivity.status}
             onRetryHistory={savedActivity.retry}
             truncated={savedActivity.truncated || drawerFeed.truncated}
+            onRestoreBoardOrder={isAdmin ? saveBoardOrder.openRestore : undefined}
             onClose={() => setDrawerOpen(false)}
             // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
             onOpenHistory={() => setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true })}

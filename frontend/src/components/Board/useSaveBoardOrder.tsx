@@ -4,7 +4,7 @@ import { saveBoardOrder } from "../../api/boards";
 import type { ToastApi } from "../../contexts/useToast";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
-import { boardOrderHeading, boardOrderPreview, sortDependsOnCards } from "../../utils/boardOrder";
+import { boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from "../../utils/boardOrder";
 import SaveBoardOrderDialog, { type SaveBoardOrderOutcome } from "./SaveBoardOrderDialog";
 
 /** Undo lasts 10 seconds (#2699); the toast region pauses it on hover and focus. */
@@ -38,7 +38,13 @@ interface Args {
 export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, applySwimlaneOrder, notify }: Args) {
   const [restoreFocus, setRestoreFocus] = useState<(() => HTMLElement | null) | null>(null);
   const open = useCallback((restoreFocusTo: () => HTMLElement | null) => setRestoreFocus(() => restoreFocusTo), []);
-  const close = useCallback(() => setRestoreFocus(null), []);
+  // "Restore previous board order" (#2699, canvas 3f): the order a board-order change replaced.
+  const [restoreFrom, setRestoreFrom] = useState<{ previousOrder: number[]; focus: () => HTMLElement | null } | null>(null);
+  const openRestore = useCallback(
+    (previousOrder: number[], restoreFocusTo: () => HTMLElement | null) => setRestoreFrom({ previousOrder, focus: restoreFocusTo }),
+    [],
+  );
+  const close = useCallback(() => { setRestoreFocus(null); setRestoreFrom(null); }, []);
 
   const { sort, options, ordered, noValueIds, setSort } = laneSort;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
@@ -89,8 +95,48 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
     }
   }, [sort, main, swimlanes, ordered, boardId, cardFilters, applySwimlaneOrder, setSort, notify, memberCount]);
 
+  // Rebuilt from the board order on every render, so a 409 (which applies the
+  // other admin's order) rebuilds the preview, and lanes added or deleted since
+  // the change are placed by the rule in restoredBoardOrder.
+  const restoreTarget = useMemo(
+    () => (restoreFrom ? restoredBoardOrder(restoreFrom.previousOrder, swimlanes) : null),
+    [restoreFrom, swimlanes],
+  );
+  const restore = useCallback(async (): Promise<SaveBoardOrderOutcome> => {
+    if (!restoreTarget) return { ok: false };
+    try {
+      const lanes = await saveBoardOrder(boardId, restoreTarget.map((l) => l.id), swimlanes.map((l) => l.id), { reason: "restore" });
+      applySwimlaneOrder(lanes);
+      setRestoreFrom(null);
+      // A personal sort is left alone: people who sort their own view keep it.
+      notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
+      return { ok: true };
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 409) {
+        const body = err.response.data as { changed_by?: string | null; swimlanes?: Swimlane[] };
+        if (Array.isArray(body.swimlanes)) applySwimlaneOrder(body.swimlanes);
+        return { ok: false, conflict: { changedBy: body.changed_by ?? null } };
+      }
+      return { ok: false };
+    }
+  }, [restoreTarget, boardId, swimlanes, applySwimlaneOrder, notify]);
+
   let dialog: ReactNode = null;
-  if (restoreFocus && sort) {
+  if (restoreFrom && restoreTarget) {
+    dialog = (
+      <SaveBoardOrderDialog
+        memberCount={memberCount}
+        heading="New board order"
+        rows={boardOrderPreview(swimlanes, restoreTarget, { pins: [], hiddenIds: hiddenLaneIds, noValueIds: new Set() })}
+        hiddenCount={restoreTarget.filter((l) => hiddenLaneIds.has(l.id)).length}
+        cardFilters={null}
+        onSave={restore}
+        onClose={close}
+        restoreFocusTo={restoreFrom.focus}
+        pinnedNote={false}
+      />
+    );
+  } else if (restoreFocus && sort) {
     const rows = boardOrderPreview(swimlanes, ordered, {
       pins: sort.pins, hiddenIds: hiddenLaneIds, noValueIds, fieldLabel: main?.label,
     });
@@ -107,5 +153,5 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
       />
     );
   }
-  return { open, dialog };
+  return { open, openRestore, dialog };
 }

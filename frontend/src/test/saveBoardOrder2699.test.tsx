@@ -9,7 +9,8 @@ import { useSaveBoardOrder, BOARD_ORDER_UNDO_MS } from '../components/Board/useS
 import { useLaneSort } from '../hooks/useLaneSort'
 import client from '../api/client'
 import type { ToastInput } from '../utils/toastQueue'
-import { boardOrderActivityText, boardOrderHeading, boardOrderPreview, sortDependsOnCards } from '../utils/boardOrder'
+import { boardOrderActivityText, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
+import BoardActivityDrawer, { type ActivityEntry } from '../components/Board/BoardActivityDrawer'
 import type { LaneSortOption } from '../utils/laneSort'
 
 // #2699 — "Save as board order": admins commit the order shown as the shared order.
@@ -23,10 +24,12 @@ const START = [
   lane(3, 'Charlie'),
 ]
 
-function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [] }: {
+function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], restoreFrom, start = START }: {
   isAdmin: boolean; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]
+  /** The `previous_order` of a board-order Activity entry: renders a Restore opener (#2699, canvas 3f). */
+  restoreFrom?: number[]; start?: Swimlane[]
 }) {
-  const [lanes, setLanes] = useState<Swimlane[]>(START)
+  const [lanes, setLanes] = useState<Swimlane[]>(start)
   const [searchParams, setSearchParams] = useSearchParams()
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const save = useSaveBoardOrder({
@@ -36,6 +39,11 @@ function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels
   return (
     <>
       <LaneOrderControl state={state} lanes={lanes} isAdmin={isAdmin} hiddenLaneCount={hidden.size} onSaveAsBoardOrder={isAdmin ? save.open : undefined} />
+      {restoreFrom && (
+        <button type="button" data-testid="restore-opener" onClick={() => save.openRestore(restoreFrom, () => document.querySelector<HTMLElement>('[data-testid="restore-opener"]'))}>
+          Restore previous board order
+        </button>
+      )}
       {save.dialog}
       <ol aria-label="board">{lanes.map((l) => <li key={l.id}>{l.name}</li>)}</ol>
     </>
@@ -222,5 +230,74 @@ describe('boardOrder helpers (#2699)', () => {
     expect(boardOrderActivityText({ ...base, card_filters: ['Label: Renewal'] })).toBe('changed the board order: sorted by Card count, counting cards matching Label: Renewal, 4 lanes moved.')
     expect(boardOrderActivityText({ ...base, reason: 'undo' })).toBe('undid a board order change.')
     expect(boardOrderActivityText({ ...base, reason: 'restore', lanes_moved: 1 })).toBe('restored the previous board order: 1 lane moved.')
+  })
+})
+
+describe('Restore previous board order (#2699, canvas 3f)', () => {
+  const DELTA = lane(4, 'Delta')
+  const NOW_LANES = [lane(3, 'Charlie'), START[0], DELTA, START[1]]
+
+  it('places lanes added since at the end and skips deleted ones', () => {
+    // Previous order named lane 9, since deleted; Delta (4) was created since.
+    expect(restoredBoardOrder([2, 9, 1, 3], NOW_LANES).map((l) => l.id)).toEqual([2, 1, 3, 4])
+    expect(restoredBoardOrder([], NOW_LANES).map((l) => l.id)).toEqual([3, 1, 4, 2])
+  })
+
+  it('opens the same confirmation with a preview of the earlier order, writes it and records a restore', async () => {
+    const notify = vi.fn<(t: ToastInput) => number>(() => 1)
+    const post = vi.spyOn(client, 'post').mockResolvedValueOnce({ data: [START[1], START[0], NOW_LANES[0], DELTA] })
+    const user = userEvent.setup()
+    renderAt('/b/5', { isAdmin: true, notify, restoreFrom: [2, 9, 1, 3], start: NOW_LANES })
+    await user.click(screen.getByRole('button', { name: 'Restore previous board order' }))
+    const dialog = screen.getByRole('dialog', { name: 'Save this as the board order?' })
+    expect(within(dialog).getByText('New board order')).toBeInTheDocument()
+    const rows = within(within(dialog).getByRole('list', { name: 'New board order' })).getAllByRole('listitem').map((li) => li.textContent)
+    expect(rows).toEqual(['1BravoUp 3', '2AlphaStays 2nd', '3CharlieDown 2', '4DeltaDown 1'])
+    // A restore writes an earlier order with no pins, so the pinned note is not shown.
+    expect(within(dialog).queryByText(/Pinned lanes are saved at the top/)).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Save board order' })).toHaveFocus()
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(post).toHaveBeenCalledWith('/api/v1/boards/5/swimlanes/reorder/', {
+      order: [2, 1, 3, 4], expected_order: [3, 1, 4, 2], board_order: { reason: 'restore' },
+    })
+    expect(boardOrder()).toEqual(['Bravo', 'Alpha', 'Charlie', 'Delta'])
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Board order restored.' }))
+    expect(screen.getByTestId('restore-opener')).toHaveFocus()
+  })
+
+  it('a conflict rebuilds the restore preview from the new order and names who changed it', async () => {
+    const post = vi.spyOn(client, 'post').mockRejectedValueOnce(conflict({ code: 'board_order_changed', changed_by: 'Dana Okafor', swimlanes: [DELTA, START[0], START[1], NOW_LANES[0]] }))
+    const user = userEvent.setup()
+    renderAt('/b/5', { isAdmin: true, notify: vi.fn(), restoreFrom: [2, 1, 3], start: NOW_LANES })
+    await user.click(screen.getByRole('button', { name: 'Restore previous board order' }))
+    const dialog = screen.getByRole('dialog', { name: 'Save this as the board order?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Dana Okafor changed the board order a moment ago.'))
+    const rows = within(within(dialog).getByRole('list', { name: 'New board order' })).getAllByRole('listitem').map((li) => li.textContent)
+    expect(rows).toEqual(['1BravoUp 2', '2AlphaStays 2nd', '3CharlieUp 1', '4DeltaDown 3'])
+    post.mockRejectedValueOnce(new Error('offline'))
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Failed to save board order. Please try again.'))
+    expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ expected_order: [4, 1, 2, 3] }))
+  })
+
+  it('the Activity entry offers Restore only when the host passes it (reorder permission)', async () => {
+    const entry: ActivityEntry = {
+      id: 'board-order-41', timestamp: new Date(Date.now() - 60_000), kind: 'board', actor: 'Jordan Diaz',
+      headline: 'changed the board order: sorted by Priority, 4 lanes moved.', detail: '', previousOrder: [2, 1, 3],
+    }
+    const onRestore = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = render(<BoardActivityDrawer feed={[entry]} onClose={vi.fn()} onOpenHistory={vi.fn()} onRestoreBoardOrder={onRestore} />)
+    expect(screen.getByText('changed the board order: sorted by Priority, 4 lanes moved.')).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Restore previous board order' })
+    await user.click(button)
+    expect(onRestore).toHaveBeenCalledWith([2, 1, 3], expect.any(Function))
+    expect(onRestore.mock.calls[0][1]()).toBe(button)
+    // A member sees the entry without the button.
+    rerender(<BoardActivityDrawer feed={[entry]} onClose={vi.fn()} onOpenHistory={vi.fn()} />)
+    expect(screen.getByText('changed the board order: sorted by Priority, 4 lanes moved.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore previous board order' })).not.toBeInTheDocument()
   })
 })

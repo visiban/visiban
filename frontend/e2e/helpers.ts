@@ -49,6 +49,11 @@ export async function routeAuth(page: Page): Promise<void> {
   await page.route(/\/api\/v1\/groups\/(\?starred=true)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, results: [] }) }),
   )
+  // The Activity drawer reads saved board-order changes from the change feed (#2699). Unmocked, the read
+  // leaves the page and the drawer shows its history error. A spec that wants rows registers its own after.
+  await page.route(/\/api\/v1\/boards\/\d+\/events\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: [], next_cursor: null, next: null }) }),
+  )
 }
 
 export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> {
