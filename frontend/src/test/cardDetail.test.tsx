@@ -3137,8 +3137,9 @@ describe('CardDetail', () => {
         moveResult: MoveOutcome
         role?: BoardFull['current_user_role']
         onForceMoveCard?: ForceFn | null
+        boardExtra?: Partial<BoardFull>
       }) => {
-        const board = { ...makeBoardWithTwoCols(), current_user_role: opts.role ?? 'admin' }
+        const board = { ...makeBoardWithTwoCols(), current_user_role: opts.role ?? 'admin', ...opts.boardExtra }
         const onMoveCard = vi.fn().mockResolvedValue(opts.moveResult)
         const onForceMoveCard = opts.onForceMoveCard === null ? undefined : (opts.onForceMoveCard ?? vi.fn<ForceFn>().mockResolvedValue({ ok: true }))
         const props = defaultProps()
@@ -3203,6 +3204,38 @@ describe('CardDetail', () => {
           focused = document.activeElement
         })
         expect(focused).toBe(screen.getByRole('button', { name: 'Move' }))
+      })
+
+      // #2571: entry-requirements parity with the move toast.
+      const amountDef = { id: 81, uid: 'f-amount', name: 'Amount', field_type: 'number', choices: [], position: 0, show_on_card: false, is_required: false, help_text: '', number_prefix: '', number_suffix: '', number_decimals: null, choice_colors: {}, threshold_direction: '', threshold_warn: null, threshold_alert: null, threshold_warn_days: null, threshold_alert_days: null, created_at: '' } as BoardFull['custom_field_definitions'][number]
+      const entryBody = (mode: 'block' | 'hard' = 'block') => ({
+        code: 'entry_requirements_unmet', detail: 'x', column_name: 'In Progress', mode, also: ['In Progress is at its WIP limit (3/3).'],
+        unmet: [{ requirement_uid: 'r1', operator: 'gt', operand: '50000', field_uid: 'f-amount', field_name: 'Amount', field_set_uid: null, field_set_name: null }],
+      })
+
+      it('entry refusal: lists what is unmet, and the admin override asks for a reason (#2571)', async () => {
+        const { user, onForceMoveCard } = await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody()) }, boardExtra: { custom_field_definitions: [amountDef] } })
+        expect(screen.getByTestId('move-entry-needs')).toHaveTextContent('Needs: Amount more than 50,000.')
+        expect(screen.getByTestId('move-entry-needs')).toHaveTextContent('Also: In Progress is at its WIP limit (3/3).')
+        await user.click(screen.getByRole('button', { name: overrideName }))
+        expect(onForceMoveCard).not.toHaveBeenCalled()
+        await user.type(screen.getByLabelText('Reason (required)'), 'Partner deal')
+        await user.click(screen.getByRole('button', { name: 'Move anyway' }))
+        expect(onForceMoveCard).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), expect.any(Number), 9999, undefined, 'Partner deal')
+      })
+
+      it('entry refusal: Fill in closes the popover and goes to the first unmet field (#2571)', async () => {
+        const { user } = await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody()) }, boardExtra: { custom_field_definitions: [amountDef], custom_field_sets: [] } })
+        await user.click(screen.getByRole('button', { name: 'Fill in' }))
+        expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()
+        await waitFor(() => expect(document.activeElement?.closest('[data-fact-section="field:81"]')).not.toBeNull())
+      })
+
+      it('Hard entry refusal: no override, the Hard hint, Fill in still offered (#2571)', async () => {
+        await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody('hard')) }, boardExtra: { custom_field_definitions: [amountDef] } })
+        expect(screen.queryByRole('button', { name: overrideName })).not.toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Fill in' })).toBeInTheDocument()
       })
 
       it('self-assigned: a hint instead of an override (#1923)', async () => {

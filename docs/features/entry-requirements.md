@@ -68,6 +68,10 @@ visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone.
 
+The card's own **Move** control behaves the same way: when the move is
+refused it lists what is still needed, **Fill in** takes you to the first
+missing field on the card, and **Move anyway** opens a reason box under it.
+
 In a **Warn** column the move goes through, and the notice's **Fill in** opens
 the same form, with **Save** only.
 
