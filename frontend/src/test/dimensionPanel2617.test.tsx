@@ -277,7 +277,8 @@ describe("CardDimensionsSection (#2617)", () => {
     const onOpenHistory = vi.fn();
     renderSection(makeCard({ 1: "Pending" }), { onOpenHistory });
     expect(await screen.findByText("Plan updated by Marcus Hale, 11/21/2026")).toBeInTheDocument();
-    expect(screen.getByText("Last value change S7 · Marcus Hale, 11/07/2026")).toBeInTheDocument();
+    // The full entry, as the design words it ("Draft sent to Redlines with customer · Marcus Hale, Nov 14").
+    expect(screen.getByText("Last value change S6 to S7 · Marcus Hale, 11/07/2026")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Value history (7)" }));
     expect(screen.getByText("S6 to S7 · Marcus Hale")).toBeInTheDocument();
     expect(screen.queryByText("S1 to S2 · Marcus Hale")).not.toBeInTheDocument();

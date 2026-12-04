@@ -387,7 +387,7 @@ function DimensionBlockView({
           )}
           <p className="text-xs text-fg-secondary">
             {lastChange
-              ? `Last value change ${valueChangeText(lastChange).replace(/^.* to /, "")}, ${activityDate(lastChange.created_at, userDateFormat)}`
+              ? `Last value change ${valueChangeText(lastChange)}, ${activityDate(lastChange.created_at, userDateFormat)}`
               : stateRow?.changed_at
                 ? `Last value change ${formatDateStr(stateRow.changed_at.slice(0, 10), userDateFormat)}`
                 : activitiesState === "loading" ? "Last value change: loading" : "Last value change: none yet"}
