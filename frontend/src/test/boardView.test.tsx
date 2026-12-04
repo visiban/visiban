@@ -5271,8 +5271,12 @@ describe('BoardView phone layout (#2277)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move column To Do later' }))
     expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
     fireEvent.click(screen.getByRole('button', { name: 'Lane actions for Customer A' }))
+    const { saveBoardOrder } = await import('../api/boards')
+    vi.mocked(saveBoardOrder).mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Move swimlane Customer A later' }))
-    expect(ctx.reorderSwimlanes).toHaveBeenCalledWith([21, 20])
+    // #2701 — a manual lane move: the board-order save with its expected order and Activity entry.
+    await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 20], [20, 21], { reason: 'manual' }))
+    expect(ctx.reorderSwimlanes).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Phone B'), { shiftKey: true })
     const sheet = await screen.findByTestId('card-peek-sheet')
     expect(within(sheet).getByRole('button', { name: 'Move later' })).toHaveAttribute('aria-disabled', 'true')

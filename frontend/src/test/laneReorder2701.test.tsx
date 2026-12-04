@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { movedOrder, useLaneReorder } from '../components/Board/useLaneReorder'
+import { movedLaneId, movedOrder, useLaneReorder } from '../components/Board/useLaneReorder'
 import type { LaneSortState } from '../hooks/useLaneSort'
 import type { Swimlane } from '../types'
 import { saveBoardOrder } from '../api/boards'
@@ -13,9 +13,11 @@ const lane = (id: number, name: string) => ({ id, name, position: id }) as unkno
 const LANES = [lane(1, 'Unassigned'), lane(2, 'Checkout revamp'), lane(3, 'Partner API'), lane(4, 'Billing migration'), lane(5, 'Search relevance')]
 const byIds = (ids: number[]) => ids.map((id, position) => ({ ...LANES.find((l) => l.id === id)!, position }))
 
-function Harness({ sorted = false, pins = [], notify, announce, togglePin = vi.fn(), setSort = vi.fn(), now }: {
+function Harness({ sorted = false, pins = [], notify, announce, togglePin = vi.fn(), setSort = vi.fn(), now, listOrder }: {
   sorted?: boolean; pins?: number[]; notify: ReturnType<typeof vi.fn>; announce: ReturnType<typeof vi.fn>
   togglePin?: ReturnType<typeof vi.fn>; setSort?: ReturnType<typeof vi.fn>; now?: () => number
+  /** An order a list control (Lane order popover Reorder mode, phone Move later) hands over. */
+  listOrder?: number[]
 }) {
   const [lanes, setLanes] = useState<Swimlane[]>(LANES)
   const laneSort = {
@@ -34,6 +36,7 @@ function Harness({ sorted = false, pins = [], notify, announce, togglePin = vi.f
           aria-pressed={r.pickedLaneId === l.id || undefined}
           onKeyDown={(e) => r.onHandleKeyDown(e, l)} onBlur={() => r.onHandleBlur(l)} onClick={(e) => r.onHandlePress(l, e.currentTarget)}>⠿</button>
       ))}
+      {listOrder && <button type="button" onClick={() => r.commitOrder(listOrder)}>List move</button>}
       <ol aria-label="order">{lanes.map((l) => <li key={l.id}>{l.name}</li>)}</ol>
       {r.prompt}
     </div>
@@ -53,6 +56,12 @@ describe('movedOrder (#2701)', () => {
     expect(movedOrder([1, 2, 3], [1, 2, 3], 1, 'up')).toBeNull()
     expect(movedOrder([1, 2, 3], [1, 2, 3], 3, 'bottom')).toBeNull()
     expect(movedOrder([1, 2, 3], [1, 3], 2, 'up')).toBeNull()
+  })
+
+  it('movedLaneId names the lane that travelled furthest, or null when nothing moved', () => {
+    expect(movedLaneId([1, 2, 3, 4], [1, 4, 2, 3])).toBe(4)
+    expect(movedLaneId([1, 2, 3], [2, 1, 3])).toBe(2)
+    expect(movedLaneId([1, 2, 3], [1, 2, 3])).toBeNull()
   })
 
   it('moves past the next lane on screen, not a lane a filter hides', () => {
@@ -292,5 +301,38 @@ describe('useLaneReorder Undo (#2701)', () => {
     await waitFor(() => expect(notify).toHaveBeenCalled())
     await act(async () => { await lastToast(notify).action.onAction() })
     expect(lastToast(notify)).toMatchObject({ variant: 'danger', title: 'Failed to undo. Please try again.' })
+  })
+})
+
+describe('useLaneReorder list controls (#2701)', () => {
+  const notify = vi.fn()
+  const announce = vi.fn()
+  beforeEach(() => { notify.mockReset(); announce.mockReset(); save.mockReset() })
+
+  it('a Lane order popover or phone move saves as a manual change with the order it replaces, with Undo', async () => {
+    save.mockImplementation(async (_b, ids) => byIds(ids))
+    render(<Harness notify={notify} announce={announce} listOrder={[1, 3, 2, 4, 5]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'List move' }))
+    expect(order()).toEqual(['Unassigned', 'Partner API', 'Checkout revamp', 'Billing migration', 'Search relevance'])
+    await waitFor(() => expect(save).toHaveBeenCalledWith(9, [1, 3, 2, 4, 5], [1, 2, 3, 4, 5], { reason: 'manual' }))
+    await waitFor(() => expect(lastToast(notify)).toMatchObject({ title: 'Lane order changed for all 14 members.', action: expect.objectContaining({ label: 'Undo' }) }))
+  })
+
+  it('a 409 on a list move takes the board\'s order and says the save failed', async () => {
+    const conflict = Object.assign(new Error('409'), {
+      isAxiosError: true, response: { status: 409, data: { changed_by: 'Dana Okafor', swimlanes: byIds([5, 4, 3, 2, 1]) } },
+    })
+    save.mockRejectedValueOnce(conflict)
+    render(<Harness notify={notify} announce={announce} listOrder={[2, 1, 3, 4, 5]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'List move' }))
+    await waitFor(() => expect(notify).toHaveBeenCalled())
+    expect(lastToast(notify)).toMatchObject({ variant: 'danger' })
+    expect(order()).toEqual(['Search relevance', 'Billing migration', 'Partner API', 'Checkout revamp', 'Unassigned'])
+  })
+
+  it('an order that moves nothing saves nothing', () => {
+    render(<Harness notify={notify} announce={announce} listOrder={[1, 2, 3, 4, 5]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'List move' }))
+    expect(save).not.toHaveBeenCalled()
   })
 })

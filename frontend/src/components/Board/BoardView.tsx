@@ -4280,7 +4280,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && (
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       )}
       {laneReorder.prompt}
       {saveBoardOrder.dialog}
@@ -4512,7 +4512,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               allSwimlanes={board.swimlanes}
               // The drag handlers' reorder paths: same endpoints, optimistic update and rollback.
               onColumnsReordered={(ids) => { void onColumnsReordered(ids); }}
-              onSwimlanesReordered={(ids) => { void onSwimlanesReordered(ids); }}
+              // #2701 — a manual lane move: Activity entry, expected order and 409 handling, as a drag.
+              onSwimlanesReordered={laneReorder.commitOrder}
               hardWipEnforced={board.enforce_wip_hard}
               healthAutoEnabled={board.health_auto_enabled}
               showWipAtLimit={board.show_wip_at_limit}
