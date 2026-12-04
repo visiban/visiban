@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane } from '../types'
 import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
@@ -143,6 +144,33 @@ describe('useLiveLaneOrder (#2700)', () => {
     act(() => { result.current.notice!.actions[0].run() })
     expect(names(result.current.displayed)).toEqual(names([B, P, C, S]))
     expect(result.current.notice?.text).toBe('Lanes re-sorted: 2 lanes moved.')
+  })
+
+  it('Re-sort now and Dismiss release the hold: their button unmounts, so no leave or blur arrives', () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
+    press()
+    act(() => { result.current.noteRemote() })
+    rerender({ ordered: AFTER, sortOn: true })
+    // Hovering the held message, then Re-sort now: the re-sorted message still expires on its own.
+    act(() => { result.current.setNoticeHeld(true) })
+    act(() => { result.current.notice!.actions[0].run() })
+    expect(result.current.notice?.text).toBe('Lanes re-sorted: Partner API moved up 2.')
+    act(() => { vi.advanceTimersByTime(LIVE_TAG_MS) })
+    expect(result.current.notice).toBeNull()
+    // Held, expired while held, then Dismiss: a later message is not dropped by the stale expiry.
+    act(() => { result.current.noteRemote() })
+    rerender({ ordered: BEFORE, sortOn: true })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
+    act(() => { result.current.setNoticeHeld(true); vi.advanceTimersByTime(LIVE_TAG_MS) })
+    act(() => { result.current.notice!.actions[0].run() })
+    expect(result.current.notice).toBeNull()
+    act(() => { result.current.noteRemote() })
+    rerender({ ordered: AFTER, sortOn: true })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
+    act(() => { result.current.setNoticeHeld(false) })
+    expect(result.current.notice?.text).toBe('Lanes re-sorted: Partner API moved up 2.')
+    act(() => { vi.advanceTimersByTime(LIVE_TAG_MS) })
+    expect(result.current.notice).toBeNull()
   })
 
   it('the re-sorted message waits while hovered or focused, and goes on Dismiss', () => {
@@ -351,6 +379,25 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
     act(() => { screen.getByRole('button', { name: 'Dismiss' }).click(); screen.getByRole('button', { name: 'Dismiss' }).blur() })
     expect(run).toHaveBeenCalled()
     expect(setNoticeHeld).toHaveBeenLastCalledWith(false)
+  })
+
+  it('a notice action whose button goes away moves focus to the Lanes control, not the page', () => {
+    function Live() {
+      const [searchParams, setSearchParams] = useSearchParams()
+      const state = useLaneSort({ swimlanes: BEFORE, laneFieldDefs: [], cardFieldDefs: [], isAdmin: false, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
+      const [shown, setShown] = useState(true)
+      const live = {
+        displayed: BEFORE, tags: new Map(), outlined: new Set(), keepSorted: true, setKeepSorted: vi.fn(), frozenAt: null,
+        notice: shown ? { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [{ label: 'Dismiss', run: () => setShown(false) }], dismissible: true } : null,
+        orderNotice: null, announcement: '', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld: vi.fn(),
+      } as unknown as LiveLaneOrder
+      return <LaneOrderControl state={state} lanes={BEFORE} isAdmin={false} hiddenLaneCount={0} live={live} />
+    }
+    render(<MemoryRouter initialEntries={['/b/1?lsort=name']}><Live /></MemoryRouter>)
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+    act(() => { dismiss.focus(); dismiss.click() })
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Lanes: Sorted by Name/ })).toHaveFocus()
   })
 
   it('the band carries the live tag as text', () => {
