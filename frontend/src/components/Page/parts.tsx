@@ -382,9 +382,11 @@ export function InlineConfirm({ message, actionLabel, onConfirm, onCancel, busy 
   // safe escape (Cancel) when it opens. The caller returns focus to its trigger on cancel.
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { cancelRef.current?.focus(); }, []);
+  // The sentence describes the group (#2649), so focus landing on Cancel reads the consequence too.
+  const messageId = useId();
   return (
-    <div role="group" aria-label={actionLabel} className="rounded-[10px] border border-danger/40 bg-danger/10 p-3">
-      <p className="text-sm text-fg">{message}</p>
+    <div role="group" aria-label={actionLabel} aria-describedby={messageId} className="rounded-[10px] border border-danger/40 bg-danger/10 p-3">
+      <p id={messageId} className="text-sm text-fg">{message}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {/* aria-disabled, never disabled, while busy (#2504): a disabled button drops the focus it holds to <body>. */}
         <Button variant="quiet" buttonRef={cancelRef} onClick={() => { if (!busy) onCancel(); }} aria-disabled={busy || undefined} className="aria-disabled:opacity-40 aria-disabled:cursor-not-allowed">Cancel</Button>
