@@ -99,7 +99,7 @@ import KeyboardShortcutsOverlay from "./KeyboardShortcutsOverlay";
 import { SHOW_BOARD_SHORTCUTS_EVENT } from "../Layout/shellNavModel";
 import Tooltip from "../Common/Tooltip";
 import HideFilterBarButton, { focusFiltersTrigger } from "./HideFilterBarButton";
-import BulkActionToolbar from "./BulkActionToolbar";
+import BulkActionToolbar, { type BulkHeld } from "./BulkActionToolbar";
 import CardContextMenu, { type CardMenuAnchor, type CardMenuCloseReason } from "../Card/CardContextMenu";
 import CardDeleteConfirm from "../Card/CardDeleteConfirm";
 import { BOARD_SCROLL_SELECTOR, findBoardCardElement } from "../../hooks/useCardSheetPlacement";
@@ -2107,6 +2107,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // or palette result over this same selection reports where the user is
   // already looking instead of in a toast above the toolbar.
   const [bulkMessage, setBulkMessage] = useState<string | null>(null);
+  // #2571: the cards a bulk move held at an entry-requirements column, keyed by
+  // its summary text; the toolbar offers "Select held cards" while that text shows.
+  const [bulkHeld, setBulkHeld] = useState<BulkHeld | null>(null);
   // A refusal describes the selection it was written for, so it is retired when
   // the selection gains a card it was not written for. A selection that only
   // SHRINKS keeps it: after a partial archive/delete the succeeded cards leave
@@ -2285,6 +2288,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         if (!target || !column) return;
         const r = await moveCardsToColumn(current.id, cards, column, cardActionStateRef.current.cardActionContext, target.gatesPassed);
         r.done.forEach((c) => onCardUpdated(c));
+        // Offered only where the summary lands in the toolbar slot (the whole selection).
+        if (r.held?.length && r.failureMessage && isWholeSelection()) setBulkHeld({ text: r.failureMessage, ids: r.held.map((c) => c.id) });
         notifyLeaveWarning(notifyToast, cards.filter((c) => r.done.some((d) => d.id === c.id)), current.columns, column.id);
         finish(r.failureMessage, successMessage("move", cards, column.name));
         return;
@@ -4893,6 +4898,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           cardActionCtx={cardActionContext}
           message={bulkMessage}
           onMessageChange={setBulkMessage}
+          held={bulkHeld}
+          onHeldChange={setBulkHeld}
+          onSelectCards={(ids) => setSelectedCardIds(new Set(ids))}
         />
       )}
 

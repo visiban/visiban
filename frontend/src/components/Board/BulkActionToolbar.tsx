@@ -33,6 +33,23 @@ interface Props {
    */
   message: string | null;
   onMessageChange: (message: string | null) => void;
+  /**
+   * #2571: the cards the last bulk move held at an entry-requirements column,
+   * keyed by the summary text they belong to. "Select held cards" shows only
+   * while that summary is the slot's text, so a later message never offers a
+   * stale set. Controlled by BoardView, like `message`, so a context-menu or
+   * palette move over the selection offers it too.
+   */
+  held?: BulkHeld | null;
+  onHeldChange?: (held: BulkHeld | null) => void;
+  /** Replaces the selection (#2571 "Select held cards"). Without it the action is not offered. */
+  onSelectCards?: (cardIds: number[]) => void;
+}
+
+/** The held cards of a bulk move and the summary that names them (#2571). */
+export interface BulkHeld {
+  text: string;
+  ids: number[];
 }
 
 type Dropdown = "move" | "assign" | "priority" | null;
@@ -40,7 +57,7 @@ type Dropdown = "move" | "assign" | "priority" | null;
 // 44px minimum target on touch devices, for every button and menu item here (#2134).
 const TOUCH_TARGET = "[@media(pointer:coarse)]:min-h-11";
 
-export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError }: Props) {
+export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdated, onCardsDeleted, onCardsArchived, onClearSelection, currentUser, cardActionCtx, message: partialError, onMessageChange: setPartialError, held, onHeldChange, onSelectCards }: Props) {
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -148,6 +165,7 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
     setBusy(true);
     const r = await moveCardsToColumn(board.id, selectedCards, column, cardActionCtx, target.gatesPassed);
     if (r.done.length > 0) onCardsUpdated(r.done);
+    onHeldChange?.(r.held?.length && r.failureMessage ? { text: r.failureMessage, ids: r.held.map((c) => c.id) } : null);
     // Same leave warning as every other Move surface (#1102): announced, never a block.
     notifyLeaveWarning(notifyToast, selectedCards.filter((c) => r.done.some((d) => d.id === c.id)), board.columns, column.id);
     finish(r.failureMessage);
@@ -442,6 +460,23 @@ export default function BulkActionToolbar({ board, selectedCardIds, onCardsUpdat
             <span className="text-warning line-clamp-2 max-w-full sm:max-w-[20rem]" title={partialError}>{partialError}</span>
           )}
         </span>
+        {/* #2571: narrow the selection to the cards the entry requirements held,
+            so the user can open and fill them in. Outside the live region: the
+            summary is what is announced; the action is reached by Tab. */}
+        {partialError && held && held.text === partialError && held.ids.length > 0 && onSelectCards && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectCards(held.ids);
+              onHeldChange?.(null);
+              setPartialError(null);
+              // The button unmounts with the message; keep focus in the toolbar.
+              moveRef.current?.focus();
+            }}
+            disabled={busy}
+            className={`${TOUCH_TARGET} inline-flex items-center text-xs font-medium text-link underline px-1 rounded disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-primary-emphasis`}
+          >Select held cards</button>
+        )}
         {busy && (
           <span aria-hidden="true" className="text-xs text-fg-tertiary animate-pulse motion-reduce:animate-none">Working...</span>
         )}
