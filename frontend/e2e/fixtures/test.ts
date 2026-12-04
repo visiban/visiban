@@ -19,6 +19,7 @@ export * from '@playwright/test'
  *
  * Do not add to this list for a new spec: mock the read with `page.route()` instead, and shorten the
  * list when a shared stub replaces an entry. Only GETs belong here; an unmocked write always fails.
+ * Shrinking this list is tracked in #2882.
  */
 const REFUSED_READS = [
   /^boards\/(flows|samples|templates)?\/?$/,
