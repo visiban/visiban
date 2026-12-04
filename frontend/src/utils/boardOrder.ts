@@ -1,0 +1,78 @@
+import type { Swimlane } from "../types";
+import { ordinal, type LaneSort, type LaneSortOption } from "./laneSort";
+
+/**
+ * "Save as board order" (#2699): the preview rows, the card-filter line and the
+ * Activity sentence. Pure so the dialog, the board and Activity read one rule.
+ */
+
+export interface BoardOrderPreviewRow {
+  lane: Swimlane;
+  /** 1-based place in the new order. */
+  place: number;
+  /** "Stays 2nd", "Up 1", "Down 1". */
+  delta: string;
+  stays: boolean;
+  /** "Pinned", "Hidden by filter", "No [field]". */
+  notes: string[];
+}
+
+/**
+ * One row per lane in the order that will be saved, each saying how it moves in
+ * words. `boardLanes` is the current board order; `ordered` is the order shown.
+ */
+export function boardOrderPreview(
+  boardLanes: readonly Swimlane[],
+  ordered: readonly Swimlane[],
+  opts: { pins: readonly number[]; hiddenIds: ReadonlySet<number>; noValueIds: ReadonlySet<number>; fieldLabel?: string },
+): BoardOrderPreviewRow[] {
+  const before = new Map(boardLanes.map((l, i) => [l.id, i]));
+  const pins = new Set(opts.pins);
+  return ordered.map((lane, i) => {
+    const was = before.get(lane.id) ?? i;
+    const shift = was - i;
+    const notes: string[] = [];
+    if (pins.has(lane.id)) notes.push("Pinned");
+    if (opts.hiddenIds.has(lane.id)) notes.push("Hidden by filter");
+    if (opts.noValueIds.has(lane.id) && !pins.has(lane.id) && opts.fieldLabel) notes.push(`No ${opts.fieldLabel.toLowerCase()}`);
+    return {
+      lane,
+      place: i + 1,
+      delta: shift === 0 ? `Stays ${ordinal(i + 1)}` : shift > 0 ? `Up ${shift}` : `Down ${-shift}`,
+      stays: shift === 0,
+      notes,
+    };
+  });
+}
+
+/** Sort keys whose values come from the cards shown, so a card filter changes them (#2698). */
+export function sortDependsOnCards(opt: LaneSortOption | undefined): boolean {
+  return opt?.kind === "count" || opt?.kind === "sum";
+}
+
+/** The preview heading: "New board order · Priority, Critical → Low, then Name". */
+export function boardOrderHeading(sort: LaneSort, options: readonly LaneSortOption[]): string {
+  const main = options.find((o) => o.key === sort.key);
+  if (!main) return "New board order";
+  const thenBy = sort.thenBy ? options.find((o) => o.key === sort.thenBy) : undefined;
+  return `New board order · ${main.label}, ${main.directions[sort.reverse ? 1 : 0]}${thenBy ? `, then ${thenBy.label}` : ""}`;
+}
+
+/** The `board_order` object of a `swimlane.reordered` frame (#2699). */
+export interface BoardOrderEvent {
+  reason: "sort" | "undo" | "restore";
+  sort_field: string | null;
+  card_filters: string[];
+  lanes_moved: number;
+  previous_order: number[];
+  actor_name: string;
+}
+
+/** The Activity sentence after the actor's name, per the copy deck. */
+export function boardOrderActivityText(e: BoardOrderEvent): string {
+  const moved = `${e.lanes_moved} ${e.lanes_moved === 1 ? "lane" : "lanes"} moved`;
+  if (e.reason === "undo") return "undid a board order change.";
+  if (e.reason === "restore") return `restored the previous board order: ${moved}.`;
+  const filters = e.card_filters.length ? `, counting cards matching ${e.card_filters.join(", ")}` : "";
+  return `changed the board order: sorted by ${e.sort_field ?? "a field"}${filters}, ${moved}.`;
+}

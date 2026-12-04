@@ -223,6 +223,22 @@ export const deleteSwimlane = (boardId: number, swimlaneId: number) =>
 export const reorderSwimlanes = (boardId: number, order: number[]) =>
   client.post<Swimlane[]>(`/api/v1/boards/${boardId}/swimlanes/reorder/`, { order }).then((r) => r.data);
 
+/** Why a board order changed, recorded on the `swimlane.reordered` event (#2699). */
+export type BoardOrderReason =
+  | { reason: "sort"; sort_field: string; card_filters: string[] }
+  | { reason: "undo" }
+  | { reason: "restore" };
+
+/**
+ * "Save as board order" (#2699): the reorder call with the order the preview was
+ * built from. A 409 `board_order_changed` (someone changed it meanwhile) rejects
+ * with the axios error; its body names `changed_by` and the current `swimlanes`.
+ */
+export const saveBoardOrder = (boardId: number, order: number[], expectedOrder: number[], boardOrder: BoardOrderReason) =>
+  client
+    .post<Swimlane[]>(`/api/v1/boards/${boardId}/swimlanes/reorder/`, { order, expected_order: expectedOrder, board_order: boardOrder })
+    .then((r) => r.data);
+
 // Analytics
 export const getBoardSummary = (id: number, { signal }: { signal?: AbortSignal } = {}) =>
   client.get<BoardSummary>(`/api/v1/boards/${id}/summary/`, { signal }).then((r) => r.data);

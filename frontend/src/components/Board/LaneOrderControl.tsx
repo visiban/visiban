@@ -45,6 +45,12 @@ interface Props {
    * Its live-region announcement stays in BoardView.
    */
   filterNotice?: { text: string; onEdit: () => void; onDismiss: () => void } | null;
+  /**
+   * Opens the "Save this as the board order?" dialog (#2699). Shown in the footer
+   * only to admins and only while a sort is on. The popover closes first, so the
+   * dialog gets `restoreFocusTo`: the Lanes control.
+   */
+  onSaveAsBoardOrder?: (restoreFocusTo: () => HTMLElement | null) => void;
 }
 
 
@@ -58,9 +64,10 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * Sorting is a view, not a mutation: every change here only rewrites the
  * board URL (useLaneSort) and sends no request. Phase A shows no scope
  * switch; the slot above the helper sentence is left free for "My view"
- * (#2705). "Save as board order" (#2699) is not part of this control yet.
+ * (#2705). "Save as board order" (#2699) only opens its dialog from here;
+ * BoardView owns the dialog and the write.
  */
-export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice }: Props) {
+export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice, onSaveAsBoardOrder }: Props) {
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -127,6 +134,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
 
   const canReorder = isAdmin && !!onReorderLanes;
   const reorderBlocked = !!sort;
+  // #2699 — admins only, only while a sort is on, never in the phone reorder list.
+  const canSave = isAdmin && !!sort && !!onSaveAsBoardOrder && mode !== "reorder";
   const startReorder = () => {
     if (reorderBlocked) return;
     setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
@@ -337,11 +346,17 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           )}
           </>)}
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0">
+          <div className={`flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0 ${canSave ? "max-sm:flex-col max-sm:items-stretch" : ""}`}>
             {mode === "reorder"
               ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
-              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span />}
-            <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0`} onClick={() => close(true)}>Done</button>
+              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span className="max-sm:hidden" />}
+            <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+              {/* Desktop: Done, then Save. Phone: Save stacked above Done (canvas screens 3 and 8). */}
+              <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0 max-sm:order-last`} onClick={() => close(true)}>Done</button>
+              {canSave && (
+                <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(() => triggerRef.current); }}>Save as board order…</button>
+              )}
+            </div>
           </div>
         </div>
       )}

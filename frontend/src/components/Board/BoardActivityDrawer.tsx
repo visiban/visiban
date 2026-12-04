@@ -13,7 +13,8 @@ import type { ActivityHistoryStatus } from "./boardActivityHistory";
 export type ActivityEntry = {
   id: string;
   timestamp: Date;
-  kind: "move" | "create" | "member";
+  /** "board": a change to the shared board order (#2699). */
+  kind: "move" | "create" | "member" | "board";
   actor: string;
   headline: string;
   detail: string;
