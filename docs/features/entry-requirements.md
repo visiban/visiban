@@ -75,11 +75,11 @@ visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone.
 
-The card's own **Move** control behaves the same way: when the move is
-refused it lists what is still needed, **Fill in** takes you to the first
-missing field on the card, and **Move anyway** opens a reason box under it.
-The card preview's **Move** does the same, except that **Fill in** opens the
-card, where each field the column still needs is marked.
+The card's own **Move** control and the card preview's **Move** behave the same
+way: when the move is refused they list what is still needed, **Fill in** opens
+the same form for the column you were moving to, and **Move anyway** asks for a
+reason in place. **Save and move** in that form makes the move you tried, even if
+you already closed the notice.
 
 In a **Warn** column the move goes through, and the notice's **Fill in** opens
 the same form, with **Save** only.
@@ -188,7 +188,7 @@ Everyone else on the board reads one sentence per column and the note
 When a move is refused, the notice reads "Can't move to {column}" and lists
 what the card needs. An override always asks for a reason, which everyone on
 the board can see. After a Warn move, a notice says how many requirements are
-not met, with **Fill in**, which opens the card. Screen readers hear the
+not met, with **Fill in**, which opens the form with **Save** only. Screen readers hear the
 refusal as a count (for example "2 entry requirements unmet"); the "Needs:"
 list is in the visible body only.
 

@@ -1228,6 +1228,9 @@ class SeedDemoSiteContentTests(_PinnedDemoSiteSeed, TestCase):
         # An override has both its audit row and its history row, per card.
         forced = set(CardOverride.objects.values_list("card_id", flat=True))
         self.assertEqual(forced, set(CardActivity.objects.filter(event_type=ET.OVERRIDE_USED).values_list("card_id", flat=True)))
+        # History names the column on every seeded override (#2571).
+        for row in CardActivity.objects.filter(event_type=ET.OVERRIDE_USED):
+            self.assertIn(row.column_name, set(row.card.overrides.values_list("column_name", flat=True)), row.card.title)
 
 
 @override_settings(**_DEMO_SITE_SETTINGS)
@@ -2801,6 +2804,7 @@ class DemoSiteBoardStructureTests(TestCase):
             self.assertIn(item["requirement_uid"], uids)
         row = override.card.activities.get(event_type=CardActivity.EventType.OVERRIDE_USED)
         self.assertEqual((row.to_value, row.item_text), ("wip,entry_requirements", override.reason))
+        self.assertEqual(row.column_name, override.column_name)
 
     def test_needed_at_columns_and_staged_columns_exist_on_their_boards(self):
         from boards.management.commands._demo_site_connected import LINKS

@@ -2078,7 +2078,7 @@ class CardViewSet(viewsets.ModelViewSet):
                 data["assigned_by"] = (
                     BoardUserSerializer(a.assigned_by).data if a.assigned_by_id and a.assigned_by else None
                 )
-                # Additive key (#2571): the destination column's name, null on
+                # Additive key (#2571): the column the override applied to, null on
                 # rows written before it existed.
                 data["column_name"] = a.column_name
             if a.event_type == CardActivity.EventType.UNBLOCKED:

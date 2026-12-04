@@ -3101,7 +3101,7 @@ class CardActivitySerializer(serializers.ModelSerializer):
             # and due-date rows; null on other rows and on rows before 1.3.
             "item_text",
             "assigned_by",
-            # Additive (#2571): the destination column's name on an
+            # Additive (#2571): the column the override applied to, on an
             # ``override_used`` row; null on every other row.
             "column_name",
         ]

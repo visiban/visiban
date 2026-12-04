@@ -334,7 +334,7 @@ def _activity_export_entry(act):
         # ``override_used`` row, else null. Informational: import does not
         # resolve it back to an account (see _imported_activity).
         "assigned_by": act.assigned_by.username if act.assigned_by_id and act.assigned_by else None,
-        # Additive (#2571): the destination column's name on an
+        # Additive (#2571): the column the override applied to, on an
         # ``override_used`` row, else null. Import restores it on that type.
         "column_name": act.column_name,
     }
