@@ -2127,6 +2127,7 @@ class ExportJsonShapeTests(ExportBase):
                     "imported_from_username": None,
                     "item_text": None,
                     "assigned_by": None,
+                    "column_name": None,
                 },
                 {
                     "event_type": "title_change",
@@ -2137,6 +2138,7 @@ class ExportJsonShapeTests(ExportBase):
                     "imported_from_username": None,
                     "item_text": None,
                     "assigned_by": None,
+                    "column_name": None,
                 },
             ],
         )
@@ -2153,6 +2155,8 @@ class ExportJsonShapeTests(ExportBase):
                 "item_text",
                 # Additive (#2594).
                 "assigned_by",
+                # Additive (#2571).
+                "column_name",
             ],
         )
 

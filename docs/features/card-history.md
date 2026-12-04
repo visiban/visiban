@@ -19,7 +19,7 @@ Column and swimlane names are kept even after a rename or delete. A deleted colu
 Some entries say more:
 
 - **Limit override** (1.3+): a card placed past a WIP or weight limit shows, for example, "WIP limit overridden (assignee override). Reason: Customer escalation · Assigned by Avery Admin".
-- **Entry requirements** (1.3+): a card moved past a column's [entry requirements](entry-requirements.md#when-a-move-is-refused) reads "Moved this in anyway past its entry requirements (admin override). Reason: ...", and names any limit the same reason covered.
+- **Entry requirements** (1.3+): a card moved past a column's [entry requirements](entry-requirements.md#when-a-move-is-refused) reads "Moved this to Proposal anyway (admin override). Reason: ...", and names any limit the same reason covered ("Moved this to Proposal anyway, past its entry requirements and the WIP limit"). The column is the name it had at the time; entries recorded before 1.3 and imported files without it read "Moved this in anyway past its entry requirements".
 - **Sub-columns** (1.3+): on a board with gated stages, moves within a stage show as "Moved to Review in Build" or "Moved back to Doing in Build", with no "Spent … here" line.
 
 **Yes, but:**

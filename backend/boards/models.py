@@ -1745,6 +1745,18 @@ class CardActivity(models.Model):
         db_index=False,  # pragma: no mutate -- covered by activity_assigned_by_idx
         related_name="+",  # pragma: no mutate -- schema constant (migration-check)
     )
+    # #2571: on an ``override_used`` row, the name of the column the card was
+    # moved into, snapshotted at the override like ``CardOverride.column_name``,
+    # so History can say "Moved this to Proposal anyway". A column field, not a
+    # read-time join to ``CardOverride``: the activity row has no key to its
+    # override rows, and matching by card, actor and time is a heuristic that
+    # could name the wrong column. NULL on every other row and on rows written
+    # before it existed; History then names no column.
+    column_name = models.CharField(
+        max_length=255,  # pragma: no mutate -- schema constant (Column.name)
+        null=True,
+        blank=True,  # pragma: no mutate -- schema constant (migration-check)
+    )
 
     objects = CardActivityManager()
 
