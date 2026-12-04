@@ -16,8 +16,20 @@ describe('KeyboardShortcutsOverlay', () => {
     render(<KeyboardShortcutsOverlay onClose={() => {}} />)
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Everywhere', 'Board views', 'Board', 'Cards', 'Filters', 'Lane order and board switcher',
-      'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
+      "Reorder lanes (on a lane's handle)", 'Card Children tab', 'Children mode', 'Matrix', 'History view', 'Command palette',
     ])
+  })
+
+  it('lists the lane reorder keys (#2701)', () => {
+    render(<KeyboardShortcutsOverlay onClose={() => {}} />)
+    const section = screen.getByRole('heading', { name: "Reorder lanes (on a lane's handle)" }).parentElement!
+    const rows = Array.from(section.querySelectorAll('tr')).map((tr) => Array.from(tr.querySelectorAll('th, td')).map((td) => td.textContent).join(' | '))
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.stringMatching(/↑ .*↓ \| Move lane up or down$/),
+      expect.stringMatching(/↑ .*↓ \| Move lane to top or bottom$/),
+      'P | Pin or unpin lane (only while a sort is on)',
+      'Esc | Cancel a pick-up and put the lane back',
+    ]))
   })
 
   it('lists every 1.3 key under its surface (#2710)', () => {

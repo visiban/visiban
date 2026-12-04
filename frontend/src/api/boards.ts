@@ -227,7 +227,9 @@ export const reorderSwimlanes = (boardId: number, order: number[]) =>
 export type BoardOrderReason =
   | { reason: "sort"; sort_field: string; card_filters: string[] }
   | { reason: "undo" }
-  | { reason: "restore" };
+  | { reason: "restore" }
+  /** A lane moved by hand, by drag or keyboard (#2701). */
+  | { reason: "manual" };
 
 /**
  * "Save as board order" (#2699): the reorder call with the order the preview was

@@ -76,6 +76,7 @@ import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
 import { useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { useLaneReorder } from "./useLaneReorder";
 import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { buildFilterChips, chipFieldName } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
@@ -3017,6 +3018,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // #2700 — a held or frozen live order is the order shown, so it is the order saved.
     shownOrder: liveLanes.displayed,
   });
+  // #2701 — manual lane reorder from the handle: keys, announced results, Undo, the sorted prompt.
+  const laneReorderVisibleIds = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id), [liveLanes.displayed, renderHiddenSwimlaneIds]);
+  const laneReorder = useLaneReorder({
+    boardId: board.id,
+    swimlanes: board.swimlanes,
+    visibleIds: laneReorderVisibleIds,
+    laneSort,
+    memberCount: board.members?.length ?? 0,
+    applySwimlaneOrder: onSwimlaneOrderApplied,
+    notify: notifyToast,
+  });
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
@@ -3552,9 +3564,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const newIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === overId);
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(board.swimlanes, oldIndex, newIndex);
-      // onSwimlanesReordered (useBoard.reorderSwimlanes) does its own optimistic
-      // update + rollback on failure and never rejects.
-      void onSwimlanesReordered(reordered.map((s) => s.id));
+      // #2701 — the same save, Activity entry, toast and Undo as a keyboard move.
+      laneReorder.commitDrag(Number(activeId.slice(5)), reordered.map((s) => s.id));
       return;
     }
 
@@ -4243,6 +4254,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {laneOrderShown && (
         <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       )}
+      {laneReorder.prompt}
       {saveBoardOrder.dialog}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
       {allLanesFilteredOut && (
@@ -4583,6 +4595,12 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       healthAutoEnabled={board.health_auto_enabled}
                       swimlane={swimlane}
                       outlined={liveLanes.outlined.has(swimlane.id)}
+                      reorder={{
+                        sorted: !!laneSort.sort,
+                        picked: laneReorder.pickedLaneId === swimlane.id,
+                        onKeyDown: (e) => laneReorder.onHandleKeyDown(e, swimlane),
+                        onPress: (anchor) => laneReorder.onHandlePress(swimlane, anchor),
+                      }}
                       sortBand={laneSort.sort ? (
                         <LaneSortBandSlot
                           lane={swimlane}
@@ -4629,7 +4647,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onCardAdded={onCardAdded}
                       onSwimlaneUpdated={handleLocalSwimlaneUpdated}
                       onSwimlaneDeleted={onSwimlaneDeleted}
-                      collapsed={collapsedSwimlaneIds.has(swimlane.id)}
+                      // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.
+                      collapsed={collapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
                       onToggleCollapse={() => toggleCollapsedSwimlane(swimlane.id)}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}

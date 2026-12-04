@@ -110,6 +110,8 @@ vi.mock('../api/boards', () => ({
   // CommandPalette fetches board list when opened; resolve with empty list so tests
   // that open the palette don't hit an unmocked API call.
   listBoards: vi.fn(() => Promise.resolve([])),
+  // A lane drag saves as a manual board-order change (#2701).
+  saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
 }))
 
 vi.mock('../components/Board/SummaryView', () => ({
@@ -5518,17 +5520,23 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       expect(next.get('lsort_dir')).toBe('r')
     })
 
-    it('a lane drag-end writes the new order when no sort is on (control)', () => {
-      const reorderSwimlanes = setup('')
+    it('a lane drag-end writes the new order when no sort is on (control)', async () => {
+      const { saveBoardOrder } = await import('../api/boards')
+      vi.mocked(saveBoardOrder).mockClear()
+      setup('')
       act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
-      expect(reorderSwimlanes).toHaveBeenCalledWith([21, 22, 20])
+      // #2701: the drop saves as a manual board-order change, with the toast and Undo of a keyboard move.
+      await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 22, 20], [20, 21, 22], { reason: 'manual' }))
     })
 
-    it('a lane drag-end while a sort is on sends no reorder write', () => {
+    it('a lane drag-end while a sort is on sends no reorder write', async () => {
       const reorderSwimlanes = setup('lsort=name')
       expect(screen.getAllByTestId(/^swim-\d+$/).map((el) => el.getAttribute('data-swimlane-id'))).toEqual(['21', '22', '20'])
+      const { saveBoardOrder } = await import('../api/boards')
+      vi.mocked(saveBoardOrder).mockClear()
       act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
       expect(reorderSwimlanes).not.toHaveBeenCalled()
+      expect(saveBoardOrder).not.toHaveBeenCalled()
     })
 
     it('a separator above a sorted lane inserts at that lane\'s board-order index', async () => {

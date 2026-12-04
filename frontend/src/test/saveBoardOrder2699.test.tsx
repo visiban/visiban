@@ -230,6 +230,8 @@ describe('boardOrder helpers (#2699)', () => {
     expect(boardOrderActivityText({ ...base, card_filters: ['Label: Renewal'] })).toBe('changed the board order: sorted by Card count, counting cards matching Label: Renewal, 4 lanes moved.')
     expect(boardOrderActivityText({ ...base, reason: 'undo' })).toBe('undid a board order change.')
     expect(boardOrderActivityText({ ...base, reason: 'restore', lanes_moved: 1 })).toBe('restored the previous board order: 1 lane moved.')
+    // #2701: a lane moved by hand, by drag or keyboard.
+    expect(boardOrderActivityText({ ...base, reason: 'manual', sort_field: null, lanes_moved: 2 })).toBe('changed the board order: 2 lanes moved.')
   })
 })
 
