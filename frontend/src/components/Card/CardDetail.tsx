@@ -18,7 +18,8 @@ import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
-import { entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
+import { unmetEditors } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
@@ -548,7 +549,15 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // The limit body behind movePopoverError, when it is a column-limit refusal:
   // drives the numbers line and the admin override (#1772). Set and cleared
   // together with movePopoverError.
-  const [moveRefusal, setMoveRefusal] = useState<LimitRefusal | null>(null);
+  const [moveRefusal, setMoveRefusalState] = useState<LimitRefusal | null>(null);
+  // #2571: an entry-requirements refusal, kept apart from the limit body: the
+  // popover lists what is unmet, offers Fill in, and its override needs a reason.
+  const [moveEntryRefusal, setMoveEntryRefusal] = useState<ReturnType<typeof entryRefusal>>(null);
+  // Every popover refusal is read through here, so the two never disagree.
+  const setMoveRefusalFrom = (err: unknown) => {
+    setMoveRefusalState(err === null ? null : limitRefusal(err));
+    setMoveEntryRefusal(err === null ? null : entryRefusal(err));
+  };
   // In-flight state for the popover's admin override; the ref is the
   // synchronous re-entry guard (a double-fire before re-render sends one request).
   const [moveForcing, setMoveForcing] = useState(false);
@@ -961,7 +970,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     setMoveSubmitting(true);
     setMovePopoverError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     try {
       // position 9999 appends the card to the end of the target cell.
       // useBoard.moveCard never rejects; it reports failure in its result. Only
@@ -974,7 +983,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
       if (result && result.ok === false) {
         setMovePopoverError(moveFailureMessage(result.error));
-        setMoveRefusal(limitRefusal(result.error));
+        setMoveRefusalFrom(result.error);
         return;
       }
       setLocalCard((c) => ({ ...c, column: moveTargetColumn, swimlane: moveTargetSwimlane, ...(gates !== undefined ? { gates_passed: gates } : {}) }));
@@ -982,7 +991,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       closeMovePopover();
     } catch (err) {
       setMovePopoverError(moveFailureMessage(err));
-      setMoveRefusal(limitRefusal(err));
+      setMoveRefusalFrom(err);
     } finally {
       setMoveSubmitting(false);
     }
@@ -1010,7 +1019,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Changing the target invalidates the last failure's message and override.
   const clearMoveFailure = () => {
     setMovePopoverError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     setOverrideReasonOpen(false);
   };
 
@@ -1033,20 +1042,21 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           : await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates);
       if (result.ok === false) {
         const refusal = limitRefusal(result.error);
+        const entryAgain = entryRefusal(result.error);
         setMovePopoverError(moveFailureMessage(result.error));
-        setMoveRefusal(refusal);
+        setMoveRefusalFrom(result.error);
         // The link the user activated is gone unless the new failure is again
         // an overridable limit: move focus to the popover's Move button rather
         // than letting it drop to the panel. The reason box stays open, with
         // what was typed, unless the new refusal cannot be overridden (#1923).
-        const hard = refusal !== null && isHardLimit(refusal.code);
+        const hard = (refusal !== null && isHardLimit(refusal.code)) || entryAgain?.mode === "hard";
         if (hard) setOverrideReasonOpen(false);
-        if (hard || (refusal === null && reason === undefined)) focusMoveSubmitRef.current = true;
+        if (hard || (refusal === null && entryAgain === null && reason === undefined)) focusMoveSubmitRef.current = true;
         return;
       }
       setLocalCard((c) => ({ ...c, column: columnId, swimlane: swimlaneId, ...(gates !== undefined ? { gates_passed: gates } : {}) }));
       setMovePopoverError(null);
-      setMoveRefusal(null);
+      setMoveRefusalFrom(null);
       // The panel may have closed while the request was in flight.
       closeMovePopover();
     } catch (err) {
@@ -1054,7 +1064,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       // its result), but the prop is a plain Promise, so a rejecting caller still
       // gets its cause shown instead of an unhandled rejection.
       setMovePopoverError(moveFailureMessage(err));
-      setMoveRefusal(limitRefusal(err));
+      setMoveRefusalFrom(err);
       if (reason === undefined) focusMoveSubmitRef.current = true;
     } finally {
       moveForcingRef.current = false;
@@ -1423,9 +1433,21 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     allowAssigneeOverride: board.allow_assignee_override,
     card: localCard,
   });
-  const softRefusal = onForceMoveCard !== undefined && moveRefusal !== null && !isHardLimit(moveRefusal.code);
+  const softRefusal = onForceMoveCard !== undefined && (
+    (moveRefusal !== null && !isHardLimit(moveRefusal.code))
+    // #2571: a Block column's entry refusal can be overridden; a Hard one never.
+    || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
+  );
   const canForceMove = softRefusal && canOverride(eligibility);
-  const forceHint = softRefusal ? overrideHint(eligibility) : null;
+  const forceHint = softRefusal
+    ? overrideHint(eligibility)
+    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : null;
+  // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
+  const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
+  // "Fill in" (#2571): the first unmet field this card can fill on its own sheet.
+  const firstUnmetFieldId = moveEntryRefusal && canEdit
+    ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
+    : null;
   const canManageLabels = role === "site_admin" || role === "admin";
   const canComment = canEdit || role === "collaborator";
   // Hosted demo (#1179): the server fence refuses comments and uploads, so
@@ -1563,7 +1585,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setMoveTargetSwimlane(localCard.swimlane);
     setMoveTargetGates(ownSubColumn);
     setMovePopoverError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     setMoveNotice("");
     setShowMovePopover((v) => !v);
   };
@@ -3027,21 +3049,40 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {movePopoverError && moveRefusal && (
                   <span className="block mt-0.5 text-fg-tertiary">{limitCounts(moveRefusal)}</span>
                 )}
+                {/* #2571: what the target column still needs, then any WIP "Also:" line. */}
+                {movePopoverError && moveEntryRefusal && (
+                  <span className="block mt-0.5 text-fg-tertiary" data-testid="move-entry-needs">
+                    {entryNeedsLine(moveEntryRefusal.unmet, board.custom_field_definitions)}
+                    {(moveEntryRefusal.also?.length ?? 0) > 0 && <span className="block">Also: {moveEntryRefusal.also?.join(" ")}</span>}
+                  </span>
+                )}
               </p>
               {/* Outside the live region: the link is an action, not part of the announcement (#1772). */}
               {forceHint && <p id={`${moveErrorId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
+              {firstUnmetFieldId !== null && !overrideReasonOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Close first: the field's focus must not be taken back by the popover's restore.
+                    closeMovePopover();
+                    jumpTo(`field:${firstUnmetFieldId}`);
+                  }}
+                  disabled={moveForcing}
+                  className="max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
+                >Fill in</button>
+              )}
               {canForceMove && !overrideReasonOpen && (
                 <button
                   ref={overrideLinkRef}
                   type="button"
                   // The assignee basis needs a reason first (#1923).
-                  onClick={() => (eligibility.kind === "assignee" ? setOverrideReasonOpen(true) : void handleForceMove())}
+                  onClick={() => (overrideNeedsReason ? setOverrideReasonOpen(true) : void handleForceMove())}
                   aria-disabled={moveForcing}
                   aria-describedby={moveErrorId}
                   className="max-sm:min-h-11 text-xs text-warning hover:text-warning underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                 >{moveForcing ? "Moving anyway…" : overrideLabel(eligibility)}</button>
               )}
-              {overrideReasonOpen && eligibility.kind === "assignee" && (
+              {overrideReasonOpen && overrideNeedsReason && (
                 <OverrideReasonForm
                   busy={moveForcing}
                   escapePriority={36.5}
