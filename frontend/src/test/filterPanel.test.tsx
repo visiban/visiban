@@ -1225,6 +1225,12 @@ describe('FilterPanel saved presets (#2695)', () => {
     expect(pills[1].className).toContain('text-info-on-tint')
     expect(within(pills[1]).getByTestId('saved-filter-mark')).toBeInTheDocument()
     expect(pills[0]).toHaveAttribute('aria-pressed', 'false')
+    // An idle pill has no mark and no empty slot; the slot's room is split into its padding (#2877).
+    expect(within(pills[0]).queryByTestId('saved-filter-mark')).toBeNull()
+    expect(pills[0].children).toHaveLength(1)
+    expect(pills[0]).toHaveClass('justify-center', 'px-[1.125rem]')
+    expect(pills[1]).toHaveClass('justify-center', 'px-2.5')
+    expect(pills[1]).not.toHaveClass('px-[1.125rem]')
     // Capped at 210px: a long name wraps rather than hiding behind a title (#2747).
     expect(within(pills[0]).getByText('My open work').className).toContain('break-words')
     expect(within(row).getByRole('list', { name: 'Saved filters' }).className).toContain('overflow-x-auto')
