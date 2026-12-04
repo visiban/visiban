@@ -210,6 +210,17 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(screen.getByRole('link', { name: /why a move is refused/i })).toHaveAttribute('href', docsUrl('entry-requirements.refused'))
   })
 
+  it('names each editor after its field and describes it with the requirement hint (#2571)', () => {
+    const stage = def({ id: 5, uid: 'f-stage', name: 'Stage', field_type: 'dropdown', choices: ['A', 'B'], position: 4 })
+    const stageReq: EntryUnmetItem = { ...ownerReq, requirement_uid: 'r5', field_uid: 'f-stage', field_name: 'Stage' }
+    setup({ unmet: [amountReq, ownerReq, stageReq], definitions: [amount, owner, stage] })
+    const hintOf = (id: number) => document.getElementById(`entry-resolve-${id}-hint`)!.textContent!
+    expect(hintOf(1)).not.toBe('')
+    expect(screen.getByRole('spinbutton', { name: 'Amount' })).toHaveAccessibleDescription(hintOf(1))
+    expect(screen.getByRole('textbox', { name: 'Owner' })).toHaveAccessibleDescription(hintOf(2))
+    expect(screen.getByRole('button', { name: /^Stage: / })).toHaveAccessibleDescription(hintOf(5))
+  })
+
   it('shows one editor per unmet field with its rule', () => {
     setup()
     expect(screen.getByRole('dialog', { name: 'Finish these to enter Proposal' })).toBeInTheDocument()

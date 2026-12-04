@@ -135,8 +135,10 @@ export default function EntryResolveDialog({ open, card, columnName, unmet, defi
                     escapePriority={ENTRY_RESOLVE_EDITOR_ESCAPE}
                     disabled={busy}
                     size="md"
+                    // The editor's name is the field's; the hint says what this column needs of it.
+                    ariaDescribedBy={`entry-resolve-${field.id}-hint`}
                   />
-                  <span className="text-xs text-fg-tertiary">{item.operator === "set_complete" ? `${item.field_set_name ?? "Set"} complete` : requirementHint(item, field)}</span>
+                  <span id={`entry-resolve-${field.id}-hint`} className="text-xs text-fg-tertiary">{item.operator === "set_complete" ? `${item.field_set_name ?? "Set"} complete` : requirementHint(item, field)}</span>
                 </div>
               ))}
             </li>
