@@ -25,12 +25,15 @@ const START = [
   lane(3, 'Charlie'),
 ]
 
-function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START }: {
+function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames }: {
   isAdmin: boolean; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]; cardFilterRecord?: string[]
   /** The `previous_order` of a board-order Activity entry: renders a Restore opener (#2699, canvas 3f). */
   restoreFrom?: number[]; start?: Swimlane[]
+  /** Receives the board's lane setter, to land a teammate's reorder frame as the socket handler would. */
+  frames?: { apply?: (lanes: Swimlane[]) => void }
 }) {
   const [lanes, setLanes] = useState<Swimlane[]>(start)
+  if (frames) frames.apply = setLanes
   const [searchParams, setSearchParams] = useSearchParams()
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const save = useSaveBoardOrder({
@@ -222,6 +225,24 @@ describe('Save as board order (#2699)', () => {
     expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ expected_order: [3, 2, 1] }))
   })
 
+  it('a teammate\'s reorder frame landing while the dialog is open is sent as changed, not as expected', async () => {
+    // The frame moved Charlie up; the server's order is now [3, 1, 2], so it refuses a save that expected [1, 2, 3].
+    const post = vi.spyOn(client, 'post').mockRejectedValueOnce(conflict({ code: 'board_order_changed', changed_by: 'Dana Okafor', swimlanes: lanesInOrder([3, 1, 2]) }))
+    const frames: { apply?: (lanes: Swimlane[]) => void } = {}
+    const user = userEvent.setup()
+    renderAt(SORTED, { isAdmin: true, notify: vi.fn(), frames })
+    const dialog = await openDialog(user)
+    act(() => frames.apply!(lanesInOrder([3, 1, 2])))
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    // The order the dialog opened on, not the frame's order read at click time.
+    expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ order: [2, 1, 3], expected_order: [1, 2, 3] }))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Dana Okafor changed the board order a moment ago.'))
+    // The admin decides again; the next try expects the order the 409 named.
+    post.mockResolvedValueOnce({ data: lanesInOrder([2, 1, 3]) })
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ expected_order: [3, 1, 2] }))
+  })
+
   it('a conflict with no recorded changer still explains itself', async () => {
     vi.spyOn(client, 'post').mockRejectedValueOnce(conflict({ changed_by: null }))
     const user = userEvent.setup()
@@ -322,6 +343,22 @@ describe('Restore previous board order (#2699, canvas 3f)', () => {
     post.mockRejectedValueOnce(new Error('offline'))
     await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
     await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Failed to save board order. Please try again.'))
+    expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ expected_order: [4, 1, 2, 3] }))
+  })
+
+  it('a teammate\'s reorder frame landing while the restore dialog is open is sent as changed, not as expected', async () => {
+    const post = vi.spyOn(client, 'post').mockRejectedValueOnce(conflict({ code: 'board_order_changed', changed_by: 'Dana Okafor', swimlanes: [DELTA, START[0], START[1], NOW_LANES[0]] }))
+    const frames: { apply?: (lanes: Swimlane[]) => void } = {}
+    const user = userEvent.setup()
+    renderAt('/b/5', { isAdmin: true, notify: vi.fn(), restoreFrom: [2, 1, 3], start: NOW_LANES, frames })
+    await user.click(screen.getByRole('button', { name: 'Restore previous board order' }))
+    const dialog = screen.getByRole('dialog', { name: 'Save this as the board order?' })
+    act(() => frames.apply!([DELTA, START[0], START[1], NOW_LANES[0]]))
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ expected_order: [3, 1, 4, 2] }))
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Dana Okafor changed the board order a moment ago.'))
+    post.mockResolvedValueOnce({ data: [START[1], START[0], NOW_LANES[0], DELTA] })
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
     expect(post).toHaveBeenLastCalledWith('/api/v1/boards/5/swimlanes/reorder/', expect.objectContaining({ expected_order: [4, 1, 2, 3] }))
   })
 

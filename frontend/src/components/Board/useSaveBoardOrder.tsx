@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isAxiosError } from "axios";
 import { saveBoardOrder } from "../../api/boards";
 import type { ToastApi } from "../../contexts/useToast";
@@ -46,15 +46,34 @@ interface Args {
  * the preview rebuilds from it and the admin decides again.
  */
 export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, cardFilterRecord, applySwimlaneOrder, notify, shownOrder }: Args) {
+  const lanesRef = useRef(swimlanes);
+  lanesRef.current = swimlanes;
+  // The board order the admin is deciding against, sent as `expected_order`. It is taken when the
+  // dialog opens and again from a 409 body, never read off the board at click time: a teammate's
+  // reorder frame landing while the dialog is open would otherwise be sent as "expected" and
+  // silently overwritten, where it must be refused so the admin sees the new order first.
+  const [expected, setExpected] = useState<number[] | null>(null);
   const [restoreFocus, setRestoreFocus] = useState<(() => HTMLElement | null) | null>(null);
-  const open = useCallback((restoreFocusTo: () => HTMLElement | null) => setRestoreFocus(() => restoreFocusTo), []);
+  const open = useCallback((restoreFocusTo: () => HTMLElement | null) => {
+    setExpected(lanesRef.current.map((l) => l.id));
+    setRestoreFocus(() => restoreFocusTo);
+  }, []);
   // "Restore previous board order" (#2699, canvas 3f): the order a board-order change replaced.
   const [restoreFrom, setRestoreFrom] = useState<{ previousOrder: number[]; focus: () => HTMLElement | null } | null>(null);
-  const openRestore = useCallback(
-    (previousOrder: number[], restoreFocusTo: () => HTMLElement | null) => setRestoreFrom({ previousOrder, focus: restoreFocusTo }),
-    [],
-  );
-  const close = useCallback(() => { setRestoreFocus(null); setRestoreFrom(null); }, []);
+  const openRestore = useCallback((previousOrder: number[], restoreFocusTo: () => HTMLElement | null) => {
+    setExpected(lanesRef.current.map((l) => l.id));
+    setRestoreFrom({ previousOrder, focus: restoreFocusTo });
+  }, []);
+  const close = useCallback(() => { setRestoreFocus(null); setRestoreFrom(null); setExpected(null); }, []);
+  /** A 409: the board takes the other admin's order, and the next try expects that order. */
+  const onConflict = useCallback((body: { swimlanes?: Swimlane[] }) => {
+    if (Array.isArray(body.swimlanes)) {
+      applySwimlaneOrder(body.swimlanes);
+      setExpected(body.swimlanes.map((l) => l.id));
+    } else {
+      setExpected(lanesRef.current.map((l) => l.id));
+    }
+  }, [applySwimlaneOrder]);
   // The save dialog is about the sort on screen: once the sort is dropped it closes, and it cannot
   // reopen by itself when a sort comes back.
   const sortOn = !!laneSort.sort;
@@ -70,7 +89,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
 
   const save = useCallback(async (): Promise<SaveBoardOrderOutcome> => {
     if (!sort || !main) return { ok: false };
-    const previous = swimlanes.map((l) => l.id);
+    const previous = expected ?? swimlanes.map((l) => l.id);
     const next = ordered.map((l) => l.id);
     const savedSort = sort;
     try {
@@ -78,6 +97,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
         reason: "sort", sort_field: main.label, card_filters: cardFilters ? [...(cardFilterRecord ?? cardFilterLabels)] : [],
       });
       applySwimlaneOrder(lanes);
+      setExpected(null);
       // The board order now is the sorted order: turning the sort off moves nothing.
       setSort(null);
       setRestoreFocus(null);
@@ -111,12 +131,12 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
     } catch (err) {
       if (isAxiosError(err) && err.response?.status === 409) {
         const body = err.response.data as { changed_by?: string | null; swimlanes?: Swimlane[] };
-        if (Array.isArray(body.swimlanes)) applySwimlaneOrder(body.swimlanes);
+        onConflict(body);
         return { ok: false, conflict: { changedBy: body.changed_by ?? null } };
       }
       return { ok: false };
     }
-  }, [sort, main, swimlanes, ordered, boardId, cardFilters, cardFilterRecord, cardFilterLabels, applySwimlaneOrder, setSort, notify, memberCount]);
+  }, [sort, main, expected, swimlanes, ordered, boardId, cardFilters, cardFilterRecord, cardFilterLabels, applySwimlaneOrder, onConflict, setSort, notify, memberCount]);
 
   // Rebuilt from the board order on every render, so a 409 (which applies the
   // other admin's order) rebuilds the preview, and lanes added or deleted since
@@ -128,21 +148,22 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
   const restore = useCallback(async (): Promise<SaveBoardOrderOutcome> => {
     if (!restoreTarget) return { ok: false };
     try {
-      const lanes = await saveBoardOrder(boardId, restoreTarget.map((l) => l.id), swimlanes.map((l) => l.id), { reason: "restore" });
+      const lanes = await saveBoardOrder(boardId, restoreTarget.map((l) => l.id), expected ?? swimlanes.map((l) => l.id), { reason: "restore" });
       applySwimlaneOrder(lanes);
       setRestoreFrom(null);
+      setExpected(null);
       // A personal sort is left alone: people who sort their own view keep it.
       notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
       return { ok: true };
     } catch (err) {
       if (isAxiosError(err) && err.response?.status === 409) {
         const body = err.response.data as { changed_by?: string | null; swimlanes?: Swimlane[] };
-        if (Array.isArray(body.swimlanes)) applySwimlaneOrder(body.swimlanes);
+        onConflict(body);
         return { ok: false, conflict: { changedBy: body.changed_by ?? null } };
       }
       return { ok: false };
     }
-  }, [restoreTarget, boardId, swimlanes, applySwimlaneOrder, notify]);
+  }, [restoreTarget, expected, boardId, swimlanes, applySwimlaneOrder, onConflict, notify]);
 
   let dialog: ReactNode = null;
   if (restoreFrom && restoreTarget) {
