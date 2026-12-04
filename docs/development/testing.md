@@ -404,7 +404,7 @@ The mirror of pattern 4: a success-path test must show the write landed correctl
 
 ### Property-based tests (Hypothesis) *(#1424)*
 
-`backend/boards/tests/test_card_position_invariants_1424.py` is a Hypothesis state machine. It creates, moves, reorders, archives, and unarchives cards through the HTTP API on a small board and re-checks four invariants after every step: unique positions per cell (contiguous in cells with no reorder or archive), every card's column and swimlane on the card's board, one `move` movement per cross-cell move (and none per same-cell reorder, once that path is generated), and append-only movement history.
+`backend/boards/tests/test_card_position_invariants_1424.py` is a Hypothesis state machine. It creates, moves, reorders, archives, and unarchives cards through the HTTP API on a small board and re-checks four invariants after every step: unique positions per cell (contiguous in cells with no reorder or archive), every card's column and swimlane on the card's board, one `move` movement per cross-cell move and none per same-cell reorder, and append-only movement history.
 
 - **CI profile:** `max_examples=40`, 16 steps, `derandomize=True`, `deadline=None`. The same examples run every time, so a red run is a real defect, not a flake. Roughly 10 to 30 seconds.
 - **Deeper local or nightly run:** `HYPOTHESIS_PROFILE=deep` (300 examples, 30 steps).
