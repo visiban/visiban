@@ -78,7 +78,7 @@ import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderCont
 import { useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 import { useSaveBoardOrder } from "./useSaveBoardOrder";
-import { buildFilterChips, chipFieldName } from "./filterChips";
+import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
 import { laneSortBandValue } from "../../utils/laneSort";
@@ -2998,12 +2998,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     [board.swimlanes, laneFilterHiddenIds, unmatchedLaneIds, unmatchedCompletesLanes],
   );
   const cardFilterLabels = useMemo(
-    () => buildFilterChips(board, effectiveFilters, () => {}, userDateFormat)
-      .filter((c) => !c.key.startsWith("lane:"))
-      .map((c) => {
-        const field = chipFieldName(c.key);
-        return field ? `${field}: ${c.label}` : c.label;
-      }),
+    () => boardOrderFilterLabels(buildFilterChips(board, effectiveFilters, () => {}, userDateFormat), effectiveFilters.parentFilter),
     [board, effectiveFilters, userDateFormat],
   );
   const saveBoardOrder = useSaveBoardOrder({
@@ -3012,7 +3007,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     laneSort,
     memberCount: board.members?.length ?? 0,
     hiddenLaneIds: hiddenLaneIdSet,
-    cardFilterLabels,
+    cardFilterLabels: cardFilterLabels.shown,
+    cardFilterRecord: cardFilterLabels.sent,
     applySwimlaneOrder: onSwimlaneOrderApplied,
     notify: notifyToast,
     // #2700 — a held or frozen live order is the order shown, so it is the order saved.
