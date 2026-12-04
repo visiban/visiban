@@ -70,7 +70,7 @@ for (const width of [390, 1440]) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme)
       await expect(mode.getByRole('region', { name: `${BOARD_FULL.swimlanes[0].name} lane` })).toContainText('4 in progress · 1 planned')
       await expect(mode.getByText(width === 390 ? "+4 you can't open" : "+4 on a board you can't open")).toBeVisible()
-      // The board total sits beside the Show control from sm up; on phone the view tabs keep their own row.
+      // The board total sits in tier 2 after the Show switch from sm up (#2763); on phone the view tabs keep their own row.
       if (width === 390) {
         await expect(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('link', { name: 'Board' }).or(page.getByRole('navigation', { name: 'Board toolbar' }).getByRole('button', { name: 'Board', exact: true }))).toBeInViewport()
       } else {

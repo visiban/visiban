@@ -387,7 +387,7 @@ describe('ShareBoardPage: no Children mode (#2370 item 13)', () => {
     renderSharePage('valid-token-abc?show=children&lane=1')
     await waitFor(() => expect(screen.getByTestId('share-board-page')).toBeInTheDocument())
     expect(screen.queryByTestId('show-mode')).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Show on board' })).toBeNull()
     expect(screen.queryByTestId('children-mode')).toBeNull()
     expect(screen.queryByTestId('lane-children-action')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Children/ })).toBeNull()
