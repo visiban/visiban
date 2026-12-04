@@ -4,7 +4,7 @@ import { saveBoardOrder } from "../../api/boards";
 import type { ToastApi } from "../../contexts/useToast";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
-import { boardOrderAudience, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from "../../utils/boardOrder";
+import { boardOrderAudience, boardOrderConflict, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards, undoConflictTitle } from "../../utils/boardOrder";
 import SaveBoardOrderDialog, { type SaveBoardOrderOutcome } from "./SaveBoardOrderDialog";
 
 /** Undo lasts 10 seconds (#2699); the toast region pauses it on hover and focus. */
@@ -83,12 +83,20 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
       setRestoreFocus(null);
       const undo = async () => {
         try {
+          // Expects the order this save wrote: if anyone changed it since, the Undo is refused, never
+          // a silent overwrite of their change.
           const restored = await saveBoardOrder(boardId, previous, next, { reason: "undo" });
           applySwimlaneOrder(restored);
           // Sort and pins back on, so the board looks as it did before the save.
           setSort(savedSort);
           notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
-        } catch {
+        } catch (undoErr) {
+          const c = boardOrderConflict(undoErr);
+          if (c) {
+            if (c.swimlanes) applySwimlaneOrder(c.swimlanes);
+            notify({ key: TOAST_KEY, variant: "danger", title: undoConflictTitle(c.changedBy) });
+            return;
+          }
           notify({ key: TOAST_KEY, variant: "danger", title: "Failed to undo. Please try again." });
         }
       };

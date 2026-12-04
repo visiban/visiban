@@ -108,3 +108,21 @@ export function boardOrderAudience(memberCount: number): string {
   if (memberCount > 1) return `all ${memberCount} members`;
   return "everyone";
 }
+
+/**
+ * The body of a `409 board_order_changed` refusal (#2699), or null for any other error. `swimlanes`
+ * is the board's current order, which the caller applies so the screen matches what is stored.
+ */
+export function boardOrderConflict(err: unknown): { changedBy: string | null; swimlanes: Swimlane[] | null } | null {
+  const e = err as { isAxiosError?: boolean; response?: { status?: number; data?: unknown } } | null;
+  if (!e?.isAxiosError || e.response?.status !== 409) return null;
+  const body = (e.response.data ?? {}) as { changed_by?: string | null; swimlanes?: unknown };
+  return { changedBy: body.changed_by ?? null, swimlanes: Array.isArray(body.swimlanes) ? (body.swimlanes as Swimlane[]) : null };
+}
+
+/** The toast when an Undo is refused because the board order changed after the save it would undo. */
+export function undoConflictTitle(changedBy: string | null): string {
+  return changedBy
+    ? `Undo did not apply: ${changedBy} changed the board order since. The board shows ${changedBy}'s order.`
+    : "Undo did not apply: another admin changed the board order since. The board shows their order.";
+}

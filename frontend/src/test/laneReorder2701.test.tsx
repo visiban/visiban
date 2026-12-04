@@ -265,6 +265,24 @@ describe('useLaneReorder while a sort is on (#2701)', () => {
 })
 
 describe('useLaneReorder Undo (#2701)', () => {
+  it('Undo expects the order the run saved, and a 409 applies the board\'s order and says Undo did not apply', async () => {
+    const notify = vi.fn()
+    save.mockReset()
+    const conflict = Object.assign(new Error('409'), {
+      isAxiosError: true, response: { status: 409, data: { changed_by: 'Dana Okafor', swimlanes: byIds([5, 4, 3, 2, 1]) } },
+    })
+    save.mockImplementationOnce(async (_b, ids) => byIds(ids)).mockRejectedValueOnce(conflict)
+    render(<Harness notify={notify} announce={vi.fn()} />)
+    fireEvent.keyDown(handle('Checkout revamp'), { key: 'ArrowUp', altKey: true })
+    await waitFor(() => expect(notify).toHaveBeenCalled())
+    await act(async () => { await lastToast(notify).action.onAction() })
+    expect(save).toHaveBeenLastCalledWith(9, [1, 2, 3, 4, 5], [2, 1, 3, 4, 5], { reason: 'undo' })
+    expect(lastToast(notify)).toMatchObject({
+      variant: 'danger', title: "Undo did not apply: Dana Okafor changed the board order since. The board shows Dana Okafor's order.",
+    })
+    expect(order()).toEqual(['Search relevance', 'Billing migration', 'Partner API', 'Checkout revamp', 'Unassigned'])
+  })
+
   it('a failed Undo says "Failed to undo"', async () => {
     const notify = vi.fn()
     save.mockReset()
