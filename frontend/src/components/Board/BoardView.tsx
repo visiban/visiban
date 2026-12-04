@@ -3506,6 +3506,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setDndAnnouncement(`Over column '${col.name}', swimlane '${swim.name}'${suffix}`);
   };
 
+  // Escape (or a lost pointer) ends a drag with no drop. Without this the drag state stays set: every
+  // lane stays collapsed under a lane drag, and the drag overlay stays on screen.
+  const handleDragCancel = () => {
+    const wasCard = activeCard !== null;
+    setActiveColumn(null);
+    setActiveSwimlane(null);
+    setActiveCard(null);
+    if (dndHoverThrottleRef.current) {
+      clearTimeout(dndHoverThrottleRef.current);
+      dndHoverThrottleRef.current = null;
+    }
+    setDndAnnouncement(wasCard ? "Move canceled, card returned to original position" : "Move canceled");
+  };
+
   const handleDragEnd = (e: DragEndEvent) => {
     const { over, active } = e;
     const activeId = String(active.id);
@@ -4401,7 +4415,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </SectionErrorBoundary>
       ) : (
       <SectionErrorBoundary section="Board grid">
-      <DndContext sensors={selectedCard || peekCardId !== null || isPhone || movesPaused ? noSensors : sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} collisionDetection={collisionDetection}>
+      <DndContext sensors={selectedCard || peekCardId !== null || isPhone || movesPaused ? noSensors : sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={collisionDetection}>
         {/* flex-row wrapper lets the activity drawer sit alongside the scroll container */}
         <div className="relative flex flex-row flex-1 min-h-0 overflow-hidden">
         {/*
@@ -4773,7 +4787,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </div>
           )}
           {activeSwimlane && (
-            <div className="px-3 py-3 border border-info bg-surface rounded shadow-xl opacity-90 flex items-center gap-2 w-64">
+            <div data-testid="swimlane-drag-overlay" className="px-3 py-3 border border-info bg-surface rounded shadow-xl opacity-90 flex items-center gap-2 w-64">
               <span className="w-3 h-3 rounded-[3px] shrink-0" style={{ backgroundColor: activeSwimlane.color }} />
               <span className="font-semibold text-fg text-sm truncate">{activeSwimlane.name}</span>
             </div>
