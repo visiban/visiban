@@ -425,7 +425,7 @@ export default function PhoneBoard({
                     on ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-secondary hover:bg-surface-hover"
                   }`}
                 >
-                  <ActiveMark active={on} />
+                  {on && <ActiveMark active />}
                   <span className="min-w-0 truncate">{sub.name}</span> <span className="shrink-0 tabular-nums">{n}</span>
                 </button>
               );

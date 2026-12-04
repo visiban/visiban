@@ -995,9 +995,9 @@ export default function FilterPanel({
                         aria-pressed={applied}
                         data-saved-id={sf.id}
                         onClick={() => { onLoadSaved(sf); close(); triggerRef.current?.focus(); }}
-                        className={`inline-flex items-center gap-1 max-w-[210px] text-xs rounded-full border px-2.5 py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${applied ? "bg-primary-emphasis/10 text-info-on-tint border-info/40 font-semibold" : "text-fg border-line-boundary hover:bg-surface-hover"}`}
+                        className={`inline-flex items-center justify-center gap-1 max-w-[210px] text-xs rounded-full border ${applied ? "px-2.5" : "px-[1.125rem]"} py-1 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${applied ? "bg-primary-emphasis/10 text-info-on-tint border-info/40 font-semibold" : "text-fg border-line-boundary hover:bg-surface-hover"}`}
                       >
-                        <ActiveMark active={applied} testId="saved-filter-mark" />
+                        {applied && <ActiveMark active testId="saved-filter-mark" />}
                         <span className="min-w-0 break-words text-left">{sf.name}</span>
                       </button>
                     </li>

@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSwipeDownDismiss } from "../../hooks/useSwipeDownDismiss";
 import type { Swimlane } from "../../types";
+import ActiveMark from "../Common/ActiveMark";
+import { segmentPadding } from "../Common/segmentPadding";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import { buttonClasses } from "../Page/buttonClasses";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
@@ -551,9 +553,9 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
               type="button"
               aria-pressed={pinSet.has(l.id)}
               onClick={() => onToggle(l)}
-              className={`text-xs rounded-full border px-2 py-0.5 min-h-6 max-sm:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
+              className={`inline-flex items-center justify-center gap-1 text-xs rounded-full border ${segmentPadding(pinSet.has(l.id), "px-2")} py-0.5 min-h-6 max-sm:min-h-11 ${focusRing} ${pinSet.has(l.id) ? "border-primary-soft bg-primary-emphasis/20 text-fg" : "border-line-strong text-fg-secondary hover:border-line-emphasis"}`}
             >
-              {pinSet.has(l.id) && <span aria-hidden="true">✓ </span>}{l.name}
+              {pinSet.has(l.id) && <ActiveMark active />}{l.name}
             </button>
           ))}
         </div>

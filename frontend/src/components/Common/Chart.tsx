@@ -5,6 +5,7 @@ import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { CHART_COLORS, CHART_HUE, spreadLabels } from "../../utils/chartScale";
 import type { ChartColor } from "../../utils/chartScale";
 import ActiveMark from "./ActiveMark";
+import { segmentPadding } from "./segmentPadding";
 
 /**
  * The shared chart primitive (#2028): one hand-rolled SVG frame, its direct
@@ -365,7 +366,7 @@ export function ChartSwitch<T extends string>({ label, options, value, onChange,
           type="button"
           onClick={() => onChange(option)}
           aria-pressed={value === option}
-          className={`inline-flex items-center gap-1 px-3 py-1 text-xs ${capitalize ? "capitalize " : ""}transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
+          className={`inline-flex items-center justify-center gap-1 ${segmentPadding(value === option, "px-3")} py-1 text-xs ${capitalize ? "capitalize " : ""}transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
             index < options.length - 1 ? "border-r border-line-strong" : ""
           } ${
             value === option
@@ -373,7 +374,7 @@ export function ChartSwitch<T extends string>({ label, options, value, onChange,
               : "text-fg-tertiary hover:text-fg-secondary hover:bg-surface-hover"
           }`}
         >
-          <ActiveMark active={value === option} />
+          {value === option && <ActiveMark active />}
           {text}
         </button>
       ))}
