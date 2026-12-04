@@ -770,8 +770,11 @@ describe('PhoneBoard sub-column switcher (#2278)', () => {
     expect(doing).toHaveClass('bg-primary-emphasis/20', 'text-info')
     expect(doing.className).not.toContain('bg-info/10')
     expect(within(doing).getByTestId('active-mark')).toBeInTheDocument()
+    expect(ready.querySelector('[aria-hidden="true"]')).toBeNull() // #2877: no empty slot when idle
     await user.click(ready)
     expect(ready).toHaveAttribute('aria-pressed', 'true')
+    expect(within(ready).getByTestId('active-mark')).toBeInTheDocument()
+    expect(doing.querySelector('[aria-hidden="true"]')).toBeNull()
     expect(screen.getByTestId('phone-sub-column-status')).toHaveTextContent('Showing Ready, 2 cards')
     expect(screen.getByText('Card 2')).toBeInTheDocument()
     expect(screen.queryByText('Card 1')).not.toBeInTheDocument()

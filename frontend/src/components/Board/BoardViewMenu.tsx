@@ -4,6 +4,7 @@ import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { POPOVER_VIEWPORT_MARGIN, visibleMaxHeight } from "../../hooks/useAnchoredPlacement";
 import { formatShortcut } from "../../utils/platform";
 import ActiveMark from "../Common/ActiveMark";
+import { segmentPadding } from "../Common/segmentPadding";
 import { MENU_ITEM_FOCUS_RING } from "../Common/menuItemFocusRing";
 import { useLiveAnnouncer, laneStateMessage, columnStateMessage } from "../../hooks/useLiveAnnouncer";
 import type { CardDensity } from "../../types";
@@ -201,17 +202,19 @@ export default function BoardViewMenu(props: Props) {
   const { density, onDensityChange, cardLayout, onCardLayoutChange } = props;
   const cardFieldNames = props.cardFieldNames ?? [];
 
+  // `flex-auto`, not `flex-1`: the three densities do not fit equal thirds with the check, so
+  // widths follow the labels, and the padding swap keeps them still on toggle (#2877).
   const segment = (label: string, active: boolean, onClick: () => void, first: boolean) => (
     <button
       key={label}
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex-1 inline-flex items-center justify-center gap-1 text-sm px-2 py-1.5 transition ${first ? "" : "border-l border-line-strong"} ${
+      className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 text-sm ${segmentPadding(active, "px-2")} py-1.5 transition ${first ? "" : "border-l border-line-strong"} ${
         active ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"
       } focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
     >
-      <ActiveMark active={active} />
+      {active && <ActiveMark active />}
       {label}
     </button>
   );

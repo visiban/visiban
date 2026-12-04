@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { agingStage, warningFraction } from "../../../utils/agingTint";
 import ActiveMark from "../../Common/ActiveMark";
+import { segmentPadding } from "../../Common/segmentPadding";
 import { splitOfCell, subColumnsOf, subMedianOfCell, swimlanesNote } from "./heatmap";
 import type { AnalyticsData, HeatLevel, SwimlaneStat, ViewMode } from "./heatmap";
 import { excludedNote } from "./flowFormat";
@@ -59,7 +60,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
           type="button"
           onClick={() => onChange(m)}
           aria-pressed={mode === m}
-          className={`inline-flex items-center gap-1 px-3 py-1 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
+          className={`inline-flex items-center justify-center gap-1 ${segmentPadding(mode === m, "px-3")} py-1 text-xs transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
             i === 0 ? "border-r border-line-strong" : ""
           } ${
             mode === m
@@ -67,7 +68,7 @@ export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (
               : "text-fg-tertiary hover:text-fg-secondary hover:bg-surface-hover"
           }`}
         >
-          <ActiveMark active={mode === m} />
+          {mode === m && <ActiveMark active />}
           {m === "age" ? "Current" : "In period"}
         </button>
       ))}

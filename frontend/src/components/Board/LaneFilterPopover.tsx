@@ -5,6 +5,7 @@ import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import CheckboxDropdown from "../Common/CheckboxDropdown";
 import AdminOnlyFieldGlyph from "../Common/AdminOnlyFieldGlyph";
 import ActiveMark from "../Common/ActiveMark";
+import { segmentPadding } from "../Common/segmentPadding";
 import { useDropdownEscape } from "../../hooks/useDropdownEscape";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useAnchoredPlacement, POPOVER_VIEWPORT_MARGIN, visibleMaxHeight, clampLeftToVisible } from "../../hooks/useAnchoredPlacement";
@@ -692,11 +693,11 @@ export function JoinToggle({ label, join, onChange }: { label: string; join: Fie
       type="button"
       aria-pressed={join === j}
       onClick={() => onChange(j)}
-      className={`inline-flex items-center gap-1 min-h-6 px-2 text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
+      className={`inline-flex items-center justify-center gap-1 min-h-6 ${segmentPadding(join === j, "px-2")} text-xs transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis ${extra} ${
         join === j ? "bg-primary-emphasis/20 text-info font-semibold" : "text-fg-tertiary font-normal hover:text-fg-secondary hover:bg-surface-hover"
       }`}
     >
-      <ActiveMark active={join === j} />
+      {join === j && <ActiveMark active />}
       {text}
     </button>
   );

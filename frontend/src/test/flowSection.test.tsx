@@ -331,8 +331,12 @@ describe('the Table view is the heatmap table (#2262)', () => {
     const current = screen.getByRole('button', { name: 'Current' })
     const period = screen.getByRole('button', { name: 'In period' })
     expect(current.querySelector('[data-testid="active-mark"]')).not.toBeNull()
+    expect(period.querySelector('[aria-hidden="true"]')).toBeNull() // #2877: no empty slot when idle
+    expect(period).toHaveClass('px-[1.25rem]')
     await userEvent.click(period)
     expect(period.querySelector('[data-testid="active-mark"]')).not.toBeNull()
+    expect(period).toHaveClass('px-3')
+    expect(current.querySelector('[aria-hidden="true"]')).toBeNull()
     expect(screen.getByRole('table', { name: 'Dwell time heatmap' })).toHaveTextContent('4d')
     expect(screen.getByText(/exited in the last 30 days/)).toBeInTheDocument()
   })

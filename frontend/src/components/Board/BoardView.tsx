@@ -70,6 +70,7 @@ import { formatShortcut, formatAriaKeyshortcuts } from "../../utils/platform";
 import { isCardSheetKey } from "../../utils/keyboard";
 import SingleSelectDropdown from "../Common/SingleSelectDropdown";
 import ActiveMark from "../Common/ActiveMark";
+import { segmentPadding } from "../Common/segmentPadding";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
@@ -3819,9 +3820,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     type="button"
                     aria-pressed={m === currentLayout}
                     onClick={() => setShowMode(m)}
-                    className={`text-sm px-3 h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
+                    className={`text-sm ${segmentPadding(m === currentLayout, "px-3")} h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
                   >
-                    <span className="inline-flex items-center gap-1"><ActiveMark active={m === currentLayout} />{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
+                    <span className="inline-flex items-center gap-1">{m === currentLayout && <ActiveMark active />}{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
                   </button>
                 ))}
               </div>

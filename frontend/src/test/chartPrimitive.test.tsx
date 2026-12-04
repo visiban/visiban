@@ -121,6 +121,9 @@ describe('ChartPanel', () => {
     fireEvent.click(table)
     expect(table.querySelector('[data-testid="active-mark"]')).not.toBeNull()
     expect(chart.querySelector('[data-testid="active-mark"]')).toBeNull()
+    expect(chart.querySelector('[aria-hidden="true"]')).toBeNull() // #2877: no empty slot when idle
+    expect(chart).toHaveClass('px-[1.25rem]')
+    expect(table).toHaveClass('px-3')
   })
 
   it('follows a parent that controls it, and reports the choice', () => {

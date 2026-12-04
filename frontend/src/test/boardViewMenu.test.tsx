@@ -116,6 +116,10 @@ describe('BoardViewMenu', () => {
     const group = within(screen.getByRole('group', { name: 'Card density' }))
     expect(group.getByRole('button', { name: 'Standard' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(group.getByRole('button', { name: 'Standard' })).getByTestId('active-mark')).toBeInTheDocument()
+    // #2877: idle segments render no slot and pad by its room, so widths hold when the check moves.
+    expect(group.getByRole('button', { name: 'Dense' }).querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(group.getByRole('button', { name: 'Standard' })).toHaveClass('px-2', 'flex-auto', 'justify-center')
+    expect(group.getByRole('button', { name: 'Dense' })).toHaveClass('px-[1rem]', 'flex-auto', 'justify-center')
     await user.click(group.getByRole('button', { name: 'Dense' }))
     expect(props.onDensityChange).toHaveBeenCalledWith('dense')
   })

@@ -283,10 +283,17 @@ describe('LaneFilterPopover', () => {
     const first = within(dialog).getByRole('group', { name: 'Join filter 1 and filter 2' })
     expect(within(first).getByRole('button', { name: 'And' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(first).getByRole('button', { name: 'Or' })).toHaveAttribute('aria-pressed', 'false')
+    // #2877: only the pressed half draws the check; the idle half pads by the slot's room.
+    expect(within(within(first).getByRole('button', { name: 'And' })).getByTestId('active-mark')).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: 'Or' }).querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(within(first).getByRole('button', { name: 'And' })).toHaveClass('px-2')
+    expect(within(first).getByRole('button', { name: 'Or' })).toHaveClass('px-[1rem]')
     expect(within(dialog).getByRole('group', { name: 'Join filter 2 and group 1' })).toBeInTheDocument()
     expect(screen.getByText('Reads as: (AE is Priya and Deal value 50,000 or more) or (AE is Sam)')).toBeInTheDocument()
     await user.click(within(first).getByRole('button', { name: 'Or' }))
     expect(within(first).getByRole('button', { name: 'Or' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(within(first).getByRole('button', { name: 'Or' })).getByTestId('active-mark')).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: 'And' }).querySelector('[aria-hidden="true"]')).toBeNull()
     expect(screen.getByText('Reads as: AE is Priya or Deal value 50,000 or more or (AE is Sam)')).toBeInTheDocument()
   })
 

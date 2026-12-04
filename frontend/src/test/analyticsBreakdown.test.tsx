@@ -162,6 +162,10 @@ describe('Break down by control (#2268)', () => {
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     expect(within(buttons[0]).getByTestId('active-mark')).toBeInTheDocument()
     expect(within(buttons[1]).queryByTestId('active-mark')).toBeNull()
+    // #2877: no empty slot on idle segments; the padding swap keeps their width.
+    expect(buttons[1].querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(buttons[0]).toHaveClass('px-3')
+    expect(buttons[1]).toHaveClass('px-[1.25rem]')
   })
 
   it('with None the requests carry no grouping and there is no legend, colored summary or group column', async () => {

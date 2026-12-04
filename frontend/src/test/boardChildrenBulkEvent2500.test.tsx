@@ -799,6 +799,12 @@ describe('BoardView — Children mode shows only the controls it honors (#2370 r
       await act(async () => {})
       expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull()
       expect(within(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Children' })).getByTestId('active-mark')).toBeInTheDocument()
+      // #2877: an idle segment renders no check or empty slot, and pads by the slot's room instead.
+      const idle = within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Cards' })
+      expect(idle).toHaveAttribute('aria-pressed', 'false')
+      expect(idle.querySelector('[aria-hidden="true"]')).toBeNull()
+      expect(idle).toHaveClass('px-[1.25rem]')
+      expect(within(screen.getByTestId('show-mode')).getByRole('button', { name: 'Children' })).toHaveClass('px-3')
       fireEvent.keyDown(document, { key: 'e' })
       fireEvent.keyDown(document, { key: 'c' })
       await act(async () => {})

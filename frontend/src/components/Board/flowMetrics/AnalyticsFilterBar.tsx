@@ -3,6 +3,7 @@ import type { FlowFilters } from "../../../api/flowMetrics";
 import type { FlowParents } from "../../../types";
 import SingleSelectDropdown from "../../Common/SingleSelectDropdown";
 import ActiveMark from "../../Common/ActiveMark";
+import { segmentPadding } from "../../Common/segmentPadding";
 import type { Breakdown } from "./breakdown";
 import { DEFAULT_DAYS, RANGES } from "./useAnalyticsFilters";
 
@@ -147,11 +148,11 @@ function BreakdownControl({ breakdown, onChange, fields, parentTerm }: {
             aria-label={`Break down by ${o.label.toLowerCase()}`}
             aria-pressed={isActive(o.value)}
             onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
+            className={`inline-flex items-center justify-center gap-1 ${segmentPadding(isActive(o.value), "px-3")} py-1.5 text-sm transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis focus:ring-inset ${
               i > 0 ? "border-l border-line-strong" : ""
             } ${isActive(o.value) ? "bg-primary text-on-primary font-semibold" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"}`}
           >
-            <ActiveMark active={isActive(o.value)} />
+            {isActive(o.value) && <ActiveMark active />}
             <span className="truncate max-w-[10rem]">{o.label}</span>
           </button>
         ))}
