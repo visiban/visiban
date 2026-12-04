@@ -189,6 +189,14 @@ describe("history read states", () => {
   });
 });
 
+describe("Last value change", () => {
+  it("keeps a value that itself contains ' to ' whole", async () => {
+    getActivities.mockResolvedValue([{ ...edit("custom_field_changed", T0, marcus), from_value: "Draft sent to legal", to_value: "Redlines with customer" }]);
+    render(<CardDimensionsSection {...props} card={card(plan())} />);
+    expect(await screen.findByText("Last value change Draft sent to legal to Redlines with customer · Marcus Hale, 11/21/2026")).toBeInTheDocument();
+  });
+});
+
 describe("History pointer", () => {
   it("says plan edits are in History and links to it", () => {
     const onOpenHistory = vi.fn();
