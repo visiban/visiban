@@ -18,6 +18,8 @@ interface Props {
   onClose: () => void;
   /** The Lanes control: focus returns there on every close (the opener left with the popover). */
   restoreFocusTo: () => HTMLElement | null;
+  /** "Pinned lanes are saved at the top." Off for a restore, which writes an earlier order with no pins (#2699). */
+  pinnedNote?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * are held. A failure or a conflict keeps the dialog open with the message in
  * an always-mounted alert slot beside the buttons.
  */
-export default function SaveBoardOrderDialog({ memberCount, heading, rows, hiddenCount, cardFilters, onSave, onClose, restoreFocusTo }: Props) {
+export default function SaveBoardOrderDialog({ memberCount, heading, rows, hiddenCount, cardFilters, onSave, onClose, restoreFocusTo, pinnedNote = true }: Props) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: "danger" | "warn"; text: string } | null>(null);
   const close = () => { if (!saving) onClose(); };
@@ -78,10 +80,12 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
             ))}
           </ol>
         </div>
-        <p className="m-0 text-[13px] text-fg-secondary">
-          {hiddenCount > 0 && <>Includes {hiddenCount} {hiddenCount === 1 ? "lane" : "lanes"} your filters are hiding. </>}
-          Pinned lanes are saved at the top.
-        </p>
+        {(hiddenCount > 0 || pinnedNote) && (
+          <p className="m-0 text-[13px] text-fg-secondary">
+            {hiddenCount > 0 && <>Includes {hiddenCount} {hiddenCount === 1 ? "lane" : "lanes"} your filters are hiding. </>}
+            {pinnedNote && "Pinned lanes are saved at the top."}
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Always mounted, so the failure and conflict messages are announced when they appear. */}
           <p role="alert" className={`m-0 flex-1 basis-[220px] text-[13px] ${message?.tone === "warn" ? "text-warning" : "text-danger"}`}>

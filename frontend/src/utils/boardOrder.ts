@@ -76,3 +76,21 @@ export function boardOrderActivityText(e: BoardOrderEvent): string {
   const filters = e.card_filters.length ? `, counting cards matching ${e.card_filters.join(", ")}` : "";
   return `changed the board order: sorted by ${e.sort_field ?? "a field"}${filters}, ${moved}.`;
 }
+
+/**
+ * The order "Restore previous board order" writes (#2699, canvas 3f): the
+ * lanes of `previousOrder` that still exist, in that order, then the lanes
+ * created since, in their current relative order. Lanes deleted since are
+ * skipped. `current` is the board order now.
+ */
+export function restoredBoardOrder(previousOrder: readonly number[], current: readonly Swimlane[]): Swimlane[] {
+  const byId = new Map(current.map((l) => [l.id, l]));
+  const seen = new Set<number>();
+  const out: Swimlane[] = [];
+  for (const id of previousOrder) {
+    const lane = byId.get(id);
+    if (lane && !seen.has(id)) { out.push(lane); seen.add(id); }
+  }
+  for (const lane of current) if (!seen.has(lane.id)) out.push(lane);
+  return out;
+}

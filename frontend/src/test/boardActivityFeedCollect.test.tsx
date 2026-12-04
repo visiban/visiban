@@ -98,6 +98,7 @@ vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
   getBoardMovements,
+  getBoardEvents: vi.fn().mockResolvedValue({ results: [], next_cursor: null }),
 }))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))

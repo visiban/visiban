@@ -239,6 +239,25 @@ export const saveBoardOrder = (boardId: number, order: number[], expectedOrder: 
     .post<Swimlane[]>(`/api/v1/boards/${boardId}/swimlanes/reorder/`, { order, expected_order: expectedOrder, board_order: boardOrder })
     .then((r) => r.data);
 
+/** One row of the board change feed (`GET /boards/{id}/events/`, docs/api/events.md). */
+export interface BoardFeedRow {
+  id: number;
+  event: string;
+  data: Record<string, unknown>;
+  actor_id: number | null;
+  actor: { id: number; username: string; display_name: string; avatar_url: string } | null;
+  created_at: string;
+}
+
+/**
+ * A page of the board change feed. `event` (1.3+, #2699) narrows it to the
+ * listed types; the Activity drawer reads saved board-order changes this way.
+ */
+export const getBoardEvents = (boardId: number, params: { after?: number; limit?: number; event?: string } = {}) =>
+  client
+    .get<{ results: BoardFeedRow[]; next_cursor: number | null }>(`/api/v1/boards/${boardId}/events/`, { params })
+    .then((r) => r.data);
+
 // Analytics
 export const getBoardSummary = (id: number, { signal }: { signal?: AbortSignal } = {}) =>
   client.get<BoardSummary>(`/api/v1/boards/${id}/summary/`, { signal }).then((r) => r.data);
