@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page, Request } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD, COLUMN_TODO, SWIMLANE } from './fixtures/board'
 
@@ -82,6 +83,19 @@ async function dragToProposal(page: Page) {
 
 const moverIn = (page: Page, columnHasText: string) =>
   page.locator('[data-board-cell]').filter({ hasText: columnHasText }).filter({ hasText: MOVER.title })
+
+/** Color contrast of the open sheet, after its open transition so axe measures the final colors. */
+async function expectNoContrastViolations(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== 'running'),
+  )
+  const results = await new AxeBuilder({ page }).include('[role="dialog"]').withRules(['color-contrast']).analyze()
+  // A rule that matched no node would pass without measuring anything.
+  expect(results.passes.map((r) => r.id)).toContain('color-contrast')
+  expect(results.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(' ')}: ${n.failureSummary}`))).toEqual([])
+}
 
 test.describe('entry requirements: recover from a refused move (#2571)', () => {
   test.beforeEach(async ({ page }) => {
@@ -194,6 +208,7 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
       expect(o.y).toBeLessThan(c.y)
       expect(f.height).toBeGreaterThanOrEqual(44)
       await page.screenshot({ path: testInfo.outputPath(`phone-summary-${scheme}.png`) })
+      await expectNoContrastViolations(page)
 
       for (let i = 0; i < 5; i += 1) {
         await page.keyboard.press('Tab')
@@ -234,12 +249,17 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
       const save = dialog.getByRole('button', { name: 'Save and move' })
       const cancel = dialog.getByRole('button', { name: 'Cancel' })
       // The stacked layout follows the viewport after a render, so wait for it rather than measure once.
-      await expect.poll(async () => (await save.boundingBox())!.y < (await cancel.boundingBox())!.y).toBe(true)
+      // boundingBox is null while the buttons re-mount, and a throwing poll callback does not retry.
+      await expect.poll(async () => {
+        const [top, below] = [await save.boundingBox(), await cancel.boundingBox()]
+        return top !== null && below !== null && top.y < below.y
+      }).toBe(true)
       const s = (await save.boundingBox())!
       const c = (await cancel.boundingBox())!
       expect(s.height).toBeGreaterThanOrEqual(44)
       expect(Math.round(s.width)).toBe(Math.round(c.width))
       await page.screenshot({ path: testInfo.outputPath(`phone-sheet-${scheme}.png`) })
+      await expectNoContrastViolations(page)
 
       // The focus trap keeps Tab inside the sheet.
       await save.focus()
