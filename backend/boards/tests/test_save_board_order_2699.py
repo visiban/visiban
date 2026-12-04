@@ -57,6 +57,7 @@ class SaveBoardOrderTests(TestCase):
         self.assertEqual(meta, {
             "reason": "sort", "sort_field": "Card count", "card_filters": ["Label: Renewal"],
             "lanes_moved": 4, "previous_order": self.ids, "actor_name": "Jordan Diaz",
+            "actor_id": self.admin.pk,
         })
         self.assertEqual(bcast.call_args.args[2]["board_order"]["lanes_moved"], 4)
 

@@ -2593,7 +2593,7 @@ same rule as checklist-item reorder, #1292.)*
 
 Sending `null` for either field is the same as leaving it out. `sort_field` and each `card_filters` entry must be non-blank strings with no NUL character, and surrounding whitespace is trimmed. `sort_field` and `card_filters` are read only when `reason` is `sort`; for every other reason they are ignored and recorded as `null` and `[]`.
 
-When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and [change feed](events.md) row) gains a `board_order` object: the three fields above, plus `lanes_moved` (lanes whose place changed), `previous_order` (the IDs in the order they had before) and `actor_name`.
+When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and [change feed](events.md) row) gains a `board_order` object: the three fields above, plus `lanes_moved` (lanes whose place changed), `previous_order` (the IDs in the order they had before), `actor_name` and `actor_id`. `actor_name` is the acting user's display name (or username) **stored in the payload when the event is written**: it is what the name was then, and a later rename does not change it on older rows. `actor_id` is that user's ID (the same value as the change feed row's `actor_id`), so a client can tell its own change from a teammate's without comparing names.
 
 **Conflict** `409 Conflict`:
 

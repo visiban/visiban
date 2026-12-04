@@ -528,7 +528,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                     allow_null=True,
                     help_text=(
                         "Optional (#2699). Why the order changed, recorded on the `swimlane.reordered` "
-                        "event as `board_order` with `lanes_moved`, `previous_order` and `actor_name`."
+                        "event as `board_order` with `lanes_moved`, `previous_order`, `actor_name` and `actor_id`."
                     ),
                     fields={
                         "reason": serializers.ChoiceField(choices=["sort", "undo", "restore", "manual"]),

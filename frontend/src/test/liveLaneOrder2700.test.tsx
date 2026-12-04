@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
 import type { Swimlane } from '../types'
-import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
+import { LIVE_HOLD_MS, LIVE_POLL_MS, LIVE_TAG_MS, laneFrameOrigin, movedLanes, useLiveLaneOrder } from '../hooks/useLiveLaneOrder'
 import LaneOrderControl, { LaneSortBandSlot } from '../components/Board/LaneOrderControl'
 import type { LiveLaneOrder } from '../hooks/useLiveLaneOrder'
 import { useLaneSort } from '../hooks/useLaneSort'
@@ -39,6 +39,24 @@ describe('movedLanes', () => {
   })
 })
 
+describe('laneFrameOrigin', () => {
+  const reordered = (board_order?: object) => ({ event: 'swimlane.reordered', data: { swimlanes: [], ...(board_order ? { board_order } : {}) } })
+  it('the echo of the viewer\'s own board-order save is own, compared by id', () => {
+    expect(laneFrameOrigin(reordered({ actor_id: 7, actor_name: 'Jordan Diaz' }), 7)).toEqual({ remote: false })
+  })
+  it('a teammate with the same display name is still a teammate', () => {
+    expect(laneFrameOrigin(reordered({ actor_id: 8, actor_name: 'Jordan Diaz' }), 7)).toEqual({ remote: true, boardOrderAuthor: 'Jordan Diaz' })
+  })
+  it('a frame with no actor_id, or no board_order, is someone else\'s and unnamed when it names nobody', () => {
+    expect(laneFrameOrigin(reordered({ actor_name: '' }), 7)).toEqual({ remote: true, boardOrderAuthor: null })
+    expect(laneFrameOrigin(reordered(), 7)).toEqual({ remote: true, boardOrderAuthor: null })
+    expect(laneFrameOrigin(reordered({ actor_id: 7 }), undefined)).toEqual({ remote: true, boardOrderAuthor: null })
+  })
+  it('any other frame is remote and names no board-order author', () => {
+    expect(laneFrameOrigin({ event: 'card.updated', data: {} }, 7)).toEqual({ remote: true })
+  })
+})
+
 describe('useLiveLaneOrder (#2700)', () => {
   it('an own change applies at once, with no message and no tags', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
@@ -47,6 +65,23 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(names(result.current.displayed)).toEqual(names(AFTER))
     expect(result.current.notice).toBeNull()
     expect(result.current.tags.size).toBe(0)
+  })
+
+  it('the own save\'s echo arriving before the POST resolves applies at once, unannounced', () => {
+    // Undo was just clicked (input in the last 2 seconds), and the frame lands first: it is not
+    // marked remote, so it is not held and does not say "Lanes re-sorted" about the viewer's own Undo.
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: false })
+    press()
+    const frame = { event: 'swimlane.reordered', data: { board_order: { reason: 'undo', actor_id: 7, actor_name: 'Jordan Diaz' } } }
+    if (laneFrameOrigin(frame, 7).remote) act(() => { result.current.noteRemote() })
+    rerender({ ordered: AFTER, sortOn: false })
+    expect(names(result.current.displayed)).toEqual(names(AFTER))
+    expect(result.current.notice).toBeNull()
+    expect(result.current.announcement).toBe('')
+    // The POST's answer then applies the same order: nothing changes.
+    rerender({ ordered: [...AFTER], sortOn: false })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
+    expect(result.current.notice).toBeNull()
   })
 
   it('a change from someone else waits 2 seconds after input, then re-sorts and says what moved', () => {

@@ -75,7 +75,7 @@ import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
-import { useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { laneFrameOrigin, useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 
 /** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
@@ -1374,15 +1374,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // #2700 — a frame's change to the lane order is someone else's: held under the live hold rule.
   const pickedLaneRef = useRef<number | null>(null);
   const liveLanesRef = useRef<{ noteRemote: () => void; noteBoardOrderChange: (author: string | null) => void } | null>(null);
-  const currentUserNameRef = useRef("");
-  currentUserNameRef.current = currentUser?.display_name || currentUser?.username || "";
+  const currentUserIdRef = useRef<number | undefined>(undefined);
+  currentUserIdRef.current = currentUser?.id;
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
-    liveLanesRef.current?.noteRemote();
-    if (event.event === "swimlane.reordered") {
-      const bo = (event.data as { board_order?: { actor_name?: string } } | undefined)?.board_order;
-      const self = currentUserNameRef.current;
-      // An own save's echo is not a teammate's change; an unnamed frame reads "The board order was changed."
-      if (!bo || !bo.actor_name || bo.actor_name !== self) liveLanesRef.current?.noteBoardOrderChange(bo?.actor_name || null);
+    const origin = laneFrameOrigin(event, currentUserIdRef.current);
+    if (origin.remote) {
+      liveLanesRef.current?.noteRemote();
+      if (origin.boardOrderAuthor !== undefined) liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
     }
     handleSocketEvent(event);
     collectActivityEvent(event);

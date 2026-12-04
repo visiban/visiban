@@ -65,7 +65,10 @@ export interface BoardOrderEvent {
   card_filters: string[];
   lanes_moved: number;
   previous_order: number[];
+  /** The actor's name as stored when the event was written. */
   actor_name: string;
+  /** The acting user's id; absent on rows written before it was added. */
+  actor_id?: number | null;
 }
 
 /** The Activity sentence after the actor's name, per the copy deck. */
