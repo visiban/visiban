@@ -480,8 +480,10 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       <div>
         <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Dimensions</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
+        <p className="text-xs text-fg-muted">Plans save when you leave a field. Last value change and Value history list value changes only.</p>
+        {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
         <p className="text-xs text-fg-muted">
-          {"Plans save when you leave a field. Last value change and Value history list value changes only; plan edits are in "}
+          {"Plan edits are in "}
           {onOpenHistory ? (
             <button type="button" onClick={onOpenHistory} className="rounded text-info underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">History</button>
           ) : "History"}
