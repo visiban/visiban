@@ -8,7 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view, inline_serializer
 
 from accounts.permissions import TokenHasScope
 from visiban.permissions import (
@@ -24,6 +24,9 @@ from ..permissions import SITE_ADMIN
 from ..serializers import (
     SwimlaneSerializer, SwimlaneAdminSerializer, _swimlane_custom_field_prefetch,
     _PARKED_SWIMLANE_CUSTOM_FIELD_VALUES,
+)
+from ..services.board_order import (
+    board_order_payload, last_order_changer, parse_board_order, parse_expected_order,
 )
 from ..services.card_links import announce_cards_removal
 from ..services.custom_fields import apply_swimlane_custom_field_values
@@ -511,11 +514,54 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                     child=serializers.IntegerField(),
                     help_text="This board's swimlane IDs, all of them, no duplicates, in the desired display order.",
                 ),
+                "expected_order": serializers.ListField(
+                    child=serializers.IntegerField(), required=False, allow_null=True,
+                    help_text=(
+                        "Optional (#2699). The board order, every swimlane ID in position order, that the "
+                        "client built its preview from. When it no longer matches, nothing is written and "
+                        "the response is `409` with code `board_order_changed`."
+                    ),
+                ),
+                "board_order": inline_serializer(
+                    name="SwimlaneReorderBoardOrder",
+                    required=False,
+                    allow_null=True,
+                    help_text=(
+                        "Optional (#2699). Why the order changed, recorded on the `swimlane.reordered` "
+                        "event as `board_order` with `lanes_moved`, `previous_order` and `actor_name`."
+                    ),
+                    fields={
+                        "reason": serializers.ChoiceField(choices=["sort", "undo", "restore"]),
+                        "sort_field": serializers.CharField(required=False, max_length=200, help_text="Required when reason is `sort`."),
+                        "card_filters": serializers.ListField(
+                            child=serializers.CharField(max_length=200), required=False, max_length=20,
+                            help_text="Card filters that shaped a card-based sort key, as labels.",
+                        ),
+                    },
+                ),
             },
         ),
         # Always the public serializer regardless of caller role — contact_email/notes
         # (admin-only fields) are never included in the reorder response or broadcast.
-        responses=SwimlaneSerializer(many=True),
+        responses={
+            200: SwimlaneSerializer(many=True),
+            409: OpenApiResponse(
+                description=(
+                    "`board_order_changed` — `expected_order` no longer matches the board order. "
+                    "Nothing was written. The body names who changed it (`changed_by`, may be null) "
+                    "and carries the current `swimlanes`."
+                ),
+                response=inline_serializer(
+                    name="SwimlaneReorderConflict",
+                    fields={
+                        "code": serializers.CharField(),
+                        "detail": serializers.CharField(),
+                        "changed_by": serializers.CharField(allow_null=True),
+                        "swimlanes": SwimlaneSerializer(many=True),
+                    },
+                ),
+            ),
+        },
     )
     @action(detail=False, methods=["post"], pagination_class=None)
     def reorder(self, request, board_pk=None):
@@ -523,7 +569,11 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
         board, role = self._board_and_role()
         if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
             raise PermissionDenied
-        order = require_json_object(request).get("order", [])
+        body = require_json_object(request)
+        order = body.get("order", [])
+        # Optional "Save as board order" inputs (#2699); absent = today's drag reorder.
+        expected_order = parse_expected_order(body)
+        board_order_meta = parse_board_order(body)
         with transaction.atomic():
             # Lock the board row before reading the current swimlane set and
             # updating positions, so a concurrent create/delete/reorder can't
@@ -540,7 +590,31 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
             # a deadlock. FOR NO KEY UPDATE still conflicts with every other
             # board-row writer and a second reorder.
             lock_board_row_or_404(board, no_key=True)
-            existing_ids = set(Swimlane.objects.filter(board=board).values_list("id", flat=True))
+            # Read under the board-row lock, so the conflict check below and
+            # the write it allows see the same order (#2699).
+            previous_order = list(
+                Swimlane.objects.filter(board=board).order_by("position", "id").values_list("id", flat=True)
+            )
+            existing_ids = set(previous_order)
+            if expected_order is not None and expected_order != previous_order:
+                # The board order changed since the client built its preview:
+                # refuse once and hand back the current order, so the admin
+                # decides again on what is really there (#2699).
+                current = SwimlaneSerializer(
+                    board.swimlanes.order_by("position").prefetch_related(
+                        _swimlane_custom_field_prefetch(), "track_exceptions", team_prefetch()
+                    ),
+                    many=True,
+                ).data
+                return Response(
+                    {
+                        "code": "board_order_changed",
+                        "detail": "The board order changed since this preview was built.",
+                        "changed_by": last_order_changer(board.id),
+                        "swimlanes": list(current),
+                    },
+                    status=409,
+                )
             order_ints = validate_full_reorder_order(
                 order, existing_ids, item_label="swimlane", scope_label="this board",
             )
@@ -562,8 +636,17 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                 many=True,
             ).data
             board_id = board.id
+            payload = {"swimlanes": list(lanes_data)}
+            if board_order_meta is not None:
+                # Additive payload field (#2699): why the order changed and the
+                # order it replaced, for Activity and a later restore.
+                payload["board_order"] = board_order_payload(
+                    board_order_meta, previous_order, order_ints, request.user,
+                )
+            # One event row and one deferred broadcast (record_board_event
+            # registers the publish with transaction.on_commit).
             _broadcast.record_board_event(
-                board_id, _broadcast.EVT_SWIMLANE_REORDERED, {"swimlanes": list(lanes_data)},
+                board_id, _broadcast.EVT_SWIMLANE_REORDERED, payload,
                 actor_id=request.user.id,
             )
         return Response(lanes_data)
