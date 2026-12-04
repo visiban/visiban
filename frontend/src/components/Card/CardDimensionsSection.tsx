@@ -441,17 +441,25 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
+  // "Loading dimensions" is announced once, on the first read; a re-read after a save stays quiet.
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
   const load = useCallback(() => {
     setActivitiesState("loading");
     getCardActivities(board.id, card.id).then(
-      (rows) => { setActivities(rows); setActivitiesState("ready"); },
+      (rows) => { setActivities(rows); setActivitiesState("ready"); setLoadedOnce(true); },
       () => setActivitiesState("error"),
     );
   }, [board.id, card.id]);
   // A saved plan adds an activity row, so the card's plan version re-reads the history too.
   const planStamp = (card.dimension_plans ?? []).map((p) => p.updated_at).join("|");
   useEffect(() => { load(); }, [load, refreshSignal, planStamp]);
+  // A failed read retries by itself when the connection comes back, like a failed plan save.
+  useEffect(() => {
+    if (activitiesState !== "error") return;
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, [activitiesState, load]);
 
   const swimlane = board.swimlanes.find((s) => s.id === card.swimlane);
   const today = todayInTimezone(instanceTimezone());
@@ -480,9 +488,12 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
           .
         </p>
       </div>
-      {activitiesState === "loading" && <p className="sr-only" role="status">Loading dimensions</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading dimensions</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="currentColor" data-testid="dimension-history-error-icon">
+            <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm-.75 3.5h1.5v5h-1.5v-5zm0 6.25h1.5v1.5h-1.5v-1.5z" />
+          </svg>
           <span>Dimension history didn't load.</span>
           <button type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>

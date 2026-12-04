@@ -167,6 +167,28 @@ describe("Retry on reconnect", () => {
   });
 });
 
+describe("history read states", () => {
+  it("announces Loading dimensions on the first read only", async () => {
+    const view = render(<CardDimensionsSection {...props} card={card(plan())} />);
+    expect(screen.getByText("Loading dimensions")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Loading dimensions")).toBeNull());
+    getActivities.mockReturnValue(new Promise(() => {}));
+    view.rerender(<CardDimensionsSection {...props} card={card(plan({ updated_at: T1 }))} />);
+    expect(screen.getByText("Last value change: loading")).toBeInTheDocument();
+    expect(screen.queryByText("Loading dimensions")).toBeNull();
+  });
+
+  it("shows the error with its icon and re-reads when the browser comes back online", async () => {
+    getActivities.mockRejectedValueOnce(new Error("offline"));
+    render(<CardDimensionsSection {...props} card={card(plan())} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dimension history didn't load.");
+    expect(screen.getByTestId("dimension-history-error-icon")).toBeInTheDocument();
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(getActivities).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("History pointer", () => {
   it("says plan edits are in History and links to it", () => {
     const onOpenHistory = vi.fn();
