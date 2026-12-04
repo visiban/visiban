@@ -10,8 +10,8 @@ import { trackToneClass } from "../../utils/dimensionChips";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
   FOLD_AT, HISTORY_CAP, NEXT_ACTION_MAX, activityDate, attentionLine, buildDimensionBlocks, collapsedSummary, counterText,
-  counterAnnounceBand, defaultOpenIds, lastPlanEdit, readiness, sectionSummary, shortDate, sortDimensionBlocks, valueChangeText,
-  valueChanges, type DimensionBlock,
+  changedAgo, counterAnnounceBand, defaultOpenIds, lastPlanEdit, planEditFor, readiness, sectionSummary, shortDate, sortDimensionBlocks,
+  valueChangeText, valueChanges, type DimensionBlock,
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
 
@@ -40,6 +40,11 @@ function WarningIcon() {
     </svg>
   );
 }
+
+/** A plan field another person changed while this sheet was open. */
+type RemoteField = "owner" | "next" | "date";
+/** How long "Updated by {person} just now" stays under a field that was not being edited. */
+const REMOTE_NOTE_MS = 10_000;
 
 interface SaveError {
   kind: "text" | "owner" | "date";
@@ -77,12 +82,43 @@ function DimensionBlockView({
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ownerBusy = useRef(false);
   const ownerQueued = useRef<{ id: number | null } | null>(null);
-  useEffect(() => () => { if (statusTimer.current) clearTimeout(statusTimer.current); }, []);
+  // The server's Next action when the current draft began. When the plan changes under the draft, the
+  // concurrent-edit notice asks Keep mine / Use theirs; the draft is never overwritten.
+  const [nextBase, setNextBase] = useState<string | null>(null);
+  const [remoteNotes, setRemoteNotes] = useState<ReadonlySet<RemoteField>>(new Set());
+  const remoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Plan versions this sheet saved itself, so its own saves never read as someone else's change.
+  const ownStamps = useRef(new Set<string>());
+  useEffect(() => () => {
+    if (statusTimer.current) clearTimeout(statusTimer.current);
+    if (remoteTimer.current) clearTimeout(remoteTimer.current);
+  }, []);
 
   const ownerId = plan?.owner?.id ?? null;
   const nextAction = nextDraft ?? plan?.next_action ?? "";
   const targetDate = dateDraft ?? plan?.target_date ?? "";
   const nextActionRef = useRef<HTMLTextAreaElement>(null);
+  const serverNext = plan?.next_action ?? "";
+  const conflict = nextDraft !== null && nextBase !== null && serverNext !== nextBase && nextDraft !== serverNext;
+  const drafts = useRef({ next: nextDraft, date: dateDraft });
+  drafts.current = { next: nextDraft, date: dateDraft };
+
+  // Someone else's plan change: fields not being edited update in place (they read from the plan) and say
+  // who changed them for 10 seconds. Focus never moves. A field with a draft keeps it.
+  const prevPlan = useRef(plan);
+  useEffect(() => {
+    const before = prevPlan.current;
+    prevPlan.current = plan;
+    if (!plan || plan.updated_at === before?.updated_at || ownStamps.current.has(plan.updated_at)) return;
+    const changed = new Set<RemoteField>();
+    if ((before?.owner?.id ?? null) !== (plan.owner?.id ?? null)) changed.add("owner");
+    if ((before?.next_action ?? "") !== plan.next_action && drafts.current.next === null) changed.add("next");
+    if ((before?.target_date ?? null) !== plan.target_date && drafts.current.date === null) changed.add("date");
+    if (changed.size === 0) return;
+    setRemoteNotes(changed);
+    if (remoteTimer.current) clearTimeout(remoteTimer.current);
+    remoteTimer.current = setTimeout(() => setRemoteNotes(new Set()), REMOTE_NOTE_MS);
+  }, [plan]);
   // Escape in a field with an unsaved draft must not close the sheet: consumed, and the draft is kept.
   useEscapeStack(() => {
     if (!nextActionRef.current || document.activeElement !== nextActionRef.current) return false;
@@ -104,6 +140,8 @@ function DimensionBlockView({
   const send = async (next: { owner_id: number | null; next_action: string; target_date: string | null }, onOk: () => void, fail: SaveError) => {
     try {
       const updated = await putDimensionPlan(board.id, card.id, def.id, next);
+      const stamp = updated.dimension_plans?.find((p) => p.field_id === def.id)?.updated_at;
+      if (stamp) ownStamps.current.add(stamp);
       setError(null);
       onOk();
       onCardUpdated(updated);
@@ -113,10 +151,10 @@ function DimensionBlockView({
   };
 
   const saveText = (text: string) => {
-    if (text === (plan?.next_action ?? "")) { setNextDraft(null); return; }
+    if (text === (plan?.next_action ?? "")) { setNextDraft(null); setNextBase(null); return; }
     const attempt = () => void send(
       { owner_id: ownerId, next_action: text, target_date: plan?.target_date ?? null },
-      () => { setNextDraft(null); flash("Saved"); },
+      () => { setNextDraft(null); setNextBase(null); flash("Saved"); },
       { kind: "text", message: "Couldn't save. Your text is kept here.", retry: attempt },
     );
     attempt();
@@ -158,10 +196,37 @@ function DimensionBlockView({
   const saveOwnerRef = useRef(saveOwner);
   saveOwnerRef.current = saveOwner;
 
+  // A failed save retries by itself when the connection comes back.
+  useEffect(() => {
+    if (!error) return;
+    const onOnline = () => error.retry();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [error]);
+
+  const keepMine = () => {
+    setNextBase(serverNext);
+    saveText(nextDraft ?? "");
+    nextActionRef.current?.focus();
+  };
+  const takeTheirs = () => {
+    setNextDraft(null);
+    setNextBase(null);
+    nextActionRef.current?.focus();
+  };
+
   const values = valueChanges(activities, def.name);
   const lastChange = values[0] ?? null;
   const stateRow = card.dimension_states?.find((s) => s.field_id === def.id);
   const planEdit = lastPlanEdit(activities, def.name);
+  const changer = planEditFor(activities, def.name, plan?.updated_at)?.actor;
+  const changerName = changer ? userDisplayName(changer) : null;
+  const remoteNote = (field: RemoteField) =>
+    remoteNotes.has(field) ? (
+      <p data-testid={`dimension-remote-${field}-${def.id}`} className="text-xs font-normal text-fg-secondary">
+        {changerName ? `Updated by ${changerName} just now` : "Updated just now"}
+      </p>
+    ) : null;
   const bodyId = `${uid}-body`;
   const countId = `${uid}-count`;
   const counter = counterText(nextAction.length);
@@ -228,6 +293,7 @@ function DimensionBlockView({
           {canEdit ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Owner
                   <select
@@ -239,6 +305,9 @@ function DimensionBlockView({
                     {members.map((u) => <option key={u.id} value={u.id}>{userDisplayName(u)}</option>)}
                   </select>
                 </label>
+                {remoteNote("owner")}
+                </div>
+                <div className="flex flex-col gap-1">
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Target date (optional)
                   <input
@@ -249,6 +318,8 @@ function DimensionBlockView({
                     onBlur={(e) => saveDate(e.target.value)}
                   />
                 </label>
+                {remoteNote("date")}
+                </div>
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${uid}-next`} className="text-xs font-medium text-fg-secondary">Next action</label>
@@ -260,9 +331,27 @@ function DimensionBlockView({
                   className={FIELD}
                   value={nextAction}
                   aria-describedby={counter ? countId : undefined}
-                  onChange={(e) => setNextDraft(e.target.value)}
-                  onBlur={(e) => saveText(e.target.value)}
+                  onChange={(e) => {
+                    if (nextDraft === null) setNextBase(serverNext);
+                    setNextDraft(e.target.value);
+                  }}
+                  // While the notice is up, leaving the field does not save: the choice is Keep mine or Use theirs.
+                  onBlur={(e) => { if (!conflict) saveText(e.target.value); }}
                 />
+                {remoteNote("next")}
+                {conflict && (
+                  <div data-testid={`dimension-conflict-${def.id}`} className="flex flex-col gap-1 rounded border border-info/40 bg-info/10 p-2 text-xs">
+                    <p className="text-info-on-tint">
+                      <span className="font-medium">{`${changerName ?? "Someone"} changed this ${changedAgo(plan?.updated_at ?? "")}.`}</span>
+                      {" Your draft is kept."}
+                    </p>
+                    <p className="break-words text-fg-secondary">{`Theirs: "${serverNext || "No next action"}"`}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={keepMine} className="rounded border border-line-strong bg-surface px-2 py-1 font-medium text-fg hover:bg-surface-hover max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep mine</button>
+                      <button type="button" onClick={takeTheirs} className="rounded px-2 py-1 text-fg-secondary hover:bg-surface-hover hover:text-fg max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Use theirs</button>
+                    </div>
+                  </div>
+                )}
                 {counter && (
                   <p id={countId} data-testid={`dimension-counter-${def.id}`} className={`text-xs ${counter.atLimit ? "text-warning-on-tint" : "text-fg-secondary"}`}>
                     {counter.text}
@@ -282,12 +371,12 @@ function DimensionBlockView({
             </>
           ) : (
             <dl className="grid grid-cols-1 gap-1 text-sm text-fg-secondary sm:grid-cols-2">
-              <div><dt className="text-xs font-medium">Owner</dt><dd>{plan?.owner ? userDisplayName(plan.owner) : "Unassigned"}</dd></div>
+              <div><dt className="text-xs font-medium">Owner</dt><dd>{plan?.owner ? userDisplayName(plan.owner) : "Unassigned"}{remoteNote("owner")}</dd></div>
               <div>
                 <dt className="text-xs font-medium">Target date</dt>
-                <dd>{plan?.target_date ? `${shortDate(plan.target_date)}${block.needsAttention ? ", passed" : ""}` : "No target date"}</dd>
+                <dd>{plan?.target_date ? `${shortDate(plan.target_date)}${block.needsAttention ? ", passed" : ""}` : "No target date"}{remoteNote("date")}</dd>
               </div>
-              <div className="sm:col-span-2"><dt className="text-xs font-medium">Next action</dt><dd className="break-words">{plan?.next_action || "No next action"}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-xs font-medium">Next action</dt><dd className="break-words">{plan?.next_action || "No next action"}{remoteNote("next")}</dd></div>
             </dl>
           )}
 
@@ -383,7 +472,13 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       <div>
         <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Dimensions</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">Plans save when you leave a field. Last value change and Value history list value changes only; plan edits are not recorded there.</p>
+        <p className="text-xs text-fg-muted">
+          {"Plans save when you leave a field. Last value change and Value history list value changes only; plan edits are in "}
+          {onOpenHistory ? (
+            <button type="button" onClick={onOpenHistory} className="rounded text-info underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">History</button>
+          ) : "History"}
+          .
+        </p>
       </div>
       {activitiesState === "loading" && <p className="sr-only" role="status">Loading dimensions</p>}
       {activitiesState === "error" && (

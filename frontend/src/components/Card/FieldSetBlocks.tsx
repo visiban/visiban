@@ -15,6 +15,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import CustomFieldEditRow from "./CustomFieldEditRow";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
+import { JUMP_TINT_CLASS } from "../../utils/dimensionPanel";
 import {
   OTHER_FIELDS_KEY, blockProgress, buildCardBlocks, chipsThatFit, defaultSize, isValueFilled, summaryChips, valueOf,
   type CardFieldBlock,
@@ -206,7 +207,7 @@ function FieldGrid({ block, values, props, gridClass, cellClass }: {
           key={definition.id}
           data-fact-section={`field:${definition.id}`}
           tabIndex={-1}
-          className={`focus:outline-none ${WIDE_TYPES.has(definition.field_type) ? "sm:col-span-2" : ""} ${cellClass ?? ""}`}
+          className={`focus:outline-none ${JUMP_TINT_CLASS} ${WIDE_TYPES.has(definition.field_type) ? "sm:col-span-2" : ""} ${cellClass ?? ""}`}
         >
           <CustomFieldEditRow
             definition={definition}

@@ -1,6 +1,6 @@
 import type { Card, CardActivity, CardDimensionPlan, CustomFieldDefinition, Swimlane } from "../types";
 import { userDisplayName } from "../types";
-import { formatDateStr } from "./date";
+import { formatDateStr, formatRelativeTime } from "./date";
 import { dimensionState } from "./dimensionChips";
 import type { TrackState } from "./stages";
 import { isDimensionField } from "./stages";
@@ -19,6 +19,11 @@ export const COUNTER_ANNOUNCE = [160, 190, 200] as const;
 export const HISTORY_CAP = 5;
 /** At this many dimensions the done and not-applicable ones fold behind one button. */
 export const FOLD_AT = 12;
+
+/** A "Change value" jump tints the field's row for this long (#2617). */
+export const JUMP_TINT_MS = 2000;
+/** The tint, keyed on the `data-jump-tint` flag CardDetail sets on the row for {@link JUMP_TINT_MS}. */
+export const JUMP_TINT_CLASS = "rounded data-[jump-tint=true]:bg-info/10";
 
 export interface DimensionBlock {
   def: CustomFieldDefinition;
@@ -194,6 +199,25 @@ export function lastPlanEdit(activities: CardActivity[], fieldName: string): Car
       .filter((a) => a.item_text === fieldName && /^dimension_(owner|next_action|target_date)_changed$/.test(a.event_type))
       .sort(newestFirst)[0] ?? null
   );
+}
+
+/**
+ * The plan edit behind a plan version, when the activity rows have caught up with it: the newest plan edit
+ * written within a few seconds of `updatedAt` (both stamps come from the same save). Null otherwise, so a
+ * notice never names the wrong person.
+ */
+export function planEditFor(activities: CardActivity[], fieldName: string, updatedAt: string | undefined): CardActivity | null {
+  const edit = lastPlanEdit(activities, fieldName);
+  if (!edit || !updatedAt) return null;
+  return Math.abs(Date.parse(edit.created_at) - Date.parse(updatedAt)) <= 5000 ? edit : null;
+}
+
+/** "just now", "1 min ago", "12 min ago", then "3h ago" and older forms from `formatRelativeTime`. */
+export function changedAgo(iso: string, nowMs: number = Date.now()): string {
+  const minutes = Math.floor((nowMs - Date.parse(iso)) / 60_000);
+  if (!(minutes >= 1)) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return formatRelativeTime(iso, nowMs);
 }
 
 export function activityDate(iso: string, dateFormat = "MM/DD/YYYY"): string {
