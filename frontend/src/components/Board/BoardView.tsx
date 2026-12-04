@@ -77,6 +77,9 @@ import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive 
 import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
 import { useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
+
+/** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
+const BOARD_DRAG_ESCAPE_PRIORITY = 23;
 import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
@@ -2639,6 +2642,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (view === "analytics" || view === "history" || view === "summary") { setView("board"); return; }
     return false;
   }, 15);
+
+  // A card, column or lane drag in progress owns Escape. dnd-kit's mouse and touch sensors cancel
+  // the drag from their own window keydown listener, which the escape stack never sees, so without
+  // this entry the same press fell through to the page-level handler (0) and navigated back,
+  // leaving the board mid-drag. Above the lane pick-up (22) and every board layer below it, so one
+  // Escape cancels the drag and nothing else.
+  useEscapeStack(() => {
+    if (activeCard === null && activeColumn === null && activeSwimlane === null) return false;
+  }, BOARD_DRAG_ESCAPE_PRIORITY);
 
   // Priority 12 — above selection-clear (10), below view-toggle (15).
   useEscapeStack(() => {
