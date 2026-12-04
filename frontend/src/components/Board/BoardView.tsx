@@ -74,7 +74,8 @@ import { segmentPadding } from "../Common/segmentPadding";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
-import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
+import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
+import { useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useSaveBoardOrder } from "./useSaveBoardOrder";
 import { buildFilterChips, chipFieldName } from "./filterChips";
 import type { BoardOrderEvent } from "../../utils/boardOrder";
@@ -1366,7 +1367,18 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
   }, []);
 
+  // #2700 — a frame's change to the lane order is someone else's: held under the live hold rule.
+  const liveLanesRef = useRef<{ noteRemote: () => void; noteBoardOrderChange: (author: string | null) => void } | null>(null);
+  const currentUserNameRef = useRef("");
+  currentUserNameRef.current = currentUser?.display_name || currentUser?.username || "";
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
+    liveLanesRef.current?.noteRemote();
+    if (event.event === "swimlane.reordered") {
+      const bo = (event.data as { board_order?: { actor_name?: string } } | undefined)?.board_order;
+      const self = currentUserNameRef.current;
+      // An own save's echo is not a teammate's change; an unnamed frame reads "The board order was changed."
+      if (!bo || !bo.actor_name || bo.actor_name !== self) liveLanesRef.current?.noteBoardOrderChange(bo?.actor_name || null);
+    }
     handleSocketEvent(event);
     collectActivityEvent(event);
   }, [handleSocketEvent, collectActivityEvent]);
@@ -2959,6 +2971,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSearchParams,
   });
   const laneSortOption = laneSort.sort ? laneSort.options.find((o) => o.key === laneSort.sort?.key) : undefined;
+  // #2700 — the order on screen: own changes at once, others' held while the viewer is busy.
+  const liveLanes = useLiveLaneOrder({
+    ordered: laneSort.ordered,
+    sortOn: !!laneSort.sort,
+    boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
+    isBusy: () => activeCard !== null || selectedCard !== null,
+    resetToBoardOrder: () => laneSort.setSort(null),
+  });
+  liveLanesRef.current = liveLanes;
   // Every lane is hidden by the rules, by "hide unmatched", or one each. Requires the rules to hide at
   // least one lane: with none hidden by rules, an all-unmatched board is the no-match panel's job.
   // "Hide unmatched" completes the set only while some card matches: when no card matches, the no-match
@@ -4218,7 +4239,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && (
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} />
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       )}
       {saveBoardOrder.dialog}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
@@ -4542,7 +4563,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // so that DnD reordering remains functional even in focus mode.
             <SortableContext items={board.swimlanes.map((s) => `swim:${s.id}`)} strategy={verticalListSortingStrategy}>
               {(() => {
-                const visible = laneSort.ordered.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                const visible = liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 return visible.map((swimlane, idx) => (
                   <React.Fragment key={swimlane.id}>
                     <RowSeparator
@@ -4565,8 +4586,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                           value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx)}
                           pinned={laneSort.sort.pins.includes(swimlane.id)}
                           onTogglePin={() => laneSort.togglePin(swimlane)}
+                          liveTag={liveLanes.tags.get(swimlane.id)}
+                          outlined={liveLanes.outlined.has(swimlane.id)}
                         />
-                      ) : undefined}
+                      ) : liveLanes.tags.has(swimlane.id) ? <LaneLiveTag text={liveLanes.tags.get(swimlane.id)!} outlined={liveLanes.outlined.has(swimlane.id)} /> : undefined}
                       gridTemplate={gridTemplate}
                       colWidths={colWidths}
                       setColumnWidth={setColumnWidth}
@@ -4639,7 +4662,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               })()}
               {/* Bottom separator — resizes the last swimlane */}
               {(() => {
-                const visible = laneSort.ordered.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                const visible = liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 const last = visible[visible.length - 1];
                 return (
                   <RowSeparator
