@@ -10,6 +10,8 @@ import { formatNumberValue } from "./customFieldValue";
 export const ENTRY_REQUIREMENTS_CAP = 10;
 /** Escape for the discard prompt: above ModalWrapper's 40 and the policies prompt's 40.6, below the choice-row drag's 40.7. */
 export const DISCARD_ESCAPE_PRIORITY = 40.65;
+/** The "Save and block entry?" confirm (#2649): above the discard prompt, below the dimension confirm. */
+export const SAVE_CONFIRM_ESCAPE_PRIORITY = 40.66;
 
 export const ENTRY_MODE_LABEL: Record<EntryEnforcement, string> = { warn: "Warn", block: "Block", hard: "Hard" };
 export const MODE_HELP: Record<EntryEnforcement, string> = {

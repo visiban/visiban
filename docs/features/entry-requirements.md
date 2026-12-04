@@ -162,6 +162,16 @@ for "entry requirements" to jump there.
    set's lanes. Change them in Field sets.", and **Field sets** opens that
    section of Board settings.
 
+While you edit, a line by **Save requirements** counts the cards in the
+column just before this one that don't meet the conditions as written, for
+example "12 cards in Discovery do not meet these requirements today." When a
+save would newly stop some of those cards from moving in (a Block or Hard
+save that is stricter than what is saved now), it asks first: "Save and block
+entry? 12 cards in Discovery don't meet these requirements, so they won't be
+able to move into Proposal." **Save and block entry** saves; Cancel or Escape
+goes back to the editor. Cards already in the column are not moved or
+changed by a save.
+
 Turning **Requirements on** off keeps the saved conditions but stops checking
 them. A column with **Requirements on** and no conditions saves as off, and
 the editor says "Add at least one condition to turn requirements on." If the

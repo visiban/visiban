@@ -193,6 +193,21 @@ export const saveEntryRequirements = (
   data: { entry_enforcement: EntryEnforcement | null; requirements: EntryRequirementWrite[] },
 ) => client.put<Column>(`/api/v1/boards/${boardId}/columns/${colId}/entry-requirements/`, data).then((r) => r.data);
 
+/** What an entry-requirements save would hold back (#2649): the cards in `source_column` (the column just
+ *  before, or null for the first column) that miss the proposed requirements, and how many of those a Block
+ *  or Hard save would newly refuse. */
+export interface EntryRequirementsPreview {
+  source_column: { id: number; name: string } | null;
+  cards: number;
+  newly_blocked: number;
+}
+
+/** Dry run of `saveEntryRequirements` (#2649): same body, saves nothing. Board admins only. */
+export const previewEntryRequirements = (
+  boardId: number, colId: number,
+  data: { entry_enforcement: EntryEnforcement | null; requirements: EntryRequirementWrite[] },
+) => client.post<EntryRequirementsPreview>(`/api/v1/boards/${boardId}/columns/${colId}/entry-requirements-preview/`, data).then((r) => r.data);
+
 export const deleteColumn = (boardId: number, colId: number) =>
   client.delete(`/api/v1/boards/${boardId}/columns/${colId}/`);
 

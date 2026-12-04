@@ -7,6 +7,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 
 from accounts.permissions import TokenHasScope
@@ -396,6 +398,58 @@ class ColumnViewSet(viewsets.ModelViewSet):
                 actor_id=request.user.id,
             )
         return Response(column_data)
+
+    @extend_schema(
+        summary="Preview how many cards an entry-requirements save would hold back",
+        description=(
+            "Board admins only (#2649). Takes the same body as the entry-requirements "
+            "PUT and saves nothing. Counts the active cards in the column just before "
+            "this one (`source_column`, null for the first column) that would not "
+            "meet the proposed requirements in their own swimlane (`cards`; 0 when "
+            "the proposed mode is off), and how many of those the proposed Block or "
+            "Hard mode would refuse that the saved requirements let in today "
+            "(`newly_blocked`). An invalid body is a 400, as on the PUT."
+        ),
+        request=OpenApiTypes.OBJECT,
+        responses={200: inline_serializer(
+            name="ColumnEntryRequirementsPreview",
+            fields={
+                "source_column": inline_serializer(
+                    name="ColumnEntryRequirementsPreviewSource",
+                    fields={"id": serializers.IntegerField(), "name": serializers.CharField()},
+                    allow_null=True,
+                ),
+                "cards": serializers.IntegerField(),
+                "newly_blocked": serializers.IntegerField(),
+            },
+        )},
+    )
+    @action(
+        detail=True, methods=["post"], url_path="entry-requirements-preview", pagination_class=None,
+    )
+    def entry_requirements_preview(self, request, board_pk=None, pk=None):
+        """Dry run of the entry-requirements PUT for the editor's footer line
+        and its "Save and block entry?" confirm (#2649).
+
+        Admin-only like the PUT: the count is derived from card values across a
+        whole column, which a non-admin editor never needs. The column is
+        resolved on the URL's board, so another board's column is a 404. The
+        atomic block is for ``clean_requirements``'s field locks; nothing is
+        written.
+        """
+        from ..services import entry_requirements as entry_services
+
+        board, role = self._board_and_role()
+        if role not in (BoardMembership.Role.ADMIN, SITE_ADMIN):
+            raise PermissionDenied
+        data = require_json_object(request)
+        column = get_object_or_404(Column, pk=pk, board=board)
+        with transaction.atomic():
+            try:
+                result = entry_services.preview_requirements(board=board, column=column, data=data)
+            except entry_services.EntryRequirementsInvalid as exc:
+                raise ValidationError(exc.errors) from None
+        return Response(result)
 
     @extend_schema(
         summary="Count the cards in each sub-column of a stage",

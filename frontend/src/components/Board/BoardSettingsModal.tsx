@@ -38,7 +38,7 @@ import { userDisplayName } from "../../types";
 import type { Column } from "../../types";
 import BoardSettingsPoliciesSection from "./BoardSettingsPoliciesSection";
 import BoardSettingsEntryRequirementsSection from "./BoardSettingsEntryRequirementsSection";
-import { exportBoardCsv, exportBoardJson, patchColumn, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
+import { exportBoardCsv, exportBoardJson, patchColumn, previewEntryRequirements, saveEntryRequirements, setBoardMember, removeBoardMember, deleteBoard, patchBoard, enableBoardSharing, disableBoardSharing, getBoardExportHistory, recomputeBoardHealth } from "../../api/boards";
 import type { BoardExportLogEntry, BoardExportMinRole, BoardMembership, WebhookChangedPayload } from "../../types";
 import type { BoardRole } from "../../api/boards";
 import { searchUsers } from "../../api/auth";
@@ -2026,6 +2026,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                 isAdmin={isAdmin}
                 initialColumnId={initialEntryColumnId}
                 onOpenFieldSets={() => selectTab("field-sets")}
+                onPreview={(columnId, body) => previewEntryRequirements(board.id, columnId, body)}
                 onSave={async (columnId, body) => {
                   const updated = await saveEntryRequirements(board.id, columnId, body);
                   onColumnUpdated?.(updated);
