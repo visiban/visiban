@@ -7,7 +7,7 @@ import { clampLeftToVisible, useAnchoredPlacement, visibleMaxHeight } from "../.
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
 import { ordinal } from "../../utils/laneSort";
-import { boardOrderAudience } from "../../utils/boardOrder";
+import { boardOrderAudience, boardOrderConflict, undoConflictTitle } from "../../utils/boardOrder";
 import { BOARD_ORDER_UNDO_MS } from "./useSaveBoardOrder";
 
 /** Escape on a picked-up lane puts it back (#2701). Above inline board text fields (21), below board popovers (25). */
@@ -96,13 +96,24 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   const pending = useRef(0);
   const run = useRef<{ start: number[]; at: number } | null>(null);
 
-  const undoRun = useCallback(async (start: number[]) => {
+  /**
+   * Puts the board back to `start`, the order before the run. `after` is the order the run's last
+   * save wrote, sent as the expected order: a teammate's change since then refuses the Undo (409)
+   * rather than being overwritten, which reading the current order off the screen would do.
+   */
+  const undoRun = useCallback(async (start: number[], after: number[]) => {
     run.current = null;
     try {
-      const restored = await saveBoardOrder(boardId, start, lanesRef.current.map((l) => l.id), { reason: "undo" });
+      const restored = await saveBoardOrder(boardId, start, after, { reason: "undo" });
       applySwimlaneOrder(restored);
       notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
-    } catch {
+    } catch (err) {
+      const c = boardOrderConflict(err);
+      if (c) {
+        if (c.swimlanes) applySwimlaneOrder(c.swimlanes);
+        notify({ key: TOAST_KEY, variant: "danger", title: undoConflictTitle(c.changedBy) });
+        return;
+      }
       notify({ key: TOAST_KEY, variant: "danger", title: "Failed to undo. Please try again." });
     }
   }, [boardId, applySwimlaneOrder, notify]);
@@ -128,7 +139,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
           durationMs: BOARD_ORDER_UNDO_MS,
           // The move itself was announced with its new place: one announcement per action.
           announce: false,
-          action: { label: "Undo", pendingLabel: "Undoing…", onAction: () => undoRun(start), undo: true },
+          action: { label: "Undo", pendingLabel: "Undoing…", onAction: () => undoRun(start, after), undo: true },
         });
       } catch (err) {
         pending.current -= 1;

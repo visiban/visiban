@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter, useSearchParams } from 'react-router-dom'
@@ -158,6 +158,22 @@ describe('Save as board order (#2699)', () => {
     expect(body).not.toContain('Secret merger')
     expect(body).not.toContain('Legal')
     expect(body).not.toContain('M&A board')
+  })
+
+  it('an Undo refused with 409 applies the board\'s order, leaves the sort off, and says Undo did not apply', async () => {
+    const notify = vi.fn<(t: ToastInput) => number>(() => 1)
+    vi.spyOn(client, 'post').mockResolvedValueOnce({ data: lanesInOrder([2, 1, 3]) })
+      .mockRejectedValueOnce(conflict({ changed_by: null, swimlanes: lanesInOrder([3, 2, 1]) }))
+    const user = userEvent.setup()
+    renderAt(SORTED, { isAdmin: true, notify })
+    await user.click(within(await openDialog(user)).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(notify).toHaveBeenCalled())
+    await act(async () => { await notify.mock.calls[0][0].action!.onAction() })
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({
+      variant: 'danger', title: 'Undo did not apply: another admin changed the board order since. The board shows their order.',
+    }))
+    expect(boardOrder()).toEqual(['Charlie', 'Bravo', 'Alpha'])
+    expect(screen.getByRole('button', { name: /^Lanes: Board order/ })).toBeInTheDocument()
   })
 
   it('a failed undo says so', async () => {
