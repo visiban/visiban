@@ -2454,6 +2454,30 @@ lists the set's own `set_complete` requirements (`field_uid` and `field_name`
 `null`, `field_set_name` set), because the set survives it. A delete does not
 list them, since they are deleted with the set.
 
+### `POST /api/v1/boards/{id}/columns/{col_id}/entry-requirements-preview/` (since 1.3, #2649)
+
+A dry run of the PUT above: it takes the same body, validates it the same way
+(an invalid body is the same `400`) and saves nothing. Board admins and site
+admins only (`403` for any other role; a column on another board is `404`).
+The settings editor uses it for its "N cards in {column} do not meet these
+requirements today" line and its "Save and block entry?" confirm.
+
+Entry is checked on a forward move, so the cards counted are the active
+(unarchived) cards of the column just before this one in board order, each
+evaluated in its own swimlane with the same lane scoping as a move.
+
+```json
+{"source_column": {"id": 11, "name": "Discovery"}, "cards": 12, "newly_blocked": 4}
+```
+
+| Field | Meaning |
+|---|---|
+| `source_column` | The column just before this one, or `null` for the first column (then both counts are 0). |
+| `cards` | Cards in `source_column` that do not meet the proposed requirements. 0 when the proposed mode is off (`null`) or the list is empty. |
+| `newly_blocked` | Of those, the cards a proposed `block` or `hard` mode would refuse that the saved requirements let in today (the saved mode is off or `warn`, or the card meets the saved rows). Always 0 for a `warn` or off proposal. |
+
+The query count does not grow with the number of cards.
+
 ## Swimlanes
 
 Swimlane objects include a `uid` field — stable across renames, read-only.
