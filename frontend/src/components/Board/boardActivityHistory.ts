@@ -60,17 +60,25 @@ export function feedRowActivityEntry(row: BoardFeedRow): ActivityEntry | null {
   });
 }
 
-/** Most feed pages read for board-order changes: they are rare, so this is a backstop, not a budget. */
-const BOARD_ORDER_MAX_PAGES = 4;
+/**
+ * Most feed pages read for board-order changes (500 rows each). The feed runs oldest first and
+ * keeps BOARD_EVENT_RETENTION_DAYS (30 by default), and every lane drag is a `swimlane.reordered`
+ * row, so this is a backstop against a runaway loop, not a budget: a board would need 10,000 lane
+ * reorders in the retained feed to reach it. If it ever does, the read stops there and the newest
+ * board-order changes are the ones missing, which is why the cap is far above any real board.
+ */
+const BOARD_ORDER_MAX_PAGES = 20;
 const BOARD_ORDER_PAGE = 500;
 
 /**
  * Board-order changes saved in the window, newest first (#2699). Read from the
  * change feed narrowed to `swimlane.reordered` (any board role may read it),
  * keeping only rows that carry `board_order`, so a plain drag is not listed.
+ * The feed has no time filter and runs oldest first, so every page is read to
+ * the end and only the newest {@link ACTIVITY_FEED_LIMIT} entries are kept.
  */
 async function loadBoardOrderEntries(boardId: number, sinceMs: number): Promise<ActivityEntry[]> {
-  const entries: ActivityEntry[] = [];
+  let entries: ActivityEntry[] = [];
   let after: number | undefined;
   for (let page = 0; page < BOARD_ORDER_MAX_PAGES; page++) {
     const res = await getBoardEvents(boardId, { event: "swimlane.reordered", limit: BOARD_ORDER_PAGE, ...(after ? { after } : {}) });
@@ -78,10 +86,11 @@ async function loadBoardOrderEntries(boardId: number, sinceMs: number): Promise<
       const entry = feedRowActivityEntry(row);
       if (entry && entry.timestamp.getTime() >= sinceMs) entries.push(entry);
     }
+    if (entries.length > ACTIVITY_FEED_LIMIT) entries = entries.slice(-ACTIVITY_FEED_LIMIT);
     if (res.next_cursor == null) break;
     after = res.next_cursor;
   }
-  return entries.reverse().slice(0, ACTIVITY_FEED_LIMIT);
+  return entries.reverse();
 }
 
 /** A saved board movement as a drawer row, worded like the live socket rows it sits beside. */
@@ -182,9 +191,8 @@ export function useBoardActivityHistory(boardId: number, enabled: boolean, now: 
     // starts hours later and the window would open short of 7 days. The extra day keeps it
     // "at least 7 days" in every zone, as it was when the server read UTC days.
     const params = { moved_after: isoDateDaysAgo(ACTIVITY_HISTORY_DAYS + 1, now()), exclude_type: "archived,unarchived" };
-    const boardOrder = loadBoardOrderEntries(boardId, now() - (ACTIVITY_HISTORY_DAYS + 1) * 24 * 60 * 60 * 1000);
-    // Awaited below; this guard only keeps a rejection from going unhandled when the movement pages fail first.
-    boardOrder.catch(() => {});
+    // A failed change-feed read loses only the board-order rows: the movement history still loads.
+    const boardOrder = loadBoardOrderEntries(boardId, now() - (ACTIVITY_HISTORY_DAYS + 1) * 24 * 60 * 60 * 1000).catch(() => [] as ActivityEntry[]);
     (async () => {
       const rows: CardMovement[] = [];
       let count = 0;

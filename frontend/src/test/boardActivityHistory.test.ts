@@ -134,16 +134,31 @@ describe('useBoardActivityHistory', () => {
     getBoardEvents.mockResolvedValue({ results: [], next_cursor: 99 })
     const { result } = renderHook(() => useBoardActivityHistory(1, true))
     await waitFor(() => expect(result.current.status).toBe('ready'))
-    expect(getBoardEvents).toHaveBeenCalledTimes(4)
+    expect(getBoardEvents).toHaveBeenCalledTimes(20)
   })
 
-  it('a feed failure is an error too, and Retry fetches again', async () => {
+  it('keeps the newest board-order changes when the feed holds more than the drawer shows', async () => {
     getBoardMovements.mockResolvedValue(page([], 0))
+    const now = Date.parse('2026-12-04T12:00:00Z')
+    const at = (i: number) => new Date(now - 3 * 86_400_000 + i * 60_000).toISOString()
+    // 150 changes over two pages, oldest first, as the feed returns them.
+    getBoardEvents
+      .mockResolvedValueOnce({ results: ids(1, 100).map((i) => reorderRow(i, at(i), BO)), next_cursor: 100 })
+      .mockResolvedValueOnce({ results: ids(101, 50).map((i) => reorderRow(i, at(i), BO)), next_cursor: null })
+    const { result } = renderHook(() => useBoardActivityHistory(1, true, () => now))
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(result.current.entries).toHaveLength(100)
+    expect(result.current.entries[0].id).toBe(boardOrderEntryId(150))
+    expect(result.current.entries[99].id).toBe(boardOrderEntryId(51))
+  })
+
+  it('a feed failure loses only the board-order rows: the movement history still loads', async () => {
+    getBoardMovements.mockResolvedValue(page([1], 1))
     getBoardEvents.mockRejectedValueOnce(new Error('offline'))
     const { result } = renderHook(() => useBoardActivityHistory(1, true))
-    await waitFor(() => expect(result.current.status).toBe('error'))
-    act(() => result.current.retry())
     await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(result.current.entries).toHaveLength(1)
+    expect(result.current.entries[0].kind).not.toBe('board')
   })
 
   it('a malformed or plain row is not a board-order entry', () => {
