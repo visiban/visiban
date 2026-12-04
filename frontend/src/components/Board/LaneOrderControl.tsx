@@ -205,6 +205,15 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const lineKeys = [...active].sort((a, b) => lineSeq.current.get(b)! - lineSeq.current.get(a)!);
   const extraLines = lineKeys.length - 1;
   const lineCls = (key: string, collapsed = "max-sm:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
+  // A live notice action (Re-sort now, Sort again, Dismiss, Reset to board order) usually replaces or
+  // removes its own line, unmounting the pressed button; focus then goes to the Lanes control, not the page.
+  const pressedLiveAction = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const b = pressedLiveAction.current;
+    if (!b) return;
+    pressedLiveAction.current = null;
+    if (!b.isConnected) triggerRef.current?.focus();
+  });
   // When only one line is left the panel closes itself; focus must not fall to the page.
   useEffect(() => {
     if (extraLines > 0) return;
@@ -270,7 +279,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           onBlur={key === "live" ? () => live?.setNoticeHeld(false) : undefined}
         >
           <span className="min-w-0">{n.text}</span>
-          {n.actions.map((a) => <button key={a.label} type="button" className={linkButton} onClick={a.run}>{a.label}</button>)}
+          {n.actions.map((a) => (
+            <button key={a.label} type="button" className={linkButton} onClick={(e) => { pressedLiveAction.current = e.currentTarget; a.run(); }}>{a.label}</button>
+          ))}
         </div>
       ))}
       {/* Mounted whenever live re-sorting is on the board, so each live batch is announced once (#2700). */}

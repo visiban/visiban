@@ -366,7 +366,10 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
     setKeepSortedState(on);
     if (on) { setFrozenAt(null); applyOrder(targetRef.current, false); } else setFrozenAt(new Date(now()));
   }, [applyOrder, now]);
-  const resortNow = useCallback(() => applyOrder(targetRef.current, true), [applyOrder]);
+  // The pressed button unmounts with its message, so neither a mouse leave nor a blur may arrive:
+  // an action on the message releases the hold itself, or the next message would never expire.
+  const releaseNotice = useCallback(() => { noticeHeld.current = false; tagExpired.current = false; }, []);
+  const resortNow = useCallback(() => { releaseNotice(); applyOrder(targetRef.current, true); }, [applyOrder, releaseNotice]);
   const sortAgain = useCallback(() => { applyOrder(targetRef.current, false); setFrozenAt(new Date(now())); }, [applyOrder, now]);
 
   // Tags: moved (after a re-sort), Changed (held), Would move (frozen).
@@ -395,7 +398,12 @@ export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, b
   const heldText = notice && pending && held ? notice.text : "";
   useEffect(() => { if (heldText) setAnnouncement(heldText); }, [heldText]);
 
-  const dismissMoved = useCallback(() => { if (tagTimer.current) clearTimeout(tagTimer.current); tagTimer.current = null; setMoved(null); }, []);
+  const dismissMoved = useCallback(() => {
+    releaseNotice();
+    if (tagTimer.current) clearTimeout(tagTimer.current);
+    tagTimer.current = null;
+    setMoved(null);
+  }, [releaseNotice]);
   if (notice?.dismissible) notice = { ...notice, actions: [{ label: "Dismiss", run: dismissMoved }] };
 
   const order: LiveNotice | null = orderNotice && sortOn
