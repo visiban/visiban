@@ -219,6 +219,11 @@ Board and group `board.*` event payloads never carry the share-link fields (`sha
 | `swimlane.deleted` | Swimlane deleted, with every card in it (archived cards included). No `card.deleted` frames are sent for those cards; see [Deleting a container deletes its cards](#deleting-a-container-deletes-its-cards) | `{ "swimlane_uid": <string> }` |
 | `swimlane.reordered` | Swimlane order changed (since 1.1) | `{ "swimlanes": [<SwimlaneSerializer>, ...] }` — all swimlanes in new order |
 
+<a id="reorder-payloads"></a>
+
+!!! note "The 1.0 plural reorder events were dropped in 1.1"
+    The plural event names `columns.reordered` and `swimlanes.reordered`, emitted in 1.0, were dropped in 1.1 (#944). Only the singular forms are emitted: subscribe to `column.reordered` and `swimlane.reordered`.
+
 !!! note
     `contact_email` and `notes` are intentionally omitted from WebSocket swimlane payloads to prevent viewer-role clients from receiving PII that the REST API would withhold. Admins who need these fields should re-fetch the swimlane via REST after receiving an update event.
 

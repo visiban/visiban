@@ -54,7 +54,7 @@ Board events cover:
 <a id="reorder-payloads"></a>
 <a id="cardmoved-payload"></a>
 
-Every event name, trigger, and payload is in the [event reference](../api/websockets.md#event-reference), including the [message envelope](../api/websockets.md#message-format), [`card.moved`](../api/websockets.md#card-events), and what a [container delete](../api/websockets.md#deleting-a-container-deletes-its-cards) sends.
+Every event name, trigger, and payload is in the [event reference](../api/websockets.md#event-reference), including the [message envelope](../api/websockets.md#message-format), [`card.moved`](../api/websockets.md#card-events), the [reorder events and their 1.0 names](../api/websockets.md#reorder-payloads), and what a [container delete](../api/websockets.md#deleting-a-container-deletes-its-cards) sends.
 
 ## Group real-time events
 
