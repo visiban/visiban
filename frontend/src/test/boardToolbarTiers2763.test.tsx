@@ -8,6 +8,7 @@ import React from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import BoardView from '../components/Board/BoardView'
+import { getLensConnection } from '../api/gitLens'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -131,6 +132,9 @@ vi.mock('../hooks/useSavedFilters', () => ({
 vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn() }))
 vi.mock('../components/Board/Lens/LensView', () => ({
   default: () => <div data-testid="lens-view">Lens</div>,
+}))
+vi.mock('../components/Board/ChildrenModeView', () => ({
+  default: () => <div data-testid="children-mode-stub">Children</div>,
 }))
 vi.mock('../components/Board/MovementHistoryView', () => ({
   default: () => <div data-testid="movement-history-view" />,
@@ -306,6 +310,32 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
       expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
     })
   }
+
+  it('in Children mode: Activity opens the drawer beside the Children view', async () => {
+    mockBoardContextValue = defaultContext({ board: makeBoard({ cards_can_have_children: true }) })
+    mount('/boards/1?show=children')
+    expect(screen.getByTestId('children-mode-stub')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
+    expect(screen.getByTestId('children-mode-stub')).toBeInTheDocument()
+  })
+
+  it('on lens: tier 1 renders (tabs and board actions), tier 2 does not', async () => {
+    vi.mocked(getLensConnection).mockResolvedValue({
+      id: 1, provider: 'gitlab', repo_slug: 'a/b', column_dim: 'status', swimlane_dim: 'milestone', created_by: fakeUser, created_at: '', updated_at: '',
+    })
+    // No ?view=: a board with a lens connection opens on Lens.
+    mount('/boards/1', { currentUser: { ...fakeUser, git_lens_enabled: true } })
+    expect(await screen.findByTestId('lens-view')).toBeInTheDocument()
+    const tierOne = screen.getByTestId('board-toolbar')
+    expect(within(tierOne).getByRole('button', { name: 'Lens' })).toHaveAttribute('aria-current', 'page')
+    for (const name of ['Activity and history', 'Export', 'Settings', 'More board actions']) {
+      expect(within(tierOne).getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(screen.queryByTestId('board-controls')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    expect(await screen.findByTestId('activity-drawer')).toBeInTheDocument()
+  })
 
   it('a viewer sees neither Export (export_min_role admin) nor Settings on any tab', () => {
     mockBoardContextValue = defaultContext({ board: makeBoard({ current_user_role: 'viewer', export_min_role: 'admin' }) })
