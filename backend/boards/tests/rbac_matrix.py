@@ -22,15 +22,22 @@ from boards.models import (
     BoardInviteLink,
     BoardMembership,
     Card,
+    CardAttachment,
     CardChecklist,
     CardComment,
+    CardParentLink,
+    CardRelation,
     Column,
+    ComputedValueDefinition,
     CustomFieldDefinition,
     CustomFieldSet,
     Label,
     SavedFilter,
     Swimlane,
+    SwimlaneCustomFieldDefinition,
 )
+from groups.models import Group, GroupInviteLink, GroupLabel, GroupMembership
+from webhooks.models import WebhookSubscription, generate_secret
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
@@ -57,9 +64,21 @@ POLICIES = {
     "annotate": frozenset((COLLABORATOR, MEMBER, BOARD_ADMIN, *_CONTENT)),
     "any_member": frozenset((VIEWER, COLLABORATOR, MEMBER, BOARD_ADMIN, *_CONTENT)),
     "authenticated": frozenset(PRINCIPALS),
+    # Only the instance-wide content flag: the object's owner is not one of the
+    # seven principals (board delete, group delete).
+    "content_admin": frozenset(_CONTENT),
+    # Only the owner, whom no principal is; not even all-content access
+    # (group ownership transfer, docs/api/groups.md).
+    "owner_only": frozenset(),
 }
 
 SKIP_PREFIX = "skip:"
+
+GROUP_PREFIX = "/api/v1/groups/"
+SCOPED_PREFIXES = ("/api/v1/boards/", GROUP_PREFIX)
+
+_BOARD_JOIN_TOKEN = "mx-board-join-token"
+_GROUP_JOIN_TOKEN = "mx-group-join-token"
 
 _PARAM = re.compile(r"\{(\w+)\}")
 
@@ -67,16 +86,15 @@ _PARAM = re.compile(r"\{(\w+)\}")
 def enumerate_write_routes():
     """Return sorted ``(METHOD, path_template)`` pairs for every write operation.
 
-    Scoped to board-scoped routes: anything under ``/api/v1/boards/``. Group
-    routes are covered by ``groups/tests`` and listed in the module docstring of
-    ``test_rbac_matrix_1573.py`` as the remaining slice.
+    Scoped to board- and group-scoped routes: anything under
+    ``/api/v1/boards/`` or ``/api/v1/groups/``.
     """
     from drf_spectacular.generators import SchemaGenerator
 
     schema = SchemaGenerator().get_schema(request=None, public=True)
     routes = set()
     for path, item in schema["paths"].items():
-        if not path.startswith("/api/v1/boards/"):
+        if not path.startswith(SCOPED_PREFIXES):
             continue
         for method in item:
             if method.upper() in WRITE_METHODS:
@@ -96,7 +114,11 @@ def route_params(path):
 
 
 class MatrixWorld:
-    """One board, seven principals, and a fixture row per resolvable path param."""
+    """One board and one group, seven principals, and a row per path param.
+
+    The board is deliberately not in the group, so a group role never changes
+    a board outcome (or the reverse).
+    """
 
     # The segment before a path parameter names the resource it addresses.
     RESOURCE_BY_SEGMENT = {
@@ -112,6 +134,22 @@ class MatrixWorld:
         "invite-links": "invite_link",
         "members": "member_user",
         "dimension-plans": "dimension_field",
+        "join": "board_join_token",
+        "attachments": "attachment",
+        "relations": "relation",
+        "children": "child_card",
+        "custom-fields": "custom_field",
+        "computed-values": "computed_value",
+        "swimlane-custom-fields": "swimlane_field",
+        "webhooks": "webhook",
+    }
+    # Group routes reuse segment names (``members``, ``labels``, ``join``).
+    GROUP_RESOURCE_BY_SEGMENT = {
+        "groups": "group",
+        "members": "group_member_user",
+        "labels": "group_label",
+        "invite-links": "group_invite_link",
+        "join": "group_join_token",
     }
 
     def __init__(self):
@@ -143,11 +181,71 @@ class MatrixWorld:
         )
         self.invite_link = BoardInviteLink.objects.create(
             board=self.board, role=BoardMembership.Role.VIEWER, created_by=self.owner,
-            token_hash="a" * 64, prefix="aaaaaaaa",
+            token_hash=BoardInviteLink._hash_token(_BOARD_JOIN_TOKEN), prefix="aaaaaaaa",
         )
+        self._make_card_children()
+        self._make_field_rows()
+        self._make_group()
         self.users = {}
         for name in PRINCIPALS:
             self.users[name] = self._make_principal(name)
+
+    def _make_card_children(self):
+        """Attachment, relation and child link hanging off the fixture card."""
+        self.related_card, self.child_card = (
+            Card.objects.create(
+                board=self.board, column=self.column, swimlane=self.swimlane,
+                title=title, created_by=self.owner, position=position,
+            )
+            for position, title in ((1, "Related card"), (2, "Child card"))
+        )
+        self.attachment = CardAttachment.objects.create(
+            card=self.card, file="attachments/mx.txt", filename="mx.txt", size=1,
+            uploaded_by=self.owner,
+        )
+        self.relation = CardRelation.objects.create(
+            from_card=self.card, to_card=self.related_card,
+            relation_type=CardRelation.Type.choices[0][0], created_by=self.owner,
+        )
+        CardParentLink.objects.create(
+            parent=self.card, child=self.child_card, created_by=self.owner
+        )
+
+    def _make_field_rows(self):
+        self.custom_field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Plain", field_type="text", position=1,
+        )
+        self.swimlane_field = SwimlaneCustomFieldDefinition.objects.create(
+            board=self.board, name="Lane field", field_type="text", position=0,
+        )
+        self.computed_value = ComputedValueDefinition.objects.create(
+            board=self.board, label="Total", aggregate="count", position=0,
+        )
+        self.webhook = WebhookSubscription(
+            board=self.board, name="hook", event_types=["card.created"],
+            created_by=self.owner, configured_by=self.owner,
+        )
+        self.webhook.set_url("https://example.com/hook", "example.com")
+        self.webhook.set_secret(generate_secret())
+        self.webhook.save()
+
+    def _make_group(self):
+        self.group = Group.objects.create(name="Matrix group", owner=self.owner)
+        GroupMembership.objects.create(
+            group=self.group, user=self.owner, role=GroupMembership.Role.ADMIN
+        )
+        # The target of the member routes: a plain member who is no principal.
+        self.group_target = User.objects.create_user(username="mx-target", password="pass")
+        GroupMembership.objects.create(
+            group=self.group, user=self.group_target, role=GroupMembership.Role.MEMBER
+        )
+        self.group_label = GroupLabel.objects.create(
+            group=self.group, name="shared", color="#445566"
+        )
+        self.group_invite_link = GroupInviteLink.objects.create(
+            group=self.group, role=GroupInviteLink.Role.VIEWER, created_by=self.owner,
+            token_hash=GroupInviteLink._hash_token(_GROUP_JOIN_TOKEN), prefix="bbbbbbbb",
+        )
 
     def _make_principal(self, name):
         flags = {
@@ -156,15 +254,15 @@ class MatrixWorld:
         }.get(name, {})
         user = User.objects.create_user(username=f"mx-{name}", password="pass", **flags)
         if name in (VIEWER, COLLABORATOR, MEMBER, BOARD_ADMIN):
-            BoardMembership.objects.create(
-                board=self.board, user=user,
-                role={
-                    VIEWER: BoardMembership.Role.VIEWER,
-                    COLLABORATOR: BoardMembership.Role.COLLABORATOR,
-                    MEMBER: BoardMembership.Role.MEMBER,
-                    BOARD_ADMIN: BoardMembership.Role.ADMIN,
-                }[name],
-            )
+            # BOARD_ADMIN is the group admin on group routes.
+            role = {
+                VIEWER: "viewer",
+                COLLABORATOR: "collaborator",
+                MEMBER: "member",
+                BOARD_ADMIN: "admin",
+            }[name]
+            BoardMembership.objects.create(board=self.board, user=user, role=role)
+            GroupMembership.objects.create(group=self.group, user=user, role=role)
         return user
 
     def fixture_for(self, resource):
@@ -181,16 +279,34 @@ class MatrixWorld:
             "invite_link": self.invite_link.pk,
             "member_user": self.owner.pk,
             "dimension_field": self.dimension_field.pk,
+            "board_join_token": _BOARD_JOIN_TOKEN,
+            "attachment": self.attachment.pk,
+            "relation": self.relation.pk,
+            "child_card": self.child_card.pk,
+            "custom_field": self.custom_field.pk,
+            "computed_value": self.computed_value.pk,
+            "swimlane_field": self.swimlane_field.pk,
+            "webhook": self.webhook.pk,
+            "group": self.group.pk,
+            "group_member_user": self.group_target.pk,
+            "group_label": self.group_label.pk,
+            "group_invite_link": self.group_invite_link.pk,
+            "group_join_token": _GROUP_JOIN_TOKEN,
         }.get(resource)
 
     def resolve_url(self, path):
         """Fill *path*'s parameters with fixture ids; ``None`` when one has no fixture."""
         url = path
+        resources = (
+            self.GROUP_RESOURCE_BY_SEGMENT
+            if path.startswith(GROUP_PREFIX)
+            else self.RESOURCE_BY_SEGMENT
+        )
         for name, segment in route_params(path):
             if name == "board_pk":
                 value = self.board.pk
             else:
-                value = self.fixture_for(self.RESOURCE_BY_SEGMENT.get(segment))
+                value = self.fixture_for(resources.get(segment))
             if value is None:
                 return None
             url = url.replace("{%s}" % name, str(value), 1)
@@ -208,6 +324,7 @@ def assign_ownership(world, user):
     Card.objects.filter(pk=world.card.pk).update(created_by=user)
     CardComment.objects.filter(pk=world.comment.pk).update(author=user)
     CardChecklist.objects.filter(pk=world.checklist_item.pk).update(created_by=user)
+    CardAttachment.objects.filter(pk=world.attachment.pk).update(uploaded_by=user)
 
 
 def run_rolled_back(callable_):
