@@ -95,3 +95,13 @@ export function restoredBoardOrder(previousOrder: readonly number[], current: re
   for (const lane of current) if (!seen.has(lane.id)) out.push(lane);
   return out;
 }
+
+/**
+ * Who a board-order change reaches (#2699): "1 member", "all 14 members", or "everyone" when the
+ * member count is not known (a board read without its member list).
+ */
+export function boardOrderAudience(memberCount: number): string {
+  if (memberCount === 1) return "1 member";
+  if (memberCount > 1) return `all ${memberCount} members`;
+  return "everyone";
+}

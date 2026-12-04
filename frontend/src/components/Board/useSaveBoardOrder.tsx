@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { isAxiosError } from "axios";
 import { saveBoardOrder } from "../../api/boards";
 import type { ToastApi } from "../../contexts/useToast";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
-import { boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from "../../utils/boardOrder";
+import { boardOrderAudience, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from "../../utils/boardOrder";
 import SaveBoardOrderDialog, { type SaveBoardOrderOutcome } from "./SaveBoardOrderDialog";
 
 /** Undo lasts 10 seconds (#2699); the toast region pauses it on hover and focus. */
@@ -55,6 +55,10 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
     [],
   );
   const close = useCallback(() => { setRestoreFocus(null); setRestoreFrom(null); }, []);
+  // The save dialog is about the sort on screen: once the sort is dropped it closes, and it cannot
+  // reopen by itself when a sort comes back.
+  const sortOn = !!laneSort.sort;
+  useEffect(() => { if (!sortOn) setRestoreFocus(null); }, [sortOn]);
 
   const { sort, options, noValueIds, setSort } = laneSort;
   const ordered = shownOrder ?? laneSort.ordered;
@@ -85,13 +89,13 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
           setSort(savedSort);
           notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
         } catch {
-          notify({ key: TOAST_KEY, variant: "danger", title: "Failed to save board order. Please try again." });
+          notify({ key: TOAST_KEY, variant: "danger", title: "Failed to undo. Please try again." });
         }
       };
       notify({
         key: TOAST_KEY,
         variant: "success",
-        title: `Board order saved for all ${memberCount} ${memberCount === 1 ? "member" : "members"}.`,
+        title: `Board order saved for ${boardOrderAudience(memberCount)}.`,
         durationMs: BOARD_ORDER_UNDO_MS,
         action: { label: "Undo", pendingLabel: "Undoing…", onAction: undo, undo: true },
       });

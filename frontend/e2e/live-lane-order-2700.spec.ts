@@ -120,7 +120,7 @@ test.describe('live lane order', () => {
     await page2.getByRole('button', { name: /^Lanes: Sorted by Priority/ }).click()
     await page2.getByRole('button', { name: 'Save as board order…' }).click()
     await page2.getByRole('dialog', { name: 'Save this as the board order?' }).getByRole('button', { name: 'Save board order' }).click()
-    await expect(page2.getByTestId('toast-region').getByText('Board order saved for all 1 member.')).toBeVisible()
+    await expect(page2.getByTestId('toast-region').getByText('Board order saved for 1 member.')).toBeVisible()
     await other.close()
 
     // The viewer has been idle, so the new order applies once the hold check runs.
