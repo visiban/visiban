@@ -931,3 +931,28 @@ describe('BoardView — the Matrix layout (#1924)', () => {
     }
   })
 })
+
+describe('BoardView — toolbar DOM order follows the screen (#2861)', () => {
+  // The Show control has its own row above the tabs on a phone and sits after them elsewhere. DOM order must
+  // follow (WCAG 2.4.3), so it moves in the tree instead of being reordered with CSS.
+  it.each([
+    [true, Node.DOCUMENT_POSITION_PRECEDING],
+    [false, Node.DOCUMENT_POSITION_FOLLOWING],
+  ])('places the Show control by viewport (phone: %s)', async (phone, relation) => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: phone && query === '(max-width: 639px)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    try {
+      mockBoardContextValue = makeContext({ board: makeBoard({ cards_can_have_children: true }) })
+      render(<BoardView />)
+      await act(async () => {})
+      const tabs = screen.getByTestId('view-tab-strip')
+      const show = screen.getByTestId('show-mode')
+      expect(tabs.compareDocumentPosition(show) & relation).toBeTruthy()
+      expect(show.className).not.toContain('order-')
+    } finally {
+      window.matchMedia = original
+    }
+  })
+})

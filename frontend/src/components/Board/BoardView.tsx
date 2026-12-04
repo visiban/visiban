@@ -252,7 +252,7 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
       data-tour-step="view-tabs"
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
-      className={`min-w-0 max-w-full overflow-x-auto max-sm:order-1 max-sm:flex-1 ${
+      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 ${
         fade ? "max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" : ""
       }`}
     >
@@ -3756,7 +3756,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                 LensView, all lens chrome sat inside the boundary below. Without
                 this, a throw from LensToolbar escapes the Lens section and takes
                 down the whole board page instead of just the lens pane. */}
-            <div className="contents max-sm:block max-sm:order-3 max-sm:w-full">
+            <div className="contents max-sm:block max-sm:w-full">
               <SectionErrorBoundary section="Lens">
                 <LensToolbar
                   connection={lensConnection}
@@ -3906,6 +3906,27 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;
 
+  // Rendered before the view tabs on a phone (its own row above them) and after them elsewhere: DOM order
+  // follows what is on screen, so the toolbar never uses CSS `order` (WCAG 2.4.3, #2861).
+  const showModeControl = boardLayouts.length > 1 && view === "board" && (
+    <div role="group" aria-label="Show" data-testid="show-mode" className="flex items-center gap-1.5 max-sm:basis-full max-sm:pt-1">
+      <span className="text-xs text-fg-secondary">Show</span>
+      <div className="flex border border-line-strong rounded overflow-hidden">
+        {boardLayouts.map((m, i) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={m === currentLayout}
+            onClick={() => setShowMode(m)}
+            className={`text-sm ${segmentPadding(m === currentLayout, "px-3")} h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
+          >
+            <span className="inline-flex items-center gap-1">{m === currentLayout && <ActiveMark active />}{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <CardSectionsContext.Provider value={cardSections}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
@@ -3920,32 +3941,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           beside five action buttons it would squeeze the view tabs to nothing. */}
       <nav aria-label="Board toolbar" className={`min-h-10 shrink-0 bg-surface border-b border-line flex flex-wrap items-center gap-x-2 px-3 max-sm:gap-x-1 ${boardLayouts.length > 1 && view === "board" ? "" : "max-sm:flex-nowrap"}`}>
         <div data-testid="board-toolbar" className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1 min-w-0 max-sm:contents">
+          {isPhone && showModeControl}
           <ViewTabStrip view={view}>
             <ViewToggle view={view} onChange={setView} showLens={showLensTab} deemphasizeBoard={deemphasizeBoardTab} />
           </ViewTabStrip>
-          {boardLayouts.length > 1 && view === "board" && (
-            <div role="group" aria-label="Show" data-testid="show-mode" className="flex items-center gap-1.5 max-sm:order-first max-sm:basis-full max-sm:pt-1">
-              <span className="text-xs text-fg-secondary">Show</span>
-              <div className="flex border border-line-strong rounded overflow-hidden">
-                {boardLayouts.map((m, i) => (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={m === currentLayout}
-                    onClick={() => setShowMode(m)}
-                    className={`text-sm ${segmentPadding(m === currentLayout, "px-3")} h-11 sm:[@media(pointer:fine)]:h-8 ${i ? "border-l border-line-strong" : ""} ${m === currentLayout ? "bg-primary text-on-primary font-medium" : "text-fg-secondary hover:text-fg hover:bg-surface-hover"} focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-emphasis`}
-                  >
-                    <span className="inline-flex items-center gap-1">{m === currentLayout && <ActiveMark active />}{m === "cards" ? "Cards" : m === "children" ? "Children" : "Matrix"}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {!isPhone && showModeControl}
           {childrenMode && view === "board" && !isPhone && childrenTotal != null && (
             <span data-testid="children-board-total" className="text-xs text-fg-secondary">{childrenTotal} in progress</span>
           )}
           <div className="flex-1 max-sm:hidden" />
-          <div className="flex items-center gap-2 flex-wrap max-sm:order-2 max-sm:flex-nowrap max-sm:gap-1 max-sm:shrink-0">
+          <div className="flex items-center gap-2 flex-wrap max-sm:flex-nowrap max-sm:gap-1 max-sm:shrink-0">
             {childrenMode ? (
               // Children mode honors none of the Filter panel's rows (its options live in View), so the panel and
               // its chips are absent (#2370 fix A8). On phones the Filters button stays the route to View
@@ -4158,7 +4163,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             />
           </div>
         </div>
-        <div className="flex items-center shrink-0 ml-auto max-sm:order-3 max-sm:ml-0">
+        <div className="flex items-center shrink-0 ml-auto max-sm:ml-0">
           <ConnectionStatus
             hideWhenHealthyOnPhone
             status={socketStatus}
