@@ -99,8 +99,9 @@ which match what the WebSocket sends that reader.
 |---|---|---|
 | `after` | `0` | Return only events with an `id` strictly greater than this. Pass the last `id` you processed. `0` (or omitted) starts at the oldest retained event. |
 | `limit` | `100` | Maximum events to return. Must be between `1` and `500`. |
+| `event` | every type | *(1.3+, #2699)* Only events of these types, comma-separated, at most 20 (for example `swimlane.reordered`). It narrows the rows you may already read; it never shows a row the feed would not. Paging, `next_cursor` and `410` work as without it, so a `410` can still mean an event of another type was pruned. A value that is not a list of dotted event types is a `400`. The Activity drawer uses `event=swimlane.reordered` to show saved board-order changes. |
 
-**Watch out:** Both parameters are validated, not clamped. A malformed `after` is a `400`, not a silent restart from the start of the feed, because a consumer that quietly replayed processed history would never notice. A `limit` outside the range is a `400` for the same reason: a consumer that asked for `10000` and silently got `500` would read `len(results) < limit` as "caught up" and stop paging with events unread.
+**Watch out:** `after` and `limit` are validated, not clamped. A malformed `after` is a `400`, not a silent restart from the start of the feed, because a consumer that quietly replayed processed history would never notice. A `limit` outside the range is a `400` for the same reason: a consumer that asked for `10000` and silently got `500` would read `len(results) < limit` as "caught up" and stop paging with events unread.
 
 **Response**
 

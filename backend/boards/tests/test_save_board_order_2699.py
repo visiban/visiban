@@ -145,3 +145,64 @@ class SaveBoardOrderTests(TestCase):
                 self.assertEqual(resp.status_code, 400)
                 self.assertEqual(self._positions(), self.ids)
                 bcast.assert_not_called()
+
+
+class BoardOrderHistoryReadTests(TestCase):
+    """The Activity drawer reads saved board-order changes from the change feed (#2699).
+
+    It reuses ``GET /boards/{id}/events/`` with the optional ``event`` filter,
+    so the access rule is the feed's own: any board role reads, a non-member
+    gets 404, and the filter only narrows rows the reader may already see.
+    """
+
+    def setUp(self):
+        self.admin = User.objects.create_user("hadmin2699", "ha2699@example.com", "pw", display_name="Jordan Diaz")
+        self.viewer = User.objects.create_user("hviewer2699", "hv2699@example.com", "pw")
+        self.outsider = User.objects.create_user("hout2699", "hx2699@example.com", "pw")
+        self.board = Board.objects.create(name="B", owner=self.admin)
+        BoardMembership.objects.create(board=self.board, user=self.admin, role="admin")
+        BoardMembership.objects.create(board=self.board, user=self.viewer, role="viewer")
+        self.ids = [Swimlane.objects.create(board=self.board, name=n, position=i).id for i, n in enumerate("ABC")]
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+        with patch("boards.broadcast.broadcast_board_event"), self.captureOnCommitCallbacks(execute=True):
+            self.client.post(f"/api/v1/boards/{self.board.pk}/swimlanes/reorder/", {
+                "order": list(reversed(self.ids)), "expected_order": self.ids,
+                "board_order": {"reason": "sort", "sort_field": "Name"},
+            }, format="json")
+        BoardEvent.objects.create(board_id=self.board.pk, event="card.created", data={"card": {}}, actor_id=self.admin.id)
+        self.url = f"/api/v1/boards/{self.board.pk}/events/"
+
+    def _get(self, user, query):
+        self.client.force_authenticate(user)
+        return self.client.get(self.url + query)
+
+    def test_event_filter_returns_only_that_type_with_previous_order(self):
+        resp = self._get(self.viewer, "?event=swimlane.reordered&limit=500")
+        self.assertEqual(resp.status_code, 200)
+        rows = resp.json()["results"]
+        self.assertEqual([r["event"] for r in rows], ["swimlane.reordered"])
+        self.assertEqual(rows[0]["data"]["board_order"]["previous_order"], self.ids)
+        self.assertEqual(rows[0]["actor"]["display_name"], "Jordan Diaz")
+
+    def test_without_the_filter_every_type_is_returned_as_before(self):
+        events = [r["event"] for r in self._get(self.viewer, "").json()["results"]]
+        self.assertIn("card.created", events)
+        self.assertIn("swimlane.reordered", events)
+
+    def test_several_types_comma_separated(self):
+        rows = self._get(self.admin, "?event=swimlane.reordered,card.created").json()["results"]
+        self.assertEqual({r["event"] for r in rows}, {"swimlane.reordered", "card.created"})
+
+    def test_non_member_gets_404_with_the_filter(self):
+        self.assertEqual(self._get(self.outsider, "?event=swimlane.reordered").status_code, 404)
+
+    def test_invalid_filter_is_400(self):
+        for bad in ("?event=DROP%20TABLE", "?event=swimlane", "?event=" + ",".join(["card.moved"] * 21)):
+            resp = self._get(self.admin, bad)
+            self.assertEqual(resp.status_code, 400, bad)
+            self.assertEqual(resp.json()["code"], "invalid_query_param")
+
+    def test_empty_filter_means_every_type(self):
+        events = {r["event"] for r in self._get(self.admin, "?event=").json()["results"]}
+        self.assertIn("card.created", events)
