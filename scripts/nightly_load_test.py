@@ -39,6 +39,7 @@ cursor page, as a one-board user (#1805).
   - board_movements_exclude_type, board_movements_swimlane  filtered first pages (#2785)
   - aged_*                  the summary, analytics and the metrics/* reads (single and overview) on the AGED board (#2430)
   - analytics_overview, aged_analytics_overview   the overview's two reads fired together by this script (#2430); opening the web Overview sends only the first
+  - computed_values_results GET  .../{computed-values board}/computed-values/results/  (#2858, 5,000 cards, 8 definitions)
 
 Peak memory (#2430): with --server-pid-file the script also records the server
 process's peak RSS (VmHWM, reset before each scenario) per scenario. Linux only.
@@ -508,6 +509,10 @@ _AGED_SCENARIOS = (
 )
 _LINKED_SCENARIOS = ("linked_board_full", "linked_card_list")
 _CHILDREN_VIEW_SCENARIOS = ("children_view",)
+# #2858: the computed-values results read, on its own 5,000-card board with the maximum 8 definitions.
+_COMPUTED_VALUES_SCENARIOS = ("computed_values_results",)
+# ComputedValueDefinition.MAX_PER_BOARD; the fixture check refuses a board with fewer.
+COMPUTED_VALUES_DEFINITIONS = 8
 _FANOUT_SCENARIOS = ("analytics_overview", "aged_analytics_overview")
 # #2785: parameter variants on the load-test board that no other scenario sends. The overview
 # and drill-down ones replay history, so their peak memory is gated like the other flow reads;
@@ -557,11 +562,12 @@ def _check_measured(names, budgets, key, why):
 
 _ANALYTICS_USER_SCENARIOS = (
     _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _AGED_SCENARIOS + ("aged_analytics_overview",)
+    + _COMPUTED_VALUES_SCENARIOS
 )
 
 
 def _check_analytics_measured(analytics_session, budgets):
-    """The 17 loadtest_analytics scenarios must be measured once any has a committed budget."""
+    """The 18 loadtest_analytics scenarios must be measured once any has a committed budget."""
     if analytics_session is not None:
         return
     for key in ("budget_p95_ms", "budget_peak_rss_mb"):
@@ -626,6 +632,25 @@ def _linked_endpoints(base_url, board_id):
     """The scenarios measured on the linked child board (#2424), name -> URL."""
     root = f"{base_url}/api/v1/boards/{board_id}"
     return {"linked_board_full": f"{root}/full/", "linked_card_list": f"{root}/cards/"}
+
+
+def _computed_values_endpoints(base_url, board_id):
+    """The scenario measured on the computed-values board (#2858), name -> URL.
+
+    No ``cards`` or ``hidden`` filter: the read the board makes when no filter is on, which
+    evaluates every definition over every card.
+    """
+    return {"computed_values_results": f"{base_url}/api/v1/boards/{board_id}/computed-values/results/"}
+
+
+def _check_computed_values_fixture(definitions):
+    """Raise unless the computed-values board has the maximum number of definitions (#2858)."""
+    if not isinstance(definitions, list) or len(definitions) != COMPUTED_VALUES_DEFINITIONS:
+        count = len(definitions) if isinstance(definitions, list) else definitions
+        raise RuntimeError(
+            f"The computed-values board has {count} definitions, not {COMPUTED_VALUES_DEFINITIONS}. Seed with "
+            "`manage.py seed_demo_data --force --scale N --computed-values-board` (#2858)."
+        )
 
 
 def _children_view_endpoints(base_url, board_id):
@@ -1024,6 +1049,20 @@ def _self_test():
         failures.append("_children_view_endpoints must name the children-view first page")
     if set(_children_view_endpoints("http://x", 9)) != set(_CHILDREN_VIEW_SCENARIOS):
         failures.append("_children_view_endpoints and _CHILDREN_VIEW_SCENARIOS disagree")
+    # #2858: the computed-values read, unfiltered, on the board it was given; the fixture check
+    # refuses anything but the maximum number of definitions.
+    if _computed_values_endpoints("http://x", 9) != {
+        "computed_values_results": "http://x/api/v1/boards/9/computed-values/results/"
+    }:
+        failures.append("_computed_values_endpoints must name the unfiltered computed-values results read")
+    if set(_computed_values_endpoints("http://x", 9)) != set(_COMPUTED_VALUES_SCENARIOS):
+        failures.append("_computed_values_endpoints and _COMPUTED_VALUES_SCENARIOS disagree")
+    if not set(_COMPUTED_VALUES_SCENARIOS) <= set(_ANALYTICS_USER_SCENARIOS):
+        failures.append("the computed-values scenario must be measured as the analytics user")
+    for _defs, _ok in (([{}] * COMPUTED_VALUES_DEFINITIONS, True), ([{}] * (COMPUTED_VALUES_DEFINITIONS - 1), False),
+                       ({"results": []}, False)):
+        if bool(_raises(_check_computed_values_fixture, _defs)) == _ok:
+            failures.append(f"_check_computed_values_fixture on {len(_defs)} definitions must {'pass' if _ok else 'raise'}")
     _cards = [{"id": i, "gates_passed": 0} for i in range(4)] + [{"id": 10 + i, "gates_passed": 2} for i in range(5)]
     _cards += [{"id": 20 + i, "gates_passed": 1} for i in range(9)]
     if _gated_sample_card(_cards)["id"] != 12:
@@ -1099,7 +1138,7 @@ def _self_test():
     if not _raises(_filter_ids, _fcards, {}):
         failures.append("_filter_ids must refuse a sample card with no swimlane")
     for name in (_AGED_SCENARIOS + _LINKED_SCENARIOS + _CHILDREN_VIEW_SCENARIOS + _FANOUT_SCENARIOS
-                 + _FILTERED_SCENARIOS):
+                 + _FILTERED_SCENARIOS + _COMPUTED_VALUES_SCENARIOS):
         if not isinstance(committed.get(name), dict):
             failures.append(f"scenario {name!r} has no entry in nightly-load-test-baseline.json (#2430)")
         elif committed[name].get("budget_p95_ms") is None and _pending_budget(name, committed) is None:
@@ -1151,6 +1190,28 @@ def _self_test():
             failures.append(f"exit run: {key}={bad} did not fail its bar")
     if all(r["passed"] for r in _evaluate_exit_run({**good, "over_cap": (False, "x")})):
         failures.append("exit run: a failed over-cap check did not fail the run")
+    # #2854: the payload margin is recorded, and a body that ate the server's reserved margin fails
+    # even though it is still under 1 MiB; at exactly half the margin it passes.
+    _payload = {r["check"]: r for r in _evaluate_exit_run(good)}
+    if _payload["overview_payload_bytes"].get("margin_bytes") != EXIT_OVERVIEW_PAYLOAD_BYTES - 1000:
+        failures.append("exit run: the overview payload record does not carry its margin")
+    for size, want in ((EXIT_OVERVIEW_PAYLOAD_BYTES - EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES, True),
+                       (EXIT_OVERVIEW_PAYLOAD_BYTES - EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES + 1, False),
+                       (None, False)):
+        rec = {r["check"]: r for r in _evaluate_exit_run({**good, "overview_payload_bytes": size})}
+        if rec["overview_payload_margin_bytes"]["passed"] != want:
+            failures.append(f"exit run: overview_payload_bytes={size} gave margin passed != {want}")
+    try:
+        with open(_ANALYTICS_VIEW_SOURCE, encoding="utf-8") as fh:
+            _view_src = fh.read()
+        for name, mine in (("_OVERVIEW_BYTE_MARGIN", EXIT_SERVER_OVERVIEW_BYTE_MARGIN),
+                           ("OVERVIEW_BYTE_BUDGET", EXIT_OVERVIEW_PAYLOAD_BYTES)):
+            found = re.search(rf"^{name} = (\d+) \* (\d+)$", _view_src, re.M)
+            if not found or int(found.group(1)) * int(found.group(2)) != mine:
+                failures.append(f"exit run: analytics.py {name} is {found.group(0) if found else 'missing'}, "
+                                f"the script mirrors {mine}")
+    except OSError as exc:
+        failures.append(f"exit run: could not read {_ANALYTICS_VIEW_SOURCE}: {exc}")
     if CONTAINER_MEMORY_LIMIT_MB != 512:
         failures.append("exit run: the container memory limit constant is not 512 MB")
 
@@ -2074,6 +2135,15 @@ EXIT_OVERVIEW_PEAK_RSS_MB = CONTAINER_MEMORY_LIMIT_MB   # one metrics/overview/ 
 EXIT_ANALYTICS_365_GROWTH_MB = 150          # analytics/?days=365 RSS growth (#2451)
 EXIT_ANALYTICS_365_MS = 3000                # analytics/?days=365 latency (#2451)
 EXIT_OVERVIEW_PAYLOAD_BYTES = 1024 * 1024   # one overview response body
+# #2854: the server cuts the Overview's card lists to a byte budget that leaves this much of the
+# 1 MiB unused (_OVERVIEW_BYTE_MARGIN in backend/boards/views/analytics.py, mirrored; --self-test
+# fails on drift). The record keeps the measured margin (bar minus body), and a second bar fails when
+# the margin falls under half of it: the server's budget no longer held, even if the body is still
+# under 1 MiB. Half, because the section keys and braces of the outer object use a little of it.
+EXIT_SERVER_OVERVIEW_BYTE_MARGIN = 16 * 1024
+EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES = EXIT_SERVER_OVERVIEW_BYTE_MARGIN // 2
+_ANALYTICS_VIEW_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
+                                      "backend", "boards", "views", "analytics.py")
 EXIT_UNREAD_COUNT_P95_MS = 100              # notifications/unread-count/ under concurrent opens (#2428)
 EXIT_STALL_SECONDS = 60                     # an over-cap request slower than this is a stall
 EXIT_MIN_UNREAD_SAMPLES = 20                # fewer unread-count samples than this say nothing about p95
@@ -2190,6 +2260,18 @@ def _bar(name, value, limit, unit, lower_is_better=True):
     passed = value is not None and (value < limit if lower_is_better else value >= limit)
     return {"check": name, "value": None if value is None else round(value, 1), "bar": limit,
             "unit": unit, "passed": bool(passed)}
+
+
+def _payload_margin(payload_bytes):
+    """Bytes left under the 1 MiB Overview bar (#2854); None when the body was not measured."""
+    return None if payload_bytes is None else EXIT_OVERVIEW_PAYLOAD_BYTES - payload_bytes
+
+
+def _payload_bar(payload_bytes):
+    """The 1 MiB Overview bar, with the measured margin recorded beside it (#2854)."""
+    record = _bar("overview_payload_bytes", payload_bytes, EXIT_OVERVIEW_PAYLOAD_BYTES, "bytes")
+    record["margin_bytes"] = _payload_margin(payload_bytes)
+    return record
 
 
 def _classify_analytics_response(status, code, retry_after):
@@ -2436,7 +2518,9 @@ def _evaluate_exit_run(m):
         _bar("overview_peak_rss_mb", m.get("overview_peak_rss_mb"), EXIT_OVERVIEW_PEAK_RSS_MB, "MB"),
         _bar("analytics_365_rss_growth_mb", m.get("analytics_365_rss_growth_mb"), EXIT_ANALYTICS_365_GROWTH_MB, "MB"),
         _bar("analytics_365_ms", m.get("analytics_365_ms"), EXIT_ANALYTICS_365_MS, "ms"),
-        _bar("overview_payload_bytes", m.get("overview_payload_bytes"), EXIT_OVERVIEW_PAYLOAD_BYTES, "bytes"),
+        _payload_bar(m.get("overview_payload_bytes")),
+        _bar("overview_payload_margin_bytes", _payload_margin(m.get("overview_payload_bytes")),
+             EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES, "bytes", lower_is_better=False),
         _bar("unread_count_p95_ms_under_load", unread, EXIT_UNREAD_COUNT_P95_MS, "ms"),
         _bar("concurrent_peak_rss_mb", m.get("concurrent_peak_rss_mb"), CONTAINER_MEMORY_LIMIT_MB, "MB"),
     ]
@@ -2550,7 +2634,8 @@ def _collect_exit_measurements(ops, concurrency, cap, users, checkpoint=None):
     if dd is not None:
         m["drill_down_peak_rss_mb"] = dd
     saved()
-    ov = attempt(("overview_peak_rss_mb", "overview_payload_bytes"), ops.overview_open)
+    ov = attempt(("overview_peak_rss_mb", "overview_payload_bytes", "overview_payload_margin_bytes"),
+                 ops.overview_open)
     payload = 0
     if ov:
         m["overview_peak_rss_mb"], payload = ov
@@ -3112,6 +3197,12 @@ def run(args):
                 "`manage.py seed_demo_data --force --scale N --linked-boards` (#2538)."
             )
         fixture["children_view_board_id"] = cv_board["id"]
+        values_board = _find_board(analytics_session, base_url, args.computed_values_board_name)
+        values_defs = analytics_session.get(
+            f"{base_url}/api/v1/boards/{values_board['id']}/computed-values/", timeout=60)
+        values_defs.raise_for_status()
+        _check_computed_values_fixture(values_defs.json())
+        fixture["computed_values_board_id"] = values_board["id"]
         fixture["aged_board_id"] = aged_board["id"]
         fixture["aged_archived_cards"] = archived_count
         fixture["linked_board_id"] = linked_board["id"]
@@ -3120,6 +3211,9 @@ def run(args):
               f"'linked_cards': {len(linked_cards)}}}")
 
         for name, url in _linked_endpoints(base_url, linked_board["id"]).items():
+            measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
+                    args.iterations, args.warmup)
+        for name, url in _computed_values_endpoints(base_url, values_board["id"]).items():
             measure(name, lambda url=url: _time_requests(analytics_session, url, args.iterations, args.warmup),
                     args.iterations, args.warmup)
         # Each request is a full recompute of 500 parents x ~100 children: the aged iteration
@@ -3234,6 +3328,7 @@ def main():
     parser.add_argument("--aged-board-name", default="Visiban Load Test Aged Board")
     parser.add_argument("--linked-board-name", default="Visiban Load Test Linked Board")
     parser.add_argument("--children-view-board-name", default="Visiban Load Test Children View Board")
+    parser.add_argument("--computed-values-board-name", default="Visiban Load Test Computed Values Board")
     parser.add_argument(
         "--min-aged-archived", type=int, default=1000,
         help="Fail if the aged board has fewer archived cards than this (default: 1000).",
