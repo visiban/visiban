@@ -563,10 +563,28 @@ describe('CardPeekSheet', () => {
         expect(needs).toHaveTextContent('Also: Proposal is at its WIP limit (4/4).')
       })
 
-      it('Fill in opens the card, for an editor only', async () => {
+      it('without a dialog host, Fill in opens the card', async () => {
         const p = await refuse({ onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
         await userEvent.click(screen.getByRole('button', { name: 'Fill in' }))
         expect(p.onOpenCard).toHaveBeenCalledWith(card)
+      })
+
+      it('Fill in opens the fill dialog for the refused target column, not the card (#2571)', async () => {
+        const onEntryFillIn = vi.fn()
+        const p = await refuse({ onEntryFillIn, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
+        await userEvent.click(screen.getByRole('button', { name: 'Fill in' }))
+        expect(onEntryFillIn).toHaveBeenCalledWith({ cardId: card.id, columnName: 'Proposal', unmet })
+        expect(p.onOpenCard).not.toHaveBeenCalled()
+        expect(screen.queryByTestId('card-peek-move-form')).not.toBeInTheDocument()
+      })
+
+      it('the Move form marks itself an inline reporter, and stacks Fill in above the override (#2571)', async () => {
+        await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
+        expect(screen.getByTestId('card-peek-move-form')).toHaveAttribute('data-move-popover', '')
+        const fill = screen.getByRole('button', { name: 'Fill in' })
+        const stack = fill.parentElement!
+        expect(stack).toHaveClass('flex', 'flex-col', 'items-start', 'gap-1')
+        expect(stack).toContainElement(screen.getByRole('button', { name: 'Move anyway (admin override)' }))
       })
 
       it('an admin override past entry requirements asks for a reason first', async () => {

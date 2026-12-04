@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useEscapeStack } from "./hooks/useEscapeStack";
 import { Routes, Route, Navigate, matchPath, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "./hooks/useAuth";
@@ -6,6 +7,7 @@ import { useInstanceFlagsState } from "./hooks/useInstanceFlagsState";
 import { InstanceFlagsContext, useInstanceFlags } from "./contexts/InstanceFlagsContext";
 import { BoardProvider, useBoardContext } from "./contexts/BoardContext";
 import { ToastProvider } from "./contexts/ToastContext";
+import { useToast } from "./contexts/useToast";
 import { NavDrawerContext, ShellNavDataContext } from "./contexts/ShellNavContext";
 import type { NavDrawerValue } from "./contexts/ShellNavContext";
 import { useLoadShellNavData } from "./hooks/useLoadShellNavData";
@@ -21,7 +23,8 @@ import ShortcutsHelpHost from "./components/Layout/ShortcutsHelpHost";
 import { MenuIcon, PencilIcon } from "./components/Layout/shellIcons";
 import InlineBoardName from "./components/Board/InlineBoardName";
 import BoardView from "./components/Board/BoardView";
-import MoveBlockedToast from "./components/Board/MoveBlockedToast";
+import MoveBlockedToast, { MOVE_TOAST_KEY } from "./components/Board/MoveBlockedToast";
+import type { EntryFillTarget } from "./components/Board/entryResolve";
 import EntryWarnToast from "./components/Board/EntryWarnToast";
 import EntryResolveDialog from "./components/Board/EntryResolveDialog";
 import { updateCard as apiUpdateCard } from "./api/cards";
@@ -342,6 +345,12 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   // Viewers and collaborators cannot edit a card's fields, so they get no Fill in action.
   const canFillIn = board?.current_user_role === "member" || board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
   const resolveCard = entryResolve ? board?.cards.find((c) => c.id === entryResolve.cardId) : undefined;
+  // "Fill in" in the card sheet's Move popover and the peek's Move form (#2571) opens the same dialog, for
+  // the refused target column. The retry replays the refused move, which is the surface's own (useBoard).
+  const { dismiss: dismissToast } = useToast();
+  const onEntryFillIn = canFillIn && retryMoveCard
+    ? (t: EntryFillTarget) => { dismissToast(MOVE_TOAST_KEY); setEntryResolve({ mode: "move", ...t }); }
+    : undefined;
 
   // Skipped-counts notice after a selective import (#119), handed over in the
   // navigation state by the import modal's caller. Captured once on mount and
@@ -567,7 +576,9 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             onFillIn={canFillIn ? (w) => setEntryResolve({ mode: "warn", cardId: w.cardId, columnName: w.columnName, unmet: w.unmet }) : undefined}
           />
         )}
-        {entryResolve && resolveCard && board && (
+        {/* Portaled (#2571): opened from the card sheet or the peek, it must paint above them (both z-50,
+            later in the DOM than this host). */}
+        {entryResolve && resolveCard && board && createPortal(
           <EntryResolveDialog
             open
             card={resolveCard}
@@ -580,7 +591,8 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             retry={retryMoveCard}
             onSurfaced={() => setValuesSaved(true)}
             onClose={() => setEntryResolve(null)}
-          />
+          />,
+          document.body,
         )}
         {importSummary && board && (
           <ImportSkippedToast summary={importSummary} onDismiss={dismissImportSummary} />
@@ -606,6 +618,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             closeEditorOnEnter={user.close_editor_on_enter ?? true}
             currentUser={user}
             onUserUpdated={onUserUpdated}
+            onEntryFillIn={onEntryFillIn}
           />
         )}
       </div>

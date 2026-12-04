@@ -1,4 +1,5 @@
 import type { MoveOutcome } from '../hooks/useBoard'
+import type { EntryFillTarget } from '../components/Board/entryResolve'
 import { isCardSheetKey } from '../utils/keyboard'
 import { StrictMode } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -3138,13 +3139,14 @@ describe('CardDetail', () => {
         role?: BoardFull['current_user_role']
         onForceMoveCard?: ForceFn | null
         boardExtra?: Partial<BoardFull>
+        onEntryFillIn?: (t: EntryFillTarget) => void
       }) => {
         const board = { ...makeBoardWithTwoCols(), current_user_role: opts.role ?? 'admin', ...opts.boardExtra }
         const onMoveCard = vi.fn().mockResolvedValue(opts.moveResult)
         const onForceMoveCard = opts.onForceMoveCard === null ? undefined : (opts.onForceMoveCard ?? vi.fn<ForceFn>().mockResolvedValue({ ok: true }))
         const props = defaultProps()
         const user = userEvent.setup()
-        const utils = render(<CardDetail {...props} board={board} onMoveCard={onMoveCard} onForceMoveCard={onForceMoveCard} />)
+        const utils = render(<CardDetail {...props} board={board} onMoveCard={onMoveCard} onForceMoveCard={onForceMoveCard} onEntryFillIn={opts.onEntryFillIn} />)
         await user.click(screen.getByRole('button', { name: /Move card to different column or swimlane/ }))
         const popover = utils.container.querySelector('[class*="w-64"]')!
         await user.click(Array.from(popover.querySelectorAll('button')).find((b) => b.textContent?.includes('To Do'))!)
@@ -3224,7 +3226,15 @@ describe('CardDetail', () => {
         expect(onForceMoveCard).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), expect.any(Number), 9999, undefined, 'Partner deal')
       })
 
-      it('entry refusal: Fill in closes the popover and goes to the first unmet field (#2571)', async () => {
+      it('entry refusal: Fill in opens the fill dialog for the refused TARGET column, every unmet item (#2571)', async () => {
+        const onEntryFillIn = vi.fn()
+        const { user, props } = await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody()) }, boardExtra: { custom_field_definitions: [amountDef], custom_field_sets: [] }, onEntryFillIn })
+        await user.click(screen.getByRole('button', { name: 'Fill in' }))
+        expect(onEntryFillIn).toHaveBeenCalledWith({ cardId: props.card.id, columnName: 'In Progress', unmet: entryBody().unmet })
+        expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()
+      })
+
+      it('entry refusal without a dialog host: Fill in closes the popover and goes to the first unmet field (#2571)', async () => {
         const { user } = await setup({ moveResult: { ok: false, error: axiosFailure(409, entryBody()) }, boardExtra: { custom_field_definitions: [amountDef], custom_field_sets: [] } })
         await user.click(screen.getByRole('button', { name: 'Fill in' }))
         expect(screen.queryByRole('button', { name: 'Move' })).not.toBeInTheDocument()

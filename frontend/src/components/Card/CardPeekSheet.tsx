@@ -13,6 +13,7 @@ import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
+import type { EntryFillTarget } from "../Board/entryResolve";
 import { entryNeedsLine, entryRefusal, isHardLimit, limitCounts, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
@@ -47,6 +48,11 @@ interface Props {
   onClose: () => void;
   /** Hands the card to the full card detail sheet. */
   onOpenCard: (card: Card) => void;
+  /**
+   * "Fill in" on an entry refusal (#2571): opens the board's EntryResolveDialog for the refused target
+   * column, which lists every unmet item and sends the move again. Omitted, Fill in opens the card.
+   */
+  onEntryFillIn?: (target: EntryFillTarget) => void;
   onMoveCard: (
     cardId: number,
     columnId: number,
@@ -94,7 +100,7 @@ export const PEEK_WIDTH = 400;
  * detail sheet placement): focus goes to Open card on open (#2358), and on close returns to
  * the opener, else the card's face, else the board region.
  */
-export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
   const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
   const panelRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -719,7 +725,9 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
 
       <div className="border-t border-line px-4 py-3">
         {moveOpen && (
-          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-peek-move-form">
+          // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
+          // announces it again nor opens its phone summary sheet over it.
+          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-peek-move-form" data-move-popover="">
             <label className="block text-xs text-fg-secondary">
               Column
               <select className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
@@ -746,18 +754,26 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               </div>
             )}
             {forceHint && <p id={`${refusalId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
-            {moveEntryRefusal && !reasonOpen && (
-              // "Fill in" (#2571): the peek holds no field editors, so it opens the card,
-              // whose sheet marks each field "Required to enter {column}". The Move form
+            {/* Stacked, each at its own width: Fill in above the override (#2571). */}
+            {!reasonOpen && (moveEntryRefusal || canForceMove) && <div className="flex flex-col items-start gap-1">
+            {moveEntryRefusal && (
+              // "Fill in" (#2571): the peek holds no field editors, so it opens the board's fill dialog for the
+              // refused target column, which lists every unmet item. The card sheet's own markers name the
+              // card's current column, so the card is only the fallback with no dialog host. The Move form
               // only renders for an editor, so a viewer never reaches this.
               <button
                 type="button"
-                onClick={() => onOpenCard(card)}
+                onClick={() => {
+                  if (onEntryFillIn) {
+                    setMoveOpen(false);
+                    onEntryFillIn({ cardId: card.id, columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet });
+                  } else onOpenCard(card);
+                }}
                 disabled={moving}
-                className="self-start max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
+                className="max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
               >Fill in</button>
             )}
-            {canForceMove && !reasonOpen && (
+            {canForceMove && (
               <button
                 ref={overrideLinkRef}
                 type="button"
@@ -767,6 +783,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
                 className="max-sm:min-h-11 text-xs text-warning hover:text-warning underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
               >{moving ? "Moving anyway…" : overrideLabel(eligibility)}</button>
             )}
+            </div>}
             {reasonOpen && overrideNeedsReason && (
               <OverrideReasonForm
                 busy={moving}

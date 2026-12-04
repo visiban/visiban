@@ -1,4 +1,5 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
+import type { EntryFillTarget } from "./entryResolve";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -164,6 +165,8 @@ interface Props {
   closeEditorOnEnter?: boolean;
   currentUser?: User | null;
   onUserUpdated?: (user: User) => void;
+  /** "Fill in" on an entry refusal in the card sheet's Move popover or the peek's Move form (#2571). */
+  onEntryFillIn?: (target: EntryFillTarget) => void;
 }
 
 function ColumnTrashZone() {
@@ -442,7 +445,7 @@ const CARD_ACTION_TOAST_KEY = "card-action";
 /** The per-card and per-column entry counts on a board with no requirements (#2656). */
 const NO_ENTRY_UNMET: ReadonlyMap<number, number> = new Map();
 
-export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated }: Props) {
+export default function BoardView({ onBoardDeleted, userTimezone = "", userDateFormat = "MM/DD/YYYY", userTimeFormat = "12h", closeEditorOnEnter = false, currentUser = null, onUserUpdated, onEntryFillIn }: Props) {
   // #1913: instance flags come from site-config, not the deprecated User copies.
   const { maintenance_mode: maintenanceMode, demo_mode: demoMode } = useInstanceFlags();
   const {
@@ -3760,6 +3763,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
             onMoveCard={async (...args) => onMoveCard(...args)}
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
+            onEntryFillIn={onEntryFillIn}
             movesPaused={movesPaused}
             // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}
@@ -4803,6 +4807,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             onOpenCard={(card) => { setPeekCardId(null); setSelectedCard(card); }}
             onMoveCard={async (...args) => onMoveCard(...args)}
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
+            onEntryFillIn={onEntryFillIn}
             currentUserId={currentUser?.id}
             movesPaused={movesPaused}
             // Phone only (#2277): reorder within the cell, which on the grid is a drag.
@@ -4834,6 +4839,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // Forward every argument: the fifth, gatesPassed, is the chosen sub-column stop (#1102).
             onMoveCard={async (...args) => onMoveCard(...args)}
             onForceMoveCard={(...args) => forceMoveCardTo(...args)}
+            onEntryFillIn={onEntryFillIn}
             movesPaused={movesPaused}
             // Phone only (#2359): the peek sheet's reorder, in the detail panel a tap opens (#2358).
             cellOrder={isPhone ? cellOrderOf(board.cards, liveSelectedCard ?? selectedCard, filteredCardIds, board.columns.find((c) => c.id === (liveSelectedCard ?? selectedCard)?.column)) : undefined}

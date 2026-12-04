@@ -105,9 +105,9 @@ function moveBlockedToast(error: MoveBlockedError, eligibility: OverrideEligibil
 }
 
 /**
- * A move refused while the card detail sheet's Move popover is open came from
- * that popover, which reports it inline in its own `role="alert"` first (it
- * stays open on failure). Its toast is then the visible mirror only: one live
+ * A move refused while the card detail sheet's Move popover, or the card
+ * preview's Move form (#2571), is open came from that surface, which reports
+ * it inline in its own `role="alert"` first (it stays open on failure). Its toast is then the visible mirror only: one live
  * announcement per action. Named explicitly: any other open `aria-modal`
  * surface has no inline alert for a move, so the toast must announce.
  */
@@ -164,14 +164,16 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
   // Phone (#2571, PhoneMove artboard): an entry refusal is never a toast. It opens a summary bottom sheet,
   // the first step of the same flow, which hands off to EntryResolveDialog or the reason dialog. The sheet
   // follows each new refusal, except one that arrives while the dialog is open (`held`): that is the
-  // dialog's own retry, reported in place. Closing the dialog later does not bring the sheet back.
+  // dialog's own retry, reported in place. Closing the dialog later does not bring the sheet back. Nor does
+  // it open for a refusal an inline surface already reported (the card sheet's Move popover, the peek's
+  // Move form): it would cover that report, and its replay would skip the surface's own success handling.
   const isPhone = useIsPhoneViewport();
   const phoneEntry = isPhone && error.code === "entry_requirements_unmet";
   const heldRef = useRef(held);
   heldRef.current = held;
   const [sheetFor, setSheetFor] = useState<MoveBlockedError | null>(null);
   useEffect(() => {
-    if (phoneEntry && !heldRef.current) setSheetFor(error);
+    if (phoneEntry && !heldRef.current && !reportedByMovePopover()) setSheetFor(error);
   }, [error, phoneEntry]);
   const openReason = (e: MoveBlockedError) => { setFailure(""); setReasonFor(e); };
   // Canceling the reason from the phone sheet goes back to the sheet, its previous step.
@@ -300,6 +302,8 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
       dismissable={!busy}
       title={column ? `Move to ${column} anyway?` : "Move anyway?"}
       maxWidth="max-w-md"
+      // Every step of the phone flow is a bottom sheet (PhoneMove artboard), the reason step included.
+      placement={isPhone ? "bottom" : "center"}
     >
       {/* The override step lists every limit the one reason covers (#2571). */}
       <ul className="mb-3 list-disc pl-5 text-sm text-fg-secondary" data-testid="override-tripped-limits">
