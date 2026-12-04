@@ -132,9 +132,12 @@ All people, companies, and links in the samples are fictional.
 
 **Watch out:** the templates are generated. Don't edit the JSON or CSV by hand. The backend test suite regenerates them and fails if the committed files differ from the generator output.
 
+The samples are moving to the hosted demo's board definitions, one at a time (#2774). `software_development` is already exported from its demo board; edit `backend/boards/management/commands/_demo_site_gallery.py` and run `python manage.py export_sample_boards` (from `backend/`) to change it. The rest are still generated as below.
+
 | File | Contains |
 |------|----------|
-| `backend/boards/seed_data/generate_seed_data.py` | Templates 1-5 and Software Development, history and audit-trail generation, CSV writer, entry point |
+| `backend/boards/seed_data/generate_seed_data.py` | Templates 1-5, history and audit-trail generation, CSV writer, entry point (it still builds Software Development but no longer writes it) |
+| `backend/boards/management/commands/_demo_site_gallery.py` | The samples defined as demo boards (Software Development), exported by `export_sample_boards` |
 | `backend/boards/seed_data/analytics_history.py` | The finished-card history planner shared with the demo seed (#2759): lane profiles, finish dates, blocks and gate passes |
 | `backend/boards/seed_data/generate_seed_data_part2.py` | Templates 6-10 |
 | `backend/boards/seed_data/sample_features.py` | Custom fields, swimlane fields, column limits, and links for every template |
@@ -145,4 +148,4 @@ All people, companies, and links in the samples are fictional.
 python3 backend/boards/seed_data/generate_seed_data.py
 ```
 
-**What it writes:** the JSON files and `manifest.json` to `backend/boards/sample_boards/`, and the CSV files to `sample-boards/`. It also rewrites the sample table on this page and in `sample-boards/README.md`. That script is the only writer of these files. The hosted demo's seed data (`seed_demo_data`) is separate and writes no sample files.
+**What it writes:** the JSON files and `manifest.json` to `backend/boards/sample_boards/`, and the CSV files to `sample-boards/`. It also rewrites the sample table on this page and in `sample-boards/README.md`. It skips the samples exported from demo boards (`PORTED` in the script) and keeps their manifest entries as committed; `export_sample_boards` writes those.

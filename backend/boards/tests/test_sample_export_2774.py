@@ -69,8 +69,8 @@ class SampleBoardDriftTests(TestCase):
     ``backend-test`` only fires on ``backend/**``.
     """
 
-    # Until the first real `gallery` spec lands (#2774 MR 2) this guards only the manifest and the
-    # two generated docs tables; no demo board is exported yet.
+    # Guards every sample a demo board exports (`_demo_site_gallery.py`), plus the manifest and the
+    # two generated docs tables; the samples the generator still writes are kept as committed.
     def test_committed_files_match_the_demo_boards(self):
         out = io.StringIO()
         # Raises CommandError (a non-zero exit) naming each stale file.

@@ -1501,6 +1501,12 @@ def _apply_structure():
 
 _apply_structure()
 
+# The boards that are also import-gallery samples (#2774), after every board
+# above so no earlier board id, and so no demo URL, moves.
+from ._demo_site_gallery import GALLERY_BOARDS  # noqa: E402
+
+BOARDS.extend(GALLERY_BOARDS)
+
 #: The published visitor's saved filters (#1889): (board_name, filter name,
 #: state). ``labels`` are label names, resolved to ids at seed time; the rest
 #: is the SPA's FilterState as SavedFilter.state_json stores it.

@@ -127,8 +127,9 @@ python manage.py seed_demo_data --force --wipe --demo-site
 | **Customer Implementation** | child board of Sales Territory (Overlay) |
 | **Platform Program** | parent board of Software Team |
 | **Rollout Waves** | rollout wave (batches of customer sites cut over together) |
+| **Software Development** | squad; also the gallery's [Software Development sample](../getting-started/sample-boards.md) |
 
-- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12 and Rollout Waves id 13.
+- **Stable URLs:** the reset restarts the id sequences and creates boards in a fixed order, so Sales Territory (Overlay) stays at `/boards/6`. Customer Implementation is id 11, Platform Program id 12, Rollout Waves id 13 and Software Development id 14. Boards that are also gallery samples are appended after Rollout Waves, so no earlier id moves.
 - **List order:** Sales Territory (Overlay) is listed first.
 - **Content:** [What `--demo-site` seeds](../maintainers/demo-site-content.md) lists what each board shows, and the visitor's saved filters and notifications.
 - **Fictional data:** every name, company and account is invented, and every link points at a `*.example.com` address that integrates with nothing.
@@ -136,7 +137,10 @@ python manage.py seed_demo_data --force --wipe --demo-site
 
 ### Gallery sample exporter
 
-The [import gallery's samples](../getting-started/sample-boards.md) are still written by `boards/seed_data/generate_seed_data.py`, which owns all 12. The exporter that will replace it exists: a demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables). No demo board has a `gallery` entry yet.
+The [import gallery's samples](../getting-started/sample-boards.md) are moving from `boards/seed_data/generate_seed_data.py` to the demo boards (#2774). A demo board definition that carries a `gallery` entry (`id`, `order`, `title`, `summary`, `swimlane_theme`, `highlights`) is seeded on its own, dated from the fixed anchor `2026-03-15`, exported through the real board exporter and written as a sample (JSON, CSV, manifest entry and the generated docs tables).
+
+- **Exported from a demo board:** `software_development`, defined in `boards/management/commands/_demo_site_gallery.py` and seeded on the demo site as Software Development. Its archived Analytics history comes from the demo seed's history path, like every other demo board.
+- **Still generated:** the other 11 samples. The generator still builds `software_development` (so the random stream the later templates draw from does not change) but no longer writes its files or its manifest entry; the list is `PORTED` in `generate_seed_data.py`.
 
 ```bash
 cd backend
@@ -149,10 +153,11 @@ python manage.py export_sample_boards --force   # where DEBUG=False (CI, staging
 - An exported sample ships the generic cast `demo1` to `demo5`; the demo accounts are renamed in every user field and `@mention`, and no real email address is written.
 - No database id reaches a sample: the CSV `Card ID` column numbers the cards 1 to N in export order, so the files are the same whatever the database already holds.
 - The export runs in a transaction that is rolled back, so it leaves nothing in the database it runs against.
-- `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). Today it guards only the manifest and the two generated docs tables; once a board carries a `gallery` entry it will also catch a change to that demo board, the exporter or the seed history helpers.
+- `SampleBoardDriftTests` runs `--check` (marked `slow`, so it runs in `backend-test-slow`, which fires on MRs that change the exporter, the demo board definitions, the committed samples under `backend/boards/sample_boards/` and `sample-boards/` (its `README.md` included) or the gallery page `docs/getting-started/sample-boards.md`). It catches a change to a demo board that carries a `gallery` entry, to the exporter or to the seed history helpers that is committed without re-exporting.
 - **Remaining work** (#2774):
     - The exporter still borrows `render_docs_table`, `render_readme_table` and `splice_table` from `generate_seed_data.py`. They must move into the exporter (or a shared module) before `boards/seed_data/` is deleted.
-    - The next change ports the Sales Territory (Overlay) board to the ORM spec with a `gallery` entry (id `sales_overlay`), makes the generator skip `sales_overlay.json`, and compares that sample against what `seed_demo_data` builds at run time.
+    - Ports still to come: the Sales Territory (Overlay) board (id `sales_overlay`, today imported from its generated sample), then `simple_kanban` (as a new board; the one-lane Simple Kanban stays), `sales_pipeline`, `product_roadmap`, `customer_support`, `customer_success` and the remaining five. Each is converted into a `_demo_site_gallery.py` spec, added to `PORTED`, and re-exported.
+    - The spec seeder does not yet write an open block (`blocked_reason`), checklist item assignees or due dates, dimension plans, or the custom-field-change, override-used and block activity rows the generator writes. `software_development` uses none of them on its board cards; the boards that do (Simple Kanban's open block, Product Roadmap's dimension plan) need them before they are ported.
 
 ### Accounts
 

@@ -2360,6 +2360,13 @@ ALL_TEMPLATES = [
 JSON_DIR = os.path.normpath(os.path.join(SEED_DATA_DIR, "..", "sample_boards"))
 CSV_DIR = os.path.normpath(os.path.join(SEED_DATA_DIR, "..", "..", "..", "sample-boards"))
 MANIFEST_NAME = "manifest.json"
+
+#: Templates now defined as demo boards (``_demo_site_gallery.py``) and written
+#: by ``manage.py export_sample_boards`` instead (#2774). The generator still
+#: builds them, so the shared ``Random(42)`` stream every later template draws
+#: from is undisturbed, but writes neither their files nor their manifest
+#: entry: the committed entry is kept as it is.
+PORTED = frozenset({"software_development"})
 DOCS_PAGE = os.path.normpath(
     os.path.join(SEED_DATA_DIR, "..", "..", "..", "docs", "getting-started", "sample-boards.md")
 )
@@ -2467,10 +2474,18 @@ def main(json_dir: str | None = None, csv_dir: str | None = None):
     os.makedirs(json_dir, exist_ok=True)
     os.makedirs(csv_dir, exist_ok=True)
 
+    # The committed manifest, for the entries of the ported templates.
+    with open(os.path.join(JSON_DIR, MANIFEST_NAME), encoding="utf-8") as f:
+        committed = {e["id"]: e for e in json.load(f)}
     manifest = []
     for tpl in ALL_TEMPLATES:
         slug = tpl["slug"]
         data = _build(tpl, features.get(slug))
+        if slug in PORTED:
+            # Built for the shared RNG stream only (its history draws from a
+            # per-card RNG, so it is skipped); export_sample_boards writes it (#2774).
+            manifest.append(committed[slug])
+            continue
         # The file's own name is the clean gallery title, so an import lands as
         # "Imported: Sales Pipeline" (#1446) rather than "Imported: Template: ...".
         data["name"] = gallery[slug]["title"]
