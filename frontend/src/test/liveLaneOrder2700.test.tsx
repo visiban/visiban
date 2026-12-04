@@ -178,6 +178,38 @@ describe('useLiveLaneOrder (#2700)', () => {
     expect(result.current.frozenAt).toBeNull()
   })
 
+  it('a refetch no frame asked for (tab focus, reconnect) does not apply over a frozen order', async () => {
+    vi.setSystemTime(new Date(2026, 11, 4, 10, 42))
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.setKeepSorted(false) })
+    let settle!: () => void
+    act(() => { result.current.noteReload(new Promise<void>((r) => { settle = r })) })
+    // The refetched board lands and the refetch settles in the same render, as in useBoard.
+    await act(async () => { rerender({ ordered: AFTER, sortOn: true }); settle() })
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS * 3) })
+    expect(names(result.current.displayed)).toEqual(names(BEFORE))
+    expect(result.current.tags.get(3)).toBe('Would move up 2')
+    expect(result.current.frozenAt).toEqual(new Date(2026, 11, 4, 10, 42))
+    // Once it has settled, the viewer's own change applies at once again.
+    rerender({ ordered: [S, C, P, B], sortOn: true })
+    expect(names(result.current.displayed)).toEqual(names([S, C, P, B]))
+  })
+
+  it('a refetch\'s change while kept sorted is held like a frame\'s, and a non-promise is ignored', async () => {
+    const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
+    act(() => { result.current.noteReload(undefined) })
+    rerender({ ordered: [S, C, P, B], sortOn: true })
+    expect(names(result.current.displayed)).toEqual(names([S, C, P, B]))
+    press()
+    let settle!: () => void
+    act(() => { result.current.noteReload(new Promise<void>((r) => { settle = r })) })
+    await act(async () => { rerender({ ordered: AFTER, sortOn: true }); settle() })
+    expect(names(result.current.displayed)).toEqual(names([S, C, P, B]))
+    act(() => { vi.advanceTimersByTime(LIVE_HOLD_MS) })
+    expect(names(result.current.displayed)).toEqual(names(AFTER))
+    expect(result.current.announcement).toMatch(/^Lanes re-sorted/)
+  })
+
   it('"Keep sorted" off does not outlast the sort: with no sort on, a new board order applies', () => {
     const { result, rerender } = setup({ ordered: BEFORE, sortOn: true })
     act(() => { result.current.setKeepSorted(false) })
@@ -298,7 +330,7 @@ describe('LaneOrderControl with live re-sorting (#2700)', () => {
       displayed: BEFORE, tags: new Map(), outlined: new Set(), keepSorted: true, setKeepSorted: vi.fn(), frozenAt: null,
       notice: { text: 'Lanes re-sorted: Partner API moved up 2.', actions: [{ label: 'Dismiss', run }], dismissible: true },
       orderNotice: { text: 'Dana Okafor changed the board order. Your sort is still on.', actions: [{ label: 'Reset to board order', run }], dismissible: true },
-      announcement: 'Lanes re-sorted: Partner API moved up 2.', noteRemote: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld,
+      announcement: 'Lanes re-sorted: Partner API moved up 2.', noteRemote: vi.fn(), noteReload: vi.fn(), noteBoardOrderChange: vi.fn(), setNoticeHeld,
     } as unknown as LiveLaneOrder
     function Static() {
       const [searchParams, setSearchParams] = useSearchParams()

@@ -75,7 +75,7 @@ import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
 import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
-import { laneFrameOrigin, useLiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
 import { useLaneReorder } from "./useLaneReorder";
 
 /** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
@@ -491,9 +491,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     mergeBoardState,
     applyCardParents,
     applyCardChildrenRollups,
-    silentReload,
+    silentReload: silentReloadFromContext,
     getLastFullFetchAt,
   } = useBoardContext();
+  // #2700 — a refetch no socket frame asked for (tab focus, reconnect resync) brings other people's
+  // changes: the live lane order holds them, and never applies them over a frozen order.
+  const liveLanesRef = useRef<Pick<LiveLaneOrder, "noteRemote" | "noteReload" | "noteBoardOrderChange"> | null>(null);
+  const silentReload = useCallback(() => {
+    liveLanesRef.current?.noteReload(silentReloadFromContext());
+  }, [silentReloadFromContext]);
   // Backstop for #2325: every Move path (drag, menus, bulk, peek/detail forms, the entry
   // checklist, "Move anyway") ends in one of these two. A control that was already open
   // when the socket dropped still reaches them, so they refuse while moves are paused. The ref
@@ -1373,7 +1379,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
 
   // #2700 — a frame's change to the lane order is someone else's: held under the live hold rule.
   const pickedLaneRef = useRef<number | null>(null);
-  const liveLanesRef = useRef<{ noteRemote: () => void; noteBoardOrderChange: (author: string | null) => void } | null>(null);
   const currentUserIdRef = useRef<number | undefined>(undefined);
   currentUserIdRef.current = currentUser?.id;
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
