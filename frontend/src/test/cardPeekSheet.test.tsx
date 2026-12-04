@@ -547,6 +547,55 @@ describe('CardPeekSheet', () => {
       expect(screen.getByRole('alert')).not.toHaveTextContent(/has reached its limit/)
     })
 
+    describe('entry refusal parity with the Move popover (#2571 item 4)', () => {
+      const unmet = [{
+        requirement_uid: 'r1', operator: 'filled', operand: null, field_uid: 'f-owner', field_name: 'Owner',
+        field_set_uid: null, field_set_name: null,
+      }]
+      const entry = (mode: 'block' | 'hard' = 'block', also: string[] = []) => axiosRefusal({
+        code: 'entry_requirements_unmet', detail: 'x', column_name: 'Proposal', mode, unmet, also,
+      })
+
+      it('lists what is unmet, with the WIP Also: line', async () => {
+        await refuse({ onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry('block', ['Proposal is at its WIP limit (4/4).']) }) })
+        const needs = screen.getByTestId('peek-entry-needs')
+        expect(needs).toHaveTextContent(/^Needs: Owner/)
+        expect(needs).toHaveTextContent('Also: Proposal is at its WIP limit (4/4).')
+      })
+
+      it('Fill in opens the card, for an editor only', async () => {
+        const p = await refuse({ onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
+        await userEvent.click(screen.getByRole('button', { name: 'Fill in' }))
+        expect(p.onOpenCard).toHaveBeenCalledWith(card)
+      })
+
+      it('an admin override past entry requirements asks for a reason first', async () => {
+        const onForceMoveCard = vi.fn().mockResolvedValue({ ok: true })
+        await refuse({ onForceMoveCard, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
+        await userEvent.click(screen.getByRole('button', { name: 'Move anyway (admin override)' }))
+        expect(onForceMoveCard).not.toHaveBeenCalled()
+        await userEvent.type(screen.getByLabelText('Reason (required)'), 'Signed')
+        await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
+        expect(onForceMoveCard).toHaveBeenCalledWith(9, 1, 5, 9999, undefined, 'Signed')
+      })
+
+      it('a Hard column offers no override and says so', async () => {
+        await refuse({ onForceMoveCard: vi.fn(), onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry('hard') }) })
+        expect(screen.queryByRole('button', { name: /Move anyway/ })).not.toBeInTheDocument()
+        expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+      })
+
+      it('a forced move refused again by a Hard column closes the reason box', async () => {
+        const onForceMoveCard = vi.fn().mockResolvedValue({ ok: false, error: entry('hard') })
+        await refuse({ onForceMoveCard, onMoveCard: vi.fn().mockResolvedValue({ ok: false, error: entry() }) })
+        await userEvent.click(screen.getByRole('button', { name: 'Move anyway (admin override)' }))
+        await userEvent.type(screen.getByLabelText('Reason (required)'), 'Signed')
+        await userEvent.click(screen.getByRole('button', { name: 'Move anyway' }))
+        await waitFor(() => expect(screen.queryByLabelText('Reason (required)')).not.toBeInTheDocument())
+        expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
+      })
+    })
+
     it('offers Move anyway to an admin, forcing the form target, and closes on success', async () => {
       const onForceMoveCard = vi.fn().mockResolvedValue({ ok: true })
       await refuse({ onForceMoveCard })
