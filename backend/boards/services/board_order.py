@@ -53,7 +53,8 @@ def parse_expected_order(body):
 
 
 def _label(value, field):
-    if not isinstance(value, str) or not value.strip() or len(value) > MAX_LABEL_LENGTH:
+    # A NUL cannot be stored in a PostgreSQL text/jsonb value; refuse it as a 400, never a 500.
+    if not isinstance(value, str) or not value.strip() or len(value) > MAX_LABEL_LENGTH or "\x00" in value:
         raise ValidationError({"board_order": f"{field} must be a non-empty string of at most {MAX_LABEL_LENGTH} characters."})
     return value.strip()
 

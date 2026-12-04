@@ -121,6 +121,17 @@ class SaveBoardOrderTests(TestCase):
         self.assertEqual(self._positions(), self.ids)
         bcast.assert_not_called()
 
+    def test_viewer_is_refused_and_nothing_is_written(self):
+        viewer = User.objects.create_user("viewer2699", "v2699@example.com", "pw")
+        BoardMembership.objects.create(board=self.board, user=viewer, role="viewer")
+        resp, bcast = self._post(viewer, {
+            "order": list(reversed(self.ids)), "expected_order": self.ids, "board_order": {"reason": "manual"},
+        })
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self._positions(), self.ids)
+        bcast.assert_not_called()
+        self.assertFalse(BoardEvent.objects.filter(board_id=self.board.pk, event="swimlane.reordered").exists())
+
     def test_non_member_cannot_see_or_save_another_board(self):
         # IDOR: a user with no membership gets 404, never a conflict body
         # carrying that board's lanes.
@@ -147,6 +158,8 @@ class SaveBoardOrderTests(TestCase):
             {"board_order": {"reason": "sort", "sort_field": "x" * 201}},
             {"board_order": {"reason": "sort", "sort_field": "Name", "card_filters": ["a"] * 21}},
             {"board_order": {"reason": "sort", "sort_field": "Name", "card_filters": [3]}},
+            {"board_order": {"reason": "sort", "sort_field": "Na\x00me"}},
+            {"board_order": {"reason": "sort", "sort_field": "Name", "card_filters": ["Label: a\x00b"]}},
         ]
         for extra in bad:
             with self.subTest(extra=extra):
