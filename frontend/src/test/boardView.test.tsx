@@ -24,17 +24,19 @@ const mockSetSearchParams = vi.fn()
 // Capture DndContext props (onDragStart, onDragEnd, collisionDetection) so tests can invoke them directly.
 let capturedOnDragStart: ((e: DragStartEvent) => void) | undefined
 let capturedOnDragEnd: ((e: DragEndEvent) => void) | undefined
+let capturedOnDragCancel: (() => void) | undefined
 let capturedOnDragOver: ((e: DragOverEvent) => void) | undefined
 let capturedCollisionDetection: ((args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>) | undefined
 let capturedSensors: unknown[] | undefined
 
 import { loadRecent } from '../utils/filterRecent'
 vi.mock('@dnd-kit/core', () => ({
-  DndContext: ({ children, onDragStart, onDragEnd, onDragOver, collisionDetection, sensors }: { children: React.ReactNode; onDragStart?: (e: DragStartEvent) => void; onDragEnd?: (e: DragEndEvent) => void; onDragOver?: (e: DragOverEvent) => void; collisionDetection?: (args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>; sensors?: unknown[] }) => {
+  DndContext: ({ children, onDragStart, onDragEnd, onDragCancel, onDragOver, collisionDetection, sensors }: { children: React.ReactNode; onDragStart?: (e: DragStartEvent) => void; onDragEnd?: (e: DragEndEvent) => void; onDragCancel?: () => void; onDragOver?: (e: DragOverEvent) => void; collisionDetection?: (args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>; sensors?: unknown[] }) => {
     capturedSensors = sensors
     capturedOnDragStart = onDragStart
     capturedOnDragOver = onDragOver
     capturedOnDragEnd = onDragEnd
+    capturedOnDragCancel = onDragCancel
     capturedCollisionDetection = collisionDetection
     return <div>{children}</div>
   },
@@ -3744,6 +3746,25 @@ describe('BoardView', () => {
       const overlayCard = container.querySelector('[data-overlay="true"]')
       expect(overlayCard).toHaveTextContent('Dragged Card')
       expect(overlayCard).toHaveAttribute('data-in-done-column', expected)
+    })
+  })
+
+  describe('drag cancel (Escape)', () => {
+    it('a canceled lane drag clears the dragged lane: no overlay, and it says the move was canceled', () => {
+      render(<BoardView {...defaultProps()} />)
+      act(() => { capturedOnDragStart!({ active: { id: 'swim:20' } } as unknown as DragStartEvent) })
+      expect(screen.getByTestId('swimlane-drag-overlay')).toBeInTheDocument()
+      act(() => { capturedOnDragCancel!() })
+      expect(screen.queryByTestId('swimlane-drag-overlay')).not.toBeInTheDocument()
+      expect(screen.getByText('Move canceled')).toBeInTheDocument()
+    })
+
+    it('a canceled column drag hides the trash hint again', () => {
+      render(<BoardView {...defaultProps()} />)
+      act(() => { capturedOnDragStart!({ active: { id: 'col:10' } } as unknown as DragStartEvent) })
+      expect(screen.getByText('Hold ⌥ to delete')).toBeInTheDocument()
+      act(() => { capturedOnDragCancel!() })
+      expect(screen.queryByText('Hold ⌥ to delete')).not.toBeInTheDocument()
     })
   })
 
