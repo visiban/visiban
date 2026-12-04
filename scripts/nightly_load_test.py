@@ -1514,7 +1514,7 @@ def _self_test():
         run = {**good, "fixture": fx, **extra}
         if exc is not None:
             for _k in EXIT_OVERVIEW_CHECKS:
-                run.pop(_k)  # a failed measurement stores no figure
+                run.pop(_k, None)  # a failed measurement stores no figure; the margin has no key of its own
             run["failures"] = {c: _failure(exc) for c in EXIT_OVERVIEW_CHECKS}
         return {r["check"]: r for r in _evaluate_exit_run(run)}
 
@@ -1597,6 +1597,19 @@ def _self_test():
         if (_over_bar in _pd) is want or "Expected refusal" not in _pd \
                 or (not want and f"payload was {EXIT_OVERVIEW_PAYLOAD_BYTES} bytes" not in _pd):
             failures.append(f"overview refusal ({label}): the payload detail does not say why it passed or failed: {_pd}")
+
+    # The margin bar (#2854) under an expected refusal: exactly half the server's margin passes, one
+    # byte less fails and says why, though the same body is still under the 1 MiB bar.
+    _edge = EXIT_OVERVIEW_PAYLOAD_BYTES - EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES
+    for size, want in ((_edge, True), (_edge + 1, False)):
+        _run = {**good, "fixture": _over_fx, "overview_payload_bytes": size,
+                "failures": {c: _failure(_ov_exc(422, TOO_LARGE_CODE)) for c in EXIT_OVERVIEW_CHECKS}}
+        _run.pop("overview_peak_rss_mb")
+        _pr = {r["check"]: r for r in _evaluate_exit_run(_run)}
+        _md = _pr["overview_payload_margin_bytes"]["detail"]
+        if _pr["overview_payload_margin_bytes"]["passed"] is not want or not _pr["overview_payload_bytes"]["passed"] \
+                or "Expected refusal" not in _md or (f"payload was {size} bytes" in _md) is want:
+            failures.append(f"overview refusal (burst payload {size}): margin gave {_pr['overview_payload_margin_bytes']}")
 
     # The declared dict run_exit hands the ops carries the cap (#2622).
     _decl = _exit_declared(argparse.Namespace(fixture_scale=100, fixture_aged_generations=12, exit_max_movements=777))
@@ -2392,8 +2405,8 @@ EXIT_MIN_SWIMLANES = 1000
 EXIT_DEFAULT_MAX_MOVEMENTS = 150000
 _ANALYTICS_LIMITS_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir,
                                         "backend", "visiban", "analytics_limits.py")
-# The two records fed by the one overview open (#2622).
-EXIT_OVERVIEW_CHECKS = ("overview_peak_rss_mb", "overview_payload_bytes")
+# The records fed by the one overview open (#2622, #2854).
+EXIT_OVERVIEW_CHECKS = ("overview_peak_rss_mb", "overview_payload_bytes", "overview_payload_margin_bytes")
 EXIT_SUMMARY_PROBE = "summary_scale100_p95_ms"
 
 
@@ -2717,16 +2730,22 @@ def _evaluate_exit_run(m):
                 expected, why = _overview_refusal_expected(m.get("fixture"))
                 r["expected_refusal"] = expected
                 r["passed"] = expected
+                # The burst can still measure a payload (m[...] is max(open, burst)): one at or over
+                # the 1 MiB bar, or inside the margin (#2854), must not hide behind the refused open.
+                # An absent value passes.
+                burst = m.get("overview_payload_bytes") or 0
                 if expected and r["check"] == "overview_payload_bytes":
-                    # The burst can still measure a payload (m[...] is max(open, burst)): an over-1-MB
-                    # one must not hide behind the refused open. An absent value passes.
-                    r["passed"] = not (m.get(r["check"]) or 0) >= EXIT_OVERVIEW_PAYLOAD_BYTES
+                    r["passed"] = burst < EXIT_OVERVIEW_PAYLOAD_BYTES
+                elif expected and r["check"] == "overview_payload_margin_bytes":
+                    r["passed"] = _payload_margin(burst) >= EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES
                 if expected:
                     # The generic refusal text says the bar fails; here it does not, so say what happened.
                     r["detail"] = f"422 {TOO_LARGE_CODE}: refused by design, not measured. Expected refusal: {why}"
                     if not r["passed"]:
-                        r["detail"] += (f"; but the burst's overview payload was {m.get(r['check'])} bytes, "
-                                        f"at or over the {EXIT_OVERVIEW_PAYLOAD_BYTES}-byte bar")
+                        over = (f"leaving under the {EXIT_OVERVIEW_PAYLOAD_MIN_MARGIN_BYTES}-byte margin"
+                                if r["check"] == "overview_payload_margin_bytes"
+                                else f"at or over the {EXIT_OVERVIEW_PAYLOAD_BYTES}-byte bar")
+                        r["detail"] += f"; but the burst's overview payload was {burst} bytes, {over}"
                 else:
                     r["detail"] += f". Unexpected refusal: {why}"
         elif r["check"] == "over_cap_refused_cleanly":
