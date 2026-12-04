@@ -16,7 +16,8 @@ byte-for-byte unchanged:
 ``board_order``
     Why the order changed: a saved sort (``reason: "sort"``, with the field the
     lanes were sorted by and any card filters that shaped the counts), the
-    Undo of one (``"undo"``), or a restore (``"restore"``). It is recorded in
+    Undo of one (``"undo"``), a restore (``"restore"``), or a lane moved by hand
+    from its reorder handle (``"manual"``, #2701). It is recorded in
     the ``swimlane.reordered`` event payload together with the order the board
     had before, so Activity can say why the order is what it is and a later
     restore has the earlier order to put back. A personal sort never reaches
@@ -30,7 +31,7 @@ from visiban.request_shape import is_json_id
 
 from ..models import BoardEvent
 
-REASONS = ("sort", "undo", "restore")
+REASONS = ("sort", "undo", "restore", "manual")
 # Bounds on client-supplied labels: they are stored in the event feed and sent
 # to every board member, so they stay short and few.
 MAX_LABEL_LENGTH = 200

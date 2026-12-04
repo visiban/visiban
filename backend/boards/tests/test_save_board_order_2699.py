@@ -103,6 +103,15 @@ class SaveBoardOrderTests(TestCase):
         meta = BoardEvent.objects.get(board_id=self.board.pk).data["board_order"]
         self.assertEqual((meta["reason"], meta["sort_field"], meta["card_filters"]), ("undo", None, []))
 
+    def test_manual_move_records_reason_and_lanes_moved(self):
+        # #2701: a lane moved by hand writes the same event, so Activity can list it.
+        new = [self.ids[1], self.ids[0], *self.ids[2:]]
+        resp, _ = self._post(self.admin, {"order": new, "expected_order": self.ids, "board_order": {"reason": "manual"}})
+        self.assertEqual(resp.status_code, 200)
+        meta = BoardEvent.objects.get(board_id=self.board.pk).data["board_order"]
+        self.assertEqual((meta["reason"], meta["sort_field"], meta["lanes_moved"]), ("manual", None, 2))
+        self.assertEqual(meta["previous_order"], self.ids)
+
     def test_member_is_refused_and_nothing_is_written(self):
         resp, bcast = self._post(self.member, {
             "order": list(reversed(self.ids)), "expected_order": self.ids,

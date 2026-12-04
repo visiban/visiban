@@ -531,7 +531,7 @@ class SwimlaneViewSet(viewsets.ModelViewSet):
                         "event as `board_order` with `lanes_moved`, `previous_order` and `actor_name`."
                     ),
                     fields={
-                        "reason": serializers.ChoiceField(choices=["sort", "undo", "restore"]),
+                        "reason": serializers.ChoiceField(choices=["sort", "undo", "restore", "manual"]),
                         "sort_field": serializers.CharField(required=False, max_length=200, help_text="Required when reason is `sort`."),
                         "card_filters": serializers.ListField(
                             child=serializers.CharField(max_length=200), required=False, max_length=20,

@@ -2589,7 +2589,7 @@ same rule as checklist-item reorder, #1292.)*
 | Field | Type | Meaning |
 |---|---|---|
 | `expected_order` | list of integers, optional | The board order (every swimlane ID, in position order) the client built its preview from. When it no longer matches the stored order, nothing is written and the response is `409`. |
-| `board_order` | object, optional | Why the order changed: `{"reason": "sort", "sort_field": "Card count", "card_filters": ["Label: Renewal"]}`, `{"reason": "undo"}` or `{"reason": "restore"}`. `sort_field` is required for `sort`; `card_filters` lists the card filters that shaped a card-based sort key (at most 20, each at most 200 characters). An invalid value is a `400` and nothing is written. |
+| `board_order` | object, optional | Why the order changed: `{"reason": "sort", "sort_field": "Card count", "card_filters": ["Label: Renewal"]}`, `{"reason": "undo"}`, `{"reason": "restore"}`, or *(1.3+, #2701)* `{"reason": "manual"}` for a lane moved by hand (drag or keyboard) so Activity lists the move. `sort_field` is required for `sort`; `card_filters` lists the card filters that shaped a card-based sort key (at most 20, each at most 200 characters). An invalid value is a `400` and nothing is written. |
 
 When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and [change feed](events.md) row) gains a `board_order` object: the three fields above, plus `lanes_moved` (lanes whose place changed), `previous_order` (the IDs in the order they had before) and `actor_name`.
 

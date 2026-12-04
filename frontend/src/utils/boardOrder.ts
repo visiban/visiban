@@ -60,7 +60,7 @@ export function boardOrderHeading(sort: LaneSort, options: readonly LaneSortOpti
 
 /** The `board_order` object of a `swimlane.reordered` frame (#2699). */
 export interface BoardOrderEvent {
-  reason: "sort" | "undo" | "restore";
+  reason: "sort" | "undo" | "restore" | "manual";
   sort_field: string | null;
   card_filters: string[];
   lanes_moved: number;
@@ -73,6 +73,7 @@ export function boardOrderActivityText(e: BoardOrderEvent): string {
   const moved = `${e.lanes_moved} ${e.lanes_moved === 1 ? "lane" : "lanes"} moved`;
   if (e.reason === "undo") return "undid a board order change.";
   if (e.reason === "restore") return `restored the previous board order: ${moved}.`;
+  if (e.reason === "manual") return `changed the board order: ${moved}.`;
   const filters = e.card_filters.length ? `, counting cards matching ${e.card_filters.join(", ")}` : "";
   return `changed the board order: sorted by ${e.sort_field ?? "a field"}${filters}, ${moved}.`;
 }

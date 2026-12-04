@@ -88,8 +88,10 @@ function dispatch(e: KeyboardEvent): void {
  *   27 — saved-filter name input (FilterPanel, SavedFiltersDropdown)
  *   26 — Filter panel open editor; menus nested in a board popover (Lane filters, Lane order)
  *   25 — dropdowns (SelectDropdown, FilterBar, BulkActionToolbar) — via useDropdownEscape
+ *   25 — also the "Lanes are sorted" prompt on a lane's reorder handle (LANE_SORTED_PROMPT_ESCAPE_PRIORITY, #2701); false unless open
  *   24.5 — the Filter bar's chip editor popover (FilterChipEditor, #2741): under a dropdown inside it (25)
  *   24 — the Lane order phone sheet (LaneOrderControl)
+ *   22 — a lane picked up with Space on its reorder handle (LANE_PICKUP_ESCAPE_PRIORITY, useLaneReorder, #2701): puts it back; false unless a lane is picked up
  *   21 — inline board text fields (add-card, column/swimlane/board rename, search) — via useInlineEditEscape (#1860)
  *   20.5 — the Matrix cell panel (DimensionMatrixPeek, #2826): false unless focus is inside it
  *   20 — inline confirmation dialogs (bulk delete confirm), the navigation drawer (NavDrawer)
