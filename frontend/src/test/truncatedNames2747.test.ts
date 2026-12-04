@@ -143,6 +143,19 @@ describe('truncated names are not title-only (#2747)', () => {
     }
   }, 60_000)
 
+  // Without a gap and a fixed trailing item, a wrapped name runs into the date or checkbox beside it.
+  it('keeps a wrapped name clear of what sits beside it in Board Settings', () => {
+    const path = 'components/Board/BoardSettingsModal.tsx'
+    const source = sources[`../${path}`]
+    // The checkbox row of each hidden-column and hidden-lane toggle.
+    for (const name of ['{col.name}', '{lane.name}']) {
+      const row = source.slice(source.lastIndexOf('<label', source.indexOf(`  ${name}\n`)))
+      expect(row.slice(0, row.indexOf('>', row.indexOf('className'))), name).toContain('justify-between gap-3')
+    }
+    expect(source).toContain('justify-between gap-3 text-sm text-fg')
+    expect(classesRendering(path, '{new Date(entry.created_at).toLocaleString()}').join()).toContain('shrink-0')
+  })
+
   it('clips with a title only where the full text is reachable another way', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
   // Parses most of the component tree, which outruns the default timeout on a loaded CI runner.

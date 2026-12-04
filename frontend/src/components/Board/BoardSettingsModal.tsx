@@ -2466,11 +2466,11 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                     <ul className="flex flex-col divide-y divide-line">
                       {exportHistory.map((entry) => (
                         <li key={entry.id} className="py-2 flex flex-col gap-0.5">
-                          <div className="flex items-center justify-between text-sm text-fg">
+                          <div className="flex items-center justify-between gap-3 text-sm text-fg">
                             <span className="min-w-0 break-words">
                               {entry.actor ? userDisplayName(entry.actor) : "(deactivated user)"}
                             </span>
-                            <span className="font-mono text-xs text-fg-muted">
+                            <span className="shrink-0 font-mono text-xs text-fg-muted">
                               {new Date(entry.created_at).toLocaleString()}
                             </span>
                           </div>
@@ -2818,7 +2818,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           return (
                             <label
                               key={col.id}
-                              className="flex items-center justify-between py-2 border-b border-line/60 last:border-0 cursor-pointer group"
+                              className="flex items-center justify-between gap-3 py-2 border-b border-line/60 last:border-0 cursor-pointer group"
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: col.color }} />
@@ -2849,7 +2849,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
                           return (
                             <label
                               key={lane.id}
-                              className="flex items-center justify-between py-2 border-b border-line/60 last:border-0 cursor-pointer group"
+                              className="flex items-center justify-between gap-3 py-2 border-b border-line/60 last:border-0 cursor-pointer group"
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <span className="color-dot w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: lane.color }} />

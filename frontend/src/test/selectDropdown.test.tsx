@@ -399,6 +399,13 @@ describe('SelectDropdown', () => {
       expect(trigger).not.toHaveAttribute('aria-label')
     })
 
+    // #2747 — an unbroken label must be able to shrink the trigger, which break-words does not do.
+    it('wraps the label of a disabled trigger, breaking anywhere', () => {
+      render(<SelectDropdown value="a" onChange={() => undefined} options={options} disabled />)
+      expect(screen.getByText('Option A')).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
+      expect(screen.getByText('Option A')).not.toHaveClass('truncate')
+    })
+
     it('does not open the menu when disabled and clicked', async () => {
       render(
         <SelectDropdown

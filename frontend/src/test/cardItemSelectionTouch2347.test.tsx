@@ -18,6 +18,14 @@ describe('card selection checkbox on a device with no hover (#2347)', () => {
     expect(screen.getByText('First task')).toHaveClass(PAD)
   })
 
+  // jsdom has no layout: -5px each side of the 14px padding box measured 24px in Chromium.
+  it('has a 24px hit area on touch', () => {
+    render(<CardItem card={CARD} onSelect={vi.fn()} />)
+    expect(screen.getByRole('checkbox', { name: 'Select card First task' })).toHaveClass(
+      '[@media(hover:none)]:after:absolute', '[@media(hover:none)]:after:-inset-[5px]', "[@media(hover:none)]:after:content-['']",
+    )
+  })
+
   it('reserves the room on the whole Dense row', () => {
     render(<CardItem card={CARD} density="dense" onSelect={vi.fn()} />)
     expect(screen.getByTestId('card-dense-row')).toHaveClass(PAD)

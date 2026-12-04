@@ -971,6 +971,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
           aria-checked={selected}
           tabIndex={0}
           className={`absolute top-[7px] right-1 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
+            [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-[5px] [@media(hover:none)]:after:content-['']
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
             ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"}
           `}

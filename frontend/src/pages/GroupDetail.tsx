@@ -1690,7 +1690,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         {boardIcon}
-                        <span className="font-medium flex-1 min-w-0 break-words">{b.name}</span>
+                        <span className="font-medium flex-1 min-w-[8ch] break-words">{b.name}</span>
                         <BoardGroupPath
                           ancestors={b.group_detail?.ancestors ?? []}
                           currentGroupId={groupId}
@@ -1810,14 +1810,14 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
       ) : (
         <ul id="group-members-list" className={`mt-3 flex flex-col gap-2 ${membersOpenPhone ? "" : "max-sm:hidden"}`}>
           {members.map((m) => (
-            <li key={m.user.id} className="flex items-center gap-2 min-w-0">
+            <li key={m.user.id} className="flex flex-wrap items-center gap-2 min-w-0">
               <Avatar user={m.user} size="sm" />
-              <span className="min-w-0 flex-1 break-words text-sm text-fg">{memberName(m)}</span>
+              <span className="min-w-[8ch] flex-1 break-words text-sm text-fg">{memberName(m)}</span>
               <span className="shrink-0 text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap capitalize">
                 {m.user.id === group.owner.id ? "Owner" : m.role}
               </span>
               {m.is_inherited && m.inherited_from && (
-                <span className="shrink-0 text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap">↑ {m.inherited_from}</span>
+                <span className="min-w-0 break-words text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded">↑ {m.inherited_from}</span>
               )}
             </li>
           ))}
@@ -1853,7 +1853,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
           return (
             <li key={m.user.id}>
               <ListRow>
-                <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-[calc(8ch+2rem)] flex-1">
                   <Avatar user={m.user} size="sm" />
                   <div className="min-w-0">
                     <p className={`text-sm break-words ${m.is_inherited ? "text-fg-secondary" : "text-fg"}`}>{memberName(m)}</p>
@@ -1864,16 +1864,16 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                   </div>
                 </div>
                 {m.is_inherited ? (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
                     {m.has_all_content_access === true ? (
                       <GroupFullAccessChip userId={m.user.id} role={m.role} describeRole />
                     ) : (
                       <span className="text-xs text-fg-secondary capitalize">{m.role}</span>
                     )}
-                    <span className="text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded whitespace-nowrap">↑ {m.inherited_from}</span>
+                    <span className="min-w-0 break-words text-xs bg-surface-hover text-fg-secondary px-1.5 py-0.5 rounded">↑ {m.inherited_from}</span>
                   </div>
                 ) : canManage ? (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
                     {m.has_all_content_access === true && (
                       // All-content access resolves to full access before any
                       // membership is consulted, so the chip states the
@@ -1913,7 +1913,7 @@ export default function GroupDetail({ user, onLogout, onUserUpdated, onStarToggl
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
                     {m.has_all_content_access === true ? (
                       <GroupFullAccessChip userId={m.user.id} role={m.role} />
                     ) : (
