@@ -24,6 +24,11 @@ interface Args {
   /** Applies a server-ordered lane list to board state (the socket handler's updater). */
   applySwimlaneOrder: (lanes: Swimlane[]) => void;
   notify: ToastApi["notify"];
+  /**
+   * The order on screen when it differs from `laneSort.ordered`: a held or
+   * frozen live order (#2700). What is saved is always the order shown.
+   */
+  shownOrder?: readonly Swimlane[];
 }
 
 /**
@@ -35,7 +40,7 @@ interface Args {
  * from; a 409 means another admin changed it, so the board takes their order,
  * the preview rebuilds from it and the admin decides again.
  */
-export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, applySwimlaneOrder, notify }: Args) {
+export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, applySwimlaneOrder, notify, shownOrder }: Args) {
   const [restoreFocus, setRestoreFocus] = useState<(() => HTMLElement | null) | null>(null);
   const open = useCallback((restoreFocusTo: () => HTMLElement | null) => setRestoreFocus(() => restoreFocusTo), []);
   // "Restore previous board order" (#2699, canvas 3f): the order a board-order change replaced.
@@ -46,7 +51,8 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
   );
   const close = useCallback(() => { setRestoreFocus(null); setRestoreFrom(null); }, []);
 
-  const { sort, options, ordered, noValueIds, setSort } = laneSort;
+  const { sort, options, noValueIds, setSort } = laneSort;
+  const ordered = shownOrder ?? laneSort.ordered;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const cardFilters = useMemo(
     () => (main && sortDependsOnCards(main) && cardFilterLabels.length > 0 ? { field: main.label, filters: [...cardFilterLabels] } : null),
