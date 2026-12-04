@@ -1055,8 +1055,8 @@ BOARDS = [
         "relations": [],
         "external_refs": {},
     },
-    # A multi-site rollout showcase (#1406), appended last so no earlier board
-    # moves. Its swimlane entity is the rollout WAVE (a batch of customer sites
+    # A multi-site rollout showcase (#1406), appended after the boards above so no
+    # earlier board moves (the gallery boards, #2774, are appended after it). Its swimlane entity is the rollout WAVE (a batch of customer sites
     # cut over together), which neither Property Management (property / unit /
     # vendor), Sales Territory (account / deal) nor the Customer Implementation
     # board (one lane per customer) uses. Cards are the readiness work for a wave,

@@ -551,13 +551,14 @@ def _board_scoped(model, pk, board, error):
 
     ``pk`` is often the raw client value (``column_id``/``swimlane_id`` in a
     request body), so it may not be an integer at all. The ORM raises
-    ``ValueError``/``TypeError`` on the lookup for such a value; that is a row that
+    ``ValueError``/``TypeError`` on the lookup for such a value, and ``OverflowError``
+    for JSON's ``1e999`` (float infinity, #2872); that is a row that
     does not exist, answered 404 like any other miss, not an unhandled 500
     (#1585 — the schema fuzzer sends exactly this to ``move/``).
     """
     try:
         return model.objects.get(pk=pk, board=board)
-    except (model.DoesNotExist, ValueError, TypeError):
+    except (model.DoesNotExist, ValueError, TypeError, OverflowError):
         raise error() from None
 
 

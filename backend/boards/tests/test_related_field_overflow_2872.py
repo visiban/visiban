@@ -66,6 +66,20 @@ class RelatedFieldOverflowTests(TestCase):
                     self._assert_field_400(method, url, body, field)
                     self._assert_nothing_written()
 
+    def test_card_move(self):
+        # move/ resolves these ids itself, not through a serializer field, so an
+        # unrepresentable id is the same 404 as any other row that does not exist.
+        valid = {"column_id": str(self.column.pk), "swimlane_id": str(self.lane.pk)}
+        for number in ("1e999", "-1e999"):
+            for field in valid:
+                body = "{" + ", ".join(f'"{k}": {v}' for k, v in {**valid, field: number}.items()) + "}"
+                with self.subTest(field=field, number=number):
+                    response = self.client.post(
+                        f"{self.card_url}move/", body, content_type="application/json",
+                    )
+                    self.assertEqual(response.status_code, 404, response.content)
+                    self._assert_nothing_written()
+
     def test_accepted_values_are_unchanged(self):
         # Spellings DRF already accepted for a pk still work.
         for column in (f'"{self.column.pk}"', f"{self.column.pk}.0", str(self.column.pk)):

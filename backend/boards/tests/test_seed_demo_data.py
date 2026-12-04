@@ -849,8 +849,9 @@ class SeedDemoSiteTests(TestCase):
     #: #1389/#1412/#1406: eight showcase boards, each a different workflow and swimlane entity
     #: (Sales Territory (Overlay) deliberately overlaps Sales Territory — #1412
     #: supersedes #1406's "keep the roster at six" decision at the user's
-    #: explicit direction). Rollout Waves (#1406) is seeded last, after the
-    #: other boards below, but is held to every #1363 showcase rule here.
+    #: explicit direction). Rollout Waves (#1406) is seeded after the other
+    #: boards below (only the gallery boards, #2774, follow it), but is held to
+    #: every #1363 showcase rule here.
     BOARD_NAMES = [
         "Software Team", "Property Management", "Construction",
         "Sales Territory", "Sales Territory (Overlay)", "Content Moderation", "Logistics Exceptions",
