@@ -1017,4 +1017,13 @@ describe('SwimlaneRow band slots (#2663)', () => {
     expect(group()).toHaveTextContent('Field 3')
     expect(screen.getByRole('button', { name: 'Show 1 more fields for Customer A' })).toBeInTheDocument()
   })
+
+  it('outlines the band of a lane that just moved (#2700), and no other', () => {
+    const { rerender } = render(<SwimlaneRow {...defaultProps()} outlined />)
+    expect(screen.getByTestId('swimlane-band')).toHaveAttribute('data-lane-outlined', 'true')
+    expect(screen.getByTestId('swimlane-band').className).toContain('ring-primary-emphasis')
+    rerender(<SwimlaneRow {...defaultProps()} />)
+    expect(screen.getByTestId('swimlane-band')).not.toHaveAttribute('data-lane-outlined')
+    expect(screen.getByTestId('swimlane-band').className).not.toContain('ring-primary-emphasis')
+  })
 })
