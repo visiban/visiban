@@ -6,7 +6,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type { CardChildrenColumn, ChildrenView, ChildrenViewBoard, ChildrenViewChild, ChildrenViewLane, ChildrenViewRow } from "../../types";
 import {
   CHILDREN_MODE_ESCAPE_PRIORITY, LARGE_LANE_PARENTS, blockedDays, cellName, changesPillText, childBoardSwitchLabel, childBoardSwitchName, childCardName, columnOverLimit, compactRowLabel, foldLabel,
-  columnHeadCaption, columnMeterPct, holdRowOrder, isFoldedRow, laneBandName, laneBlockedLabel, laneIdleLabel, laneLink, laneSubtitle, laneTotalLabel, laneTotalParts, phoneHiddenLabel, lockedRowText, moreParentsLabel,
+  columnHeadCaption, columnMeterPct, emptyLaneNames, holdRowOrder, isFoldedRow, laneBandName, laneBlockedLabel, laneIdleLabel, laneLink, laneSubtitle, laneTotalLabel, laneTotalParts, phoneHiddenLabel, lockedRowText, moreParentsLabel,
   parentsLabel, pendingRowChanges, isBlockedColumnName, phoneBlockedColumnNote, phoneColumnCount, phoneEmptyCellText, rowDoneLabel, shownInProgress, visibleChildren, type ChildrenModeOptions,
   addPage, frontierLane, pageRowCount, type LaneRows, type LaneStore,
 } from "../../utils/childrenMode";
@@ -15,7 +15,7 @@ import { ChildMovePopover } from "../Card/CardChildrenTab";
 import { WRITE_ROLES, moveTargetState } from "../Card/cardChildren";
 import ChildStateBar from "../Card/ChildStateBar";
 import Avatar from "../Common/Avatar";
-import OverflowMenu from "../Layout/OverflowMenu";
+import OverflowMenu, { type OverflowItem } from "../Layout/OverflowMenu";
 
 /**
  * Children mode on the Board tab (#2370, planned sections #2550; canvas 6a/6b/7/8 §3): one row per parent, grouped
@@ -69,6 +69,10 @@ interface Props {
 
 // 44px on phone and under a coarse pointer at any width; 32px only for a fine pointer from `sm` up (#2370 ruling).
 const tgt = "min-h-11 sm:[@media(pointer:fine)]:min-h-8";
+// The desktop band's Focus and Copy link (#2862): drawn on band hover or keyboard focus anywhere in the band,
+// while the lane menu is open (its items take focus in a portal), and always where there is no hover. Opacity
+// only, so Tab still reaches them.
+const REVEAL = "opacity-0 group-hover/lane:opacity-100 group-focus-within/lane:opacity-100 group-has-[[aria-haspopup][aria-expanded=true]]/lane:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100";
 const FOCUS = "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
 interface Stop { r: number; c: number; i: number; key: string }
@@ -161,6 +165,8 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const [active, setActive] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState<string>("");
   const [copiedLane, setCopiedLane] = useState<{ id: number; ok: boolean } | null>(null);
+  // The collapsed empty-lanes row (#2862): shown or hidden for this visit only, never saved.
+  const [showEmptyLanes, setShowEmptyLanes] = useState(false);
   const [moreError, setMoreError] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -454,6 +460,11 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const lanes = focusLane == null ? head.lanes : head.lanes.filter((l) => l.id === focusLane);
   // A board with no parent rows anywhere says so once, instead of a column of empty bands (#2370 fix A6).
   const empty = head.lanes.every((l) => l.parents === 0);
+  // Two or more lanes with nothing in them share one row (#2862). A focused or linked lane is always drawn: the
+  // reader asked for it by name. The Cards-mode collapsed-lanes strip (#2338) never renders in this mode.
+  const emptyLanes = focusLane != null ? [] : lanes.filter((l) => l.parents === 0 && l.hidden === 0 && l.id !== laneId);
+  const grouped = emptyLanes.length >= 2 ? new Set(emptyLanes.map((l) => l.id)) : null;
+  const drawnLanes = grouped && !showEmptyLanes ? lanes.filter((l) => !grouped.has(l.id)) : lanes;
 
   const renderChild = (child: ChildrenViewChild, colName: string, stop: Stop, gridKey: string, focusProps: (s: Stop) => object, row: ChildrenViewRow, board: ChildrenViewBoard) => {
     const days = blockedDays(child);
@@ -873,7 +884,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           <p className="mt-1 text-sm text-fg-secondary">Add a child from a card&apos;s Children tab, and its parent shows here under its lane.</p>
         </div>
       )}
-      {!empty && lanes.map((lane) => {
+      {!empty && drawnLanes.map((lane) => {
         const isCollapsed = collapsed.has(lane.id);
         const st = laneRows[lane.id];
         const rowsHere = st?.rows ?? [];
@@ -906,34 +917,38 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         };
         const total = laneTotalParts(lane);
         const idle = isCollapsed ? laneIdleLabel(lane, stalenessDays) : null;
+        const focused = focusLane === lane.id;
+        const copiedHere = copiedLane?.id === lane.id;
+        // Lane actions (#2862): Focus and Copy link as buttons, and the same two in the ⋮ for every role, so touch
+        // and occasional users find them. The writing items follow, only when the board passes their handlers.
+        const menuItems: OverflowItem[] = [
+          ...(onFocusLane ? [{ id: "focus", label: focused ? "Exit focus" : "Focus lane", onSelect: () => onFocusLane(focused ? null : lane.id) }] : []),
+          { id: "copy-link", label: "Copy link", onSelect: () => void copyLink(lane) },
+          ...(onEditLane ? [{ id: "edit", label: "Edit swimlane…", separatorBefore: true, onSelect: () => onEditLane(lane.id) }] : []),
+          ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", separatorBefore: !onEditLane, onSelect: onEditFieldOrder }] : []),
+        ];
         const actions = (
           <>
-            {/* Lane actions beside the name: Focus (everyone), Copy link (this mode only), the admin ⋮. */}
             {onFocusLane && (
               <button
                 type="button"
-                aria-pressed={focusLane === lane.id}
+                aria-pressed={focused}
                 aria-label={`Focus on ${lane.name}`}
-                onClick={() => onFocusLane(focusLane === lane.id ? null : lane.id)}
-                className={`${FOCUS} ${tgt} px-2 text-xs rounded border ${focusLane === lane.id ? "border-info text-info-on-tint bg-info/10" : "border-line-strong text-fg-secondary hover:bg-surface-hover hover:text-fg"}`}
+                onClick={() => onFocusLane(focused ? null : lane.id)}
+                className={`${FOCUS} ${tgt} px-2 text-xs rounded border ${focused ? "border-info text-info-on-tint bg-info/10" : `border-line-strong text-fg-secondary hover:bg-surface-hover hover:text-fg ${phone ? "" : REVEAL}`}`}
               >
                 Focus
               </button>
             )}
-            <button type="button" onClick={() => void copyLink(lane)} aria-label={copiedLane?.id === lane.id ? undefined : `Copy link to ${lane.name}`} className={`${FOCUS} ${tgt} px-2 text-xs text-fg-secondary rounded border border-line-strong hover:bg-surface-hover hover:text-fg`}>
-              {copiedLane?.id === lane.id ? (copiedLane.ok ? "Link copied" : "Copy link") : "Copy link"}
+            <button type="button" onClick={() => void copyLink(lane)} aria-label={copiedHere ? undefined : `Copy link to ${lane.name}`} className={`${FOCUS} ${tgt} px-2 text-xs text-fg-secondary rounded border border-line-strong hover:bg-surface-hover hover:text-fg ${phone || copiedHere ? "" : REVEAL}`}>
+              {copiedHere && copiedLane.ok ? "Link copied" : "Copy link"}
             </button>
-            {copiedLane?.id === lane.id && !copiedLane.ok && <span className="text-xs text-danger">Couldn&apos;t copy the link</span>}
-            {onEditLane && (
-              <OverflowMenu
-                ariaLabel={`Actions for swimlane "${lane.name}"`}
-                triggerClassName={`${FOCUS} inline-flex items-center justify-center min-w-11 sm:[@media(pointer:fine)]:min-w-8 ${tgt} rounded text-fg-secondary hover:text-fg hover:bg-surface-hover`}
-                items={[
-                  { id: "edit", label: "Edit swimlane…", onSelect: () => onEditLane(lane.id) },
-                  ...(onEditFieldOrder ? [{ id: "field-order", label: "Change field order…", onSelect: onEditFieldOrder }] : []),
-                ]}
-              />
-            )}
+            {copiedHere && !copiedLane.ok && <span className="text-xs text-danger">Couldn&apos;t copy the link</span>}
+            <OverflowMenu
+              ariaLabel={`Actions for swimlane "${lane.name}"`}
+              triggerClassName={`${FOCUS} inline-flex items-center justify-center min-w-11 sm:[@media(pointer:fine)]:min-w-8 ${tgt} rounded text-fg-secondary hover:text-fg hover:bg-surface-hover`}
+              items={menuItems}
+            />
           </>
         );
         const toggleLane = () => {
@@ -973,7 +988,7 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                 {!isCollapsed && <div data-testid="children-lane-actions" className="flex flex-wrap items-center gap-2 border-t border-line-subtle px-3 pb-2.5 pt-2">{actions}</div>}
               </div>
             ) : (
-            <div role="group" aria-label={laneBandName(lane)} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
+            <div role="group" aria-label={laneBandName(lane)} className="group/lane flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 pr-3 py-1 rounded-lg border border-line-strong bg-surface">
               <h3 className="m-0">
                 <button
                   type="button"
@@ -987,8 +1002,6 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
                   {lane.name}
                 </button>
               </h3>
-              {/* A collapsed band is its name and totals only (canvas 6a); the actions return with the lane. */}
-              {!isCollapsed && actions}
               <span className="text-xs text-fg-secondary">{isCollapsed ? parentsLabel(lane.parents) : laneSubtitle(lane)}</span>
               <ChildStateBar counts={lane} className="w-52" />
               <span className="text-xs text-fg-secondary">
@@ -997,7 +1010,10 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
               </span>
               {lane.blocked > 0 && <span className="text-xs text-danger font-semibold"><span aria-hidden="true">⊘</span> {laneBlockedLabel(lane)}</span>}
               {idle && <span className="text-xs text-warning font-semibold">{idle}</span>}
-              {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-xs text-fg-secondary lg:ml-auto"><LockIcon />+{lane.hidden} on a board you can&apos;t open</span>}
+              {lane.hidden > 0 && <span className="inline-flex items-center gap-1 text-xs text-fg-secondary"><LockIcon />+{lane.hidden} on a board you can&apos;t open</span>}
+              {/* A collapsed band is its name and totals only (canvas 6a); the actions return with the lane, at the
+                  band's end (#2763 artboard), so a hidden Focus or Copy link never leaves a gap mid-line. */}
+              {!isCollapsed && <div className="ml-auto flex items-center gap-2">{actions}</div>}
             </div>
             )}
             {!isCollapsed && (
@@ -1070,6 +1086,23 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
           </section>
         );
       })}
+      {!empty && grouped && (
+        <div data-testid="children-empty-lanes" className="mx-3 mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 px-3 py-1 rounded-lg border border-line bg-surface">
+          <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${showEmptyLanes ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
+          <span className="text-sm text-fg">{grouped.size} empty lanes</span>
+          <span className="min-w-0 break-words text-[13px] text-fg-secondary">{emptyLaneNames(emptyLanes.map((l) => l.name))}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setShowEmptyLanes((v) => !v);
+              setCopied(showEmptyLanes ? `${grouped.size} empty lanes hidden` : `Showing ${grouped.size} empty lanes`);
+            }}
+            className={`${FOCUS} ${tgt} ml-auto px-2 text-[13px] text-link rounded hover:bg-surface-hover`}
+          >
+            {showEmptyLanes ? "Hide empty lanes" : <>Show<span className="sr-only"> empty lanes</span></>}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

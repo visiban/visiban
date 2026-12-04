@@ -101,7 +101,7 @@ describe('Children mode ways in and band (#2370 items 1, 2, 3, 8, 10)', () => {
     expect(screen.getAllByRole('meter')).toHaveLength(1)
   })
 
-  it('the band has Focus for everyone, Copy link, and the admin ⋮ only for admins', async () => {
+  it('the band has Focus and Copy link for everyone, and the ⋮ adds the writing items only for admins', async () => {
     getChildrenView.mockResolvedValue(view())
     const onFocusLane = vi.fn()
     const onEditLane = vi.fn()
@@ -111,7 +111,11 @@ describe('Children mode ways in and band (#2370 items 1, 2, 3, 8, 10)', () => {
     expect(focus).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(focus)
     expect(onFocusLane).toHaveBeenCalledWith(3)
-    expect(screen.queryByRole('button', { name: 'Actions for swimlane "Acme Corp"' })).toBeNull()
+    // The ⋮ is there for every role (#2862), with only the items that do not write.
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for swimlane "Acme Corp"' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Focus lane', 'Copy link'])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Focus lane' }))
+    expect(onFocusLane).toHaveBeenLastCalledWith(3)
     unmount()
     // Focus is its own prop, never the shared ?lane= link (#2370 fix A1).
     render(<ChildrenModeView {...base} laneId={null} focusLaneId={3} onFocusLane={onFocusLane} onEditLane={onEditLane} onEditFieldOrder={onEditFieldOrder} />)
@@ -121,11 +125,15 @@ describe('Children mode ways in and band (#2370 items 1, 2, 3, 8, 10)', () => {
     expect(pressed).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(pressed)
     expect(onFocusLane).toHaveBeenLastCalledWith(null)
-    // Order beside the name: Focus, Copy link, ⋮.
+    // Order at the band's end: Focus, Copy link, ⋮.
     const copy = screen.getByRole('button', { name: 'Copy link to Acme Corp' })
     const menu = screen.getByRole('button', { name: 'Actions for swimlane "Acme Corp"' })
     expect(pressed.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(copy.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(menu)
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Exit focus', 'Copy link', 'Edit swimlane…', 'Change field order…'])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Exit focus' }))
+    expect(onFocusLane).toHaveBeenLastCalledWith(null)
     await userEvent.click(menu)
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit swimlane…' }))
     expect(onEditLane).toHaveBeenCalledWith(3)
