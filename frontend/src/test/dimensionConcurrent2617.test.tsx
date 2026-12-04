@@ -198,10 +198,11 @@ describe("Last value change", () => {
 });
 
 describe("History pointer", () => {
-  it("says plan edits are in History and links to it", () => {
+  it("says Plan edits are in History and links to it", () => {
     const onOpenHistory = vi.fn();
     render(<CardDimensionsSection {...props} onOpenHistory={onOpenHistory} card={card(plan())} />);
-    expect(screen.getByText(/plan edits are in/)).toHaveTextContent("Last value change and Value history list value changes only; plan edits are in History.");
+    expect(screen.getByText("Plans save when you leave a field. Last value change and Value history list value changes only.")).toBeInTheDocument();
+    expect(screen.getByText(/Plan edits are in/)).toHaveTextContent("Plan edits are in History.");
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(onOpenHistory).toHaveBeenCalled();
   });
@@ -209,6 +210,6 @@ describe("History pointer", () => {
   it("is plain text without a History handler", () => {
     render(<CardDimensionsSection {...props} card={card(plan())} />);
     expect(screen.queryByRole("button", { name: "History" })).toBeNull();
-    expect(screen.getByText(/plan edits are in History\./)).toBeInTheDocument();
+    expect(screen.getByText(/Plan edits are in History\./)).toBeInTheDocument();
   });
 });
