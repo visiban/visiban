@@ -430,9 +430,11 @@ test.describe('board phone layout', () => {
   })
 
   test('the tab strip fade is on at 280px once the Lens tab mounts late, with no scroll (#2395)', async ({ page }) => {
-    // The late-tab observer (#2395) needs a strip that honestly overflows. The History tab (#2763) and the
-    // Analytics Beta chip (#2647) are gone, and the four plain-text tabs (284px on Linux) fit the 296px strip
-    // at 320px. 280px leaves a 256px strip, so they overflow with room to spare for font differences.
+    // This does not exercise the late-tab observer (#2395): the strip already overflows before Lens mounts, so
+    // it only checks the fade stays on at rest after Lens appears (#2876). The unit test in
+    // src/test/boardView.test.tsx covers the observer. The History tab (#2763) and the Analytics Beta chip
+    // (#2647) are gone, and the four plain-text tabs (284px on Linux) fit the 296px strip at 320px, so 280px
+    // (a 256px strip) is used to keep an overflow with room to spare for font differences.
     await page.setViewportSize({ width: 280, height: 700 })
     const lensUser = { ...USER, git_lens_enabled: true }
     await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, async (route) => {
@@ -449,7 +451,7 @@ test.describe('board phone layout', () => {
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     await expect(page.getByRole('button', { name: 'Lens', exact: true })).toBeAttached({ timeout: 15_000 })
     const strip = page.getByTestId('view-tab-strip')
-    // The strip's first child grows with its tabs, so the observer sees the late tab.
+    // The strip's first child sizes to its tabs, so it is wider than the strip here.
     await expect(strip).toHaveAttribute('data-fade', 'true')
     const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft, child: (el.firstElementChild as HTMLElement).offsetWidth }))
     expect(m.left).toBe(0)
