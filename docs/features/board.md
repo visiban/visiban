@@ -15,7 +15,9 @@ Pick a template in the **Create Board** modal, then drag cards between cells. Ev
 
 ## Board creation
 
-Pick a template in the **Create Board** modal. Ten are available (Sales Pipeline, Customer Support, Product Roadmap, Project Delivery, Hiring & Recruiting, and more), each with a tailored column layout and a first swimlane so you can start working right away.
+Pick a template in the **Create Board** modal. Ten are available (Sales Pipeline, Customer Support, Customer Success, Simple Kanban, Product Roadmap, Project Delivery, Content Production, Hiring & Recruiting, Legal & Compliance, and Infrastructure & DevOps), each with a tailored column layout. The modal also asks for the first swimlane, using the template's label (for example "Account" for Sales Pipeline).
+
+Check **Set as my default board** to have the new board open when you log in.
 
 No template fit? Select **Blank Board**. It creates no columns at all, so you build the layout yourself.
 
@@ -60,7 +62,7 @@ Swimlanes represent entities moving through your pipeline (customers, projects, 
 
 - a collapse chevron (it points down when expanded and turns to point right when collapsed);
 - a small square in the swimlane color, then the name in larger semibold type (admins also see the contact email, and a set [health status](health-status.md#lane-status) follows the name);
-- the Band fields as `Label value` pairs (the first two by default, also on a board set up before 1.3), up to six, [as many as the screen fits](custom-fields.md#band-fit), then a **Show N more** link-style button (shown when the lane has fields beyond its Band fields, or when the Band fields share one line and a long value may be cut off; it opens an aligned grid of the Details fields, then any Hidden on band, with labels in a fixed column and **—** for an unset value, inside the band; see [Swimlane fields in the lane band](custom-fields.md#swimlane-fields-in-the-lane-band));
+- the Band fields as `Label value` pairs (the first two by default, also on a board set up before 1.3), up to six, [as many as the screen fits](swimlane-fields.md#band-fit), then a **Show N more** link-style button (shown when the lane has fields beyond its Band fields, or when the Band fields share one line and a long value may be cut off; it opens an aligned grid of the Details fields, then any Hidden on band, with labels in a fixed column and **—** for an unset value, inside the band; see [Swimlane fields in the lane band](swimlane-fields.md#swimlane-fields-in-the-lane-band));
 - at the right: **N overdue** and **N stale** (each omitted when zero), the [row limit](#swimlane-limits) line when the row has one, and the swimlane rollup total (`$413k open`) when the board has chosen one.
 
 The band wraps onto a second line when it runs out of room. The name is cut short only when it alone is wider than the band; the full name shows when you hover it. A lane showing more than two Band fields stays on one line instead: the name and long values are shortened to fit. The drag handle, the **Focus** button and, for admins, the **⋮** menu sit next to the swimlane name and appear when you hover over the band or move keyboard focus to them. On a touch device, which has no hover, they are always shown. **Focus** shows only that swimlane. The **⋮** menu (**Actions for swimlane**) holds **Edit swimlane…** and **Change field order…**. On a phone, the swimlane's action row has **Edit** and **Field order** buttons for admins.
@@ -311,7 +313,7 @@ Public share links show no parent line. On a phone the picker opens as a full-sc
 
 ## Dimension matrix
 
-*Added in 1.3* (#1924). The matrix is a third layout of the **Board** tab, beside **Cards** and **Children**: one row per card and one column per [dimension field](custom-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
+*Added in 1.3* (#1924). The matrix is a third layout of the **Board** tab, beside **Cards** and **Children**: one row per card and one column per [dimension field](dimension-fields.md#dimension-fields-13), so you can see patterns across cards, such as which cards have no plan owner on a dimension, where one dimension is stuck, or how many cards are blocked on the same thing. It is read-only.
 
 - **Opening it.** Pick **Matrix** in the **Show** switch at the start of the board toolbar. It is offered when the board has at least one dimension field; a board admin also sees it on a board with none (except on a phone), where it opens on "This board has no dimensions yet" with **Set up dimensions** (Board settings › Card fields). Members on such a board see "Ask a board admin to add one". `?layout=matrix` links to it, and the choice is remembered per board in your browser.
 - **Rows.** The pinned first column shows the card title, then its column, the assignee's initials, "N children" on a parent board, and its health: "N need attention" (warning icon) when a dimension is open and its plan's target date has passed, else "Sitting N d" when no dimension has changed for the board's [staleness threshold](notifications.md#staleness-threshold), else "Moving".
@@ -442,7 +444,7 @@ Cards are calm so the urgent ones stand out. The bold title is the text before `
 
 > **Added in 1.1** — replaces the previous per-user *hide field* toggles (Labels / Due date / Assignee / Priority badge / Last moved).
 
-A board admin chooses one of three layouts in **Board Settings → Display → Card density**. Density does not change the swimlane band, which shows the first two lane fields at every tier (since 1.3, #2303; once a board has explicit [Show settings](custom-fields.md#choosing-where-each-field-shows-band-details-hidden), it shows its Band fields instead):
+A board admin chooses one of three layouts in **Board Settings → Display → Card density**. Density does not change the swimlane band, which shows the first two lane fields at every tier (since 1.3, #2303; once a board has explicit [Show settings](swimlane-fields.md#choosing-where-each-field-shows-band-details-hidden), it shows its Band fields instead):
 
 | Tier | Best for | What appears on the card face |
 |---|---|---|
@@ -508,7 +510,7 @@ The panel contains all editable fields plus three tabs:
 - **Comments** — the card's discussion thread.
 - **History** — the full movement and activity timeline. See [Card History](card-history.md).
 
-**Move button:** the panel header includes a **Move** button next to the column name in the breadcrumb row (visible to members and above). It opens a **Move to** popover to move the card to a different column and/or swimlane without closing the panel: select the destination swimlane and column from the dropdowns, then click **Move**.
+**Move button:** the panel header includes a **Move** button next to the column name in the breadcrumb row (visible to members and above). A dot marks the button until you first use it. It opens a **Move to** popover to move the card to a different column and/or swimlane without closing the panel: select the destination swimlane and column from the dropdowns, then click **Move**.
 
 - WIP and weight limits are enforced the same way as drag-and-drop moves.
 - When a limit blocks the move, the popover names the column and shows the limit's numbers.
@@ -524,7 +526,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 | Assignee | Any board member |
 | Labels | Board-scoped, multi-select; displayed on the card as truncated pills (up to 7 characters) |
 | Due date | Optional date; past dates are disabled in the picker; shown on the card in the status line (for example *Overdue Nov 12* or *Due in 3 days*) with a flag icon; only an overdue card has a colored (red) border |
-| Weight | Numeric effort estimate (default 1) |
+| Weight | Numeric effort estimate (default 1). At Standard [density](#card-density) the card face shows it only when it is above 1 |
 | Checklist | Sub-tasks with checked/unchecked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle. A line under the add-item field reads "Steps for this card only."; on a card that can have children it adds "For work with its own workflow on another board, use the Children tab." For work that needs its own workflow, or a check every card in the column needs, see [Breaking work down: which tool?](breaking-work-down.md) |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
 | Comments | Threaded, visible to all board members; type `@` to mention a member; timestamps show relative time ("5m ago", "3h ago") for recent comments and full date + time for older ones |
@@ -754,7 +756,7 @@ The filter row is a search landmark named **Board filters** (it was "Card filter
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a board with many swimlanes (one per account, say), **Lane filters** in the filter bar hides the lanes whose name, contact email, health status, or own [swimlane field](custom-fields.md#swimlane-row-custom-fields) values don't match your rules. Card filters still apply inside the lanes that remain; the two are combined with And.
+On a board with many swimlanes (one per account, say), **Lane filters** in the filter bar hides the lanes whose name, contact email, health status, or own [swimlane field](swimlane-fields.md#swimlane-row-custom-fields) values don't match your rules. Card filters still apply inside the lanes that remain; the two are combined with And.
 
 1. Click **Lane filters** to open the rule builder, then **+ Add filter**.
 2. Pick a field, then a value or range. The field list starts with three **built-in** fields ([#2336](https://gitlab.com/visiban/visiban/-/issues/2336), [#2247](https://gitlab.com/visiban/visiban/-/issues/2247)), **Lane name**, **Contact email** and **Health**, then the board's swimlane fields in board order; when both kinds are listed they sit under **Built-in** and **Custom fields** headings. If a swimlane field has the same name as a built-in, the built-in reads, for example, **Lane name (built-in)**.
@@ -772,7 +774,7 @@ Rules apply as soon as they are complete; **Done** just closes the builder. A fi
 
 - **Lanes with no value:** a lane with no value for the field, or a value that isn't a valid number or date, fails **is**, **contains**, **matches wildcard**, and **between**, and passes **is not** and **does not contain**.
 - **Admin-only fields**, and the built-in **Contact email**, are offered only to board admins. Their values are never sent to other roles, so members and viewers can't filter on them. For them, a rule on one (from a saved filter or a shared link) is dropped as if it were not there: the remaining rules still apply, so the result can show more lanes or, when the dropped rule was one side of an **Or**, fewer.
-- **Every swimlane field type** can be filtered on, whatever its [Show setting](custom-fields.md#choosing-where-each-field-shows-band-details-hidden): Band, Details or Hidden. **Lane filters** is shown when you can see a swimlane field it can filter on, when the board has two or more lanes, or when a lane filter is already set (so you can clear it).
+- **Every swimlane field type** can be filtered on, whatever its [Show setting](swimlane-fields.md#choosing-where-each-field-shows-band-details-hidden): Band, Details or Hidden. **Lane filters** is shown when you can see a swimlane field it can filter on, when the board has two or more lanes, or when a lane filter is already set (so you can clear it).
 - **Chips:** each complete filter or group shows as a chip tagged **Lanes**, joined by "and" / "or". A checkbox rule reads *PCI in scope: Yes*, and a multi-select rule *Pricing regions: EMEA, APAC* (with **is not**, *Pricing regions: not EMEA* for one value and *Pricing regions: none of EMEA, APAC* for several, because the rule keeps lanes holding none of them), listing its values like the card chips. Dismissing a chip removes that filter or group. The **Lane filters** button shows how many rules are active; the Filters badge and **Clear all** count all lane rules together as one filter.
 - **Lanes with no matching cards** stay visible by default. To hide them, turn on **Hide lanes with no matching cards** at the bottom of the lane filter rules (1.3+). It takes effect only while a card filter or a Show chip is active (otherwise it is grayed out but keeps its setting), hides every lane with no card that matches, and is not a rule: it does not count toward the **Lane filters** badge, and **Clear lane filters** leaves it on. The focused lane always shows. It travels in the URL as `f_hide_unmatched=1` and in saved filters.
 - **Rules you can't use:** a shared link or saved filter can carry rules on fields only board admins can use (an admin-only swimlane field or **Contact email**). For members and viewers those rules are ignored, and the lane filter rules say so, for example "2 filters ignored: you cannot use these fields", both above and in the **Reads as** line. The rules stay in the link, so an admin opening it still gets them.
@@ -1009,6 +1011,8 @@ The toolbar provides four views for the same board data:
 
 See [Analytics](analytics.md) for details on the Summary and Analytics views.
 
+The active view is kept in the page address (`?view=`), so you can bookmark and share it. The browser's Back button skips view switches.
+
 ### History view
 
 > **Added in 1.0**
@@ -1078,7 +1082,7 @@ Click **Export** in the board toolbar (or press `⌘⇧E` / `Ctrl+Shift+E`) to d
 
 > **Added in 1.1** — export permission threshold and audit history (#842, #843)
 
-By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold limits only the export action and file formats; it does not change what members can read on the board.
+By default, any board member can export. Admins can raise the threshold per board under **Board settings → Export → Export permission** to restrict exports to collaborators, members, or admins only; owners and site admins always bypass it. The threshold (the `export_min_role` board setting) limits only the export action and file formats; it does not change what members can read on the board.
 
 Below the threshold, the **Export** button is hidden and direct API calls return `403 export_restricted`. The export endpoints are:
 
@@ -1097,7 +1101,7 @@ A JSON export also carries the board's time zone, commitment column, swimlane ro
 
 ### Import
 
-Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
+Click **Import** on Home to create a new board from a previously exported Visiban JSON or CSV file. CSV column headers are matched ignoring case, and `due_date` works as well as `Due Date`, so files from other tools import without hand editing. The import atomically creates a new board with all structure (columns, swimlanes, labels) and cards.
 
 **JSON import** restores full card history:
 
@@ -1327,12 +1331,12 @@ A column can be split into ordered **sub-columns** (#1102), and it can show **tr
 - At phone width, a gated stage adds a row of sub-column buttons under the column picker, each with its card count. An empty sub-column says "Empty". With **Show sub-columns** off, the buttons are gone and the stage lists all its cards.
 - The card peek's **Move** lists every sub-column of a gated stage ("Discovery: Ready"), so you can move a card to another sub-column from there too. On a phone, **Move earlier** and **Move later** step within the card's own sub-column.
 
-**Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable. The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done"). A track's value is set like any other custom field, in the **Custom fields** section of the card detail panel. A chip is not a control you can tick: its tooltip and a line that screen readers read before the chips say "set in the card's Custom fields". Two visible lines say the same: "Set in the card's Custom fields." under the tracks in the card peek, and "Tracks show as chips on the card." at the top of **Custom fields** in the card detail (*since 1.3*, #2542). Tracks don't appear in the peek's field list. Since 1.3 (#1922) a board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](custom-fields.md#dimension-fields-13).
+**Tracks.** Each track on a card is shown as a chip: a check mark for done, an empty circle for open, or a dash for not applicable. The chip's icon and fill both change, so the state does not rely on color. At phone width, the chip also says the state in words ("Technical: done"). A track's value is set like any other custom field, in the **Custom fields** section of the card detail panel. A chip is not a control you can tick: its tooltip and a line that screen readers read before the chips say "set in the card's Custom fields". Two visible lines say the same: "Set in the card's Custom fields." under the tracks in the card peek, and "Tracks show as chips on the card." at the top of **Custom fields** in the card detail (*since 1.3*, #2542). Tracks don't appear in the peek's field list. Since 1.3 (#1922) a board admin can pin up to 3 dimensions as chips under the title; a dimension that is a track of the card's column shows once, as its track chip. See [Dimension fields](dimension-fields.md#dimension-fields-13).
 
 <a id="stage-settings"></a>**Stage settings.** Board admins open them from the column menu: **Stage settings…** (or the **Stage** tab of the column settings). On a phone, the **Column actions** menu has a **Stage settings** button. The tab opens with one line defining the term: "A stage is a column. This tab holds its sub-columns and tracks." Each section's helper line says it applies to every card in the column; the tracks line adds "For one card's to-dos, use its checklist."
 
 - **Sub-columns, in order:** rename, add (up to 4), remove or reorder them. Use the ↑ and ↓ buttons beside a sub-column to move it. Its cards move with it and stay in that sub-column, and the move is not recorded as a card passing or reopening a step. Removing a sub-column moves its cards back to the sub-column before it. Reorder and remove in separate saves: a save that does both is refused, and the arrow buttons are unavailable while a removal is waiting to be saved.
-- **Tracks, any order:** **Add track** creates a dropdown field with the choices "Done" and "Not applicable". You can also add a track field that already exists, such as one you [made a dimension in Card fields](custom-fields.md#make-a-field-a-dimension). Edit a track's name in place to rename it: this renames its field everywhere it is used, and every card's value and swimlane exception for it stay. A track name can't be empty or match another track or field on the board. Removing a track only takes it off this stage; the field and its values stay. If no other stage tracks the field, its swimlane exceptions are removed too (*since 1.3*, #2832), so an [entry requirement](entry-requirements.md) that needs it done applies to those swimlanes again. When that would make a Block or Hard requirement start to apply, the tab warns before you save, naming the swimlanes and the stages whose requirements apply (#2836).
+- **Tracks, any order:** **Add track** creates a dropdown field with the choices "Done" and "Not applicable". You can also add a track field that already exists, such as one you [made a dimension in Card fields](dimension-fields.md#make-a-field-a-dimension). Edit a track's name in place to rename it: this renames its field everywhere it is used, and every card's value and swimlane exception for it stay. A track name can't be empty or match another track or field on the board. Removing a track only takes it off this stage; the field and its values stay. If no other stage tracks the field, its swimlane exceptions are removed too (*since 1.3*, #2832), so an [entry requirement](entry-requirements.md) that needs it done applies to those swimlanes again. When that would make a Block or Hard requirement start to apply, the tab warns before you save, naming the swimlanes and the stages whose requirements apply (#2836).
 - **Swimlane exceptions:** mark a track not applicable for every card in a swimlane, for example "APAC: Business is not applicable". The card's own value is kept. On the card, such a track reads "not applicable for this swimlane".
 - Before you save, the tab lists what happens to cards in a sub-column you removed, for example "3 cards will move from Review back to Doing." The count comes from the server and includes archived cards, which move too ("3 cards (1 archived) will move…").
 - **Save stage** saves all three groups at once. It saves only the Stage tab. With no unsaved Settings or Policy changes it closes the dialog. With some, the dialog stays open and says "Stage saved", so you can save those changes from their tab or cancel them. If the board's swimlanes can't be loaded, the Stage tab says so and can't be saved.

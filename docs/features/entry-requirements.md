@@ -18,7 +18,7 @@ entry criteria.
 | Multi-select | is filled, has at least N choices |
 | Dimension | is satisfied, is filled. *Not applicable* in a swimlane counts as satisfied. |
 | Checkbox | Can't be required yet. |
-| A [field set](custom-fields.md) | every field in the set is filled (checkbox fields are ignored) |
+| A [field set](swimlane-fields.md#field-sets) | every field in the set is filled (checkbox fields are ignored) |
 
 A column can have up to 10 requirements. All of them must be met.
 

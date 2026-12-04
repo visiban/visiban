@@ -63,7 +63,7 @@ A **track** is a check every card in a stage needs, which can be finished in any
 
 - **Belongs to:** the column (its value belongs to each card).
 - **Where do I find it?** The chips on the card. To add one, **Stage settings…**, then **Tracks, any order**, then **Add track**.
-- **Full section:** [Sub-columns and tracks](board.md#sub-columns-and-tracks) and [Dimension fields](custom-fields.md#dimension-fields-13).
+- **Full section:** [Sub-columns and tracks](board.md#sub-columns-and-tracks) and [Dimension fields](dimension-fields.md#dimension-fields-13).
 
 ### Entry criteria
 
@@ -159,7 +159,7 @@ A **field set** is a named block that groups some of a board's card fields in th
 
 - **Belongs to:** the board.
 - **Where do I find it?** **Board settings → Field sets**. On a card, the **Custom fields** section becomes **Field sets** once the board has one.
-- **Full section:** [Field sets](custom-fields.md#field-sets).
+- **Full section:** [Field sets](swimlane-fields.md#field-sets).
 
 ### Band, Details and Hidden
 
@@ -169,7 +169,7 @@ A **field set** is a named block that groups some of a board's card fields in th
 
 - **Belongs to:** the swimlane field, set per board.
 - **Where do I find it?** **Board settings → Swimlane fields**, the **Show** control on each row.
-- **Full section:** [Choosing where each field shows](custom-fields.md#field-visibility).
+- **Full section:** [Choosing where each field shows](swimlane-fields.md#field-visibility).
 
 ## Status
 
@@ -206,6 +206,6 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 | Child card | `concepts.md#concept-child-card` | `board.md#child-cards` |
 | Planned child | `concepts.md#concept-planned-child` | `board.md#planned-child` |
 | Custom field | `concepts.md#concept-custom-field` | `custom-fields.md#custom-fields` |
-| Field set | `concepts.md#concept-field-set` | `custom-fields.md#field-sets` |
-| Band, Details and Hidden | `concepts.md#concept-field-visibility` | `custom-fields.md#field-visibility` |
+| Field set | `concepts.md#concept-field-set` | `swimlane-fields.md#field-sets` |
+| Band, Details and Hidden | `concepts.md#concept-field-visibility` | `swimlane-fields.md#field-visibility` |
 | Health status | `concepts.md#concept-health-status` | `health-status.md#health-status` |

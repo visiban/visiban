@@ -22,7 +22,7 @@
  *                    analytics.attention      features/analytics#needs-attention          (Needs attention)
  *   Health status    health.status            features/health-status#the-four-states     (status popover)
  *                    health.review            features/health-status#ask-for-a-review-every-n-days (board and group review settings)
- *   Groups           groups.members/.invites/.defaults/.labels   features/groups#...      (Group settings sections)
+ *   Groups           groups.members/.invites/.defaults/.labels   features/groups#... (.invites: features/group-invites)
  *   Board settings   board.display, wip-limit, board.stale, analytics.definitions, child-cards,
  *                    health.review, board.sharing, board.export, lens.configure, webhooks.setup,
  *                    column-policies, field-sets, custom-fields and swimlane-fields (tab text links), permissions (Role column)
@@ -177,7 +177,7 @@ export const HELP_TOPICS = {
     summary: "What the group page and Group settings hold.",
   },
   "groups.invites": {
-    path: "features/groups/",
+    path: "features/group-invites/",
     anchor: "invite-links",
     subject: "group invite links",
     summary: "How invite links add people to a group.",
@@ -402,13 +402,13 @@ export const HELP_TOPICS = {
     summary: "How to add, pin and limit custom card fields.",
   },
   "swimlane-fields": {
-    path: "features/custom-fields/",
+    path: "features/swimlane-fields/",
     anchor: "managing-swimlane-fields-board-settings-swimlane-fields",
     subject: "swimlane fields",
     summary: "How to add swimlane fields and place them on the lane band.",
   },
   "field-sets": {
-    path: "features/custom-fields/",
+    path: "features/swimlane-fields/",
     anchor: "field-sets",
     subject: "field sets",
     summary: "How field sets group and show custom fields.",

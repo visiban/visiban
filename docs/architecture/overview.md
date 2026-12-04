@@ -73,6 +73,28 @@ A Django/DRF backend and a React SPA talk over REST and WebSocket, backed by Pos
 6. Each consumer forwards the event to its WebSocket client
 7. The `useBoardSocket` React hook applies the event to local state
 
+## Concurrent edits
+
+Card moves use optimistic concurrency control. Each card's `version` increments when it is moved or its fields change, and a move that sends an outdated `version` gets `409 Conflict` (`version_conflict`). [Delivery guarantees](../api/websockets.md#delivery-guarantees) lists what does and doesn't increment it.
+
+The web app also uses `version` to order copies of one card, which arrive both as HTTP responses and as `card.*` frames, in no guaranteed order:
+
+- A copy with a lower `version` than the one on screen is discarded. An equal one replaces it, because comment, attachment, checklist, relation, archive, and restore changes don't increment it.
+- A failed move puts back only that card's location, and not if a newer version arrived meanwhile.
+
+A full board refresh (reconnect, tab focus, version conflict, or **Refresh board**) takes the server's copy, even an older one, so it repairs a board that missed events. Changes applied while the refresh was in flight survive it (1.3+):
+
+- A card that changed on screen keeps a higher `version`. A card created or restored meanwhile stays, and one deleted or archived meanwhile stays gone.
+- Every other change (columns, swimlanes, labels, members, custom field definitions, board settings, share link, star) is applied again, in order, on top of the response.
+- Each is applied as the add, edit, removal, or move it was. A reorder or field-list save therefore doesn't remove items the response has and the board had missed.
+- A column or swimlane deleted meanwhile takes the cards the response places in it. Cards the response places elsewhere stay.
+- The archived-card count is read again after such a delete. If that request fails, the count stays too high until the next refresh.
+
+**Yes, but:**
+
+- A change that doesn't increment `version` can revert until the card's next event, if the server read the board before it. A complete fix needs an event cursor on `/full/`.
+- A card you are moving can briefly snap back while the request is in flight. The response puts it in its new place.
+
 <a id="cicd-pipeline"></a>
 <a id="which-security-jobs-block-a-merge"></a>
 

@@ -99,7 +99,7 @@ A board admin can also give a single swimlane its own status. On a board with on
 - **No note or history:** a lane's status has no note, no **Confirm status** and no **History**; those are for boards and groups.
 
 !!! note "If you already track health with a lane field"
-    A board that built its own **Health** dropdown as a [swimlane custom field](custom-fields.md#swimlane-row-custom-fields) now has two: that field and the lane status. Nothing moves the field's values into the lane status. Lane status is the one that shares the board and group pills' shapes and words, and that later lane features will build on; you can delete the custom field once you have set the statuses by hand.
+    A board that built its own **Health** dropdown as a [swimlane custom field](swimlane-fields.md#swimlane-row-custom-fields) now has two: that field and the lane status. Nothing moves the field's values into the lane status. Lane status is the one that shares the board and group pills' shapes and words, and that later lane features will build on; you can delete the custom field once you have set the statuses by hand.
 
 The lane status is the lane's **manual** status: a value an admin pins. Like every 1.0+ field it follows the API stability rules, so it will not be renamed or removed.
 

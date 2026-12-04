@@ -80,6 +80,8 @@ export const sidebar = [
           ['breaking-work-down', 'Breaking Work Down: Which Tool?'],
           ['card-descriptions', 'Card Descriptions'],
           ['custom-fields', 'Custom Fields'],
+          ['swimlane-fields', 'Swimlane Fields & Field Sets'],
+          ['dimension-fields', 'Dimension Fields'],
           ['computed-values', 'Computed Values'],
           ['card-relations', 'Card Relations'],
           ['saved-filters', 'Saved Filters'],
@@ -89,6 +91,7 @@ export const sidebar = [
           ['navigation', 'Navigation'],
           ['keyboard-shortcuts', 'Keyboard Shortcuts'],
           ['appearance', 'Appearance'],
+          ['user-settings', 'Account Settings'],
         ]),
       },
       {
@@ -106,6 +109,7 @@ export const sidebar = [
         label: 'Teams & access',
         items: [
           { slug: 'features/groups', label: 'Groups' },
+          { slug: 'features/group-invites', label: 'Group Invite Links' },
           {
             label: 'Roles & Permissions',
             items: pages('features/rbac', [

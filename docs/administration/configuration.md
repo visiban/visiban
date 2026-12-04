@@ -205,6 +205,47 @@ Rates use the DRF form `<count>/<period>` with `sec`, `min`, `hour` or `day`. Se
 
 ---
 
+## Real-time updates and Valkey
+
+Live board updates need an ASGI server and a Valkey instance (or another Redis-compatible store). Docker Compose and the Helm chart provide both: the backend runs under daphne.
+
+| Environment variable | Used for | Default |
+|---|---|---|
+| `REDIS_URL` | The WebSocket channel layer | `redis://localhost:6379/0` |
+| `REDIS_CACHE_URL` | The Django cache (rate limiting, health checks) | `redis://localhost:6379/1` |
+
+The two are independent. By default they share one host on different databases (`/0` and `/1`), and you can point them at separate instances.
+
+!!! tip
+    With one external instance for both, keep different database numbers so cache expiry can't evict channel-layer data. The names and the `redis://` scheme apply to Valkey too.
+
+**Docker Compose:** Valkey is included in the default `docker-compose.yml`, so there is nothing to set up.
+
+**Helm:** use the [bundled Valkey](helm-operations.md#bundled-valkey), the chart's own StatefulSet on `valkey/valkey:8-alpine`:
+
+```yaml
+valkey:
+  enabled: true
+```
+
+Or point at an external instance:
+
+```yaml
+valkey:
+  enabled: false
+externalRedis:
+  url: "redis://my-valkey-host:6379/0"
+```
+
+**The session cookie must reach `/ws/`** (since 1.3): the handshake authenticates with the same cookie as the REST API.
+
+- Serve `/ws/` from the same host as `/api/`.
+- Use `wss://` when the site uses TLS, because the cookie is `Secure`.
+- Keep a cookie path that covers `/ws/`.
+- Make every reverse proxy, CDN, and load balancer forward the `Cookie` header on the upgrade request.
+
+**Watch out:** if the cookie doesn't arrive, every handshake gets `4001`, which signs web users out as soon as they open a board or group page. See [When production misbehaves](compose-operations.md#when-production-misbehaves).
+
 ## Instance time zone
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>

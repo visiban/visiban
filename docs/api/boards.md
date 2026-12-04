@@ -78,7 +78,7 @@ Get board summary. Response includes:
 | `export_min_role` | string | Minimum role required to export this board. One of `"viewer"`, `"collaborator"`, `"member"`, `"admin"` (default: `"viewer"`). Owners and site admins always bypass. Limits only the export action and its file formats; it does not restrict ordinary reads (`/cards/`, `/full/`, `/api/v1/cards/`, timeline, MCP), which follow board membership. Admin-only when writing; sending any other value (including `"site_admin"` or `"owner"`) returns `400 Bad Request`. A stored value outside this set is treated as `"admin"` by the export gate. Added in 1.1 (#843). |
 | `card_density` | string | Per-board card layout density. One of `"comfortable"`, `"standard"`, `"dense"` (default: `"comfortable"` for new boards; existing boards on upgrade are migrated to `"dense"` to preserve their pre-1.1 visual). Drives how much metadata renders on the card face — see the [Card density](../features/board.md#card-density) feature doc. Admin-only when writing; sending any other value returns `400 Bad Request`. Added in 1.1 (#961). |
 | `show_wip_at_limit` | boolean | When `true`, a swimlane row's WIP line shows a calm `at limit` reading once the row's card count exactly equals its `wip_limit` (default: `false`); the expanded column header ignores it, and the collapsed column strip shows a calm `=` cue at the limit (#972). Purely ambient — does not affect move enforcement. Admin-only when writing. See the [At-limit WIP indicator](../features/board.md#at-limit-wip-indicator) feature doc. Added in 1.2 (#973). |
-| `show_row_chip_field_names` | boolean | When `true` (the default), pinned swimlane field chips in a row's header band show `Field name: value`. When `false`, they show the value alone; the name stays in the chip's tooltip, for screen readers, and, when the lane has more than two fields, in the row's field grid. Checkbox fields always show their name, and card-face chips are unaffected. Display only. Admin-only when writing. See [Hiding field names on row chips](../features/custom-fields.md#hiding-field-names-on-row-chips). Added in 1.2 (#1418). |
+| `show_row_chip_field_names` | boolean | When `true` (the default), pinned swimlane field chips in a row's header band show `Field name: value`. When `false`, they show the value alone; the name stays in the chip's tooltip, for screen readers, and, when the lane has more than two fields, in the row's field grid. Checkbox fields always show their name, and card-face chips are unaffected. Display only. Admin-only when writing. See [Hiding field names on row chips](../features/swimlane-fields.md#hiding-field-names-on-row-chips). Added in 1.2 (#1418). |
 | `lane_details_cap` | integer | *Since 1.3 (#2439).* The most swimlane fields a lane's **Show N more** details hold: one of `4`, `6`, `9`, `12`, `16` (default `6`). Admin-only when writing. Changing it materializes the board's [band visibility](#band-visibility-since-13); lowering it below the number of `"details"` fields is a `400` keyed `lane_details_cap`. Announced with `board.updated`. Exported and imported with the board JSON; an older export without it imports as `6`. |
 | `stale_warning_pct` | integer | Percentage (0--100) of `staleness_threshold_days` a card has used before the warning step. It sets the yellow/green boundary in the analytics heatmap and the yellow step of the card aging tint. `0` turns the warning step off |
 | `is_starred` | boolean | Whether the requesting user has starred this board |
@@ -1313,7 +1313,7 @@ Since 1.2 the payload also carries the board's `custom_fields` schema and each c
 
 Since 1.3 (#2651) each card also carries `custom_field_values_changed_at`, keyed the same way: when each value last changed, as an ISO 8601 timestamp or `null` when unknown. JSON import restores it with the value, so a moved board keeps each dimension's age in state; a missing, malformed or future time imports as `null`. A file without the key imports every value with `null`. CSV export and import do not carry it.
 
-Since 1.3 (#2704) each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/custom-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`. JSON import restores plans with the `cards` option, recorded as updated by the importer. The owner resolves like a card's `assignee` (only users the importer can already see); an owner that does not resolve imports as `null` (Unassigned). An entry naming no imported dimension field, or whose `next_action` is not a string of at most 200 characters, is dropped; a `target_date` that is not `YYYY-MM-DD` imports as `null`; an entry left empty is not stored. Each entry counts toward the 50,000-row limit. CSV export and import do not carry plans, and board templates carry none.
+Since 1.3 (#2704) each card also carries `dimension_plans`: `{ "<dimension name>": { "owner": "<username>" | null, "next_action": "<text>", "target_date": "YYYY-MM-DD" | null } }`, one entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13). Additive; `schema_version` stays `2`. JSON import restores plans with the `cards` option, recorded as updated by the importer. The owner resolves like a card's `assignee` (only users the importer can already see); an owner that does not resolve imports as `null` (Unassigned). An entry naming no imported dimension field, or whose `next_action` is not a string of at most 200 characters, is dropped; a `target_date` that is not `YYYY-MM-DD` imports as `null`; an entry left empty is not stored. Each entry counts toward the 50,000-row limit. CSV export and import do not carry plans, and board templates carry none.
 
 Also since 1.2, each card carries `external_ref` (`{ provider, ref, url }`, or `null` when unset). On import it is restored after validation against the same rules as the card API; invalid entries are silently dropped. CSV export and import do not carry it.
 
@@ -2610,7 +2610,7 @@ Definition objects include a `uid` field — stable across renames, read-only.
 
 **Limits:** at most **30** definitions per board. Pins come from two separate pools
 *(changed in 1.3, #1922)*: at most **2** non-dimension fields with `show_on_card: true`,
-and at most **3** [dimension](../features/custom-fields.md#dimension-fields-13) fields (`is_dimension: true`) with
+and at most **3** [dimension](../features/dimension-fields.md#dimension-fields-13) fields (`is_dimension: true`) with
 `show_on_card: true`. A pinned dimension never takes one of the 2 generic slots. A write
 past either cap is a `400` on `show_on_card`: `"At most 2 custom fields can be shown on the
 card face."` for the generic pool, `"Up to 3 dimensions show on the card. Unpin one to pin
@@ -2640,6 +2640,8 @@ import counts the two pools the same way.
 | `threshold_alert_days` | integer \| null | no | *Since 1.3.* Alert threshold as a signed day offset from today; `null` (default) for none. `"date"` fields only |
 | `created_at` | string | yes | ISO 8601 creation timestamp |
 | `has_values` | boolean | yes | *Since 1.3.* `true` when at least one card, archived cards included, holds a value for this field. While it is `true`, `field_type` cannot be changed |
+| `is_dimension` | boolean | no | *Since 1.3.* Marks a `"dropdown"` field as a [dimension](../features/dimension-fields.md#dimension-fields-13); `false` by default. Refused on any other type, and cannot be turned off while the field is a stage track or a swimlane marks it not applicable |
+| `choice_resolutions` | object | no | *Since 1.3.* `{choice: resolution}` map, each `"open"`, `"satisfied"` or `"not_applicable"`; a choice with no entry is open. Dimensions only: a non-empty map on another field is a `400`, and entries for removed choices are dropped |
 
 \* `field_type` is writable only while the definition has zero values (`has_values` is `false`) — see the `PATCH`
 errors below.
@@ -2934,7 +2936,7 @@ Update a definition. Requires board admin. *(1.3+, #2009)* A caller below admin 
   Renaming or removing a choice prunes its color; retyping away from a choice type clears
   the map.
 - `400 Bad Request` with an `is_dimension` key when `is_dimension: false` is sent for a
-  [dimension](../features/custom-fields.md#turn-a-dimension-off) that a stage still depends
+  [dimension](../features/dimension-fields.md#turn-a-dimension-off) that a stage still depends
   on: it is one of the stage's tracks, or *(since 1.3,
   #2831)* a column's [entry requirement](cards.md#entry-requirements-since-13-1923) uses `satisfied` on it.
   The requirement message names those columns, for example `"Entry requirements on Build,
@@ -3065,9 +3067,8 @@ same board.
 
 Definition objects include a `uid` field — stable across renames, read-only.
 
-**Limits:** at most **15** definitions per board, and at most **8** with `show_on_row:
-true` (the flag has no effect on the board since 1.3). These caps are deliberately different from the card-level field's 30/2 — see the
-model docstring for the reasoning; do not assume they track each other.
+**Limits:** at most **30** definitions per board *(changed in 1.3)*, and at most **8** with `show_on_row:
+true` (the flag has no effect on the board since 1.3). The caps are set separately from the card-level field's 30/2; do not assume they track each other.
 
 | Field | Type | Read-only | Description |
 |---|---|---|---|
@@ -3136,7 +3137,7 @@ A dropdown or multi-select field may also color its choices — see [Choice colo
   dropdown or multi-select has no choices, a type that cannot carry choices supplies them,
   a non-number type supplies a [number format](#number-formatting) option, a number format
   option is out of range, `choice_colors` is malformed or set on a type without choices
-  (see [Choice colors](#choice-colors)), the board already has 15
+  (see [Choice colors](#choice-colors)), the board already has 30
   swimlane field definitions, or a ninth field is pinned with `show_on_row`.
 
 ### `PATCH /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/` / `PUT /api/v1/boards/{id}/swimlane-custom-fields/{field_id}/`
@@ -3461,7 +3462,7 @@ The example lists one of row 40's four not-done children, for brevity.
 !!! info "Since 1.3 (#2652)"
 
 The dimension matrix read: one row per live card on the board, one cell per
-[dimension field](../features/custom-fields.md#dimension-fields-13). Sorting, filtering, the
+[dimension field](../features/dimension-fields.md#dimension-fields-13). Sorting, filtering, the
 header counts and the group totals are all computed on the server, over every
 card that matches the filters, so the order on page 1 and page 11 agrees and a
 count never covers only the loaded page.
@@ -3478,7 +3479,7 @@ an empty or malformed value is a `400`, never "no filter".
 | `dims` | Comma list of dimension field ids: the cells in `rows[].dimensions` and the keys of `counts`, in this order. Default: every dimension field of the board, in field order. |
 | `sort` | `<field_id>:age` (oldest in its state first; a card with no evidence of age last), `<field_id>:state` (not set, open, done, not applicable), `attention` (most dimensions needing attention first) or `sitting` (longest since the card's most recent dimension change first; no evidence of age last). Default: board order. Every sort breaks ties on board order (column, lane, card position, id), so the cursor never skips or repeats a card. |
 | `group` | `none` (default), `column` or `lane`. With a group, rows are ordered by group first and `groups` is filled. |
-| `seg` | Repeatable, one per field: `<field_id>:<resolution>[,<resolution>]`, with resolutions from `open`, `not_set`, `done`, `not_applicable`. Keeps cards whose cell has one of them. This is the [#2653 Resolution filter](../features/custom-fields.md#dimension-filters), so a link means the same in Cards and Matrix. The same field twice is a `400`. |
+| `seg` | Repeatable, one per field: `<field_id>:<resolution>[,<resolution>]`, with resolutions from `open`, `not_set`, `done`, `not_applicable`. Keeps cards whose cell has one of them. This is the [#2653 Resolution filter](../features/dimension-fields.md#dimension-filters), so a link means the same in Cards and Matrix. The same field twice is a `400`. |
 | `unassigned` | Comma list of dimension field ids: keep cards whose dimension is open or not set and whose plan has no owner. |
 | `stale` | Comma list of dimension field ids: keep cards whose dimension is open or not set and unchanged for the board's `staleness_threshold_days` (a set value ages from its `changed_at`; an unknown `changed_at` or an unset value ages from `column_entered_at`). |
 | `column`, `lane`, `label` | Comma lists of ids. `label` keeps a card with any of the labels. |

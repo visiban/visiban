@@ -82,7 +82,7 @@ All connected users see changes in **real time** over a WebSocket connection. Dr
 | **Board history** | Board-level Full history with filterable movement log — search by swimlane, column, user, and date range. [→ Card history](https://docs.visiban.com/next/features/card-history/) |
 | **Swimlane focus** | Focus on a single swimlane to dim all other rows — toggle via crosshair button or URL `?focus=`. [→ Board guide](https://docs.visiban.com/next/features/board/) |
 | **Hard WIP enforcement** | Block all card moves (including admins) when a column is at capacity. [→ Board guide](https://docs.visiban.com/next/features/board/) |
-| **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Groups](https://docs.visiban.com/next/features/groups/) |
+| **Invite links** | Shareable URLs with configurable role, expiry (1d/7d/30d), and single-use options. [→ Group invite links](https://docs.visiban.com/next/features/group-invites/) |
 | **Personal access tokens** | Token-based API access for scripts and integrations. [→ PATs](https://docs.visiban.com/next/features/personal-access-tokens/) |
 
 ---

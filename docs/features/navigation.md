@@ -25,6 +25,8 @@ Left to right:
 
 On a phone (below 640 px) the header shows the menu button, the page title, a search icon, notifications and your account menu. Every control is at least 44 px. <span class="vb-version" title="Added in 1.3">1.3+</span>
 
+Public join, share, and account-recovery pages work at any screen size.
+
 ## The navigation drawer
 
 The drawer slides in from the left over the page, 300 px wide. It lists:
