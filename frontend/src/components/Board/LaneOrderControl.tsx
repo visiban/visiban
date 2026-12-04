@@ -37,7 +37,7 @@ interface Props {
   isAdmin: boolean;
   /** Lanes the lane filters hide (they keep their sorted place). */
   hiddenLaneCount: number;
-  /** Persists a new board order (the same call the drag reorder makes). Phones only: it backs Move up / Move down (#2702). */
+  /** Persists a new board order (the same manual save a drag makes, #2701). Phones only: it backs Move up / Move down (#2702). */
   onReorderLanes?: (orderedIds: number[]) => void;
   /** Board member count, for "Moving a lane changes it for all N members." */
   memberCount?: number;

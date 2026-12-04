@@ -93,7 +93,7 @@ interface Props {
   onAddRequestHandled?: () => void;
   /** Hidden swimlanes included, for Move earlier / Move later on a lane (#2277). */
   allSwimlanes?: Swimlane[];
-  /** The drag handlers' reorder paths (useBoard.reorderColumns / reorderSwimlanes), admins only. */
+  /** The drag handlers' reorder paths (useBoard.reorderColumns; the manual lane save, #2701), admins only. */
   onColumnsReordered?: (orderedIds: number[]) => void;
   onSwimlanesReordered?: (orderedIds: number[]) => void;
   /** board.enforce_wip_hard: the over-limit line carries the hard-limit glyph, as the grid header does. */

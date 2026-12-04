@@ -39,6 +39,21 @@ export function movedOrder(order: readonly number[], visibleIds: readonly number
   return [...rest.slice(0, index), laneId, ...rest.slice(index)];
 }
 
+/**
+ * The lane a list control moved (#2701): the one that travelled furthest, the first of them on a
+ * tie. A Move up / Move down swaps two neighbors, so either is a true answer; it only names the
+ * lane in a failed save's "is back in Nth place". Null when nothing moved.
+ */
+export function movedLaneId(before: readonly number[], after: readonly number[]): number | null {
+  let best: number | null = null;
+  let far = 0;
+  after.forEach((id, i) => {
+    const d = Math.abs(i - before.indexOf(id));
+    if (d > far) { far = d; best = id; }
+  });
+  return best;
+}
+
 interface Args {
   boardId: number;
   /** Every lane, in board order. */
@@ -305,6 +320,17 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
     commit(laneId, lanesRef.current.map((l) => l.id), after, false);
   }, [commit]);
 
+  /**
+   * A new order from a list control: the Lane order popover's Reorder mode and phone Move earlier /
+   * later (#2701). The same save, Activity entry, expected order, 409 handling and Undo as a drag.
+   */
+  const commitOrder = useCallback((after: number[]) => {
+    const before = lanesRef.current.map((l) => l.id);
+    const laneId = movedLaneId(before, after);
+    if (laneId == null) return;
+    commit(laneId, before, after, false);
+  }, [commit]);
+
   const field = sort ? laneSort.options.find((o) => o.key === sort.key)?.label ?? "a field" : "";
   let promptNode: ReactNode = null;
   if (prompt && sort) {
@@ -356,6 +382,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
     onHandlePress: useCallback((lane: Swimlane, anchor: HTMLElement) => { if (sort) openPrompt(lane, anchor); }, [sort, openPrompt]),
     pickedLaneId: picked?.laneId ?? null,
     commitDrag,
+    commitOrder,
     prompt: promptNode,
   };
 }
