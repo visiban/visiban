@@ -113,6 +113,27 @@ export function movedLanes(before: readonly number[], after: readonly number[]):
   return out;
 }
 
+/**
+ * Whose change a socket frame is, for the live lane order. The echo of the
+ * viewer's own board-order write (Save, Undo, restore, a manual move) is an own
+ * change: it is neither held nor announced. It can arrive before the POST
+ * resolves, and marking it remote would hold the viewer's own order and say
+ * "Lanes re-sorted" about it. Compared by id, never by display name, which two
+ * members can share; a frame with no `actor_id` is someone else's.
+ *
+ * `boardOrderAuthor` is set (a name, or null when unnamed) only for a
+ * teammate's `swimlane.reordered`.
+ */
+export function laneFrameOrigin(
+  event: { event: string; data?: unknown },
+  viewerId: number | undefined,
+): { remote: boolean; boardOrderAuthor?: string | null } {
+  if (event.event !== "swimlane.reordered") return { remote: true };
+  const bo = (event.data as { board_order?: { actor_name?: string; actor_id?: number | null } } | undefined)?.board_order;
+  if (bo?.actor_id != null && viewerId != null && bo.actor_id === viewerId) return { remote: false };
+  return { remote: true, boardOrderAuthor: bo?.actor_name || null };
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const upDown = (shift: number) => (shift > 0 ? `up ${shift}` : `down ${-shift}`);
 export const formatFrozenTime = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });

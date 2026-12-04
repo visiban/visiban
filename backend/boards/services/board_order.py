@@ -111,5 +111,10 @@ def board_order_payload(meta, previous_order, new_order, actor):
         "card_filters": meta["card_filters"],
         "lanes_moved": lanes_moved(previous_order, new_order),
         "previous_order": list(previous_order),
+        # The name as it was at the time: Activity reads it from the stored row, so a later rename
+        # does not rewrite history. The id lets a client tell its own save's echo from a teammate's
+        # without comparing display names, which two members can share. The feed row and webhook
+        # already carry the same actor as ``actor_id``; this is not new information to any reader.
         "actor_name": getattr(actor, "display_name", "") or getattr(actor, "username", ""),
+        "actor_id": getattr(actor, "pk", None),
     }
