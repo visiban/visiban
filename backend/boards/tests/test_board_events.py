@@ -931,6 +931,28 @@ class RetentionAndGoneTests(BoardEventTestBase):
         self.assertEqual(resp.data["code"], "cursor_expired")
         self.assertIn(f"/api/v1/boards/{self.board.pk}/full/", resp.data["resync_url"])
 
+    def test_pruned_cursor_is_410_when_the_event_filter_empties_the_page(self):
+        """The newer rows that expire a cursor need not match ``event`` (#2699)."""
+        stale_id = record_board_event(self.board.id, "card.created", {"n": 1})
+        record_board_event(self.board.id, "card.updated", {"n": 2})
+        BoardEvent.objects.filter(pk=stale_id).delete()
+
+        resp = self.client_for(self.owner).get(
+            f"{self.url}?after={stale_id}&event=swimlane.reordered"
+        )
+        self.assertEqual(resp.status_code, 410)
+        self.assertEqual(resp.data["code"], "cursor_expired")
+
+    def test_live_cursor_with_an_empty_filtered_page_stays_200(self):
+        cursor = record_board_event(self.board.id, "card.created", {"n": 1})
+        record_board_event(self.board.id, "card.updated", {"n": 2})
+
+        resp = self.client_for(self.owner).get(
+            f"{self.url}?after={cursor}&event=swimlane.reordered"
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["results"], [])
+
     def test_pruned_cursor_with_nothing_newer_returns_an_empty_page(self):
         """An idle consumer must not be sent to re-sync for events that never existed."""
         stale_id = record_board_event(self.board.id, "card.created", {"n": 1})
