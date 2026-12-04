@@ -95,6 +95,8 @@ test.describe('anchored filter menus (#1482)', () => {
 
   test('Saved filters: Shift+Tab off the first control returns to the trigger; Tab off the last lands on the next toolbar control', async ({ page }) => {
     await openBoard(page)
+    // The search text below also asks the server for matches; the results are not under test.
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/cards/?search=**`, (route) => route.abort('connectionrefused'))
     await page.getByRole('button', { name: /^filters/i }).click()
     // #2301, #2691 — the Filter panel's header switch reveals the full filter bar; Escape closes the panel.
     await page.getByRole('button', { name: 'Filter bar', exact: true }).click()

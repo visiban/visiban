@@ -404,6 +404,8 @@ test.describe('board phone layout', () => {
   })
 
   test('the tab strip scrolls and fades its right edge instead of clipping silently (#2348)', async ({ page }) => {
+    // Only the toolbar is under test: the Analytics body may show its error state.
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/overview/**`, (route) => route.abort('connectionrefused'))
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const strip = page.getByTestId('view-tab-strip')
