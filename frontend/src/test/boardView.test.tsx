@@ -164,10 +164,11 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated }: { swimlane: { id: number; name: string }; gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder }: { swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)}>
         {swimlane.name}
+        {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
         <button data-testid={`exit-focus-btn-${swimlane.id}`} onClick={() => onExitFocus?.()}>ExitFocusMock</button>
         {onSwimlaneUpdated && <button data-testid={`lane-updated-${swimlane.id}`} onClick={() => onSwimlaneUpdated(swimlane)}>LaneUpdatedMock</button>}
@@ -5564,6 +5565,55 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       expect(next.get('view')).toBe('history')
       expect(next.get('lsort')).toBe('name')
       expect(next.get('lsort_dir')).toBe('r')
+    })
+
+    // #2700 — a lane in hand (dragged, or picked up with Space) is busy: a teammate's change waits.
+    describe('live lane order holds while a lane is in hand', () => {
+      const lanesNow = () => screen.getAllByTestId(/^swim-\d+$/).map((el) => el.getAttribute('data-swimlane-id'))
+      const renamed = (name: string) => makeBoard({ swimlanes: [sortLane(20, name), sortLane(21, 'Alpha'), sortLane(22, 'Mid')] as never })
+      const frame = () => act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }) })
+      afterEach(() => { vi.useRealTimers() })
+
+      it('a lane drag holds the re-sort until the drag ends (control: with nothing in hand it applies at once)', () => {
+        mockSearchParams = new URLSearchParams('lsort=name')
+        mockBoardContextValue = defaultContext({ board: renamed('Zed') })
+        const { rerender } = render(<BoardView {...defaultProps()} />)
+        vi.useFakeTimers()
+        expect(lanesNow()).toEqual(['21', '22', '20'])
+        // Control: nothing in hand, no recent input — the teammate's rename re-sorts at once.
+        frame()
+        mockBoardContextValue = defaultContext({ board: renamed('Beta') })
+        rerender(<BoardView {...defaultProps()} />)
+        expect(lanesNow()).toEqual(['21', '20', '22'])
+        // A lane drag in progress: the next change waits however long it takes.
+        act(() => { capturedOnDragStart!({ active: { id: 'swim:21', data: { current: {} } } } as unknown as DragStartEvent) })
+        frame()
+        mockBoardContextValue = defaultContext({ board: renamed('Aaa') })
+        rerender(<BoardView {...defaultProps()} />)
+        act(() => { vi.advanceTimersByTime(10_000) })
+        expect(lanesNow()).toEqual(['21', '20', '22'])
+        act(() => { capturedOnDragCancel!() })
+        act(() => { vi.advanceTimersByTime(1_000) })
+        expect(lanesNow()).toEqual(['20', '21', '22'])
+      })
+
+      it('a lane picked up with Space holds a new board order until it is put down', () => {
+        mockSearchParams = new URLSearchParams('')
+        mockBoardContextValue = defaultContext({ board: renamed('Zed') })
+        const { rerender } = render(<BoardView {...defaultProps()} />)
+        vi.useFakeTimers()
+        expect(lanesNow()).toEqual(['20', '21', '22'])
+        const handle = screen.getByRole('button', { name: 'Reorder Mid' })
+        act(() => { handle.focus() })
+        fireEvent.keyDown(handle, { key: ' ' })
+        expect(handle).toHaveAttribute('aria-pressed', 'true')
+        frame()
+        mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [sortLane(21, 'Alpha'), sortLane(20, 'Zed'), sortLane(22, 'Mid')] as never }) })
+        rerender(<BoardView {...defaultProps()} />)
+        // Well past the 2-second input hold: only the pick-up keeps it waiting.
+        act(() => { vi.advanceTimersByTime(10_000) })
+        expect(lanesNow()).toEqual(['20', '21', '22'])
+      })
     })
 
     it('a lane drag-end writes the new order when no sort is on (control)', async () => {
