@@ -1,6 +1,6 @@
 # Know what each flow number measures
 
-Mark your done columns first, then read every flow number against the definitions here. **Beta.**
+Mark your done columns first, then read every flow number against the definitions here.
 
 **Why it matters:** The same card gives the same number on every chart, in every API response and in every agent answer, and each number leaves something out.
 

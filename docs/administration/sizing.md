@@ -96,7 +96,7 @@ The code as it stood before #2962 was measured on 2026-11-25, over three runs (t
 - **Refusals:** 150,001 held movements is over `ANALYTICS_MAX_MOVEMENTS=150000`. The overview is refused on the same count.
 - **Concurrent opens:** from the third run.
 - **Latencies are indicative:** the second run shared a busy runner. Its memory figures are not much affected by that load.
-- **Known limits on a board that old:** see [Known limits on old boards](../features/analytics.md#known-limits-on-old-boards).
+- **Known limits on a board that old:** see [Known limits](../features/analytics.md#known-limits-on-old-boards).
 
 ### Earlier measurements
 
