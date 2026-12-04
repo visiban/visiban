@@ -12,7 +12,7 @@ Cards are calm so the urgent ones stand out. The bold title is the text before `
 
 <span class="vb-version" title="Added in 1.1">1.1+</span>
 
-A board admin chooses one of three layouts in **Board Settings → Display → Card density**. Density does not change the swimlane band, which shows the first two lane fields at every tier ( once a board has explicit [Show settings](custom-fields.md#choosing-where-each-field-shows-band-details-hidden), it shows its Band fields instead):
+A board admin chooses one of three layouts in **Board Settings → Display → Card density**. Density does not change the swimlane band, which shows the first two lane fields at every tier (once a board has explicit [Show settings](custom-fields.md#choosing-where-each-field-shows-band-details-hidden), it shows its Band fields instead):
 
 | Tier | Best for | What appears on the card face |
 |---|---|---|
@@ -38,7 +38,7 @@ Fields hidden from the card face at Comfortable / Standard (weight, attachment c
 
 <span class="vb-version" title="Added in 1.2">1.2+</span>
 
-Any board member, not just admins, can flip **Use my own density** in **Board Settings → Display** and choose Comfortable, Standard, or Dense for their own view. This overrides the board's admin-set default without changing it for anyone else, including other admins. The override is stored in the browser (not synced across devices) and is board-scoped: turning it off, or clearing it, reverts that device to the board's admin-set default. A [board preset](filtering.md#board-presets) you apply can set this override too, and the Display tab then says which preset set it. An override you set yourself, is never attributed to a preset, even when its value matches one. When the board has a default preset that sets a density, turning the override off returns you to that preset's density.
+Any board member, not just admins, can flip **Use my own density** in **Board Settings → Display** and choose Comfortable, Standard, or Dense for their own view. This overrides the board's admin-set default without changing it for anyone else, including other admins. The override is stored in the browser (not synced across devices) and is board-scoped: turning it off, or clearing it, reverts that device to the board's admin-set default. A [board preset](filtering.md#board-presets) you apply can set this override too, and the Display tab then says which preset set it. An override you set yourself is never attributed to a preset, even when its value matches one. When the board has a default preset that sets a density, turning the override off returns you to that preset's density.
 
 Empty cells show a dashed border to indicate they are valid drop targets even when no cards are present.
 
@@ -53,7 +53,7 @@ Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open 
 - **Status**: the previous stage, the current stage (marked, with a border and bold text, not color alone) and the next stage;
 - **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
 - **Time in each column**: one segmented bar and a list of days per column, with the current column in bold. A column the card visited twice is added up;
-- **History**: the card's moves, including moves between the sub-columns of a stage , newest first, each with a relative time (**39 d ago**) and the exact date and time on hover;
+- **History**: the card's moves, including moves between the sub-columns of a stage, newest first, each with a relative time (**39 d ago**) and the exact date and time on hover;
 - **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move** (a column and swimlane picker; shown to people who can edit the card).
 
 The open card is marked on the board with the same ring as the detail panel. Click another card (or Shift+click it) to swap the peek to it; click an empty part of the board, press **Escape** or select **Close** to close it, and focus returns to the card. Only one of the peek sheet, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time: opening one closes the others. While the detail panel is open, clicking another card switches the panel, and Shift+click does too (it does not open the peek). Opening a card from a link, the command palette or a relation opens the detail panel directly.
@@ -139,8 +139,6 @@ While you drag, the card tilts slightly and lifts, and the cell under it gets a 
 
 ### Touch screens
 
-> **Changed in 1.2**
-
 On a tablet, **press and hold** a card for about a quarter of a second, then drag it. A quick swipe scrolls the board instead, so you can still pan a wide board with one finger. The same press-and-hold picks up a column header or swimlane handle (board admins) and reorders custom fields in Board Settings.
 
 To move a card without dragging, open it and tap **Move** next to the column name at the top of the panel. On touch screens this button is larger and shows its label. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](#card-actions-menu).
@@ -150,8 +148,6 @@ On a phone (below 640 px) cards are not draggable; use Move as above. A Bluetoot
 ### Phone layout
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
-
-> **Changed in 1.3**
 
 Below 640px wide the board shows one column at a time instead of the grid. A row of column buttons (color dot, name, card count) selects the column; scroll it sideways if the columns do not fit. Under it, the selected column's limit line and meter appear when the column has a limit.
 

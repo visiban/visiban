@@ -257,7 +257,7 @@ You can also apply a preset from the [command palette](keyboard-shortcuts.md) (�
 
 Choosing the preset that is already active, and unmodified, changes nothing and shows a short notice, **“Default” is already applied**, so you know the choice registered. A long preset name is shortened on the trigger; hover it to see the full name.
 
-The trigger names a preset only when one is actually in use: one you chose, or the board's default preset. A density or overlay you set yourself, is not shown as a preset even when its values match one.
+The trigger names a preset only when one is actually in use: one you chose, or the board's default preset. A density or overlay you set yourself is not shown as a preset even when its values match one.
 
 ### Modified and Reset
 
