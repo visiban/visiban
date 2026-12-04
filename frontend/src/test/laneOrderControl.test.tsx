@@ -98,6 +98,24 @@ describe('LaneOrderControl (#2698)', () => {
     expect(order()).toEqual(['Alpha', 'Charlie', 'Bravo'])
   })
 
+  it('draws the pin chip check only while pressed, padding the idle chip instead (#2877)', async () => {
+    const user = userEvent.setup()
+    renderAt('/b/1?lsort=f:7')
+    await user.click(screen.getByRole('button', { name: /^Lanes: Sorted by/ }))
+    const chip = () => within(screen.getAllByRole('group', { name: /^Pinned to the top/ })[0]).getByRole('button', { name: 'Alpha' })
+    const expectPinned = (pinned: boolean) => {
+      expect(chip()).toHaveAttribute('aria-pressed', String(pinned))
+      expect(within(chip()).queryAllByTestId('active-mark')).toHaveLength(pinned ? 1 : 0)
+      expect(chip()).toHaveClass(pinned ? 'px-2' : 'px-[1rem]', 'justify-center', 'gap-1')
+      expect(chip().textContent).toBe('Alpha')
+    }
+    expectPinned(false)
+    await user.click(chip())
+    expectPinned(true)
+    await user.click(chip())
+    expectPinned(false)
+  })
+
   it('shows the member footer, and no footer text for admins; no scope switch', async () => {
     const user = userEvent.setup()
     const { unmount } = renderAt('/b/1')
