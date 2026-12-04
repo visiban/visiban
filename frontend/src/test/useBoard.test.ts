@@ -1850,6 +1850,40 @@ describe('useBoard', () => {
     expect(result.current.moveError?.code).toBe('move_failed')
   })
 
+  // "Fill in" from the Move popover or the peek (#2571): the surface's own target, whatever is pending.
+  describe('retryMoveCard with an explicit target (#2571)', () => {
+    const refusal = () => ({ response: { status: 409, data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'In Progress', mode: 'block', unmet: [], also: [] } } })
+    const setup = async () => {
+      const board = makeBoard()
+      mockGetBoardFull.mockResolvedValue(board)
+      const hook = renderHook(() => useBoard())
+      await waitFor(() => expect(hook.result.current.board).not.toBeNull())
+      mockMoveCard.mockRejectedValueOnce(refusal())
+      await act(async () => { await hook.result.current.moveCard(100, 11, 20, 9999) })
+      return { board, ...hook }
+    }
+
+    it('still moves, without force, after the toast was closed', async () => {
+      const { board, result } = await setup()
+      act(() => { result.current.clearMoveError() })
+      mockMoveCard.mockResolvedValueOnce({ card: { ...board.cards[0], column: 11, position: 9999, version: 2 } })
+      let outcome: unknown
+      await act(async () => { outcome = await result.current.retryMoveCard!({ cardId: 100, columnId: 11, swimlaneId: 20, position: 9999 }) })
+
+      expect(outcome).toEqual({ ok: true })
+      expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 11, swimlane_id: 20, position: 9999 }, false)
+    })
+
+    it("sends its own target over another pending move and clears that refusal on success", async () => {
+      const { board, result } = await setup()
+      mockMoveCard.mockResolvedValueOnce({ card: { ...board.cards[0], column: 12, position: 9999, version: 2 } })
+      await act(async () => { await result.current.retryMoveCard!({ cardId: 100, columnId: 12, swimlaneId: 20, position: 9999 }) })
+
+      expect(mockMoveCard).toHaveBeenLastCalledWith(1, 100, { column_id: 12, swimlane_id: 20, position: 9999 }, false)
+      expect(result.current.moveError).toBeNull()
+    })
+  })
+
   // CardDetail's Move popover forces its own target, never the shared pendingMove (#1772).
   describe('forceMoveCardTo (#1772)', () => {
     it('forces the explicit target with no pendingMove and no version, and reports ok', async () => {

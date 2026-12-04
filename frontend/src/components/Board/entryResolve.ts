@@ -8,6 +8,11 @@ import { formatComparisonOperand } from "../../utils/entryRequirementsEditor";
 /** What "Fill in" on the Move popover or the peek's Move form hands the board's EntryResolveDialog (#2571). */
 export interface EntryFillTarget {
   cardId: number;
+  /** The move the surface was refused: "Save and move" sends exactly this, never the toast's pending move. */
+  columnId: number;
+  swimlaneId: number;
+  position: number;
+  gatesPassed?: number;
   /** The refused target column, whose requirements the dialog lists (never the card's current column). */
   columnName: string;
   unmet: EntryUnmetItem[];

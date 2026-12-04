@@ -114,6 +114,40 @@ test.describe('entry requirements: recover from a refused move (#2571)', () => {
     await expect(moverIn(page, RESIDENT.title)).toHaveCount(1)
   })
 
+  test('Move popover, then Fill in: the dialog is above the card panel and saves and moves', async ({ page }) => {
+    const log: Request[] = []
+    await routeMove(page, log)
+    await page.goto(`/boards/${BOARD.id}`)
+    await page.getByText(MOVER.title).first().click()
+    const panel = page.getByRole('dialog', { name: MOVER.title })
+    await panel.getByRole('button', { name: 'Move card to different column or swimlane' }).click()
+    const popover = panel.locator('[data-move-popover]')
+    await popover.getByRole('combobox').filter({ hasText: COLUMN_TODO.name }).click()
+    await page.getByRole('option', { name: PROPOSAL.name }).click()
+    await popover.getByRole('button', { name: 'Move', exact: true }).click()
+    // Closing the toast drops the pending move; the popover's Fill in still has its own target.
+    await page.getByTestId('toast-region').getByRole('button', { name: /dismiss/i }).click()
+    await popover.getByRole('button', { name: 'Fill in', exact: true }).click()
+
+    const dialog = page.getByRole('dialog', { name: `Finish these to enter ${PROPOSAL.name}` })
+    await expect(dialog).toBeVisible()
+    // On top: the point at the middle of its Save button hits the dialog, not the card panel.
+    const save = dialog.getByRole('button', { name: 'Save and move' })
+    await expect.poll(() => save.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+    })).toBe(true)
+    await dialog.getByRole('spinbutton').fill('90000')
+    await dialog.getByRole('spinbutton').blur()
+    await save.click()
+
+    await expect(dialog).toHaveCount(0)
+    const moves = log.filter((r) => r.url().includes('/move/'))
+    expect(moves).toHaveLength(2)
+    expect(moves[1].url()).not.toContain('force=true')
+    expect(moves[1].postDataJSON()).toMatchObject({ column_id: PROPOSAL.id, swimlane_id: SWIMLANE.id, position: 9999 })
+  })
+
   test('blocked, then Move anyway asks for a reason and forces the move', async ({ page }) => {
     const log: Request[] = []
     await routeMove(page, log)

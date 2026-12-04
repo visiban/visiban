@@ -338,7 +338,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const { id: routeBoardId } = useParams<{ id: string }>();
   const { board, loading, error, unavailable, forceMoveCard, retryMoveCard, pendingMoveCardId, moveError, clearMoveError, entryWarning, clearEntryWarning, updateBoardSettings, mergeBoardState, reload, updateSwimlane, updateCard: applyCard } = useBoardContext();
   // "Fill in and move" and the Warn toast's "Fill in" (#2571).
-  const [entryResolve, setEntryResolve] = useState<{ mode: "move" | "warn"; cardId: number; columnName: string; unmet: EntryUnmetItem[] } | null>(null);
+  const [entryResolve, setEntryResolve] = useState<{ mode: "move" | "warn"; cardId: number; columnName: string; unmet: EntryUnmetItem[]; target?: EntryFillTarget } | null>(null);
   // The refusal toast that follows a save whose retry another limit refused.
   const [valuesSaved, setValuesSaved] = useState(false);
   useEffect(() => { if (!moveError) setValuesSaved(false); }, [moveError]);
@@ -346,10 +346,10 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
   const canFillIn = board?.current_user_role === "member" || board?.current_user_role === "admin" || board?.current_user_role === "site_admin";
   const resolveCard = entryResolve ? board?.cards.find((c) => c.id === entryResolve.cardId) : undefined;
   // "Fill in" in the card sheet's Move popover and the peek's Move form (#2571) opens the same dialog, for
-  // the refused target column. The retry replays the refused move, which is the surface's own (useBoard).
+  // the refused target column. The retry sends the surface's own `target`, not the toast's pending move.
   const { dismiss: dismissToast } = useToast();
   const onEntryFillIn = canFillIn && retryMoveCard
-    ? (t: EntryFillTarget) => { dismissToast(MOVE_TOAST_KEY); setEntryResolve({ mode: "move", ...t }); }
+    ? (t: EntryFillTarget) => { dismissToast(MOVE_TOAST_KEY); setEntryResolve({ mode: "move", cardId: t.cardId, columnName: t.columnName, unmet: t.unmet, target: t }); }
     : undefined;
 
   // Skipped-counts notice after a selective import (#119), handed over in the
@@ -588,7 +588,7 @@ function BoardPage({ user, onLogout, onUserUpdated, onStarToggled }: {
             sets={board.custom_field_sets}
             mode={entryResolve.mode}
             save={async (values) => applyCard(await apiUpdateCard(board.id, resolveCard.id, { custom_field_values: values }))}
-            retry={retryMoveCard}
+            retry={entryResolve.target && retryMoveCard ? () => retryMoveCard(entryResolve.target) : retryMoveCard}
             onSurfaced={() => setValuesSaved(true)}
             onClose={() => setEntryResolve(null)}
           />,

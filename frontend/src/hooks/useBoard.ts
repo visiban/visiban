@@ -1222,11 +1222,16 @@ export function useBoard() {
 
   // "Fill in and move" (#2571): send the refused move again, without force,
   // once the values are saved. Keeps the refusal on a failure, for the dialog.
-  const retryMoveCard = useCallback(async (): Promise<MoveOutcome> => {
-    const move = pendingMoveRef.current;
+  // The card sheet and the peek pass their own `target`: closing the toast drops
+  // pendingMove, and a later refusal replaces it with another card's move.
+  const retryMoveCard = useCallback(async (target?: PendingMove): Promise<MoveOutcome> => {
+    const move = target ?? pendingMoveRef.current;
     if (!move) return { ok: false, error: new Error("no refused move to retry") };
-    return runForcedMove(move, undefined, true, false);
-  }, [runForcedMove]);
+    const outcome = await runForcedMove(move, undefined, true, false);
+    // As after a plain move, a stale refusal must not outlive the success (#1761).
+    if (target && outcome.ok) clearMoveError();
+    return outcome;
+  }, [runForcedMove, clearMoveError]);
 
   // Force a move to an explicit target, independent of pendingMove (#1772).
   const forceMoveCardTo = useCallback(
@@ -1800,5 +1805,5 @@ export function useBoard() {
     }
   }, [boardId, load, writeBoard]);
 
-  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: () => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
+  return { board, loading, error, unavailable, reload: load, silentReload, getLastFullFetchAt, moveCard, forceMoveCard, forceMoveCardTo, ...({ retryMoveCard } as { retryMoveCard?: (target?: PendingMove) => Promise<MoveOutcome> }), moveError, ...({ entryWarning, clearEntryWarning } as { entryWarning?: EntryWarning | null; clearEntryWarning?: () => void }), ...({ pendingMoveCardId: pendingMove?.cardId } as { pendingMoveCardId?: number | null }), clearMoveError, addCard, removeCard, archiveCard, archiveCardByUid, unarchiveCard, addColumn, removeColumn, addSwimlane, updateCard, updateColumn, addLabel, updateLabel, removeLabel, applyCustomFieldDefinitions, applyFieldSets, applySwimlaneFieldDefinitions, addMember, updateMember, removeMember, applyColumnOrder, applySwimlaneOrder, reorderColumns, reorderSwimlanes, updateSwimlane, removeSwimlane, updateBoardSettings, evictColumn, evictSwimlane, evictCardByUid, mergeBoardState, applyCardParents, applyCardChildrenRollups };
 }
