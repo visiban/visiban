@@ -601,7 +601,11 @@ export const getBoardDeleteImpact = (id: number) =>
 export const getDimensionMatrix = (boardId: number, params: URLSearchParams, signal?: AbortSignal) =>
   client.get<DimensionMatrix>(`/api/v1/boards/${boardId}/dimension-matrix/`, { params, signal }).then((r) => r.data);
 
+export const FLOWS_TIMEOUT_MS = 25_000;
+
 /** Upstream -> downstream board pairs among the boards the caller can open (#2643). */
 export const listBoardFlows = () =>
   // An answer without `links` (a proxy or a catch-all test route) reads as no pairs.
-  client.get<BoardFlows>("/api/v1/boards/flows/").then((r) => (Array.isArray(r.data?.links) ? r.data.links : []));
+  // The timeout makes a hung request fail: the open drawer reads one at a time, so one that never settled
+  // would stop the poll (#2871).
+  client.get<BoardFlows>("/api/v1/boards/flows/", { timeout: FLOWS_TIMEOUT_MS }).then((r) => (Array.isArray(r.data?.links) ? r.data.links : []));
