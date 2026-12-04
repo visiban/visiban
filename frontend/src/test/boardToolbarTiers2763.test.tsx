@@ -5,10 +5,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import BoardView from '../components/Board/BoardView'
 import { getLensConnection } from '../api/gitLens'
+import { resetTour } from '../api/auth'
 import type { BoardFull, Card, User } from '../types'
 import type { BoardContextType } from '../contexts/BoardContext'
 import type { CollisionDetection } from '@dnd-kit/core'
@@ -96,7 +97,9 @@ vi.mock('../components/Board/BoardExportModal', () => ({
   default: ({ onClose }: { onClose: () => void }) => <div data-testid="export-modal"><button onClick={onClose}>Close Export</button></div>,
 }))
 vi.mock('../components/Board/BoardSettingsModal', () => ({
-  default: () => <div data-testid="settings-modal" />,
+  default: ({ onShowChildCards }: { onShowChildCards: () => void }) => (
+    <div data-testid="settings-modal"><button onClick={onShowChildCards}>Show child cards</button></div>
+  ),
 }))
 vi.mock('../components/Board/FilterBar', () => ({
   default: () => <div data-testid="filter-bar">FilterBar</div>,
@@ -105,8 +108,8 @@ vi.mock('../components/Board/FilterBar', () => ({
   isCustomFieldFilterActive: () => false,
 }))
 vi.mock('../components/Board/KeyboardShortcutsOverlay', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
-    <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button></div>
+  default: ({ onClose, onRestartTour }: { onClose: () => void; onRestartTour?: () => void }) => (
+    <div data-testid="shortcuts-overlay"><button onClick={onClose}>Close Shortcuts</button><button onClick={onRestartTour}>Restart tour</button></div>
   ),
 }))
 vi.mock('../components/Common/Tooltip', () => ({
@@ -130,6 +133,7 @@ vi.mock('../hooks/useSavedFilters', () => ({
   }),
 }))
 vi.mock('../api/gitLens', () => ({ getLensConnection: vi.fn() }))
+vi.mock('../api/auth', async (orig) => ({ ...(await orig<typeof import('../api/auth')>()), resetTour: vi.fn(() => Promise.resolve()) }))
 vi.mock('../components/Board/Lens/LensView', () => ({
   default: () => <div data-testid="lens-view">Lens</div>,
 }))
@@ -347,6 +351,54 @@ describe('tier 1 opens its drawer, modals and overlay from every tab (#2763)', (
       unmount()
     }
   })
+})
+
+describe('leaving a tab from an overlay or drawer (#2763)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    mockBoardContextValue = defaultContext({ board: makeBoard() })
+  })
+
+  for (const tab of ['board', 'history'] as const) {
+    it(`from ${tab}: the drawer's Full history button closes the drawer`, async () => {
+      mount(urlFor(tab))
+      fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+      await screen.findByTestId('activity-drawer')
+      fireEvent.click(screen.getByRole('button', { name: /Full history/ }))
+      expect(screen.queryByTestId('activity-drawer')).toBeNull()
+      expect(new URLSearchParams(probe.loc.search).get('view')).toBe('history')
+    })
+  }
+
+  it('the H key closes the drawer on the way to Full history', async () => {
+    mount('/boards/1')
+    fireEvent.click(screen.getByRole('button', { name: 'Activity and history' }))
+    await screen.findByTestId('activity-drawer')
+    fireEvent.keyDown(document, { key: 'h' })
+    expect(new URLSearchParams(probe.loc.search).get('view')).toBe('history')
+    expect(screen.queryByTestId('activity-drawer')).toBeNull()
+  })
+
+  for (const tab of ['summary', 'analytics', 'history'] as const) {
+    it(`from ${tab}: Settings' show-child-cards action switches to Board with the filter in one URL`, () => {
+      mount(urlFor(tab))
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Show child cards' }))
+      const params = new URLSearchParams(probe.loc.search)
+      expect(params.get('view')).toBe('board')
+      expect(params.get('f_parent')).toBe('any')
+    })
+
+    it(`from ${tab}: Restart tour switches to Board, where the tour mounts`, async () => {
+      mount(urlFor(tab), { currentUser: fakeUser })
+      fireEvent.click(screen.getByRole('button', { name: 'More board actions' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Keyboard shortcuts/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Restart tour' }))
+      await waitFor(() => expect(new URLSearchParams(probe.loc.search).get('view')).toBe('board'))
+      expect(resetTour).toHaveBeenCalled()
+    })
+  }
 })
 
 describe('the two tiers (#2763)', () => {

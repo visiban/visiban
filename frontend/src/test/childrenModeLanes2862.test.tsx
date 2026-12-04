@@ -83,13 +83,19 @@ describe('Children empty lanes (#2862)', () => {
     expect(section('Harborview')).toBeNull()
     expect(screen.queryByText('No parents in this lane.')).toBeNull()
 
-    const show = within(row).getByRole('button', { name: 'Show empty lanes' })
+    // One disclosure button holds the chevron, the count and the Show/Hide word.
+    const show = within(row).getByRole('button', { name: /5 empty lanes.*Show$/ })
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+    expect(show.querySelector('svg')).not.toBeNull()
+    expect(show.className).toContain('min-h-11')
+    expect(show.className).toContain('border-dashed border-line-strong')
     fireEvent.click(show)
     expect(section('Harborview')).not.toBeNull()
     expect(section('Initech')).not.toBeNull()
     expect(screen.getByText('Showing 5 empty lanes')).toHaveAttribute('role', 'status')
     // The same button stays, so focus has somewhere to be.
-    expect(within(row).getByRole('button', { name: 'Hide empty lanes' })).toBe(show)
+    expect(within(row).getByRole('button', { name: /5 empty lanes.*Hide$/ })).toBe(show)
+    expect(show).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.click(show)
     expect(section('Harborview')).toBeNull()
@@ -102,6 +108,24 @@ describe('Children empty lanes (#2862)', () => {
     expect(row).toHaveTextContent('4 empty lanes')
     expect(row).not.toHaveTextContent('Orion')
     expect(section('Orion')).not.toBeNull()
+  })
+
+  it('keeps an empty lane drawn, and its Focus button mounted, when Focus is left', async () => {
+    const onFocusLane = vi.fn()
+    const { rerender } = render(<ChildrenModeView {...base} focusLaneId={2} onFocusLane={onFocusLane} />)
+    const button = await screen.findByRole('button', { name: 'Focus on Harborview' })
+    button.focus()
+    rerender(<ChildrenModeView {...base} focusLaneId={null} onFocusLane={onFocusLane} />)
+    expect(screen.getByRole('button', { name: 'Focus on Harborview' })).toBe(button)
+    expect(button).toHaveFocus()
+    expect(screen.getByRole('button', { name: /empty lanes.*Hide$/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('leaves the empty lanes collapsed when Focus is left on a lane with work', async () => {
+    const { rerender } = render(<ChildrenModeView {...base} focusLaneId={1} onFocusLane={vi.fn()} />)
+    await screen.findByRole('region', { name: 'Acme lane' })
+    rerender(<ChildrenModeView {...base} focusLaneId={null} onFocusLane={vi.fn()} />)
+    expect(await screen.findByRole('button', { name: /empty lanes.*Show$/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('never groups a focused lane, a single empty lane, or a lane with hidden children', async () => {

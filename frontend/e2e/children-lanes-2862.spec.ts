@@ -61,9 +61,9 @@ test('the empty lanes share one row that Show expands', async ({ page }) => {
   await expect(row).toContainText('4 empty lanes')
   await expect(row).toContainText('Harborview Bank, Orion State Transit Authority, Evergreen Health System, +1')
   await expect(page.getByRole('region', { name: `${NAMES[1]} lane` })).toHaveCount(0)
-  await row.getByRole('button', { name: 'Show empty lanes' }).click()
+  await row.getByRole('button', { name: /empty lanes.*Show$/ }).click()
   await expect(page.getByRole('region', { name: `${NAMES[1]} lane` })).toBeVisible()
-  await row.getByRole('button', { name: 'Hide empty lanes' }).click()
+  await row.getByRole('button', { name: /empty lanes.*Hide$/ }).click()
   await expect(page.getByRole('region', { name: `${NAMES[1]} lane` })).toHaveCount(0)
 })
 
@@ -75,7 +75,7 @@ test('390px: actions are drawn at rest, 44px, with no sideways scroll', async ({
     await expect(el).toHaveCSS('opacity', '1')
     expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
   }
-  const show = mode.getByRole('button', { name: 'Show empty lanes' })
+  const show = mode.getByRole('button', { name: /empty lanes.*Show$/ })
   expect((await show.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
   // The page shell hides overflow, so measure the view's own scroll box.
   expect(await mode.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)

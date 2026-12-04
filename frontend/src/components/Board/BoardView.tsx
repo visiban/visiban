@@ -250,7 +250,7 @@ export function ViewTabStrip({ view, children }: { view: string; children: React
       data-tour-step="view-tabs"
       data-testid="view-tab-strip"
       data-fade={fade ? "true" : undefined}
-      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 ${
+      className={`min-w-0 max-w-full overflow-x-auto max-sm:flex-1 max-sm:scroll-pe-6 ${
         fade ? "max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" : ""
       }`}
     >
@@ -1832,7 +1832,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const effectiveFiltersRef = useRef(filters);
 
   // Sync filter changes to both localStorage and URL params.
-  const setFilters = useCallback((next: typeof filters) => {
+  // `toView` switches tab in the same URL update: a second setSearchParams in one tick would overwrite this one.
+  const setFilters = useCallback((next: typeof filters, toView?: "board") => {
     setPersistedFilters(next);
     setFiltersState(next);
     setSearchParams((prev) => {
@@ -1877,6 +1878,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       else prev.delete("f_due_from");
       if (next.dueRange?.to !== undefined) prev.set("f_due_to", next.dueRange.to);
       else prev.delete("f_due_to");
+      if (toView) {
+        prev.set("view", toView);
+        clearAnalyticsParams(prev);
+      }
       return prev;
     }, { replace: true });
   }, [setPersistedFilters, setSearchParams]);
@@ -1999,6 +2004,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     // setSearchParams is stable; view + showLensTab are the decision inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setSearchParams intentionally excluded, see comment above
   }, [view, showLensTab]);
+  // The drawer mounts on every tab (#2763) and is full screen on a phone, so arriving at Full history closes it.
+  useEffect(() => {
+    if (view === "history") setDrawerView(null);
+  }, [view]);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<number>>(new Set());
   const [hoveredSepIndex, setHoveredSepIndex] = useState<number | null>(null);
   const lastHoveredSwimlaneId = useRef<number | null>(null);
@@ -3818,7 +3827,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       onRestoreBoardOrder={isAdmin ? saveBoardOrder.openRestore : undefined}
       onClose={() => setDrawerOpen(false)}
       // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
-      onOpenHistory={() => setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true })}
+      onOpenHistory={() => { setDrawerView(null); setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true }); }}
       tab={drawerView ?? "recent"}
       onTabChange={setDrawerView}
       archivedContent={
@@ -3857,7 +3866,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         currentUserId={currentUser?.id ?? null}
         onDeleteForbidden={silentReload}
         onUpdateBoardSettings={onUpdateBoardSettings}
-        onShowChildCards={() => { closeSettings(); setFilters({ ...effectiveFiltersRef.current, parentFilter: "any" }); }}
+        onShowChildCards={() => { closeSettings(); setFilters({ ...effectiveFiltersRef.current, parentFilter: "any" }, "board"); }}
         onMergeBoardFields={mergeBoardState}
         cardDensityOverride={cardDensityOverride}
         onSetCardDensityOverride={setCardDensityOverride}
@@ -3890,7 +3899,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
           setShowLensModal(false);
           // No explicit view fallback needed: clearing the connection flips
           // showLensTab false, and the effect above redirects lens → board.
-          // (This modal only mounts in the board-view render path anyway.)
         }}
         onClose={() => setShowLensModal(false)}
       />
@@ -3901,6 +3909,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         onClose={() => setShowShortcuts(false)}
         onRestartTour={currentUser ? async () => {
           await replayTour();
+          // The tour mounts on the Board tab only, and the overlay opens from every tab (#2763).
+          setViewRef.current("board");
           setShowShortcuts(false);
         } : undefined}
         showLens={showLensTab}

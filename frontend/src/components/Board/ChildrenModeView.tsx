@@ -167,6 +167,13 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
   const [copiedLane, setCopiedLane] = useState<{ id: number; ok: boolean } | null>(null);
   // The collapsed empty-lanes row (#2862): shown or hidden for this visit only, never saved.
   const [showEmptyLanes, setShowEmptyLanes] = useState(false);
+  // Leaving Focus on an empty lane shows the empty lanes, or grouping would unmount the control just pressed.
+  // Adjusted during render, not in an effect, so that lane never leaves the DOM.
+  const [prevFocusLane, setPrevFocusLane] = useState(focusLane);
+  if (prevFocusLane !== focusLane) {
+    setPrevFocusLane(focusLane);
+    if (focusLane == null && head?.lanes.some((l) => l.id === prevFocusLane && l.parents === 0 && l.hidden === 0)) setShowEmptyLanes(true);
+  }
   const [moreError, setMoreError] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1087,19 +1094,21 @@ export default function ChildrenModeView({ boardId, laneId: laneProp, focusLaneI
         );
       })}
       {!empty && grouped && (
-        <div data-testid="children-empty-lanes" className="mx-3 mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 min-h-11 px-3 py-1 rounded-lg border border-line bg-surface">
-          <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${showEmptyLanes ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
-          <span className="text-sm text-fg">{grouped.size} empty lanes</span>
-          <span className="min-w-0 break-words text-[13px] text-fg-secondary">{emptyLaneNames(emptyLanes.map((l) => l.name))}</span>
+        <div data-testid="children-empty-lanes" className="mx-3 mb-2">
+          {/* The whole row is the disclosure button, chevron and count included. */}
           <button
             type="button"
+            aria-expanded={showEmptyLanes}
             onClick={() => {
               setShowEmptyLanes((v) => !v);
               setCopied(showEmptyLanes ? `${grouped.size} empty lanes hidden` : `Showing ${grouped.size} empty lanes`);
             }}
-            className={`${FOCUS} ${tgt} ml-auto px-2 text-[13px] text-link rounded hover:bg-surface-hover`}
+            className={`${FOCUS} w-full min-h-11 flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1 text-left rounded-lg border border-dashed border-line-strong bg-surface hover:bg-surface-hover`}
           >
-            {showEmptyLanes ? "Hide empty lanes" : <>Show<span className="sr-only"> empty lanes</span></>}
+            <svg aria-hidden="true" className={`w-3 h-3 shrink-0 text-fg-secondary ${showEmptyLanes ? "" : "-rotate-90"}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6l5 5 5-5" /></svg>
+            <span className="text-sm text-fg">{grouped.size} empty lanes</span>
+            <span className="min-w-0 break-words text-[13px] text-fg-secondary">{emptyLaneNames(emptyLanes.map((l) => l.name))}</span>
+            <span className="ml-auto px-2 text-[13px] text-link">{showEmptyLanes ? "Hide" : "Show"}</span>
           </button>
         </div>
       )}
