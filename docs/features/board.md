@@ -526,7 +526,7 @@ Each card belongs to exactly one column and one swimlane. Cards have:
 | Assignee | Any board member |
 | Labels | Board-scoped, multi-select; displayed on the card as truncated pills (up to 7 characters) |
 | Due date | Optional date; past dates are disabled in the picker; shown on the card in the status line (for example *Overdue Nov 12* or *Due in 3 days*) with a flag icon; only an overdue card has a colored (red) border |
-| Weight | Numeric effort estimate (default 1) |
+| Weight | Numeric effort estimate (default 1). At Standard [density](#card-density) the card face shows it only when it is above 1 |
 | Checklist | Sub-tasks with checked/unchecked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle. A line under the add-item field reads "Steps for this card only."; on a card that can have children it adds "For work with its own workflow on another board, use the Children tab." For work that needs its own workflow, or a check every card in the column needs, see [Breaking work down: which tool?](breaking-work-down.md) |
 | Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
 | Comments | Threaded, visible to all board members; type `@` to mention a member; timestamps show relative time ("5m ago", "3h ago") for recent comments and full date + time for older ones |

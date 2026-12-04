@@ -295,14 +295,14 @@ This page covers the UI. For the wire format:
 | No date range filtering | Date filters match an exact value only |
 | Number formatting ignores the Number format preference | Formatted numbers always use US separators (`1,234.50`) |
 | Swimlane fields don't filter cards | They only hide whole lanes |
-| Limited totals | Only one number field can be totaled per lane |
+| One total in the lane band | The band shows one [rollup](board.md#swimlane-rollup) field. More totals, averages and counts are [computed values](computed-values.md), read through the API only in 1.3 |
 
 **Yes, but:**
 
 - **`is_required`:** not yet enforced in the UI or API, on card fields or on swimlane fields (including the Edit Swimlane modal).
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
 - **Swimlane fields:** see [Lane filters](board.md#lane-filters).
-- **Totals:** the [swimlane rollup](board.md#swimlane-rollup) totals one card number field in each lane band. Custom field values are not rolled up in board and report widgets.
+- **Totals:** the [swimlane rollup](board.md#swimlane-rollup) shows the total of one card number field in each lane band. For totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Custom field values are not rolled up in report widgets.
 
 **Extension points:** `CUSTOM_FIELD_VALIDATORS` lets an extension register additional per-type validators for card values, and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` does the same for swimlane values. See the [open-core boundary](../architecture/open-core-boundary.md).
 
