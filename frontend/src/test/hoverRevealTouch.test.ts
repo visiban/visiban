@@ -3,16 +3,15 @@
  * hover (phone, tablet) unless it also carries `[@media(hover:none)]:opacity-100`. One source scan
  * over every `.tsx` file, like cancelButtonHover.test.ts, instead of an assertion per site.
  *
- * Exempt: non-interactive tooltips (`pointer-events-none`, nothing to reach), the Chart hover
- * marker, and CardItem.tsx (the card selection checkbox; its fix is owned by #2279's branch, so
- * #2347 stays open for that one site, remove this exemption when it lands).
+ * Exempt: non-interactive tooltips (`pointer-events-none`, nothing to reach) and the Chart hover
+ * marker.
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 
 const SRC = resolve(__dirname, '..')
-const EXEMPT_FILES = new Set(['components/Card/CardItem.tsx', 'components/Common/Chart.tsx'])
+const EXEMPT_FILES = new Set(['components/Common/Chart.tsx'])
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

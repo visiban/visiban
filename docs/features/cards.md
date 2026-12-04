@@ -171,7 +171,7 @@ Hold **Space** and drag to pan the board in any direction. This helps on dense b
 
 ## Bulk card operations
 
-Select multiple cards by clicking the checkbox that appears in the top-right corner of each card on hover. Selected cards get a blue ring, and a **bulk action toolbar** appears fixed at the bottom of the board.
+Select multiple cards by clicking the checkbox that appears in the top-right corner of each card on hover or keyboard focus. On a touch device with no hover the checkbox is always shown. Selected cards get a blue ring, and a **bulk action toolbar** appears fixed at the bottom of the board.
 
 | Action | Description |
 |---|---|
