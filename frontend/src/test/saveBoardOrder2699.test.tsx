@@ -10,7 +10,7 @@ import { useLaneSort } from '../hooks/useLaneSort'
 import client from '../api/client'
 import type { ToastInput } from '../utils/toastQueue'
 import { boardOrderFilterLabels } from '../components/Board/filterChips'
-import { boardOrderActivityText, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
+import { boardOrderAudience, boardOrderActivityText, boardOrderHeading, boardOrderPreview, restoredBoardOrder, sortDependsOnCards } from '../utils/boardOrder'
 import BoardActivityDrawer, { type ActivityEntry } from '../components/Board/BoardActivityDrawer'
 import type { LaneSortOption } from '../utils/laneSort'
 
@@ -168,7 +168,7 @@ describe('Save as board order (#2699)', () => {
     await user.click(within(await openDialog(user)).getByRole('button', { name: 'Save board order' }))
     await waitFor(() => expect(notify).toHaveBeenCalled())
     await notify.mock.calls[0][0].action!.onAction()
-    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ variant: 'danger', title: 'Failed to save board order. Please try again.' }))
+    expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ variant: 'danger', title: 'Failed to undo. Please try again.' }))
   })
 
   it('a failure keeps the dialog open and the sort on, and announces it', async () => {
@@ -357,5 +357,13 @@ describe('boardOrderFilterLabels (#2699)', () => {
     const out = boardOrderFilterLabels(many, undefined)
     expect(out.shown).toHaveLength(25)
     expect(out.sent).toHaveLength(20)
+  })
+})
+
+describe('boardOrderAudience (#2699)', () => {
+  it('says 1 member, all N members, or everyone when the count is unknown', () => {
+    expect(boardOrderAudience(1)).toBe('1 member')
+    expect(boardOrderAudience(14)).toBe('all 14 members')
+    expect(boardOrderAudience(0)).toBe('everyone')
   })
 })

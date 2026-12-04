@@ -49,7 +49,7 @@ test.describe('manual lane reorder', () => {
     await expect.poll(() => bodies.length).toBe(2)
     expect(bodies[1]).toEqual({ order: [3, 1, 2], expected_order: [1, 3, 2], board_order: { reason: 'manual' } })
     const toast = page.getByTestId('toast-region')
-    await expect(toast.getByText('Lane order changed for all 1 member.')).toBeVisible()
+    await expect(toast.getByText('Lane order changed for 1 member.')).toBeVisible()
     await toast.getByRole('button', { name: 'Undo' }).click()
     await expect.poll(() => laneOrder(page)).toEqual(['1', '2', '3'])
     expect(bodies[2]).toEqual({ order: [1, 2, 3], expected_order: [3, 1, 2], board_order: { reason: 'undo' } })
@@ -71,6 +71,7 @@ test.describe('manual lane reorder', () => {
   test('with a sort on, the handle offers the prompt and no lane moves', async ({ page }) => {
     const bodies = await open(page, '?lsort=f%3A7')
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
+    await expect(page.getByRole('button', { name: 'Reorder Acme' })).toHaveAttribute('title', 'Lanes are sorted. Press for options')
     await page.getByRole('button', { name: 'Reorder Acme' }).click()
     const prompt = page.getByRole('dialog', { name: 'Move Acme' })
     await expect(prompt).toContainText("Lanes are sorted by Priority, so they can't be dragged. To move Acme:")

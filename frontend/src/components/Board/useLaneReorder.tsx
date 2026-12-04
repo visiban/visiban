@@ -6,6 +6,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import type { LaneSortState } from "../../hooks/useLaneSort";
 import type { Swimlane } from "../../types";
 import { ordinal } from "../../utils/laneSort";
+import { boardOrderAudience } from "../../utils/boardOrder";
 import { BOARD_ORDER_UNDO_MS } from "./useSaveBoardOrder";
 
 /** Escape on a picked-up lane puts it back (#2701). Above inline board text fields (21), below board popovers (25). */
@@ -101,7 +102,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       applySwimlaneOrder(restored);
       notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
     } catch {
-      notify({ key: TOAST_KEY, variant: "danger", title: "Failed to save lane order. Please try again." });
+      notify({ key: TOAST_KEY, variant: "danger", title: "Failed to undo. Please try again." });
     }
   }, [boardId, applySwimlaneOrder, notify]);
 
@@ -122,7 +123,7 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
         notify({
           key: TOAST_KEY,
           variant: "success",
-          title: `Lane order changed for all ${memberCount} ${memberCount === 1 ? "member" : "members"}.`,
+          title: `Lane order changed for ${boardOrderAudience(memberCount)}.`,
           durationMs: BOARD_ORDER_UNDO_MS,
           // The move itself was announced with its new place: one announcement per action.
           announce: false,
@@ -295,9 +296,11 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
       >
         <p>Lanes are sorted by {field}, so they can't be dragged. To move {lane.name}:</p>
         <div className="mt-2 flex flex-col gap-1">
-          <button type="button" className={btn} onClick={() => { if (!pinned) laneSort.togglePin(lane); closePrompt(true); }}>
-            Pin to the top
-          </button>
+          {!pinned && (
+            <button type="button" className={btn} onClick={() => { laneSort.togglePin(lane); closePrompt(true); }}>
+              Pin to the top
+            </button>
+          )}
           <button type="button" className={btn} onClick={() => { laneSort.setSort(null); announce("Showing the board order."); closePrompt(true); }}>
             Turn off the sort and reorder
           </button>

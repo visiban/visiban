@@ -56,7 +56,7 @@ test.describe('save as board order', () => {
     await expect(page.getByRole('button', { name: /^Lanes: Board order/ })).toBeFocused()
     await expect.poll(() => laneOrder(page)).toEqual(['3', '1', '2'])
     expect(bodies).toEqual([{ order: [3, 1, 2], expected_order: [1, 2, 3], board_order: { reason: 'sort', sort_field: 'Priority', card_filters: [] } }])
-    const toast = page.getByTestId('toast-region').getByText('Board order saved for all 1 member.')
+    const toast = page.getByTestId('toast-region').getByText('Board order saved for 1 member.')
     await expect(toast).toBeVisible()
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/2699-saved-toast.png` })
 

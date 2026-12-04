@@ -13,13 +13,13 @@ const lane = (id: number, name: string) => ({ id, name, position: id }) as unkno
 const LANES = [lane(1, 'Unassigned'), lane(2, 'Checkout revamp'), lane(3, 'Partner API'), lane(4, 'Billing migration'), lane(5, 'Search relevance')]
 const byIds = (ids: number[]) => ids.map((id, position) => ({ ...LANES.find((l) => l.id === id)!, position }))
 
-function Harness({ sorted = false, notify, announce, togglePin = vi.fn(), setSort = vi.fn(), now }: {
-  sorted?: boolean; notify: ReturnType<typeof vi.fn>; announce: ReturnType<typeof vi.fn>
+function Harness({ sorted = false, pins = [], notify, announce, togglePin = vi.fn(), setSort = vi.fn(), now }: {
+  sorted?: boolean; pins?: number[]; notify: ReturnType<typeof vi.fn>; announce: ReturnType<typeof vi.fn>
   togglePin?: ReturnType<typeof vi.fn>; setSort?: ReturnType<typeof vi.fn>; now?: () => number
 }) {
   const [lanes, setLanes] = useState<Swimlane[]>(LANES)
   const laneSort = {
-    sort: sorted ? { key: 'f:7', reverse: false, thenBy: null, emptyFirst: false, pins: [], keepSorted: true } : null,
+    sort: sorted ? { key: 'f:7', reverse: false, thenBy: null, emptyFirst: false, pins, keepSorted: true } : null,
     options: [{ key: 'f:7', label: 'Priority' }],
     announce, togglePin, setSort,
   } as unknown as LaneSortState
@@ -228,5 +228,26 @@ describe('useLaneReorder while a sort is on (#2701)', () => {
     render(<Harness notify={vi.fn()} announce={vi.fn()} togglePin={off} />)
     fireEvent.keyDown(handle('Partner API'), { key: 'p' })
     expect(off).not.toHaveBeenCalled()
+  })
+
+  it('a lane that is already pinned is not offered Pin to the top', () => {
+    render(<Harness sorted pins={[2]} notify={vi.fn()} announce={vi.fn()} />)
+    fireEvent.click(handle('Checkout revamp'))
+    expect(screen.getByRole('dialog', { name: 'Move Checkout revamp' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pin to the top' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Turn off the sort and reorder' })).toBeInTheDocument()
+  })
+})
+
+describe('useLaneReorder Undo (#2701)', () => {
+  it('a failed Undo says "Failed to undo"', async () => {
+    const notify = vi.fn()
+    save.mockReset()
+    save.mockImplementationOnce(async (_b, ids) => byIds(ids)).mockRejectedValueOnce(new Error('down'))
+    render(<Harness notify={notify} announce={vi.fn()} />)
+    fireEvent.keyDown(handle('Checkout revamp'), { key: 'ArrowUp', altKey: true })
+    await waitFor(() => expect(notify).toHaveBeenCalled())
+    await act(async () => { await lastToast(notify).action.onAction() })
+    expect(lastToast(notify)).toMatchObject({ variant: 'danger', title: 'Failed to undo. Please try again.' })
   })
 })

@@ -410,7 +410,7 @@ export default function SwimlaneRow({ swimlane, sortBand, outlined = false, reor
               aria-label={`Reorder ${swimlane.name}`}
               aria-pressed={reorder?.picked ? true : undefined}
               aria-keyshortcuts={reorder?.sorted ? "P" : "Alt+ArrowUp Alt+ArrowDown Space"}
-              title="Drag to reorder"
+              title={reorder?.sorted ? "Lanes are sorted. Press for options" : "Drag to reorder"}
               onKeyDown={reorder?.onKeyDown}
               onBlur={reorder?.onBlur}
               onClick={(e) => reorder?.onPress(e.currentTarget)}
