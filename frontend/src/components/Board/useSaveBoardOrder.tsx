@@ -1,0 +1,111 @@
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { isAxiosError } from "axios";
+import { saveBoardOrder } from "../../api/boards";
+import type { ToastApi } from "../../contexts/useToast";
+import type { LaneSortState } from "../../hooks/useLaneSort";
+import type { Swimlane } from "../../types";
+import { boardOrderHeading, boardOrderPreview, sortDependsOnCards } from "../../utils/boardOrder";
+import SaveBoardOrderDialog, { type SaveBoardOrderOutcome } from "./SaveBoardOrderDialog";
+
+/** Undo lasts 10 seconds (#2699); the toast region pauses it on hover and focus. */
+export const BOARD_ORDER_UNDO_MS = 10_000;
+const TOAST_KEY = "board-order";
+
+interface Args {
+  boardId: number;
+  /** Every lane, in board order. */
+  swimlanes: readonly Swimlane[];
+  laneSort: LaneSortState;
+  memberCount: number;
+  /** Lanes the lane filters (rules or "hide unmatched") hide. */
+  hiddenLaneIds: ReadonlySet<number>;
+  /** Active card filters as chip labels ("Label: Renewal"); empty when none. */
+  cardFilterLabels: readonly string[];
+  /** Applies a server-ordered lane list to board state (the socket handler's updater). */
+  applySwimlaneOrder: (lanes: Swimlane[]) => void;
+  notify: ToastApi["notify"];
+}
+
+/**
+ * "Save as board order" (#2699): the admin commits the order shown as the
+ * shared order. What is saved is exactly `laneSort.ordered`, the order on
+ * screen (owner decision 2026-11-27), so lanes do not move when it lands.
+ *
+ * One request carries every lane and the board order the preview was built
+ * from; a 409 means another admin changed it, so the board takes their order,
+ * the preview rebuilds from it and the admin decides again.
+ */
+export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, hiddenLaneIds, cardFilterLabels, applySwimlaneOrder, notify }: Args) {
+  const [restoreFocus, setRestoreFocus] = useState<(() => HTMLElement | null) | null>(null);
+  const open = useCallback((restoreFocusTo: () => HTMLElement | null) => setRestoreFocus(() => restoreFocusTo), []);
+  const close = useCallback(() => setRestoreFocus(null), []);
+
+  const { sort, options, ordered, noValueIds, setSort } = laneSort;
+  const main = sort ? options.find((o) => o.key === sort.key) : undefined;
+  const cardFilters = useMemo(
+    () => (main && sortDependsOnCards(main) && cardFilterLabels.length > 0 ? { field: main.label, filters: [...cardFilterLabels] } : null),
+    [main, cardFilterLabels],
+  );
+
+  const save = useCallback(async (): Promise<SaveBoardOrderOutcome> => {
+    if (!sort || !main) return { ok: false };
+    const previous = swimlanes.map((l) => l.id);
+    const next = ordered.map((l) => l.id);
+    const savedSort = sort;
+    try {
+      const lanes = await saveBoardOrder(boardId, next, previous, {
+        reason: "sort", sort_field: main.label, card_filters: cardFilters?.filters ?? [],
+      });
+      applySwimlaneOrder(lanes);
+      // The board order now is the sorted order: turning the sort off moves nothing.
+      setSort(null);
+      setRestoreFocus(null);
+      const undo = async () => {
+        try {
+          const restored = await saveBoardOrder(boardId, previous, next, { reason: "undo" });
+          applySwimlaneOrder(restored);
+          // Sort and pins back on, so the board looks as it did before the save.
+          setSort(savedSort);
+          notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
+        } catch {
+          notify({ key: TOAST_KEY, variant: "danger", title: "Failed to save board order. Please try again." });
+        }
+      };
+      notify({
+        key: TOAST_KEY,
+        variant: "success",
+        title: `Board order saved for all ${memberCount} members.`,
+        durationMs: BOARD_ORDER_UNDO_MS,
+        action: { label: "Undo", pendingLabel: "Undoing…", onAction: undo, undo: true },
+      });
+      return { ok: true };
+    } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 409) {
+        const body = err.response.data as { changed_by?: string | null; swimlanes?: Swimlane[] };
+        if (Array.isArray(body.swimlanes)) applySwimlaneOrder(body.swimlanes);
+        return { ok: false, conflict: { changedBy: body.changed_by ?? null } };
+      }
+      return { ok: false };
+    }
+  }, [sort, main, swimlanes, ordered, boardId, cardFilters, applySwimlaneOrder, setSort, notify, memberCount]);
+
+  let dialog: ReactNode = null;
+  if (restoreFocus && sort) {
+    const rows = boardOrderPreview(swimlanes, ordered, {
+      pins: sort.pins, hiddenIds: hiddenLaneIds, noValueIds, fieldLabel: main?.label,
+    });
+    dialog = (
+      <SaveBoardOrderDialog
+        memberCount={memberCount}
+        heading={boardOrderHeading(sort, options)}
+        rows={rows}
+        hiddenCount={ordered.filter((l) => hiddenLaneIds.has(l.id)).length}
+        cardFilters={cardFilters}
+        onSave={save}
+        onClose={close}
+        restoreFocusTo={restoreFocus}
+      />
+    );
+  }
+  return { open, dialog };
+}

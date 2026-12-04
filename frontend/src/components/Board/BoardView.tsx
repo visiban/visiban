@@ -75,6 +75,9 @@ import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
 import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
+import { useSaveBoardOrder } from "./useSaveBoardOrder";
+import { buildFilterChips, chipFieldName } from "./filterChips";
+import { boardOrderActivityText, type BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
 import { laneSortBandValue } from "../../utils/laneSort";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
@@ -1339,6 +1342,17 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         kind: "member",
         actor: activityActorName(m.user),
         headline: "joined the board",
+        detail: "",
+      };
+    } else if (event.event === "swimlane.reordered" && (d as { board_order?: unknown }).board_order) {
+      // #2699 — a change to the shared order is recorded; a personal sort never reaches the server.
+      const bo = (d as { board_order: BoardOrderEvent }).board_order;
+      entry = {
+        id: event.event_id !== undefined ? `board-order-${event.event_id}` : crypto.randomUUID(),
+        timestamp: new Date(),
+        kind: "board",
+        actor: bo.actor_name || "A board admin",
+        headline: boardOrderActivityText(bo),
         detail: "",
       };
     } else if (event.event === "member.removed") {
@@ -2959,6 +2973,31 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const allLanesFilteredOut = board.swimlanes.length > 0 && laneFilterHiddenIds.size > 0
     && board.swimlanes.every((s) => laneHiddenByRulesOrUnmatched(s.id));
   const hiddenLaneTotal = board.swimlanes.filter((s) => laneHiddenByRulesOrUnmatched(s.id)).length;
+  // #2699 — "Save as board order": the lanes the filters hide are saved too, and the dialog names the card filters.
+  const hiddenLaneIdSet = useMemo(
+    () => new Set(board.swimlanes.filter((s) => laneHiddenByRulesOrUnmatched(s.id)).map((s) => s.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- laneHiddenByRulesOrUnmatched is rebuilt each render from these inputs
+    [board.swimlanes, laneFilterHiddenIds, unmatchedLaneIds, unmatchedCompletesLanes],
+  );
+  const cardFilterLabels = useMemo(
+    () => buildFilterChips(board, effectiveFilters, () => {}, userDateFormat)
+      .filter((c) => !c.key.startsWith("lane:"))
+      .map((c) => {
+        const field = chipFieldName(c.key);
+        return field ? `${field}: ${c.label}` : c.label;
+      }),
+    [board, effectiveFilters, userDateFormat],
+  );
+  const saveBoardOrder = useSaveBoardOrder({
+    boardId: board.id,
+    swimlanes: board.swimlanes,
+    laneSort,
+    memberCount: board.members?.length ?? 0,
+    hiddenLaneIds: hiddenLaneIdSet,
+    cardFilterLabels,
+    applySwimlaneOrder: onSwimlaneOrderApplied,
+    notify: notifyToast,
+  });
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
@@ -4183,8 +4222,9 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && (
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} />
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} />
       )}
+      {saveBoardOrder.dialog}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
       {allLanesFilteredOut && (
         <div role="status" className="mx-4 mt-2 px-4 py-2 bg-surface border border-line rounded-lg text-fg-tertiary text-sm flex items-center gap-3">
