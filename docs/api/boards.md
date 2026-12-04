@@ -2584,6 +2584,28 @@ Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` 
 **Request** `{ "order": [2, 1, 3] }`. `order` must be **exactly** this board's current swimlane IDs: every swimlane once, no duplicates, no ID from another board. A partial list, a duplicate, a foreign ID, or (on a board that has swimlanes) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, #1302 —
 same rule as checklist-item reorder, #1292.)*
 
+*(1.3+, #2699)* Two optional body fields back **Save as board order**. A request that sends neither behaves exactly as before, and the response is the reordered list either way.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `expected_order` | list of integers, optional | The board order (every swimlane ID, in position order) the client built its preview from. When it no longer matches the stored order, nothing is written and the response is `409`. |
+| `board_order` | object, optional | Why the order changed: `{"reason": "sort", "sort_field": "Card count", "card_filters": ["Label: Renewal"]}`, `{"reason": "undo"}` or `{"reason": "restore"}`. `sort_field` is required for `sort`; `card_filters` lists the card filters that shaped a card-based sort key (at most 20, each at most 200 characters). An invalid value is a `400` and nothing is written. |
+
+When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and [change feed](events.md) row) gains a `board_order` object: the three fields above, plus `lanes_moved` (lanes whose place changed), `previous_order` (the IDs in the order they had before) and `actor_name`.
+
+**Conflict** `409 Conflict`:
+
+```json
+{
+  "code": "board_order_changed",
+  "detail": "The board order changed since this preview was built.",
+  "changed_by": "Dana Okafor",
+  "swimlanes": [<SwimlaneSerializer>, ...]
+}
+```
+
+`changed_by` is the display name (or username) of whoever last created, deleted or reordered a lane, or `null` when none is recorded. `swimlanes` is the current order, for rebuilding the preview.
+
 ---
 
 ## Labels
