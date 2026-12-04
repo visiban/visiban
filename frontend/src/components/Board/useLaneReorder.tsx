@@ -148,14 +148,38 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
   const [picked, setPicked] = useState<{ laneId: number; start: number[] } | null>(null);
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
-  useEscapeStack(() => {
+  const cancelPickup = useCallback((refocus: boolean) => {
     const p = pickedRef.current;
     if (!p) return false;
-    focusLane.current = p.laneId;
+    if (refocus) focusLane.current = p.laneId;
     applySwimlaneOrder(byIds(p.start));
+    pickedRef.current = null;
     setPicked(null);
     announce(`Move canceled. ${nameOf(p.laneId)} is back in ${place(p.start, p.laneId)} place.`);
+    return true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf and place read refs and arguments only
+  }, [applySwimlaneOrder, byIds, announce]);
+  useEscapeStack(() => {
+    if (!cancelPickup(true)) return false;
   }, LANE_PICKUP_ESCAPE_PRIORITY);
+  // Focus leaving the picked-up handle (Tab, a click elsewhere) cancels the pick-up: a lane left
+  // half-moved with no focused handle could only be dropped by finding it again. A move re-inserts
+  // the lane's DOM node, which blurs the handle for a moment before the layout effect focuses it
+  // again, so the check waits a task and ignores a blur after which the handle has focus back.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (blurTimer.current) clearTimeout(blurTimer.current); }, []);
+  const onHandleBlur = useCallback((lane: Swimlane) => {
+    if (pickedRef.current?.laneId !== lane.id) return;
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
+      blurTimer.current = null;
+      const p = pickedRef.current;
+      if (!p || p.laneId !== lane.id) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.getAttribute("data-lane-handle") === String(lane.id)) return;
+      cancelPickup(false);
+    }, 0);
+  }, [cancelPickup]);
   // A sort turned on mid pick-up puts the lane back: the screen order is no longer the board order.
   useEffect(() => {
     if (sort && pickedRef.current) {
@@ -286,6 +310,8 @@ export function useLaneReorder({ boardId, swimlanes, visibleIds, laneSort, membe
 
   return {
     onHandleKeyDown,
+    /** Focus leaving a handle: cancels that lane's keyboard pick-up. */
+    onHandleBlur,
     /** A press (click, Enter) on a handle: the prompt while a sort is on; a drag handle otherwise. */
     onHandlePress: useCallback((lane: Swimlane, anchor: HTMLElement) => { if (sort) openPrompt(lane, anchor); }, [sort, openPrompt]),
     pickedLaneId: picked?.laneId ?? null,

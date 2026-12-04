@@ -1369,6 +1369,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   }, []);
 
   // #2700 — a frame's change to the lane order is someone else's: held under the live hold rule.
+  const pickedLaneRef = useRef<number | null>(null);
   const liveLanesRef = useRef<{ noteRemote: () => void; noteBoardOrderChange: (author: string | null) => void } | null>(null);
   const currentUserNameRef = useRef("");
   currentUserNameRef.current = currentUser?.display_name || currentUser?.username || "";
@@ -2977,7 +2978,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     ordered: laneSort.ordered,
     sortOn: !!laneSort.sort,
     boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
-    isBusy: () => activeCard !== null || selectedCard !== null,
+    // A lane in hand (dragged, or picked up with Space) is busy too: another admin's order must not move it.
+    isBusy: () => activeCard !== null || selectedCard !== null || activeSwimlane !== null || pickedLaneRef.current !== null,
     resetToBoardOrder: () => laneSort.setSort(null),
   });
   liveLanesRef.current = liveLanes;
@@ -3025,6 +3027,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     applySwimlaneOrder: onSwimlaneOrderApplied,
     notify: notifyToast,
   });
+  pickedLaneRef.current = laneReorder.pickedLaneId;
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
@@ -4610,6 +4613,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                         picked: laneReorder.pickedLaneId === swimlane.id,
                         onKeyDown: (e) => laneReorder.onHandleKeyDown(e, swimlane),
                         onPress: (anchor) => laneReorder.onHandlePress(swimlane, anchor),
+                        onBlur: () => laneReorder.onHandleBlur(swimlane),
                       }}
                       sortBand={laneSort.sort ? (
                         <LaneSortBandSlot
