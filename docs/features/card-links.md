@@ -95,7 +95,7 @@ Adding, changing, or removing a link updates the card on everyone's board immedi
 
 ## Export, import, and sharing
 
-- **JSON board export** includes the pull or merge request link, and **JSON import** restores it. (Parent/child links between cards are a different thing and are not exported; see [Export & import](board.md#export-import).)
+- **JSON board export** includes the pull or merge request link, and **JSON import** restores it. (Parent/child links between cards are a different thing and are not exported; see [Export & import](export-import.md#export-import).)
 - **CSV export** does not include the pull or merge request link.
 - **Public share links do not show the link.** Pull request URLs can reveal private repository names, so anonymous visitors never see them.
 

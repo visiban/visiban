@@ -13,7 +13,7 @@ Click **+ New board**. The Create Board modal offers 11 templates:
 
 **Yes, but:** a template applies once, at creation. Afterward you can rename, reorder, add, or remove columns freely.
 
-**Go deeper:** the full template list is in [Board & Cards: Board creation](../features/board.md#board-creation).
+**Go deeper:** the full template list is in [Lay out the board: Board creation](../features/board.md#board-creation).
 
 ## Customizing columns
 
@@ -23,7 +23,7 @@ Columns are the stages in your pipeline, for example Backlog, In Progress, Revie
 - **Rename a column:** click its name in the header. Press Enter to confirm or Escape to cancel.
 - **Everything else:** open the header's overflow menu and choose **Edit**.
 
-**Go deeper:** WIP limits, weight limits, and every other column option are in [Board & Cards: Columns](../features/board.md#columns).
+**Go deeper:** WIP limits, weight limits, and every other column option are in [Lay out the board: Columns](../features/board.md#columns).
 
 ## Marking the Done column
 

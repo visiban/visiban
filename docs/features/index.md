@@ -2,29 +2,29 @@
 
 <a id="features"></a><a id="what-to-read-next"></a>
 
-Start with [Board & Cards](board.md); every other feature builds on the grid.
+Start with [Lay out the board](board.md); every other feature builds on the grid.
 
 **Why it matters:** Each row links to the page that has the details. A version badge marks the release that added a feature.
 
 | Feature | What you get | Read |
 |---|---|---|
-| **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of stage columns and swimlane rows | [Board & Cards](board.md) |
+| **Board and cards**<a id="the-board"></a> | Track work as cards in a grid of stage columns and swimlane rows | [Lay out the board](board.md) · [Work with cards](cards.md) |
 | **Which tool for breaking work down** | Choose between a checklist, child cards, sub-columns, tracks and entry criteria | [Breaking work down](breaking-work-down.md) |
 | **Concepts <span class="vb-version" title="Added in 1.3">1.3+</span>** | Look up what a term means, such as stage settings, track, child card or field set | [Concepts at a glance](concepts.md) |
 | **Board templates**<a id="board-creation-templates"></a> | Start from one of ten ready-made layouts, or a blank board | [Board creation](board.md#board-creation) |
 | **Sample boards <span class="vb-version" title="Added in 1.2">1.2+</span>**<a id="start-from-a-sample"></a> | Try a fully populated board without hunting for a file | [Sample Boards](../getting-started/sample-boards.md) |
-| **Card detail**<a id="card-detail"></a><a id="card-information-at-a-glance"></a><a id="move-to-from-the-card-detail-panel"></a> | Edit, discuss and move a card from one panel | [Card detail panel](board.md#card-detail-panel) · [Cards](board.md#cards) |
+| **Card detail**<a id="card-detail"></a><a id="card-information-at-a-glance"></a><a id="move-to-from-the-card-detail-panel"></a> | Edit, discuss and move a card from one panel | [Card detail panel](cards.md#card-detail-panel) · [Cards](cards.md#cards) |
 | **Card descriptions** | Format text and mention teammates | [Card Descriptions](card-descriptions.md) |
-| **Card density <span class="vb-version" title="Added in 1.1">1.1+</span>**<a id="card-density"></a> | Choose how much each card face shows | [Card density](board.md#card-density) · [Your own density](board.md#personal-density-override) |
-| **Grid overlays <span class="vb-version" title="Added in 1.2">1.2+</span>** | Spot hot spots and stuck work by shading each cell | [Grid overlays](board.md#grid-overlays) |
-| **Board presets <span class="vb-version" title="Added in 1.3">1.3+</span>** | Switch card density and overlay in one step | [Board presets](board.md#board-presets) |
-| **Swimlane focus mode**<a id="ui-polish-wave-1-and-wave-2"></a> | Work on one row with the others collapsed | [Swimlane focus mode](board.md#swimlane-focus-mode) |
-| **Board views**<a id="url-addressable-board-tabs-and-card-history-preference"></a> | Bookmark and share the Board, Summary, Analytics or History view | [Views](board.md#views) |
+| **Card density <span class="vb-version" title="Added in 1.1">1.1+</span>**<a id="card-density"></a> | Choose how much each card face shows | [Card density](cards.md#card-density) · [Your own density](cards.md#personal-density-override) |
+| **Grid overlays <span class="vb-version" title="Added in 1.2">1.2+</span>** | Spot hot spots and stuck work by shading each cell | [Grid overlays](filtering.md#grid-overlays) |
+| **Board presets <span class="vb-version" title="Added in 1.3">1.3+</span>** | Switch card density and overlay in one step | [Board presets](filtering.md#board-presets) |
+| **Swimlane focus mode**<a id="ui-polish-wave-1-and-wave-2"></a> | Work on one row with the others collapsed | [Swimlane focus mode](swimlanes.md#swimlane-focus-mode) |
+| **Board views**<a id="url-addressable-board-tabs-and-card-history-preference"></a> | Bookmark and share the Board, Summary, Analytics or History view | [Views](filtering.md#views) |
 | **WIP and weight limits**<a id="wip-limits-and-hard-enforcement"></a> | Warn about, or block, an overloaded column | [Hard WIP enforcement](board.md#hard-wip-enforcement) · [At-limit indicator](board.md#at-limit-wip-indicator) |
 | **Column policies <span class="vb-version" title="Added in 1.3">1.3+</span>** | Write down each column's entry criteria and definition of done | [Column Policies](column-policies.md) |
 | **Entry requirements <span class="vb-version" title="Added in 1.3">1.3+</span>** | Require conditions before a card enters a column | [Entry Requirements](entry-requirements.md) |
-| **Child cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Break a card into work on another board | [Child cards](board.md#child-cards-setting) |
-| **Sub-columns and tracks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a stage into steps and parallel checks | [Sub-columns and tracks](board.md#sub-columns-and-tracks-13) |
+| **Child cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Break a card into work on another board | [Child cards](child-cards.md#child-cards-setting) |
+| **Sub-columns and tracks <span class="vb-version" title="Added in 1.3">1.3+</span>** | Split a stage into steps and parallel checks | [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) |
 | **Card relations <span class="vb-version" title="Added in 1.2">1.2+</span>** | Show which cards block each other | [Card Relations](card-relations.md) |
 | **Blocked cards <span class="vb-version" title="Added in 1.3">1.3+</span>** | Record why work is stuck, and for how long | [Blocked Cards](blocked-cards.md) |
 | **Pull and merge request links <span class="vb-version" title="Added in 1.2">1.2+</span>** | Link a card to its GitHub or GitLab change | [Pull & Merge Request Links](card-links.md) |
@@ -33,13 +33,13 @@ Start with [Board & Cards](board.md); every other feature builds on the grid.
 | **Dimension fields <span class="vb-version" title="Added in 1.3">1.3+</span>** | Compare each card's state across several checks | [Dimension Fields](dimension-fields.md) |
 | **Computed values <span class="vb-version" title="Added in 1.3">1.3+</span>** | Total, average or count a number field for each swimlane | [Computed Values](computed-values.md) |
 | **Saved filters**<a id="saved-filters"></a> | Restore a filter combination in one click | [Saved Filters](saved-filters.md) |
-| **Bulk actions**<a id="bulk-operations-data-portability"></a> | Change many cards at once | [Bulk card operations](board.md#bulk-card-operations) |
-| **Export and import**<a id="board-export-and-per-board-threshold"></a> | Back up a board, recreate it, and control who can export | [Export & Import](board.md#export-import) |
+| **Bulk actions**<a id="bulk-operations-data-portability"></a> | Change many cards at once | [Bulk card operations](cards.md#bulk-card-operations) |
+| **Export and import**<a id="board-export-and-per-board-threshold"></a> | Back up a board, recreate it, and control who can export | [Export & Import](export-import.md#export-import) |
 | **Trello import <span class="vb-version" title="Added in 1.2">1.2+</span>** | Bring a Trello board over, with a preview first | [Import from Trello](trello-import.md) |
-| **Public share links**<a id="board-sharing"></a> | Let someone view a board without an account | [Board sharing](board.md#board-sharing) |
+| **Public share links**<a id="board-sharing"></a> | Let someone view a board without an account | [Board sharing](board-settings.md#board-sharing) |
 | **Card history**<a id="card-history-survives-card-deletion"></a> | See who moved what and when, even after a card is deleted | [Card History](card-history.md) · [Deleted cards](card-history.md#deleted-cards-keep-their-history) · [Retention](../administration/card-history-retention.md) |
 | **Card archiving**<a id="card-archiving"></a> | Clear finished cards without losing their history | [Card Archiving](card-archiving.md) |
-| **Analytics (Beta)**<a id="analytics-visibility"></a><a id="analytics-heatmap-absolute-threshold-coloring"></a> | Find bottlenecks and track velocity | [Analytics](analytics.md) · [Heatmap colors](analytics.md#color-coding) |
+| **Analytics (Beta)**<a id="analytics-visibility"></a><a id="analytics-heatmap-absolute-threshold-coloring"></a> | Find bottlenecks and track velocity | [Analytics](analytics.md) · [Flow metrics](flow-metrics.md) · [Summary view](analytics-summary.md) · [Heatmap colors](analytics.md#color-coding) |
 | **Notifications**<a id="notifications"></a> | Hear about assignments, mentions and stale cards | [Notifications](notifications.md) · [Email](notifications.md#email-notifications) · [Aging tint](card-history.md#card-aging-tint) |
 | **Real-time updates**<a id="real-time-collaboration"></a> | See other people's changes without a refresh | [Real-time Updates](realtime.md) |
 | **Groups**<a id="groups-access-control"></a> | Organize boards and let access inherit down the tree | [Groups](groups.md) |

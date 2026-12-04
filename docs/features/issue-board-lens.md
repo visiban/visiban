@@ -212,7 +212,7 @@ The lens uses the same toolbar row as the board: the view tabs sit on the left, 
 - **Narrow screens:** nothing folds into a menu. At phone widths the controls drop to a second line and the page never scrolls sideways. <span class="vb-version" title="Added in 1.3">1.3+</span>
 - **Shortcuts:** the lens picks up the board's keyboard shortcuts. <kbd>F</kbd> toggles the filter row, and <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> switches card layout (see [Keyboard shortcuts](keyboard-shortcuts.md)).
 
-On the lens, **Compact** goes a step further than on the native board: it strips cards down to the essentials (issue number, state, multi-lane indicator, title) for an at-a-glance scan. This is separate from the board's admin-set [Card density](board.md#card-density); the lens has no admin-controlled density, only this one per-user toggle.
+On the lens, **Compact** goes a step further than on the native board: it strips cards down to the essentials (issue number, state, multi-lane indicator, title) for an at-a-glance scan. This is separate from the board's admin-set [Card density](cards.md#card-density); the lens has no admin-controlled density, only this one per-user toggle.
 
 The lens also gained the native board's other view comforts, both shareable via the URL:
 

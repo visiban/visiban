@@ -110,7 +110,7 @@ class DefinitionTests(TestCase):
         docs = Path(settings.BASE_DIR).parent / "docs"
         if not docs.is_dir():
             self.skipTest("docs/ is not in this checkout (a backend-only image)")
-        pages = [(docs / page).read_text() for page in ("architecture/decisions.md", "features/analytics.md")]
+        pages = [(docs / page).read_text() for page in ("architecture/decisions.md", "features/flow-metrics.md")]
         # The commitment-point variants (#2050) are quoted the same way.
         quoted = [*fm.DEFINITIONS.items(), *(("commitment_" + k, v) for k, v in fm.COMMITMENT_DEFINITIONS.items())]
         for metric, definition in quoted:

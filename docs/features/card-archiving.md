@@ -39,7 +39,7 @@ While the **Archived** tab (or, before 1.3, the **Archived cards** panel) is ope
 
 ## Analytics and dwell time
 
-Archived cards are included in analytics for the period they were active. Dwell time in the final stage is calculated up to the archive timestamp, not the current date. See [Analytics & Summary](analytics.md#dwell-time-and-archived-cards).
+Archived cards are included in analytics for the period they were active. Dwell time in the final stage is calculated up to the archive timestamp, not the current date. See [Analytics & Summary](flow-metrics.md#dwell-time-and-archived-cards).
 
 ## Relationship to deletion
 

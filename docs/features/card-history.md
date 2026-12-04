@@ -27,7 +27,7 @@ Some entries say more:
 - " · Assigned by" appears only on assignee overrides, and names whoever had assigned the card at that moment. It is left out on admin overrides, older and imported entries, and once that account is deleted.
 - When a stage's settings change removes a card's sub-column, the entry reads "Now in Review in Build (stage edited)", because no person moved it.
 - A move that enters a stage past its first sub-column says so on the column move entry ("entered at sub-column 3").
-- The [card peek sheet](board.md#card-peek-sheet) lists the same sub-column moves.
+- The [card peek sheet](cards.md#card-peek-sheet) lists the same sub-column moves.
 
 ### Tabs, counts and the last-activity line
 
@@ -121,7 +121,7 @@ The **activity trail** (field changes with old and new values, checklist and blo
 
 > **Changed in 1.2**
 
-A [JSON import](board.md#import) with **Card history** included brings the file's movements and activity entries, with their original timestamps. Each is recorded under the person who ran the import (`moved_by` / `actor`). The file's username is kept as plain text in `imported_from_username`, never matched to an account.
+A [JSON import](export-import.md#import) with **Card history** included brings the file's movements and activity entries, with their original timestamps. Each is recorded under the person who ran the import (`moved_by` / `actor`). The file's username is kept as plain text in `imported_from_username`, never matched to an account.
 
 - The card's History tab shows "by Kelly · imported, originally alice"; the board's History view shows "imported, originally alice". With no name in the file, it says "imported".
 - Later entries, and history imported before 1.2, have `imported_from_username: null`.
@@ -188,7 +188,7 @@ The [timeline endpoint](../api/cards.md#timeline) merges both, plus (1.3+) sub-c
 
 > **Added in 1.0**
 
-The board's **Full history** (in the Activity drawer, the **⋮** menu, or <kbd>H</kbd>) shows movements across every card; see [History view](board.md#history-view).
+The board's **Full history** (in the Activity drawer, the **⋮** menu, or <kbd>H</kbd>) shows movements across every card; see [History view](filtering.md#history-view).
 
 <a id="api"></a>
 

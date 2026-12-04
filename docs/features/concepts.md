@@ -33,7 +33,7 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 
 - **Belongs to:** the board.
 - **Where do I find it?** The board grid. The column's header menu opens its settings.
-- **Full section:** [Board & Cards: Columns](board.md#board-columns).
+- **Full section:** [Lay out the board: Columns](board.md#columns).
 
 ### Stage settings
 
@@ -43,7 +43,7 @@ A **stage** is a column. A stage split into sub-columns is a **gated stage**.
 
 - **Belongs to:** the column.
 - **Where do I find it?** The column's **⋮** menu, then **Stage settings…** (the **Stage** tab of the column settings). On a phone, **Column actions**, then **Stage settings**.
-- **Full section:** [Sub-columns and tracks](board.md#stage-settings).
+- **Full section:** [Sub-columns and tracks](sub-columns.md#stage-settings).
 
 ### Sub-column
 
@@ -53,7 +53,7 @@ A **sub-column** is one ordered step inside a stage. Every card in the stage pas
 
 - **Belongs to:** the column.
 - **Where do I find it?** On the board, as the dashed divisions under the column header. To change them, **Stage settings…**, then **Sub-columns, in order**.
-- **Full section:** [Sub-columns and tracks](board.md#sub-columns-and-tracks).
+- **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks).
 
 ### Track
 
@@ -63,7 +63,7 @@ A **track** is a check every card in a stage needs, which can be finished in any
 
 - **Belongs to:** the column (its value belongs to each card).
 - **Where do I find it?** The chips on the card. To add one, **Stage settings…**, then **Tracks, any order**, then **Add track**.
-- **Full section:** [Sub-columns and tracks](board.md#sub-columns-and-tracks) and [Dimension fields](dimension-fields.md#dimension-fields-13).
+- **Full section:** [Sub-columns and tracks](sub-columns.md#sub-columns-and-tracks) and [Dimension fields](dimension-fields.md#dimension-fields-13).
 
 ### Entry criteria
 
@@ -117,7 +117,7 @@ A **checklist item** is a to-do inside one card, either done or not done. It can
 
 - **Belongs to:** the card.
 - **Where do I find it?** Open the card; the **Checklist** section is on the **Details** tab. The card face shows a `✓ 3/7` count.
-- **Full section:** [Card detail panel](board.md#checklist).
+- **Full section:** [Card detail panel](cards.md#checklist).
 
 ### Child card
 
@@ -127,7 +127,7 @@ A **child card** is a card on another board that carries a piece of a parent car
 
 - **Belongs to:** the card (the parent), with the child living on another board.
 - **Where do I find it?** The card's **Children** tab, with **Add child**. A board admin turns the feature on in **Board settings → Rules & limits → Child cards** with **Cards on this board can have children**.
-- **Full section:** [Child cards setting](board.md#child-cards).
+- **Full section:** [Child cards setting](child-cards.md#child-cards).
 
 ### Planned child
 
@@ -137,7 +137,7 @@ A **planned child** is a child card for work the parent will need at a later sta
 
 - **Belongs to:** the parent card.
 - **Where do I find it?** **Add child**, in the **Needed** field (**Now**, or a later column on the parent's board). On the parent's **Children** tab it reads "Planned for a later stage".
-- **Full section:** [Planned children](board.md#planned-child).
+- **Full section:** [Planned children](child-cards.md#planned-child).
 
 ## Fields
 
@@ -195,16 +195,16 @@ Every entry above has an explicit `<a id>` anchor, so a heading rename cannot br
 |---|---|---|
 | Concepts (page) | `concepts.md#concepts` | none |
 | Stage | `concepts.md#concept-stage` | `board.md#board-columns` |
-| Stage settings | `concepts.md#concept-stage-settings` | `board.md#stage-settings` |
-| Sub-column | `concepts.md#concept-sub-column` | `board.md#sub-columns-and-tracks` |
-| Track | `concepts.md#concept-track` | `board.md#sub-columns-and-tracks` |
+| Stage settings | `concepts.md#concept-stage-settings` | `sub-columns.md#stage-settings` |
+| Sub-column | `concepts.md#concept-sub-column` | `sub-columns.md#sub-columns-and-tracks` |
+| Track | `concepts.md#concept-track` | `sub-columns.md#sub-columns-and-tracks` |
 | Entry criteria | `concepts.md#concept-entry-criteria` | `column-policies.md#column-policies` |
 | Entry requirements | `concepts.md#concept-entry-requirements` | `entry-requirements.md#entry-requirements` |
 | Column policy | `concepts.md#concept-column-policy` | `column-policies.md#column-policies` |
 | WIP limit | `concepts.md#concept-wip-limit` | `board.md#wip-limit` |
-| Checklist item | `concepts.md#concept-checklist-item` | `board.md#checklist` |
-| Child card | `concepts.md#concept-child-card` | `board.md#child-cards` |
-| Planned child | `concepts.md#concept-planned-child` | `board.md#planned-child` |
+| Checklist item | `concepts.md#concept-checklist-item` | `cards.md#checklist` |
+| Child card | `concepts.md#concept-child-card` | `child-cards.md#child-cards` |
+| Planned child | `concepts.md#concept-planned-child` | `child-cards.md#planned-child` |
 | Custom field | `concepts.md#concept-custom-field` | `custom-fields.md#custom-fields` |
 | Field set | `concepts.md#concept-field-set` | `swimlane-fields.md#field-sets` |
 | Band, Details and Hidden | `concepts.md#concept-field-visibility` | `swimlane-fields.md#field-visibility` |

@@ -171,7 +171,7 @@ Deactivated accounts cannot log in. No data is deleted. Click **Reactivate** to 
 
 Consumed single-use links are left as they are.
 
-*(1.2+)* It also turns off any public board share link the user turned on (links turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no admin and stop working at the upgrade instead; see the [upgrade notes](upgrade/1.2.md)); see [Board sharing](../features/board.md#when-a-share-link-ends-automatically).
+*(1.2+)* It also turns off any public board share link the user turned on (links turned on before the enabler was recorded (for example under 1.1, or 1.2.0-beta.3 and earlier) record no admin and stop working at the upgrade instead; see the [upgrade notes](upgrade/1.2.md)); see [Board sharing](../features/board-settings.md#when-a-share-link-ends-automatically).
 
 #### Make admin / Demote admin
 

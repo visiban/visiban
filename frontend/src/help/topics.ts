@@ -13,11 +13,11 @@
  *
  * Area -> topic -> docs section (#2593). Surfaces: the heading that carries the link.
  *
- *   Analytics        analytics.definitions    features/analytics#flow-metric-definitions  (page title)
+ *   Analytics        analytics.definitions    features/flow-metrics#flow-metric-definitions (page title)
  *                    analytics.bottleneck     features/analytics#bottleneck               (Bottleneck panel)
  *                    analytics.cycle-time/.throughput/.cumulative-flow/.wip-age  features/analytics#flow-metrics (one per chart; analytics.flow-metrics kept)
  *                    analytics.how-work-flows features/analytics#how-work-flows           ("How work flows" panel heading)
- *                    analytics.work-and-wait  features/analytics#work-and-wait           ("What is wait?" under Where the time goes)
+ *                    analytics.work-and-wait  features/flow-metrics#work-and-wait           ("What is wait?" under Where the time goes)
  *                    analytics.blocked        features/analytics#why-cards-get-blocked   (Why cards get blocked)
  *                    analytics.attention      features/analytics#needs-attention          (Needs attention)
  *   Health status    health.status            features/health-status#the-four-states     (status popover)
@@ -63,7 +63,7 @@ export const HELP_TOPICS = {
     summary: "How Analytics picks the bottleneck column.",
   },
   "analytics.definitions": {
-    path: "features/analytics/",
+    path: "features/flow-metrics/",
     anchor: "flow-metric-definitions",
     subject: "flow metric definitions",
     summary: "What lead time, cycle time, dwell, age and throughput mean.",
@@ -105,7 +105,7 @@ export const HELP_TOPICS = {
     summary: "How the flow row and the time-per-column bar are drawn.",
   },
   "analytics.work-and-wait": {
-    path: "features/analytics/",
+    path: "features/flow-metrics/",
     anchor: "work-and-wait",
     subject: "work and wait in split columns",
     summary: "What counts as wait in a column split into sub-columns, and how the split is worked out.",
@@ -201,13 +201,13 @@ export const HELP_TOPICS = {
     summary: "What each board role can do.",
   },
   "board.settings": {
-    path: "features/board/",
+    path: "features/board-settings/",
     anchor: "board-settings",
     subject: "board settings",
     summary: "What each Board settings section controls.",
   },
   "board.display": {
-    path: "features/board/",
+    path: "features/cards/",
     anchor: "card-density",
     subject: "card density and display",
     summary: "How card density and board presets change the board.",
@@ -255,19 +255,19 @@ export const HELP_TOPICS = {
     summary: "What each Site admin section controls.",
   },
   "board.sharing": {
-    path: "features/board/",
+    path: "features/board-settings/",
     anchor: "board-sharing",
     subject: "public sharing",
     summary: "How a public share link works and ends.",
   },
   "board.export": {
-    path: "features/board/",
+    path: "features/export-import/",
     anchor: "export-import",
     subject: "export and import",
     summary: "What an export holds and who can run one.",
   },
   "board.import": {
-    path: "features/board/",
+    path: "features/export-import/",
     anchor: "import",
     subject: "importing a board",
     summary: "How a JSON or CSV import creates a board.",
@@ -333,31 +333,31 @@ export const HELP_TOPICS = {
     summary: "How a board admin adds and tests a webhook.",
   },
   "stage.sub-columns": {
-    path: "features/board/",
+    path: "features/sub-columns/",
     anchor: "sub-columns-and-tracks",
     subject: "sub-columns",
     summary: "How a stage's sub-columns work.",
   },
   "stage.tracks": {
-    path: "features/board/",
+    path: "features/sub-columns/",
     anchor: "sub-columns-and-tracks",
     subject: "tracks",
     summary: "How a stage's tracks work.",
   },
   checklist: {
-    path: "features/board/",
+    path: "features/cards/",
     anchor: "checklist",
     subject: "the checklist",
     summary: "How a card's checklist works.",
   },
   "child-cards": {
-    path: "features/board/",
+    path: "features/child-cards/",
     anchor: "child-cards",
     subject: "child cards",
     summary: "How child cards and the default child board work.",
   },
   "planned-children": {
-    path: "features/board/",
+    path: "features/child-cards/",
     anchor: "planned-child",
     subject: "planned children",
     linkText: "About planned children",

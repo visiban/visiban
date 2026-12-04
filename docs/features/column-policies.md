@@ -10,7 +10,7 @@ A board admin can give each column a short **policy**: its **entry criteria** (w
 
 **How it works:** the policy is text the board shows at the moments it matters: in the column header, while you drag a card over the column, and in card detail. In **Ask the mover to confirm** mode, a card dropped into the column first opens its entry criteria for the mover to confirm. Entry criteria belong to the column, not to one card: to choose between them, sub-columns, tracks and a card's own to-dos, see [Breaking work down: which tool?](breaking-work-down.md).
 
-**Yes, but:** a policy is guidance, not enforcement. The server never refuses a move because of it. The entry-criteria confirm is a prompt in the web app only; the API, the [MCP server](mcp-server.md), bulk moves, the card detail **Move** button, **Move to…** in a card's [actions menu](board.md#card-actions-menu) and **Move card to…** in the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette), an admin's **Move anyway (admin override)** after a limit block, and board import never show it. Use [WIP limits](board.md) when you need a hard rule.
+**Yes, but:** a policy is guidance, not enforcement. The server never refuses a move because of it. The entry-criteria confirm is a prompt in the web app only; the API, the [MCP server](mcp-server.md), bulk moves, the card detail **Move** button, **Move to…** in a card's [actions menu](cards.md#card-actions-menu) and **Move card to…** in the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette), an admin's **Move anyway (admin override)** after a limit block, and board import never show it. Use [WIP limits](board.md) when you need a hard rule.
 
 ---
 
@@ -39,7 +39,7 @@ Everyone on the board can read these policies in **Board settings → Rules & li
 
 Each list holds up to 8 criteria of up to 200 characters each, one line each. A list can be empty. Remove every criterion from both lists to remove the policy.
 
-Everyone on the board sees a saved policy at once, without reloading. A public [share link](board.md#board-sharing) does not show policies.
+Everyone on the board sees a saved policy at once, without reloading. A public [share link](board-settings.md#board-sharing) does not show policies.
 
 ## Read a policy
 

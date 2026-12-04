@@ -32,7 +32,7 @@ Each column chooses one mode. New requirements start in **Warn**.
   the record names the requirements, never the card's values.
 - **Block**: the move is refused. A board admin can move it anyway with a
   reason, and so can the card's assignee when the board allows
-  [assignee overrides](board.md#letting-a-cards-assignee-move-it-anyway-since-13). The reason is visible to everyone on
+  [assignee overrides](sub-columns.md#letting-a-cards-assignee-move-it-anyway). The reason is visible to everyone on
   the board and is saved to the card's history.
 - **Hard**: the move is refused for every role.
 

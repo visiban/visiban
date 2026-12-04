@@ -18,7 +18,7 @@ The sections below follow the overlay's groups, by surface.
 
 ## Shortcuts never fire while typing
 
-Single-letter shortcuts are suppressed when focus is in an input, textarea, select, or rich-text editor. Type `b` in the search box without switching to the Board view, or `y` in a card description without toggling the Archived tab. ⌘K / Ctrl+K and ⌘\\ / Ctrl+\\ also work from a text field, because the modifier makes the intent unambiguous.
+Single-letter shortcuts are suppressed when focus is in an input, textarea, select, or rich-text editor. Type `b` in the search box without switching to the Board view, or `y` in a card description without toggling the Archived tab. ⌘K / Ctrl+K and ⌘\\ / Ctrl+\\ also work from a text field, because the modifier makes the intent unambiguous. <kbd>⌘⇧E</kbd>, <kbd>⌘,</kbd> and <kbd>⌘⇧L</kbd> do not. The in-app overlay (<kbd>?</kbd>) is the source of truth if this page drifts.
 
 Two more rules:
 
@@ -42,7 +42,7 @@ These keys work on every signed-in page (the overlay's **Everywhere** section):
 
 - **Command palette:** the single cross-route entry point. Off a board it searches boards and actions only ("Jump to a board or action"); on a board it also searches the board's cards ("Search cards, boards, actions…").
 - **`[`** opens the drawer from anywhere except a text field, an open menu or filter panel, or another dialog, which keep the key. With the drawer open, `[` (or Escape) closes it and returns focus to the menu button.
-- **Board presets** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Apply preset: Classic** and **Apply preset: Default** (not the one already in use), and **Reset to preset: …** when the active preset is modified. They do exactly what the toolbar [Preset dropdown](board.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens). They are not listed while the palette is acting on a card. No new shortcut key.
+- **Board presets** <span class="vb-version" title="Added in 1.3">1.3+</span>: on a board, the palette offers **Apply preset: Classic** and **Apply preset: Default** (not the one already in use), and **Reset to preset: …** when the active preset is modified. They do exactly what the toolbar [Preset dropdown](filtering.md#board-presets) does, including the Undo notice, from any view of the board (Board, Summary, History, Analytics, Lens). They are not listed while the palette is acting on a card. No new shortcut key.
 - **Empty query:** the default list starts with your starred boards (alphabetical), then your most recent visits, so a blank `⌘K` → `Enter` jumps into the workspace you care about most.
 - **Card actions:** on a board, the palette also lists commands for a card; see [Card actions in the command palette](#card-actions-in-the-command-palette).
 - **`G` then `U`** is a chord, not a combo: press and release `G`, then press `U` within one second, to open the [account menu](navigation.md) from anywhere in the authenticated app.
@@ -82,7 +82,7 @@ View-tab shortcuts fire only on a board route (`/boards/<id>`). They write to th
 
 | Shortcut | Action |
 |---|---|
-| <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](board.md#card-actions-menu) |
+| <kbd>Menu</kbd> / <kbd>Shift+F10</kbd> | Open the focused card's [actions menu](cards.md#card-actions-menu) |
 | <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the focused card's detail panel |
 | <kbd>Shift</kbd>+click / <kbd>Shift+Enter</kbd> | Open the focused or clicked card's read-only summary (peek sheet) |
 | <kbd>Esc</kbd> | In an open card, cancel the open edit or prompt, then close the card |
@@ -109,7 +109,7 @@ The **Blocked** row is a switch: <kbd>Enter</kbd> or <kbd>Space</kbd> toggles it
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-These keys apply to the **Lanes** field picker ([lane sort](board.md)) and the [board switcher](navigation.md).
+These keys apply to the **Lanes** field picker ([lane sort](swimlanes.md#sort-swimlanes)) and the [board switcher](navigation.md).
 
 | Shortcut | Action |
 |---|---|
@@ -153,7 +153,7 @@ The switcher shows a <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> hint for the command pa
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Move between cells |
 | <kbd>Home</kbd> / <kbd>End</kbd> | First or last cell in the row; with <kbd>Ctrl</kbd> or <kbd>⌘</kbd>, in the whole grid |
 | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Move ten rows; <kbd>Page Down</kbd> on the last row loads more |
-| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the cell's [detail panel](board.md#dimension-matrix) |
+| <kbd>Enter</kbd> / <kbd>Space</kbd> | Open the cell's [detail panel](swimlanes.md#dimension-matrix) |
 
 ## History view
 
@@ -171,7 +171,7 @@ The rows are a single <kbd>Tab</kbd> stop. Closing the detail panel returns focu
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-On a board, the command palette lists commands for a card: **Block card…** (or **Unblock card**), **Move card to…**, **Assign card to…**, **Set priority…**, **Copy link to card** and **Archive card**. It never offers Delete, so a typed command can't delete a card one keystroke from Enter; delete from the card's [actions menu](board.md#card-actions-menu) or the card detail panel.
+On a board, the command palette lists commands for a card: **Block card…** (or **Unblock card**), **Move card to…**, **Assign card to…**, **Set priority…**, **Copy link to card** and **Archive card**. It never offers Delete, so a typed command can't delete a card one keystroke from Enter; delete from the card's [actions menu](cards.md#card-actions-menu) or the card detail panel.
 
 The palette acts on the first of these that applies, and names it at the top ("Acting on Fix payout rounding"):
 

@@ -4602,7 +4602,7 @@ describe('CardDetail track hint (#2542)', () => {
   it('puts one help link beside the Checklist toggle, outside it, and a Which tool? link in the empty state (#2592)', async () => {
     render(<CardDetail {...defaultProps()} />)
     const link = await screen.findByRole('link', { name: 'Learn more about the checklist, opens docs' })
-    expect(link).toHaveAttribute('href', expect.stringContaining('/features/board/#checklist'))
+    expect(link).toHaveAttribute('href', expect.stringContaining('/features/cards/#checklist'))
     expect(screen.getByRole('button', { name: /^Checklist/ })).not.toContainElement(link)
     // An empty checklist loads collapsed; the Which tool? link lives in the expanded empty state.
     await waitFor(() => expect(screen.getByRole('button', { name: /^Checklist/ })).toHaveAttribute('aria-expanded', 'false'))

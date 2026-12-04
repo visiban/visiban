@@ -15,7 +15,7 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 **The big picture:**
 
 - **Rows are entities.** Each swimlane is a customer, account, or project, with card aging.
-- **Per-swimlane limits <span class="vb-version" title="Added in 1.3">1.3+</span>.** Give a swimlane its own [WIP and weight limits](features/board.md#swimlane-limits).
+- **Per-swimlane limits <span class="vb-version" title="Added in 1.3">1.3+</span>.** Give a swimlane its own [WIP and weight limits](features/swimlanes.md#swimlane-limits).
 - **Typed row fields <span class="vb-version" title="Added in 1.2">1.2+</span>.** Keep what you know about each customer or project on its swimlane.
 - **Every move is on the record.** Visiban keeps a permanent audit trail of every card movement.
 - **[Analytics](features/analytics.md)** *(beta)*. Card counts, velocity, average cycle time, a dwell-time heatmap, and stalled cards, all from the movement history.
@@ -40,7 +40,7 @@ Visiban is a Kanban board with a swimlane for every customer, project or workstr
 | [Analytics](features/analytics.md) | Summary and analytics views (beta) |
 | [Notifications](features/notifications.md) | Assignment and staleness alerts |
 | [Real-time Updates](features/realtime.md) | WebSocket live sync |
-| [Board Sharing](features/board.md#board-sharing) | Public read-only share links |
+| [Board Sharing](features/board-settings.md#board-sharing) | Public read-only share links |
 | Deployment: [Docker Compose](getting-started/installation.md#production-deployment), [Helm](getting-started/kubernetes.md) | Run Visiban in production |
 | [Upgrading](administration/upgrade.md) | Move to a new release |
 | [Administration](administration/index.md) | Users, authentication, and instance settings |

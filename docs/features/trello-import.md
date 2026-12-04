@@ -96,7 +96,7 @@ Either way, comments are attributed to you (see below). Apart from that board in
 
 > **Changed in 1.2** (#1702)
 
-Every imported comment is posted under your name, the person who ran the import, whether or not its Trello author matched a Visiban user. This matches how a [JSON import](board.md#import) records comments and [card history](card-history.md#imported-history). Each comment:
+Every imported comment is posted under your name, the person who ran the import, whether or not its Trello author matched a Visiban user. This matches how a [JSON import](export-import.md#import) records comments and [card history](card-history.md#imported-history). Each comment:
 
 - keeps its original Trello time;
 - keeps the Trello author's name as text in `imported_from_username`, shown after the time in the card's comment list, for example "imported, originally Ada Lovelace". The name is never matched to an account;
@@ -120,7 +120,7 @@ Because the comments are yours, you can delete them like any comment you posted.
 | Previews | 60 per hour |
 | Imports | 10 per hour |
 
-Trello imports share the 10-per-hour import budget with the regular [board import](board.md#import).
+Trello imports share the 10-per-hour import budget with the regular [board import](export-import.md#import).
 
 Trello's own export includes only the most recent 1,000 actions, so older comments may be missing. The preview warns you when this is likely.
 

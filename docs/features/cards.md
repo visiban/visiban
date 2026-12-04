@@ -1,0 +1,241 @@
+# Work with cards
+
+Add, read, move, and act on cards.
+
+**Why it matters:** most of the day on a board is spent on cards.
+
+## Cards
+
+Cards are calm so the urgent ones stand out. The bold title is the text before ` -- ` (a company name, for example) and the text after it is a subtitle at Comfortable density. Only an **overdue** card has a colored (red) border; every other card keeps a neutral border, and priority is read from the card's accessible name and the peek. The status line is the one place a card's status shows: **Overdue Nov 12** (red text, flag icon), **Stale 39d** (amber text, clock icon) or **Due in 3 days** (secondary text, flag icon). Every status carries words and an icon as well as color. **How much metadata appears on each card depends on the board's *Card density* setting** (Comfortable / Standard / Dense; see [Card density](#card-density) below). The assignee avatar sits at the end of the label row. Every [preset](filtering.md#board-presets), including **Classic**, shows this same card face; a preset changes only the density.
+
+### Card density
+
+<span class="vb-version" title="Added in 1.1">1.1+</span>
+
+A board admin chooses one of three layouts in **Board Settings → Display → Card density**. Density does not change the swimlane band, which shows the first two lane fields at every tier (once a board has explicit [Show settings](custom-fields.md#choosing-where-each-field-shows-band-details-hidden), it shows its Band fields instead):
+
+| Tier | Best for | What appears on the card face |
+|---|---|---|
+| **Comfortable** *(default for new boards)* | Sam-style occasional users; teams who want a clean glanceable board | One status line (Overdue · Due soon · Stale) under the details, one primary label + `+N` overflow pill, checklist progress, assignee avatar. A due date that is not overdue or due soon is not drawn: a screen reader hears it in the card's name, and the hover peek shows it |
+| **Standard** | Mid-density boards — extra signal without the full wall | Adds a second label, due date (when not folded into the status line), weight pill (when `>1`), attachment count |
+| **Dense** *(default for boards upgraded from 1.0)* | Power users who use every field every day | A single row: the title, a short status (*Overdue*, *Due soon* or *39d*) and the first pinned field with a value, with the assignee avatar at the end. Labels, checklist, attachments, weight, the reference link and the full due date are not drawn. A screen reader hears each of them in the card's name; the hover peek shows the due date, the labels, checklist progress, weight, attachments and the reference link, and the peek sheet and the detail panel show the labels and the due date. Priority, the description icon, the moved-N-days text and the recently-moved dot are not drawn at Dense either |
+
+<a id="overdue"></a>**Overdue:** a card is overdue when it has a due date, that date is before today, and the card is still open: a card in a done column or an archived card is never overdue, and has no *Due soon* status either. "Today" is the date in the instance time zone (`INSTANCE_TIMEZONE`, UTC unless your administrator sets it; see [Instance time zone](../administration/configuration.md#instance-time-zone)), so a card due today is *Due soon* until midnight in that zone, then *Overdue*. The card's Overdue status line and border, the Show chips, the lane counts, the **Overdue** filter and [auto health status](health-status.md) use this rule. Two things still follow your personal time zone: the due date's own label (*Due today*, *Due tomorrow*) and the **Due today** and **Due this week** filters, so around midnight a card can match neither **Overdue** nor **Due today**. The card list's `?overdue=` API filter applies only the date part, as it always has, so combine it with the column and archive filters for the full rule. The due-soon notification skips cards in a done column too.
+
+**Status line:** it picks the most urgent of Overdue, then Due soon (within 72 h), then Stale (server-flagged from the board's staleness threshold). At Comfortable it sits on its own row under the card's details; at Standard it shares the row with labels and fields; at Dense it shortens to *Overdue*, *Due soon* or the idle days (*39d*). A card that is on track has no status line. A "Just moved" (within 24 h) cue still appears as a small badge.
+
+### Show chips
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+A **Show** row above the column headers has four chips: **All cards**, **Overdue**, **Stale** and **Due soon**, each with the number of cards on the whole board. Click one to hide every card that does not match, in every swimlane and sub-column. The colored squares on a collapsed swimlane use the same colors as the chip swatches. The active chip is shown by bolder text and a blue border, not by color alone. A chip is a quick view rather than a saved filter: it is kept in the page address (`?show=overdue`, `?show=stale` or `?show=due_soon`) so you can share it, it is not remembered between visits, and it combines with the Filter panel. Column counts, WIP meters and lane counts keep counting the whole column or lane. The board totals (swimlanes, columns and cards) are shown at the right of the row. A **Collapse all lanes** button in the same row mirrors the **View** menu's **Collapse all** and **Expand all** items for swimlanes; its label changes to **Expand all lanes** when every lane is collapsed. Screen readers announce "Collapsed all N lanes" or "Expanded all N lanes" when you use it; the **View** menu's swimlane **Collapse all** and **Expand all** items, and the **Expand all swimlanes** button on the strip that appears when lanes are collapsed, announce the same "Collapsed all N lanes" or "Expanded all N lanes" message ("Collapsed all lanes" when the count is not known).
+
+Fields hidden from the card face at Comfortable / Standard (weight, attachment count) still appear on the **card peek** (hover for 600 ms) as a single muted line — `Weight 5 · 3 attachments`. The full detail panel always shows everything.
+
+**Upgrading from 1.0:** existing boards are migrated to **Dense** so they keep their compact density until an admin chooses otherwise. Per-user per-field hide preferences from 1.0 (browser-stored) are silently dropped. The board admin's setting is now the default density for everyone, unless a member sets their own personal override (see below).
+
+#### Personal density override
+
+<span class="vb-version" title="Added in 1.2">1.2+</span>
+
+Any board member, not just admins, can flip **Use my own density** in **Board Settings → Display** and choose Comfortable, Standard, or Dense for their own view. This overrides the board's admin-set default without changing it for anyone else, including other admins. The override is stored in the browser (not synced across devices) and is board-scoped: turning it off, or clearing it, reverts that device to the board's admin-set default. A [board preset](filtering.md#board-presets) you apply can set this override too, and the Display tab then says which preset set it. An override you set yourself is never attributed to a preset, even when its value matches one. When the board has a default preset that sets a density, turning the override off returns you to that preset's density.
+
+Empty cells show a dashed border to indicate they are valid drop targets even when no cards are present.
+
+### Card peek sheet
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Hold **Shift** and click a card, or focus it and press **Shift+Enter**, to open its **peek sheet**. A plain click, **Enter** or **Space** opens the [detail panel](#card-detail-panel) as in 1.2. You can also choose **Show summary** in the card's [actions menu](#card-actions-menu), or press the **Show summary** (eye) button on the card face, which appears on hover or focus and, on touch screens, next to **⋯ More actions**. The peek sheet is a 400 px read-only sheet. It opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), the same way the detail panel does, so the card you are reading stays in view, and it floats over the grid without resizing it. Below 1280 px, or when the card is not on screen, it sits at the right edge. At 640 px and narrower it fills the screen. Above 640 px its header has the same **Dock to edge** button as the detail panel (just left of **Close**), and the choice is shared: docking one docks the other, and it is remembered in this browser. Top to bottom it shows:
+
+- the swimlane name and a **Close** button, then the title and a short description;
+- a banner when the card is overdue (**Was due Nov 12**) or stale (**No movement for 39 days**);
+- **Status**: the previous stage, the current stage (marked, with a border and bold text, not color alone) and the next stage;
+- **Fields**: every custom field on the board, with **Not set** for an empty one, plus the assignee, due date, labels (**None** when the card has none) and when the card last moved (**Never moved** for a card that has not), and, when the board has custom fields, a note such as **2 of 8 pinned to the card**;
+- **Time in each column**: one segmented bar and a list of days per column, with the current column in bold. A column the card visited twice is added up;
+- **History**: the card's moves, including moves between the sub-columns of a stage, newest first, each with a relative time (**39 d ago**) and the exact date and time on hover;
+- **Open card** (opens the full [detail panel](#card-detail-panel)) and **Move** (a column and swimlane picker; shown to people who can edit the card).
+
+The open card is marked on the board with the same ring as the detail panel. Click another card (or Shift+click it) to swap the peek to it; click an empty part of the board, press **Escape** or select **Close** to close it, and focus returns to the card. Only one of the peek sheet, the detail panel and the [Activity drawer](board.md#activity-drawer) is open at a time: opening one closes the others. While the detail panel is open, clicking another card switches the panel, and Shift+click does too (it does not open the peek). Opening a card from a link, the command palette or a relation opens the detail panel directly.
+
+### Card detail panel
+
+<a id="checklist"></a>
+
+Click a card to open its **detail panel** (from the peek sheet, click **Open card**; focus lands on that button when the peek opens). Where it opens depends on the window width.
+
+- **1280 px and wider:** the panel opens next to the card's column (on a stage with sub-columns, next to the card's sub-column), to its right if there is room, otherwise to its left. A small tail on the panel's outer edge points at the card (the panel gets a thin blue outline), and the card gets a thick blue border and ring while it is open. The board is not dimmed. If neither side has room (the panel never covers the swimlane names), the card's column is scrolled off to the side, or the card isn't on the board (for example, it is filtered out or its swimlane is collapsed), the panel opens at the right edge instead. A card scrolled out of view up or down keeps the panel next to its column; the tail then becomes a wedge near the panel's top or bottom corner, pointing up or down toward the card.
+- **641 to 1279 px:** the panel opens at the right edge of the window, over a lightly dimmed board.
+- **640 px and narrower:** the panel fills the screen, with a **‹ Board** button to go back.
+
+**Dock to edge <span class="vb-version" title="Added in 1.3">1.3+</span>:** above 640 px, the panel header has a **Dock to edge** button just left of **×**. Click it to keep the panel at the right edge of the window at any width instead of next to the card's column; the button then reads **Open next to card** and shows a short underline bar, a border, and a different icon. Your choice is remembered in this browser and applies to every card you open afterward, including when you switch cards, and to the [peek sheet](#card-peek-sheet) too. The button is not shown at 640 px and narrower, where the panel fills the screen.
+
+**Key facts and section counts <span class="vb-version" title="Added in 1.3">1.3+</span>:** a row of small buttons sits under the card title and stays in view while the body scrolls. It shows the card's column (with the swimlane when the board has more than one), the assignee, and the due date (marked with ⚑ when overdue), followed by any [pinned custom fields](custom-fields.md) that have a value, such as a deal value. A fact that does not apply to the card is left out. Click a fact to jump to its field: the panel switches to **Details** if needed, scrolls the field to the top of the body, and moves keyboard focus to the field (or to the section itself when you can't edit it, for example as a viewer). The column fact opens the same **Move** popover as the Move button; people who cannot move the card see it as plain text. Viewers can use every other fact, because jumping is reading. If the facts need more than two lines, the rest collapse into a **+N** button that expands the row in place. In a window shorter than 720 px the row is limited to one line, so the details keep at least half of the panel; the full-screen panel on a phone keeps two lines.
+
+Section headings show how many items they hold, for example **Attachments 2** and **Relations 0**. A zero is shown. While a count is still loading, or if it failed to load, the heading shows no number. The counts update as you add and remove items. The **Comments** and **History** tabs show their counts too. The Checklist heading is unchanged.
+
+While the panel is open, click another card to switch the panel to it, or click an empty part of the board to close it. Escape and the **×** button also close it, and focus returns to the card you opened. Cards can't be dragged while the panel is open. The panel stays put when you scroll the board: the tail follows the card, and the panel moves to the card's column again when you stop scrolling or resize the window.
+
+The panel contains all editable fields plus three tabs:
+
+- **Details** — description, priority, assignee, labels, due date, weight, checklist, and attachments. The Checklist and Attachments sections are collapsible via a chevron toggle; each auto-collapses when empty on load. While a card's checklist, attachments and comments load, those sections show placeholders and **Archive card** waits until they finish. The title, key facts, tabs and footer stay in place while the details scroll, and a fade at the top or bottom shows there is more content in that direction.
+- **Comments** — the card's discussion thread.
+- **History** — the full movement and activity timeline. See [Card History](card-history.md).
+
+**Move button:** the panel header includes a **Move** button next to the column name in the breadcrumb row (visible to members and above). A dot marks the button until you first use it. It opens a **Move to** popover to move the card to a different column and/or swimlane without closing the panel: select the destination swimlane and column from the dropdowns, then click **Move**.
+
+- WIP and weight limits are enforced the same way as drag-and-drop moves.
+- When a limit blocks the move, the popover names the column and shows the limit's numbers.
+- For a soft WIP or weight limit, board admins also get a **Move anyway (admin override)** link right there, which forces the move to the selected destination (the card's assignee gets **Move anyway (assignee override)**, [when enabled](sub-columns.md#letting-a-cards-assignee-move-it-anyway) and unless they assigned the card to themselves). Hard WIP limits have no override.
+
+Each card belongs to exactly one column and one swimlane. Cards have:
+
+| Field | Description |
+|---|---|
+| Title | Required |
+| Description | Rich text with a toolbar (bold, italic, code, lists, heading, blockquote); stored as markdown. See [Card Descriptions](card-descriptions.md). |
+| Priority | `low` / `medium` / `high` / `urgent`; read from the card's accessible name and the peek (only overdue cards have a colored border; no density draws a priority badge on the card) |
+| Assignee | Any board member |
+| Labels | Board-scoped, multi-select; displayed on the card as truncated pills (up to 7 characters) |
+| Due date | Optional date; past dates are disabled in the picker; shown on the card in the status line (for example *Overdue Nov 12* or *Due in 3 days*) with a flag icon; only an overdue card has a colored (red) border |
+| Weight | Numeric effort estimate (default 1). At Standard [density](#card-density) the card face shows it only when it is above 1 |
+| Checklist | Sub-tasks with checked/unchecked state, an optional assignee and due date per item, and a progress bar with a session-only **Hide completed** toggle. A line under the add-item field reads "Steps for this card only."; on a card that can have children it adds "For work with its own workflow on another board, use the Children tab." For work that needs its own workflow, or a check every card in the column needs, see [Breaking work down: which tool?](breaking-work-down.md) |
+| Attachments | Files up to 10 MB (configurable via `MAX_UPLOAD_SIZE_BYTES`) |
+| Comments | Threaded, visible to all board members; type `@` to mention a member; timestamps show relative time ("5m ago", "3h ago") for recent comments and full date + time for older ones |
+
+### Card peek
+
+<span class="vb-version" title="Added in 1.1">1.1+</span>
+
+Hover over a card for 600 ms to open a read-only **peek popover** showing the card's description (rendered as markdown), its due date and labels, checklist progress (`done / total`), and the last-activity timestamp. The popover closes as soon as the pointer leaves the card or any movement begins. Pressing any non-modifier key, scrolling, switching windows, or pressing elsewhere also closes it, and it never covers the toolbar or filter row. No interaction is possible inside it; click the card to open its detail panel, or Shift+click it for the [peek sheet](#card-peek-sheet). The popover footer carries the hint "Shift+click for summary".
+
+- The peek is not shown on any card while the card detail panel is open, so it never covers the fields you are editing. Closing the panel does not bring a peek back; hover a card again to see it.
+- The 600 ms delay means casual scrolling and rapid drag-and-drop do not trigger the popover unintentionally.
+
+## Card layout
+
+The **Card layout** control in the toolbar's **View** menu switches between two card display modes:
+
+| Mode | Description |
+|---|---|
+| **Expanded** (default) | Full card face with title, label pills, assignee avatar, checklist progress, and a status line (only an overdue card has a colored border) |
+| **Compact** | Narrower cards showing the title, the assignee avatar and a blocked marker only; an overdue card adds a flag. On a board set to Dense density a priority badge and the recently-moved dot also appear. Useful on boards with many cards per cell. An aging card's title starts with a small bar meter that shows its aging step, since compact cards have no status line (see [Card aging tint](card-history.md#card-aging-tint)) |
+
+The preference is stored per user in `localStorage` under the key `user:prefs:card-layout` and persists across boards and sessions.
+
+## Extension sections in card details
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Experimental. An installed extension (for example an Enterprise module) can add a read-only section to a card's **Details** tab, after Weight. Each section has its own heading and shows plain label and value rows. Without an extension nothing is shown, and the tab looks as it always has.
+
+## Drag and drop
+
+Cards are dragged between cells using @dnd-kit. Updates are **optimistic**: the UI moves the card immediately and rolls back if the API call fails.
+
+Every drag that changes column or swimlane creates a `CardMovement` audit record automatically.
+
+While you drag, the card tilts slightly and lifts, and the cell under it gets a dashed outline and tint. A cell that would go over a limit shows the reason in text before you drop. With reduced motion turned on in your system settings, the tilt and lift are dropped.
+
+### Touch screens
+
+> **Changed in 1.2** — on a tablet, **press and hold** a card for about a quarter of a second, then drag it. A quick swipe scrolls the board instead, so you can still pan a wide board with one finger. The same press-and-hold picks up a column header or swimlane handle (board admins) and reorders custom fields in Board Settings.
+
+To move a card without dragging, open it and tap **Move** next to the column name at the top of the panel. On touch screens this button is larger and shows its label. Or tap the **⋯ More actions** button on a selected card, or on the card you just closed, and choose **Move to…** from its [actions menu](#card-actions-menu).
+
+On a phone (below 640 px) cards are not draggable; use Move as above. A Bluetooth mouse paired with a tablet drags exactly as on a desktop.
+
+### Phone layout
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Below 640px wide the board shows one column at a time instead of the grid. A row of column buttons (color dot, name, card count) selects the column; scroll it sideways if the columns do not fit. Under it, the selected column's limit line and meter appear when the column has a limit.
+
+The limit line shows the card count against the WIP limit (with ⛔ when the board enforces a hard limit and the column is over it) and, when the column is over its weight budget, **Weight** total/budget, as the column header does on a larger screen. Beside it, a column with a policy shows a **Policy** button for everyone; it opens the policy, and board admins can edit it from there.
+
+Swimlanes stack. Each lane has a band showing its name and how many cards it has in this column ("2 here"); tap that line to collapse or expand the lane. A second line shows the lane's field values (at most two of its Band fields), then a **Show N more** link-style button when the lane has fields beyond its Band fields (it opens the same lane details, one column wide), the overdue and stale counts, the lane's [row limit](swimlanes.md#swimlane-limits) line and the rollup total, the same as on a larger screen. Under each band are the lane's actions. **Add card** (people who can edit, in columns that allow new cards) and the health control (board admins set it; everyone else sees a set status read-only) stay in view. **Edit**, **Focus** and the lane's **Move earlier** / **Move later** rest behind a **Lane actions** button that opens closed. Board admins also get a **Column actions** button beside the column's limit line, closed the same way, which holds **Edit column** and the column's **Move earlier** / **Move later**, and **Add swimlane** and **Add column** at the end of the board. These open the same dialogs as on a larger screen. The Show chips sit in one row that scrolls sideways.
+
+Cards cannot be dragged at this width. Tap a card to open it, then tap **Move**, or use the **⋯ More actions** button on a selected card (see [Touch screens](#touch-screens)). Reordering, a drag on a larger screen, uses buttons instead:
+
+- **Move earlier** / **Move later** in **Column actions** move the selected column one place (board admins).
+- **Move earlier** / **Move later** in **Lane actions** move the lane one place (board admins).
+- **Move earlier** / **Move later** in the card's peek sheet, and on a phone in the card detail panel a tap opens, move the card one place within its lane and column (people who can edit). With a filter on, the step counts only the cards the filter shows, so the card always moves past a card you can see.
+
+Each is disabled at the first or last place and saves the same way a drag does, so everyone on the board sees the new order.
+
+At this width the header and toolbar use icon buttons. The menu button sits at the start of the app header, in the same row as the board name, **Search**, **Notifications** and your account menu, so there is no separate navigation bar above it. **Filters**, **Activity**, **Export** and **Settings** show only their icon (screen readers still announce their names). The **Filters** button also opens the View options: tap it, then **View options** in the Filter panel's heading row. Screen readers announce the button as "Filters and view options"; with a keyboard, Shift+Tab from the search box reaches **View options**, and Escape in the View options returns focus to the **Filters** button. The board toolbar is one row: the tabs (Board, Summary, Analytics, plus Lens where connected) scroll sideways in their own box, with **Filters**, **Activity**, **Export**, **Settings** and **More board actions** after them (**Export** shows when you can export, **Settings** for board admins; the full history is reached from the Activity drawer's **Full history** button, the **More board actions** menu, **H** or the command palette, not a tab). With all five buttons there, the tab box is narrow, so swipe it or pick a tab to scroll it into view. The connection status shows on a phone only when it is not healthy (offline, reconnecting, stale), and tapping it still opens the details. On phones the header no longer links from a board to its group; the group stays reachable from the navigation drawer and the group page shows its own breadcrumb. Every header and toolbar control, including **Search**, **Notifications**, the navigation menu, the filter bar, **More board actions** and the **Show all cards** and **Exit focus** banner buttons, is at least 44px tall and wide when closed. So is every control inside the panels they open: the Filter panel, the View options, the **More board actions** menu, the account menu, the navigation drawer and the notification rows. So are the filter bar's facet menus, the Activity drawer, the Board Health popover and the command palette. The pencil beside the board name is hidden; tap the name to rename the board.
+
+### Board panning
+
+Hold **Space** and drag to pan the board in any direction. This helps on dense boards where the visible area is smaller than the full grid. Release Space to return to normal drag-to-move mode. Space on a focused card opens the card instead of panning, and Space inside a dialog, card or popover presses the focused control (except on the onboarding tour's **Pan the board** step); otherwise Space pans.
+
+## Bulk card operations
+
+Select multiple cards by clicking the checkbox that appears in the top-right corner of each card on hover. Selected cards get a blue ring, and a **bulk action toolbar** appears fixed at the bottom of the board.
+
+| Action | Description |
+|---|---|
+| **Move to...** | Move all selected cards to a target column (each card stays in its current swimlane) |
+| **Assign to...** | Set or clear the assignee on all selected cards |
+| **Priority...** | Set priority on all selected cards |
+| **Archive** | Archive all selected cards — they are removed from the board view and can be restored from the **Archived** tab of the Activity drawer (<kbd>Y</kbd>, or toolbar **View** menu, **Show archived cards**) |
+| **Delete** | Delete all selected cards (with confirmation) |
+
+On the shared demo, the toolbar's **Archive** and **Delete** are dimmed with the demo notice and do nothing.
+
+**When an edit is refused.** For **Assign to...**, **Priority...**, **Archive** and **Delete**, a member can act only on cards they created (a moderator or admin can act on any card). **Move to...** is different: any member can move an unassigned card, and a card assigned to someone else is refused unless you created it or are its assignee. When none of the selected cards can take an action, its button is dimmed and stays focusable: hover it to read why (screen readers announce it on focus), and activating it with a click, tap, Enter or Space shows the reason in the toolbar's message area (for example "2 of 2 cards could not be assigned — you can only assign cards you created.") without sending anything. When only some can, the action runs on the rest (for **Delete**, the confirmation says how many will be skipped), and the message counts the skipped cards as failed with the same reason. The selection stays so you can adjust it. The card right-click menu and the command palette give the same reasons; when they act on your whole selection, a refusal appears in the toolbar's message area too.
+
+Press **Escape** or click the **×** button to clear the selection. Selection is also cleared when starting a drag or opening a card detail panel. Bulk operations are available only to users with the **member** role or above. On a phone-width screen the toolbar wraps onto more than one row and the **×** button stays in its top-right corner; on touch devices its buttons and menu items are at least 44px tall.
+
+**Yes, but:** each bulk action calls the existing individual card API endpoints, so each card succeeds or fails on its own.
+
+- When some cards fail, a message in the toolbar says how many failed and why, and the selection stays so you can retry. This applies to Move, Assign, Priority, Archive, and Delete.
+- Assign, Priority, Archive, and Delete fire their requests concurrently via `Promise.allSettled`. **Move to...** runs sequentially instead, to avoid database deadlocks from concurrent position-reorder transactions.
+
+## Notifications
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Short notices about what just happened appear at the bottom center of the screen: a refused move, the result of an import, an archived or unblocked card, a preset you just applied (with **Undo**), a card link that no longer points to a card on the board, the result of a card action, the confirmation after you join a board or group from an invite, or (on the shared demo) a change that cannot be saved. Up to three show at once, stacked upward, with the most important one nearest the bottom. When the bulk action toolbar is showing, notices sit just above it so they never cover its buttons or its result message.
+
+- **How long they stay.** A success notice stays 4 seconds (5 for "Card archived"), other information 6 seconds (8 for the import and preset notices, 20 for a preset applied from a link), and a warning 8 seconds (4 for a card that is no longer on the board). A refused move stays until you dismiss it or make another move, a failed card action stays until you dismiss it, and so does the "You've joined" confirmation. Moving the pointer over a notice, tabbing into it, or switching to another browser tab pauses the countdown, which starts over when you come back.
+- **When more than three arrive**, a less important notice makes room, and a refused move is never pushed out. Notices that cannot fit yet wait, and a **+N waiting** line shows how many.
+- **Dismissing.** Every notice has a **×**. With the keyboard, press **Tab** from the board to reach the notices, and **Escape** dismisses the one that has focus; focus then returns to where you were.
+- **Screen readers** hear each notice once, politely, except refused moves and failures, which are announced right away. A notice raised from inside the card detail panel (for example after **Unblock card**) is announced by the panel itself, so it is not read twice.
+
+## Right-click to add
+
+Right-click the empty space in any board cell to open an inline card creation input directly in that column + swimlane. A right-click on a card opens the card's actions menu instead (see below).
+
+## Card actions menu
+
+<a id="card-actions-menu"></a>
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Right-click a card to act on it without opening it: show its read-only summary (**Show summary**, the touch path to the peek sheet), move it, assign it, set its priority, block it, archive it, and more.
+
+**How to open it:**
+
+- **Mouse:** right-click a card.
+- **Keyboard:** focus a card and press the <kbd>Menu</kbd> key or <kbd>Shift+F10</kbd>.
+- **Touch screen:** tap the **⋯ More actions** button. It shows on a selected card, and on the card that has focus, for example the one whose detail panel you just closed. A long press still picks the card up to drag it.
+
+**Which cards it acts on:** right-click a card that is part of your current selection and the menu acts on every selected card. Right-click any other card and it acts on that one card only, without changing your selection; that card is outlined while the menu is open.
+
+| Item | One card | Several cards |
+|---|---|---|
+| **Open card** | Opens the card detail panel | Select one card |
+| **Copy link to card** | Copies a link that opens this card | Select one card |
+| **Move to… ▸** | Moves to a column (the card keeps its swimlane), or one place earlier or later in its cell | Moves each card to a column |
+| **Assign to… ▸** | Sets or clears the assignee | Same, for each card |
+| **Set priority ▸** | Sets the priority | Same, for each card |
+| **Block card…** / **Unblock card** | Opens the card with the [block form](blocked-cards.md) ready | Select one card |
+| **Archive card** | Archives the card | Same, for each card |
+| **Delete card…** | Asks first, then deletes | Same, for each card |
+
+- Items you cannot use stay in the menu, dimmed, with the reason underneath (for example *Viewers can't block cards*, *Select one card*, or the maintenance or shared-demo notice), so you know why. On the shared demo, **Block card…**, **Archive card** and **Delete card…** are dimmed with the demo notice; the card detail panel does not offer them there at all.
+- Copy link and Delete confirm what they did in a notification, because nothing else on the board shows it. Move, Assign and Priority change the board in view, so on the board they are only announced to screen readers; from the Summary, History, Analytics or Lens views they show a notification too. Archive shows the "Card archived" notification.
+- Use <kbd>↑</kbd> / <kbd>↓</kbd> to move, <kbd>→</kbd> to open a submenu, <kbd>←</kbd> to close it, and a letter to jump to the item that starts with it. <kbd>Esc</kbd> closes a submenu, then the menu, and returns you to the card.
+- The menu is not offered while a card detail panel is open; use the [command palette](keyboard-shortcuts.md#card-actions-in-the-command-palette) to act on the open card.
+- When some cards in a multi-card action fail, a notification says how many failed and why and stays until you dismiss it, and the selection stays so you can retry, as in [bulk card operations](#bulk-card-operations).

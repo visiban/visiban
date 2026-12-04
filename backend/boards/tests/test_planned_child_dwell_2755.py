@@ -1,6 +1,6 @@
 """Planned children in dwell, age and Needs attention (#2755).
 
-The rule (docs/features/analytics.md § Planned children): a planned child (#2371)
+The rule (docs/features/flow-metrics.md § Planned children): a planned child (#2371)
 stays in WIP, but the time it spends planned is neither dwell (Current and In
 period) nor age, and so never makes it aging or past the cycle-time p85. A released
 child is measured from ``planned_released_at``, the instant its stall clock starts

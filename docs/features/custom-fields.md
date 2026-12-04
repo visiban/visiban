@@ -100,7 +100,7 @@ Pinned values render as small bordered chips, as `Field name: value`, in the car
 
 **Unset pinned fields:** a pinned field with no value can show as a dashed "ghost" chip (the field name and a dash):
 
-- **Checkbox and dropdown** fields show the ghost at every [card density](board.md#card-density) when you can edit the board. Click it, or focus it and press Enter, to set the value from the card. Clearing a pinned dropdown with **— No value —** leaves its ghost on the card, so you can pick a value again without opening the card.
+- **Checkbox and dropdown** fields show the ghost at every [card density](cards.md#card-density) when you can edit the board. Click it, or focus it and press Enter, to set the value from the card. Clearing a pinned dropdown with **— No value —** leaves its ghost on the card, so you can pick a value again without opening the card.
 - **Other types** (text, number, date, URL, multi-select) show the ghost only at **Dense** density. At **Comfortable** and **Standard** they stay hidden until they have a value, because they are set from the card detail, not the card face.
 
 *Changed in 1.3:* an unset checkbox or dropdown keeps its ghost chip at Comfortable and Standard density.
@@ -227,7 +227,7 @@ A choice named **Blocked**, in any color, is only a chip. Cards have a built-in 
 
 ## Hover peek
 
-Hovering a card for 600 ms opens the [card peek popover](board.md#card-peek). Beside weight, attachment count, and last-moved information, it lists every **non-pinned** custom field value that has data, so a value is never hidden for want of a pin.
+Hovering a card for 600 ms opens the [card peek popover](cards.md#card-peek). Beside weight, attachment count, and last-moved information, it lists every **non-pinned** custom field value that has data, so a value is never hidden for want of a pin.
 
 - **Own line:** custom fields get a separate line. Pinned fields aren't repeated, since they show on the card face.
 - **"Other fields —" prefix:** when the board pins at least one field, the line starts with **Other fields —**. A card showing `SA: Glenda` on its face peeks as `Other fields — AE: Bob`.
@@ -263,7 +263,7 @@ The filter bar shows one control per **pinned** custom field by default. Click *
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
 
-In the [Filter panel](board.md#filter-panel), a number field's row has an **is** menu above its input: **equals**, **between**, **at least**, **at most**, **is empty** and **has a value**. Use it for filters like "Estimate 3–8" or "Estimate ≥ 13".
+In the [Filter panel](filtering.md#filter-panel), a number field's row has an **is** menu above its input: **equals**, **between**, **at least**, **at most**, **is empty** and **has a value**. Use it for filters like "Estimate 3–8" or "Estimate ≥ 13".
 
 - **between** takes a minimum and a maximum, both inclusive. Leave either one blank for an open range; **at least** and **at most** are the same filter with one bound. With both blank it is not a filter and shows no chip.
 - A card with no value for the field never matches **equals**, **between**, **at least** or **at most**; only **is empty** matches it.
@@ -295,14 +295,14 @@ This page covers the UI. For the wire format:
 | No date range filtering | Date filters match an exact value only |
 | Number formatting ignores the Number format preference | Formatted numbers always use US separators (`1,234.50`) |
 | Swimlane fields don't filter cards | They only hide whole lanes |
-| One total in the lane band | The band shows one [rollup](board.md#swimlane-rollup) field. More totals, averages and counts are [computed values](computed-values.md), read through the API only in 1.3 |
+| One total in the lane band | The band shows one [rollup](swimlanes.md#swimlane-rollup) field. More totals, averages and counts are [computed values](computed-values.md), read through the API only in 1.3 |
 
 **Yes, but:**
 
 - **`is_required`:** not yet enforced in the UI or API, on card fields or on swimlane fields (including the Edit Swimlane modal).
 - **Coloring:** only dropdown and multi-select choices carry a color, a fixed one per choice; see [Choice colors](#choice-colors).
-- **Swimlane fields:** see [Lane filters](board.md#lane-filters).
-- **Totals:** the [swimlane rollup](board.md#swimlane-rollup) shows the total of one card number field in each lane band. For totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Custom field values are not rolled up in report widgets.
+- **Swimlane fields:** see [Lane filters](filtering.md#lane-filters).
+- **Totals:** the [swimlane rollup](swimlanes.md#swimlane-rollup) shows the total of one card number field in each lane band. For totals, averages, minimums, maximums and counts of number fields per swimlane, up to 8 per board, define [computed values](computed-values.md) (API only in 1.3). Custom field values are not rolled up in report widgets.
 
 **Extension points:** `CUSTOM_FIELD_VALIDATORS` lets an extension register additional per-type validators for card values, and `SWIMLANE_CUSTOM_FIELD_VALIDATORS` does the same for swimlane values. See the [open-core boundary](../architecture/open-core-boundary.md).
 
