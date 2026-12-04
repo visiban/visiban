@@ -1618,11 +1618,12 @@ class BoardViewSet(
         qs = feed_queryset(board.id, role=role, reader_id=request.user.id).filter(pk__lte=ceiling)
         if after:
             qs = qs.filter(pk__gt=after)
+        page_qs = qs
         if event_types is not None:
             # Narrows the reader's own rows only (#2699): feed_queryset has
             # already excluded everything this reader may not see.
-            qs = qs.filter(event__in=event_types)
-        rows = list(qs.order_by("id")[:limit])
+            page_qs = qs.filter(event__in=event_types)
+        rows = list(page_qs.order_by("id")[:limit])
 
         # Retention check: a cursor is expired iff an event after it that this
         # reader could have seen was pruned. See _events_cursor_expired for the
@@ -1635,8 +1636,15 @@ class BoardViewSet(
         # Read it after, and a prune landing in between can only make the mark
         # newer than the page, which errs toward a 410, never toward a skip.
         marks = prune_marks(board.id, role=role, reader_id=request.user.id) if after else None
+        # Whether newer rows exist is asked without the `event` filter (#2699):
+        # an empty filtered page must not turn a 410 into a 200.
         if after and _events_cursor_expired(
-            board.id, after, bool(rows), marks, role=role, reader_id=request.user.id
+            board.id,
+            after,
+            bool(rows) or (event_types is not None and qs.exists()),
+            marks,
+            role=role,
+            reader_id=request.user.id,
         ):
             return Response(
                 {
