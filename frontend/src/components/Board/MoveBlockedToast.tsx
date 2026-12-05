@@ -276,7 +276,7 @@ export default function MoveBlockedToast({ error, eligibility, cardId, onForce, 
             {sheet.leadAction && (
               <button
                 type="button"
-                onClick={() => { setSheetFor(null); sheet.leadAction?.onAction(); }}
+                onClick={() => { setSheetFor(null); void sheet.leadAction?.onAction(); }}
                 className="min-h-12 text-base font-medium bg-button-primary hover:bg-button-primary-hover text-on-primary px-3 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
               >{sheet.leadAction.label}</button>
             )}
