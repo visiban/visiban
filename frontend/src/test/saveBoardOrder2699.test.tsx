@@ -25,16 +25,22 @@ const START = [
   lane(3, 'Charlie'),
 ]
 
-function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames }: {
+function Harness({ isAdmin, notify, hidden = new Set<number>(), cardFilterLabels = [], cardFilterRecord, restoreFrom, start = START, frames, url }: {
   isAdmin: boolean; notify: (t: ToastInput) => number; hidden?: Set<number>; cardFilterLabels?: string[]; cardFilterRecord?: string[]
   /** The `previous_order` of a board-order Activity entry: renders a Restore opener (#2699, canvas 3f). */
   restoreFrom?: number[]; start?: Swimlane[]
   /** Receives the board's lane setter, to land a teammate's reorder frame as the socket handler would. */
   frames?: { apply?: (lanes: Swimlane[]) => void }
+  /** Reads the board URL and adds a param to it, as a filter applied after a save would. */
+  url?: { params?: URLSearchParams; add?: (key: string, value: string) => void }
 }) {
   const [lanes, setLanes] = useState<Swimlane[]>(start)
   if (frames) frames.apply = setLanes
   const [searchParams, setSearchParams] = useSearchParams()
+  if (url) {
+    url.params = searchParams
+    url.add = (key, value) => setSearchParams((prev) => { const next = new URLSearchParams(prev); next.set(key, value); return next })
+  }
   const state = useLaneSort({ swimlanes: lanes, laneFieldDefs: [priority], cardFieldDefs: [], isAdmin, cards: [], columns: [], shownCardIds: null, searchParams, setSearchParams })
   const save = useSaveBoardOrder({
     boardId: 5, swimlanes: lanes, laneSort: state, memberCount: 14, hiddenLaneIds: hidden, cardFilterLabels, cardFilterRecord,
@@ -124,6 +130,24 @@ describe('Save as board order (#2699)', () => {
     // The router applies the restored sort in a transition, which can commit after the lane order.
     expect(await screen.findByRole('button', { name: /^Lanes: Sorted by Priority/ })).toBeInTheDocument()
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Board order restored.' }))
+  })
+
+  it('Undo keeps what was added to the URL after the save', async () => {
+    const notify = vi.fn<(t: ToastInput) => number>(() => 1)
+    vi.spyOn(client, 'post')
+      .mockResolvedValueOnce({ data: lanesInOrder([2, 1, 3]) })
+      .mockResolvedValueOnce({ data: lanesInOrder([1, 2, 3]) })
+    const url: { params?: URLSearchParams; add?: (key: string, value: string) => void } = {}
+    const user = userEvent.setup()
+    renderAt(SORTED, { isAdmin: true, notify, url })
+    const dialog = await openDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Save board order' }))
+    await waitFor(() => expect(url.params?.has('lsort')).toBe(false))
+    act(() => url.add!('q', 'renewal'))
+    await waitFor(() => expect(url.params?.get('q')).toBe('renewal'))
+    await act(async () => { await notify.mock.calls[0][0].action!.onAction() })
+    await waitFor(() => expect(url.params?.get('lsort')).toBe('f:7'))
+    expect(url.params?.get('q')).toBe('renewal')
   })
 
   it('names the card filters when they shape a card-based sort, and records them on the save', async () => {
