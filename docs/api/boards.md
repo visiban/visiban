@@ -145,7 +145,7 @@ Update board fields. `PUT` and `PATCH` are both accepted, and every field is opt
 | `due_date` | boolean | no | Due date |
 | `weight` | boolean | no | Weight |
 | `checklist` | boolean | no | Checklist |
-| `child_cards` | boolean | no | Child cards section. Separate from `cards_can_have_children`, which this key does not change. |
+| `child_cards` | boolean | no | Read-only mirror of `cards_can_have_children`: always equal to it, never stored. A write may send it only with that value (see below). |
 | `relations` | boolean | no | Card relations |
 | `pull_requests` | boolean | no | Pull requests and merge requests |
 | `dimensions` | boolean | no | Dimensions |
@@ -153,12 +153,15 @@ Update board fields. `PUT` and `PATCH` are both accepted, and every field is opt
 - **Display only.** Turning a section off hides it. It never deletes, refuses or rewrites a card value: the card API keeps returning and accepting every value, and export carries them.
 - **Permission.** Every board member can read it. Only board admins (or site admins) can write it; anyone else gets `403 Forbidden`.
 - **Writes.** `PATCH` and `PUT` accept any subset of the keys and merge it over the stored map, so keys you do not send keep their values. Omitting `card_sections` changes nothing.
+- **`child_cards`.** It mirrors `cards_can_have_children` and is derived on read. A write whose `child_cards` equals the board's `cards_can_have_children` after the request (including a `cards_can_have_children` change in the same body) is accepted and ignored, so you can send back the map you read. A different value is `400`; change `cards_can_have_children` instead.
 - **Delivery.** It is on the board payloads, on `/full/` (read-only there) and on the `board.updated` [WebSocket event](websockets.md). It is not on the public share-link payload.
-- **Audit.** Each switch that changes is recorded as a [board setting change](#allow_assignee_override-since-13-1923) named `card_sections.<key>`.
+- **Audit.** Each switch that changes is recorded as a [board setting change](#allow_assignee_override-since-13-1923) named `card_sections.<key>`. There is no `card_sections.child_cards` row; a change to `cards_can_have_children` is its own setting.
+- **Dimensions and entry requirements.** While `dimensions` is off, the [entry requirements](#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) save refuses a new `satisfied` requirement (see that endpoint), and turning `dimensions` off is refused while one exists (below).
 
 | Status | Body | Condition |
 |---|---|---|
 | `400 Bad Request` | `{"card_sections": ["card_sections ..."]}` | The value is not an object, has an unknown key, or has a value that is not a JSON boolean (`"true"`, `1` and `null` are refused). |
+| `400 Bad Request` | `{"card_sections": ["child_cards mirrors cards_can_have_children and cannot be set here. Change cards_can_have_children (Board settings, Child cards) instead."]}` | `child_cards` is sent with a value that differs from the board's `cards_can_have_children` after the request. Nothing in the request is saved. |
 | `400 Bad Request` | `{"card_sections": ["Dimensions cannot be turned off while an entry requirement on this board needs a dimension to be done. Change the entry requirements in Rules & limits first."]}` | The request turns `dimensions` off while a column on the board has an [entry requirement](#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) with operator `satisfied`. Nothing in the request is saved. |
 
 ### `DELETE /api/v1/boards/{id}/`
@@ -1406,7 +1409,7 @@ On JSON import every name is matched only against the fields, labels and columns
 - A `scope_label` that was not imported (including when the `labels` option is off) or a `scope_columns` name that is not a column of the file is dropped with a warning. The definition is kept, and counts only what is left: nothing, if no label or column is left.
 - An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode` or `placement` takes the create default (`sum`, `all`, `follow`, `swimlane`).
 
-Since 1.3 (#2891), the payload also carries the board's [`card_sections`](#card-sections-since-13), with all eight keys. Additive: `schema_version` stays `2`. JSON import validates it as a `PATCH` does: an unknown key, a non-boolean value or a non-object is `400` (code `invalid_import`). Keys missing from the file's object, and a file without `card_sections` (or with `null`), import as `true`. Card values are exported whatever the switches say. The importer does not apply the `dimensions` entry-requirement refusal. CSV import and export do not carry it.
+Since 1.3 (#2891), the payload also carries the board's [`card_sections`](#card-sections-since-13), with all eight keys. Additive: `schema_version` stays `2`. JSON import validates it as a `PATCH` does: an unknown key, a non-boolean value or a non-object is `400` (code `invalid_import`). Keys missing from the file's object, and a file without `card_sections` (or with `null`), import as `true`. Export writes `child_cards` as the board's `cards_can_have_children`; import ignores the file's `child_cards`, whatever its value, and never fails because of it. Card values are exported whatever the switches say. A file with `dimensions` off and an entry requirement with operator `satisfied` imports with `dimensions` turned back **on** and a warning in `import_summary.warnings`, rather than being refused. CSV import and export do not carry it.
 
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
@@ -2493,7 +2496,7 @@ Returns the column. `ColumnSerializer` gains two read-only fields:
 operator, operand, position}]`; `operand` is a decimal string or `null`). A
 column `PATCH` cannot write them. The public share endpoint omits both.
 
-While any column on the board has a `satisfied` requirement, the `dimensions` [card section](#card-sections-since-13) cannot be turned off (`400`).
+While any column on the board has a `satisfied` requirement, the `dimensions` [card section](#card-sections-since-13) cannot be turned off (`400`). In the other direction, while `dimensions` is off a save that adds a `satisfied` requirement, or changes one into `satisfied`, is `400` with `{"requirements": {"<index>": "Dimensions is off on this board, so a requirement that a dimension is satisfied can't be added. Turn Dimensions on in Board settings, Cards first."}}` and nothing is saved. A `satisfied` requirement the column already has on the same field is kept on a re-save. Both checks read the switch under the board row lock, so a concurrent switch-off and requirement save cannot both succeed.
 
 **Field sets, dry run.** `DELETE .../field-sets/{id}/?dry_run=true`
 and `PATCH .../field-sets/{id}/?dry_run=true` validate, write nothing, and

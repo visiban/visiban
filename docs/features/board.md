@@ -225,7 +225,7 @@ export carries them, and notifications and lane health are unchanged.
 | Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
 | Relations | No Relations section. A card blocked by another card still shows **Blocked**. |
 | Pull / merge requests | No reference on the face or in the card. |
-| Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done; change the requirement first. |
+| Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done; change the requirement first. While it is off, a new entry requirement that a dimension is satisfied is refused too, and an imported board that has one comes in with Dimensions turned back on. |
 
 **Start from a setup** sets several switches at once: *Dates and checklist* (due date and
 checklist), *Everything* (all on) or *Minimal* (due date only). A setup is only a shortcut and

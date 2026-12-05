@@ -17,7 +17,8 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from boards.card_sections import (
-    CARD_SECTION_KEYS, card_sections_error, default_card_sections, normalize_card_sections,
+    CARD_SECTION_KEYS, CHILD_CARDS_MIRROR_MSG, STORED_CARD_SECTION_KEYS, card_sections_error,
+    default_card_sections, normalize_card_sections, stored_card_sections,
 )
 from boards.models import (
     Board, BoardMembership, BoardSettingChange, Card, CardChecklist, Column, ColumnEntryRequirement,
@@ -26,7 +27,10 @@ from boards.models import (
 from boards.serializers import CARD_SECTIONS_DIMENSIONS_LOCKED_MSG, BoardSerializer
 from boards.tests.conftest import _make_board
 
-ALL_ON = {key: True for key in CARD_SECTION_KEYS}
+# What the column stores (no child_cards) and what the API renders for a board
+# with cards_can_have_children off (the model default): child_cards mirrors it.
+STORED_ON = {key: True for key in STORED_CARD_SECTION_KEYS}
+ALL_ON = {**STORED_ON, "child_cards": False}
 
 
 class _Base(TestCase):
@@ -65,7 +69,7 @@ class DefaultsAndShapeTests(_Base):
         self.assertEqual(resp.json()["card_sections"], ALL_ON)
 
     def test_full_endpoint_carries_the_same_map(self):
-        Board.objects.filter(pk=self.board.pk).update(card_sections={**ALL_ON, "weight": False})
+        Board.objects.filter(pk=self.board.pk).update(card_sections={**STORED_ON, "weight": False})
         resp = self.client.get(f"{self.url}full/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["card_sections"], {**ALL_ON, "weight": False})
@@ -78,15 +82,16 @@ class DefaultsAndShapeTests(_Base):
         self.assertEqual(self.client.get(self.url).json()["card_sections"], ALL_ON)
 
     def test_normalize_absent_input_is_all_on(self):
-        self.assertEqual(normalize_card_sections(None), ALL_ON)
-        self.assertEqual(normalize_card_sections("nope"), ALL_ON)
-        self.assertEqual(normalize_card_sections({"weight": "false"}), ALL_ON)
-        self.assertEqual(default_card_sections(), ALL_ON)
+        self.assertEqual(normalize_card_sections(None, child_cards=False), ALL_ON)
+        self.assertEqual(normalize_card_sections("nope", child_cards=False), ALL_ON)
+        self.assertEqual(normalize_card_sections({"weight": "false"}, child_cards=False), ALL_ON)
+        self.assertEqual(stored_card_sections(None), STORED_ON)
+        self.assertEqual(default_card_sections(), STORED_ON)
 
     def test_create_with_partial_map_fills_the_rest_on(self):
         resp = self.client.post("/api/v1/boards/", {"name": "New", "card_sections": {"weight": False}}, format="json")
         self.assertEqual(resp.status_code, 201, resp.content)
-        self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**ALL_ON, "weight": False})
+        self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**STORED_ON, "weight": False})
 
 
 class WriteValidationTests(_Base):
@@ -97,7 +102,7 @@ class WriteValidationTests(_Base):
         expected = {**ALL_ON, "weight": False, "priority": False}
         self.assertEqual(resp.json()["card_sections"], expected)
         self.board.refresh_from_db()
-        self.assertEqual(self.board.card_sections, expected)
+        self.assertEqual(self.board.card_sections, {**STORED_ON, "weight": False, "priority": False})
 
     def test_unknown_key_rejected(self):
         resp = self.patch({"cover_image": False})
@@ -109,7 +114,7 @@ class WriteValidationTests(_Base):
             with self.subTest(bad=bad):
                 self.assertEqual(self.patch({"weight": bad}).status_code, 400)
         self.board.refresh_from_db()
-        self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
+        self.assertEqual(stored_card_sections(self.board.card_sections), STORED_ON)
 
     def test_non_object_rejected(self):
         for bad in (True, ["weight"], "weight"):
@@ -125,7 +130,7 @@ class WriteValidationTests(_Base):
         resp = self.patch({"weight": False}, user=self.member)
         self.assertEqual(resp.status_code, 403)
         self.board.refresh_from_db()
-        self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
+        self.assertEqual(stored_card_sections(self.board.card_sections), STORED_ON)
 
     def test_member_can_read(self):
         client = APIClient()
@@ -138,7 +143,7 @@ class WriteValidationTests(_Base):
         outsider = User.objects.create_user(username="outsider2891", password="pass")
         self.assertEqual(self.patch({"weight": False}, user=outsider).status_code, 404)
         self.board.refresh_from_db()
-        self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
+        self.assertEqual(stored_card_sections(self.board.card_sections), STORED_ON)
 
     def _client_for(self, user):
         client = APIClient()
@@ -152,7 +157,7 @@ class WriteValidationTests(_Base):
 
     def _assert_unchanged(self):
         self.board.refresh_from_db()
-        self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
+        self.assertEqual(stored_card_sections(self.board.card_sections), STORED_ON)
 
     def test_viewer_cannot_write(self):
         self.assertEqual(self.patch({"weight": False}, user=self._viewer()).status_code, 403)
@@ -193,7 +198,7 @@ class WriteValidationTests(_Base):
 
     def test_schema_documents_every_key(self):
         field = BoardSerializer().fields["card_sections"]
-        self.assertEqual(field.to_representation(None), ALL_ON)
+        self.assertEqual(field.to_representation(self.board), ALL_ON)
 
 
 class AuditTests(_Base):
@@ -235,7 +240,7 @@ class DimensionsRefusalTests(_Base):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json()["card_sections"], [CARD_SECTIONS_DIMENSIONS_LOCKED_MSG])
         self.board.refresh_from_db()
-        self.assertTrue(normalize_card_sections(self.board.card_sections)["dimensions"])
+        self.assertTrue(stored_card_sections(self.board.card_sections)["dimensions"])
 
     def test_allowed_without_such_a_requirement(self):
         ColumnEntryRequirement.objects.create(column=self.done, field_definition=self.field, operator="filled")
@@ -260,7 +265,7 @@ class OffChangesNoStoredDataTests(_Base):
 
     def test_each_section_off_keeps_values_and_api_contract(self):
         before = self._snapshot()
-        for key in CARD_SECTION_KEYS:
+        for key in STORED_CARD_SECTION_KEYS:
             with self.subTest(section=key):
                 self.assertEqual(self.patch({**ALL_ON, key: False}).status_code, 200)
                 self.assertEqual(self._snapshot(), before)
@@ -292,26 +297,26 @@ class ImportExportTests(_Base):
         return self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
 
     def test_round_trip(self):
-        Board.objects.filter(pk=self.board.pk).update(card_sections={**ALL_ON, "relations": False})
+        Board.objects.filter(pk=self.board.pk).update(card_sections={**STORED_ON, "relations": False})
         data = self._export()
         self.assertEqual(data["card_sections"], {**ALL_ON, "relations": False})
         resp = self._import(data)
         self.assertEqual(resp.status_code, 201, resp.content)
-        self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**ALL_ON, "relations": False})
+        self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**STORED_ON, "relations": False})
 
     def test_old_export_without_the_key_imports_all_on(self):
         data = self._export()
         data.pop("card_sections")
         resp = self._import(data)
         self.assertEqual(resp.status_code, 201, resp.content)
-        self.assertEqual(normalize_card_sections(Board.objects.get(pk=resp.json()["id"]).card_sections), ALL_ON)
+        self.assertEqual(stored_card_sections(Board.objects.get(pk=resp.json()["id"]).card_sections), STORED_ON)
 
     def test_partial_map_fills_the_rest_on(self):
         data = self._export()
         data["card_sections"] = {"weight": False}
         resp = self._import(data)
         self.assertEqual(resp.status_code, 201, resp.content)
-        self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**ALL_ON, "weight": False})
+        self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**STORED_ON, "weight": False})
 
     def test_surrogate_key_is_a_400_not_a_500(self):
         data = self._export()
@@ -329,3 +334,159 @@ class ImportExportTests(_Base):
                 resp = self._import(data)
                 self.assertEqual(resp.status_code, 400)
                 self.assertIn("card_sections", resp.json()["detail"])
+
+
+class ChildCardsMirrorTests(_Base):
+    """``child_cards`` is a read-only mirror of ``cards_can_have_children`` (owner ruling 2026-12-05)."""
+
+    def test_read_mirrors_the_setting_and_ignores_stored_json(self):
+        Board.objects.filter(pk=self.board.pk).update(
+            cards_can_have_children=True, card_sections={**STORED_ON, "child_cards": False},
+        )
+        self.assertTrue(self.client.get(self.url).json()["card_sections"]["child_cards"])
+        self.assertTrue(self.client.get(f"{self.url}full/").json()["card_sections"]["child_cards"])
+        Board.objects.filter(pk=self.board.pk).update(cards_can_have_children=False)
+        self.assertFalse(self.client.get(self.url).json()["card_sections"]["child_cards"])
+
+    def test_echoing_the_read_map_back_is_accepted_and_not_stored(self):
+        read = self.client.get(self.url).json()["card_sections"]
+        resp = self.patch({**read, "weight": False})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.board.refresh_from_db()
+        self.assertNotIn("child_cards", self.board.card_sections)
+        self.assertFalse(BoardSettingChange.objects.filter(setting="card_sections.child_cards").exists())
+
+    def test_a_differing_value_is_a_400(self):
+        resp = self.patch({"child_cards": True})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["card_sections"], [CHILD_CARDS_MIRROR_MSG])
+        self.board.refresh_from_db()
+        self.assertFalse(self.board.cards_can_have_children)
+
+    def test_matching_a_setting_change_in_the_same_request_is_accepted(self):
+        resp = self.client.patch(
+            self.url, {"cards_can_have_children": True, "card_sections": {"child_cards": True}}, format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertTrue(resp.json()["card_sections"]["child_cards"])
+        resp = self.client.patch(
+            self.url, {"cards_can_have_children": False, "card_sections": {"child_cards": True}}, format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_create_refuses_a_differing_value(self):
+        resp = self.client.post("/api/v1/boards/", {"name": "N", "card_sections": {"child_cards": True}}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        resp = self.client.post(
+            "/api/v1/boards/",
+            {"name": "N", "cards_can_have_children": True, "card_sections": {"child_cards": True}}, format="json",
+        )
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertNotIn("child_cards", Board.objects.get(pk=resp.json()["id"]).card_sections)
+
+    def test_import_ignores_the_files_child_cards_and_export_carries_the_derived_value(self):
+        Board.objects.filter(pk=self.board.pk).update(cards_can_have_children=True)
+        cache.clear()
+        data = json.loads(self.client.get(f"{self.url}export/?format=json").content)
+        self.assertTrue(data["card_sections"]["child_cards"])
+        for bad in (False, "nonsense", None):
+            with self.subTest(child_cards=bad):
+                data["card_sections"]["child_cards"] = bad
+                cache.clear()
+                upload = SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json")
+                resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+                self.assertEqual(resp.status_code, 201, resp.content)
+                board = Board.objects.get(pk=resp.json()["id"])
+                self.assertTrue(board.cards_can_have_children)
+                self.assertNotIn("child_cards", board.card_sections)
+
+
+class DimensionsOffRefusesNewRequirementTests(_Base):
+    """The other direction of the #2831 rule (owner ruling 2026-12-05)."""
+
+    def setUp(self):
+        super().setUp()
+        self.field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Security", field_type="dropdown", choices_json=["Pending", "Approved"],
+            is_dimension=True, choice_resolutions={"Approved": "satisfied"},
+        )
+        self.req_url = f"/api/v1/boards/{self.board.pk}/columns/{self.done.pk}/entry-requirements/"
+
+    def put(self, operator):
+        return self.client.put(self.req_url, {
+            "entry_enforcement": "warn",
+            "requirements": [{"field_uid": str(self.field.uid), "operator": operator}],
+        }, format="json")
+
+    def test_adding_a_satisfied_requirement_while_dimensions_off_is_a_400(self):
+        from boards.services.entry_requirements import DIMENSIONS_OFF_REQUIREMENT_MSG
+
+        self.assertEqual(self.patch({"dimensions": False}).status_code, 200)
+        resp = self.put("satisfied")
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(resp.json()["requirements"], {"0": DIMENSIONS_OFF_REQUIREMENT_MSG})
+        self.assertFalse(ColumnEntryRequirement.objects.filter(column=self.done).exists())
+
+    def test_changing_a_requirement_into_satisfied_is_a_400(self):
+        self.assertEqual(self.put("filled").status_code, 200)
+        self.assertEqual(self.patch({"dimensions": False}).status_code, 200)
+        self.assertEqual(self.put("satisfied").status_code, 400)
+        self.assertEqual(
+            list(ColumnEntryRequirement.objects.filter(column=self.done).values_list("operator", flat=True)),
+            ["filled"],
+        )
+
+    def test_other_requirements_and_dimensions_on_are_unaffected(self):
+        self.assertEqual(self.patch({"dimensions": False}).status_code, 200)
+        self.assertEqual(self.put("filled").status_code, 200)
+        self.assertEqual(self.patch({"dimensions": True}).status_code, 200)
+        self.assertEqual(self.put("satisfied").status_code, 200)
+
+    def test_an_existing_satisfied_requirement_can_be_saved_again(self):
+        # Requirements allowed before are unaffected: a row that predates the
+        # switch (written before this rule) is kept on a re-save.
+        ColumnEntryRequirement.objects.create(column=self.done, field_definition=self.field, operator="satisfied")
+        Board.objects.filter(pk=self.board.pk).update(card_sections={**STORED_ON, "dimensions": False})
+        self.assertEqual(self.put("satisfied").status_code, 200)
+
+    def test_refusal_reads_the_switch_under_the_board_lock(self):
+        # Race safety: the switch is read after the view takes the board row
+        # lock, never from the board object fetched before it.
+        from unittest import mock
+
+        from boards.services import entry_requirements as svc
+
+        real = svc.clean_requirements
+
+        def switch_off_then_clean(**kwargs):
+            Board.objects.filter(pk=self.board.pk).update(card_sections={**STORED_ON, "dimensions": False})
+            return real(**kwargs)
+
+        with mock.patch.object(svc, "clean_requirements", side_effect=switch_off_then_clean):
+            self.assertEqual(self.put("satisfied").status_code, 400)
+
+    def test_import_turns_dimensions_back_on(self):
+        from boards.views.import_export import DIMENSIONS_REENABLED_WARNING
+
+        ColumnEntryRequirement.objects.create(column=self.done, field_definition=self.field, operator="satisfied")
+        cache.clear()
+        data = json.loads(self.client.get(f"{self.url}export/?format=json").content)
+        data["card_sections"]["dimensions"] = False
+        cache.clear()
+        upload = SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json")
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        board = Board.objects.get(pk=resp.json()["id"])
+        self.assertTrue(board.card_sections["dimensions"])
+        self.assertTrue(ColumnEntryRequirement.objects.filter(column__board=board, operator="satisfied").exists())
+        self.assertIn(DIMENSIONS_REENABLED_WARNING, json.dumps(resp.json()))
+
+    def test_import_without_such_a_requirement_keeps_dimensions_off(self):
+        cache.clear()
+        data = json.loads(self.client.get(f"{self.url}export/?format=json").content)
+        data["card_sections"]["dimensions"] = False
+        cache.clear()
+        upload = SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json")
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertFalse(Board.objects.get(pk=resp.json()["id"]).card_sections["dimensions"])

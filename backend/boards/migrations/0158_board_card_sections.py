@@ -21,6 +21,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='board',
             name='card_sections',
-            field=models.JSONField(blank=True, db_default=models.Value({'checklist': True, 'child_cards': True, 'dimensions': True, 'due_date': True, 'priority': True, 'pull_requests': True, 'relations': True, 'weight': True}, output_field=models.JSONField()), default=boards.card_sections.default_card_sections, help_text='Which card sections this board shows (#2891): priority, due_date, weight, checklist, child_cards, relations, pull_requests, dimensions. Display only; off never deletes a value.'),
+            field=models.JSONField(blank=True, db_default=models.Value({'checklist': True, 'dimensions': True, 'due_date': True, 'priority': True, 'pull_requests': True, 'relations': True, 'weight': True}, output_field=models.JSONField()), default=boards.card_sections.default_card_sections, help_text="Which card sections this board shows (#2891): priority, due_date, weight, checklist, relations, pull_requests, dimensions. Display only; off never deletes a value. The API's child_cards key is derived from cards_can_have_children and never stored here."),
         ),
     ]

@@ -7,7 +7,7 @@ every write path that changes it (the board and swimlane create and PATCH/PUT
 views, and the Django admin add and change forms).
 """
 
-from ..card_sections import CARD_SECTION_KEYS, default_card_sections, normalize_card_sections
+from ..card_sections import STORED_CARD_SECTION_KEYS, default_card_sections, stored_card_sections
 from ..models import BoardSettingChange
 
 # Board fields audited on every change. ``allow_assignee_override`` widens who
@@ -22,7 +22,9 @@ AUDITED_BOARD_SETTINGS = (
 
 # Card section switches (#2891), one audit row per switch that changed, named
 # ``card_sections.<key>`` so the setting column stays a flat, filterable name.
-AUDITED_CARD_SECTION_SETTINGS = tuple(f"card_sections.{key}" for key in CARD_SECTION_KEYS)
+# ``child_cards`` is not one: it mirrors ``cards_can_have_children`` and is never
+# stored, so it never changes on its own (owner ruling 2026-12-05).
+AUDITED_CARD_SECTION_SETTINGS = tuple(f"card_sections.{key}" for key in STORED_CARD_SECTION_KEYS)
 
 
 def _as_text(value):
@@ -33,7 +35,7 @@ def _as_text(value):
 
 def _current(board, name):
     if name.startswith("card_sections."):
-        return normalize_card_sections(board.card_sections)[name.split(".", 1)[1]]
+        return stored_card_sections(board.card_sections)[name.split(".", 1)[1]]
     return getattr(board, name)
 
 

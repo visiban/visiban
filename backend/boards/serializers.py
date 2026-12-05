@@ -54,7 +54,7 @@ from .permissions import (
     without_actor_scoped_fields,
 )
 
-from .card_sections import card_sections_error, default_card_sections, normalize_card_sections
+from .card_sections import CHILD_CARDS_MIRROR_MSG, board_card_sections, card_sections_error, stored_card_sections
 from .models import (
     Board, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
     ColumnEntryRequirement, Swimlane, Label, Card,
@@ -5739,21 +5739,30 @@ class CardSectionsSchemaSerializer(serializers.Serializer):
 class CardSectionsField(serializers.Field):
     """``Board.card_sections`` (#2891). Display-only card section switches.
 
-    Reads always render all eight keys; a key missing from the stored object
-    reads as on (``normalize_card_sections``). Writes accept a partial object
-    of known keys with JSON boolean values only (``card_sections_error``).
+    Bound with ``source="*"``: it reads the whole board, because ``child_cards``
+    is not stored but mirrors ``cards_can_have_children`` (owner ruling
+    2026-12-05). Reads always render all eight keys; a key missing from the
+    stored object reads as on (``board_card_sections``). Writes accept a
+    partial object of known keys with JSON boolean values only
+    (``card_sections_error``); ``BoardSerializer`` checks and drops
+    ``child_cards``, which needs the effective setting.
     """
 
     default_error_messages = {"invalid": "card_sections {reason}"}
 
+    def __init__(self, **kwargs):
+        kwargs["source"] = "*"
+        super().__init__(**kwargs)
+
     def to_representation(self, value):
-        return normalize_card_sections(value)
+        return board_card_sections(value)
 
     def to_internal_value(self, data):
         reason = card_sections_error(data)
         if reason:
             self.fail("invalid", reason=reason)
-        return dict(data)
+        # source="*" merges this dict into validated_data.
+        return {"card_sections": dict(data)}
 
 
 @extend_schema_serializer(deprecate_fields=["allowed_priorities"])
@@ -6281,8 +6290,26 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         # `serializer.validated_data["template"]` after `.save()` returns.
         validated_data.pop("template", None)
         if "card_sections" in validated_data:
-            validated_data["card_sections"] = {**default_card_sections(), **validated_data["card_sections"]}
+            sections = self._without_child_cards_mirror(
+                validated_data["card_sections"],
+                validated_data.get("cards_can_have_children", Board._meta.get_field("cards_can_have_children").default),
+            )
+            validated_data["card_sections"] = stored_card_sections(sections)
         return super().create(validated_data)
+
+    @staticmethod
+    def _without_child_cards_mirror(sections, effective):
+        """Drop ``child_cards`` from a written map, refusing a value that differs.
+
+        ``child_cards`` mirrors ``cards_can_have_children`` (owner ruling
+        2026-12-05). ``effective`` is that setting after this request, so a
+        PATCH that changes it and sends the matching mirror in one body is
+        accepted, and a client can send back the map it read. Never stored and
+        never audited.
+        """
+        if "child_cards" in sections and sections["child_cards"] != bool(effective):
+            raise serializers.ValidationError({"card_sections": [CHILD_CARDS_MIRROR_MSG]})
+        return {k: v for k, v in sections.items() if k != "child_cards"}
 
     def update(self, instance, validated_data):
         """Merge a partial ``card_sections`` over the stored map (#2891).
@@ -6294,8 +6321,12 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         could not be seen. The other switches are never refused (display only).
         """
         if "card_sections" in validated_data:
-            current = normalize_card_sections(instance.card_sections)
-            merged = {**current, **validated_data["card_sections"]}
+            sections = self._without_child_cards_mirror(
+                validated_data["card_sections"],
+                validated_data.get("cards_can_have_children", instance.cards_can_have_children),
+            )
+            current = stored_card_sections(instance.card_sections)
+            merged = {**current, **sections}
             if current["dimensions"] and not merged["dimensions"] and ColumnEntryRequirement.objects.filter(
                 column__board=instance, operator=ColumnEntryRequirement.Operator.SATISFIED,
             ).exists():

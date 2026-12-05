@@ -26,7 +26,7 @@ from decimal import Decimal, InvalidOperation
 from django.db.models import Exists, OuterRef
 
 from ..models import (
-    ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, CustomFieldValue,
+    Board, ColumnEntryRequirement, CustomFieldDefinition, CustomFieldSet, CustomFieldValue,
     SwimlaneTrackException,
 )
 
@@ -420,11 +420,46 @@ def clean_requirements(*, board, column, data, lock=True):
     return mode, rows
 
 
+DIMENSIONS_OFF_REQUIREMENT_MSG = (
+    "Dimensions is off on this board, so a requirement that a dimension is "
+    "satisfied can't be added. Turn Dimensions on in Board settings, Cards first."
+)
+
+
+def _refuse_new_satisfied_while_dimensions_off(*, board, column, rows):
+    """Refuse a new ``satisfied`` requirement while the board's Dimensions switch is off (#2891).
+
+    The other half of the #2831 rule (owner ruling 2026-12-05): the switch
+    cannot turn off while such a requirement exists (``BoardSerializer.update``),
+    and such a requirement cannot be added while it is off, since nobody could
+    see the dimension the card must satisfy. Race-safe because both writes hold
+    the board row lock (``FOR NO KEY UPDATE``) and this reads the switch after
+    taking it. A ``satisfied`` row the column already has on the same field is
+    kept as is: requirements allowed before are unaffected.
+    """
+    from ..card_sections import stored_card_sections
+
+    new = [(i, r) for i, r in enumerate(rows) if r.operator == _Op.SATISFIED]
+    if not new:
+        return
+    stored = Board.objects.filter(pk=board.pk).values_list("card_sections", flat=True).first()
+    if stored_card_sections(stored)["dimensions"]:
+        return
+    existing = set(
+        ColumnEntryRequirement.objects.filter(column=column, operator=_Op.SATISFIED)
+        .values_list("field_definition_id", flat=True)
+    )
+    for index, row in new:
+        if row.field_definition_id not in existing:
+            raise EntryRequirementsInvalid({"requirements": {index: DIMENSIONS_OFF_REQUIREMENT_MSG}})
+
+
 def save_requirements(*, board, column, data):
     """Replace ``column``'s requirements and mode. The caller holds the board
     and column row locks (``lock_board_and_row_or_404``): the cap is a count
     over the column's rows, and a move evaluating them locks the column."""
     mode, rows = clean_requirements(board=board, column=column, data=data)
+    _refuse_new_satisfied_while_dimensions_off(board=board, column=column, rows=rows)
     ColumnEntryRequirement.objects.filter(column=column).delete()
     ColumnEntryRequirement.objects.bulk_create(rows)
     if column.entry_enforcement != mode:

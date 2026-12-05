@@ -56,7 +56,7 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..permissions import SITE_ADMIN
-from ..card_sections import normalize_card_sections
+from ..card_sections import board_card_sections, stored_card_sections
 from ..serializers import CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
@@ -899,14 +899,19 @@ def _validate_import_parent_settings(data):
     # (known keys, boolean values). An export from before #2891 omits them and
     # the column default (every section on) stays; a partial map fills the
     # missing keys with on. Display only, so restoring them widens nothing.
+    # The file's ``child_cards`` is ignored whatever its value: it mirrors
+    # ``cards_can_have_children`` (carried above), so it never fails an import.
     if data.get("card_sections") is not None:
         from ..card_sections import card_sections_error
 
-        reason = card_sections_error(data["card_sections"])
+        sections = data["card_sections"]
+        if isinstance(sections, dict):
+            sections = {k: v for k, v in sections.items() if k != "child_cards"}
+        reason = card_sections_error(sections)
         if reason:
             # _encodable: a lone surrogate in an unknown key would 500 the renderer.
             return None, f"'card_sections' {_encodable(reason)}"
-        out["card_sections"] = normalize_card_sections(data["card_sections"])
+        out["card_sections"] = stored_card_sections(sections)
     return out, None
 
 
@@ -989,6 +994,30 @@ def _validate_import_board_settings(data):
                 return None, None, f"'{key}' must be a column or field name, or null."
             refs[key] = data[key]
     return kwargs, refs, None
+
+
+DIMENSIONS_REENABLED_WARNING = (
+    "Dimensions was turned back on for this board: an entry requirement in the "
+    "file needs a dimension to be satisfied, and it can't be met with Dimensions off."
+)
+
+
+def _reenable_dimensions_for_requirements(board):
+    """Turn Dimensions back on when the file kept it off but has a ``satisfied`` requirement (#2891).
+
+    The API refuses that combination in both directions (owner ruling
+    2026-12-05); an import keeps the requirement, the admin's rule, and turns
+    the display-only switch on rather than refusing the file. Returns the
+    warning to show, or an empty list.
+    """
+    sections = stored_card_sections(board.card_sections)
+    if sections["dimensions"] or not ColumnEntryRequirement.objects.filter(
+        column__board=board, operator=ColumnEntryRequirement.Operator.SATISFIED,
+    ).exists():
+        return []
+    board.card_sections = {**sections, "dimensions": True}
+    board.save(update_fields=["card_sections"])
+    return [DIMENSIONS_REENABLED_WARNING]
 
 
 def _import_entry_requirements(col_data, column_map, field_map, field_set_map):
@@ -3382,6 +3411,7 @@ class BoardImportExportMixin:
             import_warnings = _import_entry_requirements(
                 col_data, column_map, card_field_map, field_set_map,
             )
+            import_warnings += _reenable_dimensions_for_requirements(board)
             # Computed values (#2856), after the fields, labels and columns
             # they name exist.
             import_warnings += _import_computed_values(
@@ -5042,7 +5072,8 @@ class BoardImportExportMixin:
                 "allow_assignee_override": board.allow_assignee_override,
                 # #2891. Additive; an older importer ignores it, and an import of
                 # a file without it keeps every section on.
-                "card_sections": normalize_card_sections(board.card_sections),
+                # ``child_cards`` is the derived mirror of cards_can_have_children.
+                "card_sections": board_card_sections(board),
                 # #2761. Additive keys; an older file imports with the defaults.
                 # The commitment column and rollup field are carried by name
                 # (a file keys columns and fields by name; import mints ids).
