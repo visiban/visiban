@@ -207,6 +207,32 @@ While either choice differs from its default (*All* and *24h*), the button is hi
 
 The drawer is a live summary, not the canonical audit trail. For the full ordered history with no window filter, click **Full history** at the bottom of the drawer (also reachable from any card's **History** tab — see [Card History](card-history.md)).
 
+## Card sections
+
+!!! info "Since 1.3"
+
+A board admin chooses which card sections the board uses in **Board settings → Cards**.
+Turning a section off hides it on the card face, the card summary and the opened card. It
+never deletes what is already saved: the API still returns and accepts every value, the
+export carries them, and notifications and lane health are unchanged.
+
+| Section | Off means |
+|---|---|
+| Priority | No priority chip and no priority in the summary or the card's About. |
+| Due date | No due date on the face or the card's first screen. **Overdue** and **Due soon** still come from the stored date, and due-soon emails still send. |
+| Weight | No weight anywhere. |
+| Checklist | No checklist count or section. Entry requirements and confirm-on-entry checklists keep working. |
+| Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
+| Relations | No Relations section. A card blocked by another card still shows **Blocked**. |
+| Pull / merge requests | No reference on the face or in the card. |
+| Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done; change the requirement first. |
+
+**Start from a setup** sets several switches at once: *Dates and checklist* (due date and
+checklist), *Everything* (all on) or *Minimal* (due date only). A setup is only a shortcut and
+is not saved; changing any switch afterward shows *Custom*. When a section is off and cards
+still hold values in it, the row says how many. The board's quick search still matches hidden
+values. Each change is recorded in the board's setting history.
+
 ## Find the rest of the board docs
 
 Each link opens that topic's section on its own page.

@@ -1001,6 +1001,22 @@ export interface CardDimensionState {
   changed_at: string | null;
 }
 
+/**
+ * #2891: which card sections a board shows. Display only: off hides the
+ * section and never deletes a value. Older servers omit it; read it through
+ * `resolveCardSections`, which treats a missing map or key as on.
+ */
+export interface CardSections {
+  priority: boolean;
+  due_date: boolean;
+  weight: boolean;
+  checklist: boolean;
+  child_cards: boolean;
+  relations: boolean;
+  pull_requests: boolean;
+  dimensions: boolean;
+}
+
 export interface Card {
   id: number;
   uid: string;
@@ -1895,6 +1911,8 @@ export interface Board {
    * Readable by every member; only a board admin can change it.
    */
   cards_can_have_children: boolean;
+  /** #2891: card section switches; absent from an older server (read as all on). */
+  card_sections?: CardSections;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */
@@ -2116,6 +2134,8 @@ export interface BoardFull {
    * Readable by every member; only a board admin can change it.
    */
   cards_can_have_children: boolean;
+  /** #2891: card section switches; absent from an older server (read as all on). */
+  card_sections?: CardSections;
   // #2208: where Add child creates a new child card (id only, never a name), or null to ask.
   default_child_board: number | null;
   /** What a parent card on this board is called (#2212), raw; "" means "Parent". */

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { resolveCardSections } from "../Board/cardSections";
 import { Link, useInRouterContext } from "react-router-dom";
 import { flushSync } from "react-dom";
 import { chartTint } from "../../utils/chartScale";
@@ -1741,6 +1742,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     };
   }, [showMovePopover]);
 
+  // #2891: the board's card section switches (display only; a missing map is all on).
+  const cardSections = resolveCardSections(board.card_sections);
   const keyFacts = buildKeyFacts({ card: localCard, board, userTimezone, userDateFormat });
 
   const anchored = placement.mode === "anchored";
@@ -2455,7 +2458,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
               )}
 
               {/* Dimensions (#2617): after Custom fields; omitted when the board has no dimension fields. */}
-              {board.custom_field_definitions.some((d) => d.is_dimension === true) && (
+              {/* #2891: the board's Dimensions switch hides the section; values stay saved. */}
+              {cardSections.dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true) && (
                 <>
                   <div className="border-t border-line" />
                   <CardDimensionsSection
@@ -2521,7 +2525,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   (checklist/attachments) opens. The section renders its own
                   trailing divider, and renders nothing at all for a reader with
                   no relations to read. */}
-              <CardRelationsSection
+              {cardSections.relations && <CardRelationsSection
                 board={board}
                 card={localCard}
                 canEdit={canEdit}
@@ -2543,7 +2547,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   }))
                 }
                 refreshSignal={refreshSignal}
-              />
+              />}
 
               {/* Add child (#2208) — on a parent-tier board only; renders its own trailing divider. */}
               {/* Add child moved to the Children tab (#2209). */}
@@ -2553,12 +2557,12 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                   nothing at all for a read-only reader when no link is set.
                   `save` rolls back and rethrows, so the section can show the
                   server's validation error inline. */}
-              <CardExternalRefSection
+              {cardSections.pull_requests && <CardExternalRefSection
                 externalRef={localCard.external_ref}
                 canEdit={canEdit}
                 demoReason={demoMode ? DEMO_EXTERNAL_REF_REASON : undefined}
                 onSave={(next) => save({ external_ref: next })}
-              />
+              />}
 
               {/* Checklist */}
               <div>

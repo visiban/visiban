@@ -5,6 +5,7 @@
 export type SettingsSection =
   | "members"
   | "display"
+  | "cards"
   | "rules"
   | "fields"
   | "field-sets"
@@ -23,7 +24,7 @@ export function resolveInitialSection(t: SettingsInitialSection | undefined): Se
 }
 
 export const SECTION_GROUPS: { label: string; sections: SettingsSection[] }[] = [
-  { label: "Board", sections: ["display", "rules"] },
+  { label: "Board", sections: ["display", "cards", "rules"] },
   { label: "Fields", sections: ["fields", "field-sets", "swimlane-fields"] },
   { label: "Access", sections: ["members", "sharing"] },
   { label: "Integrations", sections: ["webhooks", "lens"] },
@@ -32,6 +33,7 @@ export const SECTION_GROUPS: { label: string; sections: SettingsSection[] }[] = 
 
 export const SECTION_LABELS: Record<SettingsSection, string> = {
   display: "Display",
+  cards: "Cards",
   rules: "Rules & limits",
   fields: "Card fields",
   "field-sets": "Field sets",
@@ -54,6 +56,19 @@ export interface SettingEntry {
 }
 
 export const SETTINGS_INDEX: SettingEntry[] = [
+  // #2891: Board settings → Cards, one entry per row (targets are the row names).
+  { section: "cards", label: "Card sections", keywords: "card sections hide show priority due weight checklist", target: "Card sections" },
+  { section: "cards", label: "Card sections: preview", keywords: "card sections preview face opened card hidden", target: "Preview" },
+  { section: "cards", label: "Card sections: start from a setup", keywords: "setup preset dates checklist everything minimal custom card sections", target: "Start from a setup" },
+  { section: "cards", label: "Card sections: Priority", keywords: "card section priority hide show", target: "Priority" },
+  { section: "cards", label: "Card sections: Due date", keywords: "card section due date hide show", target: "Due date" },
+  { section: "cards", label: "Card sections: Weight", keywords: "card section weight size points hide show", target: "Weight" },
+  { section: "cards", label: "Card sections: Checklist", keywords: "card section checklist items next action hide show", target: "Checklist" },
+  { section: "cards", label: "Card sections: Child cards", keywords: "card section child cards children parent", target: "Child cards" },
+  { section: "cards", label: "Card sections: Relations", keywords: "card section relations blocks blocked relates hide show", target: "Relations" },
+  { section: "cards", label: "Card sections: Pull / merge requests", keywords: "card section pull merge request pr mr reference hide show", target: "Pull / merge requests" },
+  { section: "cards", label: "Card sections: Dimensions", keywords: "card section dimensions classification hide show", target: "Dimensions" },
+  { section: "cards", label: "Card sections: Image on the card face", keywords: "cover image picture strip", target: "Image on the card face" },
   { section: "display", label: "Card density", keywords: "compact comfortable spacing", target: "Card density" },
   { section: "display", label: "Use my own density", keywords: "personal density override my view browser", target: "Use my own density" },
   { section: "display", label: "Your personal density override", keywords: "density personal", target: "Your personal density override" },

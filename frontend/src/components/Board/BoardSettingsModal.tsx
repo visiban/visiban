@@ -46,6 +46,7 @@ import type { ViewPrefs } from "../../hooks/useViewPrefs";
 import Avatar from "../Common/Avatar";
 import { Toggle, ToggleField } from "../Common/Toggle";
 import ChildCardsSettings from "./ChildCardsSettings";
+import CardSectionsSettings from "./CardSectionsSettings";
 import BoardDeleteImpactNotice from "./BoardDeleteImpact";
 import DemoInert from "../Common/DemoInert";
 import { getBoardPreset, listBoardPresets } from "../../boardPresets/registry";
@@ -280,7 +281,7 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
   };
   const settingsInert = demoMode && isAdmin;
   const isPhone = useIsPhoneViewport();
-  const availableSections = new Set<Tab>(["members", "display", "rules", "fields", "field-sets", "swimlane-fields", "export"]);
+  const availableSections = new Set<Tab>(["members", "display", "cards", "rules", "fields", "field-sets", "swimlane-fields", "export"]);
   if (isAdmin) availableSections.add("sharing");
   if (isAdmin && !demoMode) availableSections.add("webhooks");
   if (isAdmin && gitLensEnabled) availableSections.add("lens");
@@ -2597,6 +2598,15 @@ export default function BoardSettingsModal({ board, isAdmin, onClose, initialTab
 
 
           {/* ── Display tab ── */}
+          {/* #2891: Board settings → Cards, which card sections this board uses (display only). */}
+          {tab === "cards" && (
+            <CardSectionsSettings
+              board={board}
+              isAdmin={isAdmin && !settingsInert}
+              onUpdate={onUpdateBoardSettings ? (patch) => onUpdateBoardSettings(patch) : undefined}
+              onOpenChildCards={() => selectTab("rules")}
+            />
+          )}
           {tab === "display" && (
             <div className="flex flex-col gap-5">
               {/* Card density (#961) — per-board admin setting that drives the

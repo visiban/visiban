@@ -1,5 +1,6 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
 import type { EntryFillTarget } from "./entryResolve";
+import { CardSectionsContext, resolveCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -3896,11 +3897,14 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (focusedSwimlaneId !== null) exitFocus();
     collapseAllColumns(board.columns.map((c) => c.id));
   };
+  // #2891: the card section switches every card face on this board reads.
+  const cardSections = resolveCardSections(board.card_sections);
   const onShowAllSwimlanes = () => expandAllSwimlanes();
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;
 
   return (
+    <CardSectionsContext.Provider value={cardSections}>
     <RollupLoadingContext.Provider value={rollupLoadingIds}>
       {/* Primary toolbar row (#2269): tabs on the left; Filter, View, Activity,
           the overflow menu and the connection status on the right. Nothing
@@ -5226,5 +5230,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         );
       })()}
     </RollupLoadingContext.Provider>
+    </CardSectionsContext.Provider>
   );
 }
