@@ -121,7 +121,8 @@ describe('Save as board order (#2699)', () => {
       order: [1, 2, 3], expected_order: [2, 1, 3], board_order: { reason: 'undo' },
     })
     await waitFor(() => expect(boardOrder()).toEqual(['Alpha', 'Bravo', 'Charlie']))
-    expect(screen.getByRole('button', { name: /^Lanes: Sorted by Priority/ })).toBeInTheDocument()
+    // The router applies the restored sort in a transition, which can commit after the lane order.
+    expect(await screen.findByRole('button', { name: /^Lanes: Sorted by Priority/ })).toBeInTheDocument()
     expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Board order restored.' }))
   })
 
