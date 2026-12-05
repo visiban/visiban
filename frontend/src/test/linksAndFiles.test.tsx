@@ -235,7 +235,12 @@ describe("LinksAndFiles", () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Edit Third" }));
     fireEvent.click(screen.getByLabelText("Pinned"));
-    expect(screen.getByText(/Two items already show on the first screen/)).toBeInTheDocument();
+    // Pins stay oldest-first (owner ruling 2026-12-05), so the help must not
+    // claim the new pin moves to the top of the list.
+    expect(screen.getByText(
+      'Two items already show on the first screen. This one will be listed under "+1 pinned" there.',
+    )).toBeInTheDocument();
+    expect(screen.queryByText(/first in the list/)).toBeNull();
   });
 
   it("someone else's link can be pinned but offers no Edit or Remove", async () => {
@@ -338,7 +343,7 @@ describe("LinksAndFiles", () => {
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Edit Loose" }));
     fireEvent.click(within(screen.getByTestId("edit-item-form")).getByLabelText("Pinned"));
-    expect(screen.getByText(/under "\+2 pinned" on the first screen/)).toBeInTheDocument();
+    expect(screen.getByText(/listed under "\+2 pinned" there\./)).toBeInTheDocument();
   });
 
   it("downloads through an anchor, and offers no Replace file while uploads are blocked", async () => {

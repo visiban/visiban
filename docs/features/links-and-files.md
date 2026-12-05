@@ -21,7 +21,7 @@ Click **Upload** (or **Upload file** in an empty list). A file can then get a ti
 
 ## Pin, edit and remove
 
-- **Pin** puts an item at the top of the list. Any number can be pinned.
+- **Pin** moves an item into the pinned group at the top of the list. Any number can be pinned; pinned items stay in the order they were pinned, oldest first, so a new pin joins the end of the group.
 - **Edit** changes the title, description, link or pin. It is shown on items you can change; clear a file's title to show the file name again.
 - **Remove** takes the item out of the list with an **Undo** for 12 seconds. After that it is gone for good.
 

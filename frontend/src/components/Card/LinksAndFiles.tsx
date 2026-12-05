@@ -560,7 +560,7 @@ function EditForm({ item, pinnedElsewhere, onSave, onCancel, onRemove, onReplace
       </label>
       {pinHelp && pinned && (
         <p id={helpId} className="text-xs text-fg-muted">
-          Two items already show on the first screen. Pinning this one puts it first in the list and under &quot;+{pinnedElsewhere - 1} pinned&quot; on the first screen.
+          Two items already show on the first screen. This one will be listed under &quot;+{pinnedElsewhere - 1} pinned&quot; there.
         </p>
       )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
