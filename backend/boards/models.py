@@ -2104,7 +2104,8 @@ class CardReference(models.Model):
     URL. ``url`` uses the ``external_ref`` validator, since it renders as an href.
     """
 
-    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="references")
+    # No separate card_id index: cardref_card_created_idx (card, created_at) leads with it.
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="references", db_index=False)
     url = models.CharField(
         max_length=2048,  # pragma: no mutate -- schema constant (migration-check)
         validators=[validate_reference_url],

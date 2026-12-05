@@ -12,11 +12,11 @@ List a board's cards with `GET` on the same path.
 
 **Yes, but:** the target column must have `allow_card_creation` enabled, and WIP or weight limits can answer `409`. See [create](#post-apiv1boardsboard_idcards) and [WIP and weight limit enforcement](#wip-weight-limit-enforcement).
 
-**Go deeper:** [Cards](#cards), [Archive](#archive), [Move](#move), [History](#history), [Timeline](#timeline), [Comments](#comments), [Attachments](#attachments), [Relations](#relations-since-12), [Parent and children](#parent-and-children-since-13), [Checklist](#checklist).
+**Go deeper:** [Cards](#cards), [Archive](#archive), [Move](#move), [History](#history), [Timeline](#timeline), [Comments](#comments), [Attachments](#attachments), [Links](#links-references-since-13), [Relations](#relations-since-12), [Parent and children](#parent-and-children-since-13), [Checklist](#checklist).
 
 **Why it matters:** card writes appear in activity history and reach connected clients over WebSockets, so a script's moves are visible to the team.
 
-**The big picture:** cards and everything attached to one — moves, comments, attachments, checklists, relations, and activity history.
+**The big picture:** cards and everything attached to one — moves, comments, attachments, links, checklists, relations, and activity history.
 
 ## Cross-board card query
 
@@ -161,7 +161,7 @@ Since 1.2, a create returns `404 Not Found` (nothing is written) when its target
 ```
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/`
-Get a single card. The response includes a read-only `uid` (a stable 16-character hex identifier that survives rename, move, and reassignment) and a `version` integer that increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040). Archiving and restoring through the API or MCP, and comment, attachment, checklist or relation changes, leave it unchanged; it never decreases. Clients may pass `version` back on the [move endpoint](#move) as an optimistic concurrency token.
+Get a single card. The response includes a read-only `uid` (a stable 16-character hex identifier that survives rename, move, and reassignment) and a `version` integer that increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040). Archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes, leave it unchanged; it never decreases. Clients may pass `version` back on the [move endpoint](#move) as an optimistic concurrency token.
 
 **Card response field table**
 
@@ -190,13 +190,14 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
 | `last_move_is_creation` | boolean | yes | yes | `true` when the most recent `CardMovement` is the card's creation (empty `from_column_name`, type `move`) rather than a move. Clients use it to avoid labeling a new card "moved"; `last_moved_at` is unchanged |
 | `column_entered_at` | string / null | yes | yes | ISO 8601 start of the card's open visit to its current column, since 1.3 (#459): the clock the [dwell time overlay](../features/filtering.md#dwell-time) runs from. A swimlane-only move does not change it, unlike `last_moved_at`; a move to another column, a restore or a reopen does. `null` for an archived card, a card in a done column, and a card with no measured open visit (no recorded movement, or a column that does not match its history). Not on the anonymous share-link payload. Definition: [Flow metric definitions](../architecture/decisions.md#bottleneck-overlay-459) |
 | `attachment_count` | integer | yes | no | Number of attachments on this card |
+| `reference_count` | integer | yes | no | Number of [links](#links-references-since-13) on this card, since 1.3 (#2890). Not on the anonymous share-link payload |
 | `checklist_total` | integer | yes | no | Total number of checklist items |
 | `checklist_done` | integer | yes | no | Number of checked checklist items |
 | `checklist_open_due_dates` | array of strings | yes | no | Since 1.3 (#445). Sorted `YYYY-MM-DD` due dates of the unchecked checklist items that have one. Not on the anonymous share-link payload. |
 | `checklist_open_assignee_ids` | array of integers | yes | no | Since 1.3 (#445). One user id per unchecked checklist item that has an assignee (a user repeats once per item). Not on the anonymous share-link payload. |
 | `is_stale` | boolean | yes | no | `true` when the card has not moved within the board's `staleness_threshold_days` window; `false` otherwise. `is_stale` ignores the card's column, so a Done-column card can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards. |
 | `archived_at` | string / null | yes | yes | ISO 8601 timestamp of archiving, or `null` for active cards |
-| `version` | integer | yes | no | Optimistic concurrency counter; increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040), so a move sent with the `version` read before an admin save gets `409 version_conflict`. Archiving and restoring through the API or MCP, and comment, attachment, checklist or relation changes, leave it unchanged. It never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass as `version` in the [move endpoint](#move) to enable OCC. PATCH and PUT do not accept or check `version`. |
+| `version` | integer | yes | no | Optimistic concurrency counter; increments when the card's fields are updated (including its labels and custom-field values), the card is blocked or unblocked (since 1.3, #1149), or the card is moved, and on every Django admin save of the card, including one that only archives or restores it (since 1.3, #2040), so a move sent with the `version` read before an admin save gets `409 version_conflict`. Archiving and restoring through the API or MCP, and comment, attachment, link, checklist or relation changes, leave it unchanged. It never decreases, so a client can discard a copy of the card whose `version` is lower than the one it holds. Pass as `version` in the [move endpoint](#move) to enable OCC. PATCH and PUT do not accept or check `version`. |
 | `custom_field_values` | array | no | no | Values for the board's [custom fields](boards.md#custom-fields-since-12) — `[{ field_definition, value }]`. Readable and writable in the same shape; see below. Empty array when the card has no values. |
 | `dimension_plans` | array | yes | no | *Added in 1.3* (#1922). One entry per planned [dimension](../features/dimension-fields.md#dimension-fields-13): `[{ field_id, owner, next_action, target_date, updated_at }]`. `owner` is a user object or `null`, `target_date` is `YYYY-MM-DD` or `null`. Read-only here; written through the [dimension plan endpoint](#dimension-plans-since-13). Empty array when nothing is planned. Not part of the public share payload. |
 | `dimension_states` | array | yes | no | *Added in 1.3* (#2651). When each [dimension](../features/dimension-fields.md#dimension-fields-13)'s value last changed: `[{ field_id, changed_at }]`, one entry per dimension field that has a value, in the board's field order. `changed_at` is an ISO 8601 timestamp, or `null` when the time is unknown (a value set before 1.3 with no matching history entry, or one written on 1.3 by CSV import or the seed and demo commands, which record no time). Only a real change moves it: saving the value a card already has does not. Clearing a value removes its entry; a dimension with no value is "not set", and its age is the card's `column_entered_at`. Carried by the card's existing value read, so it adds no query. Not part of the public share payload. |
@@ -231,6 +232,7 @@ Every card object has these fields, in this endpoint, `POST /cards/`, `PATCH /ca
   "last_move_is_creation": false,
   "column_entered_at": "2026-03-15T09:41:22Z",
   "attachment_count": 2,
+  "reference_count": 1,
   "checklist_total": 3,
   "checklist_done": 1,
   "checklist_open_due_dates": ["2026-04-02"],
@@ -716,7 +718,7 @@ GET /api/v1/boards/4/cards/17/activities/?limit=200&offset=400 -> X-Total-Count:
 Movement history for a card, newest first, as a bare array. Every movement by default; since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`, like the other history lists (see [Paging a card's history lists](#paging-a-cards-history-lists)). Each record includes `card_uid`, `card_title`, `from_column_uid`, `to_column_uid`, `from_swimlane_uid`, and `to_swimlane_uid` in addition to the FK and name fields, and since 1.2 `imported_from_username` (see the activities table below). Since 1.3 (#2655) each record also carries `entry_unmet`: the [Warn record](#entry-requirements-since-13-1923) list, or `null` on a movement that recorded none. Since 1.3 it also carries `from_gates_passed`, `from_gates_open` and `to_gates_passed` (see [New read fields](#new-read-fields)). UID fields are stable across column/swimlane renames and deletions. See [Stable UIDs](../features/stable-uids.md).
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/activities/`
-Activity log (field changes, comments, attachments, checklist events, and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
+Activity log (field changes, comments, attachments, checklist events, since 1.3 [link and file changes](#link-and-file-history) (#2890), and since 1.3 manual blocks: `blocked` carries the reason in `to_value`; `unblocked` carries the cleared reason in `from_value` and the resolution in `to_value`). Newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -727,7 +729,7 @@ Activity log (field changes, comments, attachments, checklist events, and since 
 | `actor` | object \| `null` | User who triggered the event, or `null` if that user has since been deleted |
 | `created_at` | string | ISO 8601 timestamp |
 | `imported_from_username` | string \| `null` | *Since 1.2.* `null` unless the entry was created by a board import with history; then `actor` is the importing user and this is the username the import file named (`""` when it named nobody). History imported by earlier versions carries `null`, since the original name was not kept. See [Imported history](../features/card-history.md#imported-history) |
-| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). On the dimension plan entries (`dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, #2703), the dimension field's name. `null` on every other event type and on entries recorded before 1.3. Read-only |
+| `item_text` | string \| `null` | *Since 1.3 (#2199).* On `checklist_item_assigned` and `checklist_item_due_changed` entries, the checklist item's text when the change was made, kept after the item is renamed or deleted. On `custom_field_changed` entries, the custom field's name when the value changed, kept after the field is renamed or deleted (#1921). On the dimension plan entries (`dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed`, #2703), the dimension field's name. On the [link and file entries](#link-and-file-history) (#2890), the link's or file's title. `null` on every other event type and on entries recorded before 1.3. Read-only |
 | `assigned_by` | object \| `null` | *Since 1.3 (#2594).* On an `override_used` entry whose `from_value` is `assignee`, the user who assigned the card when the override was made, in the same shape as `actor`; a snapshot, so a later reassignment does not change it. `null` on every other entry, on admin overrides, on imported entries and once that user is deleted. Read-only |
 | `column_name` | string \| `null` | *Since 1.3 (#2571).* On an `override_used` entry, the name of the column the override applied to (a move's destination; for a create, a restore or a weight edit, the column the card is in), snapshotted when the override was made, so a later rename does not change it. `null` on every other entry and on entries recorded before it existed. Read-only |
 
@@ -775,7 +777,7 @@ Use it for one list combining moves, comments, field edits, checklist events, at
 | `comment` | `comment_added` |
 | `field` | `priority_change`, `weight_change`, `assignee_change`, `label_change`, `title_change`, `description_change`, `due_date_change`, and since 1.3 `blocked`, `unblocked` (#1149), `custom_field_changed` (#1921) and the dimension plan edits `dimension_owner_changed`, `dimension_next_action_changed`, `dimension_target_date_changed` (#2703) |
 | `checklist` | `checklist_item_added`, `checklist_item_checked`, `checklist_item_unchecked`, `checklist_item_deleted` |
-| `attachment` | `attachment_added`, `attachment_deleted` |
+| `attachment` | `attachment_added`, `attachment_deleted`, and since 1.3 (#2890) `attachment_changed`, `reference_added`, `reference_removed`, `reference_changed` (see [Link and file history](#link-and-file-history)) |
 | `system` | `archived`, `reactivated`, and since 1.3 `parent_linked`, `parent_unlinked`, `child_linked`, `child_unlinked` (#1104), `children_removed_board_deleted`, `parent_removed_board_deleted` (#2208), `planned_released`, `needed_changed` (#2371) |
 
 A `planned_released` entry (#2371) has `from_value` `parent_reached` (the parent reached or skipped past the column; no actor) or `pulled` (the child left To do early), and `to_value` the child's due date or `""`. A `needed_changed` entry has `from_value` `created`, `manual` or `column_deleted` (no actor; also written when a site admin moves the Needed column to another board in the Django admin, which the parent can then never reach) and `to_value` `planned` or `now`. Neither names the parent, its board, its column or the person who moved the parent.
@@ -905,7 +907,7 @@ One integer per `event_types` group, always every key (`gate` was added in 1.3 b
 | `actor` | object / null | User who triggered the event — `{ id, username, display_name, avatar_url }`. `null` for system-generated events |
 | `event_type` | string | Concrete event type (see group mapping table above). For `kind: "move"` entries this is the `movement_type` value (e.g. `"move"`, `"archived"`, `"unarchived"`) |
 | `imported_from_username` | string / null | *Since 1.2.* The underlying record's `imported_from_username` — `null` unless it came from a board import with history |
-| `data` | object | Raw fields from the underlying record. Shape differs by `kind` — see examples above. `move` entries include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`) and the Warn record `entry_unmet` (#2655, `null` when nothing was unmet). `gate` entries carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)). `activity` entries include `event_type`, `from_value`, and `to_value`; since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`: the field's name on `custom_field_changed`, #1921; `null` on entries recorded before 1.3; the dimension's name on the dimension plan entries, #2703), and since 1.3 `override_used` entries carry `item_text` (the reason), `assigned_by` (#2594: the activity's `assigned_by` user object, `null` when there is none), and `column_name` (#2571: the name of the column the override applied to, `null` on entries recorded before it existed). |
+| `data` | object | Raw fields from the underlying record. Shape differs by `kind` — see examples above. `move` entries include column/swimlane FK IDs, names, timestamp, type, notes and, since 1.3, the gate position (`from_gates_passed`, `from_gates_open`, `to_gates_passed`) and the Warn record `entry_unmet` (#2655, `null` when nothing was unmet). `gate` entries carry the gate transition's REST shape (see [Gate entries](#timeline-gate-entries)). `activity` entries include `event_type`, `from_value`, and `to_value`; since 1.3, `checklist_item_assigned`, `checklist_item_due_changed` and `custom_field_changed` entries also carry `item_text` (the activity's `item_text`: the field's name on `custom_field_changed`, #1921; `null` on entries recorded before 1.3; the dimension's name on the dimension plan entries, #2703), and since 1.3 `override_used` entries carry `item_text` (the reason), `assigned_by` (#2594: the activity's `assigned_by` user object, `null` when there is none), and `column_name` (#2571: the name of the column the override applied to, `null` on entries recorded before it existed). Since 1.3 (#2890) the [link and file entries](#link-and-file-history) also carry `item_text` (the link's or file's title). |
 
 **Errors**
 
@@ -951,7 +953,37 @@ Delete a comment. **Minimum role: Collaborator.** Collaborators may delete only 
 ## Attachments
 
 ### `GET /api/v1/boards/{board_id}/cards/{id}/attachments/`
-List attachments, newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists). Response fields per attachment: `id`, `filename`, `size` (bytes), `url` (absolute URL — scheme + host + path, built from the request), `uploaded_by` (user object, or `null` if the uploader has since been deleted), `uploaded_at`.
+List attachments, newest first. Since 1.3, accepts `limit`/`offset` and sends `X-Total-Count`/`X-Truncated`; see [Paging a card's history lists](#paging-a-cards-history-lists). Response fields per attachment: `id`, `filename`, `size` (bytes), `url` (absolute URL — scheme + host + path, built from the request), `uploaded_by` (user object, or `null` if the uploader has since been deleted), `uploaded_at`, and since 1.3 (#2890, stable in 1.x) `title`, `description`, `pinned_at` and `source`. The upload `201` and the [`PATCH`](#patch-apiv1boardsboard_idcardsidattachmentsattachment_id) `200` return the same object.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | integer | |
+| `filename` | string | Sanitized name of the uploaded file |
+| `size` | integer | Bytes |
+| `url` | string | Absolute download URL |
+| `uploaded_by` | object \| `null` | |
+| `uploaded_at` | string | ISO 8601 timestamp |
+| `title` | string \| `null` | *Since 1.3.* At most 200 characters. `null` means show `filename` |
+| `description` | string | *Since 1.3.* At most 500 characters; `""` when none |
+| `pinned_at` | string \| `null` | *Since 1.3.* ISO 8601 time the file was pinned; `null` when not pinned. The server does not reorder the list by it |
+| `source` | string | *Since 1.3.* How the file reached the card: `upload` (also every earlier file), `paste`, `description` or `comment` |
+
+```json
+[
+  {
+    "id": 31,
+    "filename": "checkout-mock.png",
+    "size": 48213,
+    "url": "https://your-instance.example.com/media/attachments/checkout-mock.png",
+    "uploaded_by": { "id": 3, "username": "jordan", "display_name": "Jordan Lee", "avatar_url": null },
+    "uploaded_at": "2026-12-01T09:15:00Z",
+    "title": "Checkout mock",
+    "description": "Second review round",
+    "pinned_at": null,
+    "source": "upload"
+  }
+]
+```
 
 To download a file, fetch its `url` with the same `Authorization` header as API requests; attachments are served via the authenticated `/media/<path>` route. Unauthenticated requests return `401 Unauthorized`; users without board membership get `404 Not Found`.
 
@@ -961,7 +993,16 @@ curl -O -J http://localhost:8000/media/attachments/abc123.pdf \
 ```
 
 ### `POST /api/v1/boards/{board_id}/cards/{id}/attachments/`
-Upload an attachment (`multipart/form-data`, field name `file`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Upload an attachment (`multipart/form-data`). Max size: 10 MB by default, operator-configurable via the `MAX_UPLOAD_SIZE_BYTES` env var. Since 1.3 a card also has a count and byte quota, and uploads have their own rate limit (see the errors below and [Attachment limits](../administration/limits.md#attachment-limits)). **Minimum role: Collaborator.** Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+| Form field | Type | Required | Description |
+|---|---|---|---|
+| `file` | file | yes | The file |
+| `title` | string | no | *Since 1.3 (#2890).* At most 200 characters. Blank, or equal to the sanitized file name, stores `null` |
+| `description` | string | no | *Since 1.3.* At most 500 characters; default `""` |
+| `source` | string | no | *Since 1.3.* `upload` (default), `paste`, `description` or `comment` |
+
+An over-long `title` or `description`, or an unknown `source`, is a `400` with field errors (for example `{"source": ["\"email\" is not a valid choice."]}`), and nothing is stored. An upload broadcasts `card.updated` and, since 1.3, writes an `attachment_added` [history entry](#link-and-file-history).
 
 **Allowed file types**
 
@@ -1038,7 +1079,145 @@ Branch on `code`, not on `detail`: the message names the configured limit and it
 ```
 
 ### `DELETE /api/v1/boards/{board_id}/cards/{id}/attachments/{attachment_id}/`
-Delete an attachment. **Minimum role: Collaborator.** Collaborators may delete only their own attachments, regardless of `is_moderator`. Members with the `is_moderator` entitlement (or admin role) may delete any attachment. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+Delete an attachment. **Minimum role: Collaborator.** Collaborators may delete only their own attachments, regardless of `is_moderator`. Members with the `is_moderator` entitlement (or admin role) may delete any attachment. Returns `204 No Content`. Since 1.3 it writes an `attachment_deleted` [history entry](#link-and-file-history), and it broadcasts `card.updated`. Returns `404 Not Found` if the card was deleted concurrently; the request has no effect.
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/attachments/{attachment_id}/`
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+Edit a file's title, description or pin (#2890). Stable in 1.x. There is no `PUT`. **Minimum role: Collaborator.** Anyone with that role may pin or unpin any file. Changing `title` or `description` of a file someone else uploaded (or whose uploader was deleted) needs the `is_moderator` entitlement or the admin role.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `title` | string | no | 1-200 characters. A value equal to `filename` clears the title (`null`). A blank string or `null` is refused with `400` |
+| `description` | string | no | At most 500 characters; `""` clears it |
+| `pinned` | boolean | no | `true` sets `pinned_at` to now, `false` clears it. Pinning an already pinned file keeps its `pinned_at` |
+
+```json
+{ "title": "Checkout mock", "pinned": true }
+```
+
+Returns `200` with the [attachment object](#get-apiv1boardsboard_idcardsidattachments). Each part that changes writes one `attachment_changed` [history entry](#link-and-file-history), and the request broadcasts `card.updated`. A request that changes nothing writes and broadcasts nothing. The instance-wide uploads switch and the upload rate limit do not apply.
+
+| Status | When |
+|---|---|
+| `400` | A field is invalid, or `url` is sent (`{"url": ["A file has no link to edit. Upload a new file to replace it."]}`) |
+| `403` | Viewer; or editing someone else's file without moderator rights (`{"detail": "You can only edit your own links and files."}`); or [public demo](#links-and-files-on-the-public-demo) |
+| `404` | No access to the board, or the card or file is not there |
+
+---
+
+## Links (references) (since 1.3)
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+General links on a card (#2890): a URL with a title and an optional description. The API calls them `references`; they are not [relations](#relations-since-12), [parent/child links](#parent-and-children-since-13) or the [external ref](#external-ref-since-12). Stable in 1.x. The server stores the URL and never fetches it.
+
+**Link object**
+
+| Field | Type | Writable | Description |
+|---|---|---|---|
+| `id` | integer | no | |
+| `url` | string | yes | Absolute `http` or `https` URL with a host, at most 2048 characters. No credentials, backslashes, whitespace inside it, or control or formatting characters |
+| `title` | string | yes | 1-200 characters |
+| `description` | string | yes | At most 500 characters; `""` when none |
+| `pinned_at` | string \| `null` | no | ISO 8601 time the link was pinned. Set through the write-only `pinned` boolean. The server does not reorder the list by it |
+| `position` | integer | no | Assigned on create, one past the highest on the card |
+| `created_by` | object \| `null` | no | `{ id, username, display_name, avatar_url }`; `null` once that user is deleted |
+| `created_at` | string | no | ISO 8601 timestamp |
+| `updated_at` | string | no | ISO 8601 timestamp |
+
+```json
+{
+  "id": 12,
+  "url": "https://docs.google.com/spreadsheets/d/1AbC/edit",
+  "title": "Launch tracking sheet",
+  "description": "Updated every Friday",
+  "pinned_at": null,
+  "position": 0,
+  "created_by": { "id": 3, "username": "jordan", "display_name": "Jordan Lee", "avatar_url": null },
+  "created_at": "2026-12-01T09:15:00Z",
+  "updated_at": "2026-12-01T09:15:00Z"
+}
+```
+
+### `GET /api/v1/boards/{board_id}/cards/{id}/references/`
+
+List a card's links, oldest first. Requires any board role (viewer and above). The response is a bare array of link objects, unpaginated: it takes no `limit` or `offset` and sends no count headers. `404` if you have no access to the board or the card is not on it.
+
+### `POST /api/v1/boards/{board_id}/cards/{id}/references/`
+
+Add a link. **Minimum role: Collaborator.**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `url` | string | yes | See the link object |
+| `title` | string | yes | 1-200 characters. The server supplies no default |
+| `description` | string | no | At most 500 characters; default `""` |
+| `pinned` | boolean | no | Default `false` |
+
+```json
+{ "url": "https://docs.google.com/spreadsheets/d/1AbC/edit", "title": "Launch tracking sheet" }
+```
+
+Returns `201` with the link object, writes a `reference_added` [history entry](#link-and-file-history) and broadcasts `card.updated`.
+
+| Status | When |
+|---|---|
+| `400` | Missing or invalid field, as field errors: `{"url": ["Only http and https URLs are allowed."]}` |
+| `400` | The card holds `REFERENCE_MAX_PER_CARD` links (default 100, `0` = no limit; see [Limits](../administration/limits.md)): `{"code": "reference_quota_exceeded", "detail": "This card already has the maximum of 100 links. Remove one to add another."}` |
+| `403` | Viewer, or [public demo](#links-and-files-on-the-public-demo) |
+| `404` | No access to the board, or the card is not on it |
+
+### `PATCH /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
+
+Edit a link. There is no `PUT`. **Minimum role: Collaborator.** Anyone with that role may pin or unpin any link. Changing `url`, `title` or `description` of a link someone else added (or whose creator was deleted) needs the `is_moderator` entitlement or the admin role.
+
+All fields are optional: `url`, `title` (not blank), `description` (`""` clears it) and `pinned`, with the same limits as on create.
+
+```json
+{ "title": "Launch tracker", "pinned": true }
+```
+
+Returns `200` with the link object. Each part that changes writes one `reference_changed` [history entry](#link-and-file-history), and the request broadcasts `card.updated`. A request that changes nothing writes and broadcasts nothing.
+
+| Status | When |
+|---|---|
+| `400` | Invalid field |
+| `403` | Viewer; or editing someone else's link without moderator rights (`{"detail": "You can only edit your own links and files."}`); or public demo |
+| `404` | No access to the board, or the card or link is not there |
+
+### `DELETE /api/v1/boards/{board_id}/cards/{id}/references/{ref_id}/`
+
+Remove a link; there is no restore. **Minimum role: Collaborator.** Removing a link someone else added needs the `is_moderator` entitlement or the admin role. Returns `204 No Content` with no body, writes a `reference_removed` [history entry](#link-and-file-history) and broadcasts `card.updated`.
+
+| Status | When |
+|---|---|
+| `403` | Viewer; or someone else's link without moderator rights (`{"detail": "You can only remove your own links."}`); or public demo |
+| `404` | No access to the board, or the card or link is not there |
+
+### Link and file history
+
+These writes add [activity](#get-apiv1boardsboard_idcardsidactivities) and [timeline](#timeline) entries in the `attachment` filter group. `item_text` is the title at the time (the file name for an untitled file).
+
+| `event_type` | `from_value` | `to_value` |
+|---|---|---|
+| `reference_added` | `""` | title |
+| `reference_removed` | title | `""` |
+| `reference_changed` | `<part>: <old>` | `<part>: <new>` |
+| `attachment_added` | `""` | title or file name |
+| `attachment_deleted` | title or file name | `""` |
+| `attachment_changed` | `<part>: <old>` | `<part>: <new>` |
+
+`<part>` is `title`, `description`, `url` (links only) or `pinned` (values `yes` / `no`). `attachment_added` and `attachment_deleted` are written by this API since 1.3.
+
+### Links and files on the public demo
+
+On a [public demo](../administration/demo-data.md#hosted-demo-instance) instance, every link and file write (add, upload, edit, delete) answers `403` with `code: "demo_read_only"`. The `GET` lists work.
+
+### Real-time for links and files
+
+Every link and file write that changes something broadcasts [`card.updated`](websockets.md) with the full card, including the new `reference_count` and `attachment_count`. There is no new WebSocket event type, and the event does not carry the links or files themselves: refetch the list.
 
 ---
 

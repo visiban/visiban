@@ -2596,6 +2596,10 @@ class CardViewSet(viewsets.ModelViewSet):
             # receiver, so a refetch 404 (card deleted concurrently, #1584) rolls
             # the row back and the file survives with it.
             card_services.lock_card_for_write(card.pk)
+            # Re-read under the lock (#2890): a concurrent DELETE that won the
+            # lock already removed it, so this one 404s with no second history
+            # row or frame, and the history title is the committed one.
+            attachment = get_object_or_404(CardAttachment.objects.select_for_update(), pk=attachment_pk, card=card)
             _record_item_activity(
                 card, CardActivity.EventType.ATTACHMENT_DELETED,
                 attachment.title or attachment.filename, request.user,
@@ -2748,6 +2752,8 @@ class CardViewSet(viewsets.ModelViewSet):
                 )
             with transaction.atomic():
                 card_services.lock_card_for_write(card.pk)
+                # Re-read under the lock, as for attachments: a lost race 404s.
+                reference = get_object_or_404(CardReference.objects.select_for_update(), pk=reference_pk, card=card)
                 _record_item_activity(
                     card, CardActivity.EventType.REFERENCE_REMOVED, reference.title, request.user,
                     from_value=reference.title,

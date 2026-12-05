@@ -276,7 +276,8 @@ export default function LinksAndFiles(props: Props) {
           onCancel={() => setAdding(false)}
           onAdd={async (body) => {
             const ref = await addCardReference(boardId, cardId, body);
-            setReferences((prev) => [...prev, ref]);
+            // Our own card.updated echo can refetch first; never list the new link twice.
+            setReferences((prev) => [...prev.filter((r) => r.id !== ref.id), ref]);
             setAdding(false);
           }}
         />
