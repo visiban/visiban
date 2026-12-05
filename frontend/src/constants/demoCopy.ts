@@ -32,5 +32,7 @@ export const DEMO_HEALTH_STATUS_REASON = demoReason("health status can't be chan
 // the top of the body, and one in the PR/MR section, which is read-only here.
 export const DEMO_CARD_DETAIL_NOTE = demoReason("edits to this card are visible to every visitor");
 export const DEMO_EXTERNAL_REF_REASON = demoReason("pull or merge request links can't be changed here");
+// #2890: the card's Links and files list is read-only in the demo.
+export const DEMO_LINK_REASON = demoReason("links and files can't be added here");
 // The footer line that replaces Archive and Delete in the demo's card sheet.
 export const DEMO_CARD_FOOTER_NOTE = demoReason("cards can't be archived or deleted here");

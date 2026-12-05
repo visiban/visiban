@@ -1,0 +1,305 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
+import type { CardAttachment, CardReference } from "../types";
+
+vi.mock("../api/cards", () => ({
+  getCardReferences: vi.fn(),
+  addCardReference: vi.fn(),
+  updateCardReference: vi.fn(),
+  deleteCardReference: vi.fn(),
+  updateCardAttachment: vi.fn(),
+  uploadCardAttachment: vi.fn(),
+}));
+
+import * as api from "../api/cards";
+import LinksAndFiles, { REMOVE_UNDO_MS, formatSize, sortItems, metaSource } from "../components/Card/LinksAndFiles";
+import { recognizeLink, suggestTitleFromUrl } from "../utils/externalRef";
+import { activityLabel } from "../utils/cardTimelineLabels";
+import { DEMO_LINK_REASON } from "../constants/demoCopy";
+
+const me = { id: 7, username: "maya", display_name: "Maya" } as unknown as CardReference["created_by"];
+const other = { id: 8, username: "jordan", display_name: "Jordan" } as unknown as CardReference["created_by"];
+
+function ref(over: Partial<CardReference> = {}): CardReference {
+  return {
+    id: 1, url: "https://docs.google.com/spreadsheets/d/x/edit", title: "Affected tenants",
+    description: "Why it matters", pinned_at: null, position: 0, created_by: me,
+    created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z", ...over,
+  };
+}
+
+function att(over: Partial<CardAttachment> = {}): CardAttachment {
+  return {
+    id: 5, filename: "report.pdf", size: 2048, url: "https://example.com/media/report.pdf",
+    uploaded_by: me, uploaded_at: "2026-12-02T10:00:00Z", title: null, description: "", pinned_at: null,
+    source: "upload", ...over,
+  } as CardAttachment;
+}
+
+function setup(over: Partial<React.ComponentProps<typeof LinksAndFiles>> = {}) {
+  const props: React.ComponentProps<typeof LinksAndFiles> = {
+    boardId: 1, cardId: 2, externalRef: null, attachments: [], onAttachmentsChange: vi.fn(),
+    onRemoveAttachment: vi.fn().mockResolvedValue(undefined), onUploadClick: vi.fn(),
+    canWrite: true, canModifyOthers: false, currentUserId: 7, formatDate: (iso) => iso.slice(0, 10), ...over,
+  };
+  return { props, ...render(<LinksAndFiles {...props} />) };
+}
+
+beforeEach(() => {
+  vi.mocked(api.getCardReferences).mockResolvedValue([]);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe("recognizeLink (#2890)", () => {
+  it.each([
+    ["https://docs.google.com/document/d/1", "Google Docs", undefined],
+    ["https://docs.google.com/spreadsheets/d/1", "Google Sheets", undefined],
+    ["https://docs.google.com/presentation/d/1", "Google Slides", undefined],
+    ["https://drive.google.com/file/d/1", "Google Drive", undefined],
+    ["https://www.dropbox.com/s/abc/x.pdf", "Dropbox", undefined],
+    ["https://app.box.com/file/1", "Box", undefined],
+    ["https://acme.box.com/s/xyz", "Box", undefined],
+    ["https://1drv.ms/x", "OneDrive", undefined],
+    ["https://acme.sharepoint.com/sites/x", "SharePoint", undefined],
+    ["https://github.com/o/r/pull/12", "GitHub", "#12"],
+    ["https://github.com/o/r/issues/3", "GitHub", "#3"],
+    ["https://gitlab.com/g/p/-/merge_requests/45", "GitLab", "!45"],
+    ["https://git.acme.test/g/p/-/issues/9", "GitLab", "#9"],
+    ["https://docs.google.com.evil.test/document/d/1", "docs.google.com.evil.test", undefined],
+    ["https://www.example.com/a", "example.com", undefined],
+  ])("%s", (url, name, number) => {
+    const rec = recognizeLink(url);
+    expect(rec.name).toBe(name);
+    expect(rec.number).toBe(number);
+  });
+
+  it("falls back on a URL that does not parse", () => {
+    expect(recognizeLink("not a url").kind).toBe("link");
+  });
+
+  it("suggests a title from the path only", () => {
+    expect(suggestTitleFromUrl("https://example.com/files/affected-tenants.xlsx")).toBe("affected tenants");
+    expect(suggestTitleFromUrl("https://example.com/12345")).toBe("");
+    expect(suggestTitleFromUrl("nope")).toBe("");
+  });
+});
+
+describe("helpers", () => {
+  it("formats sizes and screenshot meta", () => {
+    expect(formatSize(412 * 1024)).toBe("412 KB");
+    expect(formatSize(3 * 1024 * 1024)).toBe("3.0 MB");
+    expect(metaSource({ key: "a", type: "attachment", att: att({ filename: "s.png", source: "paste", size: 412 * 1024 }) }))
+      .toBe("Screenshot · PNG 412 KB");
+    expect(metaSource({ key: "a", type: "attachment", att: att() })).toBe("File · 2 KB");
+  });
+
+  it("sorts pinned first by pin time, then the PR, links and files", () => {
+    const sorted = sortItems([
+      { key: "a5", type: "attachment", att: att() },
+      { key: "r2", type: "reference", ref: ref({ id: 2, position: 1 }) },
+      { key: "r1", type: "reference", ref: ref({ id: 1, position: 0 }) },
+      { key: "a6", type: "attachment", att: att({ id: 6, pinned_at: "2026-12-03T00:00:00Z" }) },
+      { key: "r3", type: "reference", ref: ref({ id: 3, pinned_at: "2026-12-02T00:00:00Z" }) },
+      { key: "pr", type: "pull_request", ext: { provider: "github", ref: "o/r#1", url: "https://github.com/o/r/pull/1" } },
+    ]);
+    expect(sorted.map((i) => i.key)).toEqual(["r3", "a6", "pr", "r1", "r2", "a5"]);
+  });
+
+  it("labels the new timeline events", () => {
+    const row = (event_type: string, from_value = "", to_value = "", item_text = "Doc") =>
+      activityLabel(event_type, { event_type, from_value, to_value, item_text }, "MM/DD/YYYY");
+    expect(row("reference_added", "", "Doc")).toBe("Link added: Doc");
+    expect(row("reference_removed", "Doc", "")).toBe("Link removed: Doc");
+    expect(row("reference_changed", "pinned: no", "pinned: yes")).toBe("Link pinned: Doc");
+    expect(row("attachment_changed", "pinned: yes", "pinned: no")).toBe("File unpinned: Doc");
+    expect(row("reference_changed", "title: Old", "title: Doc")).toBe("Link title changed: Doc (was: Old)");
+    expect(row("attachment_changed", "description: ", "description: x")).toBe("File description changed: Doc");
+  });
+});
+
+describe("LinksAndFiles", () => {
+  it("shows the empty state with both buttons and the paste line", async () => {
+    setup();
+    const empty = await screen.findByTestId("links-empty");
+    expect(within(empty).getByText("Paste a link, drop a file, or choose one")).toBeInTheDocument();
+    expect(within(empty).getByRole("button", { name: "Add link" })).toBeInTheDocument();
+    expect(within(empty).getByRole("button", { name: "Upload file" })).toBeInTheDocument();
+    expect(within(empty).getByText(/anywhere on the open card adds what is on your clipboard/)).toBeInTheDocument();
+  });
+
+  it("lists links, files and the PR row with meta, wrapping titles", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref({ pinned_at: "2026-12-03T00:00:00Z" })]);
+    setup({
+      attachments: [att()],
+      externalRef: { provider: "github", ref: "o/r#4", url: "https://github.com/o/r/pull/4" },
+    });
+    await waitFor(() => expect(screen.getAllByTestId("links-row")).toHaveLength(3));
+    const rows = screen.getAllByTestId("links-row");
+    expect(rows[0]).toHaveTextContent("Pinned: Affected tenants");
+    expect(rows[0]).toHaveTextContent("Google Sheets · maya · 2026-12-01");
+    expect(screen.getByRole("link", { name: "Affected tenants" })).toHaveClass("text-info");
+    expect(screen.getByText("Affected tenants").closest("p")).toHaveClass("break-words");
+    expect(rows[2]).toHaveTextContent("File · 2 KB");
+    expect(screen.getByTestId("links-files-count")).toHaveTextContent("3");
+    // The PR row is reference only: no actions.
+    expect(within(rows[1]).queryByRole("button", { name: /Pin/ })).toBeNull();
+  });
+
+  it("view only shows the list with no actions or add buttons", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    setup({ canWrite: false });
+    await screen.findAllByTestId("links-row");
+    expect(screen.queryByRole("button", { name: "Add link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Pin / })).toBeNull();
+  });
+
+  it("demo mode shows the reason and no add or edit controls", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    setup({ demoReason: DEMO_LINK_REASON });
+    await screen.findAllByTestId("links-row");
+    expect(screen.getByTestId("links-demo-reason")).toHaveTextContent("This is a shared demo — links and files can't be added here.");
+    expect(screen.queryByRole("button", { name: "Add link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
+  });
+
+  it("adds a link, sending the domain when the title is left empty", async () => {
+    vi.mocked(api.addCardReference).mockResolvedValue(ref({ id: 9, title: "example.com", url: "https://example.com/a" }));
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Add link" }));
+    const form = screen.getByTestId("add-link-form");
+    fireEvent.change(within(form).getByLabelText("Link"), { target: { value: "https://docs.google.com/spreadsheets/d/affected-tenants" } });
+    expect(screen.getByTestId("add-link-recognized")).toHaveTextContent("Recognized: Google Sheets · docs.google.com");
+    fireEvent.click(within(form).getByRole("button", { name: "Suggestion: affected tenants" }));
+    expect(within(form).getByLabelText("Title")).toHaveValue("affected tenants");
+    fireEvent.change(within(form).getByLabelText("Title"), { target: { value: "" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(api.addCardReference).toHaveBeenCalledWith(1, 2, {
+      url: "https://docs.google.com/spreadsheets/d/affected-tenants", title: "docs.google.com", description: undefined,
+    }));
+    await waitFor(() => expect(screen.queryByTestId("add-link-form")).toBeNull());
+  });
+
+  it("refuses an unsafe link without calling the API, and Cancel closes", async () => {
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Add link" }));
+    const form = screen.getByTestId("add-link-form");
+    fireEvent.change(within(form).getByLabelText("Link"), { target: { value: "javascript:alert(1)" } });
+    fireEvent.submit(form);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a full link");
+    expect(api.addCardReference).not.toHaveBeenCalled();
+    fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("add-link-form")).toBeNull();
+  });
+
+  it("pins and edits a link", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.updateCardReference).mockResolvedValue(ref({ pinned_at: "2026-12-04T00:00:00Z" }));
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Pin Affected tenants" }));
+    await waitFor(() => expect(api.updateCardReference).toHaveBeenCalledWith(1, 2, 1, { pinned: true }));
+    expect(await screen.findByRole("button", { name: "Unpin Affected tenants" })).toBeInTheDocument();
+
+    vi.mocked(api.updateCardReference).mockResolvedValue(ref({ title: "Tenants", url: "https://github.com/o/r/pull/2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Affected tenants" }));
+    const form = screen.getByTestId("edit-item-form");
+    fireEvent.change(within(form).getByLabelText("Title"), { target: { value: "Tenants" } });
+    fireEvent.change(within(form).getByLabelText("Link"), { target: { value: "https://github.com/o/r/pull/2" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateCardReference).toHaveBeenLastCalledWith(1, 2, 1, {
+      title: "Tenants", url: "https://github.com/o/r/pull/2",
+    }));
+    expect(await screen.findByText("GitHub #2 · maya · 2026-12-01")).toBeInTheDocument();
+  });
+
+  it("shows the pin help when two items are already pinned", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([
+      ref({ id: 1, pinned_at: "2026-12-01T00:00:00Z" }), ref({ id: 2, pinned_at: "2026-12-02T00:00:00Z" }), ref({ id: 3, title: "Third" }),
+    ]);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Third" }));
+    fireEvent.click(screen.getByLabelText("Pinned"));
+    expect(screen.getByText(/Two items already show on the first screen/)).toBeInTheDocument();
+  });
+
+  it("someone else's link can be pinned but not edited or removed", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref({ created_by: other })]);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Affected tenants" }));
+    const form = screen.getByTestId("edit-item-form");
+    expect(within(form).getByLabelText("Title")).toBeDisabled();
+    expect(within(form).queryByRole("button", { name: "Remove" })).toBeNull();
+  });
+
+  it("delays the DELETE for the undo window, and Undo restores", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.deleteCardReference).mockResolvedValue(undefined as never);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    expect(screen.getByTestId("links-undo-row")).toHaveTextContent("Removed Affected tenants");
+    expect(screen.queryAllByTestId("links-row")).toHaveLength(0);
+    fireEvent.click(within(screen.getByTestId("links-undo-row")).getByRole("button", { name: "Undo" }));
+    expect(await screen.findAllByTestId("links-row")).toHaveLength(1);
+    await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS + 100); });
+    expect(api.deleteCardReference).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Affected tenants" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS - 1000); });
+    expect(api.deleteCardReference).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(1100); });
+    expect(api.deleteCardReference).toHaveBeenCalledWith(1, 2, 1);
+  });
+
+  it("reports a failed removal with the item's title", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onRemoveAttachment = vi.fn().mockRejectedValue(new Error("boom"));
+    setup({ attachments: [att({ title: "Evidence" })], onRemoveAttachment });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Evidence" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS + 100); });
+    expect(onRemoveAttachment).toHaveBeenCalledWith(5);
+    expect(await screen.findByText("Failed to remove Evidence. Please try again.")).toBeInTheDocument();
+  });
+
+  it("opens the image viewer with n of N and closes on Close", async () => {
+    setup({
+      attachments: [
+        att({ id: 5, filename: "a.png", title: "First", description: "Login error" }),
+        att({ id: 6, filename: "b.png" }),
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "View First" }));
+    const viewer = screen.getByTestId("image-viewer");
+    expect(viewer).toHaveTextContent("1 of 2");
+    expect(viewer).toHaveTextContent("Login error");
+    fireEvent.click(within(viewer).getByRole("button", { name: "Next image" }));
+    expect(viewer).toHaveTextContent("2 of 2");
+    fireEvent.keyDown(viewer, { key: "ArrowLeft" });
+    expect(viewer).toHaveTextContent("1 of 2");
+    fireEvent.click(within(viewer).getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("image-viewer")).toBeNull();
+  });
+
+  it("edits a file's details through PATCH", async () => {
+    vi.mocked(api.updateCardAttachment).mockResolvedValue(att({ title: "Report" }));
+    const { props } = setup({ attachments: [att()] });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit report.pdf" }));
+    const form = screen.getByTestId("edit-item-form");
+    fireEvent.change(within(form).getByLabelText("Title"), { target: { value: "Report" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.updateCardAttachment).toHaveBeenCalledWith(1, 2, 5, { title: "Report" }));
+    expect(props.onAttachmentsChange).toHaveBeenCalled();
+  });
+
+  it("refetches links when the refresh signal changes", async () => {
+    const { rerender, props } = setup();
+    await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(1));
+    rerender(<LinksAndFiles {...props} refreshSignal={1} />);
+    await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(2));
+  });
+});

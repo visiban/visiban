@@ -25,6 +25,7 @@ import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
+import LinksAndFiles from "./LinksAndFiles";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
@@ -64,7 +65,7 @@ import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
 import { importedNote } from "../../utils/importedHistory";
-import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DEMO_DELETE_ATTACHMENT_REASON, DEMO_CARD_DETAIL_NOTE, DEMO_EXTERNAL_REF_REASON, DEMO_CARD_FOOTER_NOTE } from "../../constants/demoCopy";
+import { DEMO_COMMENT_REASON, DEMO_UPLOAD_REASON, DEMO_DELETE_COMMENT_REASON, DEMO_CARD_DETAIL_NOTE, DEMO_EXTERNAL_REF_REASON, DEMO_CARD_FOOTER_NOTE, DEMO_LINK_REASON } from "../../constants/demoCopy";
 import { useInstanceFlags } from "../../contexts/InstanceFlagsContext";
 import { colorChipStyle } from "../../utils/colorContrast";
 import { isImeComposing } from "../../utils/imeComposition";
@@ -324,9 +325,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [checklistOpen, setChecklistOpen] = useState(true);
   // #445: session-only (never persisted), so a returning user sees every item.
   const [hideCompleted, setHideCompleted] = useState(false);
-  const [attachmentsOpen, setAttachmentsOpen] = useState(true);
   // The Attachments count is unknown, not 0, until a fetch has succeeded (#1916).
-  const [attachmentsLoaded, setAttachmentsLoaded] = useState(false);
   // Surfaces a failure in the comments/checklist/attachments load effects
   // below — previously silent (#1375): the panel just stayed on whatever it
   // had before (empty on first mount), with nothing telling the user a
@@ -638,8 +637,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     getCardComments(board.id, card.id).then(setComments).catch(() => setLoadError(true)).finally(settle("comments"));
     getCardAttachments(board.id, card.id).then((data) => {
       setAttachments(data);
-      setAttachmentsLoaded(true);
-      setAttachmentsOpen(data.length > 0);
     }).catch(() => setLoadError(true)).finally(settle("attachments"));
     getChecklist(board.id, card.id).then((data) => {
       setChecklist(data);
@@ -659,7 +656,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (lastSignalRef.current === refreshSignal) return;
     lastSignalRef.current = refreshSignal;
     getCardComments(board.id, card.id).then(setComments).catch(() => setLoadError(true));
-    getCardAttachments(board.id, card.id).then((data) => { setAttachments(data); setAttachmentsLoaded(true); }).catch(() => setLoadError(true));
+    getCardAttachments(board.id, card.id).then((data) => { setAttachments(data); }).catch(() => setLoadError(true));
     getChecklist(board.id, card.id).then(setChecklist).catch(() => setLoadError(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally re-fetches only in response to refreshSignal; board.id/card.id are stable for this instance's lifetime (BoardView remounts CardDetail via `key={selectedCard.id}` on card change)
   }, [refreshSignal]);
@@ -1232,9 +1229,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         const base = liveCardBase();
         onUpdated({ ...base, attachment_count: Math.max(0, base.attachment_count - 1) });
       }
-    } catch {
-      setAttachError("Could not delete attachment.");
     } finally {
+      // No catch (#2890): a rejection reaches LinksAndFiles, which reports it
+      // with the item's title.
       attachDeleteInFlight.current = false;
     }
   };
@@ -1524,10 +1521,6 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
   const canDeleteComment = (c: CardComment): boolean =>
     (c.author !== null && currentUser !== null && c.author.id === currentUser.id) ||
-    canModifyOthersContent;
-
-  const canDeleteAttachment = (a: CardAttachment): boolean =>
-    (a.uploaded_by !== null && currentUser !== null && a.uploaded_by.id === currentUser.id) ||
     canModifyOthersContent;
 
   // Mirrors the server's checklist ownership gate (#692, #1943): PATCH/DELETE
@@ -2704,103 +2697,27 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
 
               <div className="border-t border-line" />
 
-              {/* Attachments */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <button type="button"
-                    className="max-sm:min-h-11 flex items-center gap-1.5 group/att rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                    onClick={() => setAttachmentsOpen((o) => !o)}
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
-                      Attachments{attachmentsLoaded && <span className="ml-1.5 normal-case font-normal text-fg-muted" data-testid="card-section-count-attachments">{attachments.length}</span>}
-                    </p>
-                    <svg className={`w-3.5 h-3.5 text-fg-faint group-hover/att:text-fg-tertiary transition-transform ${attachmentsOpen ? "" : "-rotate-90"}`} viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
-                    </svg>
-                  </button>
-                  {attachmentsOpen && canComment && (
-                    <>
-                      {uploadsBlockedReason ? (
-                        // A real, focusable button (not the old title-only span)
-                        // so keyboard and screen-reader users reach the reason.
-                        <button
-                          type="button"
-                          aria-disabled="true"
-                          aria-describedby="card-upload-blocked-reason"
-                          onClick={(e) => e.preventDefault()}
-                          className="max-sm:min-h-11 text-xs text-fg-faint font-medium cursor-not-allowed rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                        >
-                          + Upload
-                        </button>
-                      ) : (
-                        <>
-                          <button type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={uploading}
-                            className="max-sm:min-h-11 text-xs text-info hover:text-info font-medium disabled:opacity-40 transition rounded focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
-                          >
-                            {uploading ? "Uploading…" : "+ Upload"}
-                          </button>
-                          <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} />
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-                {attachmentsOpen && canComment && uploadsBlockedReason && (
-                  <p id="card-upload-blocked-reason" className="text-xs text-fg-muted mb-2">
-                    {uploadsBlockedReason}
-                  </p>
-                )}
-                {attachmentsOpen && (pendingSections.attachments ? (
-                  <SectionSkeleton rows={1} testId="attachments-skeleton" />
-                ) : attachments.length === 0 ? (
-                  <p className="text-xs text-fg-muted italic">No attachments yet.</p>
-                ) : (<>
-                  <div className="flex flex-col gap-1.5">
-                    {attachments.map((a) => (
-                      <div key={a.id} className="flex items-center gap-2 bg-surface-hover rounded-lg px-3 py-2 group">
-                        <span className="text-fg-muted text-sm shrink-0">📎</span>
-                        <div className="flex-1 min-w-0">
-                          {/* The download attribute tells the browser to always save the file
-                              rather than attempting to render it inline. This is defense-in-depth
-                              alongside the server-side Content-Disposition: attachment header. */}
-                          <a href={a.url} download={a.filename} target="_blank" rel="noreferrer" className="text-sm text-info hover:underline truncate block">
-                            {a.filename}
-                          </a>
-                          <p className="text-xs text-fg-secondary">{(a.size / 1024).toFixed(1)} KB · {formatDateStr(a.uploaded_at.slice(0, 10), userDateFormat)}</p>
-                        </div>
-                        {canDeleteAttachment(a) && (
-                          // #1193: attachment DELETE is not on DEMO_ALLOWED_WRITES,
-                          // so this refusal is up-front and aria-disabled, matching
-                          // the upload button above, rather than falling through to
-                          // DemoWriteBlockedToast. Sub-pattern (B) — the row has no
-                          // room for a visible reason line — so the reason folds
-                          // into title/aria-label instead of an aria-describedby.
-                          demoMode ? (
-                            <button
-                              type="button"
-                              aria-disabled="true"
-                              onClick={(e) => e.preventDefault()}
-                              title={`Delete. ${DEMO_DELETE_ATTACHMENT_REASON}`}
-                              aria-label={`Delete attachment ${a.filename}. ${DEMO_DELETE_ATTACHMENT_REASON}`}
-                              className="max-sm:min-h-11 max-sm:min-w-11 opacity-40 cursor-not-allowed text-fg-faint transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
-                            >✕</button>
-                          ) : (
-                            <button type="button"
-                              onClick={() => handleDeleteAttachment(a.id)}
-                              className="max-sm:min-h-11 max-sm:min-w-11 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 text-fg-faint hover:text-danger transition text-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-danger-emphasis rounded"
-                              title="Delete"
-                              aria-label={`Delete attachment ${a.filename}`}
-                            >✕</button>
-                          )
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  <p role="status" aria-live="polite" aria-atomic="true" className="text-xs h-4">{attachError && <span className="text-danger">{attachError}</span>}</p>
-                </>))}
-              </div>
+              {/* Links and files (#2890): links, files and the PR/MR reference in one list. */}
+              <LinksAndFiles
+                boardId={board.id}
+                cardId={localCard.id}
+                externalRef={localCard.external_ref ?? null}
+                attachments={attachments}
+                attachmentsLoading={pendingSections.attachments}
+                onAttachmentsChange={setAttachments}
+                onRemoveAttachment={handleDeleteAttachment}
+                onUploadClick={() => fileInputRef.current?.click()}
+                uploading={uploading}
+                uploadBlockedReason={uploadsBlockedReason || null}
+                uploadError={attachError}
+                canWrite={canComment && !demoMode}
+                canModifyOthers={canModifyOthersContent}
+                currentUserId={currentUser?.id ?? null}
+                demoReason={demoMode ? DEMO_LINK_REASON : undefined}
+                refreshSignal={refreshSignal}
+                formatDate={(iso) => formatDateStr(iso.slice(0, 10), userDateFormat)}
+              />
+              <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileUpload} data-testid="card-file-input" />
 
               {/* Last activity (#967): one line, newest entry of any type. */}
               {lastHistoryEntry && (

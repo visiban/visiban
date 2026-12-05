@@ -97,3 +97,74 @@ export function externalRefErrorMessage(err: unknown): string {
   if (typeof data.detail === "string" && data.detail) return data.detail;
   return FALLBACK_ERROR;
 }
+
+/**
+ * #2890: what a general link on a card points at, recognized from the URL
+ * alone. Nothing is fetched and nothing is stored: the server keeps only the
+ * URL. Hosts are matched exactly or as a dot-bounded suffix, so
+ * `docs.google.com.evil.test` is a generic link.
+ */
+export type LinkKind =
+  | "doc" | "sheet" | "slides" | "drive" | "dropbox" | "box" | "onedrive" | "sharepoint"
+  | "github" | "gitlab" | "link";
+
+export interface RecognizedLink {
+  kind: LinkKind;
+  /** Provider name ("Google Sheets", "GitHub"), or the domain for a generic link. */
+  name: string;
+  /** The host without a leading `www.`; "" when the URL does not parse. */
+  domain: string;
+  /** `#N` (GitHub PR/issue, GitLab issue) or `!N` (GitLab merge request), when present. */
+  number?: string;
+}
+
+function hostIs(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+export function recognizeLink(url: string): RecognizedLink {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { kind: "link", name: url, domain: "" };
+  }
+  const host = parsed.hostname.toLowerCase();
+  const domain = host.replace(/^www\./, "");
+  const path = parsed.pathname;
+  if (host === "docs.google.com") {
+    if (path.startsWith("/document")) return { kind: "doc", name: "Google Docs", domain };
+    if (path.startsWith("/spreadsheets")) return { kind: "sheet", name: "Google Sheets", domain };
+    if (path.startsWith("/presentation")) return { kind: "slides", name: "Google Slides", domain };
+  }
+  if (host === "drive.google.com") return { kind: "drive", name: "Google Drive", domain };
+  if (hostIs(host, "dropbox.com") && /^\/(s|scl)\//.test(path)) return { kind: "dropbox", name: "Dropbox", domain };
+  if (host === "app.box.com" || (hostIs(host, "box.com") && path.startsWith("/s/"))) {
+    return { kind: "box", name: "Box", domain };
+  }
+  if (host === "onedrive.live.com" || host === "1drv.ms") return { kind: "onedrive", name: "OneDrive", domain };
+  if (hostIs(host, "sharepoint.com")) return { kind: "sharepoint", name: "SharePoint", domain };
+  const github = hostIs(host, "github.com") && path.match(/\/(?:pull|issues)\/(\d+)/);
+  if (hostIs(host, "github.com")) return { kind: "github", name: "GitHub", domain, number: github ? `#${github[1]}` : undefined };
+  if (hostIs(host, "gitlab.com") || /\/-\/(merge_requests|issues|blob)\//.test(path)) {
+    const mr = path.match(/\/-\/merge_requests\/(\d+)/);
+    const issue = path.match(/\/-\/issues\/(\d+)/);
+    return { kind: "gitlab", name: "GitLab", domain, number: mr ? `!${mr[1]}` : issue ? `#${issue[1]}` : undefined };
+  }
+  return { kind: "link", name: domain, domain };
+}
+
+/**
+ * #2890: a title suggestion from the URL path only (the last segment, without
+ * its extension, dashes and underscores as spaces). Never fetched.
+ */
+export function suggestTitleFromUrl(url: string): string {
+  try {
+    const segments = new URL(url).pathname.split("/").filter(Boolean);
+    const last = segments[segments.length - 1] ?? "";
+    const decoded = decodeURIComponent(last).replace(/\.[a-z0-9]{1,5}$/i, "").replace(/[-_]+/g, " ").trim();
+    return /[a-z]/i.test(decoded) && decoded.length <= 200 ? decoded : "";
+  } catch {
+    return "";
+  }
+}
