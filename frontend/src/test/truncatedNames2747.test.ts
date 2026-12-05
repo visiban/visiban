@@ -103,6 +103,7 @@ const ALLOWED: Record<string, number> = {
 // the JSX expression that renders the name; its element must exist and must not clip.
 const WRAPPED: Record<string, string[]> = {
   'components/Admin/UserActionsSheet.tsx': ['{name}', '{user.username}'],
+  'components/Board/SaveBoardOrderDialog.tsx': ['{r.lane.name}'],
   'components/Board/BoardSettingsModal.tsx': [
     '{r.label}', '{userDisplayName(m.user)}', '{userDisplayName(u)}', '{u.email}', '{userDisplayName(s.user)}',
     '{entry.actor ? userDisplayName(entry.actor) : "(deactivated user)"}', '{col.name}', '{lane.name}',
