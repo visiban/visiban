@@ -56,6 +56,8 @@ from ..column_policy import PolicyError, normalize_policy
 from ..custom_field_types import parse_multi_select
 from ..services.date_shift import shift_board_dates
 from ..permissions import SITE_ADMIN
+from ..card_sections import normalize_card_sections
+from ..serializers import CardSectionsSchemaSerializer
 from ..serializers import default_computed_value_label
 from ..serializers import entry_requirements_prefetch as _entry_requirements_prefetch
 from ..serializers import (
@@ -893,6 +895,17 @@ def _validate_import_parent_settings(data):
         if not isinstance(data["allow_assignee_override"], bool):
             return None, "'allow_assignee_override' must be true or false."
         out["allow_assignee_override"] = data["allow_assignee_override"]
+    # #2891: the card section switches ride along, validated like the PATCH
+    # (known keys, boolean values). An export from before #2891 omits them and
+    # the column default (every section on) stays; a partial map fills the
+    # missing keys with on. Display only, so restoring them widens nothing.
+    if data.get("card_sections") is not None:
+        from ..card_sections import card_sections_error
+
+        reason = card_sections_error(data["card_sections"])
+        if reason:
+            return None, f"'card_sections' {reason}"
+        out["card_sections"] = normalize_card_sections(data["card_sections"])
     return out, None
 
 
@@ -4651,6 +4664,7 @@ class BoardImportExportMixin:
                         "parent_name_plural": drf_serializers.CharField(),
                         "cards_can_have_children": drf_serializers.BooleanField(),
                         "allow_assignee_override": drf_serializers.BooleanField(),
+                        "card_sections": CardSectionsSchemaSerializer(),
                         "time_zone": drf_serializers.CharField(allow_null=True),
                         "commitment_column": drf_serializers.CharField(allow_null=True),
                         "swimlane_rollup_field": drf_serializers.CharField(allow_null=True),
@@ -5025,6 +5039,9 @@ class BoardImportExportMixin:
                 "cards_can_have_children": board.cards_can_have_children,
                 # #1923. Additive; an older importer ignores it.
                 "allow_assignee_override": board.allow_assignee_override,
+                # #2891. Additive; an older importer ignores it, and an import of
+                # a file without it keeps every section on.
+                "card_sections": normalize_card_sections(board.card_sections),
                 # #2761. Additive keys; an older file imports with the defaults.
                 # The commitment column and rollup field are carried by name
                 # (a file keys columns and fields by name; import mints ids).

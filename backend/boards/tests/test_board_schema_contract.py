@@ -430,6 +430,7 @@ class BoardFullMembersSchemaTests(TestCase):
             "parent_name_singular", "parent_name_plural",
             # Additive (#2570): custom field sets.
             "custom_field_sets",
+            "card_sections",
         ])
         self.assertIsInstance(body["allowed_priorities"], list)
         self.assertEqual(body["current_user_role"], "admin")

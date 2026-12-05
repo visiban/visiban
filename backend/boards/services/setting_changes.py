@@ -7,6 +7,7 @@ every write path that changes it (the board and swimlane create and PATCH/PUT
 views, and the Django admin add and change forms).
 """
 
+from ..card_sections import CARD_SECTION_KEYS, default_card_sections, normalize_card_sections
 from ..models import BoardSettingChange
 
 # Board fields audited on every change. ``allow_assignee_override`` widens who
@@ -19,6 +20,10 @@ AUDITED_BOARD_SETTINGS = (
     "enforce_weight_limits",
 )
 
+# Card section switches (#2891), one audit row per switch that changed, named
+# ``card_sections.<key>`` so the setting column stays a flat, filterable name.
+AUDITED_CARD_SECTION_SETTINGS = tuple(f"card_sections.{key}" for key in CARD_SECTION_KEYS)
+
 
 def _as_text(value):
     if isinstance(value, bool):
@@ -26,9 +31,15 @@ def _as_text(value):
     return "" if value is None else str(value)
 
 
+def _current(board, name):
+    if name.startswith("card_sections."):
+        return normalize_card_sections(board.card_sections)[name.split(".", 1)[1]]
+    return getattr(board, name)
+
+
 def snapshot_board_settings(board):
     """The audited values of ``board`` as they are now (read under the lock)."""
-    return {name: getattr(board, name) for name in AUDITED_BOARD_SETTINGS}
+    return {name: _current(board, name) for name in (*AUDITED_BOARD_SETTINGS, *AUDITED_CARD_SECTION_SETTINGS)}
 
 
 def record_board_setting_changes(*, board, actor, before):
@@ -41,10 +52,10 @@ def record_board_setting_changes(*, board, actor, before):
     rows = [
         BoardSettingChange(
             board=board, actor=actor, setting=name,
-            old_value=_as_text(old), new_value=_as_text(getattr(board, name)),
+            old_value=_as_text(old), new_value=_as_text(_current(board, name)),
         )
         for name, old in before.items()
-        if getattr(board, name) != old
+        if _current(board, name) != old
     ]
     if rows:
         BoardSettingChange.objects.bulk_create(rows)
@@ -57,6 +68,7 @@ def record_board_initial_settings(*, board, actor):
     Only values that differ from the model default, as a change from it.
     """
     defaults = {name: board._meta.get_field(name).default for name in AUDITED_BOARD_SETTINGS}
+    defaults.update({f"card_sections.{k}": v for k, v in default_card_sections().items()})
     return record_board_setting_changes(board=board, actor=actor, before=defaults)
 
 
