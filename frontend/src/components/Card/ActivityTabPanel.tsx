@@ -132,6 +132,11 @@ function dotColor(entry: CardTimelineEntry | ChecklistGroup): string {
       return "bg-activity-date";
     case "attachment_added":
     case "attachment_deleted":
+    case "attachment_changed":
+    case "reference_added":
+    case "reference_removed":
+    case "reference_changed":
+      // Links and files history (#2890) shares the attachment dot.
       return "bg-activity-assign";
     case "archived":
       return "bg-surface-active";
