@@ -223,7 +223,7 @@ export carries them, and notifications and lane health are unchanged.
 | Weight | No weight anywhere. |
 | Checklist | No checklist count or section. Entry requirements and confirm-on-entry checklists keep working. |
 | Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
-| Relations | No Relations section. A card blocked by another card still shows **Blocked**. |
+| Relations | No Relations section. A card blocked by another card still shows **Blocked**, on the card face and in the opened card's key facts. |
 | Pull / merge requests | No reference on the face or in the card. |
 | Dimensions | No dimension chips or section. Refused while an entry requirement needs a dimension to be done, or while a stage tracks a dimension; change the requirement or remove the stage tracks first. While it is off, a new entry requirement that a dimension is satisfied and a new stage track are refused too, and an imported board (or a board made from a template) that has either comes in with Dimensions turned back on. |
 

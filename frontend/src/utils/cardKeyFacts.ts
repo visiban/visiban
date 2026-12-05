@@ -24,7 +24,7 @@ import { resolveCardSections } from "../components/Board/cardSections";
 import { instanceTimezone } from "./instanceTimezone";
 
 /** What a fact jumps to. A `field:<id>` target is a pinned custom field's row. */
-export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | `field:${number}`;
+export type KeyFactTarget = "move" | "assignee" | "due" | "dimensions" | "relations" | `field:${number}`;
 
 export interface KeyFact {
   /** Stable React key and test handle. */
@@ -106,6 +106,13 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   }
 
   const sections = resolveCardSections(board.card_sections);
+  if (!sections.relations && card.blocker_count > 0) {
+    // #2891: Relations off hides the relation list, never the signal. A card
+    // blocked by another card still says Blocked (from `blocker_count`), with
+    // nothing to jump to (CardDetail makes "relations" inert while hidden).
+    const by = `Blocked by ${card.blocker_count} ${card.blocker_count === 1 ? "card" : "cards"}`;
+    facts.push({ key: "blocked", target: "relations", text: "Blocked", label: by, staticLabel: by, title: by, tone: "danger" });
+  }
   if (card.due_date && !sections.due_date) {
     // #2891: Due date off hides the date, never the signal. An overdue card
     // still says so (from the stored date), with no date and nothing to jump to

@@ -172,6 +172,16 @@ describe('buildKeyFacts (#1916)', () => {
     expect(buildKeyFacts(input(makeCard({ due_date: '2099-01-15' }), makeBoard())).find((f) => f.key === 'due')).toBeDefined()
   })
 
+  it('Relations off keeps a Blocked fact for a card blocked by another card (#2891)', () => {
+    const off = { ...makeBoard(), card_sections: { relations: false } as BoardFull['card_sections'] }
+    expect(buildKeyFacts(input(makeCard({ blocker_count: 1 }), off)).find((f) => f.key === 'blocked'))
+      .toMatchObject({ target: 'relations', text: 'Blocked', label: 'Blocked by 1 card', staticLabel: 'Blocked by 1 card', tone: 'danger' })
+    expect(buildKeyFacts(input(makeCard({ blocker_count: 3 }), off)).find((f) => f.key === 'blocked')?.label).toBe('Blocked by 3 cards')
+    // Not blocked by a card: no fact. Relations on: the Relations section says it instead.
+    expect(buildKeyFacts(input(makeCard(), off)).find((f) => f.key === 'blocked')).toBeUndefined()
+    expect(buildKeyFacts(input(makeCard({ blocker_count: 1 }), makeBoard())).find((f) => f.key === 'blocked')).toBeUndefined()
+  })
+
   it('produces no Readiness fact while the board has Dimensions off (#2891)', () => {
     const dimension = { ...dealField, id: 57, name: 'Security', field_type: 'dropdown', choices: ['Pending'], is_dimension: true } as CustomFieldDefinition
     const board = makeBoard({ custom_field_definitions: [dimension] })

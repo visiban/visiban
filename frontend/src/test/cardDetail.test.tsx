@@ -4789,6 +4789,14 @@ describe('CardDetail reads the card section switches (#2891 "Off means")', () =>
     expect(screen.queryByRole('button', { name: /Relations/ })).toBeNull()
   })
 
+  it('still says Blocked, as an inert key fact, for a card blocked by another card with Relations off', async () => {
+    render(<CardDetail {...defaultProps()} card={makeCard({ blocker_count: 2 })} board={boardWith(allOff)} />)
+    await waitForSheetLoaded()
+    const chip = within(screen.getByRole('list', { name: 'Key facts' })).getByRole('group', { name: 'Blocked by 2 cards' })
+    expect(chip).toHaveTextContent('Blocked')
+    expect(screen.queryByRole('button', { name: 'Blocked by 2 cards' })).toBeNull()
+  })
+
   it('a save with every section hidden sends only the edited field (display only)', async () => {
     const card = makeCard({ priority: 'high', due_date: '2030-02-03', weight: 5, checklist_total: 2 })
     render(<CardDetail {...defaultProps()} card={card} board={boardWith(allOff)} />)
