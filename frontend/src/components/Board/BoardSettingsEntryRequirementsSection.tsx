@@ -110,9 +110,10 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
     saveRef.current?.focus();
   }, SAVE_CONFIRM_ESCAPE_PRIORITY);
 
-  // The body a save would send, and its preview key. Only a draft the server would accept is previewed.
+  // The body a save would send, and its preview key. Only a draft the server would accept is previewed, and
+  // only one that checks something: with a null mode (off, or no conditions) the count is always zero.
   const body = draft ? toWrite(draft) : null;
-  const previewable = Boolean(isAdmin && onPreview && selected && draft && !validateDraft(draft));
+  const previewable = Boolean(isAdmin && onPreview && selected && draft && body?.entry_enforcement && !validateDraft(draft));
   const previewKey = previewable && selected ? `${selected.id}:${JSON.stringify(body)}` : "";
   const previewFor = (key: string) => (preview && preview.key === key ? preview.result : null);
   const currentPreview = previewFor(previewKey);

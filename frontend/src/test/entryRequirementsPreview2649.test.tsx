@@ -24,12 +24,12 @@ const result = (cards: number, newly_blocked: number): EntryRequirementsPreview 
   source_column: { id: 1, name: 'Discovery' }, cards, newly_blocked,
 })
 
-function setup(onPreview: (id: number, body: unknown) => Promise<EntryRequirementsPreview>) {
+function setup(onPreview: (id: number, body: unknown) => Promise<EntryRequirementsPreview>, initialColumnId = 2) {
   const onSave = vi.fn().mockResolvedValue(undefined)
   const preview = vi.fn(onPreview)
   render(
     <BoardSettingsEntryRequirementsSection
-      columns={columns} fields={fields} sets={[]} swimlanes={lanes} isAdmin initialColumnId={2}
+      columns={columns} fields={fields} sets={[]} swimlanes={lanes} isAdmin initialColumnId={initialColumnId}
       onSave={onSave} onPreview={preview}
     />,
   )
@@ -55,6 +55,13 @@ describe('entry-requirements preview (#2649)', () => {
     expect(preview).toHaveBeenLastCalledWith(2, {
       entry_enforcement: 'block', requirements: [{ field_uid: 'f1', operator: 'gt', operand: '70000' }],
     })
+  })
+
+  it('asks for no count when the column checks nothing', async () => {
+    const { preview } = setup(async () => result(0, 0), 1)
+    // Outlast the 400ms debounce: the absence only means something once it would have fired.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(preview).not.toHaveBeenCalled()
   })
 
   it('asks before a save that newly blocks cards, and saves on confirm', async () => {
