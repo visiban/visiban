@@ -17,12 +17,12 @@ Only `http` and `https` links are accepted.
 
 ## Upload a file
 
-Click **Upload** (or **Upload file** in an empty list). A file can then get a title and description with **Edit**. **Replace file** (in the row's **⋯** menu, or in **Edit**) uploads the new file first and only then removes the old one, keeping its title and description; if the upload is refused, the old file stays.
+Click **Upload** (or **Upload file** in an empty list). A file can then get a title and description with **Edit**. **Replace file** (in the row's **⋯** menu, or in **Edit**) uploads the new file first and only then removes the old one, keeping its title, description and pin; if the upload is refused, the old file stays.
 
 ## Pin, edit and remove
 
 - **Pin** puts an item at the top of the list. Any number can be pinned.
-- **Edit** changes the title, description, link or pin.
+- **Edit** changes the title, description, link or pin. It is shown on items you can change; clear a file's title to show the file name again.
 - **Remove** takes the item out of the list with an **Undo** for 12 seconds. After that it is gone for good.
 
 **Who can do what:**
