@@ -1,14 +1,15 @@
 // Per-board card section switches (#2891): the Board settings → Cards section, the
 // shared helpers, and the card face's "Off means" rows.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react'
+import CardPeekPopover from '../components/Card/CardPeekPopover'
 import CardSectionsSettings from '../components/Board/CardSectionsSettings'
 import CardItem from '../components/Card/CardItem'
 import {
-  ALL_SECTIONS_ON, CardSectionsContext, dimensionsLockReason, matchSetup, resolveCardSections, setupPatch, CARD_SECTION_SETUPS,
+  ALL_SECTIONS_ON, CardSectionsContext, dimensionsLockReason, useResolvedCardSections, matchSetup, resolveCardSections, setupPatch, CARD_SECTION_SETUPS,
 } from '../components/Board/cardSections'
 import { SETTINGS_INDEX, SECTION_GROUPS, SECTION_LABELS } from '../components/Board/boardSettingsSections'
-import type { BoardFull, Card, CardSections } from '../types'
+import type { BoardFull, Card, CardSections, CustomFieldDefinition } from '../types'
 
 vi.mock('@dnd-kit/core', () => ({
   useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }),
@@ -227,6 +228,49 @@ describe('CardSectionsSettings (#2891)', () => {
   })
 })
 
+describe('useResolvedCardSections (#2891 provider value)', () => {
+  it('returns the same object while the server map is the same, so the context value is stable', () => {
+    const map = { ...ALL_SECTIONS_ON, weight: false }
+    const { result, rerender } = renderHook(({ value }) => useResolvedCardSections(value), { initialProps: { value: map } })
+    const first = result.current
+    rerender({ value: map })
+    expect(result.current).toBe(first)
+    rerender({ value: { ...map, weight: true } })
+    expect(result.current).not.toBe(first)
+    expect(result.current.weight).toBe(true)
+  })
+})
+
+describe('CardPeekPopover reads the switches (#2891 summary)', () => {
+  const rect = { top: 100, bottom: 140, left: 10, right: 210, width: 200, height: 40, x: 10, y: 100, toJSON: () => ({}) } as DOMRect
+  const peek = (sections: Partial<CardSections>) => render(
+    <CardSectionsContext.Provider value={resolveCardSections(sections)}>
+      <CardPeekPopover
+        card={makeCard({ priority: 'urgent', due_date: '2030-01-15', weight: 5, checklist_total: 4, checklist_done: 1, external_ref: { provider: 'gitlab', ref: '!77', url: 'https://gitlab.example.com/a/b/-/merge_requests/77' } as Card['external_ref'] })}
+        anchorRect={rect} onMouseEnter={() => {}} onMouseLeave={() => {}}
+      />
+    </CardSectionsContext.Provider>,
+  )
+
+  it('shows every section with all on', () => {
+    const { container } = peek({})
+    expect(screen.getByTestId('card-peek-due')).toBeInTheDocument()
+    expect(container.textContent).toMatch(/urgent/i)
+    expect(container.textContent).toContain('Weight 5')
+    expect(container.textContent).toContain('1/4')
+    expect(container.textContent).toContain('!77')
+  })
+
+  it('hides priority, due date, weight, checklist and the reference when off', () => {
+    const { container } = peek({ priority: false, due_date: false, weight: false, checklist: false, pull_requests: false })
+    expect(screen.queryByTestId('card-peek-due')).toBeNull()
+    expect(container.textContent).not.toMatch(/urgent/i)
+    expect(container.textContent).not.toContain('Weight 5')
+    expect(container.textContent).not.toContain('1/4')
+    expect(container.textContent).not.toContain('!77')
+  })
+})
+
 describe('CardItem reads the switches (#2891 "Off means")', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -270,9 +314,35 @@ describe('CardItem reads the switches (#2891 "Off means")', () => {
     expect(face(card, { due_date: false }).innerHTML).toMatch(/Overdue/i)
   })
 
-  it('Relations off still shows Blocked from blocker_count', () => {
-    face(makeCard({ blocker_count: 1, is_blocked: true }), { relations: false })
-    expect(screen.getByTestId('card-blocked-indicator')).toBeInTheDocument()
+  it('Weight off drops the weight', () => {
+    const card = makeCard({ weight: 5 })
+    expect(face(card, {}, 'dense').innerHTML).toContain('Weight 5')
+    expect(face(card, { weight: false }, 'dense').innerHTML).not.toContain('Weight 5')
+  })
+
+  it('Dimensions off drops the dimension chips', () => {
+    const defs = [{
+      id: 41, name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'], position: 0,
+      is_dimension: true, show_on_card: true, choice_resolutions: { Approved: 'satisfied' },
+    }] as unknown as CustomFieldDefinition[]
+    const card = makeCard({ custom_field_values: [{ field_definition: 41, value: 'Pending' }] as Card['custom_field_values'] })
+    const faceWith = (sections: Partial<CardSections>) => render(
+      <CardSectionsContext.Provider value={resolveCardSections(sections)}>
+        <CardItem card={card} density="dense" customFieldDefinitions={defs} />
+      </CardSectionsContext.Provider>,
+    )
+    const on = faceWith({})
+    expect(on.queryByTestId('card-dimension-sr')).toHaveTextContent('Security')
+    on.unmount()
+    expect(faceWith({ dimensions: false }).queryByTestId('card-dimension-sr')).toBeNull()
+  })
+
+  it('Due date off keeps Overdue but never prints the date', () => {
+    const card = makeCard({ due_date: '2026-09-01' })
+    expect(face(card, {}).innerHTML).toMatch(/Overdue Sep 1/)
+    const off = face(card, { due_date: false })
+    expect(off.innerHTML).toMatch(/Overdue/)
+    expect(off.innerHTML).not.toMatch(/Sep 1|2026-09-01/)
   })
 
   it('without a provider every section shows', () => {

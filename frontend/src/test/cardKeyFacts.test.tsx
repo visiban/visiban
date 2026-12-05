@@ -164,6 +164,14 @@ describe('buildKeyFacts (#1916)', () => {
     expect(texts).not.toContain('Security')
   })
 
+  it('Due date off keeps an Overdue fact without the date, and drops an on-track due date (#2891)', () => {
+    const off = { ...makeBoard(), card_sections: { due_date: false } as BoardFull['card_sections'] }
+    const overdue = buildKeyFacts(input(makeCard({ due_date: '2020-01-15' }), off)).find((f) => f.key === 'due')
+    expect(overdue).toMatchObject({ text: 'Overdue', label: 'Overdue', staticLabel: 'Overdue', tone: 'danger' })
+    expect(buildKeyFacts(input(makeCard({ due_date: '2099-01-15' }), off)).find((f) => f.key === 'due')).toBeUndefined()
+    expect(buildKeyFacts(input(makeCard({ due_date: '2099-01-15' }), makeBoard())).find((f) => f.key === 'due')).toBeDefined()
+  })
+
   it('produces no Readiness fact while the board has Dimensions off (#2891)', () => {
     const dimension = { ...dealField, id: 57, name: 'Security', field_type: 'dropdown', choices: ['Pending'], is_dimension: true } as CustomFieldDefinition
     const board = makeBoard({ custom_field_definitions: [dimension] })

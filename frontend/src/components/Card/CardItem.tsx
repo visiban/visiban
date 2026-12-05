@@ -656,7 +656,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   const status = statusUrgency && (statusUrgency.kind === "overdue" || statusUrgency.kind === "due-soon" || statusUrgency.kind === "stale")
     ? buildCardStatusLine({
         kind: statusUrgency.kind as CardStatusKind,
-        dueDate: card.due_date,
+        // #2891: with Due date off the signal still shows ("Overdue", "Due soon"),
+        // derived from the stored date, but never the date itself.
+        dueDate: sections.due_date ? card.due_date : null,
         dueLabel: dueInfo?.label ?? null,
         idleDays: aging.stage !== "none" ? aging.idleDays : 0,
       })
@@ -781,7 +783,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
       data-testid="card-status-line"
       data-status-kind={status.kind}
       className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${statusToneClass}`}
-      title={status.kind === "stale" ? agingTooltip ?? status.text : status.kind === "overdue" || status.kind === "due-soon" ? `Due ${card.due_date}` : undefined}
+      title={status.kind === "stale" ? agingTooltip ?? status.text : (status.kind === "overdue" || status.kind === "due-soon") && sections.due_date ? `Due ${card.due_date}` : undefined}
     >
       <UrgencyGlyph kind={status.kind === "overdue" ? "overdue" : status.kind === "due-soon" ? "due-soon-flag" : "stale"} />
       {density === "dense" ? (

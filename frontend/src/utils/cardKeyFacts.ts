@@ -105,7 +105,15 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
     });
   }
 
-  if (card.due_date) {
+  const sections = resolveCardSections(board.card_sections);
+  if (card.due_date && !sections.due_date) {
+    // #2891: Due date off hides the date, never the signal. An overdue card
+    // still says so (from the stored date), with no date and nothing to jump to
+    // (CardDetail makes the "due" target inert while the section is hidden).
+    if (isOverdue(activeDueDate(card), !!column?.is_done || !!card.archived_at, now.getTime())) {
+      facts.push({ key: "due", target: "due", glyph: "⚑", text: "Overdue", label: "Overdue", staticLabel: "Overdue", tone: "danger" });
+    }
+  } else if (card.due_date) {
     const info = formatDueDate(card.due_date, userTimezone, userDateFormat);
     // The one overdue rule (#2313): instance time zone, open cards only. The label
     // above stays in the user's zone (#871).
@@ -125,7 +133,7 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   // card, so there is no loading or error case here (the table's other rows are
   // produced by `readinessFact` for a host that reads them separately).
   // #2891: with Dimensions off the sheet has no section to jump to, so no fact.
-  if (resolveCardSections(board.card_sections).dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true)) {
+  if (sections.dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true)) {
     const blocks = buildDimensionBlocks(card, board.custom_field_definitions, swimlane, todayInTimezone(instanceTimezone(), now));
     const fact = readinessFact(readiness(blocks));
     facts.push({

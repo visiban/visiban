@@ -5,7 +5,7 @@
 // Blocked) still derive from the stored fields. A missing map (an older server
 // or a cached payload) or a missing key reads as on, so absent input can only
 // ever show more, never hide.
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { BoardFull, Card, CardSections } from "../../types";
 
 export const CARD_SECTION_KEYS = [
@@ -103,6 +103,15 @@ export function dimensionsLockReason(board: BoardFull): string | null {
   return columns.length > 0
     ? `Entry requirements on ${columns.join(", ")} need a dimension to be done. Change them in Rules & limits first.`
     : null;
+}
+
+/**
+ * `resolveCardSections`, memoized on the map: the same server map gives the same
+ * object, so a context value built from it does not change on every render and
+ * re-render every memoized CardItem (#2891).
+ */
+export function useResolvedCardSections(value: Partial<CardSections> | null | undefined): CardSections {
+  return useMemo(() => resolveCardSections(value), [value]);
 }
 
 /** The board's switches for the card face, provided by BoardView; all on when no provider. */

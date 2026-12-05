@@ -4749,3 +4749,64 @@ describe('CardDetail — Links and files (#2890)', () => {
     })
   })
 })
+
+describe('CardDetail reads the card section switches (#2891 "Off means")', () => {
+  const allOff = { priority: false, due_date: false, weight: false, checklist: false, child_cards: false, relations: false, pull_requests: false, dimensions: false }
+  const dimensionDef = {
+    id: 41, name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'], position: 0,
+    is_dimension: true, show_on_card: false, choice_resolutions: { Approved: 'satisfied' },
+  }
+  // The dimension field rides only on boards where Dimensions is off: shown, its
+  // section reads plans this suite does not mock (dimensionPanel2617 covers it).
+  const boardWith = (card_sections?: Partial<BoardFull['card_sections']>) =>
+    makeBoard({ card_sections, custom_field_definitions: card_sections?.dimensions === false ? [dimensionDef] : [] } as unknown as Partial<BoardFull>)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateCard.mockImplementation((_b: number, _c: number, patch: Record<string, unknown>) => Promise.resolve({ ...makeCard(), ...patch }))
+  })
+
+  it('shows every section when the board has no map (absent input is all on)', async () => {
+    render(<CardDetail {...defaultProps()} board={boardWith(undefined)} />)
+    expect(screen.getByText('Due date')).toBeInTheDocument()
+    expect(screen.getByText('Priority')).toBeInTheDocument()
+    expect(screen.getByText('Weight')).toBeInTheDocument()
+    expect(screen.getByText('Checklist')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Link a pull or merge request' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Relations/ })).toBeInTheDocument()
+  })
+
+  it('hides Due date, Priority, Weight, Checklist, Dimensions, Relations and the MR/PR link when off', async () => {
+    render(<CardDetail {...defaultProps()} board={boardWith(allOff)} />)
+    await waitForSheetLoaded()
+    expect(screen.queryByText('Due date')).toBeNull()
+    expect(screen.queryByText('Priority')).toBeNull()
+    expect(screen.queryByText('Weight')).toBeNull()
+    expect(screen.queryByText('Checklist')).toBeNull()
+    expect(screen.queryByTestId('card-dimensions')).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Link a pull or merge request' })).toBeNull()
+    // Relations off hides the section on the opened card, the one surface that reads it.
+    expect(screen.queryByRole('button', { name: /Relations/ })).toBeNull()
+  })
+
+  it('a save with every section hidden sends only the edited field (display only)', async () => {
+    const card = makeCard({ priority: 'high', due_date: '2030-02-03', weight: 5, checklist_total: 2 })
+    render(<CardDetail {...defaultProps()} card={card} board={boardWith(allOff)} />)
+    const titleInput = screen.getByDisplayValue('Test Card')
+    fireEvent.change(titleInput, { target: { value: 'Renamed' } })
+    fireEvent.blur(titleInput)
+    await waitFor(() => expect(mockUpdateCard).toHaveBeenCalled())
+    for (const call of mockUpdateCard.mock.calls) {
+      expect(call[2]).toEqual({ title: 'Renamed' })
+    }
+  })
+
+  it('Due date off keeps an overdue key fact with no date and nothing to jump to', async () => {
+    const card = makeCard({ due_date: '2020-01-15' })
+    render(<CardDetail {...defaultProps()} card={card} board={boardWith({ due_date: false, dimensions: false })} />)
+    const facts = screen.getByTestId('card-key-facts')
+    expect(facts).toHaveTextContent('Overdue')
+    expect(facts.textContent).not.toMatch(/2020|Jan/)
+    expect(within(facts).getByRole('group', { name: 'Overdue' })).toBeInTheDocument()
+  })
+})

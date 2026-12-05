@@ -10,6 +10,7 @@ import { peekDimensions } from "../../utils/dimensionPanel";
 import { todayInTimezone } from "../../utils/date";
 import { instanceTimezone } from "../../utils/instanceTimezone";
 import PeekDimensionsRow from "./PeekDimensionsRow";
+import { useCardSections } from "../Board/cardSections";
 import { getVisibleViewport, useAnchoredPlacement } from "../../hooks/useAnchoredPlacement";
 
 interface CardPeekPopoverProps {
@@ -74,6 +75,8 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
   };
 
   const priorityColor = colorForPriority(card.priority);
+  // #2891: the board's card section switches (display only; all on without a provider).
+  const sections = useCardSections();
   // A summary payload from an older server or a partial socket update may omit
   // labels; the peek must still open (#2391).
   const labels = card.labels ?? [];
@@ -81,7 +84,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
   // Build checklist items from checklist_total / checklist_done counts.
   // The card summary only carries counts, not the individual item list, so we
   // render a compact progress representation instead of individual item rows.
-  const hasChecklist = card.checklist_total > 0;
+  const hasChecklist = sections.checklist && card.checklist_total > 0;
 
   // Last activity footer — use last_moved_at as the best available signal
   const lastActivityText = card.last_moved_at
@@ -108,7 +111,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
         <p className="text-fg font-medium leading-snug flex-1 min-w-0 line-clamp-2">
           {card.title}
         </p>
-        {card.priority !== "low" && (
+        {sections.priority && card.priority !== "low" && (
           <span
             className="px-1.5 py-0.5 text-xs rounded font-semibold shrink-0 capitalize"
             style={{ backgroundColor: priorityColor, color: readableTextOn(priorityColor) }}
@@ -129,7 +132,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           no on-track due date at Comfortable and no labels at Dense, so the
           peek is where a hover reader sees them. Words only, no urgency tone:
           the face's status line owns overdue and due soon. */}
-      {card.due_date && (
+      {sections.due_date && card.due_date && (
         <p className="mt-2 text-xs text-fg-secondary" data-testid="card-peek-due">
           {formatDueDate(card.due_date, userTimezone, userDateFormat).label}
         </p>
@@ -238,7 +241,7 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
       })()}
       {(() => {
         const dims = peekDimensions(card, customFieldDefinitions, laneNotApplicableIds, todayInTimezone(instanceTimezone()));
-        return dims ? <PeekDimensionsRow data={dims} /> : null;
+        return dims && sections.dimensions ? <PeekDimensionsRow data={dims} /> : null;
       })()}
       {(() => {
         const hasPinned = customFieldDefinitions.some((d) => d.show_on_card);
@@ -298,13 +301,13 @@ export default function CardPeekPopover({ card, anchorRect, minTop = null, onMou
           it twice in a 288px panel is just noise. */}
       {(() => {
         const parts: string[] = [];
-        if (card.weight > 1) parts.push(`Weight ${card.weight}`);
+        if (sections.weight && card.weight > 1) parts.push(`Weight ${card.weight}`);
         if (card.attachment_count > 0) parts.push(`${card.attachment_count} attachment${card.attachment_count === 1 ? "" : "s"}`);
         // MR/PR link (#352) — plain text, never a link: the peek is a hover
         // tooltip, so an anchor here would be unreachable. At comfortable
         // density the card face shows the glyph only, so this is where the
         // ref itself becomes readable without opening the card.
-        if (card.external_ref) parts.push(`${PROVIDER_LABELS[card.external_ref.provider] ?? card.external_ref.provider} ${card.external_ref.ref}`);
+        if (sections.pull_requests && card.external_ref) parts.push(`${PROVIDER_LABELS[card.external_ref.provider] ?? card.external_ref.provider} ${card.external_ref.ref}`);
         if (parts.length === 0) return null;
         return (
           <p className="mt-3 text-xs text-fg-tertiary">{parts.join(" · ")}</p>

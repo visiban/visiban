@@ -1,6 +1,6 @@
 import { parseScrollParam } from "../../utils/parentReturnScroll";
 import type { EntryFillTarget } from "./entryResolve";
-import { CardSectionsContext, resolveCardSections } from "./cardSections";
+import { CardSectionsContext, useResolvedCardSections } from "./cardSections";
 import { boardHasEntryRequirements, cardEntryUnmetCount, entryMode, entryWarnSentence, isForwardMove, unmetRequirements } from "../../utils/entryRequirements";
 import { isDueRangeActive, parseDueRangeParams } from "../../utils/dueRangeFilter";
 import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -3689,6 +3689,11 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   // Overflow menu items are computed unconditionally — the memo must sit above
   // the early-return branches for summary/history/analytics views so the hook
   // order stays stable across re-renders.
+  // #2891: the card section switches every card face on this board reads.
+  // Memoized on the map (and above the view early returns, hook order): a fresh
+  // object each render would change the context value and re-render every
+  // CardItem past its memo.
+  const cardSections = useResolvedCardSections(board.card_sections);
   const overflowItems: OverflowItem[] = useMemo(() => {
     const items: OverflowItem[] = [];
 
@@ -3897,8 +3902,6 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     if (focusedSwimlaneId !== null) exitFocus();
     collapseAllColumns(board.columns.map((c) => c.id));
   };
-  // #2891: the card section switches every card face on this board reads.
-  const cardSections = resolveCardSections(board.card_sections);
   const onShowAllSwimlanes = () => expandAllSwimlanes();
   const onShowAllColumns = () => expandAllColumns();
   const allLanesCollapsed = board.swimlanes.length > 0 && collapsedSwimlaneIds.size >= board.swimlanes.length;

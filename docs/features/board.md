@@ -219,7 +219,7 @@ export carries them, and notifications and lane health are unchanged.
 | Section | Off means |
 |---|---|
 | Priority | No priority chip and no priority in the summary or the card's About. |
-| Due date | No due date on the face or the card's first screen. **Overdue** and **Due soon** still come from the stored date, and due-soon emails still send. |
+| Due date | No due date on the face, the summary or the card's first screen. **Overdue** and **Due soon** still show (without the date) and still come from the stored date, and due-soon emails still send. |
 | Weight | No weight anywhere. |
 | Checklist | No checklist count or section. Entry requirements and confirm-on-entry checklists keep working. |
 | Child cards | Not a separate switch: the row links to the board's **Child cards** setting in Rules & limits, which keeps its own turn-off rules. |
