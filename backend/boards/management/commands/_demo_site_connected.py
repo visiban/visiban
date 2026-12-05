@@ -560,6 +560,17 @@ def _seed_vocabulary(seeded, users, acts, anchor):
     ):
         acts.add(card, ET.ATTACHMENT_ADDED, _at(card, 0.45), actor, "", name)
         acts.add(card, ET.ATTACHMENT_DELETED, _at(card, 0.6), actor, name, "")
+    # A file's details and a link's whole life (#2890), in the shapes the live
+    # writes use (models.py EventType comment). The link is added and later
+    # removed, like the files above, so no CardReference row has to back it.
+    card = overlay["Core ledger modernization"]
+    acts.add(card, ET.ATTACHMENT_CHANGED, _at(card, 0.5), maya, "pinned: no", "pinned: yes",
+             item_text="mutual-action-plan.xlsx")
+    link = "Customer success plan"
+    acts.add(card, ET.REFERENCE_ADDED, _at(card, 0.4), jordan, "", link, item_text=link)
+    acts.add(card, ET.REFERENCE_CHANGED, _at(card, 0.5), jordan, "description: ", "description: Shared with the customer",
+             item_text=link)
+    acts.add(card, ET.REFERENCE_REMOVED, _at(card, 0.65), maya, link, "", item_text=link)
 
     # Renames and description edits.
     for board, title, was, actor in (
