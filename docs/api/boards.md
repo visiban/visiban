@@ -46,6 +46,7 @@ Create a board.
 | `template` | | Template slug to use for column layout (default: `"simple_kanban"`). See `GET /api/v1/boards/templates/` for available slugs. Omit it (or send `""`/`null`) for the default; a non-blank slug that matches no active template returns `400` (see **Errors**). |
 | `swimlane_name` | | Name for the first swimlane. Omit it (or send blank) and the board gets **no** swimlane; no template supplies a default. By contrast, [`POST /groups/{id}/boards/`](groups.md#boards), defaults an omitted value to `"General"`. |
 | `group` | | Integer group ID — assigns the board to this group at creation time. Since 1.2 the caller must be an admin of the group or of one of its ancestor groups (or a site admin with all-content access), the same rule as [`POST /groups/{id}/boards/`](groups.md#boards). `null` or omitted creates a personal board. |
+| `card_sections` | | *(1.3+, #2891)* [Card section switches](#card-sections-since-13). Any subset of the eight keys; the rest are `true`. |
 
 Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error keyed to `swimlane_name` (it returned `500` before).
 
@@ -55,6 +56,7 @@ Since 1.2, a non-string `swimlane_name` returns `400 Bad Request` with the error
 |---|---|---|
 | `400 Bad Request` | `{"code": "unknown_template", "detail": "Unknown board template: '...'."}` (both plain strings, #1660) | `template` was sent as a non-blank value that doesn't match an active template's slug. Deliberately distinct from a per-field validation error: a stale or mistyped `template` once created a `simple_kanban` board with a `201` and hid the mistake (#1115). |
 | `400 Bad Request` | `{"group": ["Unknown group, or you are not an admin of it."]}` | `group` names a group that does not exist or that the caller does not administer. Both return the same body. |
+| `400 Bad Request` | `{"card_sections": ["card_sections ..."]}` | *(1.3+)* `card_sections` is not an object, has an unknown key, or has a value that is not a boolean. |
 
 ### `GET /api/v1/boards/{id}/`
 Get board summary. Response includes:
@@ -105,17 +107,59 @@ Get board summary. Response includes:
 | `parent_name_singular` | string | What a parent card on this board is called, for example `"Initiative"` (#2212). Empty (the default) means the client says "Parent". Stripped; at most 24 characters; control, format (bidi, zero-width) and surrogate characters are refused with `400`. Admin-only when writing. The character and length rules are enforced on API writes and JSON import (ORM and migration writes skip them; the Django admin shows the field read-only). Shown on the child side of a link (`board_parent_name_singular` on [`parent`](cards.md#parent-on-a-card)). On the board payloads and `/full/` (read-only there) and `board.updated`; not on the public share-link payload or MCP. Stable from 1.3. |
 | `parent_name_plural` | string | The plural, for example `"Initiatives"` (#2212). Empty means "Parents". Same rules as `parent_name_singular`; each falls back on its own. Shown in the parent picker's helper line through `GET /boards/{id}/parent-boards/`. Stable from 1.3. The character and length rules are enforced on API writes and JSON import (ORM and migration writes skip them; the Django admin shows the field read-only). |
 | `default_child_board` | integer \| null | Id of the board where **Add child** on this board's cards creates the new child card, in that board's first column and first lane; `null` (the default) asks each time. A preference, not a link: setting, changing or clearing it never touches an existing parent/child link, and a parent whose children are already on another board keeps them there (one child board per parent). **Setting** it needs board admin on both boards, this board's `cards_can_have_children` on, and a target whose `cards_can_have_children` is off, that has a swimlane, and whose first column allows card creation; an unknown id, a board you cannot open or do not administer, and a board that does not qualify all get the same `400` (`{"default_child_board": ["Unknown board, or not a board you administer that can take child cards."]}`). Re-sending the current value is a no-op, and **clearing** it (`null`) needs admin on this board only. Refused on `POST /boards/` (set it after creating the board). When the target board is deleted it becomes `null`. Id only, never a name. On the board payloads and `/full/` (read-only there), and on `board.updated`; not on the public share-link payload. Read-only in the Django admin. Added in 1.3 (#2208). |
+| `card_sections` | object | *(1.3+, #2891)* Which card sections the board shows: eight boolean keys, all `true` by default. Display only. Readable by every board member; admin-only when writing. See [Card sections](#card-sections-since-13). |
 
 The health fields are on every board payload: list, retrieve, create and update responses, `/full/`, [`GET /api/v1/groups/{id}/boards/`](groups.md#get-apiv1groupsidboards), `descendant-boards/` and its paged form, and the `board.created` / `board.updated` [WebSocket events](websockets.md). A list resolves every row's inherited value from one ancestor lookup for the whole page.
 
 ### `PUT /api/v1/boards/{id}/` / `PATCH /api/v1/boards/{id}/`
 Update board fields. `PUT` and `PATCH` are both accepted, and every field is optional in either. Requires board admin. *(1.3+, #2009)* A caller below admin gets `403` before the body is validated, so an invalid body no longer answers `400` with the field errors for them; a caller with no access to the board still gets `404`.
 
-**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `lane_details_cap` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `commitment_column_uid` (1.3+), `time_zone` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
+**Writable fields:** `name`, `description`, `staleness_threshold_days`, `stale_warning_pct`, `allowed_priorities`, `enforce_wip_limits`, `enforce_weight_limits`, `enforce_wip_hard`, `export_min_role`, `card_density`, `show_wip_at_limit`, `show_row_chip_field_names`, `lane_details_cap` (1.3+), `health_status` (1.3+), `health_review_days` (1.3+), `default_preset` (1.3+), `swimlane_rollup_field` (1.3+), `commitment_column_uid` (1.3+), `time_zone` (1.3+), `cards_can_have_children` (1.3+), `default_child_board` (1.3+), `parent_name_singular` (1.3+), `parent_name_plural` (1.3+), `card_sections` (1.3+, see [below](#card-sections-since-13)), `group` (see below; since 1.2, changing it to a different group also requires admin of that group). The whole request requires board admin (or site admin); no field is editable by a non-admin, so even a one-field `description` PATCH from a non-admin gets `403 Forbidden`.
 
 *(1.3+, #2654)* Changing `name`, `enforce_wip_limits` or `enforce_wip_hard` on a board that is a child board also sends one `card.children_bulk_changed` `{ "parent_ids": [] }` to each parent board with a live parent linked to a live child on it, so Children mode shows the new name and WIP enforcement. See [WebSockets](websockets.md).
 
 **`group` on update:** [`POST /api/v1/boards/{id}/move-group/`](#post-apiv1boardsidmove-group) is the preferred way to change it. Since 1.2, setting `group` to a different group requires admin of that group or of one of its ancestor groups (or a site admin with all-content access). Otherwise, or if the group does not exist, the request returns `400` with `{"group": ["Unknown group, or you are not an admin of it."]}` and changes nothing. The check runs against the board's group when the update is applied. Sending the current `group` unchanged (for example in an echoing `PUT`) or `null` (detach to a personal board) needs only board admin. Since 1.2, a `group` change made this way sends the same [group-channel events](websockets.md#group-channel-since-11) as move-group: `board.deleted` to the old group and `board.created` to the new one.
+
+#### Card sections (since 1.3)
+
+*(#2891)* `card_sections` chooses which card sections the board uses. A response always carries all eight keys, and a key missing from the stored value reads as `true`.
+
+```json
+{
+  "card_sections": {
+    "priority": true,
+    "due_date": true,
+    "weight": false,
+    "checklist": true,
+    "child_cards": true,
+    "relations": true,
+    "pull_requests": false,
+    "dimensions": true
+  }
+}
+```
+
+| Key | Type | Required on write | Section |
+|---|---|---|---|
+| `priority` | boolean | no | Priority |
+| `due_date` | boolean | no | Due date |
+| `weight` | boolean | no | Weight |
+| `checklist` | boolean | no | Checklist |
+| `child_cards` | boolean | no | Child cards section. Separate from `cards_can_have_children`, which this key does not change. |
+| `relations` | boolean | no | Card relations |
+| `pull_requests` | boolean | no | Pull requests and merge requests |
+| `dimensions` | boolean | no | Dimensions |
+
+- **Display only.** Turning a section off hides it. It never deletes, refuses or rewrites a card value: the card API keeps returning and accepting every value, and export carries them.
+- **Permission.** Every board member can read it. Only board admins (or site admins) can write it; anyone else gets `403 Forbidden`.
+- **Writes.** `PATCH` and `PUT` accept any subset of the keys and merge it over the stored map, so keys you do not send keep their values. Omitting `card_sections` changes nothing.
+- **Delivery.** It is on the board payloads, on `/full/` (read-only there) and on the `board.updated` [WebSocket event](websockets.md). It is not on the public share-link payload.
+- **Audit.** Each switch that changes is recorded as a [board setting change](#allow_assignee_override-since-13-1923) named `card_sections.<key>`.
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"card_sections": ["card_sections ..."]}` | The value is not an object, has an unknown key, or has a value that is not a JSON boolean (`"true"`, `1` and `null` are refused). |
+| `400 Bad Request` | `{"card_sections": ["Dimensions cannot be turned off while an entry requirement on this board needs a dimension to be done. Change the entry requirements in Rules & limits first."]}` | The request turns `dimensions` off while a column on the board has an [entry requirement](#put-apiv1boardsidcolumnscol_identry-requirements-since-13-1923) with operator `satisfied`. Nothing in the request is saved. |
 
 ### `DELETE /api/v1/boards/{id}/`
 Delete a board. Requires the board owner or a user with `can_access_all_content` (the `site_admin` role). A board admin who is not the owner gets `403 Forbidden`; see the [role matrix](../features/rbac/roles.md). Deletes every card, **including archived cards** (see `archived_card_count` above).
@@ -129,6 +173,8 @@ Full board state — columns, swimlanes, cards, labels, members, `current_user_r
 
 !!! warning "Deprecated: `share_token` on board reads"
     `share_token` in this response is **deprecated since 1.2** and will be removed in 2.0, together with the stored token. Until then it keeps its name, type and admin-only visibility and is still populated for a link that can resolve, so existing clients keep working (a link with no recorded enabler reads `null`, as described above). New clients should read the token only from the [`POST /api/v1/boards/{id}/share/`](#post-apiv1boardsidshare) response, which returns it when a link is created or rotated, show it to the admin then, and use `share_link_active` to tell whether a link is set. The Visiban web app works this way from 1.2: it shows the link once, right after it is created, and offers **Rotate link** for a link created earlier.
+
+*(1.3+, #2891)* The payload carries [`card_sections`](#card-sections-since-13), with all eight keys, for every board role. It is read-only here; write it with `PATCH /api/v1/boards/{id}/`. Cards in the payload keep every value whether or not its section is shown.
 
 `cards` lists active cards only. Since 1.2, the payload also carries `archived_card_count` (integer) — the number of archived cards that `cards` omits but that a board delete would remove (#1289).
 
@@ -1360,6 +1406,8 @@ On JSON import every name is matched only against the fields, labels and columns
 - A `scope_label` that was not imported (including when the `labels` option is off) or a `scope_columns` name that is not a column of the file is dropped with a warning. The definition is kept, and counts only what is left: nothing, if no label or column is left.
 - An empty `label` is derived as on create, and an omitted `aggregate`, `card_scope`, `filter_mode` or `placement` takes the create default (`sum`, `all`, `follow`, `swimlane`).
 
+Since 1.3 (#2891), the payload also carries the board's [`card_sections`](#card-sections-since-13), with all eight keys. Additive: `schema_version` stays `2`. JSON import validates it as a `PATCH` does: an unknown key, a non-boolean value or a non-object is `400` (code `invalid_import`). Keys missing from the file's object, and a file without `card_sections` (or with `null`), import as `true`. Card values are exported whatever the switches say. The importer does not apply the `dimensions` entry-requirement refusal. CSV import and export do not carry it.
+
 Not exported: health history, the setting-change log and the override log. A duplicate made through export and import carries the same settings; `skipped.team_members` and `skipped.board_settings` are additive keys on `import_summary.skipped`.
 
 Since 1.3, each swimlane object also carries its [limits](#swimlane-limits-since-13): `wip_limit`, `weight_limit`, `limit_enforcement`, and `limit_columns`, the names of the columns that count (or `null` for the default, every column not marked done). Names, not ids, because the file keys columns by name and an import creates new ids. All four are additive (`schema_version` stays `2`), and JSON import restores them without enforcing them. A `limit_columns` name that is not one of the file's columns, an empty list, a limit below `1`, or a `limit_enforcement` other than `"block"`, `"hard"` or `null` is a `400`.
@@ -1391,6 +1439,7 @@ Since 1.3 (#2774), these lists and keys have a stated order, so it no longer dep
   "health_review_days": null,
   "health_auto_enabled": false,
   "health_off_track_cards": 3,
+  "card_sections": { "priority": true, "due_date": true, "weight": true, "checklist": true, "child_cards": true, "relations": true, "pull_requests": false, "dimensions": true },
   "columns": [{ "name": "Backlog", "position": 0, "color": "#64748B", "wip_limit": null, "weight_limit": null, "allow_card_creation": true, "sub_columns": [], "tracks": [] }],
   "swimlanes": [
     {
@@ -2443,6 +2492,8 @@ Returns the column. `ColumnSerializer` gains two read-only fields:
 `entry_enforcement` and `entry_requirements` (`[{uid, field_uid, field_set_uid,
 operator, operand, position}]`; `operand` is a decimal string or `null`). A
 column `PATCH` cannot write them. The public share endpoint omits both.
+
+While any column on the board has a `satisfied` requirement, the `dimensions` [card section](#card-sections-since-13) cannot be turned off (`400`).
 
 **Field sets, dry run.** `DELETE .../field-sets/{id}/?dry_run=true`
 and `PATCH .../field-sets/{id}/?dry_run=true` validate, write nothing, and
@@ -3817,4 +3868,4 @@ Deleting a board also clears `default_child_board` on every board that named it,
 
 Boolean, default `false`. When `true`, a card's assignee (role `member`) may move it past a Block WIP or weight limit with `?force=true` and a required `override_reason`, unless they assigned the card to themselves. Only board admins can change it. Not on the public share payload.
 
-Every change to `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, and a swimlane's `limit_enforcement` is recorded in `BoardSettingChange` (actor, setting, old and new value), which is not pruned with the change feed (#2584).
+Every change to `allow_assignee_override`, `enforce_wip_limits`, `enforce_wip_hard`, `enforce_weight_limits`, a swimlane's `limit_enforcement`, and (since 1.3, #2891) each [card section](#card-sections-since-13) switch, as `card_sections.<key>`, is recorded in `BoardSettingChange` (actor, setting, old and new value), which is not pruned with the change feed (#2584).

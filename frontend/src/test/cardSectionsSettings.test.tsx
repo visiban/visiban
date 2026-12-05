@@ -83,7 +83,7 @@ describe('CardSectionsSettings (#2891)', () => {
     const onUpdate = vi.fn().mockResolvedValue(null)
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('weight'))
-    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: false } })
+    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { ...ALL_SECTIONS_ON, weight: false } })
     await waitFor(() => expect(sw('weight')).toHaveAttribute('aria-checked', 'false'))
     expect(screen.getByRole('radio', { name: /Custom/ })).toBeChecked()
   })
@@ -93,6 +93,7 @@ describe('CardSectionsSettings (#2891)', () => {
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(screen.getByRole('radio', { name: /Minimal/ }))
     expect(onUpdate).toHaveBeenCalledWith({ card_sections: {
+      child_cards: true,
       priority: false, due_date: true, weight: false, checklist: false, relations: false, pull_requests: false, dimensions: false,
     } })
   })
@@ -103,6 +104,27 @@ describe('CardSectionsSettings (#2891)', () => {
     fireEvent.click(sw('priority'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Nope.')
     expect(sw('priority')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('reads the server message from an axios-shaped error and rolls back', async () => {
+    const err = Object.assign(new Error('400'), { response: { data: { card_sections: ['Dimensions cannot be turned off.'] } } })
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn().mockResolvedValue(err)} />)
+    fireEvent.click(sw('weight'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dimensions cannot be turned off.')
+    expect(sw('weight')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('falls back to a generic message for an error without a body', async () => {
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn().mockResolvedValue(new Error('net'))} />)
+    fireEvent.click(sw('weight'))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the card sections")
+  })
+
+  it('keeps sections already off when another is switched', () => {
+    const onUpdate = vi.fn().mockResolvedValue(undefined)
+    render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, priority: false } as CardSections })} isAdmin onUpdate={onUpdate} />)
+    fireEvent.click(sw('weight'))
+    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { ...ALL_SECTIONS_ON, priority: false, weight: false } })
   })
 
   it('is read-only for a non-admin', () => {

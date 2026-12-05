@@ -904,7 +904,8 @@ def _validate_import_parent_settings(data):
 
         reason = card_sections_error(data["card_sections"])
         if reason:
-            return None, f"'card_sections' {reason}"
+            # _encodable: a lone surrogate in an unknown key would 500 the renderer.
+            return None, f"'card_sections' {_encodable(reason)}"
         out["card_sections"] = normalize_card_sections(data["card_sections"])
     return out, None
 

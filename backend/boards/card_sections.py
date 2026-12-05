@@ -59,7 +59,10 @@ def card_sections_error(value):
         return "must be an object of card section switches."
     unknown = sorted(str(k) for k in value if k not in CARD_SECTION_KEYS)
     if unknown:
-        return f"unknown card section(s): {', '.join(unknown)}. Known: {', '.join(CARD_SECTION_KEYS)}."
+        # Bounded: the keys come from the client (an import file is not run
+        # through StrictJSONParser), so echo at most a few, each truncated.
+        shown = ", ".join(k[:40] for k in unknown[:5]) + (", ..." if len(unknown) > 5 else "")
+        return f"unknown card section(s): {shown}. Known: {', '.join(CARD_SECTION_KEYS)}."
     bad = sorted(k for k, v in value.items() if not isinstance(v, bool))
     if bad:
         return f"must be true or false: {', '.join(bad)}."

@@ -136,7 +136,9 @@ class WriteValidationTests(_Base):
 
     def test_outsider_cannot_write(self):
         outsider = User.objects.create_user(username="outsider2891", password="pass")
-        self.assertIn(self.patch({"weight": False}, user=outsider).status_code, (403, 404))
+        self.assertEqual(self.patch({"weight": False}, user=outsider).status_code, 404)
+        self.board.refresh_from_db()
+        self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
 
     def test_schema_documents_every_key(self):
         field = BoardSerializer().fields["card_sections"]
@@ -259,6 +261,14 @@ class ImportExportTests(_Base):
         resp = self._import(data)
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertEqual(Board.objects.get(pk=resp.json()["id"]).card_sections, {**ALL_ON, "weight": False})
+
+    def test_surrogate_key_is_a_400_not_a_500(self):
+        data = self._export()
+        raw = json.dumps(data).replace('"card_sections": {', '"card_sections": {"\\ud800": true, ', 1)
+        cache.clear()
+        upload = SimpleUploadedFile("b.json", raw.encode(), content_type="application/json")
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 400)
 
     def test_invalid_map_refused(self):
         for bad in ({"cover": True}, {"weight": "no"}, ["weight"]):

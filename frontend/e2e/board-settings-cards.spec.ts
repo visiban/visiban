@@ -9,7 +9,7 @@ test.describe('Board settings → Cards (#2891)', () => {
     await routeBoard(page)
   })
 
-  test('a switch sends only its key, the setup turns Custom, and Find a setting reaches the row', async ({ page }) => {
+  test('a switch sends the full map, the setup turns Custom, and Find a setting reaches the row', async ({ page }) => {
     const patches: unknown[] = []
     await page.route(`**/api/v1/boards/${BOARD_FULL.id}/`, async (route) => {
       if (route.request().method() !== 'PATCH') return route.fallback()
@@ -30,7 +30,7 @@ test.describe('Board settings → Cards (#2891)', () => {
     await expect(weight).toHaveAttribute('aria-checked', 'true')
     await weight.click()
     await expect(weight).toHaveAttribute('aria-checked', 'false')
-    expect(patches).toEqual([{ card_sections: { weight: false } }])
+    expect(patches).toEqual([{ card_sections: { priority: true, due_date: true, weight: false, checklist: true, child_cards: true, relations: true, pull_requests: true, dimensions: true } }])
     await expect(dialog.getByRole('radio', { name: /Custom/ })).toBeChecked()
     await expect(dialog.getByTestId('preview-hidden-values')).toContainText('Hidden on this board: Weight')
 

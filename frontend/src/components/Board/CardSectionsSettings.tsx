@@ -11,6 +11,19 @@ import {
   CARD_SECTION_ROWS, CARD_SECTION_SETUPS, dimensionsLockReason, matchSetup, resolveCardSections, setupPatch,
 } from "./cardSections";
 
+/** The save's error text, or null: a string result, or an axios-shaped error from the board PATCH. */
+function saveErrorMessage(result: unknown): string | null {
+  if (typeof result === "string") return result || null;
+  if (result instanceof Error) {
+    const data = (result as Error & { response?: { data?: { card_sections?: unknown; detail?: unknown } } }).response?.data;
+    const first = Array.isArray(data?.card_sections) ? data.card_sections[0] : data?.card_sections;
+    if (typeof first === "string") return first;
+    if (typeof data?.detail === "string") return data.detail;
+    return "Couldn't save the card sections. Try again.";
+  }
+  return null;
+}
+
 interface Props {
   board: BoardFull;
   isAdmin: boolean;
@@ -55,10 +68,13 @@ export default function CardSectionsSettings({ board, isAdmin, onUpdate, onOpenC
     const before = sections;
     setSections({ ...sections, ...patch });
     setError(null);
-    const result = await onUpdate?.({ card_sections: patch });
-    if (typeof result === "string" && result) {
+    // The full map, not just the patch: the board's optimistic write is a shallow
+    // merge, and a partial map would read every unsent key as on until the echo.
+    const result = await onUpdate?.({ card_sections: { ...sections, ...patch } });
+    const message = saveErrorMessage(result);
+    if (message) {
       setSections(before);
-      setError(result);
+      setError(message);
     }
   };
 
