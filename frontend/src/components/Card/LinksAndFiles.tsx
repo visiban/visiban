@@ -23,6 +23,8 @@ import type { Kind, LinkItem } from "./linksAndFilesItems";
 import { isSafeHttpUrl } from "../../utils/safeUrl";
 import { formatShortcut } from "../../utils/platform";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import { useFocusTrap } from "../../hooks/useFocusTrap";
+import OverflowMenu from "../Layout/OverflowMenu";
 import { useToast } from "../../contexts/useToast";
 
 const GLYPHS: Record<Kind, string> = {
@@ -71,11 +73,14 @@ const ROW_ACTION =
   "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 px-2 text-xs font-medium text-fg-secondary hover:text-fg rounded " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const BUTTON_SECONDARY =
-  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded-md border border-line-strong text-fg hover:bg-surface-hover " +
-  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
+  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded border border-line-strong text-fg hover:bg-surface-hover " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
 const BUTTON_PRIMARY =
-  "max-sm:min-h-11 px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-on-primary hover:bg-primary-hover " +
-  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
+  "max-sm:min-h-11 px-3 py-1.5 text-xs font-medium rounded bg-button-primary text-on-primary hover:bg-button-primary-hover " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40 disabled:cursor-not-allowed";
+const BUTTON_QUIET =
+  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded text-fg-secondary hover:text-fg hover:bg-surface-hover " +
+  "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const INPUT =
   "w-full rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-fg placeholder:text-fg-faint " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -118,6 +123,10 @@ export default function LinksAndFiles(props: Props) {
   const [adding, setAdding] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [menuKey, setMenuKey] = useState<string | null>(null);
+  // Where focus goes once the control that had it has closed: a `data-focus`
+  // value, applied after the commit that renders its target.
+  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{ item: LinkItem; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -125,11 +134,14 @@ export default function LinksAndFiles(props: Props) {
   const replaceTarget = useRef<CardAttachment | null>(null);
   const writable = canWrite && !demoReason;
 
+  // Only the newest read may land: an older overlapping one is dropped.
+  const loadSeq = useRef(0);
   const loadReferences = useCallback(() => {
+    const seq = ++loadSeq.current;
     getCardReferences(boardId, cardId)
-      .then((data) => { setReferences(data); setLoadFailed(false); })
-      .catch(() => setLoadFailed(true))
-      .finally(() => setReferencesLoaded(true));
+      .then((data) => { if (seq === loadSeq.current) { setReferences(data); setLoadFailed(false); } })
+      .catch(() => { if (seq === loadSeq.current) setLoadFailed(true); })
+      .finally(() => { if (seq === loadSeq.current) setReferencesLoaded(true); });
   }, [boardId, cardId]);
   // Mount load plus a refetch on a remote card.updated (refreshSignal, #1310).
   useEffect(() => { loadReferences(); }, [loadReferences, refreshSignal]);
@@ -142,6 +154,17 @@ export default function LinksAndFiles(props: Props) {
     if (externalRef) list.push({ key: "pr", type: "pull_request", ext: externalRef });
     return sortItems(list.filter((i) => i.key !== pendingRemoval?.item.key));
   }, [references, attachments, externalRef, pendingRemoval]);
+  useEffect(() => {
+    if (!focusTarget) return;
+    const find = (name: string) => sectionRef.current?.querySelector<HTMLElement>(`[data-focus="${name}"]`);
+    (find(focusTarget) ?? find("add"))?.focus();
+    setFocusTarget(null);
+  }, [focusTarget]);
+
+  const pendingRef = useRef(pendingRemoval);
+  pendingRef.current = pendingRemoval;
+  const closeAddForm = () => { setAdding(false); setFocusTarget("add"); };
+  const closeEditForm = (key: string) => { setEditingKey(null); setFocusTarget(`edit:${key}`); };
   const pinnedCount = items.filter((i) => pinnedAt(i)).length;
   const images = items.filter((i): i is Extract<LinkItem, { type: "attachment" }> => i.type === "attachment" && isImage(i.att));
 
@@ -180,11 +203,17 @@ export default function LinksAndFiles(props: Props) {
     } catch {
       setStatus(`Failed to remove ${itemTitle(item)}. Please try again.`);
     } finally {
+      // The Undo row is about to unmount; do not let it take focus with it.
+      const undo = sectionRef.current?.querySelector('[data-focus="undo"]');
+      if (pendingRef.current?.item.key === item.key && undo && undo === document.activeElement) setFocusTarget("add");
       setPendingRemoval((p) => (p?.item.key === item.key ? null : p));
     }
   };
 
   const undoRemoval = () => {
+    // Read through the ref: the toast holds the closure from before the removal rendered.
+    const key = pendingRef.current?.item.key;
+    if (key) setFocusTarget(`edit:${key}`);
     setPendingRemoval((p) => {
       if (p) clearTimeout(p.timer);
       return null;
@@ -205,6 +234,7 @@ export default function LinksAndFiles(props: Props) {
       void commitRemoval(item);
     }, REMOVE_UNDO_MS);
     setPendingRemoval({ item, timer });
+    setFocusTarget("undo");
     toast.notify({
       key: `links:${cardId}`,
       variant: "info",
@@ -216,8 +246,6 @@ export default function LinksAndFiles(props: Props) {
     });
   };
   // A removal still pending when the sheet closes is committed, not dropped.
-  const pendingRef = useRef(pendingRemoval);
-  pendingRef.current = pendingRemoval;
   useEffect(() => () => {
     const p = pendingRef.current;
     if (p) {
@@ -244,10 +272,11 @@ export default function LinksAndFiles(props: Props) {
     } catch {
       setStatus(`Failed to replace ${old.title || old.filename}. Please try again.`);
     }
+    // The replaced row is gone; give focus a home if it fell to the page.
+    if (document.activeElement === document.body) setFocusTarget("add");
   };
 
   const copyLink = (url: string) => {
-    setMenuKey(null);
     void navigator.clipboard?.writeText(url).then(() => setStatus("Link copied."), () => setStatus("Could not copy the link."));
   };
 
@@ -256,7 +285,7 @@ export default function LinksAndFiles(props: Props) {
   const loading = !!attachmentsLoading || !referencesLoaded;
 
   return (
-    <section aria-labelledby={`links-files-${cardId}`} data-testid="links-and-files">
+    <section ref={sectionRef} aria-labelledby={`links-files-${cardId}`} data-testid="links-and-files">
       <div className="flex items-center justify-between gap-2 mb-2">
         <h3 id={`links-files-${cardId}`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
           Links and files
@@ -264,7 +293,7 @@ export default function LinksAndFiles(props: Props) {
         </h3>
         {writable && items.length > 0 && (
           <div className="flex items-center gap-1.5">
-            <button type="button" className={BUTTON_SECONDARY} onClick={() => setAdding(true)}>Add link</button>
+            <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={() => setAdding(true)}>Add link</button>
             <UploadButton onClick={onUploadClick} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload" />
           </div>
         )}
@@ -275,19 +304,19 @@ export default function LinksAndFiles(props: Props) {
       )}
       {adding && writable && (
         <AddLinkForm
-          onCancel={() => setAdding(false)}
+          onCancel={closeAddForm}
           onAdd={async (body) => {
             const ref = await addCardReference(boardId, cardId, body);
             // Our own card.updated echo can refetch first; never list the new link twice.
             setReferences((prev) => [...prev.filter((r) => r.id !== ref.id), ref]);
-            setAdding(false);
+            closeAddForm();
           }}
         />
       )}
       {pendingRemoval && (
         <div className="flex items-center justify-between gap-2 rounded-md bg-surface-hover px-3 py-2 mb-1.5 text-sm" data-testid="links-undo-row">
           <span className="text-fg-secondary break-words min-w-0">Removed {itemTitle(pendingRemoval.item)}</span>
-          <button type="button" className={BUTTON_SECONDARY} onClick={undoRemoval}>Undo</button>
+          <button type="button" data-focus="undo" className={BUTTON_SECONDARY} onClick={undoRemoval}>Undo</button>
         </div>
       )}
       {loading ? (
@@ -298,7 +327,7 @@ export default function LinksAndFiles(props: Props) {
             <>
               <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
               <div className="mt-3 flex justify-center gap-2">
-                <button type="button" className={BUTTON_SECONDARY} onClick={() => setAdding(true)}>Add link</button>
+                <button type="button" data-focus="add" className={BUTTON_SECONDARY} onClick={() => setAdding(true)}>Add link</button>
                 <UploadButton onClick={onUploadClick} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload file" />
               </div>
               <p className="mt-3 text-xs text-fg-muted">{pasteHint}</p>
@@ -325,10 +354,10 @@ export default function LinksAndFiles(props: Props) {
                     item={item}
                     canEditText={editable}
                     pinHelp={!pinned && pinnedCount >= 2}
-                    onCancel={() => setEditingKey(null)}
+                    onCancel={() => closeEditForm(item.key)}
                     onRemove={editable ? () => remove(item) : undefined}
                     onReplaceFile={item.type === "attachment" && editable ? () => { replaceTarget.current = item.att; replaceInputRef.current?.click(); } : undefined}
-                    onSave={async (patch) => { await patchItem(item, patch); setEditingKey(null); }}
+                    onSave={async (patch) => { await patchItem(item, patch); closeEditForm(item.key); }}
                   />
                 </li>
               );
@@ -361,21 +390,26 @@ export default function LinksAndFiles(props: Props) {
                   <p className="text-xs text-fg-muted break-words">{meta}</p>
                 </div>
                 {writable && item.type !== "pull_request" && (
-                  <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  <div className={`flex items-center gap-0.5 shrink-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
+                    // The menu is portaled, so focus inside it is not "within" the row.
+                    menuKey === item.key ? "opacity-100" : "opacity-0"}`}>
                     <button type="button" className={ROW_ACTION} aria-pressed={pinned} onClick={() => void togglePin(item)}
                       aria-label={`${pinned ? "Unpin" : "Pin"} ${itemTitle(item)}`}>{pinned ? "Unpin" : "Pin"}</button>
-                    <button type="button" className={ROW_ACTION} onClick={() => setEditingKey(item.key)}
+                    <button type="button" data-focus={`edit:${item.key}`} className={ROW_ACTION} onClick={() => setEditingKey(item.key)}
                       aria-label={`Edit ${itemTitle(item)}`}>Edit</button>
-                    <RowMenu
-                      open={menuKey === item.key}
-                      onToggle={(o) => setMenuKey(o ? item.key : null)}
-                      title={itemTitle(item)}
-                      entries={[
-                        ...(item.type === "reference" ? [{ label: "Copy link", run: () => copyLink(item.ref.url) }] : []),
-                        ...(item.type === "attachment" && safe ? [{ label: "Download", run: () => { setMenuKey(null); window.open(href, "_blank", "noopener"); } }] : []),
-                        ...(item.type === "attachment" && editable ? [{ label: "Replace file", run: () => { setMenuKey(null); replaceTarget.current = item.att; replaceInputRef.current?.click(); } }] : []),
-                        ...(item.type === "reference" && editable ? [{ label: "Edit link", run: () => { setMenuKey(null); setEditingKey(item.key); } }] : []),
-                        ...(editable ? [{ label: "Remove", danger: true, run: () => remove(item) }] : []),
+                    <OverflowMenu
+                      ariaLabel={`More actions for ${itemTitle(item)}`}
+                      escapePriority={LINKS_FORM_ESCAPE_PRIORITY}
+                      externalOpen={menuKey === item.key}
+                      onExternalOpenChange={(o) => setMenuKey((k) => (o ? item.key : k === item.key ? null : k))}
+                      triggerClassName={ROW_ACTION}
+                      triggerIcon={<span aria-hidden="true">⋯</span>}
+                      items={[
+                        ...(item.type === "reference" ? [{ id: "copy", label: "Copy link", onSelect: () => copyLink(item.ref.url) }] : []),
+                        ...(item.type === "attachment" && safe ? [{ id: "download", label: "Download", onSelect: () => { window.open(href, "_blank", "noopener"); } }] : []),
+                        ...(item.type === "attachment" && editable ? [{ id: "replace", label: "Replace file", onSelect: () => { replaceTarget.current = item.att; replaceInputRef.current?.click(); } }] : []),
+                        ...(item.type === "reference" && editable ? [{ id: "edit", label: "Edit link", onSelect: () => setEditingKey(item.key) }] : []),
+                        ...(editable ? [{ id: "remove", label: "Remove", danger: true, onSelect: () => remove(item) }] : []),
                       ]}
                     />
                   </div>
@@ -419,37 +453,6 @@ function UploadButton({ onClick, uploading, blockedReason, reasonId, label }: {
     <button type="button" className={BUTTON_SECONDARY} onClick={onClick} disabled={uploading}>
       {uploading ? "Uploading…" : label}
     </button>
-  );
-}
-
-function RowMenu({ open, onToggle, title, entries }: {
-  open: boolean; onToggle: (open: boolean) => void; title: string;
-  entries: { label: string; danger?: boolean; run: () => void }[];
-}) {
-  const menuId = useId();
-  useEscapeStack(() => {
-    if (!open) return false;
-    onToggle(false);
-    return true;
-  }, LINKS_FORM_ESCAPE_PRIORITY);
-  if (entries.length === 0) return null;
-  return (
-    <div className="relative">
-      <button type="button" className={ROW_ACTION} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
-        aria-label={`More actions for ${title}`} onClick={() => onToggle(!open)}>⋯</button>
-      {open && (
-        <ul id={menuId} role="menu" className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-md border border-line-strong bg-surface py-1 shadow-lg">
-          {entries.map((e) => (
-            <li key={e.label} role="none">
-              <button type="button" role="menuitem" onClick={e.run}
-                className={`w-full text-left px-3 py-2 text-sm hover:bg-surface-hover focus:bg-surface-hover focus:outline-none ${e.danger ? "text-danger" : "text-fg"}`}>
-                {e.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -503,7 +506,7 @@ function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: 
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex gap-2">
         <button type="submit" className={BUTTON_PRIMARY} disabled={busy || !url.trim()}>Add link</button>
-        <button type="button" className={BUTTON_SECONDARY} onClick={onCancel}>Cancel</button>
+        <button type="button" className={BUTTON_QUIET} onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
@@ -550,7 +553,7 @@ function EditForm({ item, canEditText, pinHelp, onSave, onCancel, onRemove, onRe
     <form className="flex flex-col gap-2 rounded-lg border border-line-strong p-3" data-testid="edit-item-form"
       onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label className="text-xs font-medium text-fg-secondary">Title
-        <input className={INPUT} value={title} maxLength={200} disabled={!canEditText} onChange={(e) => setTitle(e.target.value)} />
+        <input autoFocus={canEditText} className={INPUT} value={title} maxLength={200} disabled={!canEditText} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="text-xs font-medium text-fg-secondary">Description
         <input className={INPUT} value={description} maxLength={500} disabled={!canEditText} onChange={(e) => setDescription(e.target.value)} />
@@ -563,7 +566,7 @@ function EditForm({ item, canEditText, pinHelp, onSave, onCancel, onRemove, onRe
         <button type="button" className={`${BUTTON_SECONDARY} self-start`} onClick={onReplaceFile}>Replace file</button>
       )}
       <label className="flex items-center gap-2 text-sm text-fg max-sm:min-h-11">
-        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} aria-describedby={pinHelp ? helpId : undefined} />
+        <input type="checkbox" autoFocus={!canEditText} checked={pinned} onChange={(e) => setPinned(e.target.checked)} aria-describedby={pinHelp ? helpId : undefined} />
         Pinned
       </label>
       {pinHelp && pinned && (
@@ -574,10 +577,10 @@ function EditForm({ item, canEditText, pinHelp, onSave, onCancel, onRemove, onRe
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={BUTTON_PRIMARY}>Save</button>
-        <button type="button" className={BUTTON_SECONDARY} onClick={onCancel}>Cancel</button>
+        <button type="button" className={BUTTON_QUIET} onClick={onCancel}>Cancel</button>
         {onRemove && (
           <button type="button" onClick={onRemove}
-            className="ml-auto max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded-md text-danger hover:bg-danger/20 focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Remove</button>
+            className="ml-auto max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded text-danger hover:bg-danger/20 focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Remove</button>
         )}
       </div>
     </form>
@@ -588,25 +591,14 @@ function ImageViewer({ images, index, onIndex, onClose, onRename }: {
   images: CardAttachment[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRename?: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const img = images[index];
   useEscapeStack(() => { onClose(); return true; }, IMAGE_VIEWER_ESCAPE_PRIORITY);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    return () => previous?.focus?.();
-  }, []);
-  // Focus trap: Tab and Shift+Tab cycle inside the dialog.
+  // Traps Tab and returns focus to the thumbnail on close.
+  useFocusTrap(dialogRef, true);
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowRight" && index < images.length - 1) onIndex(index + 1);
     if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
-    if (e.key !== "Tab" || !dialogRef.current) return;
-    const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled]), a[href]"));
-    if (focusable.length === 0) return;
-    const first = focusable[0], last = focusable[focusable.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
   const nav = "min-h-11 min-w-11 rounded-md text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
   return (
@@ -619,7 +611,7 @@ function ImageViewer({ images, index, onIndex, onClose, onRename }: {
           </h2>
           {onRename && <button type="button" className={BUTTON_SECONDARY} onClick={onRename}>Rename</button>}
           {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
-          <button ref={closeRef} type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
+          <button autoFocus type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
         </div>
         <div className="flex items-center gap-2 min-h-0">
           <button type="button" className={nav} aria-label="Previous image" disabled={index === 0} onClick={() => onIndex(index - 1)}>‹</button>

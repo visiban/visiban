@@ -90,8 +90,16 @@ test.describe('card Links and files (#2890)', () => {
     await expect(section.getByRole('button', { name: 'Unpin Affected tenants' })).toHaveAttribute('aria-pressed', 'true')
     expect(patched).toEqual({ pinned: true })
 
-    await section.getByRole('button', { name: 'More actions for Affected tenants' }).click()
-    await section.getByRole('menuitem', { name: 'Remove' }).click()
+    // Escape closes the row menu only, not the sheet behind it, and returns to the trigger.
+    const more = section.getByRole('button', { name: 'More actions for Affected tenants' })
+    await more.click()
+    await expect(page.getByRole('menuitem', { name: 'Copy link' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(more).toBeFocused()
+    await more.click()
+    await page.getByRole('menuitem', { name: 'Remove' }).click()
+    await expect(section.getByTestId('links-undo-row').getByRole('button', { name: 'Undo' })).toBeFocused()
     await expect(section.getByTestId('links-undo-row')).toContainText('Removed Affected tenants')
     await expect(section.getByRole('link', { name: 'Affected tenants' })).toBeHidden()
     await section.getByTestId('links-undo-row').getByRole('button', { name: 'Undo' }).click()

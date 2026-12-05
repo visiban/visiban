@@ -297,6 +297,82 @@ describe("LinksAndFiles", () => {
     expect(props.onAttachmentsChange).toHaveBeenCalled();
   });
 
+  it("returns focus after the add and edit forms close", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    setup();
+    const add = await screen.findByRole("button", { name: "Add link" });
+    fireEvent.click(add);
+    fireEvent.click(within(screen.getByTestId("add-link-form")).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Add link" })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Affected tenants" }));
+    expect(within(screen.getByTestId("edit-item-form")).getByLabelText("Title")).toHaveFocus();
+    fireEvent.click(within(screen.getByTestId("edit-item-form")).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Edit Affected tenants" })).toHaveFocus();
+  });
+
+  it("focuses Undo after Remove, the row after Undo, and Add link once the removal commits", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.deleteCardReference).mockResolvedValue(undefined as never);
+    setup();
+    const removeRow = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    };
+    await removeRow();
+    const undo = within(screen.getByTestId("links-undo-row")).getByRole("button", { name: "Undo" });
+    expect(undo).toHaveFocus();
+    fireEvent.click(undo);
+    expect(screen.getByRole("button", { name: "Edit Affected tenants" })).toHaveFocus();
+    await removeRow();
+    await act(async () => { vi.advanceTimersByTime(REMOVE_UNDO_MS + 100); });
+    expect(screen.getByRole("button", { name: "Add link" })).toHaveFocus();
+  });
+
+  it("the row menu takes the keyboard, closes on Escape and keeps its trigger visible while open", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    setup();
+    const trigger = await screen.findByRole("button", { name: "More actions for Affected tenants" });
+    fireEvent.click(trigger);
+    expect(trigger.closest(".shrink-0.flex")).not.toHaveClass("opacity-0");
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Copy link" })).toHaveFocus());
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Copy link" }), { key: "ArrowDown" });
+    expect(screen.getByRole("menuitem", { name: "Edit link" })).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("the image viewer traps Tab and returns focus to the thumbnail", async () => {
+    setup({ attachments: [att({ filename: "a.png", title: "First" })] });
+    const thumb = await screen.findByRole("button", { name: "View First" });
+    thumb.focus();
+    fireEvent.click(thumb);
+    const viewer = screen.getByTestId("image-viewer");
+    const close = within(viewer).getByRole("button", { name: "Close" });
+    expect(close).toHaveFocus();
+    // Previous and Next are disabled with one image, so Close is the last stop.
+    fireEvent.keyDown(close, { key: "Tab" });
+    expect(viewer.contains(document.activeElement)).toBe(true);
+    expect(close).not.toHaveFocus();
+    fireEvent.click(close);
+    expect(thumb).toHaveFocus();
+  });
+
+  it("an older references read never overwrites a newer one", async () => {
+    let resolveFirst: (v: CardReference[]) => void = () => {};
+    vi.mocked(api.getCardReferences)
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }))
+      .mockResolvedValue([ref({ title: "Newer" })]);
+    const { props, rerender } = setup();
+    rerender(<LinksAndFiles {...props} refreshSignal={1} />);
+    await screen.findByText("Newer");
+    await act(async () => { resolveFirst([ref({ title: "Older" })]); });
+    expect(screen.queryByText("Older")).toBeNull();
+    expect(screen.getByText("Newer")).toBeInTheDocument();
+  });
+
   it("refetches links when the refresh signal changes", async () => {
     const { rerender, props } = setup();
     await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(1));
