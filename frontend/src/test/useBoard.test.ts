@@ -130,7 +130,7 @@ describe('useBoard', () => {
     mockGetBoardFull.mockReturnValueOnce(new Promise<BoardFull>((r) => { resolveOld = r }))
     mockGetBoardFull.mockReturnValueOnce(new Promise<BoardFull>((r) => { resolveNew = r }))
     const reload = result.current.silentReload
-    act(() => { reload(); reload() })
+    act(() => { void reload(); void reload() })
     expect(result.current.silentReload).toBe(reload)
 
     await act(async () => { resolveNew(makeBoard({ name: 'Newer' })) })
@@ -145,7 +145,7 @@ describe('useBoard', () => {
     const { result } = renderHook(() => useBoard())
     expect(result.current.loading).toBe(true)
     mockGetBoardFull.mockReturnValueOnce(new Promise<BoardFull>((r) => { resolveSilent = r }))
-    act(() => { result.current.silentReload() })
+    act(() => { void result.current.silentReload() })
     await act(async () => { resolveLoad(makeBoard({ name: 'Old' })) })
     await act(async () => { resolveSilent(makeBoard({ name: 'New' })) })
     expect(result.current.loading).toBe(false)
@@ -157,7 +157,7 @@ describe('useBoard', () => {
     mockGetBoardFull.mockReturnValueOnce(new Promise<BoardFull>((_r, rej) => { rejectLoad = rej }))
     const { result } = renderHook(() => useBoard())
     mockGetBoardFull.mockResolvedValueOnce(makeBoard({ name: 'Fresh' }))
-    act(() => { result.current.silentReload() })
+    act(() => { void result.current.silentReload() })
     await waitFor(() => expect(result.current.board?.name).toBe('Fresh'))
     await act(async () => { rejectLoad(new Error('late')) })
     expect(result.current.error).toBeNull()
@@ -169,7 +169,7 @@ describe('useBoard', () => {
     const { result } = renderHook(() => useBoard())
     mockGetBoardFull.mockRejectedValueOnce(new Error('net'))
     mockGetBoardFull.mockResolvedValueOnce(makeBoard({ name: 'Recovered' }))
-    act(() => { result.current.silentReload() })
+    act(() => { void result.current.silentReload() })
     await waitFor(() => expect(result.current.board?.name).toBe('Recovered'))
     expect(mockGetBoardFull).toHaveBeenCalledTimes(3)
     expect(result.current.loading).toBe(false)
@@ -190,11 +190,11 @@ describe('useBoard', () => {
       // A silent reload refreshes it; a failed one leaves the last good value.
       now.mockReturnValue(9_000)
       mockGetBoardFull.mockResolvedValueOnce(makeBoard({ name: 'Again' }))
-      await act(async () => { result.current.silentReload() })
+      await act(async () => { void result.current.silentReload() })
       expect(getAt()).toBe(9_000)
       now.mockReturnValue(12_000)
       mockGetBoardFull.mockRejectedValueOnce(new Error('net'))
-      await act(async () => { result.current.silentReload() })
+      await act(async () => { void result.current.silentReload() })
       expect(getAt()).toBe(9_000)
       // Stable identity: BoardView reads it through a ref on the socket's open.
       expect(result.current.getLastFullFetchAt).toBe(getAt)
@@ -208,7 +208,7 @@ describe('useBoard', () => {
     const { result } = renderHook(() => useBoard())
     await waitFor(() => expect(result.current.loading).toBe(false))
     mockGetBoardFull.mockRejectedValueOnce(new Error('net'))
-    await act(async () => { result.current.silentReload() })
+    await act(async () => { void result.current.silentReload() })
     expect(result.current.error).toBeNull()
     expect(mockGetBoardFull).toHaveBeenCalledTimes(2)
   })
@@ -1188,7 +1188,7 @@ describe('useBoard', () => {
 
     act(() => { result.current.evictColumn('coluid000001') })
     mockGetBoardFull.mockResolvedValue(makeBoard({ archived_card_count: 4 }))
-    await act(async () => { result.current.silentReload() })
+    await act(async () => { void result.current.silentReload() })
     await waitFor(() => expect(result.current.board!.archived_card_count).toBe(4))
 
     await act(async () => { resolveCount({ count: 1, offset: 0, page_size: 50, results: [] }) })
@@ -1366,7 +1366,7 @@ describe('useBoard', () => {
       const card = result.current.board!.cards[0]
       let resolve!: (b: BoardFull) => void
       mockGetBoardFull.mockReturnValueOnce(new Promise<BoardFull>((res) => { resolve = res }))
-      act(() => { result.current.silentReload() })
+      act(() => { void result.current.silentReload() })
       // The echo lands mid-fetch and strips the not-yet-known label.
       act(() => { result.current.updateCard({ ...card, labels: [neu], version: 2 }) })
       // The snapshot was read before the echo and the new label.
@@ -1658,7 +1658,7 @@ describe('useBoard', () => {
     expect(result.current.loading).toBe(false)
 
     mockGetBoardFull.mockResolvedValue(makeBoard({ name: 'Silently Reloaded' }))
-    await act(async () => { result.current.silentReload() })
+    await act(async () => { void result.current.silentReload() })
 
     expect(result.current.board!.name).toBe('Silently Reloaded')
     // Never flips loading back to true — that's the whole point of "silent".
@@ -1671,14 +1671,14 @@ describe('useBoard', () => {
     await waitFor(() => expect(result.current.board).not.toBeNull())
 
     mockGetBoardFull.mockRejectedValue({ response: { status: 403 } })
-    await act(async () => { result.current.silentReload() })
+    await act(async () => { void result.current.silentReload() })
 
     expect(result.current.unavailable).toBe(true)
     expect(mockNavigate).not.toHaveBeenCalled()
 
     // A later successful read (access restored) clears the state.
     mockGetBoardFull.mockResolvedValue(makeBoard())
-    await act(async () => { result.current.silentReload() })
+    await act(async () => { void result.current.silentReload() })
     expect(result.current.unavailable).toBe(false)
   })
 
@@ -1689,7 +1689,7 @@ describe('useBoard', () => {
     const boardBefore = result.current.board
 
     mockGetBoardFull.mockRejectedValue(new Error('transient network blip'))
-    await act(async () => { result.current.silentReload() })
+    await act(async () => { void result.current.silentReload() })
 
     // Board state is untouched and no error/navigate side effect fires.
     expect(result.current.board).toEqual(boardBefore)
