@@ -234,8 +234,8 @@ still hold values in it, the row says how many. The board's quick search still m
 values. Each change is recorded in the board's setting history. Only board admins can change
 the switches; everyone else sees which sections are shown or hidden.
 
-The public share page does not read these switches: it still shows a switched-off section's
-priority, due date, weight and checklist count.
+The public share page follows the same switches: a section that is off is not drawn there
+either (the priority stripe, the due date, the checklist count and the weight).
 
 ## Find the rest of the board docs
 

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getPublicBoard } from "../api/boards";
-import type { BoardPublic, PublicCard, PublicColumn, PublicSwimlane, Label } from "../types";
+import type { BoardPublic, CardSections, PublicCard, PublicColumn, PublicSwimlane, Label } from "../types";
 import { colorForPriority } from "../constants/colors";
 import ShareBoardHeader from "../components/Board/ShareBoardHeader";
 import { useIsPhoneViewport } from "../hooks/useIsPhoneViewport";
@@ -9,6 +9,7 @@ import { EmptyState, buttonClasses } from "../components/Page";
 import { colorChipStyle } from "../utils/colorContrast";
 import { focusSurvivor } from "../utils/focusSurvivor";
 import { cardSubColumnIndex, splitCellBySubColumn, stageSubColumns } from "../utils/stages";
+import { resolveCardSections } from "../components/Board/cardSections";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -21,24 +22,29 @@ import { cardSubColumnIndex, splitCellBySubColumn, stageSubColumns } from "../ut
 interface StaticCardItemProps {
   card: PublicCard;
   labels: Label[];
+  /** The board's card section switches (#2891): a section that is off is not drawn. */
+  sections: CardSections;
 }
 
-function StaticCardItem({ card, labels }: StaticCardItemProps) {
+function StaticCardItem({ card, labels, sections }: StaticCardItemProps) {
   const cardLabels = labels.filter((l) => card.labels.some((cl) => cl.id === l.id));
   const color = colorForPriority(card.priority);
+  const showChecklist = sections.checklist && card.checklist_total > 0;
+  const showDue = sections.due_date && !!card.due_date;
+  const showWeight = sections.weight && card.weight > 1;
 
   return (
     <div
-      className="bg-surface rounded-lg border border-line border-l-4 shadow-sm relative cursor-default select-none"
+      className={`bg-surface rounded-lg border border-line ${sections.priority ? "border-l-4" : ""} shadow-sm relative cursor-default select-none`}
       // The priority stripe on the left edge (#2480); its color is data, so it stays inline.
-      style={{ borderLeftColor: color }}
+      style={sections.priority ? { borderLeftColor: color } : undefined}
       data-testid="share-card"
     >
       <div className="px-2.5 py-2">
-        <span className="sr-only">{`Priority: ${card.priority}. `}</span>
+        {sections.priority && <span className="sr-only">{`Priority: ${card.priority}. `}</span>}
         <p className="text-sm text-fg leading-snug break-words">{card.title}</p>
         {/* Metadata row */}
-        {(cardLabels.length > 0 || card.due_date || card.assignee || card.checklist_total > 0 || card.weight > 1) && (
+        {(cardLabels.length > 0 || showDue || card.assignee || showChecklist || showWeight) && (
           <div className="flex items-center gap-1 mt-1.5 overflow-hidden flex-wrap">
             {cardLabels.slice(0, 3).map((label) => {
               return (
@@ -51,7 +57,7 @@ function StaticCardItem({ card, labels }: StaticCardItemProps) {
                 </span>
               );
             })}
-            {card.checklist_total > 0 && (
+            {showChecklist && (
               <span
                 className={`text-xs font-medium shrink-0 ${
                   card.checklist_done === card.checklist_total ? "text-success" : "text-fg-tertiary"
@@ -60,12 +66,12 @@ function StaticCardItem({ card, labels }: StaticCardItemProps) {
                 ✓{card.checklist_done}/{card.checklist_total}
               </span>
             )}
-            {card.due_date && (
+            {showDue && (
               <span className="text-xs text-fg-tertiary shrink-0">
                 {card.due_date}
               </span>
             )}
-            {card.weight > 1 && (
+            {showWeight && (
               <span className="text-xs text-fg-secondary font-medium shrink-0" title={`Weight: ${card.weight}`}>
                 {card.weight}
               </span>
@@ -168,6 +174,7 @@ function StaticColumnHeader({ column, cardCount, cards }: { column: PublicColumn
 // ---------------------------------------------------------------------------
 
 function StaticBoardGrid({ board }: { board: BoardPublic }) {
+  const sections = resolveCardSections(board.card_sections);
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
   const swimlanes = [...board.swimlanes].sort((a, b) => a.position - b.position);
 
@@ -230,7 +237,7 @@ function StaticBoardGrid({ board }: { board: BoardPublic }) {
                         className={`flex-1 min-w-0 p-1.5 flex flex-col gap-1.5 ${i > 0 ? "border-l border-dashed border-line-boundary" : ""}`}
                       >
                         {list.map((card) => (
-                          <StaticCardItem key={card.uid} card={card} labels={board.labels} />
+                          <StaticCardItem key={card.uid} card={card} labels={board.labels} sections={sections} />
                         ))}
                       </div>
                     ))}
@@ -243,7 +250,7 @@ function StaticBoardGrid({ board }: { board: BoardPublic }) {
                   className="bg-canvas border-b border-r border-line-subtle p-1.5 flex flex-col gap-1.5 min-h-[80px]"
                 >
                   {cellCards.map((card) => (
-                    <StaticCardItem key={card.uid} card={card} labels={board.labels} />
+                    <StaticCardItem key={card.uid} card={card} labels={board.labels} sections={sections} />
                   ))}
                 </div>
               );
@@ -356,6 +363,7 @@ export default function ShareBoardPage() {
  * their counts, full-width cards — the board redesign's phone pattern (#2277).
  */
 function PhoneBoard({ board }: { board: BoardPublic }) {
+  const sections = resolveCardSections(board.card_sections);
   const columns = [...board.columns].sort((a, b) => a.position - b.position);
   const swimlanes = [...board.swimlanes].sort((a, b) => a.position - b.position);
   const [columnId, setColumnId] = useState<number | undefined>(columns[0]?.id);
@@ -394,7 +402,7 @@ function PhoneBoard({ board }: { board: BoardPublic }) {
               {cards.length === 0 ? (
                 <p className="text-xs text-fg-muted">No cards here</p>
               ) : (
-                cards.map((card) => <StaticCardItem key={card.uid} card={card} labels={board.labels} />)
+                cards.map((card) => <StaticCardItem key={card.uid} card={card} labels={board.labels} sections={sections} />)
               )}
             </div>
           </section>

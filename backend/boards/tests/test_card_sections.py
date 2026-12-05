@@ -603,3 +603,34 @@ class DimensionsStageTrackTests(_Base):
         create_template_columns(board, SimpleNamespace(columns_json=[{"name": "Review"}]))
         board.refresh_from_db()
         self.assertFalse(stored_card_sections(board.card_sections)["dimensions"])
+
+
+class PublicShareCardSectionsTests(_Base):
+    """The anonymous share payload carries the resolved switches, read-only (owner ruling 2026-12-05)."""
+
+    def share(self):
+        token = self.client.post(f"/api/v1/boards/{self.board.pk}/share/").data["share_token"]
+        cache.clear()
+        return APIClient().get(f"/api/share/{token}/")
+
+    def test_public_payload_pins_its_fields_and_carries_the_switches(self):
+        Board.objects.filter(pk=self.board.pk).update(card_sections={"priority": False, "weight": False})
+        resp = self.share()
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        # The anonymous surface adds card_sections and nothing else.
+        self.assertEqual(set(data), {"uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections"})
+        self.assertEqual(data["card_sections"], {**ALL_ON, "priority": False, "weight": False})
+        # Display only: the cards keep their stored values.
+        card = next(c for c in data["cards"] if c["uid"] == self.card.uid)
+        self.assertIn("priority", card)
+        self.assertIn("weight", card)
+
+    def test_public_payload_without_a_stored_map_is_all_on(self):
+        Board.objects.filter(pk=self.board.pk).update(card_sections={})
+        self.assertEqual(self.share().json()["card_sections"], ALL_ON)
+
+    def test_card_sections_is_read_only_on_the_public_serializer(self):
+        from boards.serializers import PublicBoardSerializer
+
+        self.assertTrue(PublicBoardSerializer().fields["card_sections"].read_only)

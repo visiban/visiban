@@ -3779,7 +3779,8 @@ Returns a read-only board payload identified by its UUID share token. No authent
   ],
   "labels": [
     { "id": 3, "name": "Bug", "color": "#EF4444" }
-  ]
+  ],
+  "card_sections": { "priority": true, "due_date": true, "weight": false, "checklist": true, "child_cards": false, "relations": true, "pull_requests": true, "dimensions": true }
 }
 ```
 
@@ -3793,6 +3794,7 @@ Response fields:
 | `swimlanes` | array | Swimlane objects; `contact_email`, `notes`, and `custom_field_values` (since 1.2) are never included — a structural omission, not an `is_admin_only` filter, since the visitor is unauthenticated |
 | `cards` | array | Active (non-archived) card objects |
 | `labels` | array | Label objects |
+| `card_sections` | object | *(1.3+, #2891)* The board's [card section switches](#card-sections-since-13), all eight keys, read-only. The share page hides a section that is off (the priority stripe, the due date, the checklist count, the weight). Display only: the cards still carry every stored value. |
 
 Public card objects use `uid` as the identifier and carry no database `id`. `assignee` holds `display_name` only (email, username, and avatar are omitted), or `null` for an unassigned card. Comments and checklist item text are excluded; only the `checklist_total` and `checklist_done` counts appear. The `is_stale` field is `true` when the card has not moved within the board's `staleness_threshold_days` window. `is_stale` ignores the card's column, so a Done-column card can be `true`; clients decide display. The stale-card notification digest, by contrast, skips Done-column cards.
 

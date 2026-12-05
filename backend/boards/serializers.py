@@ -7732,13 +7732,17 @@ class PublicBoardSerializer(serializers.ModelSerializer):
     swimlanes = PublicSwimlaneSerializer(many=True, read_only=True)  # no contact_email/notes/custom fields
     labels = LabelSerializer(many=True, read_only=True)
     cards = serializers.SerializerMethodField()
+    # The card section switches (#2891, owner ruling 2026-12-05): the share
+    # page hides what the board hides. Display only and read-only; the cards
+    # below keep every stored value, as on the authenticated board payload.
+    card_sections = CardSectionsField(read_only=True)
 
     class Meta:
         model = Board
         # staleness_threshold_days intentionally omitted: it is an internal board
         # configuration value; is_stale is computed server-side so the threshold
         # does not need to be exposed to anonymous share-link visitors.
-        fields = ["uid", "name", "columns", "swimlanes", "labels", "cards"]
+        fields = ["uid", "name", "columns", "swimlanes", "labels", "cards", "card_sections"]
 
     @extend_schema_field(PublicCardSerializer(many=True))
     def get_cards(self, obj):

@@ -2584,6 +2584,8 @@ export interface BoardPublic {
   swimlanes: PublicSwimlane[];
   labels: Label[];
   cards: PublicCard[];
+  /** #2891: the board's card section switches, all eight keys. Display only; optional for an older server. */
+  card_sections?: CardSections;
 }
 
 // ---------------------------------------------------------------------------
