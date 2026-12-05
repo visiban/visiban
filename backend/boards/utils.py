@@ -123,6 +123,16 @@ def _create_template_stages(board, columns_json, columns):
             track_rows.append(StageTrack(column=column, field_definition=fields[name], position=p))
     SubColumn.objects.bulk_create(sub_rows)
     StageTrack.objects.bulk_create(track_rows)
+    if track_rows:
+        # A stage track needs the Dimensions section (#2891, owner ruling
+        # 2026-12-05): a create that sent it off with a template that tracks
+        # a dimension gets it back on, as an import does.
+        from .card_sections import stored_card_sections
+
+        sections = stored_card_sections(board.card_sections)
+        if not sections["dimensions"]:
+            board.card_sections = {**sections, "dimensions": True}
+            board.save(update_fields=["card_sections"])
 
 
 def extract_mentions(text: str) -> set:

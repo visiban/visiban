@@ -168,6 +168,20 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(dimensionsLockReason(makeBoard())).toBeNull()
   })
 
+  it('refuses Dimensions while a stage tracks a dimension (owner ruling 2026-12-05)', () => {
+    const onUpdate = vi.fn()
+    const track = { id: 9, field_definition: 3, name: 'Security', position: 0 }
+    const one = makeBoard({ columns: [{ id: 1, name: 'Review', tracks: [track] }] as unknown as BoardFull['columns'] })
+    expect(dimensionsLockReason(one)).toBe('Review tracks a dimension. Remove the stage tracks in the stage settings first.')
+    const two = makeBoard({ columns: [{ id: 1, name: 'Review', tracks: [track] }, { id: 2, name: 'QA', tracks: [track] }, { id: 3, name: 'Done', tracks: [] }] as unknown as BoardFull['columns'] })
+    expect(dimensionsLockReason(two)).toBe('Review, QA track a dimension. Remove the stage tracks in the stage settings first.')
+    render(<CardSectionsSettings board={one} isAdmin onUpdate={onUpdate} />)
+    expect(sw('dimensions')).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('switch', { name: 'Dimensions' })).toHaveAccessibleDescription(/Review tracks a dimension/)
+    fireEvent.click(sw('dimensions'))
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
+
   it('warns how many cards keep saved values in a section that is off', () => {
     const board = makeBoard({
       card_sections: { ...ALL_SECTIONS_ON, weight: false, due_date: false } as CardSections,

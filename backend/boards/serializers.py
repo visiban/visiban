@@ -5716,6 +5716,11 @@ CARD_SECTIONS_DIMENSIONS_LOCKED_MSG = (
     "dimension to be done. Change the entry requirements in Rules & limits first."
 )
 
+CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG = (
+    "Dimensions cannot be turned off while a stage on this board tracks a dimension. "
+    "Remove the stage tracks in the stage settings first."
+)
+
 
 class CardSectionsSchemaSerializer(serializers.Serializer):
     """OpenAPI shape of ``Board.card_sections`` (#2891): eight fixed boolean keys.
@@ -6317,8 +6322,8 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
         ``instance`` is the row ``perform_update`` reloaded under the board
         lock, so two admins each flipping a different switch both land. Turning
         Dimensions off is refused while an entry requirement on this board needs
-        a dimension to be done (#2831): without the dimension that condition
-        could not be seen. The other switches are never refused (display only).
+        a dimension to be done (#2831), or while a stage tracks a dimension
+        (owner ruling 2026-12-05): without the dimension neither could be seen. The other switches are never refused (display only).
         """
         if "card_sections" in validated_data:
             sections = self._without_child_cards_mirror(
@@ -6327,10 +6332,16 @@ class BoardSerializer(AutoHealthBoardFieldsMixin, HealthStatusFieldsMixin, seria
             )
             current = stored_card_sections(instance.card_sections)
             merged = {**current, **sections}
-            if current["dimensions"] and not merged["dimensions"] and ColumnEntryRequirement.objects.filter(
-                column__board=instance, operator=ColumnEntryRequirement.Operator.SATISFIED,
-            ).exists():
-                raise serializers.ValidationError({"card_sections": [CARD_SECTIONS_DIMENSIONS_LOCKED_MSG]})
+            if current["dimensions"] and not merged["dimensions"]:
+                if ColumnEntryRequirement.objects.filter(
+                    column__board=instance, operator=ColumnEntryRequirement.Operator.SATISFIED,
+                ).exists():
+                    raise serializers.ValidationError({"card_sections": [CARD_SECTIONS_DIMENSIONS_LOCKED_MSG]})
+                # A stage track shows a dimension per card (owner ruling
+                # 2026-12-05, like the #2730 per-field toggle): with Dimensions
+                # off the track would show values nobody can see or set.
+                if StageTrack.objects.filter(column__board=instance).exists():
+                    raise serializers.ValidationError({"card_sections": [CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG]})
             validated_data["card_sections"] = merged
         return super().update(instance, validated_data)
 

@@ -22,7 +22,7 @@ from boards.card_sections import (
 )
 from boards.models import (
     Board, BoardMembership, BoardSettingChange, Card, CardChecklist, Column, ColumnEntryRequirement,
-    CustomFieldDefinition, Swimlane,
+    CustomFieldDefinition, StageTrack, Swimlane,
 )
 from boards.serializers import CARD_SECTIONS_DIMENSIONS_LOCKED_MSG, BoardSerializer
 from boards.tests.conftest import _make_board
@@ -490,3 +490,116 @@ class DimensionsOffRefusesNewRequirementTests(_Base):
         resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
         self.assertEqual(resp.status_code, 201, resp.content)
         self.assertFalse(Board.objects.get(pk=resp.json()["id"]).card_sections["dimensions"])
+
+
+class DimensionsStageTrackTests(_Base):
+    """The Dimensions switch and stage tracks exclude each other (owner ruling 2026-12-05)."""
+
+    def setUp(self):
+        super().setUp()
+        self.field = CustomFieldDefinition.objects.create(
+            board=self.board, name="Security", field_type="dropdown", choices_json=["Done", "Not applicable"],
+            is_dimension=True, choice_resolutions={"Done": "satisfied", "Not applicable": "not_applicable"},
+        )
+        self.other = CustomFieldDefinition.objects.create(
+            board=self.board, name="Legal", field_type="dropdown", choices_json=["Done", "Not applicable"], position=1,
+            is_dimension=True, choice_resolutions={"Done": "satisfied", "Not applicable": "not_applicable"},
+        )
+
+    def put_tracks(self, fields):
+        return self.client.put(
+            f"/api/v1/boards/{self.board.pk}/columns/{self.done.pk}/stage/",
+            {"tracks": [f.pk for f in fields]}, format="json",
+        )
+
+    def switch_off(self):
+        Board.objects.filter(pk=self.board.pk).update(card_sections={**STORED_ON, "dimensions": False})
+
+    def test_switch_off_refused_while_a_stage_track_exists(self):
+        from boards.serializers import CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG
+
+        StageTrack.objects.create(column=self.done, field_definition=self.field, position=0)
+        resp = self.patch({"dimensions": False})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["card_sections"], [CARD_SECTIONS_DIMENSIONS_TRACKS_LOCKED_MSG])
+        self.board.refresh_from_db()
+        self.assertTrue(stored_card_sections(self.board.card_sections)["dimensions"])
+
+    def test_switch_off_allowed_without_a_track(self):
+        self.assertEqual(self.patch({"dimensions": False}).status_code, 200)
+
+    def test_new_track_refused_while_dimensions_off(self):
+        from boards.services.stages import DIMENSIONS_OFF_TRACK_MSG
+
+        self.switch_off()
+        resp = self.put_tracks([self.field])
+        self.assertEqual(resp.status_code, 400, resp.content)
+        self.assertEqual(resp.json()["tracks"], [DIMENSIONS_OFF_TRACK_MSG])
+        self.assertFalse(StageTrack.objects.filter(column=self.done).exists())
+
+    def test_existing_tracks_can_be_reordered_and_removed_while_off(self):
+        StageTrack.objects.create(column=self.done, field_definition=self.field, position=0)
+        StageTrack.objects.create(column=self.done, field_definition=self.other, position=1)
+        self.switch_off()
+        self.assertEqual(self.put_tracks([self.other, self.field]).status_code, 200)
+        self.assertEqual(self.put_tracks([self.other]).status_code, 200)
+        self.assertEqual(self.put_tracks([self.other, self.field]).status_code, 400)
+
+    def test_new_track_allowed_while_dimensions_on(self):
+        self.assertEqual(self.put_tracks([self.field]).status_code, 200)
+
+    def test_switch_read_under_the_board_lock(self):
+        """The switch is read after the board row lock, so a switch that turned off before it is seen."""
+        from unittest import mock
+
+        from boards.services import stages as svc
+
+        real = svc._clean_tracks
+
+        def switch_off_then_clean(board, raw):
+            self.switch_off()
+            return real(board, raw)
+
+        with mock.patch.object(svc, "_clean_tracks", side_effect=switch_off_then_clean):
+            self.assertEqual(self.put_tracks([self.field]).status_code, 400)
+
+    def test_import_with_a_track_turns_dimensions_back_on(self):
+        from boards.views.import_export import DIMENSIONS_REENABLED_FOR_TRACKS_WARNING
+
+        StageTrack.objects.create(column=self.done, field_definition=self.field, position=0)
+        cache.clear()
+        data = json.loads(self.client.get(f"{self.url}export/?format=json").content)
+        data["card_sections"]["dimensions"] = False
+        cache.clear()
+        upload = SimpleUploadedFile("b.json", json.dumps(data).encode(), content_type="application/json")
+        resp = self.client.post("/api/v1/boards/import/", {"file": upload}, format="multipart")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        board = Board.objects.get(pk=resp.json()["id"])
+        self.assertTrue(board.card_sections["dimensions"])
+        self.assertTrue(StageTrack.objects.filter(column__board=board).exists())
+        self.assertIn(DIMENSIONS_REENABLED_FOR_TRACKS_WARNING, json.dumps(resp.json()))
+
+    def test_template_with_a_track_turns_dimensions_back_on(self):
+        from types import SimpleNamespace
+
+        from boards.utils import create_template_columns
+
+        board = _make_board(self.admin)
+        Board.objects.filter(pk=board.pk).update(card_sections={**STORED_ON, "dimensions": False})
+        board.refresh_from_db()
+        create_template_columns(board, SimpleNamespace(columns_json=[{"name": "Review", "tracks": ["Security"]}]))
+        board.refresh_from_db()
+        self.assertTrue(StageTrack.objects.filter(column__board=board).exists())
+        self.assertTrue(stored_card_sections(board.card_sections)["dimensions"])
+
+    def test_template_without_a_track_keeps_dimensions_off(self):
+        from types import SimpleNamespace
+
+        from boards.utils import create_template_columns
+
+        board = _make_board(self.admin)
+        Board.objects.filter(pk=board.pk).update(card_sections={**STORED_ON, "dimensions": False})
+        board.refresh_from_db()
+        create_template_columns(board, SimpleNamespace(columns_json=[{"name": "Review"}]))
+        board.refresh_from_db()
+        self.assertFalse(stored_card_sections(board.card_sections)["dimensions"])

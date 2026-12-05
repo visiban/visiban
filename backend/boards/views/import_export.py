@@ -1002,22 +1002,35 @@ DIMENSIONS_REENABLED_WARNING = (
 )
 
 
-def _reenable_dimensions_for_requirements(board):
-    """Turn Dimensions back on when the file kept it off but has a ``satisfied`` requirement (#2891).
+DIMENSIONS_REENABLED_FOR_TRACKS_WARNING = (
+    "Dimensions was turned back on for this board: a stage in the file tracks a "
+    "dimension, and a stage track can't be shown with Dimensions off."
+)
 
-    The API refuses that combination in both directions (owner ruling
-    2026-12-05); an import keeps the requirement, the admin's rule, and turns
-    the display-only switch on rather than refusing the file. Returns the
-    warning to show, or an empty list.
+
+def _reenable_dimensions_for_requirements(board):
+    """Turn Dimensions back on when the file kept it off but has a ``satisfied``
+    requirement or a stage track (#2891).
+
+    The API refuses either combination in both directions (owner rulings
+    2026-12-05); an import keeps the requirement or track, the admin's rule,
+    and turns the display-only switch on rather than refusing the file.
+    Returns the warning to show, or an empty list.
     """
     sections = stored_card_sections(board.card_sections)
-    if sections["dimensions"] or not ColumnEntryRequirement.objects.filter(
+    if sections["dimensions"]:
+        return []
+    if ColumnEntryRequirement.objects.filter(
         column__board=board, operator=ColumnEntryRequirement.Operator.SATISFIED,
     ).exists():
+        warning = DIMENSIONS_REENABLED_WARNING
+    elif StageTrack.objects.filter(column__board=board).exists():
+        warning = DIMENSIONS_REENABLED_FOR_TRACKS_WARNING
+    else:
         return []
     board.card_sections = {**sections, "dimensions": True}
     board.save(update_fields=["card_sections"])
-    return [DIMENSIONS_REENABLED_WARNING]
+    return [warning]
 
 
 def _import_entry_requirements(col_data, column_map, field_map, field_set_map):

@@ -10,7 +10,7 @@ Open **Settings** in the board toolbar (or press `⌘,` / `Ctrl+,`). Board setti
 
 | Group | Sections |
 |---|---|
-| Board | Display, Rules & limits |
+| Board | Display, Cards, Rules & limits |
 | Fields | Card fields, Field sets, Swimlane fields |
 | Access | Members, Sharing (admins) |
 | Integrations | Webhooks (admins), Issue lens (admins, when enabled) |
@@ -19,6 +19,8 @@ Open **Settings** in the board toolbar (or press `⌘,` / `Ctrl+,`). Board setti
 Use the Up and Down arrow keys to move through the sidebar and Enter to open a section; Tab then moves into the section's panel. On a phone the sidebar is a **Section** menu above the panel.
 
 **Find a setting.** Type in the box at the top (for example `export`, `WIP` or `stale`). Matching settings are listed under it; press Enter or click one to open its section and highlight the control. If nothing matches, the box says so. Escape clears the search.
+
+**Cards** turns card sections (priority, due date, weight, checklist, relations, pull / merge requests, dimensions) on or off for the whole board; see [Card sections](board.md#card-sections).
 
 **Export** holds the export format and button, the export permission (who can export) and the export history. **Issue lens** and **Danger zone**, which used to share the Data tab, are now their own sections.
 

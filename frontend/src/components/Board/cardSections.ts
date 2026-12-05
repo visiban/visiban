@@ -97,11 +97,19 @@ export const CARD_SECTION_ROWS: RowSpec[] = [
   { key: "dimensions", name: "Dimensions", description: "Cross-board classification values.", where: "Face: summary only · Card: About", noun: "dimension", hasValue: (c, ids) => (c.custom_field_values ?? []).some((v) => ids.has(v.field_definition) && v.value !== "") },
 ];
 
-/** Why turning Dimensions off is refused, or null (#2831): the server's own rule. */
+/**
+ * Why turning Dimensions off is refused, or null: the server's own rules. An
+ * entry requirement that needs a dimension to be done (#2831), or a stage that
+ * tracks a dimension (owner ruling 2026-12-05).
+ */
 export function dimensionsLockReason(board: BoardFull): string | null {
   const columns = (board.columns ?? []).filter((c) => c.entry_requirements?.some((r) => r.operator === "satisfied")).map((c) => c.name);
-  return columns.length > 0
-    ? `Entry requirements on ${columns.join(", ")} need a dimension to be done. Change them in Rules & limits first.`
+  if (columns.length > 0) {
+    return `Entry requirements on ${columns.join(", ")} need a dimension to be done. Change them in Rules & limits first.`;
+  }
+  const stages = (board.columns ?? []).filter((c) => (c.tracks?.length ?? 0) > 0).map((c) => c.name);
+  return stages.length > 0
+    ? `${stages.join(", ")} ${stages.length === 1 ? "tracks" : "track"} a dimension. Remove the stage tracks in the stage settings first.`
     : null;
 }
 
