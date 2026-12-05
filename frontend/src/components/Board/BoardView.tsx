@@ -74,7 +74,15 @@ import { segmentPadding } from "../Common/segmentPadding";
 import { ExportIcon, HistoryIcon, OverlayIcon, PresetIcon } from "./toolbarIcons";
 import BoardViewMenu from "./BoardViewMenu";
 import FilterBar, { countActiveFilters, EMPTY_FILTER, isCustomFieldFilterActive } from "./FilterBar";
-import LaneOrderControl, { LaneSortBandSlot } from "./LaneOrderControl";
+import LaneOrderControl, { LaneLiveTag, LaneSortBandSlot } from "./LaneOrderControl";
+import { laneFrameOrigin, useLiveLaneOrder, type LiveLaneOrder } from "../../hooks/useLiveLaneOrder";
+import { useLaneReorder } from "./useLaneReorder";
+
+/** Escape during a card, column or lane drag cancels only the drag (above the lane pick-up at 22, below board popovers at 25). */
+const BOARD_DRAG_ESCAPE_PRIORITY = 23;
+import { useSaveBoardOrder } from "./useSaveBoardOrder";
+import { boardOrderFilterLabels, buildFilterChips } from "./filterChips";
+import type { BoardOrderEvent } from "../../utils/boardOrder";
 import { useLaneSort } from "../../hooks/useLaneSort";
 import { laneSortBandValue } from "../../utils/laneSort";
 import SavedFiltersDropdown from "./SavedFiltersDropdown";
@@ -125,7 +133,7 @@ import { useDeferredResync } from "../../hooks/useDeferredResync";
 import SectionErrorBoundary from "../SectionErrorBoundary";
 import BoardActivityDrawer from "./BoardActivityDrawer";
 import type { ActivityEntry, DrawerTab } from "./BoardActivityDrawer";
-import { ACTIVITY_FEED_LIMIT, createEntryId, mergeActivityFeeds, movementEntryId, useBoardActivityHistory } from "./boardActivityHistory";
+import { ACTIVITY_FEED_LIMIT, boardOrderActivityEntry, boardOrderEntryId, createEntryId, mergeActivityFeeds, movementEntryId, useBoardActivityHistory } from "./boardActivityHistory";
 import { useCardSearch } from "../../hooks/useCardSearch";
 import { todayInTimezone } from "../../utils/date";
 import { useGridOverlayPref } from "../../hooks/useGridOverlayPref";
@@ -483,9 +491,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     mergeBoardState,
     applyCardParents,
     applyCardChildrenRollups,
-    silentReload,
+    silentReload: silentReloadFromContext,
     getLastFullFetchAt,
   } = useBoardContext();
+  // #2700 — a refetch no socket frame asked for (tab focus, reconnect resync) brings other people's
+  // changes: the live lane order holds them, and never applies them over a frozen order.
+  const liveLanesRef = useRef<Pick<LiveLaneOrder, "noteRemote" | "noteReload" | "noteBoardOrderChange"> | null>(null);
+  const silentReload = useCallback(() => {
+    liveLanesRef.current?.noteReload(silentReloadFromContext());
+  }, [silentReloadFromContext]);
   // Backstop for #2325: every Move path (drag, menus, bulk, peek/detail forms, the entry
   // checklist, "Move anyway") ends in one of these two. A control that was already open
   // when the socket dropped still reaches them, so they refuse while moves are paused. The ref
@@ -1341,6 +1355,13 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         headline: "joined the board",
         detail: "",
       };
+    } else if (event.event === "swimlane.reordered" && (d as { board_order?: unknown }).board_order) {
+      // #2699 — a change to the shared order is recorded; a personal sort never reaches the server.
+      const bo = (d as { board_order: BoardOrderEvent }).board_order;
+      entry = boardOrderActivityEntry(bo, {
+        id: event.event_id !== undefined ? boardOrderEntryId(event.event_id) : crypto.randomUUID(),
+        timestamp: new Date(),
+      });
     } else if (event.event === "member.removed") {
       entry = {
         id: crypto.randomUUID(),
@@ -1356,7 +1377,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     }
   }, []);
 
+  // #2700 — a frame's change to the lane order is someone else's: held under the live hold rule.
+  const pickedLaneRef = useRef<number | null>(null);
+  const currentUserIdRef = useRef<number | undefined>(undefined);
+  currentUserIdRef.current = currentUser?.id;
   const combinedSocketHandler = useCallback((event: BoardEvent) => {
+    const origin = laneFrameOrigin(event, currentUserIdRef.current);
+    if (origin.remote) {
+      liveLanesRef.current?.noteRemote();
+      if (origin.boardOrderAuthor !== undefined) liveLanesRef.current?.noteBoardOrderChange(origin.boardOrderAuthor);
+    }
     handleSocketEvent(event);
     collectActivityEvent(event);
   }, [handleSocketEvent, collectActivityEvent]);
@@ -2616,6 +2646,15 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     return false;
   }, 15);
 
+  // A card, column or lane drag in progress owns Escape. dnd-kit's mouse and touch sensors cancel
+  // the drag from their own window keydown listener, which the escape stack never sees, so without
+  // this entry the same press fell through to the page-level handler (0) and navigated back,
+  // leaving the board mid-drag. Above the lane pick-up (22) and every board layer below it, so one
+  // Escape cancels the drag and nothing else.
+  useEscapeStack(() => {
+    if (activeCard === null && activeColumn === null && activeSwimlane === null) return false;
+  }, BOARD_DRAG_ESCAPE_PRIORITY);
+
   // Priority 12 — above selection-clear (10), below view-toggle (15).
   useEscapeStack(() => {
     if (focusedSwimlaneId === null) return false;
@@ -2949,6 +2988,16 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setSearchParams,
   });
   const laneSortOption = laneSort.sort ? laneSort.options.find((o) => o.key === laneSort.sort?.key) : undefined;
+  // #2700 — the order on screen: own changes at once, others' held while the viewer is busy.
+  const liveLanes = useLiveLaneOrder({
+    ordered: laneSort.ordered,
+    sortOn: !!laneSort.sort,
+    boardOrderIds: useMemo(() => board.swimlanes.map((s) => s.id), [board.swimlanes]),
+    // A lane in hand (dragged, or picked up with Space) is busy too: another admin's order must not move it.
+    isBusy: () => activeCard !== null || selectedCard !== null || activeSwimlane !== null || pickedLaneRef.current !== null,
+    resetToBoardOrder: () => laneSort.setSort(null),
+  });
+  liveLanesRef.current = liveLanes;
   // Every lane is hidden by the rules, by "hide unmatched", or one each. Requires the rules to hide at
   // least one lane: with none hidden by rules, an all-unmatched board is the no-match panel's job.
   // "Hide unmatched" completes the set only while some card matches: when no card matches, the no-match
@@ -2959,6 +3008,41 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
   const allLanesFilteredOut = board.swimlanes.length > 0 && laneFilterHiddenIds.size > 0
     && board.swimlanes.every((s) => laneHiddenByRulesOrUnmatched(s.id));
   const hiddenLaneTotal = board.swimlanes.filter((s) => laneHiddenByRulesOrUnmatched(s.id)).length;
+  // #2699 — "Save as board order": the lanes the filters hide are saved too, and the dialog names the card filters.
+  const hiddenLaneIdSet = useMemo(
+    () => new Set(board.swimlanes.filter((s) => laneHiddenByRulesOrUnmatched(s.id)).map((s) => s.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- laneHiddenByRulesOrUnmatched is rebuilt each render from these inputs
+    [board.swimlanes, laneFilterHiddenIds, unmatchedLaneIds, unmatchedCompletesLanes],
+  );
+  const cardFilterLabels = useMemo(
+    () => boardOrderFilterLabels(buildFilterChips(board, effectiveFilters, () => {}, userDateFormat), effectiveFilters.parentFilter),
+    [board, effectiveFilters, userDateFormat],
+  );
+  const saveBoardOrder = useSaveBoardOrder({
+    boardId: board.id,
+    swimlanes: board.swimlanes,
+    laneSort,
+    memberCount: board.members?.length ?? 0,
+    hiddenLaneIds: hiddenLaneIdSet,
+    cardFilterLabels: cardFilterLabels.shown,
+    cardFilterRecord: cardFilterLabels.sent,
+    applySwimlaneOrder: onSwimlaneOrderApplied,
+    notify: notifyToast,
+    // #2700 — a held or frozen live order is the order shown, so it is the order saved.
+    shownOrder: liveLanes.displayed,
+  });
+  // #2701 — manual lane reorder from the handle: keys, announced results, Undo, the sorted prompt.
+  const laneReorderVisibleIds = useMemo(() => liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id)).map((s) => s.id), [liveLanes.displayed, renderHiddenSwimlaneIds]);
+  const laneReorder = useLaneReorder({
+    boardId: board.id,
+    swimlanes: board.swimlanes,
+    visibleIds: laneReorderVisibleIds,
+    laneSort,
+    memberCount: board.members?.length ?? 0,
+    applySwimlaneOrder: onSwimlaneOrderApplied,
+    notify: notifyToast,
+  });
+  pickedLaneRef.current = laneReorder.pickedLaneId;
   // The collapsed-lanes strip counts only lanes the reader can see collapsed:
   // focus collapses every other lane, including ones the lane rules or "hide unmatched" hide (#2251).
   const visibleCollapsedLaneCount = useMemo(
@@ -3440,6 +3524,20 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
     setDndAnnouncement(`Over column '${col.name}', swimlane '${swim.name}'${suffix}`);
   };
 
+  // Escape (or a lost pointer) ends a drag with no drop. Without this the drag state stays set: every
+  // lane stays collapsed under a lane drag, and the drag overlay stays on screen.
+  const handleDragCancel = () => {
+    const wasCard = activeCard !== null;
+    setActiveColumn(null);
+    setActiveSwimlane(null);
+    setActiveCard(null);
+    if (dndHoverThrottleRef.current) {
+      clearTimeout(dndHoverThrottleRef.current);
+      dndHoverThrottleRef.current = null;
+    }
+    setDndAnnouncement(wasCard ? "Move canceled, card returned to original position" : "Move canceled");
+  };
+
   const handleDragEnd = (e: DragEndEvent) => {
     const { over, active } = e;
     const activeId = String(active.id);
@@ -3494,9 +3592,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       const newIndex = board.swimlanes.findIndex((s) => `swim:${s.id}` === overId);
       if (oldIndex === -1 || newIndex === -1) return;
       const reordered = arrayMove(board.swimlanes, oldIndex, newIndex);
-      // onSwimlanesReordered (useBoard.reorderSwimlanes) does its own optimistic
-      // update + rollback on failure and never rejects.
-      void onSwimlanesReordered(reordered.map((s) => s.id));
+      // #2701 — the same save, Activity entry, toast and Undo as a keyboard move.
+      laneReorder.commitDrag(Number(activeId.slice(5)), reordered.map((s) => s.id));
       return;
     }
 
@@ -4183,8 +4280,10 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
       {/* #2698 — the Lanes control: this viewer's lane order (board order or a personal sort).
           Below sm it is a full-width row and the popover is a bottom sheet (#2702). */}
       {laneOrderShown && (
-        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={(ids) => { void onSwimlanesReordered(ids); }} />
+        <LaneOrderControl state={laneSort} lanes={board.swimlanes} isAdmin={isAdmin} hiddenLaneCount={hiddenLaneTotal} memberCount={board.members?.length} filterNotice={laneNotice ? { text: laneNotice, onEdit: () => openLaneFilters(), onDismiss: dismissLaneNotice } : null} onReorderLanes={laneReorder.commitOrder} onSaveAsBoardOrder={isAdmin ? saveBoardOrder.open : undefined} live={liveLanes} />
       )}
+      {laneReorder.prompt}
+      {saveBoardOrder.dialog}
       {/* #2205 — every lane filtered out; takes precedence over the card empty state. */}
       {allLanesFilteredOut && (
         <div role="status" className="mx-4 mt-2 px-4 py-2 bg-surface border border-line rounded-lg text-fg-tertiary text-sm flex items-center gap-3">
@@ -4334,7 +4433,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
         </SectionErrorBoundary>
       ) : (
       <SectionErrorBoundary section="Board grid">
-      <DndContext sensors={selectedCard || peekCardId !== null || isPhone || movesPaused ? noSensors : sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} collisionDetection={collisionDetection}>
+      <DndContext sensors={selectedCard || peekCardId !== null || isPhone || movesPaused ? noSensors : sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel} collisionDetection={collisionDetection}>
         {/* flex-row wrapper lets the activity drawer sit alongside the scroll container */}
         <div className="relative flex flex-row flex-1 min-h-0 overflow-hidden">
         {/*
@@ -4413,7 +4512,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               allSwimlanes={board.swimlanes}
               // The drag handlers' reorder paths: same endpoints, optimistic update and rollback.
               onColumnsReordered={(ids) => { void onColumnsReordered(ids); }}
-              onSwimlanesReordered={(ids) => { void onSwimlanesReordered(ids); }}
+              // #2701 — a manual lane move: Activity entry, expected order and 409 handling, as a drag.
+              onSwimlanesReordered={laneReorder.commitOrder}
               hardWipEnforced={board.enforce_wip_hard}
               healthAutoEnabled={board.health_auto_enabled}
               showWipAtLimit={board.show_wip_at_limit}
@@ -4506,7 +4606,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             // so that DnD reordering remains functional even in focus mode.
             <SortableContext items={board.swimlanes.map((s) => `swim:${s.id}`)} strategy={verticalListSortingStrategy}>
               {(() => {
-                const visible = laneSort.ordered.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                const visible = liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 return visible.map((swimlane, idx) => (
                   <React.Fragment key={swimlane.id}>
                     <RowSeparator
@@ -4523,14 +4623,24 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                     <SwimlaneRow
                       healthAutoEnabled={board.health_auto_enabled}
                       swimlane={swimlane}
+                      outlined={liveLanes.outlined.has(swimlane.id)}
+                      reorder={{
+                        sorted: !!laneSort.sort,
+                        picked: laneReorder.pickedLaneId === swimlane.id,
+                        onKeyDown: (e) => laneReorder.onHandleKeyDown(e, swimlane),
+                        onPress: (anchor) => laneReorder.onHandlePress(swimlane, anchor),
+                        onBlur: () => laneReorder.onHandleBlur(swimlane),
+                      }}
                       sortBand={laneSort.sort ? (
                         <LaneSortBandSlot
                           lane={swimlane}
                           value={laneSortBandValue(swimlane, laneSortOption, laneSort.ctx)}
                           pinned={laneSort.sort.pins.includes(swimlane.id)}
                           onTogglePin={() => laneSort.togglePin(swimlane)}
+                          liveTag={liveLanes.tags.get(swimlane.id)}
+                          outlined={liveLanes.outlined.has(swimlane.id)}
                         />
-                      ) : undefined}
+                      ) : liveLanes.tags.has(swimlane.id) ? <LaneLiveTag text={liveLanes.tags.get(swimlane.id)!} outlined={liveLanes.outlined.has(swimlane.id)} /> : undefined}
                       gridTemplate={gridTemplate}
                       colWidths={colWidths}
                       setColumnWidth={setColumnWidth}
@@ -4567,7 +4677,8 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
                       onCardAdded={onCardAdded}
                       onSwimlaneUpdated={handleLocalSwimlaneUpdated}
                       onSwimlaneDeleted={onSwimlaneDeleted}
-                      collapsed={collapsedSwimlaneIds.has(swimlane.id)}
+                      // #2701 — lanes collapse to their headers during a lane drag, so a long board fits on screen.
+                      collapsed={collapsedSwimlaneIds.has(swimlane.id) || activeSwimlane !== null}
                       onToggleCollapse={() => toggleCollapsedSwimlane(swimlane.id)}
                       onFocus={enterFocus}
                       onExitFocus={exitFocus}
@@ -4603,7 +4714,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
               })()}
               {/* Bottom separator — resizes the last swimlane */}
               {(() => {
-                const visible = laneSort.ordered.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
+                const visible = liveLanes.displayed.filter((s) => !renderHiddenSwimlaneIds.has(s.id));
                 const last = visible[visible.length - 1];
                 return (
                   <RowSeparator
@@ -4656,6 +4767,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             historyStatus={savedActivity.status}
             onRetryHistory={savedActivity.retry}
             truncated={savedActivity.truncated || drawerFeed.truncated}
+            onRestoreBoardOrder={isAdmin ? saveBoardOrder.openRestore : undefined}
             onClose={() => setDrawerOpen(false)}
             // Keep every other param: the lane sort (lsort*) survives a view switch (#2698).
             onOpenHistory={() => setSearchParams((prev) => { prev.set("view", "history"); return prev; }, { replace: true })}
@@ -4695,7 +4807,7 @@ export default function BoardView({ onBoardDeleted, userTimezone = "", userDateF
             </div>
           )}
           {activeSwimlane && (
-            <div className="px-3 py-3 border border-info bg-surface rounded shadow-xl opacity-90 flex items-center gap-2 w-64">
+            <div data-testid="swimlane-drag-overlay" className="px-3 py-3 border border-info bg-surface rounded shadow-xl opacity-90 flex items-center gap-2 w-64">
               <span className="w-3 h-3 rounded-[3px] shrink-0" style={{ backgroundColor: activeSwimlane.color }} />
               <span className="font-semibold text-fg text-sm truncate">{activeSwimlane.name}</span>
             </div>

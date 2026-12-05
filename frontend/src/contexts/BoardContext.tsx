@@ -12,7 +12,8 @@ export interface BoardContextType {
   /** Board is deleted or inaccessible (404/403, #2041). */
   unavailable?: boolean;
   reload: () => void;
-  silentReload: () => void;
+  /** Settles once the refetched board is applied; callers may ignore it. */
+  silentReload: () => void | Promise<void>;
   /**
    * When the latest `/full/` response was applied (Date.now()), or null before
    * the first. BoardView reads it on the socket's first open to decide whether

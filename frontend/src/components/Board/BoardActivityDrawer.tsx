@@ -8,17 +8,21 @@ import { useIsLargeViewport } from "../../hooks/useIsLargeViewport";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import Avatar from "../Common/Avatar";
 import { ACTIVITY_FEED_LIMIT } from "./boardActivityHistory";
+import { buttonClasses } from "../Page/buttonClasses";
 import type { ActivityHistoryStatus } from "./boardActivityHistory";
 
 export type ActivityEntry = {
   id: string;
   timestamp: Date;
-  kind: "move" | "create" | "member";
+  /** "board": a change to the shared board order (#2699). */
+  kind: "move" | "create" | "member" | "board";
   actor: string;
   headline: string;
   detail: string;
   /** Card title for move/create rows; the row's primary line (#2316). Absent for member rows. */
   subject?: string;
+  /** "board" rows: the lane ids in the order the change replaced, for Restore previous board order (#2699). */
+  previousOrder?: number[];
 };
 
 /** The drawer's two top-level tabs (#2274). */
@@ -49,6 +53,12 @@ interface Props {
   truncated?: boolean;
   /** Current time supplier — injected only for deterministic tests. */
   now?: () => number;
+  /**
+   * Opens "Restore previous board order" for a board-order row (#2699, canvas 3f).
+   * Passed only to users who may reorder lanes; without it the row has no button.
+   * `restoreFocusTo` finds the row's button again for when the dialog closes.
+   */
+  onRestoreBoardOrder?: (previousOrder: number[], restoreFocusTo: () => HTMLElement | null) => void;
 }
 
 // Window sizes in milliseconds; 24h is the default per #746 AC.
@@ -93,7 +103,7 @@ const DRAWER_TABS: { id: DrawerTab; label: string }[] = [
 
 export default function BoardActivityDrawer({
   feed, onClose, onOpenHistory, tab: drawerTab = "recent", onTabChange, archivedContent,
-  historyStatus = "ready", onRetryHistory, truncated = false, now = Date.now,
+  historyStatus = "ready", onRetryHistory, truncated = false, now = Date.now, onRestoreBoardOrder,
 }: Props) {
   const tabRefs = useRef<Record<DrawerTab, HTMLButtonElement | null>>({ recent: null, archived: null });
   // Roving tabindex + arrow keys: a real ARIA tabs widget (frontend/CLAUDE.md § active state).
@@ -422,6 +432,19 @@ export default function BoardActivityDrawer({
                     <div className="text-fg truncate">{primary}</div>
                     {lines.filter(Boolean).map((l, i) => <div key={i} className="text-fg-secondary text-xs">{l}</div>)}
                     {entry.subject && <span className="sr-only">by {entry.actor}</span>}
+                    {entry.kind === "board" && entry.previousOrder && onRestoreBoardOrder && (
+                      <button
+                        type="button"
+                        data-restore-board-order={entry.id}
+                        className={`${buttonClasses("secondary")} mt-1.5`}
+                        onClick={() => {
+                          const id = entry.id;
+                          onRestoreBoardOrder(entry.previousOrder ?? [], () => document.querySelector<HTMLElement>(`[data-restore-board-order="${CSS.escape(id)}"]`));
+                        }}
+                      >
+                        Restore previous board order
+                      </button>
+                    )}
                   </div>
                   <time dateTime={entry.timestamp.toISOString()} className="text-xs text-fg-muted shrink-0 whitespace-nowrap">
                     {formatRelativeTime(entry.timestamp.toISOString())}

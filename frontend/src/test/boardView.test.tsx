@@ -4,6 +4,7 @@ import { render, screen, act, fireEvent, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { getRememberedCardDetailTab, rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import BoardView from '../components/Board/BoardView'
+import { useEscapeStack } from '../hooks/useEscapeStack'
 import { ToastProvider } from '../contexts/ToastContext'
 import CustomFieldQuickEditPopover from '../components/Card/CustomFieldQuickEditPopover'
 import InlineBoardName from '../components/Board/InlineBoardName'
@@ -24,17 +25,19 @@ const mockSetSearchParams = vi.fn()
 // Capture DndContext props (onDragStart, onDragEnd, collisionDetection) so tests can invoke them directly.
 let capturedOnDragStart: ((e: DragStartEvent) => void) | undefined
 let capturedOnDragEnd: ((e: DragEndEvent) => void) | undefined
+let capturedOnDragCancel: (() => void) | undefined
 let capturedOnDragOver: ((e: DragOverEvent) => void) | undefined
 let capturedCollisionDetection: ((args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>) | undefined
 let capturedSensors: unknown[] | undefined
 
 import { loadRecent } from '../utils/filterRecent'
 vi.mock('@dnd-kit/core', () => ({
-  DndContext: ({ children, onDragStart, onDragEnd, onDragOver, collisionDetection, sensors }: { children: React.ReactNode; onDragStart?: (e: DragStartEvent) => void; onDragEnd?: (e: DragEndEvent) => void; onDragOver?: (e: DragOverEvent) => void; collisionDetection?: (args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>; sensors?: unknown[] }) => {
+  DndContext: ({ children, onDragStart, onDragEnd, onDragCancel, onDragOver, collisionDetection, sensors }: { children: React.ReactNode; onDragStart?: (e: DragStartEvent) => void; onDragEnd?: (e: DragEndEvent) => void; onDragCancel?: () => void; onDragOver?: (e: DragOverEvent) => void; collisionDetection?: (args: Parameters<CollisionDetection>[0]) => ReturnType<CollisionDetection>; sensors?: unknown[] }) => {
     capturedSensors = sensors
     capturedOnDragStart = onDragStart
     capturedOnDragOver = onDragOver
     capturedOnDragEnd = onDragEnd
+    capturedOnDragCancel = onDragCancel
     capturedCollisionDetection = collisionDetection
     return <div>{children}</div>
   },
@@ -105,10 +108,13 @@ vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   // The Activity drawer loads saved moves on first open (#2596).
   getBoardMovements: vi.fn().mockResolvedValue({ results: [], count: 0, offset: 0, page_size: 50 }),
+  getBoardEvents: vi.fn().mockResolvedValue({ results: [], next_cursor: null }),
   exportBoardJson: vi.fn(),
   // CommandPalette fetches board list when opened; resolve with empty list so tests
   // that open the palette don't hit an unmocked API call.
   listBoards: vi.fn(() => Promise.resolve([])),
+  // A lane drag saves as a manual board-order change (#2701).
+  saveBoardOrder: vi.fn((_board: number, order: number[]) => Promise.resolve(order.map((id, position) => ({ id, position })))),
 }))
 
 vi.mock('../components/Board/SummaryView', () => ({
@@ -158,10 +164,11 @@ vi.mock('../components/Board/ColumnHeader', async () => {
 // existing per-board write gate) so tests can assert on it without rendering the
 // real SwimlaneRow tree.
 vi.mock('../components/Board/SwimlaneRow', () => ({
-  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated }: { swimlane: { id: number; name: string }; gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
+  default: ({ swimlane, gridTemplate, collapsed, cards, onFocus, onExitFocus, isFocused, compact, canEdit, onEditFieldOrder, hideRowChipFieldNames, onToggleCardSelection, currentCardId, onOpenCardMenu, contextTargetCardId, onSwimlaneUpdated, reorder }: { swimlane: { id: number; name: string }; reorder?: { picked: boolean; onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => void };  gridTemplate?: string; collapsed?: boolean; onSwimlaneUpdated?: (s: { id: number; name: string }) => void; cards?: { id: number }[]; onFocus?: (id: number) => void; onExitFocus?: () => void; isFocused?: boolean; compact?: boolean; canEdit?: boolean; onEditFieldOrder?: () => void; hideRowChipFieldNames?: boolean; onToggleCardSelection?: (cardId: number) => void; currentCardId?: number | null; onOpenCardMenu?: (card: never, anchor: { top: number; bottom: number; left: number }) => void; contextTargetCardId?: number | null }) => {
     return (
       <div data-testid={`swim-${swimlane.id}`} data-grid-template={gridTemplate} data-swimlane-id={swimlane.id} data-current-card-id={String(currentCardId ?? '')} data-context-target={String(contextTargetCardId ?? '')} data-focused={String(isFocused ?? false)} data-collapsed={String(collapsed ?? false)} data-compact={String(compact ?? false)} data-can-edit={String(canEdit ?? false)} data-hide-row-chip-names={String(hideRowChipFieldNames ?? false)}>
         {swimlane.name}
+        {reorder && <button type="button" data-lane-handle={swimlane.id} aria-label={`Reorder ${swimlane.name}`} aria-pressed={reorder.picked || undefined} onKeyDown={reorder.onKeyDown}>Handle</button>}
         <button data-testid={`focus-btn-${swimlane.id}`} onClick={() => onFocus?.(swimlane.id)}>Focus</button>
         <button data-testid={`exit-focus-btn-${swimlane.id}`} onClick={() => onExitFocus?.()}>ExitFocusMock</button>
         {onSwimlaneUpdated && <button data-testid={`lane-updated-${swimlane.id}`} onClick={() => onSwimlaneUpdated(swimlane)}>LaneUpdatedMock</button>}
@@ -3744,6 +3751,49 @@ describe('BoardView', () => {
     })
   })
 
+  describe('drag cancel (Escape)', () => {
+    // #2701 — dnd-kit's mouse sensor cancels on Escape from its own listener; the escape stack must not
+    // also hand the press to the page-level handler (priority 0), which navigates back.
+    function PageBack({ onBack }: { onBack: () => void }) {
+      useEscapeStack(() => { onBack() }, 0)
+      return null
+    }
+
+    it.each([['lane', 'swim:20'], ['column', 'col:10'], ['card', '1']])('Escape during a %s drag does not reach the page-level go-back', (_kind, id) => {
+      const onBack = vi.fn()
+      const card = {
+        id: 1, uid: 'carduid00001', column: 10, swimlane: 20, title: 'Dragged Card', description: '', priority: 'medium' as const,
+        assignee: null, labels: [], due_date: null, weight: 1, position: 0, created_by: null, created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z', last_moved_at: '2026-01-01T00:00:00Z',
+      }
+      mockBoardContextValue = defaultContext({ board: makeBoard({ cards: [card as unknown as BoardFull['cards'][number]] }) })
+      render(<><BoardView {...defaultProps()} /><PageBack onBack={onBack} /></>)
+      act(() => { capturedOnDragStart!({ active: { id, data: { current: {} } } } as unknown as DragStartEvent) })
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onBack).not.toHaveBeenCalled()
+      act(() => { capturedOnDragCancel!() })
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onBack).toHaveBeenCalledTimes(1)
+    })
+
+    it('a canceled lane drag clears the dragged lane: no overlay, and it says the move was canceled', () => {
+      render(<BoardView {...defaultProps()} />)
+      act(() => { capturedOnDragStart!({ active: { id: 'swim:20' } } as unknown as DragStartEvent) })
+      expect(screen.getByTestId('swimlane-drag-overlay')).toBeInTheDocument()
+      act(() => { capturedOnDragCancel!() })
+      expect(screen.queryByTestId('swimlane-drag-overlay')).not.toBeInTheDocument()
+      expect(screen.getByText('Move canceled')).toBeInTheDocument()
+    })
+
+    it('a canceled column drag hides the trash hint again', () => {
+      render(<BoardView {...defaultProps()} />)
+      act(() => { capturedOnDragStart!({ active: { id: 'col:10' } } as unknown as DragStartEvent) })
+      expect(screen.getByText('Hold ⌥ to delete')).toBeInTheDocument()
+      act(() => { capturedOnDragCancel!() })
+      expect(screen.queryByText('Hold ⌥ to delete')).not.toBeInTheDocument()
+    })
+  })
+
   describe('drag-to-trash safety (#965)', () => {
     it('does not render the column trash zone before a column drag starts', () => {
       render(<BoardView {...defaultProps()} />)
@@ -5221,8 +5271,12 @@ describe('BoardView phone layout (#2277)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move column To Do later' }))
     expect(ctx.reorderColumns).toHaveBeenCalledWith([11, 10])
     fireEvent.click(screen.getByRole('button', { name: 'Lane actions for Customer A' }))
+    const { saveBoardOrder } = await import('../api/boards')
+    vi.mocked(saveBoardOrder).mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Move swimlane Customer A later' }))
-    expect(ctx.reorderSwimlanes).toHaveBeenCalledWith([21, 20])
+    // #2701 — a manual lane move: the board-order save with its expected order and Activity entry.
+    await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 20], [20, 21], { reason: 'manual' }))
+    expect(ctx.reorderSwimlanes).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Phone B'), { shiftKey: true })
     const sheet = await screen.findByTestId('card-peek-sheet')
     expect(within(sheet).getByRole('button', { name: 'Move later' })).toHaveAttribute('aria-disabled', 'true')
@@ -5517,17 +5571,72 @@ describe('BoardView leave warning and sub-column steps (#2278)', () => {
       expect(next.get('lsort_dir')).toBe('r')
     })
 
-    it('a lane drag-end writes the new order when no sort is on (control)', () => {
-      const reorderSwimlanes = setup('')
-      act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
-      expect(reorderSwimlanes).toHaveBeenCalledWith([21, 22, 20])
+    // #2700 — a lane in hand (dragged, or picked up with Space) is busy: a teammate's change waits.
+    describe('live lane order holds while a lane is in hand', () => {
+      const lanesNow = () => screen.getAllByTestId(/^swim-\d+$/).map((el) => el.getAttribute('data-swimlane-id'))
+      const renamed = (name: string) => makeBoard({ swimlanes: [sortLane(20, name), sortLane(21, 'Alpha'), sortLane(22, 'Mid')] as never })
+      const frame = () => act(() => { capturedSocketEvent!({ event: 'swimlane.updated', data: { id: 20 } }) })
+      afterEach(() => { vi.useRealTimers() })
+
+      it('a lane drag holds the re-sort until the drag ends (control: with nothing in hand it applies at once)', () => {
+        mockSearchParams = new URLSearchParams('lsort=name')
+        mockBoardContextValue = defaultContext({ board: renamed('Zed') })
+        const { rerender } = render(<BoardView {...defaultProps()} />)
+        vi.useFakeTimers()
+        expect(lanesNow()).toEqual(['21', '22', '20'])
+        // Control: nothing in hand, no recent input — the teammate's rename re-sorts at once.
+        frame()
+        mockBoardContextValue = defaultContext({ board: renamed('Beta') })
+        rerender(<BoardView {...defaultProps()} />)
+        expect(lanesNow()).toEqual(['21', '20', '22'])
+        // A lane drag in progress: the next change waits however long it takes.
+        act(() => { capturedOnDragStart!({ active: { id: 'swim:21', data: { current: {} } } } as unknown as DragStartEvent) })
+        frame()
+        mockBoardContextValue = defaultContext({ board: renamed('Aaa') })
+        rerender(<BoardView {...defaultProps()} />)
+        act(() => { vi.advanceTimersByTime(10_000) })
+        expect(lanesNow()).toEqual(['21', '20', '22'])
+        act(() => { capturedOnDragCancel!() })
+        act(() => { vi.advanceTimersByTime(1_000) })
+        expect(lanesNow()).toEqual(['20', '21', '22'])
+      })
+
+      it('a lane picked up with Space holds a new board order until it is put down', () => {
+        mockSearchParams = new URLSearchParams('')
+        mockBoardContextValue = defaultContext({ board: renamed('Zed') })
+        const { rerender } = render(<BoardView {...defaultProps()} />)
+        vi.useFakeTimers()
+        expect(lanesNow()).toEqual(['20', '21', '22'])
+        const handle = screen.getByRole('button', { name: 'Reorder Mid' })
+        act(() => { handle.focus() })
+        fireEvent.keyDown(handle, { key: ' ' })
+        expect(handle).toHaveAttribute('aria-pressed', 'true')
+        frame()
+        mockBoardContextValue = defaultContext({ board: makeBoard({ swimlanes: [sortLane(21, 'Alpha'), sortLane(20, 'Zed'), sortLane(22, 'Mid')] as never }) })
+        rerender(<BoardView {...defaultProps()} />)
+        // Well past the 2-second input hold: only the pick-up keeps it waiting.
+        act(() => { vi.advanceTimersByTime(10_000) })
+        expect(lanesNow()).toEqual(['20', '21', '22'])
+      })
     })
 
-    it('a lane drag-end while a sort is on sends no reorder write', () => {
+    it('a lane drag-end writes the new order when no sort is on (control)', async () => {
+      const { saveBoardOrder } = await import('../api/boards')
+      vi.mocked(saveBoardOrder).mockClear()
+      setup('')
+      act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
+      // #2701: the drop saves as a manual board-order change, with the toast and Undo of a keyboard move.
+      await waitFor(() => expect(saveBoardOrder).toHaveBeenCalledWith(expect.any(Number), [21, 22, 20], [20, 21, 22], { reason: 'manual' }))
+    })
+
+    it('a lane drag-end while a sort is on sends no reorder write', async () => {
       const reorderSwimlanes = setup('lsort=name')
       expect(screen.getAllByTestId(/^swim-\d+$/).map((el) => el.getAttribute('data-swimlane-id'))).toEqual(['21', '22', '20'])
+      const { saveBoardOrder } = await import('../api/boards')
+      vi.mocked(saveBoardOrder).mockClear()
       act(() => { capturedOnDragEnd!(dragLane(20, 22)) })
       expect(reorderSwimlanes).not.toHaveBeenCalled()
+      expect(saveBoardOrder).not.toHaveBeenCalled()
     })
 
     it('a separator above a sorted lane inserts at that lane\'s board-order index', async () => {

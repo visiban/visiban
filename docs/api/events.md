@@ -99,8 +99,9 @@ which match what the WebSocket sends that reader.
 |---|---|---|
 | `after` | `0` | Return only events with an `id` strictly greater than this. Pass the last `id` you processed. `0` (or omitted) starts at the oldest retained event. |
 | `limit` | `100` | Maximum events to return. Must be between `1` and `500`. |
+| `event` | every type | *(1.3+, #2699)* Only events of these types, comma-separated, at most 20 (for example `swimlane.reordered`). It narrows the rows you may already read; it never shows a row the feed would not. Paging, `next_cursor` and `410` work as without it, so a `410` can still mean an event of another type was pruned. A value that is not a list of dotted event types is a `400`. The Activity drawer uses `event=swimlane.reordered` to show saved board-order changes. |
 
-**Watch out:** Both parameters are validated, not clamped. A malformed `after` is a `400`, not a silent restart from the start of the feed, because a consumer that quietly replayed processed history would never notice. A `limit` outside the range is a `400` for the same reason: a consumer that asked for `10000` and silently got `500` would read `len(results) < limit` as "caught up" and stop paging with events unread.
+**Watch out:** `after` and `limit` are validated, not clamped. A malformed `after` is a `400`, not a silent restart from the start of the feed, because a consumer that quietly replayed processed history would never notice. A `limit` outside the range is a `400` for the same reason: a consumer that asked for `10000` and silently got `500` would read `len(results) < limit` as "caught up" and stop paging with events unread.
 
 **Response**
 
@@ -164,6 +165,7 @@ New cursor-paginated endpoints should name the response key `next_cursor` but do
 | Status | Body | Condition |
 |---|---|---|
 | `400 Bad Request` | `{"detail": "after must be an integer event id.", "code": "invalid_query_param"}` | `after` is not an integer, or is negative (`"after must not be negative."`). |
+| `400 Bad Request` | `{"detail": "event must be a comma-separated list of at most 20 event types, like swimlane.reordered.", "code": "invalid_query_param"}` | *(1.3+)* `event` has more than 20 entries, or an entry that is not a dotted lowercase name. A well-formed name that no event has is not an error; it matches no rows. |
 | `400 Bad Request` | `{"detail": "limit must be between 1 and 500.", "code": "invalid_query_param"}` | `limit` is not an integer (`"limit must be an integer."`), or is out of range. |
 | `404 Not Found` | — | No board with that id, or the requesting user has no access to it. |
 | `410 Gone` | `{"detail": "...", "code": "cursor_expired", "resync_url": "http://.../api/v1/boards/42/full/", "next_cursor": 84213}` | An event after the cursor that you could have read has been pruned, so the consumer has missed events it can no longer read. Re-sync via `resync_url`, then resume with `next_cursor` as `after`. `next_cursor` *(1.3+, #2058)* is the newest event id you can read, or the highest pruned position that counts for you, whichever is greater, taken when the `410` is sent (#2126). Resuming from it does not return `410` again unless a later prune removes events after it that you could have read, or your role changes (see the note below). |

@@ -2581,8 +2581,44 @@ Since 1.2, a request body that is not a JSON object returns `400 Bad Request`, a
 
 Since 1.3 (#2863), every entry must be a JSON integer: `"12"`, `1.5` and `true` are a `400` (they were read as ids before), and so is `1e999` (it returned `500`).
 
-**Request** `{ "order": [2, 1, 3] }`. `order` must be **exactly** this board's current swimlane IDs: every swimlane once, no duplicates, no ID from another board. A partial list, a duplicate, a foreign ID, or (on a board that has swimlanes) an empty list is rejected with `400` and body `{"order": ["..."]}`, never partially applied. *(Since 1.2, #1302 —
+**Request** `{ "order": [2, 1, 3] }`. `order` must be **exactly** this board's current swimlane IDs: every swimlane once, no duplicates, no ID from another board. A partial list, a duplicate, a foreign ID, or (on a board that has swimlanes) an empty list is rejected with `400` and body `{"order": "..."}`, never partially applied. *(Since 1.2, #1302 —
 same rule as checklist-item reorder, #1292.)*
+
+*(1.3+, #2699)* Two optional body fields back **Save as board order**. A request that sends neither behaves exactly as before, and the response is the reordered list either way.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `expected_order` | list of integers, optional | The board order (every swimlane ID, in position order) the client built its preview from. When it no longer matches the stored order, nothing is written and the response is `409`. |
+| `board_order` | object, optional | Why the order changed: `{"reason": "sort", "sort_field": "Card count", "card_filters": ["Label: Renewal"]}`, `{"reason": "undo"}`, `{"reason": "restore"}`, or *(1.3+, #2701)* `{"reason": "manual"}` for a lane moved by hand (drag or keyboard) so Activity lists the move. `sort_field` is required for `sort`; `card_filters` lists the card filters that shaped a card-based sort key (at most 20, each at most 200 characters). Every board member and webhook receives these strings in the event, so the web app sends generic text for a filter that names a card or lane on another board. An invalid value is a `400` and nothing is written. |
+
+Sending `null` for either field is the same as leaving it out. `sort_field` and each `card_filters` entry must be non-blank strings with no NUL character, and surrounding whitespace is trimmed. `sort_field` and `card_filters` are read only when `reason` is `sort`; for every other reason they are ignored and recorded as `null` and `[]`.
+
+When `board_order` is sent, the `swimlane.reordered` event (WebSocket frame and [change feed](events.md) row) gains a `board_order` object: the three fields above, plus `lanes_moved` (lanes whose place changed), `previous_order` (the IDs in the order they had before), `actor_name` and `actor_id`. `actor_name` is the acting user's display name (or username) **stored in the payload when the event is written**: it is what the name was then, and a later rename does not change it on older rows. `actor_id` is that user's ID (the same value as the change feed row's `actor_id`), so a client can tell its own change from a teammate's without comparing names.
+
+**Conflict** `409 Conflict`:
+
+```json
+{
+  "code": "board_order_changed",
+  "detail": "The board order changed since this preview was built.",
+  "changed_by": "Dana Okafor",
+  "swimlanes": [<SwimlaneSerializer>, ...]
+}
+```
+
+`changed_by` is the display name (or username) of whoever last created, deleted or reordered a lane, or `null` when none is recorded. `swimlanes` is the current order, for rebuilding the preview. The `expected_order` comparison runs before `order` is checked, so a stale preview gets this `409` even if `order` no longer lists the current lanes (for example, one was added or deleted).
+
+**Errors**
+
+| Status | Body | Condition |
+|---|---|---|
+| `400 Bad Request` | `{"order": "..."}` | `order` is not exactly this board's swimlane IDs |
+| `400 Bad Request` | `{"expected_order": "..."}` | `expected_order` is not a list of JSON integers |
+| `400 Bad Request` | `{"board_order": "..."}` | `board_order` is not an object, `reason` is unknown, or (for `sort`) `sort_field` or `card_filters` is invalid |
+| `401 Unauthorized` | `{"detail": "..."}` | Not authenticated |
+| `403 Forbidden` | `{"detail": "..."}` | Caller is below board admin |
+| `404 Not Found` | `{"detail": "..."}` | No such board, or the caller cannot access it |
+| `409 Conflict` | see above | `expected_order` is stale; nothing is written |
 
 ---
 

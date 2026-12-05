@@ -944,11 +944,13 @@ export function useBoard() {
   // to the user unless the board no longer exists or access was revoked.
   // Like `load`, it keeps the card writes that landed while it was in flight
   // (#2038, mergeFullSnapshot).
-  const silentReload = useCallback(() => {
+  // Returns the fetch, settled once its state is applied (or refused), so a caller can tell the
+  // board changes it brings from the viewer's own (#2700, the live lane order). It never rejects.
+  const silentReload = useCallback((): void | Promise<void> => {
     const seq = ++fetchSeqRef.current;
     const touches = startFetchTouches();
     archivedCountGen.current += 1;
-    getBoardFull(boardId)
+    return getBoardFull(boardId)
       .then((b) => {
         if (seq !== fetchSeqRef.current) return;
         loadPendingRef.current = false;

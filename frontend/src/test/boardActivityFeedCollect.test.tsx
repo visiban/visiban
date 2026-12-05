@@ -98,6 +98,7 @@ vi.mock('../api/boards', () => ({
   exportBoardCsv: vi.fn(),
   exportBoardJson: vi.fn(),
   getBoardMovements,
+  getBoardEvents: vi.fn().mockResolvedValue({ results: [], next_cursor: null }),
 }))
 vi.mock('../components/Board/SummaryView', () => ({ default: () => <div /> }))
 vi.mock('../components/Board/AnalyticsView', () => ({ default: () => <div /> }))
@@ -368,6 +369,34 @@ describe('BoardView.collectActivityEvent', () => {
     })
     await openDrawer()
     expect(screen.queryAllByTestId('activity-entry')).toHaveLength(0)
+  })
+
+  // #2699: a saved board order is recorded; a plain reorder frame without `board_order` is not.
+  it('swimlane.reordered with board_order produces a "board" entry naming the sort and card filters', async () => {
+    render(<BoardView />)
+    await act(async () => {})
+    act(() => {
+      getOnEvent.dispatch({ event: 'swimlane.reordered', data: { swimlanes: [] } })
+      getOnEvent.dispatch({
+        event: 'swimlane.reordered',
+        event_id: 41,
+        data: {
+          swimlanes: [],
+          board_order: { reason: 'sort', sort_field: 'Card count', card_filters: ['Label: Renewal'], lanes_moved: 4, previous_order: [], actor_name: 'Jordan Diaz' },
+        },
+      })
+      getOnEvent.dispatch({
+        event: 'swimlane.reordered',
+        data: { swimlanes: [], board_order: { reason: 'undo', sort_field: null, card_filters: [], lanes_moved: 4, previous_order: [], actor_name: '' } },
+      })
+    })
+    await openDrawer()
+    const entries = screen.getAllByTestId('activity-entry')
+    expect(entries).toHaveLength(2)
+    expect(entries.map((e) => e.getAttribute('data-kind'))).toEqual(['board', 'board'])
+    const text = entries.map((e) => `${e.querySelector('[data-testid="actor"]')?.textContent} ${e.querySelector('[data-testid="headline"]')?.textContent}`)
+    expect(text).toContain('Jordan Diaz changed the board order: sorted by Card count, counting cards matching Label: Renewal, 4 lanes moved.')
+    expect(text).toContain('A board admin undid a board order change.')
   })
   // #2596: the drawer used to hold only socket events received since the page
   // loaded, so it read "No activity yet" on every fresh load however busy the

@@ -113,6 +113,18 @@ function buildSections(showLens: boolean): ShortcutSection[] {
       ],
     },
     {
+      // #2701 — on a lane's reorder handle (board admins).
+      heading: "Reorder lanes (on a lane's handle)",
+      rows: [
+        { key: `${formatShortcut({ alt: true, key: "↑" })} / ${formatShortcut({ alt: true, key: "↓" })}`, description: "Move lane up or down" },
+        { key: `${formatShortcut({ alt: true, shift: true, key: "↑" })} / ${formatShortcut({ alt: true, shift: true, key: "↓" })}`, description: "Move lane to top or bottom" },
+        { key: "Space", description: "Pick up, then ↑ / ↓ to move and Space to drop" },
+        { key: "Esc", description: "Cancel a pick-up and put the lane back" },
+        { key: "↑ / ↓", description: "Go to the next lane's handle" },
+        { key: "P", description: "Pin or unpin lane (only while a sort is on)" },
+      ],
+    },
+    {
       heading: "Card Children tab",
       rows: [
         { key: "↑ ↓ ← →", description: "Move between child cards" },

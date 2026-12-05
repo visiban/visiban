@@ -119,6 +119,23 @@ These keys apply to the **Lanes** field picker ([lane sort](swimlanes.md#sort-sw
 
 The switcher shows a <kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd> hint for the command palette; it adds no key of its own.
 
+### Reorder lanes
+
+<span class="vb-version" title="Added in 1.3">1.3+</span>
+
+With focus on a lane's reorder handle (board admins; see [Reorder lanes by hand](swimlanes.md#reorder-lanes-by-hand)). <kbd>Alt</kbd> is <kbd>⌥</kbd> (Option) on macOS.
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the lane up or down one place (saved at once, for everyone) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Move the lane to the top or the bottom |
+| <kbd>Space</kbd> | Pick the lane up; then <kbd>↑</kbd> / <kbd>↓</kbd> move it and <kbd>Space</kbd> drops it |
+| <kbd>Esc</kbd> | Cancel a pick-up and put the lane back |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Go to the next lane's handle |
+| <kbd>P</kbd> | Pin or unpin the lane (only while a lane sort is on) |
+
+While a lane sort is on, no key moves a lane: <kbd>Space</kbd>, <kbd>Enter</kbd> or <kbd>Alt</kbd>+arrow on the handle opens the prompt offering **Pin to the top** or **Turn off the sort and reorder**.
+
 ## Card Children tab
 
 <span class="vb-version" title="Added in 1.3">1.3+</span>
@@ -207,13 +224,15 @@ No new single-letter shortcut was added for card actions: block a card with <kbd
 7. A child board preview that has focus, then a maximized field set, then the Children tab's board (focus returns to the tabs).
 8. The card, card peek or Analytics drill-down.
 9. In the Filter panel: a saved-filter name, then the open editor, then the search text, then the panel.
-10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, Matrix Dimensions, board switcher, health status, account menu).
-11. Text being edited on the board (add card, rename, search).
-12. The Matrix cell panel, while focus is inside it.
-13. The navigation drawer, connection status, and the bulk-delete confirmation.
-14. The activity drawer, then the History detail panel.
-15. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
-16. Nothing open: go back.
+10. A menu or popover on the board or page (a filter chip's editor, View, Lanes, the "Lanes are sorted" prompt on a lane's reorder handle, Matrix Dimensions, board switcher, health status, account menu).
+11. A card, column or lane being dragged with the mouse or by touch: the drag is canceled and it goes back to its place.
+12. A lane picked up with <kbd>Space</kbd> on its reorder handle: it goes back to its place.
+13. Text being edited on the board (add card, rename, search).
+14. The Matrix cell panel, while focus is inside it.
+15. The navigation drawer, connection status, and the bulk-delete confirmation.
+16. The activity drawer, then the History detail panel.
+17. A Summary, History or Analytics view (back to the board), then the Children mode grid, then swimlane focus, then selected cards.
+18. Nothing open: go back.
 
 ## Chords and your browser
 
@@ -229,8 +248,10 @@ Visiban claims a chord only while its page has focus. These are known default bi
 | <kbd>⌘⇧L</kbd> / <kbd>Ctrl+Shift+L</kbd> | Safari sidebar; password manager autofill (for example Bitwarden) | Use the **View** menu |
 | <kbd>⌘⇧E</kbd> / <kbd>Ctrl+Shift+E</kbd> | Firefox Network monitor, Edge sidebar search, emoji entry on some Linux input methods | Use the **Export** button |
 | <kbd>⌘Enter</kbd> / <kbd>Ctrl+Enter</kbd> | No known default in a text box or the palette | Use the form's button, or click the result |
+| <kbd>⌥↑</kbd> / <kbd>⌥↓</kbd>, <kbd>Alt+↑</kbd> / <kbd>Alt+↓</kbd> (lane reorder handle) | Scrolling the page or moving the text cursor by a paragraph (macOS); no known browser default on a focused button in Chrome, Firefox or Edge | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys, or drag the handle |
+| <kbd>⌥⇧↑</kbd> / <kbd>⌥⇧↓</kbd>, <kbd>Alt+Shift+↑</kbd> / <kbd>Alt+Shift+↓</kbd> (lane reorder handle) | On Windows, <kbd>Alt+Shift</kbd> pressed and released alone switches the keyboard layout; with an arrow in between it does not | Press <kbd>Space</kbd> to pick the lane up and use the arrow keys |
 
-<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. No 1.3 shortcut uses <kbd>Alt</kbd> (<kbd>Option</kbd>).
+<kbd>Shift+F10</kbd> is the usual context-menu key, which is what it does here on a focused card. The lane reorder chords are the only 1.3 shortcuts that use <kbd>Alt</kbd> (<kbd>Option</kbd>), and they act only while focus is on a lane's reorder handle. <kbd>Alt+Home</kbd> / <kbd>Alt+End</kbd> are not used: <kbd>Alt+Home</kbd> opens the browser's home page on Windows and Linux.
 
 ## Accessibility
 

@@ -286,3 +286,35 @@ export function chipFieldName(key: string): string {
   if (key.startsWith("lane:")) return "Lanes";
   return "";
 }
+
+/** Server limits on `board_order.card_filters` (backend/boards/services/board_order.py). */
+export const BOARD_ORDER_MAX_FILTERS = 20;
+export const BOARD_ORDER_MAX_FILTER_LENGTH = 200;
+
+/**
+ * #2699 — the card filters a "Save as board order" names: `shown` in the admin's dialog, `sent` in the
+ * saved record. The record reaches every board member and webhook in the `swimlane.reordered` payload,
+ * so a chip that names something on another board (a parent card's title, a parent lane or board name)
+ * is sent as generic text (docs/development/security-invariants.md, Rule 8). `sent` also fits the server
+ * limits, so a long chip or a long filter list never makes the save fail.
+ */
+export function boardOrderFilterLabels(
+  chips: readonly Pick<FilterChipItem, "key" | "label">[],
+  parentFilter: FilterState["parentFilter"],
+): { shown: string[]; sent: string[] } {
+  const shown: string[] = [];
+  const sent: string[] = [];
+  for (const c of chips) {
+    if (c.key.startsWith("lane:")) continue;
+    const field = chipFieldName(c.key);
+    const label = field && !c.label.startsWith(`${field}: `) ? `${field}: ${c.label}` : c.label;
+    shown.push(label);
+    let record = label;
+    if (c.key === "parent" && typeof parentFilter === "number") record = "Parent: a specific card";
+    else if (c.key === "parent-lane") record = "Parent lane: a specific lane";
+    // eslint-disable-next-line no-control-regex -- the server refuses a NUL in a label
+    record = record.replace(/\u0000/g, "").slice(0, BOARD_ORDER_MAX_FILTER_LENGTH).trim();
+    if (record && sent.length < BOARD_ORDER_MAX_FILTERS) sent.push(record);
+  }
+  return { shown, sent };
+}

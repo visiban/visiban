@@ -1,0 +1,435 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Swimlane } from "../types";
+
+/**
+ * Keep lanes sorted as the board changes, without moving them under the
+ * viewer (#2700, canvas screen 10 "Live changes").
+ *
+ * The lane sort (#2698) recomputes `ordered` on every render, so a teammate's
+ * card or field change can move a lane the instant it lands. This hook sits
+ * between that wanted order and the order on screen:
+ *
+ * - An own change (sorting, pinning, a drag) applies at once: nothing is
+ *   held and nothing is announced, because the viewer caused it.
+ * - A change that arrives over the socket is held while the viewer is busy
+ *   (dragging, typing, a card or menu open) or has moved the pointer or
+ *   pressed a key in the last {@link LIVE_HOLD_MS}. Values on the lane band
+ *   update at once (the lane objects are always the fresh ones); only the
+ *   positions wait. Then the lanes glide for {@link LIVE_GLIDE_MS} (no motion
+ *   under `prefers-reduced-motion`), the lane under the pointer or focus keeps
+ *   its place on screen, and one polite message says what moved.
+ * - With "Keep sorted as things change" off, the order is frozen at the time
+ *   it was turned off; lanes that would move say so, and "Sort again" applies.
+ *
+ * Every wait is a timer, never a sleep, so tests drive it with fake timers.
+ */
+
+export const LIVE_HOLD_MS = 2000;
+/** How long moved tags, the outline and the re-sorted message stay. */
+export const LIVE_TAG_MS = 6000;
+export const LIVE_GLIDE_MS = 200;
+/** While held by a busy state (a drag, an open card), how often to look again. */
+export const LIVE_POLL_MS = 500;
+
+export interface LiveNoticeAction {
+  label: string;
+  run: () => void;
+}
+
+export interface LiveNotice {
+  text: string;
+  actions: LiveNoticeAction[];
+  /** Offers Dismiss. */
+  dismissible: boolean;
+}
+
+export interface LiveLaneOrder {
+  /** The lanes in the order on screen, as the current (fresh) lane objects. */
+  displayed: Swimlane[];
+  /** Text tag per lane: "Moved up 3", "Changed", "Would move down 1". */
+  tags: ReadonlyMap<number, string>;
+  /** Lanes that carry the moved outline. */
+  outlined: ReadonlySet<number>;
+  keepSorted: boolean;
+  setKeepSorted: (on: boolean) => void;
+  /** When the order was frozen (toggle off); null while keeping sorted. */
+  frozenAt: Date | null;
+  /** The held / re-sorted / frozen message, or null. */
+  notice: LiveNotice | null;
+  /** "[Name] changed the board order. Your sort is still on." until dismissed. */
+  orderNotice: LiveNotice | null;
+  /** The latest polite announcement (one per batch) for an always-mounted live region. */
+  announcement: string;
+  /** Call for every socket frame: the next change to the wanted order came from someone else. */
+  noteRemote: () => void;
+  /**
+   * Call when a board refetch starts that no socket frame asked for (tab focus, reconnect resync),
+   * with its promise: until it settles, the changes it brings are someone else's, so they are held
+   * and never apply over a frozen order. A non-promise (no way to tell when it ends) is ignored.
+   */
+  noteReload: (done: unknown) => void;
+  /** Call when a teammate's board-order change arrives; `author` null when unknown. */
+  noteBoardOrderChange: (author: string | null) => void;
+  /** The message is hovered or focused: it waits. */
+  setNoticeHeld: (held: boolean) => void;
+}
+
+interface Args {
+  /** The order the sort (or, with no sort on, the board order) wants now. */
+  ordered: readonly Swimlane[];
+  sortOn: boolean;
+  /** Extra busy states the board knows about (a card drag, an open card). */
+  isBusy?: () => boolean;
+  /** "Reset to board order" on the teammate notice. */
+  resetToBoardOrder?: () => void;
+  /** The shared board order (lane ids), to tell when a teammate's board-order change landed. */
+  boardOrderIds: readonly number[];
+  /** Time source, injected for tests. */
+  now?: () => number;
+}
+
+const idsOf = (lanes: readonly Swimlane[]) => lanes.map((l) => l.id);
+const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((id, i) => id === b[i]);
+
+/**
+ * The lanes that moved between two orders of the same lanes: everything not
+ * in a longest run that kept its relative order. When one lane jumps three
+ * places, the three it passed shift by one each, but only the one that jumped
+ * "moved", which is how the canvas words it ("Partner API moved up 2").
+ */
+export function movedLanes(before: readonly number[], after: readonly number[]): Map<number, number> {
+  const was = new Map(before.map((id, i) => [id, i]));
+  const common = after.filter((id) => was.has(id));
+  const seq = common.map((id) => was.get(id)!);
+  // Longest increasing subsequence (patience sorting with back-pointers).
+  const tails: number[] = [];
+  const prev: number[] = new Array(seq.length).fill(-1);
+  for (let i = 0; i < seq.length; i++) {
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (seq[tails[mid]] < seq[i]) lo = mid + 1; else hi = mid; }
+    if (lo > 0) prev[i] = tails[lo - 1];
+    tails[lo] = i;
+  }
+  const kept = new Set<number>();
+  for (let k = tails.length ? tails[tails.length - 1] : -1; k >= 0; k = prev[k]) kept.add(common[k]);
+  const out = new Map<number, number>();
+  const now = new Map(after.map((id, i) => [id, i]));
+  for (const id of common) if (!kept.has(id)) out.set(id, was.get(id)! - now.get(id)!);
+  return out;
+}
+
+/**
+ * Whose change a socket frame is, for the live lane order. The echo of the
+ * viewer's own board-order write (Save, Undo, restore, a manual move) is an own
+ * change: it is neither held nor announced. It can arrive before the POST
+ * resolves, and marking it remote would hold the viewer's own order and say
+ * "Lanes re-sorted" about it. Compared by id, never by display name, which two
+ * members can share; a frame with no `actor_id` is someone else's.
+ *
+ * `boardOrderAuthor` is set (a name, or null when unnamed) only for a
+ * teammate's `swimlane.reordered`.
+ */
+export function laneFrameOrigin(
+  event: { event: string; data?: unknown },
+  viewerId: number | undefined,
+): { remote: boolean; boardOrderAuthor?: string | null } {
+  if (event.event !== "swimlane.reordered") return { remote: true };
+  const bo = (event.data as { board_order?: { actor_name?: string; actor_id?: number | null } } | undefined)?.board_order;
+  if (bo?.actor_id != null && viewerId != null && bo.actor_id === viewerId) return { remote: false };
+  return { remote: true, boardOrderAuthor: bo?.actor_name || null };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const upDown = (shift: number) => (shift > 0 ? `up ${shift}` : `down ${-shift}`);
+export const formatFrozenTime = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function prefersReducedMotion(): boolean {
+  try {
+    return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+/** True while typing, or while a menu, listbox or dialog is open. */
+function domBusy(): boolean {
+  if (typeof document === "undefined") return false;
+  const a = document.activeElement as HTMLElement | null;
+  if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable)) return true;
+  return !!document.querySelector('[role="menu"], [role="listbox"], [role="dialog"]');
+}
+
+const laneEl = (id: number) => document.querySelector<HTMLElement>(`[data-swimlane-id="${id}"]:not([data-board-cell])`);
+
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+export function useLiveLaneOrder({ ordered, sortOn, isBusy, resetToBoardOrder, boardOrderIds, now = Date.now }: Args): LiveLaneOrder {
+  const target = useMemo(() => idsOf(ordered), [ordered]);
+  const targetKey = target.join(",");
+  const [shownIds, setShownIds] = useState<number[]>(target);
+  const [keepSorted, setKeepSortedState] = useState(true);
+  const [frozenAt, setFrozenAt] = useState<Date | null>(null);
+  // "Keep sorted" is about a sort: with none on, the board order always applies, and turning it off
+  // for one sort does not carry over to the next.
+  const keep = keepSorted || !sortOn;
+  useEffect(() => {
+    if (!sortOn) { setKeepSortedState(true); setFrozenAt(null); }
+  }, [sortOn]);
+  const [held, setHeld] = useState(false);
+  const [moved, setMoved] = useState<{ tags: Map<number, string>; text: string } | null>(null);
+  const [orderNotice, setOrderNotice] = useState<{ author: string | null } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  const remote = useRef(false);
+  // Refetches in flight that no frame asked for; their changes count as remote until they settle.
+  const reloads = useRef(0);
+  const [reloadsSettled, setReloadsSettled] = useState(0);
+  // The author named by the frame being handled now, and by the batch waiting to apply.
+  const frameAuthor = useRef<{ author: string | null } | undefined>(undefined);
+  const batchAuthor = useRef<{ author: string | null } | undefined>(undefined);
+  const lastInput = useRef(Number.NEGATIVE_INFINITY);
+  const anchorLane = useRef<number | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tagTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeHeld = useRef(false);
+  const tagExpired = useRef(false);
+  const flip = useRef<{ tops: Map<number, number>; anchor: { id: number; top: number } | null; animate: boolean } | null>(null);
+
+  // The order on screen: shown ids that still exist, then lanes created since, as fresh objects.
+  const byId = useMemo(() => new Map(ordered.map((l) => [l.id, l])), [ordered]);
+  const displayed = useMemo(() => {
+    const out: Swimlane[] = [];
+    const seen = new Set<number>();
+    for (const id of shownIds) { const l = byId.get(id); if (l) { out.push(l); seen.add(id); } }
+    for (const l of ordered) if (!seen.has(l.id)) out.push(l);
+    return out;
+  }, [shownIds, byId, ordered]);
+  const displayedIds = useMemo(() => idsOf(displayed), [displayed]);
+  const pending = !sameIds(displayedIds, target);
+  const diff = useMemo(() => (pending ? movedLanes(displayedIds, target) : new Map<number, number>()), [pending, displayedIds, target]);
+
+  // Input in the last 2 seconds holds a change; the lane under the pointer or focus is the scroll anchor.
+  useEffect(() => {
+    const onInput = (e: Event) => {
+      lastInput.current = now();
+      const t = e.target as Element | null;
+      const lane = t?.closest?.("[data-swimlane-id]")?.getAttribute("data-swimlane-id");
+      if (lane) anchorLane.current = Number(lane);
+    };
+    const opts = { capture: true, passive: true } as const;
+    for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "focusin"]) window.addEventListener(type, onInput, opts);
+    return () => { for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "focusin"]) window.removeEventListener(type, onInput, opts); };
+  }, [now]);
+
+  const clearHold = () => { if (holdTimer.current) { clearTimeout(holdTimer.current); holdTimer.current = null; } };
+
+  /** Move to `next`, gliding, with the moved tags and one message when `say` is set. */
+  const applyOrder = useCallback((next: number[], say: boolean) => {
+    clearHold();
+    setHeld(false);
+    // Only a change from someone else glides and anchors; an own change is where the viewer put it.
+    if (say && typeof document !== "undefined") {
+      const tops = new Map<number, number>();
+      for (const id of next) { const el = laneEl(id); if (el) tops.set(id, el.getBoundingClientRect().top); }
+      const a = anchorLane.current;
+      flip.current = { tops, anchor: a != null && tops.has(a) ? { id: a, top: tops.get(a)! } : null, animate: !prefersReducedMotion() };
+    }
+    const shifts = movedLanes(displayedIdsRef.current, next);
+    setShownIds(next);
+    const author = batchAuthor.current;
+    batchAuthor.current = undefined;
+    if (!say || shifts.size === 0) return;
+    const tags = new Map<number, string>();
+    for (const [id, s] of shifts) tags.set(id, `Moved ${upDown(s)}`);
+    let text: string;
+    if (author && !sortOnRef.current) {
+      text = author.author ? `${author.author} changed the board order: ${plural(shifts.size, "lane", "lanes")} moved.` : "The board order was changed.";
+    } else if (shifts.size === 1) {
+      const [[id, s]] = [...shifts];
+      text = `Lanes re-sorted: ${byIdRef.current.get(id)?.name ?? "A lane"} moved ${upDown(s)}.`;
+    } else {
+      text = `Lanes re-sorted: ${plural(shifts.size, "lane", "lanes")} moved.`;
+    }
+    setMoved({ tags, text });
+    setAnnouncement(text);
+    tagExpired.current = false;
+    if (tagTimer.current) clearTimeout(tagTimer.current);
+    tagTimer.current = setTimeout(() => {
+      tagTimer.current = null;
+      if (noticeHeld.current) { tagExpired.current = true; return; }
+      setMoved(null);
+    }, LIVE_TAG_MS);
+  }, []);
+
+  // Refs read by timers, so a timer always sees the latest render.
+  const displayedIdsRef = useRef(displayedIds);
+  displayedIdsRef.current = displayedIds;
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
+  const sortOnRef = useRef(sortOn);
+  sortOnRef.current = sortOn;
+  const busyRef = useRef(isBusy);
+  busyRef.current = isBusy;
+
+  const tryApply = useCallback(() => {
+    holdTimer.current = null;
+    if (sameIds(displayedIdsRef.current, targetRef.current)) { setHeld(false); return; }
+    const sinceInput = now() - lastInput.current;
+    const busy = domBusy() || !!busyRef.current?.();
+    if (busy || sinceInput < LIVE_HOLD_MS) {
+      setHeld(true);
+      holdTimer.current = setTimeout(tryApply, busy ? LIVE_POLL_MS : Math.max(LIVE_HOLD_MS - sinceInput, 1));
+      return;
+    }
+    applyOrder(targetRef.current, true);
+  }, [applyOrder, now]);
+
+  // A new wanted order: apply an own change at once, hold a remote one.
+  useEffect(() => {
+    const fromRemote = remote.current || reloads.current > 0;
+    remote.current = false;
+    if (sameIds(displayedIdsRef.current, target)) return;
+    if (!fromRemote) {
+      applyOrder(target, false);
+      if (!keep) setFrozenAt(new Date(now()));
+      return;
+    }
+    if (frameAuthor.current) batchAuthor.current = frameAuthor.current;
+    if (keep && !holdTimer.current) tryApply();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the order's ids, not the array identity
+  }, [targetKey]);
+
+  // A teammate's new board order while a sort is on: the sort stays, and a notice says who.
+  const boardOrderKey = boardOrderIds.join(",");
+  useEffect(() => {
+    if (frameAuthor.current && sortOnRef.current) setOrderNotice(frameAuthor.current);
+  }, [boardOrderKey]);
+
+  // A settled refetch stops counting. Its state update and this one land in the same render, and
+  // this effect is declared after the one above, so the refetch's own change is still remote.
+  const seenSettled = useRef(0);
+  useEffect(() => {
+    reloads.current = Math.max(0, reloads.current - (reloadsSettled - seenSettled.current));
+    seenSettled.current = reloadsSettled;
+  }, [reloadsSettled]);
+
+  // Declared last so it runs after the effects above: a frame that changed
+  // nothing must not mark the next own change as remote, or name its author.
+  useEffect(() => { remote.current = false; frameAuthor.current = undefined; });
+
+  // Glide and scroll anchoring, after the new order is in the DOM and before paint.
+  useLayoutEffect(() => {
+    const f = flip.current;
+    flip.current = null;
+    if (!f) return;
+    if (f.anchor) {
+      const el = laneEl(f.anchor.id);
+      const dy = el ? el.getBoundingClientRect().top - f.anchor.top : 0;
+      if (dy) { const sp = scrollParent(el); if (sp) sp.scrollTop += dy; else window.scrollBy(0, dy); }
+    }
+    if (!f.animate) return;
+    for (const [id, top] of f.tops) {
+      const el = laneEl(id);
+      if (!el || typeof el.animate !== "function") continue;
+      const dy = top - el.getBoundingClientRect().top;
+      if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: LIVE_GLIDE_MS, easing: "ease-out" });
+    }
+  }, [shownIds]);
+
+  useEffect(() => () => { clearHold(); if (tagTimer.current) clearTimeout(tagTimer.current); }, []);
+
+  const noteRemote = useCallback(() => { remote.current = true; }, []);
+  const noteReload = useCallback((done: unknown) => {
+    if (!done || typeof (done as PromiseLike<unknown>).then !== "function") return;
+    reloads.current += 1;
+    const settle = () => setReloadsSettled((n) => n + 1);
+    (done as PromiseLike<unknown>).then(settle, settle);
+  }, []);
+  const noteBoardOrderChange = useCallback((author: string | null) => {
+    remote.current = true;
+    frameAuthor.current = { author };
+  }, []);
+  const setNoticeHeld = useCallback((h: boolean) => {
+    noticeHeld.current = h;
+    if (!h && tagExpired.current) { tagExpired.current = false; setMoved(null); }
+  }, []);
+  const setKeepSorted = useCallback((on: boolean) => {
+    setKeepSortedState(on);
+    if (on) { setFrozenAt(null); applyOrder(targetRef.current, false); } else setFrozenAt(new Date(now()));
+  }, [applyOrder, now]);
+  // The pressed button unmounts with its message, so neither a mouse leave nor a blur may arrive:
+  // an action on the message releases the hold itself, or the next message would never expire.
+  const releaseNotice = useCallback(() => { noticeHeld.current = false; tagExpired.current = false; }, []);
+  const resortNow = useCallback(() => { releaseNotice(); applyOrder(targetRef.current, true); }, [applyOrder, releaseNotice]);
+  const sortAgain = useCallback(() => { applyOrder(targetRef.current, false); setFrozenAt(new Date(now())); }, [applyOrder, now]);
+
+  // Tags: moved (after a re-sort), Changed (held), Would move (frozen).
+  const tags = new Map<number, string>(moved?.tags ?? []);
+  if (pending && !keep) for (const [id, s] of diff) tags.set(id, `Would move ${upDown(s)}`);
+  else if (pending && held) for (const id of diff.keys()) tags.set(id, "Changed");
+
+  let notice: LiveNotice | null = null;
+  if (pending && held && keep) {
+    const [first] = diff.keys();
+    const text = diff.size === 1
+      ? `${byId.get(first)?.name ?? "A lane"} changed. Lanes will re-sort when you pause.`
+      : `${plural(diff.size, "lane", "lanes")} changed. Lanes will re-sort when you pause.`;
+    notice = { text, actions: [{ label: "Re-sort now", run: resortNow }], dismissible: false };
+  } else if (pending && !keep && frozenAt && diff.size > 0) {
+    notice = {
+      text: `${diff.size} ${diff.size === 1 ? "lane has" : "lanes have"} changed since ${formatFrozenTime(frozenAt)}.`,
+      actions: [{ label: "Sort again", run: sortAgain }],
+      dismissible: false,
+    };
+  } else if (moved) {
+    notice = { text: moved.text, actions: [], dismissible: true };
+  }
+
+  // The held message is announced once when it appears, not on every render.
+  const heldText = notice && pending && held ? notice.text : "";
+  useEffect(() => { if (heldText) setAnnouncement(heldText); }, [heldText]);
+
+  const dismissMoved = useCallback(() => {
+    releaseNotice();
+    if (tagTimer.current) clearTimeout(tagTimer.current);
+    tagTimer.current = null;
+    setMoved(null);
+  }, [releaseNotice]);
+  if (notice?.dismissible) notice = { ...notice, actions: [{ label: "Dismiss", run: dismissMoved }] };
+
+  const order: LiveNotice | null = orderNotice && sortOn
+    ? {
+      text: orderNotice.author ? `${orderNotice.author} changed the board order. Your sort is still on.` : "The board order was changed.",
+      actions: [
+        ...(resetToBoardOrder ? [{ label: "Reset to board order", run: () => { setOrderNotice(null); resetToBoardOrder(); } }] : []),
+        { label: "Dismiss", run: () => setOrderNotice(null) },
+      ],
+      dismissible: true,
+    }
+    : null;
+
+  return {
+    displayed,
+    tags,
+    outlined: new Set(moved?.tags.keys() ?? []),
+    keepSorted: keep,
+    setKeepSorted,
+    frozenAt,
+    notice,
+    orderNotice: order,
+    announcement,
+    noteRemote,
+    noteReload,
+    noteBoardOrderChange,
+    setNoticeHeld,
+  };
+}

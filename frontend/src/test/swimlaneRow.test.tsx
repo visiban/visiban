@@ -146,7 +146,9 @@ describe('SwimlaneRow', () => {
     expect(focusBtn.className).toContain('min-w-6')
     expect(focusBtn.className).toContain('min-h-6')
     // No hover on a touch device: every on-demand control is shown there.
-    for (const el of [menuWrap, screen.getByTitle('Drag to reorder'), focusBtn]) {
+    // The reorder handle is always visible (#2701): never a hover reveal.
+    expect(screen.getByRole('button', { name: 'Reorder Customer A' }).className).not.toContain('opacity-0')
+    for (const el of [menuWrap, focusBtn]) {
       expect(el.className).toContain('[@media(hover:none)]:opacity-100')
     }
   })
@@ -1016,5 +1018,31 @@ describe('SwimlaneRow band slots (#2663)', () => {
     expect(group()).not.toHaveTextContent('Field 1')
     expect(group()).toHaveTextContent('Field 3')
     expect(screen.getByRole('button', { name: 'Show 1 more fields for Customer A' })).toBeInTheDocument()
+  })
+
+  it('outlines the band of a lane that just moved (#2700), and no other', () => {
+    const { rerender } = render(<SwimlaneRow {...defaultProps()} outlined />)
+    expect(screen.getByTestId('swimlane-band')).toHaveAttribute('data-lane-outlined', 'true')
+    expect(screen.getByTestId('swimlane-band').className).toContain('ring-primary-emphasis')
+    rerender(<SwimlaneRow {...defaultProps()} />)
+    expect(screen.getByTestId('swimlane-band')).not.toHaveAttribute('data-lane-outlined')
+    expect(screen.getByTestId('swimlane-band').className).not.toContain('ring-primary-emphasis')
+  })
+
+  it('draws the reorder handle only for admins, named for the lane, 32px and 44px on touch (#2701)', () => {
+    const { unmount } = render(<SwimlaneRow {...defaultProps()} isAdmin={false} />)
+    expect(screen.queryByRole('button', { name: /^Reorder / })).toBeNull()
+    unmount()
+    const onPress = vi.fn(); const onKeyDown = vi.fn()
+    render(<SwimlaneRow {...defaultProps()} isAdmin reorder={{ sorted: true, picked: true, onPress, onKeyDown }} />)
+    const h = screen.getByRole('button', { name: 'Reorder Customer A' })
+    expect(h.className).toContain('w-8')
+    expect(h.className).toContain('[@media(pointer:coarse)]:w-11')
+    expect(h).toHaveAttribute('aria-pressed', 'true')
+    expect(h).toHaveAttribute('aria-keyshortcuts', 'P')
+    fireEvent.click(h)
+    expect(onPress).toHaveBeenCalledWith(h)
+    fireEvent.keyDown(h, { key: 'ArrowUp', altKey: true })
+    expect(onKeyDown).toHaveBeenCalled()
   })
 })

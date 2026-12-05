@@ -10,6 +10,8 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useFocusTrap } from "../../hooks/useFocusTrap";
 import { useIsPhoneViewport } from "../../hooks/useIsPhoneViewport";
 import type { LaneSortState } from "../../hooks/useLaneSort";
+import { formatFrozenTime, type LiveLaneOrder, type LiveNotice } from "../../hooks/useLiveLaneOrder";
+import { Toggle } from "../Common/Toggle";
 import {
   laneSortAccessibleName,
   ordinal,
@@ -35,7 +37,7 @@ interface Props {
   isAdmin: boolean;
   /** Lanes the lane filters hide (they keep their sorted place). */
   hiddenLaneCount: number;
-  /** Persists a new board order (the same call the drag reorder makes). Phones only: it backs Move up / Move down (#2702). */
+  /** Persists a new board order (the same manual save a drag makes, #2701). Phones only: it backs Move up / Move down (#2702). */
   onReorderLanes?: (orderedIds: number[]) => void;
   /** Board member count, for "Moving a lane changes it for all N members." */
   memberCount?: number;
@@ -45,6 +47,14 @@ interface Props {
    * Its live-region announcement stays in BoardView.
    */
   filterNotice?: { text: string; onEdit: () => void; onDismiss: () => void } | null;
+  /**
+   * Opens the "Save this as the board order?" dialog (#2699). Shown in the footer
+   * only to admins and only while a sort is on. The popover closes first, so the
+   * dialog gets `restoreFocusTo`: the Lanes control.
+   */
+  onSaveAsBoardOrder?: (restoreFocusTo: () => HTMLElement | null) => void;
+  /** Live re-sorting (#2700): the "Keep sorted" toggle, the frozen time and the live messages. */
+  live?: LiveLaneOrder;
 }
 
 
@@ -58,9 +68,10 @@ const linkButton = `text-xs text-fg-secondary hover:text-fg hover:bg-surface-hov
  * Sorting is a view, not a mutation: every change here only rewrites the
  * board URL (useLaneSort) and sends no request. Phase A shows no scope
  * switch; the slot above the helper sentence is left free for "My view"
- * (#2705). "Save as board order" (#2699) is not part of this control yet.
+ * (#2705). "Save as board order" (#2699) only opens its dialog from here;
+ * BoardView owns the dialog and the write.
  */
-export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice }: Props) {
+export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCount, onReorderLanes, memberCount, filterNotice, onSaveAsBoardOrder, live }: Props) {
   const { sort, options, setSort, notice, dismissNotice, noValuesYet, emptyKeys, togglePin, message, announce } = state;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -81,7 +92,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   const popoverId = `lane-order-${useId().replace(/:/g, "")}`;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const pinnedCount = sort?.pins.length ?? 0;
-  const summary = laneSortSummary(sort, options, pinnedCount);
+  // #2700 — with "Keep sorted" off the control carries the time the order was frozen.
+  const frozenTime = sort && live?.frozenAt ? formatFrozenTime(live.frozenAt) : null;
+  const summary = `${laneSortSummary(sort, options, pinnedCount)}${frozenTime ? ` · ${frozenTime}` : ""}`;
   const rule = sort ? laneSortRuleText(sort, options, pinnedCount) : "";
 
   const close = (refocus: boolean) => { setOpen(false); setMode("sort"); setLastMoved(null); setUndoOrder(null); if (refocus) triggerRef.current?.focus(); };
@@ -127,6 +140,8 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
 
   const canReorder = isAdmin && !!onReorderLanes;
   const reorderBlocked = !!sort;
+  // #2699 — admins only, only while a sort is on, never in the phone reorder list.
+  const canSave = isAdmin && !!sort && !!onSaveAsBoardOrder && mode !== "reorder";
   const startReorder = () => {
     if (reorderBlocked) return;
     setMode("reorder"); setLastMoved(null); setUndoOrder(null); };
@@ -167,7 +182,9 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
     ? "Everyone sees this order."
     : hiddenLaneCount > 0
       ? `Sorting ${shown} of ${lanes.length} lanes. ${hiddenLaneCount} ${hiddenLaneCount === 1 ? "is" : "are"} hidden by lane filters.`
-      : "Not saved as board order. Only you see this sort.";
+      : frozenTime
+        ? `Order from ${frozenTime}. Not saved as board order.`
+        : "Not saved as board order. Only you see this sort.";
 
   let noticeText: string | null = null;
   let noticeChoose = false;
@@ -178,13 +195,25 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
   else if (sort && main && noValuesYet) { noticeText = `No lane has a ${main.label} yet, so lanes are in board order.`; noticeChoose = true; }
 
   // Status lines, most recent first. Below sm only the first shows; sm and up show them all.
-  const active = ["beside", noticeText ? "notice" : null, filterNotice ? "filter" : null].filter((k): k is string => !!k);
+  const liveLines: [string, LiveNotice][] = [];
+  if (live?.notice) liveLines.push(["live", live.notice]);
+  if (live?.orderNotice) liveLines.push(["order", live.orderNotice]);
+  const active = ["beside", noticeText ? "notice" : null, filterNotice ? "filter" : null, ...liveLines.map(([k]) => k)].filter((k): k is string => !!k);
   // Newest first, not a fixed priority: a line gets a sequence number the render it becomes active (#2702 owner decision).
   for (const k of Array.from(lineSeq.current.keys())) if (!active.includes(k)) lineSeq.current.delete(k);
   for (const k of active) if (!lineSeq.current.has(k)) lineSeq.current.set(k, ++lineSeqCounter.current);
   const lineKeys = [...active].sort((a, b) => lineSeq.current.get(b)! - lineSeq.current.get(a)!);
   const extraLines = lineKeys.length - 1;
   const lineCls = (key: string, collapsed = "max-sm:hidden") => (key === lineKeys[0] || linesOpen ? "" : collapsed);
+  // A live notice action (Re-sort now, Sort again, Dismiss, Reset to board order) usually replaces or
+  // removes its own line, unmounting the pressed button; focus then goes to the Lanes control, not the page.
+  const pressedLiveAction = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const b = pressedLiveAction.current;
+    if (!b) return;
+    pressedLiveAction.current = null;
+    if (!b.isConnected) triggerRef.current?.focus();
+  });
   // When only one line is left the panel closes itself; focus must not fall to the page.
   useEffect(() => {
     if (extraLines > 0) return;
@@ -201,7 +230,7 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? popoverId : undefined}
-          aria-label={laneSortAccessibleName(sort, options, pinnedCount)}
+          aria-label={`${laneSortAccessibleName(sort, options, pinnedCount)}${frozenTime ? `, order from ${frozenTime}` : ""}`}
           title={rule || undefined}
           onClick={() => setOpen((v) => !v)}
           className={`border rounded px-2 py-1 text-sm min-h-8 max-sm:min-h-11 max-sm:w-full max-sm:text-left shrink-0 transition ${focusRing} focus:ring-offset-1 focus:ring-offset-surface ${
@@ -236,6 +265,27 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           {noticeDismiss && <button type="button" className={`${linkButton} ${lineCls("notice")}`} onClick={dismissNotice}>Dismiss</button>}
         </div>
       )}
+      {liveLines.map(([key, n]) => (
+        // #2700 — live messages. Announced once per batch by the live region below, so this copy is not a
+        // live region; hovering or focusing it holds the re-sorted message and its tags.
+        <div
+          key={key}
+          data-status-line={key}
+          data-live-lane-notice={key}
+          className={`flex flex-wrap items-center gap-2 text-xs text-fg-secondary ${lineCls(key)}`}
+          onMouseEnter={key === "live" ? () => live?.setNoticeHeld(true) : undefined}
+          onMouseLeave={key === "live" ? () => live?.setNoticeHeld(false) : undefined}
+          onFocus={key === "live" ? () => live?.setNoticeHeld(true) : undefined}
+          onBlur={key === "live" ? () => live?.setNoticeHeld(false) : undefined}
+        >
+          <span className="min-w-0">{n.text}</span>
+          {n.actions.map((a) => (
+            <button key={a.label} type="button" className={linkButton} onClick={(e) => { pressedLiveAction.current = e.currentTarget; a.run(); }}>{a.label}</button>
+          ))}
+        </div>
+      ))}
+      {/* Mounted whenever live re-sorting is on the board, so each live batch is announced once (#2700). */}
+      {live && <div role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-live-lane-announcer>{live.announcement}</div>}
       {extraLines > 0 && (
         <button
           ref={moreRef}
@@ -327,6 +377,17 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
                 </fieldset>
               )}
               <PinControls lanes={lanes} pins={sort.pins} onToggle={togglePin} />
+              {live && (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span id={`${popoverId}-live`} className="text-sm text-fg">Keep sorted as things change</span>
+                    <span id={`${popoverId}-live-help`} className="text-xs text-fg-secondary">
+                      {live.keepSorted ? "Lanes move when cards or fields change." : "The order stays put until you sort again."}
+                    </span>
+                  </div>
+                  <Toggle checked={live.keepSorted} onChange={live.setKeepSorted} aria-labelledby={`${popoverId}-live`} aria-describedby={`${popoverId}-live-help`} data-testid="keep-sorted-toggle" />
+                </div>
+              )}
             </>
           )}
           {canReorder && (
@@ -337,11 +398,17 @@ export default function LaneOrderControl({ state, lanes, isAdmin, hiddenLaneCoun
           )}
           </>)}
           </div>
-          <div className="flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0">
+          <div className={`flex items-center justify-between gap-2 border-t border-line pt-2 max-sm:p-3 max-sm:bg-surface max-sm:shrink-0 ${canSave ? "max-sm:flex-col max-sm:items-stretch" : ""}`}>
             {mode === "reorder"
               ? <button type="button" aria-disabled={!undoOrder || undefined} className={`${buttonClasses("quiet")} max-sm:min-h-11 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent`} onClick={undo}>Undo</button>
-              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span />}
-            <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0`} onClick={() => close(true)}>Done</button>
+              : !isAdmin ? <span className="min-w-0 flex-1 text-xs text-fg-tertiary">Only board admins can change the board order for everyone.</span> : <span className="max-sm:hidden" />}
+            <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+              {/* Desktop: Done, then Save. Phone: Save stacked above Done (canvas screens 3 and 8). */}
+              <button type="button" className={`${buttonClasses("quiet")} max-sm:min-h-11 shrink-0 max-sm:order-last`} onClick={() => close(true)}>Done</button>
+              {canSave && (
+                <button type="button" data-save-board-order-open className={`${buttonClasses("secondary")} max-sm:min-h-11 shrink-0`} onClick={() => { close(false); onSaveAsBoardOrder?.(() => triggerRef.current); }}>Save as board order…</button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -572,14 +639,26 @@ function PinControls({ lanes, pins, onToggle }: { lanes: readonly Swimlane[]; pi
  * pin button. Rendered by SwimlaneRow through its `sortBand` slot, so the band
  * goes back to exactly what it was the moment the sort is cleared.
  */
-export function LaneSortBandSlot({ lane, value, pinned, onTogglePin }: {
+/** A live tag on a lane band (#2700): "Moved up 3", "Changed", "Would move down 1". Text, never color alone. */
+export function LaneLiveTag({ text, outlined }: { text: string; outlined?: boolean }) {
+  return (
+    <span data-lane-live-tag className={`text-xs font-semibold text-fg rounded-full px-2 py-0.5 whitespace-nowrap ${outlined ? "border border-primary-soft bg-primary-emphasis/20" : "border border-line-strong"}`}>
+      {text}
+    </span>
+  );
+}
+
+export function LaneSortBandSlot({ lane, value, pinned, onTogglePin, liveTag, outlined }: {
   lane: Swimlane;
   value: string | null;
   pinned: boolean;
   onTogglePin: () => void;
+  liveTag?: string;
+  outlined?: boolean;
 }) {
   return (
     <span className="flex items-center gap-2 shrink-0" data-testid="lane-sort-band">
+      {liveTag && <LaneLiveTag text={liveTag} outlined={outlined} />}
       {pinned && <span className="text-xs font-semibold text-fg-secondary bg-surface-hover rounded-full px-2 py-0.5">Pinned</span>}
       {value && <span className="text-sm font-semibold text-fg whitespace-nowrap tabular-nums" data-testid="lane-sort-value">{value}</span>}
       <button
