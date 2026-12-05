@@ -34,6 +34,7 @@ import { isRuleComplete, ruleValueText, type RuleFieldType } from "../../utils/f
 import { dimensionFilterSummary, isDimensionFilterActive } from "../../utils/dimensionFilter";
 import { numberFilterDisplay } from "../../utils/numberFilter";
 import { makeLaneValueFormatter } from "./filterChips";
+import { resolveCardSections } from "./cardSections";
 import { addedValues, applyRecent, entryKey, isRecentActive, loadGroupState, loadRecent, recordRecent, saveGroupState, RECENT_SHOWN, type GroupId, type RecentEntry } from "../../utils/filterRecent";
 import { EMPTY_FILTER, type FilterState } from "./FilterBar";
 
@@ -479,6 +480,21 @@ export default function FilterPanel({
     });
   }
 
+  // #2891 — a hidden card section's row is not offered: Priority, Due date, and
+  // a dimension while Dimensions is off. A row that is filtering stays, so an
+  // applied (or saved) filter can always be seen and removed.
+  const cardSections = resolveCardSections(board.card_sections);
+  const hiddenSectionRow = (r: Row) =>
+    r.value === null &&
+    ((r.id === "priority" && !cardSections.priority) ||
+      (r.id === "dueDate" && !cardSections.due_date) ||
+      (r.id.startsWith("cf:") && !cardSections.dimensions && customDefs.find((d) => `cf:${d.id}` === r.id)?.is_dimension === true));
+  for (let i = rows.length - 1; i >= 0; i--) if (hiddenSectionRow(rows[i])) rows.splice(i, 1);
+  /** A Recent value in a hidden section is not offered either: picking it would apply a filter on a hidden section. */
+  const hiddenSectionRecent = (e: RecentEntry) =>
+    (e.kind === "priority" && !cardSections.priority) ||
+    (e.kind === "cf" && !cardSections.dimensions && customDefs.find((d) => d.id === e.defId)?.is_dimension === true);
+
   // A search-only filter or an id that resolves to nobody (a removed assignee) still counts toward activeCount,
   // so Clear all and Save filter follow it, matching the bar's Clear all and the Saved dropdown's Save.
   const hasChips = activeCount > 0 || filters.search.trim() !== "" || rows.some((r) => r.value !== null);
@@ -723,7 +739,7 @@ export default function FilterPanel({
   const restRows = rows.filter((r) => !activeIds.has(r.id));
   const recentRows = needle || !grouped
     ? []
-    : recent.flatMap((e) => { const t = entryText(e); return t && !isRecentActive(filters, e) ? [{ e, t }] : []; }).slice(0, RECENT_SHOWN);
+    : recent.flatMap((e) => { const t = entryText(e); return t && !isRecentActive(filters, e) && !hiddenSectionRecent(e) ? [{ e, t }] : []; }).slice(0, RECENT_SHOWN);
   const groupOpen = (g: GroupId) => groupState[g] ?? g === defaultGroup;
   const groupRows = (g: GroupId) => restRows.filter((r) => rowGroup(r.id) === g);
   // A group shows 5 rows; an expanded row stays visible even when it would sit behind "Show N more".

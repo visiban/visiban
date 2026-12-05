@@ -69,6 +69,32 @@ describe('FilterBar', () => {
     expect(menu).toHaveTextContent('Due date')
   })
 
+  it('"+ Filter" does not offer a hidden section unless it is filtering (#2891)', async () => {
+    const board = { ...makeBoard(), card_sections: { priority: false, due_date: false } } as unknown as BoardFull
+    const { rerender } = render(<FilterBar board={board} filters={EMPTY_FILTER} onChange={vi.fn()} />)
+    await userEvent.setup().click(screen.getByText('+ Filter'))
+    const menu = () => screen.getByRole('group', { name: '+ Filter' })
+    expect(menu()).toHaveTextContent('Assignee')
+    expect(menu()).toHaveTextContent('Blocked')
+    expect(menu()).not.toHaveTextContent('Priority')
+    expect(menu()).not.toHaveTextContent('Due date')
+    rerender(<FilterBar board={board} filters={{ ...EMPTY_FILTER, priorities: ['high'], dueDate: 'overdue' }} onChange={vi.fn()} />)
+    expect(menu()).toHaveTextContent('Priority')
+    expect(menu()).toHaveTextContent('Due date')
+  })
+
+  it('"+ Custom fields" does not offer a dimension while Dimensions is off, unless its control is shown (#2891)', async () => {
+    const field = (id: number, name: string, is_dimension: boolean) => ({ id, uid: `cf${id}`, name, field_type: 'dropdown', choices: ['A'], position: id, show_on_card: false, is_dimension })
+    const board = { ...makeBoard(), custom_field_definitions: [field(1, 'Region', false), field(2, 'Security', true)], card_sections: { dimensions: false } } as unknown as BoardFull
+    const { rerender } = render(<FilterBar board={board} filters={EMPTY_FILTER} onChange={vi.fn()} />)
+    await userEvent.setup().click(screen.getByText('+ Custom fields'))
+    const menu = () => screen.getByRole('group', { name: '+ Custom fields' })
+    expect(menu()).toHaveTextContent('Region')
+    expect(menu()).not.toHaveTextContent('Security')
+    rerender(<FilterBar board={board} filters={{ ...EMPTY_FILTER, visibleCustomFieldFilterIds: [2] }} onChange={vi.fn()} />)
+    expect(menu()).toHaveTextContent('Security')
+  })
+
   it('picking Assignee from "+ Filter" reveals the Assignee control in Row 1 (two-click flow)', async () => {
     render(<FilterBar board={makeBoard()} filters={EMPTY_FILTER} onChange={vi.fn()} />)
     const user = userEvent.setup()
