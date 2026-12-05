@@ -71,6 +71,11 @@ export async function routeBoard(page: Page, board = BOARD_FULL): Promise<void> 
   // nothing listens (refused, harmless), but locally the dev stack on :8000 answers 401 and the app
   // signs the test out (#2530, #2533). Stubbed here once. Playwright runs the most recently registered
   // matching route first, so a spec that wants sections registers its own after routeBoard().
+  // The card's Links and files list reads its links on open (#2890); same 401 trap. A spec that
+  // wants links registers its own route after routeBoard().
+  await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/references\/(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
   await page.route(/\/api\/v1\/boards\/\d+\/cards\/\d+\/extensions\/(\?.*)?$/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sections: [] }) }),
   )

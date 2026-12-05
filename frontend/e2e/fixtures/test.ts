@@ -25,7 +25,10 @@ const REFUSED_READS = [
   /^boards\/(flows|samples|templates)?\/?$/,
   /^boards\/\d+\/(children-view|parent-boards|invite-links|metrics\/parents|movements|columns)\/$/,
   /^boards\/\d+\/(children-setting-blockers|export-history|delete-impact|webhooks\/status)\/$/,
-  /^boards\/\d+\/cards\/\d+\/((timeline|relations|comments|checklist|blocks|attachments|children)\/)?$/,
+  // `references` (#2890) is the Links and files list's read on every card open, the same kind of
+  // read as `attachments` beside it; routeBoard() stubs it, this covers specs that open a card
+  // without routeBoard(). Drop it with `attachments` when #2882 gives card reads a shared stub.
+  /^boards\/\d+\/cards\/\d+\/((timeline|relations|comments|checklist|blocks|attachments|references|children)\/)?$/,
 ]
 
 export const test = base.extend<{ apiGuard: void }>({

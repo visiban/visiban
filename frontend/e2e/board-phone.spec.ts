@@ -887,14 +887,14 @@ test.describe('phone card detail panel (#2377)', () => {
     ]))
     await page.route(`${base}/comments/`, json([{ id: 1, author: user, body: 'A comment', created_at: ts, updated_at: ts, imported_from_username: null }]))
     await page.route(`${base}/timeline/**`, json({ count: 1, next: null, previous: null, results: [{ id: 1, kind: 'activity', ts, actor: user, event_type: 'card_created', data: {}, imported_from_username: null }] }))
-    for (const leaf of ['attachments', 'relations', 'activity', 'blocks']) await page.route(`${base}/${leaf}/`, json([]))
+    for (const leaf of ['attachments', 'references', 'relations', 'activity', 'blocks']) await page.route(`${base}/${leaf}/`, json([]))
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await page.locator(`[data-card-id="${CARD.id}"]`).tap()
     const panel = page.locator('[data-testid="card-detail-dialog"]')
     await expect(panel).toBeVisible()
     const sweep = () => smallControls(page, ['[data-testid="card-detail-dialog"]'])
     // Expand every collapsed section so its controls are measured too.
-    for (const name of [/^Relations/, /^Checklist/, /^Attachments/, /Custom fields/]) {
+    for (const name of [/^Relations/, /^Checklist/, /Custom fields/]) {
       const t = page.getByRole('button', { name }).first()
       if (await t.count() && (await t.getAttribute('aria-expanded')) !== 'true') await t.tap()
     }
