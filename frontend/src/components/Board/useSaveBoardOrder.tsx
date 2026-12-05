@@ -80,6 +80,10 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
   useEffect(() => { if (!sortOn) setRestoreFocus(null); }, [sortOn]);
 
   const { sort, options, noValueIds, setSort } = laneSort;
+  // Undo runs up to BOARD_ORDER_UNDO_MS after the save. `setSort` builds on the URL of the render it
+  // came from (React Router), so a held one would drop whatever was added to the URL since.
+  const setSortRef = useRef(setSort);
+  setSortRef.current = setSort;
   const ordered = shownOrder ?? laneSort.ordered;
   const main = sort ? options.find((o) => o.key === sort.key) : undefined;
   const cardFilters = useMemo(
@@ -108,7 +112,7 @@ export function useSaveBoardOrder({ boardId, swimlanes, laneSort, memberCount, h
           const restored = await saveBoardOrder(boardId, previous, next, { reason: "undo" });
           applySwimlaneOrder(restored);
           // Sort and pins back on, so the board looks as it did before the save.
-          setSort(savedSort);
+          setSortRef.current(savedSort);
           notify({ key: TOAST_KEY, variant: "success", title: "Board order restored." });
         } catch (undoErr) {
           const c = boardOrderConflict(undoErr);
