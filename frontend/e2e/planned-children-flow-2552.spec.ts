@@ -14,7 +14,8 @@ const PARENT_CARD = {
   ...CARD, title: 'Hooli: pilot rollout',
   children_rollup: {
     visible: true, total: 6, done: 2, doing: 1, todo: 2, blocked: 0, last_moved_at: null,
-    planned: 1, planned_due_dates: ['2026-12-04'], needed_not_started: [{ column_name: 'Qualify', count: 1 }],
+    // The planned date must stay in the future: a past one adds "planned date has passed" to the rollup warning (#2902).
+    planned: 1, planned_due_dates: ['2030-12-04'], needed_not_started: [{ column_name: 'Qualify', count: 1 }],
   },
 }
 const PLANNED_CARD = {
