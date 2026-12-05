@@ -20,6 +20,7 @@ import { activeDueDate } from "./plannedFields";
 import { isPinnedValueField } from "./stages";
 import { buildDimensionBlocks, readiness, readinessFact } from "./dimensionPanel";
 import { todayInTimezone } from "./date";
+import { resolveCardSections } from "../components/Board/cardSections";
 import { instanceTimezone } from "./instanceTimezone";
 
 /** What a fact jumps to. A `field:<id>` target is a pinned custom field's row. */
@@ -123,7 +124,8 @@ export function buildKeyFacts({ card, board, userTimezone, userDateFormat, now =
   // Readiness (#2617): only on a board with dimension fields; the plans ride the
   // card, so there is no loading or error case here (the table's other rows are
   // produced by `readinessFact` for a host that reads them separately).
-  if (board.custom_field_definitions.some((d) => d.is_dimension === true)) {
+  // #2891: with Dimensions off the sheet has no section to jump to, so no fact.
+  if (resolveCardSections(board.card_sections).dimensions && board.custom_field_definitions.some((d) => d.is_dimension === true)) {
     const blocks = buildDimensionBlocks(card, board.custom_field_definitions, swimlane, todayInTimezone(instanceTimezone(), now));
     const fact = readinessFact(readiness(blocks));
     facts.push({

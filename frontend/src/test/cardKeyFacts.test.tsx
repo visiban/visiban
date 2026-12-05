@@ -164,6 +164,14 @@ describe('buildKeyFacts (#1916)', () => {
     expect(texts).not.toContain('Security')
   })
 
+  it('produces no Readiness fact while the board has Dimensions off (#2891)', () => {
+    const dimension = { ...dealField, id: 57, name: 'Security', field_type: 'dropdown', choices: ['Pending'], is_dimension: true } as CustomFieldDefinition
+    const board = makeBoard({ custom_field_definitions: [dimension] })
+    expect(buildKeyFacts(input(makeCard(), board)).map((f) => f.key)).toContain('readiness')
+    const off = { ...board, card_sections: { dimensions: false } as BoardFull['card_sections'] }
+    expect(buildKeyFacts(input(makeCard(), off)).map((f) => f.key)).not.toContain('readiness')
+  })
+
   it('omits a pinned field with no value and an unpinned field with one', () => {
     const unpinned = { ...dealField, id: 56, name: 'Stage', show_on_card: false }
     const card = makeCard({ custom_field_values: [{ field_definition: 56, value: 'Won' }] })
