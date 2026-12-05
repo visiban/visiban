@@ -14,6 +14,7 @@ from unittest import mock, skipUnless
 
 from django.conf import settings
 from django.db import connection, connections
+from django.test.utils import CaptureQueriesContext
 from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -176,6 +177,41 @@ class ReferencePermissionTests(_Base):
         ref = CardReference.objects.create(card=self.card, url=SHEET, title="Orphan", created_by=None)
         self.assertEqual(self.as_(self.collab).patch(self.detail(ref.pk), {"title": "x"}, format="json").status_code, 403)
         self.assertEqual(self.as_(self.collab).delete(self.detail(ref.pk)).status_code, 403)
+
+
+    def test_a_blank_link_title_is_refused(self):
+        ref = self.add().data
+        for blank in ("", "   "):
+            resp = self.as_(self.collab).patch(self.detail(ref["id"]), {"title": blank}, format="json")
+            self.assertEqual(resp.status_code, 400, resp.data)
+            self.assertIn("title", resp.data)
+        self.assertEqual(CardReference.objects.get(pk=ref["id"]).title, "Affected tenants")
+
+    def test_a_plain_member_needs_the_moderator_flag_for_someone_elses_link(self):
+        ref = self.add().data
+        member = User.objects.create_user(username="ref2890-member", password="pass")
+        membership = BoardMembership.objects.create(board=self.board, user=member, role=BoardMembership.Role.MEMBER)
+        self.assertEqual(self.as_(member).patch(self.detail(ref["id"]), {"title": "x"}, format="json").status_code, 403)
+        self.assertEqual(self.as_(member).delete(self.detail(ref["id"])).status_code, 403)
+        membership.is_moderator = True
+        membership.save(update_fields=["is_moderator"])
+        self.assertEqual(self.as_(member).patch(self.detail(ref["id"]), {"title": "x"}, format="json").status_code, 200)
+        self.assertEqual(self.as_(member).delete(self.detail(ref["id"])).status_code, 204)
+
+    def test_list_query_count_is_flat(self):
+        """The list reads creators with the links: no query per row."""
+        def count():
+            client = self.as_(self.viewer)
+            with CaptureQueriesContext(connection) as ctx:
+                self.assertEqual(client.get(self.url).status_code, 200)
+            return len(ctx.captured_queries)
+
+        self.add()
+        count()  # warm per-process caches
+        one = count()
+        for user in (self.owner, self.collab2, self.collab):
+            self.add(user=user)
+        self.assertEqual(count(), one)
 
 
 class AbsentInputGuardTests(TestCase):

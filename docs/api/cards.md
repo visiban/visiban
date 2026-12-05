@@ -1089,7 +1089,7 @@ Edit a file's title, description or pin (#2890). Stable in 1.x. There is no `PUT
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `title` | string | no | 1-200 characters. A value equal to `filename` clears the title (`null`). A blank string or `null` is refused with `400` |
+| `title` | string | no | At most 200 characters. A blank string, or a value equal to `filename`, clears the title (`null`). `null` is refused with `400` |
 | `description` | string | no | At most 500 characters; `""` clears it |
 | `pinned` | boolean | no | `true` sets `pinned_at` to now, `false` clears it. Pinning an already pinned file keeps its `pinned_at` |
 
@@ -1209,7 +1209,7 @@ These writes add [activity](#get-apiv1boardsboard_idcardsidactivities) and [time
 | `attachment_deleted` | title or file name | `""` |
 | `attachment_changed` | `<part>: <old>` | `<part>: <new>` |
 
-`<part>` is `title`, `description`, `url` (links only) or `pinned` (values `yes` / `no`). `attachment_added` and `attachment_deleted` are written by this API since 1.3.
+`<part>` is `title`, `description`, `url` (links only) or `pinned` (values `yes` / `no`). After a link's URL changes, the previous URL stays in the `reference_changed` entry's `from_value`, readable by anyone who can read the card's history. Editing or removing the link does not erase it. `attachment_added` and `attachment_deleted` are written by this API since 1.3.
 
 ### Links and files on the public demo
 

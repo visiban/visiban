@@ -5419,7 +5419,8 @@ class CardItemPatchSerializer(serializers.Serializer):
     accepted for links only; the view refuses it on a file.
     """
 
-    title = serializers.CharField(max_length=200, required=False)
+    # Blank is how a file's title is cleared; ``reference_detail`` refuses it for a link.
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True)
     description = serializers.CharField(max_length=500, required=False, allow_blank=True)
     pinned = serializers.BooleanField(required=False)
     url = serializers.CharField(max_length=2048, required=False, validators=[validate_external_ref_url])

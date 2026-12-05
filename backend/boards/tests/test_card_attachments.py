@@ -113,6 +113,35 @@ class AttachmentDetailsTests(TestCase):
         resp = self.as_(self.collab).patch(detail, {"title": "shot.png"}, format="json")
         self.assertIsNone(resp.data["title"])
 
+    def test_a_blank_title_clears_the_file_title(self):
+        att = self.upload(title="Login").data
+        detail = f"{self.url}{att['id']}/"
+        for blank in ("", "   "):
+            CardAttachment.objects.filter(pk=att["id"]).update(title="Login")
+            resp = self.as_(self.collab).patch(detail, {"title": blank}, format="json")
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertIsNone(resp.data["title"])
+            self.assertIsNone(CardAttachment.objects.get(pk=att["id"]).title)
+
+    def test_an_ownerless_file_counts_as_someone_elses(self):
+        att = self.upload().data
+        CardAttachment.objects.filter(pk=att["id"]).update(uploaded_by=None)
+        detail = f"{self.url}{att['id']}/"
+        self.assertEqual(self.as_(self.collab).patch(detail, {"title": "x"}, format="json").status_code, 403)
+        self.assertEqual(self.as_(self.collab).delete(detail).status_code, 403)
+        self.assertEqual(self.as_(self.collab).patch(detail, {"pinned": True}, format="json").status_code, 200)
+        self.assertEqual(self.as_(self.owner).patch(detail, {"title": "x"}, format="json").status_code, 200)
+
+    def test_a_plain_member_needs_the_moderator_flag_for_someone_elses_file(self):
+        att = self.upload().data
+        detail = f"{self.url}{att['id']}/"
+        member = User.objects.create_user(username="att2890-member", password="pass")
+        membership = BoardMembership.objects.create(board=self.board, user=member, role=BoardMembership.Role.MEMBER)
+        self.assertEqual(self.as_(member).patch(detail, {"title": "x"}, format="json").status_code, 403)
+        membership.is_moderator = True
+        membership.save(update_fields=["is_moderator"])
+        self.assertEqual(self.as_(member).patch(detail, {"title": "x"}, format="json").status_code, 200)
+
     def test_patch_refuses_url(self):
         att = self.upload().data
         resp = self.as_(self.collab).patch(f"{self.url}{att['id']}/", {"url": "https://example.com/"}, format="json")

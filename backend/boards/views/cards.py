@@ -2439,7 +2439,12 @@ class CardViewSet(viewsets.ModelViewSet):
             "(`ATTACHMENT_THROTTLE_UPLOAD_RATE`, default 120/hour)."
         ),
         methods=["POST"],
-        request={"multipart/form-data": inline_serializer(name="CardAttachmentUpload", fields={"file": serializers.FileField()})},
+        request={"multipart/form-data": inline_serializer(name="CardAttachmentUpload", fields={
+            "file": serializers.FileField(),
+            "title": serializers.CharField(max_length=200, required=False, allow_blank=True),
+            "description": serializers.CharField(max_length=500, required=False, allow_blank=True),
+            "source": serializers.ChoiceField(choices=CardAttachment.Source.choices, required=False),
+        })},
         responses={
             201: CardAttachmentSerializer,
             400: OpenApiResponse(
@@ -2530,6 +2535,12 @@ class CardViewSet(viewsets.ModelViewSet):
         # consistent.  Without this, on_commit fires immediately on Django's
         # default ATOMIC_REQUESTS=False configuration, which can broadcast a
         # partial card state if the serializer raises after the row is saved.
+        # Hashed before the transaction, so reading up to MAX_UPLOAD_SIZE bytes
+        # never extends the time the card row stays locked.
+        digest = hashlib.sha256()
+        for chunk in file.chunks():
+            digest.update(chunk)
+        file.seek(0)
         with transaction.atomic():
             # Card row lock before the insert (#1587) — see lock_card_for_write.
             card_services.lock_card_for_write(card.pk)
@@ -2538,10 +2549,6 @@ class CardViewSet(viewsets.ModelViewSet):
             over_quota = _attachment_quota_error(card.pk, file.size)
             if over_quota is not None:
                 return over_quota
-            digest = hashlib.sha256()
-            for chunk in file.chunks():
-                digest.update(chunk)
-            file.seek(0)
             filename = _sanitize_attachment_filename(file.name)
             title = (meta.validated_data.get("title") or "").strip() or None
             attachment = CardAttachment.objects.create(
@@ -2644,7 +2651,10 @@ class CardViewSet(viewsets.ModelViewSet):
             return refused
         with transaction.atomic():
             card_services.lock_card_for_write(card.pk)
-            attachment = get_object_or_404(CardAttachment.objects.select_for_update(), pk=attachment_pk, card=card)
+            attachment = get_object_or_404(
+                CardAttachment.objects.select_related("uploaded_by").select_for_update(of=("self",)),
+                pk=attachment_pk, card=card,
+            )
             changes, fields = _apply_item_patch(attachment, data, timezone.now())
             if fields:
                 attachment.save(update_fields=fields)
@@ -2765,12 +2775,17 @@ class CardViewSet(viewsets.ModelViewSet):
         body = CardItemPatchSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
+        if data.get("title") == "":
+            return Response({"title": ["This field may not be blank."]}, status=status.HTTP_400_BAD_REQUEST)
         refused = _item_patch_refused(reference, reference.created_by_id, data, board, role, request.user)
         if refused is not None:
             return refused
         with transaction.atomic():
             card_services.lock_card_for_write(card.pk)
-            reference = get_object_or_404(CardReference.objects.select_for_update(), pk=reference_pk, card=card)
+            reference = get_object_or_404(
+                CardReference.objects.select_related("created_by").select_for_update(of=("self",)),
+                pk=reference_pk, card=card,
+            )
             changes, fields = _apply_item_patch(reference, data, timezone.now())
             if fields:
                 reference.save(update_fields=[*fields, "updated_at"])

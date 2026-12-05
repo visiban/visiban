@@ -602,7 +602,7 @@ arrives by any other route, any non-API write.
 | Group access: REST nested routes, group list and retrieve | `groups/models.py` `user_has_group_access` (behind `groups/views.py` `_require_group_member`), `group_access_resolver` (`navigation_only`), `get_accessible_group_ids` (`GroupViewSet.get_queryset`, `resolve_group_for_board_placement`) | Only memberships whose stored role is within `GroupMembership.Role.values` grant access or list a group (`_access_memberships`), so a row outside the enum grants no group route, list entry or channel, as it grants no board role. Group ownership alone isn't a rung: the owner holds a direct admin row (Rule 11) (#1829). Pinned by `groups/tests/test_group_role_fail_closed_1829.py` |
 | Group member roster | `groups/views.py` `GroupViewSet.members` | An inherited row whose stored role is outside the enum is skipped, and the nearest ancestor row within the enum is listed instead. Direct rows are listed as stored, including out-of-enum ones, so admins can see and remove them (#1829) |
 | Group invite preview and join, consumed links | `groups/views.py` `_is_member` | A member of the group may follow a consumed link of theirs without the creator check; only a row within `GroupMembership.Role.values` counts as membership (#1829) |
-| Card comment, attachment and checklist writes (REST) | `boards/views/cards.py` `CardViewSet.comments`, `delete_comment`, `attachments`, `delete_attachment`, `checklist`, `checklist_item`, `checklist_reorder` | The resolved role must be in the allow-list `boards/services/cards.py` `ANNOTATION_ROLES` (collaborator, member, admin, site admin), not merely other than viewer, so a role added later gets no write access until listed (#1829, as #875 did for `set_collapsed`) |
+| Card comment, attachment and checklist writes (REST) | `boards/views/cards.py` `CardViewSet.comments`, `delete_comment`, `attachments`, `delete_attachment`, `patch_attachment`, `references`, `reference_detail`, `checklist`, `checklist_item`, `checklist_reorder` | The resolved role must be in the allow-list `boards/services/cards.py` `ANNOTATION_ROLES` (collaborator, member, admin, site admin), not merely other than viewer, so a role added later gets no write access until listed (#1829, as #875 did for `set_collapsed`) |
 | Import user matching pool | `boards/services/trello_import.py` `visible_users` (Rule 5) | Only the importer's own board and group memberships within the enum make their co-members matchable (#1829) |
 | Default board choice (REST) | `accounts/serializers.py` `UserSerializer` (`default_board_id`) | The choice is limited to boards where the user holds a membership within `BoardMembership.Role.values`; any other id is a `400` (#1829) |
 | WebSocket (board) | `boards/consumers.py` `_lookup_role` | The role comes from `get_board_role`; the consumer accepts no role from a frame |
@@ -621,7 +621,8 @@ unchanged moderator member are kept),
 retrieve and card query), `groups/tests/test_group_role_fail_closed_1829.py`
 (group predicates, REST routes, list, roster, group WebSocket handshake and
 board frames), `boards/tests/test_card_annotation_roles_1829.py` (comment,
-attachment and checklist allow-list) and `boards/tests/test_import_user_scope.py`
+attachment and checklist allow-list), `boards/tests/test_card_references.py` and
+`boards/tests/test_card_attachments.py` (link and file writes, #2890) and `boards/tests/test_import_user_scope.py`
 `test_rows_with_an_unrecognized_role_do_not_widen_the_pool`.
 
 Readers that still count a group membership outside the enum, accepted as
