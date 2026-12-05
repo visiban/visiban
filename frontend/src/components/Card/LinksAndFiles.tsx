@@ -45,11 +45,11 @@ const GLYPHS: Record<Kind, string> = {
 function GlyphTile({ item }: { item: LinkItem }) {
   if (item.type === "attachment" && isImage(item.att)) {
     return (
-      <img src={item.att.url} alt="" className="w-10 h-10 rounded-md object-cover shrink-0 bg-surface-sunken" />
+      <img src={item.att.url} alt="" className="w-10 h-10 rounded-md object-cover shrink-0 bg-sunken" />
     );
   }
   return (
-    <span className="w-10 h-10 rounded-md bg-surface-sunken text-fg-secondary flex items-center justify-center shrink-0" aria-hidden="true">
+    <span className="w-10 h-10 rounded-md bg-sunken text-fg-secondary flex items-center justify-center shrink-0" aria-hidden="true">
       <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
         <path d={GLYPHS[kindOf(item)]} />
       </svg>
@@ -71,13 +71,13 @@ const ROW_ACTION =
   "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 px-2 text-xs font-medium text-fg-secondary hover:text-fg rounded " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 const BUTTON_SECONDARY =
-  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded-md border border-border text-fg hover:bg-surface-hover " +
+  "max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded-md border border-line-strong text-fg hover:bg-surface-hover " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
 const BUTTON_PRIMARY =
-  "max-sm:min-h-11 px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-fg-on-primary hover:bg-primary-hover " +
+  "max-sm:min-h-11 px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-on-primary hover:bg-primary-hover " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
 const INPUT =
-  "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-fg placeholder:text-fg-faint " +
+  "w-full rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-fg placeholder:text-fg-faint " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
 interface Props {
@@ -222,6 +222,8 @@ export default function LinksAndFiles(props: Props) {
     const p = pendingRef.current;
     if (p) {
       clearTimeout(p.timer);
+      // The removal commits now, so its Undo toast must not outlive the sheet.
+      toast.dismiss(`links:${cardId}`);
       if (p.item.type === "reference") void deleteCardReference(boardId, cardId, p.item.ref.id).catch(() => {});
       else if (p.item.type === "attachment") void onRemoveAttachment(p.item.att.id).catch(() => {});
     }
@@ -289,9 +291,9 @@ export default function LinksAndFiles(props: Props) {
         </div>
       )}
       {loading ? (
-        <div className="h-14 rounded-lg bg-surface-hover animate-pulse" data-testid="links-skeleton" />
+        <div className="h-14 rounded-lg bg-surface-hover animate-pulse motion-reduce:animate-none" data-testid="links-skeleton" />
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-4 py-5 text-center" data-testid="links-empty">
+        <div className="rounded-lg border border-dashed border-line-strong px-4 py-5 text-center" data-testid="links-empty">
           {writable ? (
             <>
               <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
@@ -436,7 +438,7 @@ function RowMenu({ open, onToggle, title, entries }: {
       <button type="button" className={ROW_ACTION} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         aria-label={`More actions for ${title}`} onClick={() => onToggle(!open)}>⋯</button>
       {open && (
-        <ul id={menuId} role="menu" className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-md border border-border bg-surface py-1 shadow-lg">
+        <ul id={menuId} role="menu" className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-md border border-line-strong bg-surface py-1 shadow-lg">
           {entries.map((e) => (
             <li key={e.label} role="none">
               <button type="button" role="menuitem" onClick={e.run}
@@ -477,7 +479,7 @@ function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: 
     }
   };
   return (
-    <form className="mb-2 flex flex-col gap-2 rounded-lg border border-border p-3" data-testid="add-link-form"
+    <form className="mb-2 flex flex-col gap-2 rounded-lg border border-line-strong p-3" data-testid="add-link-form"
       onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <label className="text-xs font-medium text-fg-secondary">Link
         <input type="url" autoFocus className={INPUT} value={url} placeholder="https://"
@@ -491,7 +493,7 @@ function AddLinkForm({ onAdd, onCancel }: { onAdd: (body: { url: string; title: 
           onChange={(e) => setTitle(e.target.value)} />
       </label>
       {suggestion && !title && (
-        <button type="button" className="self-start rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
+        <button type="button" className="self-start rounded-full border border-line-strong px-2.5 py-0.5 text-xs text-fg-secondary hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis max-sm:min-h-11"
           onClick={() => setTitle(suggestion)}>Suggestion: {suggestion}</button>
       )}
       <label className="text-xs font-medium text-fg-secondary">Description <span className="font-normal text-fg-muted">(optional, one line)</span>
@@ -545,7 +547,7 @@ function EditForm({ item, canEditText, pinHelp, onSave, onCancel, onRemove, onRe
     }
   };
   return (
-    <form className="flex flex-col gap-2 rounded-lg border border-border p-3" data-testid="edit-item-form"
+    <form className="flex flex-col gap-2 rounded-lg border border-line-strong p-3" data-testid="edit-item-form"
       onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label className="text-xs font-medium text-fg-secondary">Title
         <input className={INPUT} value={title} maxLength={200} disabled={!canEditText} onChange={(e) => setTitle(e.target.value)} />
@@ -575,7 +577,7 @@ function EditForm({ item, canEditText, pinHelp, onSave, onCancel, onRemove, onRe
         <button type="button" className={BUTTON_SECONDARY} onClick={onCancel}>Cancel</button>
         {onRemove && (
           <button type="button" onClick={onRemove}
-            className="ml-auto max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded-md text-danger hover:bg-danger-subtle focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Remove</button>
+            className="ml-auto max-sm:min-h-11 px-2.5 py-1 text-xs font-medium rounded-md text-danger hover:bg-danger/20 focus:outline-none focus:ring-2 focus:ring-danger-emphasis">Remove</button>
         )}
       </div>
     </form>
@@ -608,7 +610,7 @@ function ImageViewer({ images, index, onIndex, onClose, onRename }: {
   };
   const nav = "min-h-11 min-w-11 rounded-md text-fg hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-overlay p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-backdrop/60 p-4">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKeyDown}
         className="flex max-h-full w-full max-w-3xl flex-col gap-2 rounded-lg bg-surface p-3 shadow-xl" data-testid="image-viewer">
         <div className="flex items-center gap-2">
