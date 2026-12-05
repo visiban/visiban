@@ -892,3 +892,25 @@ describe('CardPeekSheet shortcut scope (#2767)', () => {
     expect(marked).toBe(true)
   })
 })
+
+describe('CardPeekSheet — card section switches (#2891)', () => {
+  beforeEach(() => {
+    getCardMovements.mockResolvedValue(movements)
+    getCardTimeline.mockResolvedValue(emptyTimeline)
+  })
+
+  const overdueCard = { ...card, due_date: '2020-01-15', is_stale: false } as Card
+
+  it('shows the Due date row and the dated banner while Due date is on (absent map reads as on)', () => {
+    setup({ card: overdueCard })
+    expect(screen.getByText('Due date')).toBeInTheDocument()
+    expect(screen.getByText(/^Was due /)).toBeInTheDocument()
+  })
+
+  it('hides the Due date row and keeps an undated Overdue banner while Due date is off', () => {
+    setup({ card: overdueCard, board: { ...board, card_sections: { due_date: false } } as unknown as BoardFull })
+    expect(screen.queryByText('Due date')).toBeNull()
+    expect(screen.queryByText(/^Was due /)).toBeNull()
+    expect(screen.getByText('Overdue')).toBeInTheDocument()
+  })
+})
