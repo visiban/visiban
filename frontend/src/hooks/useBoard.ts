@@ -1796,7 +1796,13 @@ export function useBoard() {
     if (!boardRef.current) return null;
     // Recorded although optimistic: a failure reloads, superseding any fetch
     // this was recorded for (#2130).
-    writeBoard((b) => dropEmptyRollupsOnChildCardsOff(b, { ...b, ...patch }));
+    // `card_sections` is a partial map (only the switches being set, #2891), so it
+    // merges into the held one; a shallow spread would read unsent keys as on.
+    writeBoard((b) => dropEmptyRollupsOnChildCardsOff(b, {
+      ...b,
+      ...patch,
+      ...(patch.card_sections ? { card_sections: { ...b.card_sections, ...(patch.card_sections as object) } as BoardFull["card_sections"] } : {}),
+    }));
     try {
       await apiPatchBoard(boardId, patch);
       return null;

@@ -83,7 +83,7 @@ describe('CardSectionsSettings (#2891)', () => {
     const onUpdate = vi.fn().mockResolvedValue(null)
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('weight'))
-    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { ...ALL_SECTIONS_ON, weight: false } })
+    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: false } })
     await waitFor(() => expect(sw('weight')).toHaveAttribute('aria-checked', 'false'))
     expect(screen.getByRole('radio', { name: /Custom/ })).toBeChecked()
   })
@@ -93,7 +93,6 @@ describe('CardSectionsSettings (#2891)', () => {
     render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(screen.getByRole('radio', { name: /Minimal/ }))
     expect(onUpdate).toHaveBeenCalledWith({ card_sections: {
-      child_cards: true,
       priority: false, due_date: true, weight: false, checklist: false, relations: false, pull_requests: false, dimensions: false,
     } })
   })
@@ -120,19 +119,40 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save the card sections")
   })
 
-  it('keeps sections already off when another is switched', () => {
+  it('sends only its own key when other sections are already off', () => {
     const onUpdate = vi.fn().mockResolvedValue(undefined)
     render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, priority: false } as CardSections })} isAdmin onUpdate={onUpdate} />)
     fireEvent.click(sw('weight'))
-    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { ...ALL_SECTIONS_ON, priority: false, weight: false } })
+    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { weight: false } })
   })
 
-  it('is read-only for a non-admin', () => {
-    const onUpdate = vi.fn()
-    render(<CardSectionsSettings board={makeBoard()} isAdmin={false} onUpdate={onUpdate} />)
-    fireEvent.click(sw('weight'))
-    expect(onUpdate).not.toHaveBeenCalled()
-    expect(sw('weight')).toHaveAttribute('aria-disabled', 'true')
+  it('shows a non-admin read-only state lines, no switches or setup radios', () => {
+    render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, weight: false } as CardSections })} isAdmin={false} onUpdate={vi.fn()} />)
+    expect(screen.queryAllByRole('switch')).toHaveLength(0)
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(screen.getByText('Priority: shown')).toBeInTheDocument()
+    expect(screen.getByText('Weight: hidden')).toBeInTheDocument()
+    expect(screen.getByText('Setup: Custom')).toBeInTheDocument()
+  })
+
+  it('is read-only without a write callback, and names the matching setup', () => {
+    render(<CardSectionsSettings board={makeBoard()} isAdmin />)
+    expect(screen.queryAllByRole('switch')).toHaveLength(0)
+    expect(screen.getByText('Setup: Everything')).toBeInTheDocument()
+  })
+
+  it('marks the selected setup with a check, not color alone', () => {
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={vi.fn()} />)
+    const marked = screen.getByRole('radio', { name: /Everything/ }).closest('label')!
+    expect(marked.querySelector('[data-testid="active-mark"]')).not.toBeNull()
+    expect(screen.getByRole('radio', { name: /Minimal/ }).closest('label')!.querySelector('[data-testid="active-mark"]')).toBeNull()
+  })
+
+  it('clicking a row name toggles its switch', () => {
+    const onUpdate = vi.fn().mockResolvedValue(null)
+    render(<CardSectionsSettings board={makeBoard()} isAdmin onUpdate={onUpdate} />)
+    fireEvent.click(screen.getByText('Priority', { selector: 'label' }))
+    expect(onUpdate).toHaveBeenCalledWith({ card_sections: { priority: false } })
   })
 
   it('refuses Dimensions while an entry requirement needs one to be done (#2831)', () => {
@@ -185,12 +205,24 @@ describe('CardSectionsSettings (#2891)', () => {
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('Connected: Relations, Child cards')
   })
 
+  it('the preview drops what is off', () => {
+    render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, due_date: false, dimensions: false, weight: false } as CardSections })} isAdmin onUpdate={vi.fn()} />)
+    const face = screen.getByTestId('preview-card-face')
+    expect(face).not.toHaveTextContent('Sign-off')
+    expect(face).not.toHaveTextContent('Due Jan 15')
+    expect(screen.queryByTitle('Weight: 3')).toBeNull()
+    expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('First screen: Nothing')
+  })
+
   it('the preview follows the switches', () => {
     render(<CardSectionsSettings board={makeBoard({ card_sections: { ...ALL_SECTIONS_ON, priority: false, checklist: false } as CardSections })} isAdmin onUpdate={vi.fn()} />)
     const face = screen.getByTestId('preview-card-face')
     expect(face).not.toHaveTextContent('High')
     expect(face).not.toHaveTextContent('✓2/5')
-    expect(face).toHaveTextContent('Weight 3')
+    // The Standard face as CardItem draws it: bare weight, a dimension chip, never a priority chip.
+    expect(screen.getByTitle('Weight: 3')).toHaveTextContent('3')
+    expect(face).toHaveTextContent('Sign-off')
+    expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('First screen: Due date')
     expect(screen.getByTestId('preview-opened-card')).toHaveTextContent('Progress: Nothing')
   })
 })

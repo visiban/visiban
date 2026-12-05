@@ -140,6 +140,57 @@ class WriteValidationTests(_Base):
         self.board.refresh_from_db()
         self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
 
+    def _client_for(self, user):
+        client = APIClient()
+        client.force_authenticate(user)
+        return client
+
+    def _viewer(self):
+        viewer = User.objects.create_user(username="viewer2891", password="pass")
+        BoardMembership.objects.create(board=self.board, user=viewer, role=BoardMembership.Role.VIEWER)
+        return viewer
+
+    def _assert_unchanged(self):
+        self.board.refresh_from_db()
+        self.assertEqual(normalize_card_sections(self.board.card_sections), ALL_ON)
+
+    def test_viewer_cannot_write(self):
+        self.assertEqual(self.patch({"weight": False}, user=self._viewer()).status_code, 403)
+        self._assert_unchanged()
+
+    def test_viewer_can_read(self):
+        client = self._client_for(self._viewer())
+        for url in (self.url, f"{self.url}full/"):
+            with self.subTest(url=url):
+                resp = client.get(url)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp.json()["card_sections"], ALL_ON)
+
+    def test_member_cannot_full_update(self):
+        resp = self._client_for(self.member).put(
+            self.url, {"name": self.board.name, "card_sections": {"weight": False}}, format="json",
+        )
+        self.assertEqual(resp.status_code, 403)
+        self._assert_unchanged()
+
+    def test_outsider_cannot_read(self):
+        client = self._client_for(User.objects.create_user(username="reader2891", password="pass"))
+        for url in (self.url, f"{self.url}full/"):
+            with self.subTest(url=url):
+                self.assertEqual(client.get(url).status_code, 404)
+
+    def test_unauthenticated_request_is_refused(self):
+        anon = APIClient()
+        responses = {
+            "get": anon.get(self.url),
+            "full": anon.get(f"{self.url}full/"),
+            "patch": anon.patch(self.url, {"card_sections": {"weight": False}}, format="json"),
+        }
+        for name, resp in responses.items():
+            with self.subTest(name=name):
+                self.assertIn(resp.status_code, (401, 403))
+        self._assert_unchanged()
+
     def test_schema_documents_every_key(self):
         field = BoardSerializer().fields["card_sections"]
         self.assertEqual(field.to_representation(None), ALL_ON)

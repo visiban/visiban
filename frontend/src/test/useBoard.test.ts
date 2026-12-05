@@ -2047,6 +2047,19 @@ describe('useBoard', () => {
     expect(result.current.board!.name).toBe('Patched Name')
   })
 
+  it('updateBoardSettings merges a partial card_sections map into the held one (#2891)', async () => {
+    const allOn = { priority: true, due_date: true, weight: true, checklist: true, child_cards: true, relations: true, pull_requests: true, dimensions: true }
+    mockGetBoardFull.mockResolvedValue(makeBoard({ card_sections: { ...allOn, priority: false } }))
+    mockPatchBoard.mockResolvedValue(undefined)
+    const { result } = renderHook(() => useBoard())
+    await waitFor(() => expect(result.current.board).not.toBeNull())
+
+    await act(async () => { await result.current.updateBoardSettings({ card_sections: { weight: false } }) })
+
+    expect(mockPatchBoard).toHaveBeenCalledWith(1, { card_sections: { weight: false } })
+    expect(result.current.board!.card_sections).toEqual({ ...allOn, priority: false, weight: false })
+  })
+
   it('updateBoardSettings reloads fresh state when the patch API call fails', async () => {
     mockGetBoardFull.mockResolvedValueOnce(makeBoard())
     mockPatchBoard.mockRejectedValue(new Error('validation failed'))

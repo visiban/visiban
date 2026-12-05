@@ -231,7 +231,11 @@ export carries them, and notifications and lane health are unchanged.
 checklist), *Everything* (all on) or *Minimal* (due date only). A setup is only a shortcut and
 is not saved; changing any switch afterward shows *Custom*. When a section is off and cards
 still hold values in it, the row says how many. The board's quick search still matches hidden
-values. Each change is recorded in the board's setting history.
+values. Each change is recorded in the board's setting history. Only board admins can change
+the switches; everyone else sees which sections are shown or hidden.
+
+The public share page does not read these switches: it still shows a switched-off section's
+priority, due date, weight and checklist count.
 
 ## Find the rest of the board docs
 
