@@ -449,8 +449,6 @@ class BoardViewSet(
             # not a wait: see security-invariants Rule 6.
             serializer.recheck_group_under_lock(None)
             board = serializer.save(owner=self.request.user)
-            # #2584: a create body can set the audited toggles too.
-            setting_changes.record_board_initial_settings(board=board, actor=self.request.user)
             # A status sent on create is a change from nothing (#2242).
             record_if_changed(board, change_model=BoardHealthChange, from_status=None, user=self.request.user)
             BoardMembership.objects.create(board=board, user=self.request.user, role=BoardMembership.Role.ADMIN)
@@ -461,6 +459,10 @@ class BoardViewSet(
             # apply, defaulting the omitted/blank case to simple_kanban (#1115).
             template = resolve_board_template(serializer.validated_data.get("template", ""))
             create_template_columns(board, template)
+            # #2584: a create body can set the audited toggles too. After the
+            # template (#2891): a template with stage tracks turns Dimensions
+            # back on, so the history records the board's real initial state.
+            setting_changes.record_board_initial_settings(board=board, actor=self.request.user)
 
             # Prefer the user-supplied swimlane name from the modal prompt;
             # no template currently defines a non-empty default, so an

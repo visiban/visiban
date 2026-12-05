@@ -634,3 +634,17 @@ class PublicShareCardSectionsTests(_Base):
         from boards.serializers import PublicBoardSerializer
 
         self.assertTrue(PublicBoardSerializer().fields["card_sections"].read_only)
+
+
+class TemplateDimensionsHistoryTests(_Base):
+    def test_create_with_dimensions_off_and_a_tracking_template_records_no_dimensions_change(self):
+        from unittest import mock
+        from types import SimpleNamespace
+
+        template = SimpleNamespace(columns_json=[{"name": "Review", "tracks": ["Security"]}], default_swimlane_name="")
+        with mock.patch("boards.views.boards.resolve_board_template", return_value=template):
+            resp = self.client.post("/api/v1/boards/", {"name": "T2891", "card_sections": {"dimensions": False}}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        board = Board.objects.get(pk=resp.json()["id"])
+        self.assertTrue(stored_card_sections(board.card_sections)["dimensions"])
+        self.assertFalse(BoardSettingChange.objects.filter(board=board, setting="card_sections.dimensions").exists())
