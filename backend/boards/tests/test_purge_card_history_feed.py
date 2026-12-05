@@ -907,7 +907,7 @@ class EveryPayloadFieldIsClassifiedTests(TestCase):
         "labels", "label_ids", "due_date", "weight", "position", "created_by",
         "created_at", "updated_at", "last_moved_at", "last_move_is_creation",
         "column_entered_at",
-        "attachment_count", "checklist_total", "checklist_done", "is_stale",
+        "attachment_count", "reference_count", "checklist_total", "checklist_done", "is_stale",
         "archived_at", "version", "blocker_count", "is_blocked", "blocked_at",
         # #445: dates and user ids of open checklist items — structure, not user text.
         "checklist_open_due_dates", "checklist_open_assignee_ids",
