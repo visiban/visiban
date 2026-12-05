@@ -78,8 +78,9 @@ test.describe('entry requirements on the board (#2656)', () => {
 
     await expect(page.getByTestId('cell-drop-blocked')).toHaveText(/1 entry requirement unmet · Review/)
     await expect(page.getByRole('status').filter({ hasText: /Over column 'Review'/ })).toContainText('entry requirement')
-    // Drop it back where it started, so no move request is sent.
+    // Cancel the drag with Escape before releasing, so no move request is sent.
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2, { steps: 10 })
+    await page.keyboard.press('Escape')
     await page.mouse.up()
   })
 })
