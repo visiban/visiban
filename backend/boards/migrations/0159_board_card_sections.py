@@ -14,7 +14,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('boards', '0157_computed_value_definitions'),
+        ('boards', '0158_activity_column_name'),
     ]
 
     operations = [
