@@ -26,7 +26,8 @@ import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, L
 import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
-import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
+import { useLinkRemoval } from "./useLinkRemoval";
+import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, updateCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
 import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, isGatedStage } from "../../utils/stages";
@@ -1220,7 +1221,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     uploadInFlight.current = true;
     setUploading(true);
     try {
-      await uploadAttachment(file, { title: old.title ?? undefined, description: old.description || undefined });
+      const added = await uploadAttachment(file, { title: old.title ?? undefined, description: old.description || undefined });
+      // The upload has no pin field; a failed pin leaves the new file unpinned, never lost.
+      if (old.pinned_at) {
+        await updateCardAttachment(board.id, localCard.id, added.id, { pinned: true })
+          .then((next) => setAttachments((prev) => prev.map((a) => (a.id === next.id ? next : a))))
+          .catch(() => {});
+      }
     } catch (err) {
       return uploadErrorText(err);
     } finally {
@@ -1273,6 +1280,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       attachDeleteInFlight.current.delete(id);
     }
   };
+
+  // Held here, not in the list: the list unmounts on a tab switch.
+  const linkRemoval = useLinkRemoval(board.id, card.id, handleDeleteAttachment);
 
   const handleAddChecklistItem = async () => {
     if (!newItemText.trim()) return;
@@ -2743,7 +2753,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 attachments={attachments}
                 attachmentsLoading={pendingSections.attachments}
                 onAttachmentsChange={setAttachments}
-                onRemoveAttachment={handleDeleteAttachment}
+                removal={linkRemoval}
                 onReplaceFile={handleReplaceAttachment}
                 onUploadClick={() => fileInputRef.current?.click()}
                 uploading={uploading}

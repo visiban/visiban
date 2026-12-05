@@ -13,6 +13,7 @@ vi.mock("../api/cards", () => ({
 
 import * as api from "../api/cards";
 import LinksAndFiles from "../components/Card/LinksAndFiles";
+import { useLinkRemoval } from "../components/Card/useLinkRemoval";
 import { REMOVE_UNDO_MS, fileHref, formatSize, sortItems, metaSource } from "../components/Card/linksAndFilesItems";
 import { recognizeLink, suggestTitleFromUrl } from "../utils/externalRef";
 import { activityLabel } from "../utils/cardTimelineLabels";
@@ -37,13 +38,24 @@ function att(over: Partial<CardAttachment> = {}): CardAttachment {
   } as CardAttachment;
 }
 
-function setup(over: Partial<React.ComponentProps<typeof LinksAndFiles>> = {}) {
-  const props: React.ComponentProps<typeof LinksAndFiles> = {
+type HostProps = Omit<React.ComponentProps<typeof LinksAndFiles>, "removal"> & {
+  onRemoveAttachment: (id: number) => Promise<void>;
+  /** Stands in for the sheet's tab switch, which unmounts the list only. */
+  hideList?: boolean;
+};
+
+function Host({ onRemoveAttachment, hideList, ...props }: HostProps) {
+  const removal = useLinkRemoval(props.boardId, props.cardId, onRemoveAttachment);
+  return hideList ? null : <LinksAndFiles {...props} removal={removal} />;
+}
+
+function setup(over: Partial<HostProps> = {}) {
+  const props: HostProps = {
     boardId: 1, cardId: 2, externalRef: null, attachments: [], onAttachmentsChange: vi.fn(),
     onRemoveAttachment: vi.fn().mockResolvedValue(undefined), onReplaceFile: vi.fn().mockResolvedValue(null), onUploadClick: vi.fn(),
     canWrite: true, canModifyOthers: false, currentUserId: 7, formatDate: (iso) => iso.slice(0, 10), ...over,
   };
-  return { props, ...render(<LinksAndFiles {...props} />) };
+  return { props, ...render(<Host {...props} />) };
 }
 
 beforeEach(() => {
@@ -225,13 +237,72 @@ describe("LinksAndFiles", () => {
     expect(screen.getByText(/Two items already show on the first screen/)).toBeInTheDocument();
   });
 
-  it("someone else's link can be pinned but not edited or removed", async () => {
+  it("someone else's link can be pinned but offers no Edit or Remove", async () => {
     vi.mocked(api.getCardReferences).mockResolvedValue([ref({ created_by: other })]);
     setup();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit Affected tenants" }));
-    const form = screen.getByTestId("edit-item-form");
-    expect(within(form).getByLabelText("Title")).toBeDisabled();
-    expect(within(form).queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Pin Affected tenants" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Affected tenants" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Affected tenants" }));
+    expect(screen.queryByRole("menuitem", { name: "Remove" })).toBeNull();
+  });
+
+  it("keeps the undo window across a tab switch, and commits when the sheet closes", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.deleteCardReference).mockResolvedValue(undefined as never);
+    const { props, rerender, unmount } = setup();
+    const removeRow = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    };
+    await removeRow();
+    rerender(<Host {...props} hideList />);
+    rerender(<Host {...props} />);
+    expect(api.deleteCardReference).not.toHaveBeenCalled();
+    fireEvent.click(within(await screen.findByTestId("links-undo-row")).getByRole("button", { name: "Undo" }));
+    expect(await screen.findAllByTestId("links-row")).toHaveLength(1);
+    await removeRow();
+    unmount();
+    expect(api.deleteCardReference).toHaveBeenCalledWith(1, 2, 1);
+  });
+
+  it("keeps the first of two removed items hidden while its DELETE is in flight", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref(), ref({ id: 2, title: "Second" })]);
+    vi.mocked(api.deleteCardReference).mockReturnValue(new Promise(() => {}) as never);
+    setup();
+    for (const title of ["Affected tenants", "Second"]) {
+      fireEvent.click(await screen.findByRole("button", { name: `More actions for ${title}` }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    }
+    expect(screen.queryAllByTestId("links-row")).toHaveLength(0);
+  });
+
+  it("a failed load shows neither a count nor the empty state", async () => {
+    vi.mocked(api.getCardReferences).mockRejectedValue(new Error("boom"));
+    setup();
+    expect(await screen.findByText(/Could not load links/)).toBeInTheDocument();
+    expect(screen.queryByTestId("links-files-count")).toBeNull();
+    expect(screen.queryByTestId("links-empty")).toBeNull();
+  });
+
+  it("a later action clears an old status, so an upload error shows", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.updateCardReference).mockRejectedValue(new Error("boom"));
+    const { props, rerender } = setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Pin Affected tenants" }));
+    await screen.findByText("Failed to pin Affected tenants. Please try again.");
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+    rerender(<Host {...props} uploadError="Too big." />);
+    expect(screen.getByText("Too big.")).toBeInTheDocument();
+  });
+
+  it("downloads through an anchor, and offers no Replace file while uploads are blocked", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    setup({ attachments: [att()], uploadBlockedReason: "Uploads are off." });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for report.pdf" }));
+    expect(screen.queryByRole("menuitem", { name: "Replace file" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Download" }));
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
   });
 
   it("delays the DELETE for the undo window, and Undo restores", async () => {
@@ -352,10 +423,16 @@ describe("LinksAndFiles", () => {
     const viewer = screen.getByTestId("image-viewer");
     const close = within(viewer).getByRole("button", { name: "Close" });
     expect(close).toHaveFocus();
-    // Previous and Next are disabled with one image, so Close is the last stop.
-    fireEvent.keyDown(close, { key: "Tab" });
+    // An end stop stays focusable, so Tab from it wraps inside the dialog.
+    const next = within(viewer).getByRole("button", { name: "Next image" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toBeEnabled();
+    next.focus();
+    fireEvent.click(next);
+    expect(next).toHaveFocus();
+    fireEvent.keyDown(next, { key: "Tab" });
     expect(viewer.contains(document.activeElement)).toBe(true);
-    expect(close).not.toHaveFocus();
+    expect(next).not.toHaveFocus();
     fireEvent.click(close);
     expect(thumb).toHaveFocus();
   });
@@ -366,7 +443,7 @@ describe("LinksAndFiles", () => {
       .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }))
       .mockResolvedValue([ref({ title: "Newer" })]);
     const { props, rerender } = setup();
-    rerender(<LinksAndFiles {...props} refreshSignal={1} />);
+    rerender(<Host {...props} refreshSignal={1} />);
     await screen.findByText("Newer");
     await act(async () => { resolveFirst([ref({ title: "Older" })]); });
     expect(screen.queryByText("Older")).toBeNull();
@@ -376,7 +453,7 @@ describe("LinksAndFiles", () => {
   it("refetches links when the refresh signal changes", async () => {
     const { rerender, props } = setup();
     await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(1));
-    rerender(<LinksAndFiles {...props} refreshSignal={1} />);
+    rerender(<Host {...props} refreshSignal={1} />);
     await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(2));
   });
 });
