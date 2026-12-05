@@ -74,8 +74,8 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
               <li key={r.lane.id} className="flex min-h-[30px] items-center gap-2.5 px-2 text-[13px]">
                 <span className="w-4 shrink-0 tabular-nums text-fg-tertiary">{r.place}</span>
                 <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: r.lane.color }} />
-                <span className="min-w-0 flex-1 truncate font-semibold text-fg" title={r.lane.name}>{r.lane.name}</span>
-                {r.notes.length > 0 && <span className="shrink-0 text-fg-tertiary">{r.notes.join(" · ")}</span>}
+                <span className="min-w-[8ch] flex-1 break-words font-semibold text-fg">{r.lane.name}</span>
+                {r.notes.length > 0 && <span className="min-w-0 break-words text-fg-tertiary">{r.notes.join(" · ")}</span>}
                 <span className={`min-w-16 shrink-0 text-right ${r.stays ? "text-fg-tertiary" : "text-fg"}`}>{r.delta}</span>
               </li>
             ))}
@@ -92,7 +92,7 @@ export default function SaveBoardOrderDialog({ memberCount, heading, rows, hidde
           <p role="alert" className={`m-0 flex-1 basis-[220px] text-[13px] ${message?.tone === "warn" ? "text-warning" : "text-danger"}`}>
             {message?.text}
           </p>
-          <button type="button" aria-disabled={saving || undefined} className={`${buttonClasses("quiet")} ${held}`} onClick={close}>Cancel</button>
+          <button type="button" aria-disabled={saving || undefined} className={buttonClasses("quiet", { className: held })} onClick={close}>Cancel</button>
           {/* Focus starts here: the save can be undone (canvas 3a). */}
           <button type="button" autoFocus aria-disabled={saving || undefined} className={`${buttonClasses("primary")} ${held}`} onClick={() => { void save(); }}>
             {saving ? "Saving…" : "Save board order"}
