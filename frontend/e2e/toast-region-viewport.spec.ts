@@ -9,7 +9,7 @@
  * onto Done with a mocked 409 whose column name is long enough to wrap past
  * three lines on a phone, and the admin override as the toast's action button.
  */
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures/test'
 import type { Locator, Page } from '@playwright/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD } from './fixtures/board'

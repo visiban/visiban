@@ -2,58 +2,60 @@
 
 Existing authorization tests (``test_rbac.py``, ``test_rbac_boundaries.py``,
 ``test_explicit_permissions.py``) check one case at a time, and ``rbac-coverage``
-(#1143) is a static check. Nothing walked *every* board-scoped write endpoint for
-*every* role, so a new route could ship with a role gap no test exercised. This
-does, in three steps:
+(#1143) is a static check. Nothing walked *every* board- and group-scoped write
+endpoint for *every* role, so a new route could ship with a role gap no test
+exercised. This does, in three steps:
 
-1. **Enumerate** every POST/PUT/PATCH/DELETE under ``/api/v1/boards/`` from the
-   generated OpenAPI schema (never a hand-kept list), so a new route shows up
-   here by itself.
+1. **Enumerate** every POST/PUT/PATCH/DELETE under ``/api/v1/boards/`` and
+   ``/api/v1/groups/`` from the generated OpenAPI schema (never a hand-kept
+   list), so a new route shows up here by itself.
 2. **Require an entry** in ``EXPECTED`` for each one. ``test_every_write_route_has_an_expected_outcome``
    fails, naming the route, when a route is missing or when an entry no longer
    matches a route. The entry is a policy name from ``rbac_matrix.POLICIES``, or
-   ``"skip:<reason>"`` for a route the harness cannot address yet.
+   ``"skip:<reason>"`` for a route the harness cannot address (none today).
 3. **Run** each non-skipped route as the seven principals (non-member, viewer,
-   collaborator, member, board admin, site admin, access-all-content account)
-   and compare the outcome to the policy. A denied principal must also leave
-   every audited row count unchanged (the #1402 idea, applied here).
+   collaborator, member, board or group admin, site admin, access-all-content
+   account) and compare the outcome to the policy. A denied principal must also
+   leave every audited row count unchanged (the #1402 idea, applied here).
 
-How an outcome is classified: the request carries an empty JSON body (the
-``needed`` route gets the one field it reads first), so an admitted principal
-reaches the handler and sees a 400, 404, or 2xx; a denied one sees 401 or 403.
-A non-member also sees 404 (the board's existence is not disclosed). The matrix
-checks the permission layer, not the handler's validation.
+How an outcome is classified: the request carries a real session and an empty
+JSON body (the routes in ``BODIES`` get the one field they read first), so an
+admitted principal reaches the handler and sees a 400, 404, or 2xx; a denied one
+sees 401 or 403. A non-member also sees 404 (the board's or group's existence is
+not disclosed). The matrix checks the permission layer, not the handler's
+validation. Webhooks are turned on for the run.
 
 Ownership: members and collaborators may edit only content they created, a
 separate gate covered by ``test_ownership_gating.py``. Each request therefore
-runs as the author of the fixture card, comment, and checklist item
+runs as the author of the fixture card, comment, checklist item, and attachment
 (``rbac_matrix.assign_ownership``) so the role gate is what is measured.
 
 Adding a route: the failing test names it. Add an ``EXPECTED`` entry from the
-route's documented minimum role (``docs/features/rbac/roles.md``), never from
-what the route happens to return today. To fill a ``skip:`` entry, give
-``MatrixWorld`` a fixture for its path parameter and replace the entry with a
-policy.
-
-Not yet covered (``Refs #1573``): group-scoped routes (``/api/v1/groups/...``),
-and the ``skip:`` rows below, which need a fixture for an attachment, child
-link, relation, custom field, webhook, or a join token.
+route's documented minimum role (``docs/features/rbac/roles.md``,
+``docs/api/``), never from what the route happens to return today. If the route
+has a path parameter ``MatrixWorld`` cannot fill, give it a fixture row.
 """
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from boards.models import (
     Board,
+    BoardFavorite,
     BoardInviteLink,
     BoardMembership,
+    CardAttachment,
     CardDimensionPlan,
+    CardParentLink,
+    CardRelation,
     Column,
+    ComputedValueDefinition,
     CustomFieldDefinition,
     CustomFieldSet,
     Label,
     SavedFilter,
     Swimlane,
+    SwimlaneCustomFieldDefinition,
 )
 from boards.tests.conftest import _denied_write_counts
 from boards.tests.rbac_matrix import (
@@ -64,15 +66,18 @@ from boards.tests.rbac_matrix import (
     MatrixWorld,
     assign_ownership,
     enumerate_write_routes,
-    route_params,
     run_rolled_back,
 )
+from groups.models import Group, GroupFavorite, GroupInviteLink, GroupLabel, GroupMembership
+from webhooks.models import WebhookSubscription
 
 # Models whose row counts must not move when a request is denied, on top of the
 # card-family models ``_denied_write_counts`` already audits.
 _EXTRA_AUDITED = (
     Board, BoardMembership, BoardInviteLink, Column, CustomFieldDefinition, CustomFieldSet,
-    Label, SavedFilter, Swimlane, CardDimensionPlan,
+    Label, SavedFilter, Swimlane, CardDimensionPlan, BoardFavorite, CardAttachment, CardRelation,
+    CardParentLink, ComputedValueDefinition, SwimlaneCustomFieldDefinition, WebhookSubscription,
+    Group, GroupMembership, GroupInviteLink, GroupLabel, GroupFavorite,
 )
 
 # Request bodies for routes whose handler validates a field before it checks the
@@ -82,23 +87,24 @@ BODIES = {
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): {"next_action": "ship it"},
 }
 
-# (method, path template) -> policy name from ``rbac_matrix.POLICIES``,
-# ``"content_admin"`` (only the instance-wide content flag), or ``"skip:<reason>"``.
-# ``content_admin`` rows are board delete: only the board owner or an
-# access-all-content account may delete a board, and the owner is not one of the
-# seven principals, so a plain board admin is denied.
+# (method, path template) -> policy name from ``rbac_matrix.POLICIES`` or
+# ``"skip:<reason>"``. ``content_admin`` rows are board and group delete: only
+# the owner or an access-all-content account may delete, and the owner is not one
+# of the seven principals, so a plain admin is denied. ``admin`` on a group route
+# means group admin. Group policies follow docs/api/groups.md and the group rows
+# of docs/features/rbac/roles.md.
 EXPECTED = {
     ("POST", "/api/v1/boards/"): "authenticated",
     ("POST", "/api/v1/boards/import/"): "authenticated",
     ("POST", "/api/v1/boards/import/trello/"): "authenticated",
-    ("POST", "/api/v1/boards/join/{token}/"): "skip:no path-parameter fixture yet",
+    ("POST", "/api/v1/boards/join/{token}/"): "authenticated",
     ("POST", "/api/v1/boards/{board_pk}/cards/"): "mutate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/"): "mutate",
     ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/"): "mutate",
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/archive/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/attachments/"): "annotate",
-    ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/attachments/{attachment_pk}/"): "skip:no path-parameter fixture yet",
+    ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/attachments/{attachment_pk}/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/block/"): "mutate",
     ("PUT", "/api/v1/boards/{board_pk}/cards/{id}/dimension-plans/{field_pk}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/checklist/"): "annotate",
@@ -106,7 +112,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/checklist/{item_pk}/"): "annotate",
     ("PATCH", "/api/v1/boards/{board_pk}/cards/{id}/checklist/{item_pk}/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/children/"): "mutate",
-    ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/children/{child_pk}/"): "skip:no path-parameter fixture yet",
+    ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/children/{child_pk}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/comments/"): "annotate",
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/comments/{comment_pk}/"): "annotate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/move/"): "mutate",
@@ -114,7 +120,7 @@ EXPECTED = {
     ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/parent/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/parent/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/relations/"): "mutate",
-    ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/relations/{relation_pk}/"): "skip:no path-parameter fixture yet",
+    ("DELETE", "/api/v1/boards/{board_pk}/cards/{id}/relations/{relation_pk}/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/unarchive/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/cards/{id}/unblock/"): "mutate",
     ("POST", "/api/v1/boards/{board_pk}/columns/"): "admin",
@@ -126,9 +132,9 @@ EXPECTED = {
     ("PUT", "/api/v1/boards/{board_pk}/columns/{id}/entry-requirements/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/custom-fields/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/custom-fields/reorder/"): "admin",
-    ("DELETE", "/api/v1/boards/{board_pk}/custom-fields/{id}/"): "skip:no path-parameter fixture yet",
-    ("PATCH", "/api/v1/boards/{board_pk}/custom-fields/{id}/"): "skip:no path-parameter fixture yet",
-    ("PUT", "/api/v1/boards/{board_pk}/custom-fields/{id}/"): "skip:no path-parameter fixture yet",
+    ("DELETE", "/api/v1/boards/{board_pk}/custom-fields/{id}/"): "admin",
+    ("PATCH", "/api/v1/boards/{board_pk}/custom-fields/{id}/"): "admin",
+    ("PUT", "/api/v1/boards/{board_pk}/custom-fields/{id}/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/field-sets/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/field-sets/copy/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/field-sets/reorder/"): "admin",
@@ -141,14 +147,14 @@ EXPECTED = {
     ("PUT", "/api/v1/boards/{board_pk}/labels/{id}/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/computed-values/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/computed-values/reorder/"): "admin",
-    ("DELETE", "/api/v1/boards/{board_pk}/computed-values/{id}/"): "skip:no path-parameter fixture yet",
-    ("PATCH", "/api/v1/boards/{board_pk}/computed-values/{id}/"): "skip:no path-parameter fixture yet",
-    ("PUT", "/api/v1/boards/{board_pk}/computed-values/{id}/"): "skip:no path-parameter fixture yet",
+    ("DELETE", "/api/v1/boards/{board_pk}/computed-values/{id}/"): "admin",
+    ("PATCH", "/api/v1/boards/{board_pk}/computed-values/{id}/"): "admin",
+    ("PUT", "/api/v1/boards/{board_pk}/computed-values/{id}/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/swimlane-custom-fields/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/swimlane-custom-fields/reorder/"): "admin",
-    ("DELETE", "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/"): "skip:no path-parameter fixture yet",
-    ("PATCH", "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/"): "skip:no path-parameter fixture yet",
-    ("PUT", "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/"): "skip:no path-parameter fixture yet",
+    ("DELETE", "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/"): "admin",
+    ("PATCH", "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/"): "admin",
+    ("PUT", "/api/v1/boards/{board_pk}/swimlane-custom-fields/{id}/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/swimlanes/"): "admin",
     ("POST", "/api/v1/boards/{board_pk}/swimlanes/reorder/"): "admin",
     ("DELETE", "/api/v1/boards/{board_pk}/swimlanes/{id}/"): "admin",
@@ -156,14 +162,14 @@ EXPECTED = {
     ("PUT", "/api/v1/boards/{board_pk}/swimlanes/{id}/"): "admin",
     ("PATCH", "/api/v1/boards/{board_pk}/swimlanes/{id}/set-collapsed/"): "admin",
     ("PATCH", "/api/v1/boards/{board_pk}/swimlanes/{id}/set_collapsed/"): "admin",
-    ("POST", "/api/v1/boards/{board_pk}/webhooks/"): "skip:webhooks are feature-gated: every principal gets 403 in this fixture; needs the webhooks setup",
-    ("DELETE", "/api/v1/boards/{board_pk}/webhooks/{id}/"): "skip:no path-parameter fixture yet",
-    ("PATCH", "/api/v1/boards/{board_pk}/webhooks/{id}/"): "skip:no path-parameter fixture yet",
-    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/disable/"): "skip:no path-parameter fixture yet",
-    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/end-overlap/"): "skip:no path-parameter fixture yet",
-    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/reenable/"): "skip:no path-parameter fixture yet",
-    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/rotate/"): "skip:no path-parameter fixture yet",
-    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/test/"): "skip:no path-parameter fixture yet",
+    ("POST", "/api/v1/boards/{board_pk}/webhooks/"): "admin",
+    ("DELETE", "/api/v1/boards/{board_pk}/webhooks/{id}/"): "admin",
+    ("PATCH", "/api/v1/boards/{board_pk}/webhooks/{id}/"): "admin",
+    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/disable/"): "admin",
+    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/end-overlap/"): "admin",
+    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/reenable/"): "admin",
+    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/rotate/"): "admin",
+    ("POST", "/api/v1/boards/{board_pk}/webhooks/{id}/test/"): "admin",
     ("DELETE", "/api/v1/boards/{id}/"): "content_admin",
     ("PATCH", "/api/v1/boards/{id}/"): "admin",
     ("PUT", "/api/v1/boards/{id}/"): "admin",
@@ -181,13 +187,26 @@ EXPECTED = {
     ("POST", "/api/v1/boards/{id}/share/"): "admin",
     ("DELETE", "/api/v1/boards/{id}/star/"): "any_member",
     ("POST", "/api/v1/boards/{id}/star/"): "any_member",
+    ("POST", "/api/v1/groups/"): "authenticated",
+    ("POST", "/api/v1/groups/join/{token}/"): "authenticated",
+    ("PATCH", "/api/v1/groups/{id}/"): "admin",
+    ("PUT", "/api/v1/groups/{id}/"): "admin",
+    ("DELETE", "/api/v1/groups/{id}/"): "content_admin",
+    ("PATCH", "/api/v1/groups/{id}/board-defaults/"): "admin",
+    ("POST", "/api/v1/groups/{id}/boards/"): "admin",
+    ("POST", "/api/v1/groups/{id}/health-status/"): "admin",
+    ("POST", "/api/v1/groups/{id}/invite-links/"): "admin",
+    ("POST", "/api/v1/groups/{id}/invite-links/send/"): "admin",
+    ("DELETE", "/api/v1/groups/{id}/invite-links/{link_id}/"): "admin",
+    ("POST", "/api/v1/groups/{id}/labels/"): "admin",
+    ("PATCH", "/api/v1/groups/{id}/labels/{label_id}/"): "admin",
+    ("DELETE", "/api/v1/groups/{id}/labels/{label_id}/"): "admin",
+    ("PATCH", "/api/v1/groups/{id}/members/{user_id}/"): "admin",
+    ("DELETE", "/api/v1/groups/{id}/members/{user_id}/"): "admin",
+    ("POST", "/api/v1/groups/{id}/star/"): "any_member",
+    ("DELETE", "/api/v1/groups/{id}/star/"): "any_member",
+    ("POST", "/api/v1/groups/{id}/transfer-ownership/"): "owner_only",
 }
-
-CONTENT_ADMIN = frozenset(("site_admin", "all_content"))
-
-
-def _admitted(policy):
-    return CONTENT_ADMIN if policy == "content_admin" else POLICIES[policy]
 
 
 def _is_denied(principal, status_code):
@@ -197,6 +216,9 @@ def _is_denied(principal, status_code):
     return principal == NON_MEMBER and status_code == 404
 
 
+# Webhook writes answer 403 to everyone while the feature is off, so the matrix
+# turns it on to measure the role gate (#863).
+@override_settings(WEBHOOKS_ENABLED=True, DEMO_MODE=False)
 class RbacMatrixTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -215,7 +237,7 @@ class RbacMatrixTests(TestCase):
         self.assertEqual(stale, [], "EXPECTED entries that match no route (remove or rename):")
 
     def test_every_expected_entry_names_a_known_policy(self):
-        known = set(POLICIES) | {"content_admin"}
+        known = set(POLICIES)
         for route, policy in EXPECTED.items():
             if policy.startswith(SKIP_PREFIX):
                 self.assertGreater(len(policy), len(SKIP_PREFIX) + 8, f"{route}: give a reason")
@@ -223,19 +245,19 @@ class RbacMatrixTests(TestCase):
                 self.assertIn(policy, known, f"{route}: unknown policy")
 
     def test_skipped_routes_are_exactly_those_without_a_fixture(self):
-        """A route marked ``skip:`` only because a fixture is missing must lose the
-        marker once a fixture exists, and a route with a fixture must not be skipped."""
+        """``skip:`` means "no fixture can address this", in both directions."""
         for (method, path), policy in EXPECTED.items():
-            if route_params(path) and self.world.resolve_url(path) is None:
-                self.assertTrue(
-                    policy.startswith(SKIP_PREFIX),
-                    f"{method} {path} has no fixture, so it cannot be exercised; mark it skip:",
-                )
+            self.assertEqual(
+                policy.startswith(SKIP_PREFIX),
+                self.world.resolve_url(path) is None,
+                f"{method} {path}: mark it skip: only while it has no fixture",
+            )
 
     def test_unresolvable_parameter_is_never_silently_addressed(self):
         """Guard for the absent-input branch (#1075): no fixture means no URL."""
-        self.assertIsNone(self.world.resolve_url("/api/v1/boards/{board_pk}/cards/{id}/attachments/{attachment_pk}/"))
-        self.assertIsNone(self.world.resolve_url("/api/v1/boards/join/{token}/"))
+        self.assertIsNone(self.world.resolve_url("/api/v1/boards/{board_pk}/unknown/{unknown_pk}/"))
+        # A board segment name means nothing on a group route without its own entry.
+        self.assertIsNone(self.world.resolve_url("/api/v1/groups/{id}/columns/{column_id}/"))
 
     def test_role_matrix(self):
         mismatches = []
@@ -246,13 +268,15 @@ class RbacMatrixTests(TestCase):
             url = self.world.resolve_url(path)
             self.assertIsNotNone(url, f"{method} {path} has a policy but no fixture")
             body = BODIES.get((method, path), {})
-            admitted = _admitted(policy)
+            admitted = POLICIES[policy]
             for principal in PRINCIPALS:
                 exercised += 1
                 client = APIClient()
-                client.force_authenticate(self.world.users[principal])
 
                 def request():
+                    # A real session, not force_authenticate: some routes
+                    # (webhook create, rotate, test) refuse anything else.
+                    client.force_login(self.world.users[principal])
                     assign_ownership(self.world, self.world.users[principal])
                     before = _denied_write_counts(_EXTRA_AUDITED)
                     response = getattr(client, method.lower())(url, body, format="json")
@@ -270,5 +294,5 @@ class RbacMatrixTests(TestCase):
                         f"{method} {path} as {principal}: denied with {status_code} but rows changed "
                         f"{ {k: (before[k], after[k]) for k in before if before[k] != after[k]} }"
                     )
-        self.assertGreater(exercised, 300, "matrix exercised too few requests")
+        self.assertGreater(exercised, 700, "matrix exercised too few requests")
         self.assertEqual(mismatches, [], "role x endpoint mismatches:")

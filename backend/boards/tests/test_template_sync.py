@@ -3,11 +3,14 @@ BoardsConfig.ready() (post_migrate) and covering the boards.hooks.TEMPLATE_PROVI
 extension point (#1115).
 """
 
+from unittest.mock import patch
+
 from django.test import TestCase
 
 from boards import hooks
 from boards.models import BoardTemplate
 from boards.template_sync import sync_board_templates
+from boards.templates import BOARD_TEMPLATES
 
 
 def _fake_provider():
@@ -138,3 +141,25 @@ class SyncBoardTemplatesBuiltinTests(TestCase):
         after = {t.slug: t.columns_json for t in BoardTemplate.objects.all()}
         self.assertEqual(before, after)
         self.assertEqual(len(after), 11)
+
+
+class SyncRemovedSeedTests(TestCase):
+    """What sync does when the table and the seed list disagree (#1899)."""
+
+    def test_row_whose_seed_was_removed_is_kept(self):
+        """Sync only fills gaps: dropping a seed must not delete installed rows."""
+        remaining = {k: v for k, v in BOARD_TEMPLATES.items() if k != "simple_kanban"}
+        before = BoardTemplate.objects.get(slug="simple_kanban").columns_json
+        with patch.dict(BOARD_TEMPLATES, remaining, clear=True):
+            sync_board_templates()
+        self.assertEqual(
+            BoardTemplate.objects.get(slug="simple_kanban").columns_json, before
+        )
+
+    def test_deleted_row_for_a_current_seed_is_restored(self):
+        BoardTemplate.objects.filter(slug="simple_kanban").delete()
+        sync_board_templates()
+        self.assertEqual(
+            BoardTemplate.objects.get(slug="simple_kanban").columns_json,
+            BOARD_TEMPLATES["simple_kanban"]["columns"],
+        )

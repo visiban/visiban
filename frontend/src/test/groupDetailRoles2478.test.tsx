@@ -45,7 +45,7 @@ vi.mock('../api/auth', () => ({
   getSiteConfig: vi.fn().mockResolvedValue({ registration_open: true, registration_mode: 'open', demo_mode: false, demo_login: null, invite_email_available: false }),
 }))
 
-import { getGroup, getGroupMembers, getSubgroups, getGroupBoards, createGroupBoard, deleteGroup, updateGroup, transferGroupOwnership } from '../api/groups'
+import { getGroup, getGroupMembers, getSubgroups, getGroupBoards, createGroupBoard, deleteGroup, updateGroup, transferGroupOwnership, getGroupDescendantBoardsPaged } from '../api/groups'
 import { deleteBoard } from '../api/boards'
 
 const mockGetGroup = getGroup as ReturnType<typeof vi.fn>
@@ -121,6 +121,39 @@ describe('GroupDetail roles and Group settings (#2478)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockDeleteBoard.mockResolvedValue(undefined)
+  })
+
+  // #2747: beside content-sized siblings a wrapping name needs a width floor, or it stacks one
+  // character per line. jsdom has no layout, so these pin the classes checked at 390px in Chromium.
+  const inherited = [
+    ...memberships([[admin, 'admin']]),
+    { id: 9, user: member, role: 'member', joined_at: '', is_inherited: true, inherited_from: 'Parentgroup' },
+  ] as unknown as GroupMembership[]
+
+  it('floors a subgroup board name and a member name, and lets the inherited chip wrap', async () => {
+    const nested = board({ id: 6, name: 'Nested board', group: 2, group_name: 'Platform' })
+    vi.mocked(getGroupDescendantBoardsPaged).mockResolvedValueOnce({ count: 1, offset: 0, page_size: 50, results: [nested] })
+    const sub = { ...baseGroup, id: 2, name: 'Platform' } as unknown as Group
+    renderPage(setup({ subgroup_count: 1 }, admin, { members: inherited, subgroups: [sub] }))
+    await h2('Engineering')
+    await userEvent.click(screen.getByRole('switch'))
+    expect(await screen.findByText('Nested board')).toHaveClass('min-w-[8ch]')
+    const aside = within(screen.getByTestId('group-members-card'))
+    expect(aside.getByText('Mia')).toHaveClass('min-w-[8ch]')
+    expect(aside.getByText('Mia').closest('li')).toHaveClass('flex-wrap')
+    expect(aside.getByText('↑ Parentgroup')).toHaveClass('min-w-0', 'break-words')
+    expect(aside.getByText('↑ Parentgroup')).not.toHaveClass('shrink-0', 'whitespace-nowrap')
+  })
+
+  it('floors the member name column in Group settings and lets the right cluster wrap', async () => {
+    renderPage(setup({}, admin, { members: inherited }), '/groups/1?tab=settings&section=members')
+    const list = within(await screen.findByRole('list', { name: 'Group members' }))
+    expect(list.getByText('Mia').parentElement!.parentElement).toHaveClass('min-w-[calc(8ch+2rem)]')
+    const chip = list.getByText('↑ Parentgroup')
+    expect(chip).toHaveClass('min-w-0', 'break-words')
+    expect(chip).not.toHaveClass('whitespace-nowrap')
+    expect(chip.parentElement).toHaveClass('min-w-0', 'flex-wrap', 'justify-end')
+    expect(chip.parentElement).not.toHaveClass('shrink-0')
   })
 
   it('has exactly one h1 (the group name in the shell breadcrumb) and an h2 page heading', async () => {

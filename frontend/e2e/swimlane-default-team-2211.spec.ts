@@ -3,7 +3,7 @@
  * deactivated and no-access rows, at desktop and 390px, light and dark, with the contrast of every
  * new color pair MEASURED in the browser (4.5:1 text, 3:1 non-text; #2206 shared rule 8).
  */
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_TEAM, CARD, CHILD_BOARD_OPTIONS_TEAM, TEAM_ACCESS } from './fixtures/board'
 

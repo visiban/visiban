@@ -100,7 +100,7 @@ export default function FlowRow({ columns, cumulative, throughput, days, onOpenC
                 data-testid="flow-column-box"
                 className={`flex-1 min-w-[150px] text-left bg-sunken border rounded-lg p-3 flex flex-col gap-2 focus:outline-none focus:ring-2 focus:ring-primary-emphasis ${column.bottleneck ? "border-warning hover:ring-1 hover:ring-inset hover:ring-warning" : "border-line-strong hover:border-line-emphasis"}`}
               >
-                <span className="text-sm font-semibold text-fg truncate">{column.name}</span>
+                <span className="text-sm font-semibold text-fg break-words">{column.name}</span>
                 {column.bottleneck && <span className="text-xs font-semibold text-warning uppercase tracking-wide">Bottleneck</span>}
                 <Squares column={column} alpha={columnAlpha(index, columns.length)} />
                 <span className="flex flex-col gap-2">

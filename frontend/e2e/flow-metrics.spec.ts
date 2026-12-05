@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { BOARD_FULL, CARD } from './fixtures/board'
 import {
   BREAKDOWN_GROUPS, answerMetric, cards, comparison, cumulativeFlow, cycleTime, dwell, groupKeysOf, openAnalytics, owner, throughput, wipAge,

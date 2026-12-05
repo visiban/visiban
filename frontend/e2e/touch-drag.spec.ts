@@ -1,4 +1,4 @@
-import { test, expect, devices, type Page, type CDPSession } from '@playwright/test'
+import { test, expect, devices, type Page, type CDPSession } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, CARD, COLUMN_DONE, SWIMLANE } from './fixtures/board'
 

@@ -473,7 +473,7 @@ function ColumnBody({
       {oldest && (
         <section aria-label="Oldest card" className="bg-sunken border border-line rounded-lg p-3 flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm font-medium text-fg min-w-0 truncate">{oldestCard?.title ?? oldest.uid}</span>
+            <span className="text-sm font-medium text-fg min-w-0 break-words">{oldestCard?.title ?? oldest.uid}</span>
             <span className="font-mono text-sm text-fg-secondary shrink-0">{formatDays(oldest.days)}</span>
           </div>
           {/* break-words: a lane name with no spaces must not overflow the drawer. `swimlane?` guards a
@@ -614,9 +614,9 @@ function CardGroup({
               onClick={() => onSelectCard(uid)}
               className="group w-full flex items-baseline justify-between gap-3 px-2 py-1.5 text-left text-sm rounded hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-emphasis"
             >
-              <span className="text-fg-secondary min-w-[8ch] flex-1 truncate">{cards.get(uid)?.title ?? uid}</span>
-              {/* The owner name yields to the title (truncates past half the row) so a long display name cannot squeeze it (#2847). */}
-              <span className="text-xs text-fg-tertiary group-hover:text-fg-secondary min-w-0 max-w-[50%] truncate">{ownerName(cards.get(uid))}</span>
+              <span className="text-fg-secondary min-w-[8ch] flex-1 break-words">{cards.get(uid)?.title ?? uid}</span>
+              {/* The owner name yields to the title (wraps past half the row) so a long display name cannot squeeze it (#2847). */}
+              <span className="text-xs text-fg-tertiary group-hover:text-fg-secondary min-w-0 max-w-[50%] break-words">{ownerName(cards.get(uid))}</span>
             </button>
           </li>
         ))}

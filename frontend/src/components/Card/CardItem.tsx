@@ -595,6 +595,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
   // assignee at the end). Everything else Dense used to carry moves to the hover peek.
   const rollupLoading = useRollupLoading(card.id);
   const denseRow = !compact && density === "dense";
+  // #2347: with no hover the selection checkbox is always shown, so the first lines keep clear of it.
+  // A selected card with the ⋯ menu already reserves more than that (pr-28 at coarse pointers).
+  const selectionPad = onSelect && !(menuEnabled && selected) ? " [@media(hover:none)]:pr-4" : "";
   // A fragment outside the dense row, so every other face keeps its DOM byte for byte.
   const RowWrap: React.ElementType = denseRow ? "div" : Fragment;
   // The one pinned field the Dense row carries: the first (by position) that has a
@@ -968,8 +971,9 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
           aria-checked={selected}
           tabIndex={0}
           className={`absolute top-[7px] right-1 w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition z-10
+            [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-[5px] [@media(hover:none)]:after:content-['']
             focus:outline-none focus:ring-2 focus:ring-primary-emphasis
-            ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100"}
+            ${selected ? "bg-primary-emphasis border-primary-emphasis text-on-primary opacity-100" : "border-line-strong bg-surface-hover opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"}
           `}
           onClick={(e) => { e.stopPropagation(); e.preventDefault(); onSelect(); }}
           onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); onSelect(); } }}
@@ -1040,7 +1044,7 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
             hidden parent names nothing (frontend/CLAUDE.md § Cards). The share
             payload carries no `parent`, so a public link shows no line. */}
         {!compact && card.parent && (
-          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug truncate ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${boardFace ? (denseRow ? " [@media(pointer:fine)]:pr-12" : " [@media(pointer:fine)]:pr-14") : ""}${
+          <p data-testid="card-parent-line" className={`mb-0.5 text-xs leading-snug truncate ${card.parent.hidden ? "text-fg-tertiary" : "text-info"}${boardFace ? (denseRow ? " [@media(pointer:fine)]:pr-12" : " [@media(pointer:fine)]:pr-14") : ""}${selectionPad}${
             menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
           }`}>
             {card.parent.hidden ? (
@@ -1056,10 +1060,10 @@ const CardItem = memo(function CardItem({ card, onClick, overlay, selected, high
             )}
           </p>
         )}
-        <RowWrap {...(denseRow ? { className: `flex items-center gap-2${boardFace ? " [@media(pointer:fine)]:pr-12" : ""}`, "data-testid": "card-dense-row" } : {})}>
+        <RowWrap {...(denseRow ? { className: `flex items-center gap-2${boardFace ? " [@media(pointer:fine)]:pr-12" : ""}${selectionPad}`, "data-testid": "card-dense-row" } : {})}>
         <p title={!compact && density !== "comfortable" ? card.title : undefined} className={`leading-snug ${denseRow ? "flex-1 min-w-0 " : ""}${compact ? "text-xs text-fg line-clamp-1" : `text-sm font-semibold text-fg ${density === "comfortable" ? "line-clamp-2" : "line-clamp-1"}`}${
           menuEnabled ? (selected ? " [@media(pointer:coarse)]:pr-28" : " [@media(pointer:coarse)]:group-focus-within:pr-28") : ""
-        }${boardFace && !denseRow ? " [@media(pointer:fine)]:pr-14" : ""}`}>
+        }${boardFace && !denseRow ? " [@media(pointer:fine)]:pr-14" : ""}${denseRow ? "" : selectionPad}`}>
           {!staleBadgeShown && <AgingCue stage={aging.stage} idleDays={aging.idleDays} />}
           {/* The compact layout has no status line, so the overdue border would be
               the only signal; a flag and words keep it from resting on color alone (#2272). */}

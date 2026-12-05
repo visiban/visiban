@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test'
+import { test, expect, type Page, type Locator } from './fixtures/test'
 import { routeAuth, routeBoard } from './helpers'
 import { BOARD_FULL, BOARD_TEAM, USER, SWIMLANE, CARD, COLUMN_TODO, COLUMN_DONE, CHILD_BOARD_OPTIONS_TEAM } from './fixtures/board'
 
@@ -404,6 +404,8 @@ test.describe('board phone layout', () => {
   })
 
   test('the tab strip scrolls and fades its right edge instead of clipping silently (#2348)', async ({ page }) => {
+    // Only the toolbar is under test: the Analytics body may show its error state.
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/metrics/overview/**`, (route) => route.abort('connectionrefused'))
     await page.goto(`/boards/${BOARD_FULL.id}`)
     await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
     const strip = page.getByTestId('view-tab-strip')
@@ -429,14 +431,19 @@ test.describe('board phone layout', () => {
     }).toPass({ timeout: 5_000 })
   })
 
-  test('the tab strip fade is on at 320px once the Lens tab mounts late, with no scroll (#2395)', async ({ page }) => {
-    // #2763: the History tab left the strip (Board, Summary, Analytics, Lens remain), so 390px no longer
-    // overflows once Lens mounts. 320px keeps the strip honestly overflowing, which is what the late-tab
-    // observer (#2395) needs to be exercised against.
-    await page.setViewportSize({ width: 320, height: 700 })
+  test('the tab strip fade turns on once the Lens tab mounts late, with no scroll or resize (#2395)', async ({ page }) => {
+    // #2876: this only fails without the late-tab observer if nothing else re-measures. So: the
+    // Summary view (its toolbar is the strip alone, so the strip's own box never changes when the tab
+    // arrives; the Board view switches to Lens and drops its icons, which resizes the strip), at a
+    // width where Board, Summary and Analytics fit and a fourth Lens tab does not.
+    await page.setViewportSize({ width: 330, height: 700 })
     const lensUser = { ...USER, git_lens_enabled: true }
+    let releaseConnection = () => {}
+    const connectionHeld = new Promise<void>((resolve) => { releaseConnection = resolve })
+    // Only the toolbar is under test: the Summary body may show its error state.
+    await page.route(`**/api/v1/boards/${BOARD_FULL.id}/summary/**`, (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{}' }))
     await page.route(`**/api/v1/git-lens/connections/${BOARD_FULL.id}/`, async (route) => {
-      await new Promise((r) => setTimeout(r, 1500))
+      await connectionHeld
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, provider: 'gitlab', repo_slug: 'a/b', column_dim: 'status', swimlane_dim: 'milestone', created_by: { id: 1, username: 'u', display_name: 'U', avatar_url: '' }, created_at: '', updated_at: '' }) })
     })
     // Lens is on for this user; its tab appears once the connection lookup resolves, after first paint.
@@ -445,16 +452,21 @@ test.describe('board phone layout', () => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lensUser) })
       })
     }
-    await page.goto(`/boards/${BOARD_FULL.id}`)
-    await expect(page.getByTestId('phone-board')).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('button', { name: 'Lens', exact: true })).toBeAttached({ timeout: 15_000 })
+    await page.goto(`/boards/${BOARD_FULL.id}?view=summary`)
     const strip = page.getByTestId('view-tab-strip')
-    // The strip's first child grows with its tabs, so the observer sees the late tab.
+    await expect(strip.getByRole('button', { name: /^Analytics/ })).toBeVisible({ timeout: 10_000 })
+    const measure = () => strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft }))
+    const before = await measure()
+    expect(before.sw).toBeLessThanOrEqual(before.cw)
+    await expect(strip).not.toHaveAttribute('data-fade')
+
+    releaseConnection()
+    await expect(page.getByRole('button', { name: 'Lens', exact: true })).toBeAttached({ timeout: 15_000 })
     await expect(strip).toHaveAttribute('data-fade', 'true')
-    const m = await strip.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft, child: (el.firstElementChild as HTMLElement).offsetWidth }))
-    expect(m.left).toBe(0)
-    expect(m.sw).toBeGreaterThan(m.cw)
-    expect(m.child).toBeGreaterThan(m.cw)
+    const after = await measure()
+    expect(after.cw).toBe(before.cw)
+    expect(after.left).toBe(0)
+    expect(after.sw).toBeGreaterThan(after.cw)
   })
 
   test('the Exit focus and Show all cards banner buttons are at least 44px (#2333)', async ({ page }) => {

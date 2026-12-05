@@ -89,8 +89,9 @@ const ALLOWED: Record<string, number> = {
   'components/Board/flowMetrics/FlowRow.tsx': 1,
   'components/Board/BulkActionToolbar.tsx': 1, // bulk error message
   'components/Common/ToastRegion.tsx': 1,
-  // Still title-only: fixed-height headers where the name gives way by rule (#2333). Open on #2747.
-  // This scan sees only clips paired with a `title`; text clipped with none is also open on #2747.
+  // Title-only by owner decision (2026-12-04): fixed 56px headers, where the name gives way by rule
+  // (#2333). The recorded open exception to #2747. This scan sees only clips paired with a `title`;
+  // the untitled sites fixed so far are pinned below, and the rest are not audited yet.
   // Navbar's third site is the search placeholder, app copy that the button's aria-label carries.
   'components/Board/InlineBoardName.tsx': 2,
   'components/Board/ShareBoardHeader.tsx': 1,
@@ -98,7 +99,63 @@ const ALLOWED: Record<string, number> = {
   'components/Layout/Navbar.tsx': 3,
 }
 
+// Names that were clipped with no `title`, so the scan above cannot see them come back. Each entry is
+// the JSX expression that renders the name; its element must exist and must not clip.
+const WRAPPED: Record<string, string[]> = {
+  'components/Admin/UserActionsSheet.tsx': ['{name}', '{user.username}'],
+  'components/Board/BoardSettingsModal.tsx': [
+    '{r.label}', '{userDisplayName(m.user)}', '{userDisplayName(u)}', '{u.email}', '{userDisplayName(s.user)}',
+    '{entry.actor ? userDisplayName(entry.actor) : "(deactivated user)"}', '{col.name}', '{lane.name}',
+  ],
+  'components/Board/flowMetrics/FlowDrillDrawer.tsx': [
+    '{oldestCard?.title ?? oldest.uid}', '{cards.get(uid)?.title ?? uid}', '{ownerName(cards.get(uid))}',
+  ],
+  'components/Board/flowMetrics/FlowRow.tsx': ['{column.name}'],
+  'components/Card/ChildCardPicker.tsx': ['{c.title}', '{c.column_name}'],
+  'components/Card/ParentCardPicker.tsx': ['{c.title}', '{c.column_name}'],
+  'pages/GroupDetail.tsx': ['{b.name}', '{sg.name}', '{memberName(m)}'],
+}
+
+/** The class text of every DOM element that renders `expression` as a direct child. */
+function classesRendering(path: string, expression: string): string[] {
+  const file = ts.createSourceFile(path, sources[`../${path}`], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: string[] = []
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxElement(node) && /^[a-z]/.test(node.openingElement.tagName.getText())) {
+      const renders = node.children.some((c) => ts.isJsxExpression(c) && c.getText() === expression)
+      const cls = node.openingElement.attributes.properties.find(
+        (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'className',
+      )
+      if (renders) found.push(cls?.getText() ?? '')
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return found
+}
+
 describe('truncated names are not title-only (#2747)', () => {
+  it.each(Object.entries(WRAPPED))('%s wraps the names that were clipped with no title', (path, expressions) => {
+    for (const expression of expressions) {
+      const classes = classesRendering(path, expression)
+      expect(classes, expression).not.toEqual([])
+      expect(classes.filter((c) => CLIPS.test(c)), expression).toEqual([])
+    }
+  }, 60_000)
+
+  // Without a gap and a fixed trailing item, a wrapped name runs into the date or checkbox beside it.
+  it('keeps a wrapped name clear of what sits beside it in Board Settings', () => {
+    const path = 'components/Board/BoardSettingsModal.tsx'
+    const source = sources[`../${path}`]
+    // The checkbox row of each hidden-column and hidden-lane toggle.
+    for (const name of ['{col.name}', '{lane.name}']) {
+      const row = source.slice(source.lastIndexOf('<label', source.indexOf(`  ${name}\n`)))
+      expect(row.slice(0, row.indexOf('>', row.indexOf('className'))), name).toContain('justify-between gap-3')
+    }
+    expect(source).toContain('justify-between gap-3 text-sm text-fg')
+    expect(classesRendering(path, '{new Date(entry.created_at).toLocaleString()}').join()).toContain('shrink-0')
+  })
+
   it('clips with a title only where the full text is reachable another way', () => {
     expect(clippedWithTitle()).toEqual(ALLOWED)
   // Parses most of the component tree, which outruns the default timeout on a loaded CI runner.
