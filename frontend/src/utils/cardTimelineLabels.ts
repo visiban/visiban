@@ -20,6 +20,12 @@ function checklistItemLead(itemText: string | null | undefined): string {
 }
 
 /** Caps a custom field name for a History row, like the checklist item name. */
+/** #2890: a "<part>: <value>" from/to value of a link or file change, split once. */
+function splitPart(value: string): [string, string] {
+  const at = value.indexOf(": ");
+  return at === -1 ? ["", value] : [value.slice(0, at), value.slice(at + 2)];
+}
+
 function cappedName(name: string): string {
   return name.length > ITEM_TEXT_IN_LABEL_MAX ? `${name.slice(0, ITEM_TEXT_IN_LABEL_MAX - 1)}\u2026` : name;
 }
@@ -79,6 +85,20 @@ export function activityLabel(
       return `Attached: ${d.to_value || "file"}`;
     case "attachment_deleted":
       return `Removed: ${d.from_value || "file"}`;
+    // #2890: links and file details.
+    case "reference_added":
+      return `Link added: ${d.to_value || d.item_text || "link"}`;
+    case "reference_removed":
+      return `Link removed: ${d.from_value || d.item_text || "link"}`;
+    case "reference_changed":
+    case "attachment_changed": {
+      const noun = event_type === "reference_changed" ? "Link" : "File";
+      const name = d.item_text ? cappedName(d.item_text) : noun;
+      const [part, from] = splitPart(d.from_value);
+      const [, to] = splitPart(d.to_value);
+      if (part === "pinned") return `${noun} ${to === "yes" ? "pinned" : "unpinned"}: ${name}`;
+      return `${noun} ${part || "details"} changed: ${name}${part === "title" ? ` (was: ${from || "(none)"})` : ""}`;
+    }
     case "due_date_change": {
       const fmt = (iso: string) => (iso ? formatDateStr(iso, userDateFormat) : "(none)");
       return `Due date: ${fmt(d.from_value)} → ${fmt(d.to_value)}`;

@@ -130,7 +130,7 @@ def _load_real_ids():
 
 
 def _query_real_ids():
-    from boards.models import Board, BoardMembership, CardAttachment, CardRelation
+    from boards.models import Board, BoardMembership, CardAttachment, CardReference, CardRelation
 
     from django.db.models import Q
 
@@ -156,6 +156,8 @@ def _query_real_ids():
         "computed_value_id": None,
         "saved_filter_id": None,
         "attachment_id": None,
+        # #2890 — a link (CardReference) on the same card as card_id.
+        "reference_id": None,
         "group_invite_link_id": None,
         "group_label_id": None,
         # #1570 — card relation, and the three public-credential routes
@@ -256,6 +258,14 @@ def _query_real_ids():
         if attachment is not None:
             ids["attachment_id"] = attachment.id
             ids["media_path"] = attachment.file.name or None
+        # Same-card rule as attachments: the view looks the link up with card=card.
+        references = CardReference.objects.filter(card=card).order_by("id")
+        reference = (
+            (references.filter(created_by_id=member.user_id).first() if member is not None else None)
+            or references.first()
+        )
+        if reference is not None:
+            ids["reference_id"] = reference.id
 
     _mint_public_tokens(board, ids)
     _seed_lens_connection(board)
@@ -526,7 +536,7 @@ def _mint_disposable(kind):
     from django.core.files.base import ContentFile
 
     from boards.models import (
-        Card, CardAttachment, CardChecklist, CardComment, CardRelation, SavedFilter,
+        Card, CardAttachment, CardChecklist, CardComment, CardReference, CardRelation, SavedFilter,
     )
 
     if kind == "webhook":
@@ -553,6 +563,10 @@ def _mint_disposable(kind):
             return CardAttachment.objects.create(
                 card=shared, file=ContentFile(b"x", name=name), filename=name, size=1,
                 uploaded_by=member,
+            ).id
+        if kind == "reference":
+            return CardReference.objects.create(
+                card=shared, url="https://example.com/fuzz", title=_DISPOSABLE_TITLE, created_by=member,
             ).id
         if kind == "comment":
             return CardComment.objects.create(card=shared, author=member, body=_DISPOSABLE_TITLE).id
@@ -611,6 +625,7 @@ _DELETE_POOL_OVERRIDES = {
     "/api/v1/boards/{board_pk}/cards/{id}/": {"id": "card"},
     "/api/v1/boards/{board_pk}/cards/{id}/attachments/{attachment_pk}/": {"attachment_pk": "attachment"},
     "/api/v1/boards/{board_pk}/cards/{id}/comments/{comment_pk}/": {"comment_pk": "comment"},
+    "/api/v1/boards/{board_pk}/cards/{id}/references/{reference_pk}/": {"reference_pk": "reference"},
     "/api/v1/boards/{board_pk}/cards/{id}/checklist/{item_pk}/": {"item_pk": "checklist_item"},
     "/api/v1/boards/{board_pk}/cards/{id}/relations/{relation_pk}/": {"relation_pk": "relation"},
     "/api/v1/boards/{id}/saved-filters/{filter_pk}/": {"filter_pk": "saved_filter"},
@@ -633,6 +648,11 @@ _PATH_PARAM_OVERRIDES = {
         "board_pk": "board_pk", "id": "card_id", "attachment_pk": "attachment_id",
     },
     "/api/v1/boards/{board_pk}/cards/{id}/checklist/": {"board_pk": "board_pk", "id": "card_id"},
+    # #2890: links on a card.
+    "/api/v1/boards/{board_pk}/cards/{id}/references/": {"board_pk": "board_pk", "id": "card_id"},
+    "/api/v1/boards/{board_pk}/cards/{id}/references/{reference_pk}/": {
+        "board_pk": "board_pk", "id": "card_id", "reference_pk": "reference_id",
+    },
     "/api/v1/boards/{board_pk}/cards/{id}/checklist/{item_pk}/": {
         "board_pk": "board_pk", "id": "card_id", "item_pk": "checklist_item_id",
     },

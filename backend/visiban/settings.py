@@ -657,6 +657,13 @@ if COMMENT_MAX_PER_CARD < 0 or CHECKLIST_MAX_ITEMS_PER_CARD < 0:
         "COMMENT_MAX_PER_CARD and CHECKLIST_MAX_ITEMS_PER_CARD must be 0 (no limit) or a positive number."
     )
 
+# Per-card cap on links (``CardReference``, #2890). Same rules as the two caps
+# above: 0 turns it off, only new links are refused, and it is enforced under
+# the card row lock in CardViewSet.references.
+REFERENCE_MAX_PER_CARD = env.int("REFERENCE_MAX_PER_CARD", default=100)
+if REFERENCE_MAX_PER_CARD < 0:
+    raise ImproperlyConfigured("REFERENCE_MAX_PER_CARD must be 0 (no limit) or a positive number.")
+
 # Rate of the `attachment_upload` throttle scope (#2007): attachment uploads per
 # user, on top of the general `user` scope. Empty keeps the built-in default
 # (120/hour, or the DEBUG ceiling in development). Parsed strictly at startup,

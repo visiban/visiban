@@ -22,6 +22,7 @@ from boards.models import (
     CardAttachment,
     CardChecklist,
     CardComment,
+    CardReference,
     CustomFieldDefinition,
     Label,
     SavedFilter,
@@ -68,6 +69,7 @@ class LoadRealIdsTests(TestCase):
                 "computed_value_id": None,
                 "saved_filter_id": None,
                 "attachment_id": None,
+                "reference_id": None,
                 "group_invite_link_id": None,
                 "group_label_id": None,
                 "relation_id": None,
@@ -104,6 +106,7 @@ class LoadRealIdsTests(TestCase):
         self.assertIsNone(ids["swimlane_custom_field_id"])
         self.assertIsNone(ids["saved_filter_id"])
         self.assertIsNone(ids["attachment_id"])
+        self.assertIsNone(ids["reference_id"])
         self.assertIsNone(ids["group_invite_link_id"])
         self.assertIsNone(ids["group_label_id"])
 
@@ -541,7 +544,7 @@ class DisposableRowTests(TestCase):
         self.assertNotEqual(hooks._mint_disposable("card"), card_id)  # fresh each call
 
         for kind, model in (
-            ("attachment", CardAttachment), ("comment", CardComment),
+            ("attachment", CardAttachment), ("comment", CardComment), ("reference", CardReference),
             ("relation", CardRelation), ("saved_filter", SavedFilter),
         ):
             with self.subTest(kind=kind):

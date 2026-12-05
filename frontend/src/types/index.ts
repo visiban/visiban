@@ -942,6 +942,29 @@ export interface CardAttachment {
   url: string;
   uploaded_by: BoardUser | null;
   uploaded_at: string;
+  /** #2890 (1.3): optional details. `null` title means "show the file name". */
+  title?: string | null;
+  description?: string;
+  /** ISO time it was pinned, or null. Pinned items sort first, client-side. */
+  pinned_at?: string | null;
+  source?: CardAttachmentSource;
+}
+
+/** #2890: how a file reached the card. Paste and drop are #2895. */
+export type CardAttachmentSource = "upload" | "paste" | "description" | "comment";
+
+/** #2890: a general link on a card (API key `references`; never "link", which
+ *  means parent/child). Nothing about the URL is fetched or stored server-side. */
+export interface CardReference {
+  id: number;
+  url: string;
+  title: string;
+  description: string;
+  pinned_at: string | null;
+  position: number;
+  created_by: BoardUser | null;
+  created_at: string;
+  updated_at: string;
 }
 
 /** Forge an external ref points at (#352). `other` covers any non-GitLab/GitHub host. */
@@ -1004,6 +1027,8 @@ export interface Card {
    *  that predate the field. */
   column_entered_at?: string | null;
   attachment_count: number;
+  /** #2890: links on the card (`CardReference`). */
+  reference_count?: number;
   checklist_total: number;
   checklist_done: number;
   /** #445: sorted `YYYY-MM-DD` due dates of unchecked checklist items. The face
@@ -1661,7 +1686,14 @@ export type CardActivityEventType =
   // usernames (owner, blank = Unassigned), the next action text, or ISO dates.
   | "dimension_owner_changed"
   | "dimension_next_action_changed"
-  | "dimension_target_date_changed";
+  | "dimension_target_date_changed"
+  // #2890: links and file details. item_text is the item's title; added rows
+  // carry it in to_value, removed rows in from_value; *_changed rows are one per
+  // part with from/to as "<part>: <value>" (title, description, url, pinned).
+  | "reference_added"
+  | "reference_removed"
+  | "reference_changed"
+  | "attachment_changed";
 
 export interface CardActivity {
   id: number;

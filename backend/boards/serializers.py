@@ -8,7 +8,7 @@ import zoneinfo
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models as _db_models
-from django.db.models import Count, F, Manager, Prefetch, Q
+from django.db.models import Count, F, IntegerField, Manager, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce, Concat, NullIf
 from django.utils.dateparse import parse_date
 from django.utils import timezone
@@ -57,7 +57,7 @@ from .permissions import (
 from .models import (
     Board, BoardEvent, BoardExportLog, BoardInviteLink, BoardMembership, BoardPresetId, BoardTemplate, Column,
     ColumnEntryRequirement, Swimlane, Label, Card,
-    CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardBlock, CardChecklist, CardExternalRef,
+    CardMovement, CardParentLink, CardComment, CardActivity, CardAttachment, CardReference, CardBlock, CardChecklist, CardExternalRef,
     CardRelation, CardDimensionPlan, CustomFieldDefinition, CustomFieldSet, CustomFieldValue, SavedFilter,
     SwimlaneCustomFieldDefinition, SwimlaneCustomFieldValue, ComputedValueDefinition,
     CardGateTransition, StageTrack, SubColumn,
@@ -3750,7 +3750,6 @@ def _is_blocked(card) -> bool:
 # which reads a plain prefetch cache if there is one and queries otherwise —
 # exactly the behavior the serializers had before the conversion.
 
-_PARKED_ATTACHMENTS = "_prefetched_attachments"
 _PARKED_CHECKLIST_ITEMS = "_prefetched_checklist_items"
 _PARKED_MOVEMENTS = "_prefetched_movements"
 _PARKED_CUSTOM_FIELD_VALUES = "_prefetched_custom_field_values"
@@ -3776,8 +3775,45 @@ def _card_dimension_plans(card):
     return _parked_or_manager(card, _PARKED_DIMENSION_PLANS, "dimension_plans")
 
 
-def _card_attachments(card):
-    return _parked_or_manager(card, _PARKED_ATTACHMENTS, "attachments")
+def _annotate_item_counts(qs):
+    """Annotate ``attachment_count`` and ``reference_count`` as subquery counts (#2890).
+
+    Correlated subqueries in the main SELECT, like ``_annotate_last_move``
+    (#1883): the board load costs no query per card and, unlike the full-row
+    attachment prefetch this replaced, no rows it only counted. Idempotent.
+    """
+    if "_attachment_count" in qs.query.annotations:
+        return qs
+
+    def _count(model):
+        return Coalesce(
+            Subquery(
+                model.objects.filter(card_id=OuterRef("pk")).order_by()
+                .values("card_id").annotate(n=Count("pk")).values("n")[:1],
+                output_field=IntegerField(),
+            ),
+            0,
+        )
+
+    return qs.annotate(
+        _attachment_count=_count(CardAttachment),
+        _reference_count=_count(CardReference),
+    )
+
+
+def _attachment_count(card) -> int:
+    """The annotated count, or one query for a card read outside ``_card_queryset``."""
+    annotated = getattr(card, "_attachment_count", None)
+    if annotated is not None:
+        return annotated
+    return CardAttachment.objects.filter(card_id=card.pk).count()
+
+
+def _reference_count(card) -> int:
+    annotated = getattr(card, "_reference_count", None)
+    if annotated is not None:
+        return annotated
+    return CardReference.objects.filter(card_id=card.pk).count()
 
 
 def _card_checklist_items(card):
@@ -4141,7 +4177,8 @@ def _card_queryset(qs, stale_cutoff=None):
             # parking do not collide. See the "Parked prefetches" comment
             # below _active_blockers_prefetch() for the general pattern.
             Prefetch("labels", to_attr=_PARKED_LABELS),
-            Prefetch("attachments", to_attr=_PARKED_ATTACHMENTS),
+            # attachments: counted by _annotate_item_counts below since #2890,
+            # no longer prefetched as full rows only to be len()'d.
             Prefetch(
                 "checklist_items",
                 # assignee joined for the MCP card_detail checklist rows, which
@@ -4179,6 +4216,8 @@ def _card_queryset(qs, stale_cutoff=None):
     qs = _annotate_planned_clock(_annotate_column_entered_at(_annotate_last_move(qs)))
     # The entry override (#2656) rides the main SELECT too: 0 extra queries.
     qs = _annotate_entry_override(qs)
+    # attachment_count / reference_count (#2890): subquery counts, 0 queries.
+    qs = _annotate_item_counts(qs)
     if stale_cutoff is not None:
         qs = _annotate_is_stale(qs, stale_cutoff)
     return qs
@@ -5037,6 +5076,8 @@ class CardSerializer(serializers.ModelSerializer):
             self.fields["swimlane"].queryset = Swimlane.objects.filter(board=board)
 
     attachment_count = serializers.SerializerMethodField()
+    # #2890: links on the card (CardReference), a subquery count like the above.
+    reference_count = serializers.SerializerMethodField()
     checklist_total = serializers.SerializerMethodField()
     checklist_done = serializers.SerializerMethodField()
     # #445 (architect R3a): raw per-item data for the card-face checklist
@@ -5078,7 +5119,7 @@ class CardSerializer(serializers.ModelSerializer):
             "assignee", "assignee_id", "labels", "label_ids", "due_date",
             "weight", "position", "created_by", "created_at", "updated_at",
             "last_moved_at", "last_move_is_creation", "column_entered_at",
-            "attachment_count", "checklist_total", "checklist_done",
+            "attachment_count", "reference_count", "checklist_total", "checklist_done",
             "checklist_open_due_dates", "checklist_open_assignee_ids",
             "is_stale", "archived_at", "version", "custom_field_values",
             # #1922: additive, read-only.
@@ -5284,8 +5325,11 @@ class CardSerializer(serializers.ModelSerializer):
         return _column_entered_at(obj)
 
     def get_attachment_count(self, obj) -> int:
-        # len() on the prefetched rows uses memory; .count() would query.
-        return len(_card_attachments(obj))
+        # Annotated by _card_queryset() (#2890), so no query.
+        return _attachment_count(obj)
+
+    def get_reference_count(self, obj) -> int:
+        return _reference_count(obj)
 
     def get_blocker_count(self, obj) -> int:
         return _blocker_count(obj)
@@ -5353,13 +5397,63 @@ class CardAttachmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CardAttachment
-        fields = ["id", "filename", "size", "url", "uploaded_by", "uploaded_at"]
+        # title, description, pinned_at and source: additive since 1.3 (#2890).
+        fields = [
+            "id", "filename", "size", "url", "uploaded_by", "uploaded_at",
+            "title", "description", "pinned_at", "source",
+        ]
+        read_only_fields = fields
 
     def get_url(self, obj) -> str:
         request = self.context.get("request")
         if request:
             return request.build_absolute_uri(obj.file.url)
         return obj.file.url
+
+
+class CardItemPatchSerializer(serializers.Serializer):
+    """Body of ``PATCH`` on a card's link or file (#2890). Every key optional.
+
+    ``pinned`` is a boolean the server turns into ``pinned_at`` (now, or
+    null), so a client cannot backdate a pin to jump the order. ``url`` is
+    accepted for links only; the view refuses it on a file.
+    """
+
+    title = serializers.CharField(max_length=200, required=False)
+    description = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    pinned = serializers.BooleanField(required=False)
+    url = serializers.CharField(max_length=2048, required=False, validators=[validate_external_ref_url])
+
+
+class CardAttachmentUploadMetaSerializer(serializers.Serializer):
+    """Optional multipart fields of an attachment upload (#2890)."""
+
+    title = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    description = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    source = serializers.ChoiceField(choices=CardAttachment.Source.choices, required=False)
+
+
+class CardReferenceSerializer(serializers.ModelSerializer):
+    """A link on a card (#2890). Stable in 1.x; the API key is ``references``.
+
+    ``title`` is required (the client sends the domain when the user leaves it
+    empty). ``pinned`` is write-only, as on ``CardItemPatchSerializer``;
+    ``pinned_at`` is what reads carry. ``position`` is server-assigned.
+    """
+
+    created_by = BoardUserSerializer(read_only=True, allow_null=True)
+    url = serializers.CharField(max_length=2048, validators=[validate_external_ref_url])
+    title = serializers.CharField(max_length=200)
+    description = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    pinned = serializers.BooleanField(write_only=True, required=False, default=False)
+
+    class Meta:
+        model = CardReference
+        fields = [
+            "id", "url", "title", "description", "pinned", "pinned_at", "position",
+            "created_by", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "pinned_at", "position", "created_by", "created_at", "updated_at"]
 
 
 # The ``expand`` query parameter that ``_expand_requested`` reads by hand, for
@@ -7473,7 +7567,7 @@ class PublicCardSerializer(serializers.ModelSerializer):
 
     # checklist_items are parked with to_attr by get_cards() below (the newest
     # movement comes from annotations, #1883) and read through the same _card_* accessors as CardSerializer
-    # (#1212) — see the "Parked prefetches" comment above _card_attachments().
+    # (#1212) — see the "Parked prefetches" comment above _card_checklist_items().
 
     def get_checklist_total(self, obj) -> int:
         # len() on the prefetched rows uses memory; .count() would query.
