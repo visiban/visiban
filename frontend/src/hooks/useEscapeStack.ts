@@ -46,6 +46,7 @@ function dispatch(e: KeyboardEvent): void {
  *   52-56 — Board Settings webhook confirms and one-time-secret guard (WEBHOOK_ESCAPE)
  *   51 — the invite form's board picker (EmailInviteForm)
  *   50 — default for SelectDropdown
+ *   50 — also the Links and files image viewer, a modal over the card sheet (IMAGE_VIEWER_ESCAPE_PRIORITY, #2890)
  *   49 — dropdowns in the Board Settings invite panel (BoardSettingsModal)
  *   48 — canceling an in-flight load inside a modal (Import Board sample load)
  *   47 — choice color picker inside Board Settings (ChoiceColorPicker)
@@ -75,6 +76,7 @@ function dispatch(e: KeyboardEvent): void {
  *   36 — also a child card's Move popover (CHILD_MOVE_ESCAPE_PRIORITY)
  *   35-39 — card-detail overlays: 35 archive/delete and comment-delete confirms, 36 move popover,
  *           37 relation picker (and bulk-add overlay), 38 MR/PR link editor, 39 multi-select value menu
+ *   38.5 — Links and files add-link and edit forms, and a row's ⋯ menu (LINKS_FORM_ESCAPE_PRIORITY, #2890); the menu returns false unless open
  *   34.5 / 34.6 — checklist item controls (ChecklistItemControls)
  *   34 — card-detail inline new-label input (CardDetail, #1972)
  *   33 — RichTextEditor color picker

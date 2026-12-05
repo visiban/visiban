@@ -12,7 +12,8 @@ vi.mock("../api/cards", () => ({
 }));
 
 import * as api from "../api/cards";
-import LinksAndFiles, { REMOVE_UNDO_MS, formatSize, sortItems, metaSource } from "../components/Card/LinksAndFiles";
+import LinksAndFiles from "../components/Card/LinksAndFiles";
+import { REMOVE_UNDO_MS, fileHref, formatSize, sortItems, metaSource } from "../components/Card/linksAndFilesItems";
 import { recognizeLink, suggestTitleFromUrl } from "../utils/externalRef";
 import { activityLabel } from "../utils/cardTimelineLabels";
 import { DEMO_LINK_REASON } from "../constants/demoCopy";
@@ -39,7 +40,7 @@ function att(over: Partial<CardAttachment> = {}): CardAttachment {
 function setup(over: Partial<React.ComponentProps<typeof LinksAndFiles>> = {}) {
   const props: React.ComponentProps<typeof LinksAndFiles> = {
     boardId: 1, cardId: 2, externalRef: null, attachments: [], onAttachmentsChange: vi.fn(),
-    onRemoveAttachment: vi.fn().mockResolvedValue(undefined), onUploadClick: vi.fn(),
+    onRemoveAttachment: vi.fn().mockResolvedValue(undefined), onReplaceFile: vi.fn().mockResolvedValue(null), onUploadClick: vi.fn(),
     canWrite: true, canModifyOthers: false, currentUserId: 7, formatDate: (iso) => iso.slice(0, 10), ...over,
   };
   return { props, ...render(<LinksAndFiles {...props} />) };
@@ -301,5 +302,14 @@ describe("LinksAndFiles", () => {
     await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(1));
     rerender(<LinksAndFiles {...props} refreshSignal={1} />);
     await waitFor(() => expect(api.getCardReferences).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("fileHref (#2890)", () => {
+  it("resolves a same-origin path, so a file from a request-less payload keeps its link", () => {
+    expect(fileHref(att({ url: "/media/attachments/report.pdf" }))).toBe(`${window.location.origin}/media/attachments/report.pdf`);
+  });
+  it("leaves an absolute URL as it is", () => {
+    expect(fileHref(att())).toBe("https://example.com/media/report.pdf");
   });
 });

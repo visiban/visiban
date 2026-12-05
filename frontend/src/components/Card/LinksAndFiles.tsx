@@ -12,107 +12,18 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { CardAttachment, CardExternalRef, CardReference } from "../../types";
 import {
   addCardReference, deleteCardReference, getCardReferences, updateCardAttachment, updateCardReference,
-  uploadCardAttachment,
 } from "../../api/cards";
 import type { CardItemPatch } from "../../api/cards";
-import { PROVIDER_LABELS, recognizeLink, suggestTitleFromUrl } from "../../utils/externalRef";
-import type { LinkKind } from "../../utils/externalRef";
+import { recognizeLink, suggestTitleFromUrl } from "../../utils/externalRef";
+import {
+  IMAGE_VIEWER_ESCAPE_PRIORITY, LINKS_FORM_ESCAPE_PRIORITY, REMOVE_UNDO_MS, fileHref, isImage, itemTitle, kindOf,
+  metaSource, pinnedAt, sortItems,
+} from "./linksAndFilesItems";
+import type { Kind, LinkItem } from "./linksAndFilesItems";
 import { isSafeHttpUrl } from "../../utils/safeUrl";
 import { formatShortcut } from "../../utils/platform";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import { useToast } from "../../contexts/useToast";
-
-/** Above the card sheet and its field editors (41-44), below toasts (61). */
-export const LINKS_FORM_ESCAPE_PRIORITY = 45;
-export const IMAGE_VIEWER_ESCAPE_PRIORITY = 50;
-export const REMOVE_UNDO_MS = 12_000;
-
-type Kind = LinkKind | "file" | "image" | "pull_request";
-
-export type LinkItem =
-  | { key: string; type: "reference"; ref: CardReference }
-  | { key: string; type: "attachment"; att: CardAttachment }
-  | { key: string; type: "pull_request"; ext: CardExternalRef };
-
-interface Props {
-  boardId: number;
-  cardId: number;
-  externalRef: CardExternalRef | null;
-  attachments: CardAttachment[];
-  attachmentsLoading?: boolean;
-  onAttachmentsChange: (next: CardAttachment[] | ((prev: CardAttachment[]) => CardAttachment[])) => void;
-  /** Sends the DELETE and updates the card's count; rejects on failure. */
-  onRemoveAttachment: (id: number) => Promise<void>;
-  onUploadClick: () => void;
-  uploading?: boolean;
-  uploadBlockedReason?: string | null;
-  uploadError?: string | null;
-  /** An annotation role, and not the demo. */
-  canWrite: boolean;
-  canModifyOthers: boolean;
-  currentUserId: number | null;
-  /** The demo's read-only line; the list shows no add or edit controls. */
-  demoReason?: string;
-  refreshSignal?: number;
-  formatDate: (iso: string) => string;
-}
-
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i;
-
-export function isImage(att: CardAttachment): boolean {
-  return IMAGE_EXT.test(att.filename);
-}
-
-export function formatSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-function itemTitle(item: LinkItem): string {
-  if (item.type === "reference") return item.ref.title;
-  if (item.type === "attachment") return item.att.title || item.att.filename;
-  return `${PROVIDER_LABELS[item.ext.provider] ?? "Pull request"} ${item.ext.ref}`;
-}
-
-function pinnedAt(item: LinkItem): string | null {
-  if (item.type === "reference") return item.ref.pinned_at;
-  if (item.type === "attachment") return item.att.pinned_at ?? null;
-  return null;
-}
-
-/** Pinned first (oldest pin first), then the PR/MR reference, then links, then files newest first. */
-export function sortItems(items: LinkItem[]): LinkItem[] {
-  const rank = (i: LinkItem) => (i.type === "pull_request" ? 0 : i.type === "reference" ? 1 : 2);
-  return [...items].sort((a, b) => {
-    const pa = pinnedAt(a), pb = pinnedAt(b);
-    if (pa && pb) return pa.localeCompare(pb);
-    if (pa) return -1;
-    if (pb) return 1;
-    if (rank(a) !== rank(b)) return rank(a) - rank(b);
-    if (a.type === "reference" && b.type === "reference") return a.ref.position - b.ref.position;
-    return 0;
-  });
-}
-
-function kindOf(item: LinkItem): Kind {
-  if (item.type === "pull_request") return "pull_request";
-  if (item.type === "attachment") return isImage(item.att) ? "image" : "file";
-  return recognizeLink(item.ref.url).kind;
-}
-
-export function metaSource(item: LinkItem): string {
-  if (item.type === "pull_request") return PROVIDER_LABELS[item.ext.provider] ?? "Pull request";
-  if (item.type === "attachment") {
-    const { att } = item;
-    if (att.source === "paste" && isImage(att)) {
-      const ext = att.filename.split(".").pop()?.toUpperCase() ?? "";
-      return `Screenshot · ${ext} ${formatSize(att.size)}`;
-    }
-    return `File · ${formatSize(att.size)}`;
-  }
-  const rec = recognizeLink(item.ref.url);
-  return rec.number ? `${rec.name} ${rec.number}` : rec.name;
-}
 
 const GLYPHS: Record<Kind, string> = {
   doc: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
@@ -169,15 +80,41 @@ const INPUT =
   "w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-fg placeholder:text-fg-faint " +
   "focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
 
+interface Props {
+  boardId: number;
+  cardId: number;
+  externalRef: CardExternalRef | null;
+  attachments: CardAttachment[];
+  attachmentsLoading?: boolean;
+  onAttachmentsChange: (next: CardAttachment[] | ((prev: CardAttachment[]) => CardAttachment[])) => void;
+  /** Sends the DELETE and updates the card's count; rejects on failure. */
+  onRemoveAttachment: (id: number) => Promise<void>;
+  /** Replace file: uploads `file` then deletes `old`; resolves with the message to show, or null. */
+  onReplaceFile: (old: CardAttachment, file: File) => Promise<string | null>;
+  onUploadClick: () => void;
+  uploading?: boolean;
+  uploadBlockedReason?: string | null;
+  uploadError?: string | null;
+  /** An annotation role, and not the demo. */
+  canWrite: boolean;
+  canModifyOthers: boolean;
+  currentUserId: number | null;
+  /** The demo's read-only line; the list shows no add or edit controls. */
+  demoReason?: string;
+  refreshSignal?: number;
+  formatDate: (iso: string) => string;
+}
+
 export default function LinksAndFiles(props: Props) {
   const {
     boardId, cardId, externalRef, attachments, attachmentsLoading, onAttachmentsChange, onRemoveAttachment,
-    onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
+    onReplaceFile, onUploadClick, uploading, uploadBlockedReason, uploadError, canWrite, canModifyOthers, currentUserId,
     demoReason, refreshSignal = 0, formatDate,
   } = props;
   const toast = useToast();
   const [references, setReferences] = useState<CardReference[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [referencesLoaded, setReferencesLoaded] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [menuKey, setMenuKey] = useState<string | null>(null);
@@ -189,7 +126,10 @@ export default function LinksAndFiles(props: Props) {
   const writable = canWrite && !demoReason;
 
   const loadReferences = useCallback(() => {
-    getCardReferences(boardId, cardId).then((data) => { setReferences(data); setLoadFailed(false); }).catch(() => setLoadFailed(true));
+    getCardReferences(boardId, cardId)
+      .then((data) => { setReferences(data); setLoadFailed(false); })
+      .catch(() => setLoadFailed(true))
+      .finally(() => setReferencesLoaded(true));
   }, [boardId, cardId]);
   // Mount load plus a refetch on a remote card.updated (refreshSignal, #1310).
   useEffect(() => { loadReferences(); }, [loadReferences, refreshSignal]);
@@ -293,12 +233,12 @@ export default function LinksAndFiles(props: Props) {
     const old = replaceTarget.current;
     e.target.value = "";
     if (!file || !old) return;
+    setEditingKey(null);
+    setStatus(null);
+    // Upload-then-delete lives in the host (it owns the count and the upload
+    // guard); it resolves with the message to show, or null on success.
     try {
-      const fresh = await uploadCardAttachment(boardId, cardId, file, {
-        title: old.title ?? undefined, description: old.description || undefined,
-      });
-      onAttachmentsChange((prev) => [fresh, ...prev]);
-      await onRemoveAttachment(old.id);
+      setStatus(await onReplaceFile(old, file));
     } catch {
       setStatus(`Failed to replace ${old.title || old.filename}. Please try again.`);
     }
@@ -310,19 +250,20 @@ export default function LinksAndFiles(props: Props) {
   };
 
   const pasteHint = `Paste (${formatShortcut({ mod: true, key: "V" })}) anywhere on the open card adds what is on your clipboard`;
-  const loading = attachmentsLoading && references.length === 0;
+  // Until both halves have loaded once, the count is unknown, not zero (#1916).
+  const loading = !!attachmentsLoading || !referencesLoaded;
 
   return (
     <section aria-labelledby={`links-files-${cardId}`} data-testid="links-and-files">
       <div className="flex items-center justify-between gap-2 mb-2">
         <h3 id={`links-files-${cardId}`} className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
           Links and files
-          <span className="ml-1.5 normal-case font-normal" data-testid="links-files-count">{items.length}</span>
+          {!loading && <span className="ml-1.5 normal-case font-normal" data-testid="links-files-count">{items.length}</span>}
         </h3>
         {writable && items.length > 0 && (
           <div className="flex items-center gap-1.5">
             <button type="button" className={BUTTON_SECONDARY} onClick={() => setAdding(true)}>Add link</button>
-            <UploadButton onClick={onUploadClick} uploading={uploading} blockedReason={uploadBlockedReason} label="Upload" />
+            <UploadButton onClick={onUploadClick} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload" />
           </div>
         )}
       </div>
@@ -355,7 +296,7 @@ export default function LinksAndFiles(props: Props) {
               <p className="text-sm text-fg-secondary">Paste a link, drop a file, or choose one</p>
               <div className="mt-3 flex justify-center gap-2">
                 <button type="button" className={BUTTON_SECONDARY} onClick={() => setAdding(true)}>Add link</button>
-                <UploadButton onClick={onUploadClick} uploading={uploading} blockedReason={uploadBlockedReason} label="Upload file" />
+                <UploadButton onClick={onUploadClick} uploading={uploading} blockedReason={uploadBlockedReason} reasonId={`upload-blocked-${cardId}`} label="Upload file" />
               </div>
               <p className="mt-3 text-xs text-fg-muted">{pasteHint}</p>
             </>
@@ -367,7 +308,7 @@ export default function LinksAndFiles(props: Props) {
         <ul className="flex flex-col gap-1.5" data-testid="links-list">
           {items.map((item) => {
             const pinned = pinnedAt(item) != null;
-            const href = item.type === "reference" ? item.ref.url : item.type === "attachment" ? item.att.url : item.ext.url;
+            const href = item.type === "reference" ? item.ref.url : item.type === "attachment" ? fileHref(item.att) : item.ext.url;
             const safe = isSafeHttpUrl(href);
             const who = item.type === "reference" ? item.ref.created_by?.username : item.type === "attachment" ? item.att.uploaded_by?.username : null;
             const when = item.type === "reference" ? item.ref.created_at : item.type === "attachment" ? item.att.uploaded_at : null;
@@ -428,7 +369,7 @@ export default function LinksAndFiles(props: Props) {
                       title={itemTitle(item)}
                       entries={[
                         ...(item.type === "reference" ? [{ label: "Copy link", run: () => copyLink(item.ref.url) }] : []),
-                        ...(item.type === "attachment" && safe ? [{ label: "Download", run: () => { setMenuKey(null); window.open(item.att.url, "_blank", "noopener"); } }] : []),
+                        ...(item.type === "attachment" && safe ? [{ label: "Download", run: () => { setMenuKey(null); window.open(href, "_blank", "noopener"); } }] : []),
                         ...(item.type === "attachment" && editable ? [{ label: "Replace file", run: () => { setMenuKey(null); replaceTarget.current = item.att; replaceInputRef.current?.click(); } }] : []),
                         ...(item.type === "reference" && editable ? [{ label: "Edit link", run: () => { setMenuKey(null); setEditingKey(item.key); } }] : []),
                         ...(editable ? [{ label: "Remove", danger: true, run: () => remove(item) }] : []),
@@ -460,10 +401,14 @@ export default function LinksAndFiles(props: Props) {
   );
 }
 
-function UploadButton({ onClick, uploading, blockedReason, label }: { onClick: () => void; uploading?: boolean; blockedReason?: string | null; label: string }) {
+function UploadButton({ onClick, uploading, blockedReason, reasonId, label }: {
+  onClick: () => void; uploading?: boolean; blockedReason?: string | null; reasonId: string; label: string;
+}) {
   if (blockedReason) {
+    // aria-disabled, not disabled: it stays focusable and its description is
+    // the visible reason line above the list (#1179).
     return (
-      <button type="button" aria-disabled="true" title={blockedReason} aria-label={`${label}. ${blockedReason}`}
+      <button type="button" aria-disabled="true" aria-describedby={reasonId}
         onClick={(e) => e.preventDefault()} className={`${BUTTON_SECONDARY} opacity-40 cursor-not-allowed`}>{label}</button>
     );
   }
@@ -670,7 +615,7 @@ function ImageViewer({ images, index, onIndex, onClose, onRename }: {
             {img.title || img.filename} <span className="font-normal text-fg-muted">{index + 1} of {images.length}</span>
           </h2>
           {onRename && <button type="button" className={BUTTON_SECONDARY} onClick={onRename}>Rename</button>}
-          {isSafeHttpUrl(img.url) && <a href={img.url} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
+          {isSafeHttpUrl(fileHref(img)) && <a href={fileHref(img)} download={img.filename} className={`${BUTTON_SECONDARY} inline-flex items-center`}>Download</a>}
           <button ref={closeRef} type="button" className={BUTTON_SECONDARY} onClick={onClose}>Close</button>
         </div>
         <div className="flex items-center gap-2 min-h-0">

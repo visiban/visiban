@@ -21,6 +21,7 @@ vi.mock('../api/cards', () => ({
   deleteComment: vi.fn(),
   updateCard: vi.fn(),
   getCardAttachments: vi.fn().mockResolvedValue([]),
+  getCardReferences: vi.fn().mockResolvedValue([]),
   uploadCardAttachment: vi.fn(),
   deleteCardAttachment: vi.fn(),
   getChecklist: vi.fn().mockResolvedValue([]),

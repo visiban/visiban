@@ -27,7 +27,7 @@ import { userDisplayName } from "../../types";
 import SelectDropdown from "../Common/SelectDropdown";
 import LinksAndFiles from "./LinksAndFiles";
 import { getCard, deleteCard, archiveCard, getCardTimeline, getCardComments, addCardComment, deleteComment, updateCard, getCardAttachments, uploadCardAttachment, deleteCardAttachment, getChecklist, addChecklistItem, updateChecklistItem, deleteChecklistItem } from "../../api/cards";
-import type { CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
+import type { AttachmentUploadDetails, CardPatch, TimelineCounts, TimelinePage } from "../../api/cards";
 import { moveChoices, parseMoveChoice } from "../../utils/cardActions";
 import { cardSubColumnIndex, isGatedStage } from "../../utils/stages";
 import { createLabel } from "../../api/boards";
@@ -307,7 +307,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Synchronous re-entry guards (#1437): refs flip immediately, so a double-fire
   // before React re-renders still sends only one request.
   const cardActionInFlight = useRef(false);
-  const attachDeleteInFlight = useRef(false);
+  // Per attachment (#2890): a second DELETE of the same file is dropped, but a
+  // removal of another file (or Replace file's delete) still goes through.
+  const attachDeleteInFlight = useRef(new Set<number>());
   const checklistDeleteInFlight = useRef(false);
   const commentInFlight = useRef(false);
   const uploadInFlight = useRef(false);
@@ -1181,6 +1183,58 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
   };
 
+  /** Uploads one file and adds it to the list and the card's count; rejects with the API error. */
+  const uploadAttachment = async (file: File, details?: AttachmentUploadDetails) => {
+    const attachment = await uploadCardAttachment(board.id, localCard.id, file, details);
+    setAttachments((prev) => [attachment, ...prev]);
+    setLocalCard((c) => ({ ...c, attachment_count: c.attachment_count + 1 }));
+    const base = liveCardBase();
+    const next = { ...base, attachment_count: base.attachment_count + 1 };
+    // Replace file deletes right after this; it must count from the card just
+    // handed to the board, not the prop that has not re-rendered yet.
+    liveCardRef.current = next;
+    onUpdated(next);
+    return attachment;
+  };
+
+  // The server's refusals say why (over the card quota, file type does not
+  // match its content, #2007); show that rather than a generic failure.
+  const uploadErrorText = (err: unknown): string => {
+    const detail = refusalDetail(err);
+    if (detail) return detail;
+    const res = (err as { response?: { status?: number } } | null)?.response;
+    if (res?.status === 429) return "Too many uploads. Please wait a while and try again.";
+    return "Could not upload attachment.";
+  };
+
+  /**
+   * Replace file (#2890) is upload-then-delete: two requests, never one that
+   * could lose the old file. The new file is uploaded first with the old
+   * one's title and description; only once it is stored is the old one
+   * deleted. An upload refusal (quota full, bad type) keeps the old file and
+   * says why; a failed delete leaves both files and tells the user which one
+   * to remove. Returns the message to show, or null on success.
+   */
+  const handleReplaceAttachment = async (old: CardAttachment, file: File): Promise<string | null> => {
+    if (uploadInFlight.current) return "An upload is already in progress. Try again when it finishes.";
+    uploadInFlight.current = true;
+    setUploading(true);
+    try {
+      await uploadAttachment(file, { title: old.title ?? undefined, description: old.description || undefined });
+    } catch (err) {
+      return uploadErrorText(err);
+    } finally {
+      uploadInFlight.current = false;
+      setUploading(false);
+    }
+    try {
+      await handleDeleteAttachment(old.id);
+      return null;
+    } catch {
+      return `Added the new file, but could not remove the old ${old.title || old.filename}. Remove it from the list.`;
+    }
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1189,25 +1243,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setUploading(true);
     setAttachError(null);
     try {
-      const attachment = await uploadCardAttachment(board.id, localCard.id, file);
-      setAttachments((prev) => [attachment, ...prev]);
-      setLocalCard((c) => ({ ...c, attachment_count: c.attachment_count + 1 }));
-      {
-        const base = liveCardBase();
-        onUpdated({ ...base, attachment_count: base.attachment_count + 1 });
-      }
+      await uploadAttachment(file);
     } catch (err) {
-      // The server's refusals say why (over the card quota, file type does not
-      // match its content, #2007); show that rather than a generic failure.
-      const detail = refusalDetail(err);
-      const res = (err as { response?: { status?: number } } | null)?.response;
-      if (detail) {
-        setAttachError(detail);
-      } else if (res?.status === 429) {
-        setAttachError("Too many uploads. Please wait a while and try again.");
-      } else {
-        setAttachError("Could not upload attachment.");
-      }
+      setAttachError(uploadErrorText(err));
     } finally {
       uploadInFlight.current = false;
       setUploading(false);
@@ -1218,8 +1256,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [attachError, setAttachError] = useState<string | null>(null);
 
   const handleDeleteAttachment = async (id: number) => {
-    if (attachDeleteInFlight.current) return;
-    attachDeleteInFlight.current = true;
+    if (attachDeleteInFlight.current.has(id)) return;
+    attachDeleteInFlight.current.add(id);
     try {
       setAttachError(null);
       await deleteCardAttachment(board.id, localCard.id, id);
@@ -1232,7 +1270,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     } finally {
       // No catch (#2890): a rejection reaches LinksAndFiles, which reports it
       // with the item's title.
-      attachDeleteInFlight.current = false;
+      attachDeleteInFlight.current.delete(id);
     }
   };
 
@@ -2706,6 +2744,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 attachmentsLoading={pendingSections.attachments}
                 onAttachmentsChange={setAttachments}
                 onRemoveAttachment={handleDeleteAttachment}
+                onReplaceFile={handleReplaceAttachment}
                 onUploadClick={() => fileInputRef.current?.click()}
                 uploading={uploading}
                 uploadBlockedReason={uploadsBlockedReason || null}

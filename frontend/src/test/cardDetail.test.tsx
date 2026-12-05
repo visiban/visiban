@@ -1,7 +1,7 @@
 import type { MoveOutcome } from '../hooks/useBoard'
 import type { EntryFillTarget } from '../components/Board/entryResolve'
 import { isCardSheetKey } from '../utils/keyboard'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -92,6 +92,23 @@ vi.mock('../components/Card/RichTextEditor', () => ({
 
 import { updateCard, getCardComments, getCardAttachments, getChecklist, updateChecklistItem, deleteChecklistItem, getCardRelations, addCardComment, addChecklistItem, getCardTimeline, getCardExtensions } from '../api/cards'
 import { flagsWrapper } from './instanceFlagsWrapper'
+import { REMOVE_UNDO_MS } from '../components/Card/linksAndFilesItems'
+
+/**
+ * Links and files (#2890) delays a removal's DELETE for the undo window. Opens
+ * the row's menu, picks Remove, then runs the window out on fake timers (real
+ * timers again before any waitFor, which polls on them).
+ */
+async function removeAndCommit(title: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for ${title}` }))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    act(() => { vi.advanceTimersByTime(REMOVE_UNDO_MS) })
+  } finally {
+    vi.useRealTimers()
+  }
+}
 import { rememberCardDetailTab } from '../components/Card/cardDetailTabMemory'
 import { announced } from './confirmAnnouncer'
 // #967: the card tab is session memory at module level; start every test on Details.
@@ -784,45 +801,8 @@ describe('CardDetail', () => {
     expect(screen.getByPlaceholderText('Add item (Enter)…')).toBeInTheDocument()
   })
 
-  it('renders attachment section with empty state', async () => {
-    render(<CardDetail {...defaultProps()} />)
-    expect(screen.getByText('Attachments')).toBeInTheDocument()
-    // A skeleton holds the section until its fetch settles (#1914, frame 6);
-    // an empty result then collapses it, and expanding shows the empty state.
-    expect(screen.getByTestId('attachments-skeleton')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByTestId('attachments-skeleton')).not.toBeInTheDocument())
-    await userEvent.setup().click(screen.getByText('Attachments'))
-    expect(screen.getByText('No attachments yet.')).toBeInTheDocument()
-  })
-
-  it('renders upload button when uploads_enabled is true', () => {
-    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
-    const btn = screen.getByText('+ Upload')
-    expect(btn).toBeInTheDocument()
-    expect(btn.tagName).toBe('BUTTON')
-  })
-
-  it('renders an aria-disabled upload button with a visible reason when uploads_enabled is false', () => {
-    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: false }} />)
-    // #1179: a real, focusable button (no longer a title-only span), so the
-    // reason reaches keyboard and screen-reader users.
-    const el = screen.getByRole('button', { name: '+ Upload' })
-    expect(el).toHaveAttribute('aria-disabled', 'true')
-    expect(el).not.toBeDisabled()
-    expect(el.className).toContain('cursor-not-allowed')
-    expect(el).toHaveAccessibleDescription('File uploads are disabled by the site administrator.')
-  })
-
   describe('hosted demo (#1179)', () => {
     const demoUser = fakeUser
-
-    it('upload shows the demo reason, taking precedence over uploads-disabled', () => {
-      render(<CardDetail {...defaultProps()} currentUser={{ ...demoUser, uploads_enabled: false }} />, { wrapper: flagsWrapper({ demo_mode: true }) })
-      const el = screen.getByRole('button', { name: '+ Upload' })
-      expect(el).toHaveAttribute('aria-disabled', 'true')
-      expect(el).toHaveAccessibleDescription('This is a shared demo — file uploads are off here.')
-      expect(screen.queryByText('File uploads are disabled by the site administrator.')).not.toBeInTheDocument()
-    })
 
     it('comment submit is aria-disabled, keyboard-reachable, explains why, and keeps typed text', async () => {
     rememberCardDetailTab('comments')
@@ -860,24 +840,6 @@ describe('CardDetail', () => {
       await user.click(del)
       expect(screen.queryByText('Delete this comment?')).not.toBeInTheDocument()
       expect(deleteComment).not.toHaveBeenCalled()
-    })
-
-    it('#1193: attachment delete is aria-disabled, keyboard-reachable, explains why, and does not call the API', async () => {
-      const { getCardAttachments, deleteCardAttachment } = await import('../api/cards')
-      const mockGetAttachments = getCardAttachments as ReturnType<typeof vi.fn>
-      mockGetAttachments.mockResolvedValue([
-        { id: 1, filename: 'design.png', size: 2048, url: '/files/1', uploaded_by: demoUser, uploaded_at: '2026-01-01' },
-      ])
-      const user = userEvent.setup()
-      render(<CardDetail {...defaultProps()} currentUser={demoUser} />, { wrapper: flagsWrapper({ demo_mode: true }) })
-      const del = await screen.findByRole('button', { name: /Delete attachment design\.png/ })
-      expect(del).toHaveAttribute('aria-disabled', 'true')
-      expect(del).not.toBeDisabled()
-      expect(del).toHaveAccessibleName("Delete attachment design.png. This is a shared demo — attachments can't be deleted here.")
-      del.focus()
-      expect(del).toHaveFocus()
-      await user.click(del)
-      expect(deleteCardAttachment).not.toHaveBeenCalled()
     })
 
     it('#1193: Add relation is aria-disabled up front, with a visible reason line, and never opens the picker', async () => {
@@ -1666,17 +1628,6 @@ describe('CardDetail', () => {
     // The checklist items list is not shown (empty) — add-item input is still present
     await waitFor(() => expect(screen.queryByText('1/1')).not.toBeInTheDocument())
     expect(screen.getByPlaceholderText('Add item (Enter)…')).toBeInTheDocument()
-  })
-
-  it('attachments section collapses and hides items when toggle clicked', async () => {
-    const mockGetAttachments = getCardAttachments as ReturnType<typeof vi.fn>
-    mockGetAttachments.mockResolvedValue([
-      { id: 1, filename: 'doc.pdf', size: 1024, url: '/files/1', uploaded_by: fakeUser, uploaded_at: '2026-01-01' },
-    ])
-    render(<CardDetail {...defaultProps()} />)
-    await waitFor(() => expect(screen.getByText('doc.pdf')).toBeInTheDocument())
-    await userEvent.setup().click(screen.getByText('Attachments'))
-    expect(screen.queryByText('doc.pdf')).not.toBeInTheDocument()
   })
 
   it('renders mention highlights in comments', async () => {
@@ -3679,36 +3630,6 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       expect(screen.queryByText('Could not delete item.')).not.toBeInTheDocument()
     })
 
-    const attachment = { id: 7, filename: 'spec.pdf', size: 10, url: '/f/7', uploaded_by: fakeUser, uploaded_at: '2026-01-01' }
-
-    it('attachment delete: double-click sends one DELETE', async () => {
-      const { deleteCardAttachment } = await import('../api/cards')
-      const mockDel = deleteCardAttachment as ReturnType<typeof vi.fn>
-      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
-      const d = deferred()
-      mockDel.mockImplementationOnce(() => d.promise)
-      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
-      const btn = await screen.findByRole('button', { name: 'Delete attachment spec.pdf' })
-      fireEvent.click(btn)
-      fireEvent.click(btn)
-      expect(mockDel).toHaveBeenCalledTimes(1)
-      d.resolve()
-      await waitFor(() => expect(screen.queryByText('spec.pdf')).not.toBeInTheDocument())
-    })
-
-    it('attachment delete: a rejection shows an error and allows retry', async () => {
-      const { deleteCardAttachment } = await import('../api/cards')
-      const mockDel = deleteCardAttachment as ReturnType<typeof vi.fn>
-      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
-      mockDel.mockRejectedValueOnce(new Error('boom'))
-      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete attachment spec.pdf' }))
-      expect(await screen.findByText('Could not delete attachment.')).toBeInTheDocument()
-      mockDel.mockResolvedValueOnce(undefined)
-      fireEvent.click(screen.getByRole('button', { name: 'Delete attachment spec.pdf' }))
-      await waitFor(() => expect(mockDel).toHaveBeenCalledTimes(2))
-      await waitFor(() => expect(screen.queryByText('spec.pdf')).not.toBeInTheDocument())
-    })
 
     it('card delete: modal stays open and disabled in flight, double-click sends one DELETE', async () => {
       const { deleteCard } = await import('../api/cards')
@@ -3796,19 +3717,6 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
       await waitFor(() => expect(screen.getByText('Item 1')).toBeInTheDocument())
       fireEvent.click(screen.getByTitle('Remove item'))
       const err = await screen.findByText('Could not delete item.')
-      const region = err.closest('[aria-live]')
-      expect(region).toHaveAttribute('role', 'status')
-      expect(region).toHaveAttribute('aria-live', 'polite')
-      expect(region).toHaveAttribute('aria-atomic', 'true')
-    })
-
-    it('attachment delete error sits inside an always-mounted polite live region', async () => {
-      const { deleteCardAttachment } = await import('../api/cards')
-      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
-      ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('boom'))
-      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete attachment spec.pdf' }))
-      const err = await screen.findByText('Could not delete attachment.')
       const region = err.closest('[aria-live]')
       expect(region).toHaveAttribute('role', 'status')
       expect(region).toHaveAttribute('aria-live', 'polite')
@@ -3917,7 +3825,7 @@ describe('CardDetail — custom fields (#371, #1236)', () => {
     })
 
     const pick = (container: HTMLElement) => {
-      const input = container.querySelector('input[type="file"]') as HTMLInputElement
+      const input = container.querySelector('[data-testid="card-file-input"]') as HTMLInputElement
       const file = new File(['x'], 'a.txt', { type: 'text/plain' })
       return { input, file }
     }
@@ -4261,7 +4169,7 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
     const props = defaultProps()
     const { container, rerender } = render(<CardDetail {...props} />)
     rerender(<CardDetail {...props} card={renamed()} />)
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const input = container.querySelector('[data-testid="card-file-input"]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['x'], 'a.txt')] } })
     await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
     const last = lastPayload(props)
@@ -4275,9 +4183,9 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
     ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
     const props = defaultProps()
     const { rerender } = render(<CardDetail {...props} currentUser={fakeUser} />)
-    const btn = await screen.findByRole('button', { name: 'Delete attachment spec.pdf' })
+    await screen.findByRole('button', { name: 'More actions for spec.pdf' })
     rerender(<CardDetail {...props} currentUser={fakeUser} card={{ ...renamed(), attachment_count: 3 }} />)
-    fireEvent.click(btn)
+    await removeAndCommit('spec.pdf')
     await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
     const last = lastPayload(props)
     expectLive(last)
@@ -4336,7 +4244,7 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
       ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
       const props = defaultProps()
       const { container, rerender } = render(<CardDetail {...props} />)
-      const input = container.querySelector('input[type="file"]') as HTMLInputElement
+      const input = container.querySelector('[data-testid="card-file-input"]') as HTMLInputElement
       fireEvent.change(input, { target: { files: [new File(['x'], 'a.txt')] } })
       rerender(<CardDetail {...props} card={renamed()} />)
       resolve(attachment)
@@ -4351,12 +4259,13 @@ describe('CardDetail — onUpdated payloads follow the live card (#1777)', () =>
       ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([attachment])
       const props = defaultProps()
       const { rerender } = render(<CardDetail {...props} currentUser={fakeUser} />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete attachment spec.pdf' }))
+      await removeAndCommit('spec.pdf')
       rerender(<CardDetail {...props} currentUser={fakeUser} card={renamed()} />)
       resolve()
       await waitFor(() => expect(props.onUpdated).toHaveBeenCalled())
       expectLive(lastPayload(props))
     })
+
   })
 })
 
@@ -4668,5 +4577,161 @@ describe('CardDetail — accessible names (#2468)', () => {
     render(<CardDetail {...defaultProps()} />)
     expect(screen.getByDisplayValue('Test Card')).toHaveAccessibleName('Card title')
     expect(screen.getByRole('combobox')).toHaveAccessibleName('Assignee: Unassigned')
+  })
+})
+
+// Ported from the removed Attachments section (#2890): the same guarantees,
+// now on the Links and files list that replaced it.
+describe('CardDetail — Links and files (#2890)', () => {
+  const spec = { id: 7, filename: 'spec.pdf', size: 10, url: '/f/7', uploaded_by: fakeUser, uploaded_at: '2026-01-01', title: 'Spec', description: 'The signed one' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(getCardComments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    ;(getChecklist as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    mockGetCardRelations.mockResolvedValue([])
+  })
+
+  it('shows a skeleton until the list loads, then the empty state with Add link and Upload file', async () => {
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: true }} />)
+    expect(screen.getByText('Links and files')).toBeInTheDocument()
+    expect(screen.getByTestId('links-skeleton')).toBeInTheDocument()
+    expect(await screen.findByText('Paste a link, drop a file, or choose one')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add link' })).toBeInTheDocument()
+    const upload = screen.getByRole('button', { name: 'Upload file' })
+    expect(upload).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('uploads off: Upload file is aria-disabled, keyboard-reachable and described by the visible reason (#1179)', async () => {
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: false }} />)
+    const el = await screen.findByRole('button', { name: 'Upload file' })
+    expect(el).toHaveAttribute('aria-disabled', 'true')
+    expect(el).not.toBeDisabled()
+    expect(el.className).toContain('cursor-not-allowed')
+    expect(el).toHaveAccessibleDescription('File uploads are disabled by the site administrator.')
+  })
+
+  it('demo: the list is read-only with the demo line and no add, upload, pin, edit or remove (#1179, #1193)', async () => {
+    const { deleteCardAttachment } = await import('../api/cards')
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...spec, filename: 'design.png', title: null }])
+    render(<CardDetail {...defaultProps()} currentUser={{ ...fakeUser, uploads_enabled: false }} />, { wrapper: flagsWrapper({ demo_mode: true }) })
+    expect(await screen.findByText('design.png')).toBeInTheDocument()
+    expect(screen.getByTestId('links-demo-reason')).toHaveTextContent("This is a shared demo — links and files can't be added here.")
+    for (const name of ['Add link', 'Upload', 'Upload file', 'Pin design.png', 'Edit design.png', 'More actions for design.png']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByText('File uploads are disabled by the site administrator.')).not.toBeInTheDocument()
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
+  })
+
+  it('Remove: no DELETE until the undo window ends, then exactly one even if Remove is clicked twice', async () => {
+    const { deleteCardAttachment } = await import('../api/cards')
+    const mockDel = deleteCardAttachment as ReturnType<typeof vi.fn>
+    mockDel.mockResolvedValue(undefined)
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([spec])
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Spec' }))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const item = screen.getByRole('menuitem', { name: 'Remove' })
+      fireEvent.click(item)
+      fireEvent.click(item)
+      expect(mockDel).not.toHaveBeenCalled()
+      expect(screen.getByTestId('links-undo-row')).toHaveTextContent('Removed Spec')
+      act(() => { vi.advanceTimersByTime(REMOVE_UNDO_MS) })
+    } finally {
+      vi.useRealTimers()
+    }
+    await waitFor(() => expect(mockDel).toHaveBeenCalledTimes(1))
+    expect(mockDel).toHaveBeenCalledWith(1, 1, 7)
+    await waitFor(() => expect(screen.queryByTestId('links-undo-row')).not.toBeInTheDocument())
+    expect(screen.queryByText('Spec')).not.toBeInTheDocument()
+  })
+
+  it('Undo restores the item and sends no DELETE', async () => {
+    const { deleteCardAttachment } = await import('../api/cards')
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([spec])
+    render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Spec' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    expect(screen.queryByRole('link', { name: 'Spec' })).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId('links-undo-row')).getByRole('button', { name: 'Undo' }))
+    expect(screen.getByRole('link', { name: 'Spec' })).toBeInTheDocument()
+    expect(deleteCardAttachment).not.toHaveBeenCalled()
+  })
+
+  it('Remove: a rejection names the item in the polite live region, keeps it, and a retry works', async () => {
+    const { deleteCardAttachment } = await import('../api/cards')
+    const mockDel = deleteCardAttachment as ReturnType<typeof vi.fn>
+    ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([spec])
+    mockDel.mockRejectedValueOnce(new Error('boom'))
+    const props = defaultProps()
+    render(<CardDetail {...props} currentUser={fakeUser} />)
+    await removeAndCommit('Spec')
+    const err = await screen.findByText('Failed to remove Spec. Please try again.')
+    expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+    expect(err.closest('[aria-live]')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByRole('link', { name: 'Spec' })).toBeInTheDocument()
+    expect(props.onUpdated).not.toHaveBeenCalled()
+    mockDel.mockResolvedValueOnce(undefined)
+    await removeAndCommit('Spec')
+    await waitFor(() => expect(mockDel).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Spec' })).not.toBeInTheDocument())
+  })
+
+  describe('Replace file: upload first, then delete the old file', () => {
+    const fresh = { ...spec, id: 8, filename: 'spec-v2.pdf', url: '/f/8' }
+    const replaceWith = async (file: File) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'More actions for Spec' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Replace file' }))
+      fireEvent.change(screen.getByTestId('links-replace-input'), { target: { files: [file] } })
+    }
+    const file = new File(['x'], 'spec-v2.pdf', { type: 'application/pdf' })
+
+    it('keeps the title and description, removes the old file, and leaves the count unchanged', async () => {
+      const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([spec])
+      ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValueOnce(fresh)
+      ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined)
+      const props = defaultProps()
+      // The board feeds each onUpdated card back in, as BoardView does.
+      function Host() {
+        const [card, setCard] = useState<Card>(makeCard({ attachment_count: 1 }))
+        return <CardDetail {...props} currentUser={fakeUser} card={card} onUpdated={(c: Card) => { props.onUpdated(c); setCard(c) }} />
+      }
+      render(<Host />)
+      await replaceWith(file)
+      await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledWith(1, 1, 7))
+      expect(uploadCardAttachment).toHaveBeenCalledWith(1, 1, file, { title: 'Spec', description: 'The signed one' })
+      const calls = (props.onUpdated as ReturnType<typeof vi.fn>).mock.calls
+      expect((calls.at(-1)![0] as Card).attachment_count).toBe(1)
+      await waitFor(() => expect(screen.getAllByRole('link', { name: 'Spec' })).toHaveLength(1))
+    })
+
+    it('an upload refusal (quota full) keeps the old file, says why, and sends no DELETE', async () => {
+      const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([spec])
+      ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
+        response: { status: 400, data: { code: 'attachment_quota_exceeded', detail: 'This card already has 100 attachments.' } },
+      })
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+      await replaceWith(file)
+      const err = await screen.findByText('This card already has 100 attachments.')
+      expect(err.closest('[aria-live]')).toHaveAttribute('role', 'status')
+      expect(deleteCardAttachment).not.toHaveBeenCalled()
+      expect(screen.getByRole('link', { name: 'Spec' })).toBeInTheDocument()
+    })
+
+    it('a failed delete keeps both files and tells the user which one to remove', async () => {
+      const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
+      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([spec])
+      ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValueOnce(fresh)
+      ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('boom'))
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+      await replaceWith(file)
+      expect(await screen.findByText('Added the new file, but could not remove the old Spec. Remove it from the list.')).toBeInTheDocument()
+      expect(screen.getAllByRole('link', { name: 'Spec' })).toHaveLength(2)
+    })
   })
 })
