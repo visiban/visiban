@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within, cleanup } from "@testing-library/react";
 import type { CardAttachment, CardReference } from "../types";
 
 vi.mock("../api/cards", () => ({
@@ -12,6 +12,7 @@ vi.mock("../api/cards", () => ({
 }));
 
 import * as api from "../api/cards";
+import { ToastContext } from "../contexts/useToast";
 import LinksAndFiles from "../components/Card/LinksAndFiles";
 import { useLinkRemoval } from "../components/Card/useLinkRemoval";
 import { REMOVE_UNDO_MS, fileHref, formatSize, sortItems, metaSource } from "../components/Card/linksAndFilesItems";
@@ -293,6 +294,51 @@ describe("LinksAndFiles", () => {
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     rerender(<Host {...props} uploadError="Too big." />);
     expect(screen.getByText("Too big.")).toBeInTheDocument();
+  });
+
+  it("raises a danger toast when the DELETE sent on sheet close fails", async () => {
+    vi.mocked(api.getCardReferences).mockResolvedValue([ref()]);
+    vi.mocked(api.deleteCardReference).mockRejectedValue(new Error("boom"));
+    const notify = vi.fn();
+    const { props } = setup();
+    cleanup();
+    const view = render(
+      <ToastContext.Provider value={{ notify, dismiss: vi.fn() }}><Host {...props} /></ToastContext.Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Affected tenants" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    view.unmount();
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(
+      { variant: "danger", title: "Failed to remove Affected tenants. Please try again." },
+    ));
+  });
+
+  it("the add form moves to Title only on a pasted link, never on blur", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Add link" }));
+    const form = screen.getByTestId("add-link-form");
+    const link = within(form).getByLabelText("Link");
+    const title = within(form).getByLabelText("Title");
+    fireEvent.change(link, { target: { value: "https://example.com/a" } });
+    fireEvent.blur(link);
+    fireEvent.paste(link, { clipboardData: { getData: () => "not a link" } });
+    act(() => { vi.advanceTimersByTime(10); });
+    expect(title).not.toHaveFocus();
+    // An unrecognized address gets no "Recognized" line.
+    expect(within(form).queryByTestId("add-link-recognized")).toBeNull();
+    fireEvent.paste(link, { clipboardData: { getData: () => "https://example.com/a" } });
+    act(() => { vi.advanceTimersByTime(10); });
+    expect(title).toHaveFocus();
+  });
+
+  it("the pin help counts how many sit behind the first screen", async () => {
+    const pinned = (id: number) => ref({ id, title: `P${id}`, pinned_at: `2026-12-0${id}T00:00:00Z` });
+    vi.mocked(api.getCardReferences).mockResolvedValue([pinned(1), pinned(2), pinned(3), ref({ id: 4, title: "Loose" })]);
+    setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Loose" }));
+    fireEvent.click(within(screen.getByTestId("edit-item-form")).getByLabelText("Pinned"));
+    expect(screen.getByText(/under "\+2 pinned" on the first screen/)).toBeInTheDocument();
   });
 
   it("downloads through an anchor, and offers no Replace file while uploads are blocked", async () => {

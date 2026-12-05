@@ -30,6 +30,7 @@ vi.mock('../api/cards', () => ({
   getCardReferences: vi.fn().mockResolvedValue([]),
   uploadCardAttachment: vi.fn(),
   deleteCardAttachment: vi.fn(),
+  updateCardAttachment: vi.fn(),
   getChecklist: vi.fn().mockResolvedValue([]),
   addChecklistItem: vi.fn(),
   updateChecklistItem: vi.fn(),
@@ -4688,6 +4689,19 @@ describe('CardDetail — Links and files (#2890)', () => {
       fireEvent.change(screen.getByTestId('links-replace-input'), { target: { files: [file] } })
     }
     const file = new File(['x'], 'spec-v2.pdf', { type: 'application/pdf' })
+
+    it('keeps the pin: the new file is pinned before the old one is deleted', async () => {
+      const { uploadCardAttachment, deleteCardAttachment, updateCardAttachment } = await import('../api/cards')
+      const pinned = { pinned_at: '2026-12-01T00:00:00Z' }
+      ;(getCardAttachments as ReturnType<typeof vi.fn>).mockResolvedValue([{ ...spec, ...pinned }])
+      ;(uploadCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValueOnce(fresh)
+      ;(updateCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ...fresh, ...pinned })
+      ;(deleteCardAttachment as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined)
+      render(<CardDetail {...defaultProps()} currentUser={fakeUser} />)
+      await replaceWith(file)
+      await waitFor(() => expect(deleteCardAttachment).toHaveBeenCalledWith(1, 1, 7))
+      expect(updateCardAttachment).toHaveBeenCalledWith(1, 1, 8, { pinned: true })
+    })
 
     it('keeps the title and description, removes the old file, and leaves the count unchanged', async () => {
       const { uploadCardAttachment, deleteCardAttachment } = await import('../api/cards')
