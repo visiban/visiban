@@ -301,10 +301,10 @@ class _Activities:
         self.rows = []
         self.latest = timezone.now() - datetime.timedelta(minutes=1)
 
-    def add(self, card, event_type, at, actor, from_value="", to_value="", item_text=None):
+    def add(self, card, event_type, at, actor, from_value="", to_value="", item_text=None, column_name=None):
         self.rows.append((min(at, self.latest), CardActivity(
             card=card, event_type=event_type, from_value=from_value, to_value=to_value, actor=actor,
-            item_text=item_text,
+            item_text=item_text, column_name=column_name,
         )))
 
     def flush(self):
@@ -399,7 +399,7 @@ def _override(acts, card, actor, kinds, reason):
     ])
     acts.add(
         card, CardActivity.EventType.OVERRIDE_USED, movement.moved_at + datetime.timedelta(seconds=1), actor,
-        CardOverride.ActorBasis.ADMIN, ",".join(kinds), item_text=reason,
+        CardOverride.ActorBasis.ADMIN, ",".join(kinds), item_text=reason, column_name=column.name,
     )
 
 
@@ -471,7 +471,7 @@ def _seed_entry_requirement_cases(board, new, users, acts):
         ])
         acts.add(
             card, CardActivity.EventType.OVERRIDE_USED, movement.moved_at + datetime.timedelta(seconds=1),
-            users["admin"], CardOverride.ActorBasis.ADMIN, ",".join(kinds), item_text=reason,
+            users["admin"], CardOverride.ActorBasis.ADMIN, ",".join(kinds), item_text=reason, column_name=column.name,
         )
 
 

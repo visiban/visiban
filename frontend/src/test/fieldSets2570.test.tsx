@@ -736,3 +736,34 @@ describe("Field sets: entry requirements a change widens (#1923, owner Q3)", () 
     await waitFor(() => expect(api.updateFieldSet).toHaveBeenCalled());
   });
 });
+
+// #2571: the card's column still requires these fields.
+describe("FieldSetBlocks: Required to enter (#2571)", () => {
+  beforeEach(() => localStorage.clear());
+  const requiredFor = { columnName: "Proposal", fieldIds: new Set([2, 5]) };
+
+  it("a collapsed block holding an unmet field opens to Summary and names it; a later collapse is kept", () => {
+    renderBlocks({ sets: [fset(1, "MEDDIC", [1, 2, 3], { default_size: "collapsed" }), fset(2, "Money", [4], { default_size: "collapsed" })], requiredFor });
+    expect(screen.getByTestId("field-set-required")).toHaveTextContent("Required to enter Proposal: Champion");
+    // Money holds no unmet field and stays collapsed.
+    expect(screen.getByRole("button", { name: /Money/, expanded: false })).toBeInTheDocument();
+    // Other fields (All fields by default) marks its unmet field under the editor.
+    expect(within(screen.getByTestId("field-set-_other")).getByTestId("required-to-enter")).toHaveTextContent("Required to enter Proposal");
+    fireEvent.click(screen.getByRole("button", { name: /MEDDIC/, expanded: true }));
+    expect(screen.getByRole("button", { name: /MEDDIC/, expanded: false })).toBeInTheDocument();
+    expect(screen.queryByTestId("field-set-required")).not.toBeInTheDocument();
+  });
+
+  it("an expanded block marks each unmet field under its editor", () => {
+    renderBlocks({ sets: [fset(1, "MEDDIC", [1, 2, 3], { default_size: "expanded" })], requiredFor });
+    const meddic = screen.getByTestId("field-set-s1");
+    expect(within(meddic).getAllByTestId("required-to-enter")).toHaveLength(1);
+    expect(within(meddic).queryByTestId("field-set-required")).not.toBeInTheDocument();
+  });
+
+  it("marks nothing without requiredFor", () => {
+    renderBlocks({ sets: [fset(1, "MEDDIC", [1, 2, 3], { default_size: "collapsed" })] });
+    expect(screen.queryByTestId("required-to-enter")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /MEDDIC/, expanded: false })).toBeInTheDocument();
+  });
+});

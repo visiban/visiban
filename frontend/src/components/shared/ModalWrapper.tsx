@@ -10,10 +10,16 @@ import { hasOpenDismissLayer } from "../../utils/dismissLayer";
 export const MODAL_PHONE_TOUCH_TARGETS =
   "max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]):not([type=hidden]):not(.inset-0)]:min-h-11 max-sm:[&_select]:min-h-11 max-sm:[&_textarea]:min-h-11 max-sm:[&_label:has(input[type=checkbox])]:min-h-11 max-sm:[&_label:has(input[type=radio])]:min-h-11";
 
+/** #2571: the phone bottom sheet. Docked to the bottom edge, full width, rounded top corners
+ *  only, and capped at 90dvh so the backdrop stays visible above it; the body scrolls. */
+const BOTTOM_SHEET_PANEL =
+  "max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-b-0 max-sm:max-h-[90dvh] max-sm:pb-[env(safe-area-inset-bottom)]";
+
 interface ModalWrapperProps {
   open: boolean;
   onClose: () => void;
-  title: string;
+  /** A node so a sheet can lead with an `aria-hidden` glyph (the phone move summary, #2571). */
+  title: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: string;
   /** When true, the close button and backdrop click are disabled. */
@@ -43,6 +49,11 @@ interface ModalWrapperProps {
    *  board", 44px) before the title, as every phone sheet has (#2206 shared rule 7). It closes the
    *  sheet, like Close. Ignored on wider screens. */
   phoneBack?: boolean;
+  /** `bottom`: below 640px the panel is a bottom sheet (#2571), docked to the bottom edge with
+   *  rounded top corners, a decorative grab handle, full width and a scrolling body capped at 90dvh.
+   *  Focus trap, Escape and backdrop dismissal are the same as the centered panel. Ignored on wider
+   *  screens, where the panel stays centered. Do not combine with `phoneBack` (a full-screen sheet). */
+  placement?: "center" | "bottom";
 }
 
 /**
@@ -70,7 +81,9 @@ export default function ModalWrapper({
   restoreFocusTo,
   headerExtra,
   phoneBack = false,
+  placement = "center",
 }: ModalWrapperProps) {
+  const bottom = placement === "bottom";
   const headingId = labelId ?? "modal-title";
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -123,7 +136,7 @@ export default function ModalWrapper({
     // keyboard users dismiss via Escape (useEscapeStack above) or the Close button (#1376).
     <div
       role="presentation"
-      className="fixed inset-0 bg-backdrop/60 z-50 flex items-center justify-center p-4"
+      className={`fixed inset-0 bg-backdrop/60 z-50 flex items-center justify-center p-4${bottom ? " max-sm:items-end max-sm:p-0" : ""}`}
       onMouseDown={handleBackdropMouseDown}
       onClick={handleBackdropClick}
     >
@@ -133,10 +146,16 @@ export default function ModalWrapper({
         aria-modal="true"
         aria-labelledby={headingId}
         tabIndex={-1}
-        className={`bg-surface border border-line rounded-lg shadow-xl w-full ${maxWidth} flex flex-col outline-none ${MODAL_PHONE_TOUCH_TARGETS}${panelClassName ? ` ${panelClassName}` : ""}`}
+        className={`bg-surface border border-line rounded-lg shadow-xl w-full ${maxWidth} flex flex-col outline-none ${MODAL_PHONE_TOUCH_TARGETS}${bottom ? ` ${BOTTOM_SHEET_PANEL}` : ""}${panelClassName ? ` ${panelClassName}` : ""}`}
+        data-placement={bottom ? "bottom" : undefined}
       >
+        {bottom && (
+          // The grab handle is decorative: the sheet has no drag gesture, it closes with Close,
+          // Cancel, Escape or the backdrop.
+          <span aria-hidden="true" className="sm:hidden self-center mt-2 w-9 h-1 rounded-full bg-line-strong" />
+        )}
         {/* Header */}
-        <div className={`flex items-center justify-between px-6 pt-6 pb-4${headerBorder ? " border-b border-line" : ""}`}>
+        <div className={`flex items-center justify-between px-6 ${bottom ? "pt-6 max-sm:px-4 max-sm:pt-3" : "pt-6"} pb-4${headerBorder ? " border-b border-line" : ""}`}>
           {phoneBack && dismissable && (
             <button type="button"
               onClick={onClose}
@@ -170,7 +189,7 @@ export default function ModalWrapper({
         {noPadding ? children : (
           // A phone sheet's body scrolls and fills the sheet, so a form inside it can pin its
           // footer (max-sm:mt-auto) and keep it reachable with the keyboard open (#2211).
-          <div className={phoneBack ? "px-6 pb-6 max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:flex max-sm:flex-col" : "px-6 pb-6"}>
+          <div className={bottom ? "px-6 pb-6 max-sm:px-4 max-sm:min-h-0 max-sm:overflow-y-auto" : phoneBack ? "px-6 pb-6 max-sm:flex-1 max-sm:min-h-0 max-sm:overflow-y-auto max-sm:flex max-sm:flex-col" : "px-6 pb-6"}>
             {children}
           </div>
         )}

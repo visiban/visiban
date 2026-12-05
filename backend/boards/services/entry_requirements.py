@@ -311,8 +311,12 @@ def _clean_operand(operator, raw, index):
     return number.quantize(Decimal("0.000001"))
 
 
-def clean_requirements(*, board, column, data):
+def clean_requirements(*, board, column, data, lock=True):
     """Validate a replace-all body; return ``(mode, [unsaved rows])``.
+
+    ``lock=False`` is for the dry run (``preview_requirements``), which saves
+    nothing: it reads the fields and sets without row locks, so counting a
+    large column's cards never holds a lock a concurrent field write waits on.
 
     ``entry_enforcement`` is optional: when absent, a column that gains its
     first requirements starts in ``warn`` (the owner default) and one whose
@@ -365,13 +369,13 @@ def clean_requirements(*, board, column, data):
     # In pk order, as the stage save and column delete lock track fields
     # (``stages.lock_track_fields``, #2835): two statements locking the same
     # rows in scan order could each hold one the other waits on.
+    field_qs = CustomFieldDefinition.objects.select_for_update(no_key=True) if lock else CustomFieldDefinition.objects
+    set_qs = CustomFieldSet.objects.select_for_update(no_key=True) if lock else CustomFieldSet.objects
     fields = {
-        f.uid: f for f in CustomFieldDefinition.objects.select_for_update(no_key=True)
-        .filter(board_id=board.pk, uid__in=list(field_uids)).order_by("pk")
+        f.uid: f for f in field_qs.filter(board_id=board.pk, uid__in=list(field_uids)).order_by("pk")
     } if field_uids else {}
     sets = {
-        s.uid: s for s in CustomFieldSet.objects.select_for_update(no_key=True)
-        .filter(board_id=board.pk, uid__in=list(set_uids))
+        s.uid: s for s in set_qs.filter(board_id=board.pk, uid__in=list(set_uids))
     } if set_uids else {}
 
     rows = []
@@ -427,6 +431,140 @@ def save_requirements(*, board, column, data):
         column.entry_enforcement = mode
         column.save(update_fields=["entry_enforcement"])
     return column
+
+
+# ---------------------------------------------------------------------------
+# Save preview (POST .../columns/{id}/entry-requirements-preview/, #2649)
+# ---------------------------------------------------------------------------
+
+#: Modes that refuse a card, so a save into one of them can strand cards.
+BLOCKING_MODES = frozenset({"block", "hard"})
+
+
+# Cards per value query in ``_unmet_card_ids``: bounds the ``IN`` list and the rows held at once.
+_VALUE_CHUNK = 1000
+
+
+def _unmet_card_ids(rows, cards):
+    """The ids of ``cards`` (``[(card_id, swimlane_id)]``) that would not meet
+    the requirement ``rows`` entering their column in their own lane.
+
+    The bulk twin of ``unmet_requirements``: the same lane scoping (a row
+    follows its own set, else its field's set) and the same pure
+    ``applies_in_lane`` / ``condition_met`` rule, loaded for every card at
+    once. Five queries plus one per ``_VALUE_CHUNK`` cards, whatever the
+    number of rows, so the editor's preview never fans out per card (#2649)
+    and no single ``IN`` list grows with the column.
+    """
+    if not rows or not cards:
+        return set()
+    set_id_of = {
+        id(r): r.field_set_id or (r.field_definition.field_set_id if r.field_definition else None)
+        for r in rows
+    }
+    set_ids = {s for s in set_id_of.values() if s is not None}
+    scopes, lanes = {}, {}
+    if set_ids:
+        scopes = dict(CustomFieldSet.objects.filter(pk__in=set_ids).values_list("pk", "scope"))
+        through = CustomFieldSet.swimlanes.through
+        for set_id, lane_id in through.objects.filter(customfieldset_id__in=set_ids).values_list(
+            "customfieldset_id", "swimlane_id",
+        ):
+            lanes.setdefault(set_id, set()).add(lane_id)
+    def_ids = {r.field_definition_id for r in rows if r.field_definition_id}
+    lane_na = set(
+        SwimlaneTrackException.objects.filter(field_definition_id__in=def_ids)
+        .values_list("field_definition_id", "swimlane_id")
+    ) if def_ids else set()
+    complete_set_ids = {r.field_set_id for r in rows if r.operator == _Op.SET_COMPLETE}
+    set_fields = {}
+    if complete_set_ids:
+        for pk, set_id, field_type in CustomFieldDefinition.objects.filter(
+            field_set_id__in=complete_set_ids,
+        ).values_list("pk", "field_set_id", "field_type"):
+            set_fields.setdefault(set_id, []).append((pk, field_type))
+            def_ids.add(pk)
+    card_ids = [card_id for card_id, _ in cards]
+    values = {}
+    if def_ids:
+        for start in range(0, len(card_ids), _VALUE_CHUNK):
+            values.update(
+                ((card_id, def_id), value)
+                for card_id, def_id, value in CustomFieldValue.objects.filter(
+                    card_id__in=card_ids[start:start + _VALUE_CHUNK], field_definition_id__in=def_ids,
+                ).values_list("card_id", "field_definition_id", "value")
+            )
+
+    unmet = set()
+    for card_id, lane_id in cards:
+        for req in rows:
+            set_id = set_id_of[id(req)]
+            if not applies_in_lane(
+                set_scope=scopes.get(set_id) if set_id is not None else None,
+                set_lane_ids=lanes.get(set_id, set()), lane_id=lane_id,
+            ):
+                continue
+            field = req.field_definition
+            if not condition_met(
+                operator=req.operator, operand=req.operand,
+                field_type=field.field_type if field else None,
+                value=values.get((card_id, req.field_definition_id)),
+                choice_resolutions=field.choice_resolutions if field else None,
+                lane_not_applicable=(req.field_definition_id, lane_id) in lane_na,
+                set_values=[
+                    (ft, values.get((card_id, pk))) for pk, ft in set_fields.get(req.field_set_id, ())
+                ],
+            ):
+                unmet.add(card_id)
+                break
+    return unmet
+
+
+def preview_requirements(*, board, column, data):
+    """What a replace-all save of ``data`` would do to the cards waiting to
+    enter ``column`` (#2649), without saving anything.
+
+    The cards counted are the active cards of the column just before
+    ``column`` on the board: entry is checked on a forward move, so those are
+    the cards a stricter rule holds back next ("12 cards in Discovery don't
+    meet these requirements"). The first column has no such cards.
+
+    Returns ``source_column`` (``{id, name}`` or None), ``cards`` (cards that
+    do not meet the proposed requirements; 0 when the proposed mode is off)
+    and ``newly_blocked`` (of those, the cards the proposed mode would refuse
+    that the saved requirements let in today: the trigger for the editor's
+    "Save and block entry?" confirm). Validation is ``clean_requirements``'s,
+    so a body the PUT would refuse is refused here with the same 400.
+    """
+    from ..models import Card, Column
+
+    mode, rows = clean_requirements(board=board, column=column, data=data, lock=False)
+    source = (
+        Column.objects.filter(board_id=board.pk, position__lt=column.position)
+        .order_by("-position", "-id").only("pk", "name").first()
+    )
+    result = {
+        "source_column": {"id": source.pk, "name": source.name} if source else None,
+        "cards": 0, "newly_blocked": 0,
+    }
+    if source is None or mode is None or not rows:
+        return result
+    cards = list(
+        Card.objects.filter(column_id=source.pk, archived_at__isnull=True)
+        .order_by().values_list("pk", "swimlane_id")
+    )
+    proposed = _unmet_card_ids(rows, cards)
+    result["cards"] = len(proposed)
+    if mode in BLOCKING_MODES and proposed:
+        blocked_today = set()
+        if column.entry_enforcement in BLOCKING_MODES:
+            saved = list(
+                ColumnEntryRequirement.objects.filter(column_id=column.pk)
+                .select_related("field_definition")
+            )
+            blocked_today = _unmet_card_ids(saved, [c for c in cards if c[0] in proposed])
+        result["newly_blocked"] = len(proposed - blocked_today)
+    return result
 
 
 def affected_requirements_for_fields(fields):

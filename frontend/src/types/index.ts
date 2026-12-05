@@ -1686,6 +1686,14 @@ export interface CardActivity {
    * `override_used` entries' `data`. Optional so older fixtures still type.
    */
   assigned_by?: BoardUser | null;
+  /**
+   * The name of the column the override applied to (a move's destination,
+   * otherwise the card's own column), on an `override_used` row
+   * (#2571), snapshotted at the override; null on every other row and on rows
+   * written before it existed. On the timeline it is sent only in
+   * `override_used` entries' `data`. Optional so older fixtures still type.
+   */
+  column_name?: string | null;
 }
 
 export interface CardTimelineEntry {

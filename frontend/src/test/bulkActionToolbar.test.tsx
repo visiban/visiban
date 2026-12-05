@@ -3,8 +3,9 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ComponentProps } from 'react'
 import { ToastProvider } from '../contexts/ToastContext'
-import RealBulkActionToolbar from '../components/Board/BulkActionToolbar'
+import RealBulkActionToolbar, { type BulkHeld } from '../components/Board/BulkActionToolbar'
 import type { CardActionContext } from '../utils/cardActions'
+import { AxiosError, AxiosHeaders } from 'axios'
 import type { BoardFull, Card } from '../types'
 
 vi.mock('../api/cards', () => ({
@@ -24,9 +25,10 @@ const mockArchiveCard = archiveCard as ReturnType<typeof vi.fn>
 
 // BoardView owns the availability context and the status slot's text (#2173);
 // this host stands in for it, deriving the context from the board as BoardView does.
-type ToolbarProps = Omit<ComponentProps<typeof RealBulkActionToolbar>, 'cardActionCtx' | 'message' | 'onMessageChange'> & { cardActionCtx?: CardActionContext }
-function BulkActionToolbar({ cardActionCtx, ...props }: ToolbarProps) {
-  const [message, setMessage] = useState<string | null>(null)
+type ToolbarProps = Omit<ComponentProps<typeof RealBulkActionToolbar>, 'cardActionCtx' | 'message' | 'onMessageChange' | 'held' | 'onHeldChange'> & { cardActionCtx?: CardActionContext; initialMessage?: string | null; initialHeld?: BulkHeld | null }
+function BulkActionToolbar({ cardActionCtx, initialMessage = null, initialHeld = null, ...props }: ToolbarProps) {
+  const [message, setMessage] = useState<string | null>(initialMessage)
+  const [held, setHeld] = useState<BulkHeld | null>(initialHeld)
   const { board, currentUser } = props
   const ctx: CardActionContext = cardActionCtx ?? {
     role: board.current_user_role,
@@ -35,7 +37,7 @@ function BulkActionToolbar({ cardActionCtx, ...props }: ToolbarProps) {
     demoMode: false,
     maintenanceBlocked: false,
   }
-  return <RealBulkActionToolbar {...props} cardActionCtx={ctx} message={message} onMessageChange={setMessage} />
+  return <RealBulkActionToolbar {...props} cardActionCtx={ctx} message={message} onMessageChange={setMessage} held={held} onHeldChange={setHeld} />
 }
 
 function makeBoard(): BoardFull {
@@ -1219,5 +1221,67 @@ describe('BulkActionToolbar leave warning (#2278)', () => {
     await run([100, 101], 'Review: Ready')
     expect(mockMoveCard).toHaveBeenLastCalledWith(1, 101, expect.objectContaining({ column_id: 10, gates_passed: 1 }))
     expect(screen.queryByTestId('gates-open-warning')).not.toBeInTheDocument()
+  })
+})
+
+// #2571: "Select held cards" narrows the selection to the cards an
+// entry-requirements column held, after the bulk held summary.
+describe('BulkActionToolbar: Select held cards (#2571)', () => {
+  const entryRefused = () => new AxiosError('x', 'ERR', undefined, undefined, {
+    status: 409, statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+    data: { code: 'entry_requirements_unmet', detail: 'x', column_name: 'Done', mode: 'block', unmet: [], also: [] },
+  })
+  const base = () => ({
+    board: makeBoard(), selectedCardIds: new Set([100, 101]), onCardsUpdated: vi.fn(), onCardsDeleted: vi.fn(),
+    onCardsArchived: vi.fn(), onClearSelection: vi.fn(),
+  })
+  beforeEach(() => mockMoveCard.mockReset())
+
+  it('after a held move, selects only the held cards and keeps focus in the toolbar', async () => {
+    const user = userEvent.setup()
+    mockMoveCard
+      .mockResolvedValueOnce({ card: { ...makeBoard().cards[0], column: 11 } })
+      .mockRejectedValueOnce(entryRefused())
+    const onSelectCards = vi.fn()
+    render(<BulkActionToolbar {...base()} onSelectCards={onSelectCards} />, { wrapper: ToastProvider })
+    await user.click(screen.getByText('Move to...'))
+    await user.click(screen.getByText('Done'))
+    expect(await screen.findByText('1 moved, 1 held at Done: entry requirements not met.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Select held cards' }))
+    expect(onSelectCards).toHaveBeenCalledWith([101])
+    expect(screen.queryByRole('button', { name: 'Select held cards' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/held at Done/)).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByText('Move to...').closest('button'))
+  })
+
+  it('is not offered for a move with nothing held', async () => {
+    const user = userEvent.setup()
+    mockMoveCard
+      .mockResolvedValueOnce({ card: { ...makeBoard().cards[0], column: 11 } })
+      .mockRejectedValueOnce(new AxiosError('x', 'ERR', undefined, undefined, {
+        status: 409, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: { code: 'wip_limit_exceeded' },
+      }))
+    render(<BulkActionToolbar {...base()} onSelectCards={vi.fn()} />, { wrapper: ToastProvider })
+    await user.click(screen.getByText('Move to...'))
+    await user.click(screen.getByText('Done'))
+    expect(await screen.findByText(/could not be moved/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select held cards' })).not.toBeInTheDocument()
+  })
+
+  it('is not offered once a later message replaces the held summary', () => {
+    render(
+      <BulkActionToolbar {...base()} onSelectCards={vi.fn()}
+        initialMessage="1 of 2 cards could not be assigned — for more than one reason."
+        initialHeld={{ text: '1 moved, 1 held at Done: entry requirements not met.', ids: [101] }} />,
+      { wrapper: ToastProvider },
+    )
+    expect(screen.queryByRole('button', { name: 'Select held cards' })).not.toBeInTheDocument()
+  })
+
+  it('is not offered without a selection setter', () => {
+    const text = '1 moved, 1 held at Done: entry requirements not met.'
+    render(<BulkActionToolbar {...base()} initialMessage={text} initialHeld={{ text, ids: [101] }} />, { wrapper: ToastProvider })
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select held cards' })).not.toBeInTheDocument()
   })
 })

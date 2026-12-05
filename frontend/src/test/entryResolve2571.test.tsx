@@ -11,7 +11,7 @@ import { docsUrl } from '../help/docsUrl'
 import { ToastProvider } from '../contexts/ToastContext'
 import { toastAnnouncement } from '../utils/toastQueue'
 import { heldSummary, moveCardsToColumn } from '../utils/cardActions'
-import { cardEntryDetailLine } from '../utils/entryRequirements'
+import { cardEntryDetailLine, cardEntryUnmetFieldIds } from '../utils/entryRequirements'
 import { activityLabel } from '../utils/cardTimelineLabels'
 import type { OverrideEligibility } from '../utils/forceOverride'
 import type { Card, Column, CustomFieldDefinition, CustomFieldSet, EntryUnmetItem } from '../types'
@@ -121,6 +121,22 @@ describe('MoveBlockedToast: two actions on the entry refusal (#2571)', () => {
     expect(screen.getByText("No one can override this column's requirements.")).toBeInTheDocument()
   })
 
+  it('Fill in and move takes the toast down without dismissing the refusal (#2571 item 1)', async () => {
+    const onFillIn = vi.fn()
+    const onDismiss = vi.fn()
+    render(
+      <ToastProvider>
+        <MoveBlockedToast error={refusal()} eligibility={{ kind: 'admin' }} onForce={vi.fn()} onDismiss={onDismiss} onFillIn={onFillIn} />
+      </ToastProvider>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Fill in and move' }))
+    expect(onFillIn).toHaveBeenCalledTimes(1)
+    // The toast region sits above every modal; a toast left up covers the bottom sheet.
+    expect(screen.queryByTestId('move-blocked-toast')).not.toBeInTheDocument()
+    // The refused move stays pending for the dialog's retry.
+    expect(onDismiss).not.toHaveBeenCalled()
+  })
+
   it('a viewer gets no action at all', () => {
     show({ kind: 'none' })
     expect(labels()).toEqual([])
@@ -192,6 +208,17 @@ describe('EntryResolveDialog (#2571)', () => {
   it('links to the refused-move docs section (#2592)', () => {
     setup()
     expect(screen.getByRole('link', { name: /why a move is refused/i })).toHaveAttribute('href', docsUrl('entry-requirements.refused'))
+  })
+
+  it('names each editor after its field and describes it with the requirement hint (#2571)', () => {
+    const stage = def({ id: 5, uid: 'f-stage', name: 'Stage', field_type: 'dropdown', choices: ['A', 'B'], position: 4 })
+    const stageReq: EntryUnmetItem = { ...ownerReq, requirement_uid: 'r5', field_uid: 'f-stage', field_name: 'Stage' }
+    setup({ unmet: [amountReq, ownerReq, stageReq], definitions: [amount, owner, stage] })
+    const hintOf = (id: number) => document.getElementById(`entry-resolve-${id}-hint`)!.textContent!
+    expect(hintOf(1)).not.toBe('')
+    expect(screen.getByRole('spinbutton', { name: 'Amount' })).toHaveAccessibleDescription(hintOf(1))
+    expect(screen.getByRole('textbox', { name: 'Owner' })).toHaveAccessibleDescription(hintOf(2))
+    expect(screen.getByRole('button', { name: /^Stage: / })).toHaveAccessibleDescription(hintOf(5))
   })
 
   it('shows one editor per unmet field with its rule', () => {
@@ -306,9 +333,30 @@ describe('EntryResolveDialog (#2571)', () => {
     expect(document.activeElement).not.toBe(document.body)
   })
 
-  it('sets phoneBack so the primary action stays reachable on a phone', () => {
+  it('is a bottom sheet on a phone, not a full-screen sheet (#2571 item 1)', () => {
     setup()
-    expect(screen.getByRole('button', { name: /back to board/i })).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-placement', 'bottom')
+    expect(screen.queryByRole('button', { name: /back to board/i })).not.toBeInTheDocument()
+  })
+
+  it('stacks the actions primary first on a phone, in DOM order', () => {
+    const mq = { matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: vi.fn(() => mq) })
+    try {
+      setup()
+      const names = screen.getAllByRole('button').map((b) => b.textContent)
+      const primary = names.indexOf('Save and move')
+      expect(primary).toBeGreaterThan(-1)
+      expect(primary).toBeLessThan(names.indexOf('Cancel'))
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: undefined })
+    }
+  })
+
+  it('keeps Cancel before the primary action on a wider screen', () => {
+    setup()
+    const names = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(names.indexOf('Cancel')).toBeLessThan(names.indexOf('Save and move'))
   })
 
   it('Cancel closes without saving', async () => {
@@ -375,5 +423,46 @@ describe('override activity for entry requirements (#2571)', () => {
   })
   it('leaves WIP and weight overrides as they were', () => {
     expect(row('wip')).toBe('WIP limit overridden (admin override). Reason: Signed')
+    expect(activityLabel('override_used', { from_value: 'admin', to_value: 'wip', item_text: '', column_name: 'Proposal' }))
+      .toBe('WIP limit overridden (admin override)')
+  })
+  it('names the column when the row carries it (item 5)', () => {
+    const named = (to_value: string, from_value = 'admin', extra: Record<string, unknown> = {}) =>
+      activityLabel('override_used', { from_value, to_value, item_text: 'Signed', column_name: 'Proposal', ...extra })
+    expect(named('entry_requirements')).toBe('Moved this to Proposal anyway (admin override). Reason: Signed')
+    expect(named('wip,entry_requirements', 'assignee', { assigned_by: { id: 2, username: 'ann', display_name: 'Ann' } }))
+      .toBe('Moved this to Proposal anyway, past its entry requirements and the WIP limit (assignee override). Reason: Signed · Assigned by Ann')
+    // A null column (older or imported row) names none rather than guessing.
+    expect(named('entry_requirements', 'admin', { column_name: null }))
+      .toBe('Moved this in anyway past its entry requirements (admin override). Reason: Signed')
+    // An overlong name is capped like other names in a History row.
+    expect(named('entry_requirements', 'admin', { column_name: 'P'.repeat(300) })).toMatch(/^Moved this to P+\u2026 anyway/)
+  })
+})
+
+describe('cardEntryUnmetFieldIds (#2571)', () => {
+  const col = (over: Partial<Column> = {}) => ({
+    id: 10, uid: 'c10', name: 'Proposal', position: 1, color: '#000', wip_limit: null, weight_limit: null,
+    allow_card_creation: true, is_done: false, policy: null, entry_enforcement: 'block',
+    entry_requirements: [
+      { uid: 'r1', field_uid: 'f-amount', field_set_uid: null, operator: 'gt', operand: '50000', position: 0 },
+      { uid: 'r3', field_uid: null, field_set_uid: 's-meddic', operator: 'set_complete', operand: null, position: 1 },
+      { uid: 'r9', field_uid: 'f-gone', field_set_uid: null, operator: 'filled', operand: null, position: 2 },
+    ],
+    ...over,
+  }) as Column
+  const lanes = [{ id: 20, not_applicable_field_ids: [] }]
+  const ctx = { customFieldDefinitions: [amount, owner, champion, metrics], customFieldSets: sets }
+
+  it("names a field rule's field and a set rule's empty fields, never a field the board no longer has", () => {
+    const card = makeCard({ custom_field_values: [{ field_definition: 1, value: '100' }, { field_definition: 3, value: 'Dana' }] })
+    expect([...cardEntryUnmetFieldIds(card, [col()], lanes, ctx)].sort()).toEqual([1, 4])
+  })
+
+  it('is empty once every rule is met, and on a column with no mode', () => {
+    const met = makeCard({ custom_field_values: [{ field_definition: 1, value: '60000' }, { field_definition: 3, value: 'a' }, { field_definition: 4, value: 'b' }] })
+    expect(cardEntryUnmetFieldIds(met, [col({ entry_requirements: col().entry_requirements!.slice(0, 2) })], lanes, ctx).size).toBe(0)
+    expect(cardEntryUnmetFieldIds(makeCard(), [col({ entry_enforcement: null })], lanes, ctx).size).toBe(0)
+    expect(cardEntryUnmetFieldIds(makeCard({ column: 99 }), [col()], lanes, ctx).size).toBe(0)
   })
 })

@@ -10,6 +10,7 @@ import { useCardSheetDockedPref } from "../../hooks/useCardSheetDockedPref";
 import { claimDeparture, departSheet, dropOwnDeparture, playTransition, prefersReducedMotion } from "./cardSheetMotion";
 import CardKeyFacts from "./CardKeyFacts";
 import CardDimensionsSection from "./CardDimensionsSection";
+import { JUMP_TINT_CLASS, JUMP_TINT_MS } from "../../utils/dimensionPanel";
 import { buildKeyFacts } from "../../utils/cardKeyFacts";
 import type { KeyFactTarget } from "../../utils/cardKeyFacts";
 import { useConfirmFocusReturn } from "../../hooks/useConfirmFocusReturn";
@@ -18,7 +19,8 @@ import { useMoveToSeenPref } from "../../hooks/useMoveToSeenPref";
 import { useAutosaveStatus } from "../../hooks/useAutosaveStatus";
 import AutosaveIndicator from "../Common/AutosaveIndicator";
 import ActiveMark from "../Common/ActiveMark";
-import { entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
+import { entryNeedsLine, entryRefusal, isHardLimit, limitBlockedMessage, limitCounts, limitRefusal } from "../Board/moveBlockedMessages";
+import { unmetEditors, type EntryFillTarget } from "../Board/entryResolve";
 import type { LimitRefusal } from "../Board/moveBlockedMessages";
 import type { BoardFull, Card, CardAttachment, CardChecklistItem, CardComment, Label, Priority, User } from "../../types";
 import { userDisplayName } from "../../types";
@@ -49,7 +51,7 @@ import RichTextEditor from "./RichTextEditor";
 import Avatar from "../Common/Avatar";
 import ModalWrapper from "../shared/ModalWrapper";
 import CustomFieldEditRow from "./CustomFieldEditRow";
-import FieldSetBlocks from "./FieldSetBlocks";
+import FieldSetBlocks, { RequiredToEnter } from "./FieldSetBlocks";
 import CardExtensionSections from "./CardExtensionSections";
 import CardRelationsSection from "./CardRelationsSection";
 import CardParentSection from "./CardParentSection";
@@ -57,7 +59,7 @@ import CardExternalRefSection from "./CardExternalRefSection";
 import CardBlockSection, { type BlockFormMode } from "./CardBlockSection";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
-import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount } from "../../utils/entryRequirements";
+import { boardHasEntryRequirements, cardEntryDetailLine, cardEntryUnmetCount, cardEntryUnmetFieldIds } from "../../utils/entryRequirements";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import { withCustomFieldValue } from "../../utils/customFieldValue";
@@ -103,6 +105,12 @@ interface Props {
   // the panel is open; the popover offers it itself (#1772). Omitted: no
   // override is shown.
   onForceMoveCard?: (cardId: number, columnId: number, swimlaneId: number, position: number, gatesPassed?: number, reason?: string) => Promise<MoveOutcome>;
+  /**
+   * "Fill in" on an entry refusal in the Move popover (#2571): opens the board's EntryResolveDialog for the
+   * refused target column, which lists every unmet item and sends the move again. Omitted, Fill in jumps to
+   * the first unmet field on this sheet.
+   */
+  onEntryFillIn?: (target: EntryFillTarget) => void;
   /**
    * The board is offline (#2325, spec § States): the Move button and the column
    * fact stay in place but are disabled, with the reason in text.
@@ -226,7 +234,7 @@ function laterParentColumns(columns: { id: number; name: string; position: numbe
   return at < 0 ? [] : sorted.slice(at + 1).map((c) => ({ id: c.id, name: c.name }));
 }
 
-export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
+export default function CardDetail({ onOpenBoardSettings, card, board, onClose, onDeleted, onUpdated, onArchived, onMoveCard, onForceMoveCard, onEntryFillIn, movesPaused = false, cellOrder, userDateFormat = "MM/DD/YYYY", userTimeFormat: _userTimeFormat = "12h", userTimezone = "", currentUser = null, closeEditorOnEnter = false, refreshSignal = 0, childrenRefreshSignal = 0, blockFormRequest = null, tabRequest, backToParentId = null, backScroll = null, focusChildId = null }: Props) {
   const [localCard, setLocalCard] = useState<Card>(card);
   const duePlannedHelpId = `${useId()}-due-planned-help`;
   const [comments, setComments] = useState<CardComment[]>([]);
@@ -332,6 +340,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // panel, while still surfacing populated data without an extra click.
   const [customFieldsOpen, setCustomFieldsOpen] = useState(
     () => card.custom_field_values.some((v) => v.value !== "")
+      // #2571: open when the card's column still requires a field, so the
+      // collapsed section never hides "Required to enter {column}".
+      || cardEntryUnmetFieldIds(card, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }).size > 0
   );
   const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -545,7 +556,15 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // The limit body behind movePopoverError, when it is a column-limit refusal:
   // drives the numbers line and the admin override (#1772). Set and cleared
   // together with movePopoverError.
-  const [moveRefusal, setMoveRefusal] = useState<LimitRefusal | null>(null);
+  const [moveRefusal, setMoveRefusalState] = useState<LimitRefusal | null>(null);
+  // #2571: an entry-requirements refusal, kept apart from the limit body: the
+  // popover lists what is unmet, offers Fill in, and its override needs a reason.
+  const [moveEntryRefusal, setMoveEntryRefusal] = useState<ReturnType<typeof entryRefusal>>(null);
+  // Every popover refusal is read through here, so the two never disagree.
+  const setMoveRefusalFrom = (err: unknown) => {
+    setMoveRefusalState(err === null ? null : limitRefusal(err));
+    setMoveEntryRefusal(err === null ? null : entryRefusal(err));
+  };
   // In-flight state for the popover's admin override; the ref is the
   // synchronous re-entry guard (a double-fire before re-render sends one request).
   const [moveForcing, setMoveForcing] = useState(false);
@@ -958,7 +977,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     }
     setMoveSubmitting(true);
     setMovePopoverError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     try {
       // position 9999 appends the card to the end of the target cell.
       // useBoard.moveCard never rejects; it reports failure in its result. Only
@@ -971,7 +990,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
         : await onMoveCard(localCard.id, moveTargetColumn, moveTargetSwimlane, 9999, gates);
       if (result && result.ok === false) {
         setMovePopoverError(moveFailureMessage(result.error));
-        setMoveRefusal(limitRefusal(result.error));
+        setMoveRefusalFrom(result.error);
         return;
       }
       setLocalCard((c) => ({ ...c, column: moveTargetColumn, swimlane: moveTargetSwimlane, ...(gates !== undefined ? { gates_passed: gates } : {}) }));
@@ -979,7 +998,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       closeMovePopover();
     } catch (err) {
       setMovePopoverError(moveFailureMessage(err));
-      setMoveRefusal(limitRefusal(err));
+      setMoveRefusalFrom(err);
     } finally {
       setMoveSubmitting(false);
     }
@@ -1007,7 +1026,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Changing the target invalidates the last failure's message and override.
   const clearMoveFailure = () => {
     setMovePopoverError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     setOverrideReasonOpen(false);
   };
 
@@ -1030,20 +1049,21 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
           : await onForceMoveCard(localCard.id, columnId, swimlaneId, 9999, gates);
       if (result.ok === false) {
         const refusal = limitRefusal(result.error);
+        const entryAgain = entryRefusal(result.error);
         setMovePopoverError(moveFailureMessage(result.error));
-        setMoveRefusal(refusal);
+        setMoveRefusalFrom(result.error);
         // The link the user activated is gone unless the new failure is again
         // an overridable limit: move focus to the popover's Move button rather
         // than letting it drop to the panel. The reason box stays open, with
         // what was typed, unless the new refusal cannot be overridden (#1923).
-        const hard = refusal !== null && isHardLimit(refusal.code);
+        const hard = (refusal !== null && isHardLimit(refusal.code)) || entryAgain?.mode === "hard";
         if (hard) setOverrideReasonOpen(false);
-        if (hard || (refusal === null && reason === undefined)) focusMoveSubmitRef.current = true;
+        if (hard || (refusal === null && entryAgain === null && reason === undefined)) focusMoveSubmitRef.current = true;
         return;
       }
       setLocalCard((c) => ({ ...c, column: columnId, swimlane: swimlaneId, ...(gates !== undefined ? { gates_passed: gates } : {}) }));
       setMovePopoverError(null);
-      setMoveRefusal(null);
+      setMoveRefusalFrom(null);
       // The panel may have closed while the request was in flight.
       closeMovePopover();
     } catch (err) {
@@ -1051,7 +1071,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       // its result), but the prop is a plain Promise, so a rejecting caller still
       // gets its cause shown instead of an unhandled rejection.
       setMovePopoverError(moveFailureMessage(err));
-      setMoveRefusal(limitRefusal(err));
+      setMoveRefusalFrom(err);
       if (reason === undefined) focusMoveSubmitRef.current = true;
     } finally {
       moveForcingRef.current = false;
@@ -1403,6 +1423,10 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       : 0,
     column?.name ?? "", !!localCard.entry_override_at,
   );
+  // #2571: each field the column still requires is marked on the sheet.
+  const entryRequiredFor = column && entryDetailLine
+    ? { columnName: column.name, fieldIds: cardEntryUnmetFieldIds(localCard, board.columns, board.swimlanes, { customFieldDefinitions: board.custom_field_definitions, customFieldSets: board.custom_field_sets }) }
+    : null;
   const cardHasTracks = (column?.tracks?.length ?? 0) > 0;
   const swimlane = board.swimlanes.find((s) => s.id === localCard.swimlane);
 
@@ -1416,9 +1440,22 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     allowAssigneeOverride: board.allow_assignee_override,
     card: localCard,
   });
-  const softRefusal = onForceMoveCard !== undefined && moveRefusal !== null && !isHardLimit(moveRefusal.code);
+  const softRefusal = onForceMoveCard !== undefined && (
+    (moveRefusal !== null && !isHardLimit(moveRefusal.code))
+    // #2571: a Block column's entry refusal can be overridden; a Hard one never.
+    || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
+  );
   const canForceMove = softRefusal && canOverride(eligibility);
-  const forceHint = softRefusal ? overrideHint(eligibility) : null;
+  const forceHint = softRefusal
+    ? overrideHint(eligibility)
+    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : null;
+  // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
+  const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
+  // "Fill in" without a dialog host (#2571): the first unmet field this card can fill on its own sheet. Its
+  // "Required to enter" marker names the card's current column, so with a host the dialog is used instead.
+  const firstUnmetFieldId = moveEntryRefusal && canEdit
+    ? unmetEditors(moveEntryRefusal.unmet, localCard, board.custom_field_definitions, board.custom_field_sets).find((e) => e.fields.length > 0)?.fields[0].id ?? null
+    : null;
   const canManageLabels = role === "site_admin" || role === "admin";
   const canComment = canEdit || role === "collaborator";
   // Hosted demo (#1179): the server fence refuses comments and uploads, so
@@ -1556,7 +1593,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     setMoveTargetSwimlane(localCard.swimlane);
     setMoveTargetGates(ownSubColumn);
     setMovePopoverError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     setMoveNotice("");
     setShowMovePopover((v) => !v);
   };
@@ -1564,7 +1601,9 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   // Key-facts jump (#1916): switch to Details if needed, open a collapsed
   // section, then (after the render that makes the target exist) scroll it to
   // the top of the body, under the fixed header, and focus its first control.
-  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number } | null>(null);
+  const [pendingJump, setPendingJump] = useState<{ target: KeyFactTarget; n: number; tint?: boolean } | null>(null);
+  const jumpTintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current); }, []);
   const focusMovePopoverNext = useRef(false);
   // Short windows (design 1.2): below 720px tall a non-fullscreen sheet shows
   // one line of facts so the body keeps at least half the sheet.
@@ -1579,7 +1618,8 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
   const [hadFieldSets, setHadFieldSets] = useState(false);
   if (!hadFieldSets && (board.custom_field_sets?.length ?? 0) > 0) setHadFieldSets(true);
   const [revealFieldId, setRevealFieldId] = useState<number | null>(null);
-  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement) => {
+  /** `tint`: the field row is tinted for 2 seconds after the jump (a Dimensions "Change value" link, #2617). */
+  const jumpTo = (target: KeyFactTarget, opener?: HTMLElement, tint = false) => {
     if (target === "move") {
       if (!canEdit || !onMoveCard) return;
       focusMovePopoverNext.current = !showMovePopover;
@@ -1592,11 +1632,11 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
       setRevealFieldId(Number(target.slice("field:".length)));
     }
     if (tab !== "details") selectTab("details");
-    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1 }));
+    setPendingJump((j) => ({ target, n: (j?.n ?? 0) + 1, tint }));
   };
   useEffect(() => {
     if (!pendingJump || tab !== "details") return;
-    const { target } = pendingJump;
+    const { target, tint } = pendingJump;
     setPendingJump(null);
     const run = () => {
     const section = bodyScrollRef.current?.querySelector<HTMLElement>(`[data-fact-section="${target}"]`);
@@ -1612,6 +1652,13 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
     if (target === "dimensions") { section.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true }); return; }
     const control = section.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])");
     (control ?? section).focus({ preventScroll: true });
+    if (tint) {
+      // The row's own `data-[jump-tint]` class; a DOM flag, so no re-render of the field list.
+      document.querySelectorAll<HTMLElement>("[data-jump-tint]").forEach((el) => { delete el.dataset.jumpTint; });
+      section.dataset.jumpTint = "true";
+      if (jumpTintTimer.current) clearTimeout(jumpTintTimer.current);
+      jumpTintTimer.current = setTimeout(() => { delete section.dataset.jumpTint; }, JUMP_TINT_MS);
+    }
     };
     // A field inside a set block only exists after the block has expanded (#2570).
     if (target.startsWith("field:") && hadFieldSets) requestAnimationFrame(() => requestAnimationFrame(run));
@@ -2307,6 +2354,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     onOpenBoardSettings={onOpenBoardSettings}
                     reveal={revealFieldId}
                     onRevealed={() => setRevealFieldId(null)}
+                    requiredFor={entryRequiredFor}
                     userId={currentUser?.id}
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
@@ -2344,7 +2392,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                           .map((definition) => {
                             const existing = localCard.custom_field_values.find((v) => v.field_definition === definition.id);
                             return (
-                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className="focus:outline-none">
+                              <div key={definition.id} data-fact-section={`field:${definition.id}`} tabIndex={-1} className={`focus:outline-none ${JUMP_TINT_CLASS}`}>
                                 <CustomFieldEditRow
                                   definition={definition}
                                   value={existing?.value}
@@ -2355,6 +2403,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                                     custom_field_values: withCustomFieldValue(localCard.custom_field_values, definition.id, v),
                                   })}
                                 />
+                                {entryRequiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={entryRequiredFor.columnName} />}
                               </div>
                             );
                           })}
@@ -2375,7 +2424,7 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                     userDateFormat={userDateFormat}
                     userTimezone={userTimezone}
                     refreshSignal={refreshSignal}
-                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`)}
+                    onChangeValue={(fieldId) => jumpTo(`field:${fieldId}`, undefined, true)}
                     onOpenHistory={() => selectTab("history")}
                     onCardUpdated={(updated) => { adoptSaved(updated); onUpdated(updated); }}
                   />
@@ -3018,21 +3067,50 @@ export default function CardDetail({ onOpenBoardSettings, card, board, onClose, 
                 {movePopoverError && moveRefusal && (
                   <span className="block mt-0.5 text-fg-tertiary">{limitCounts(moveRefusal)}</span>
                 )}
+                {/* #2571: what the target column still needs, then any WIP "Also:" line. */}
+                {movePopoverError && moveEntryRefusal && (
+                  <span className="block mt-0.5 text-fg-tertiary" data-testid="move-entry-needs">
+                    {entryNeedsLine(moveEntryRefusal.unmet, board.custom_field_definitions)}
+                    {(moveEntryRefusal.also?.length ?? 0) > 0 && <span className="block">Also: {moveEntryRefusal.also?.join(" ")}</span>}
+                  </span>
+                )}
               </p>
               {/* Outside the live region: the link is an action, not part of the announcement (#1772). */}
               {forceHint && <p id={`${moveErrorId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
+              {moveEntryRefusal && canEdit && (onEntryFillIn || firstUnmetFieldId !== null) && !overrideReasonOpen && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onEntryFillIn && moveTargetColumn !== null && moveTargetSwimlane !== null) {
+                      // The dialog lists what the refused TARGET column needs and takes focus itself.
+                      closeMovePopover(false);
+                      onEntryFillIn({
+                        cardId: localCard.id, columnId: moveTargetColumn, swimlaneId: moveTargetSwimlane, position: 9999, gatesPassed: moveTargetGates,
+                        columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet,
+                      });
+                      return;
+                    }
+                    if (firstUnmetFieldId === null) return;
+                    // Close first: the field's focus must not be taken back by the popover's restore.
+                    closeMovePopover();
+                    jumpTo(`field:${firstUnmetFieldId}`);
+                  }}
+                  disabled={moveForcing}
+                  className="max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
+                >Fill in</button>
+              )}
               {canForceMove && !overrideReasonOpen && (
                 <button
                   ref={overrideLinkRef}
                   type="button"
                   // The assignee basis needs a reason first (#1923).
-                  onClick={() => (eligibility.kind === "assignee" ? setOverrideReasonOpen(true) : void handleForceMove())}
+                  onClick={() => (overrideNeedsReason ? setOverrideReasonOpen(true) : void handleForceMove())}
                   aria-disabled={moveForcing}
                   aria-describedby={moveErrorId}
                   className="max-sm:min-h-11 text-xs text-warning hover:text-warning underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
                 >{moveForcing ? "Moving anyway…" : overrideLabel(eligibility)}</button>
               )}
-              {overrideReasonOpen && eligibility.kind === "assignee" && (
+              {overrideReasonOpen && overrideNeedsReason && (
                 <OverrideReasonForm
                   busy={moveForcing}
                   escapePriority={36.5}

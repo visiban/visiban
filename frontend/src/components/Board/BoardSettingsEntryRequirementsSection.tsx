@@ -14,9 +14,10 @@ import { Toggle } from "../Common/Toggle";
 import { formatNumberValue } from "../../utils/customFieldValue";
 import { InlineConfirm } from "../Page";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
+import type { EntryRequirementsPreview } from "../../api/boards";
 import type { Column, CustomFieldDefinition, CustomFieldSet, EntryEnforcement, EntryRequirementOperator, Swimlane } from "../../types";
 import {
-  DISCARD_ESCAPE_PRIORITY, ENTRY_MODE_LABEL, ENTRY_REQUIREMENTS_CAP, MARKER, MODE_HELP, NEEDS_OPERAND, NUMBER_COMPARISONS,
+  DISCARD_ESCAPE_PRIORITY, ENTRY_MODE_LABEL, SAVE_CONFIRM_ESCAPE_PRIORITY, ENTRY_REQUIREMENTS_CAP, MARKER, MODE_HELP, NEEDS_OPERAND, NUMBER_COMPARISONS,
   OPERATOR_LABEL, laneSuffix, operatorsFor, sameDraft, saveErrorMessage, seed, toWrite, validateDraft, type Draft, type Row,
 } from "../../utils/entryRequirementsEditor";
 
@@ -32,9 +33,17 @@ interface Props {
   initialColumnId?: number;
   /** Replace-all PUT; resolves once the board has the saved column. Rejects on failure. */
   onSave: (columnId: number, body: ReturnType<typeof toWrite>) => Promise<void>;
+  /** #2649: dry run of the save, for the "N cards ... do not meet" footer line and the
+   *  "Save and block entry?" confirm. Without it the editor saves with neither. */
+  onPreview?: (columnId: number, body: ReturnType<typeof toWrite>) => Promise<EntryRequirementsPreview>;
 }
 
-export default function BoardSettingsEntryRequirementsSection({ columns, fields, sets, swimlanes, isAdmin, initialColumnId, onSave, onOpenFieldSets }: Props) {
+/** How long the draft must sit still before the footer count is fetched (#2649). */
+const PREVIEW_DEBOUNCE_MS = 400;
+
+const cardCount = (n: number) => `${n} card${n === 1 ? "" : "s"}`;
+
+export default function BoardSettingsEntryRequirementsSection({ columns, fields, sets, swimlanes, isAdmin, initialColumnId, onSave, onPreview, onOpenFieldSets }: Props) {
   const headingId = useId();
   const idBase = useId();
   const sectionRef = useRef<HTMLElement>(null);
@@ -48,6 +57,10 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   const [error, setError] = useState<{ index: number | null; message: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const nextKey = useRef(100);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  // #2649: the preview for one exact body (`key`), so a count never outlives the draft it was taken for.
+  const [preview, setPreview] = useState<{ key: string; result: EntryRequirementsPreview } | null>(null);
+  const [confirming, setConfirming] = useState<{ key: string; result: EntryRequirementsPreview } | null>(null);
   const markerRefs = useRef(new Map<number, HTMLButtonElement>());
 
   // Reseed when the selected column changes or a save/broadcast updates it, unless the admin has edits.
@@ -90,6 +103,37 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
     setPendingSwitch(null);
     setFocusMarker(selectedId);
   }, DISCARD_ESCAPE_PRIORITY);
+
+  useEscapeStack(() => {
+    if (confirming === null) return false;
+    setConfirming(null);
+    saveRef.current?.focus();
+  }, SAVE_CONFIRM_ESCAPE_PRIORITY);
+
+  // The body a save would send, and its preview key. Only a draft the server would accept is previewed, and
+  // only one that checks something: with a null mode (off, or no conditions) the count is always zero.
+  const body = draft ? toWrite(draft) : null;
+  const previewable = Boolean(isAdmin && onPreview && selected && draft && body?.entry_enforcement && !validateDraft(draft));
+  const previewKey = previewable && selected ? `${selected.id}:${JSON.stringify(body)}` : "";
+  const previewFor = (key: string) => (preview && preview.key === key ? preview.result : null);
+  const currentPreview = previewFor(previewKey);
+  // An edit takes the confirm down: it asked about a body that is no longer the one Save would send.
+  useEffect(() => {
+    if (confirming && confirming.key !== previewKey) setConfirming(null);
+  }, [confirming, previewKey]);
+  useEffect(() => {
+    if (!previewKey || !onPreview || !selected || !body || preview?.key === previewKey) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      // Promise.resolve first, so even a throwing caller lands in the catch below.
+      Promise.resolve().then(() => onPreview(selected.id, body))
+        .then((result) => { if (live) setPreview({ key: previewKey, result }); })
+        // The count is advisory: a failed preview shows no line and never blocks a save.
+        .catch(() => undefined);
+    }, PREVIEW_DEBOUNCE_MS);
+    return () => { live = false; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- previewKey is the serialized content of `body` and the column
+  }, [previewKey]);
 
   const fieldByUid = useMemo(() => new Map(fields.map((f) => [f.uid, f])), [fields]);
   const setByUid = useMemo(() => new Map(sets.map((s) => [s.uid, s])), [sets]);
@@ -193,6 +237,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   const atCap = draft.rows.length >= ENTRY_REQUIREMENTS_CAP;
   const capId = `${idBase}-cap`;
   const statusId = `${idBase}-status`;
+  const countId = `${idBase}-count`;
   const modesDisabled = saving || !draft.on;
   // "On" with no rows saves as off (the server has nothing to enforce): say so instead of letting the strip read "Off" unexplained.
   const onWithoutRows = draft.on && draft.rows.length === 0;
@@ -214,15 +259,31 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
       : "Applies to different swimlanes per condition.";
   const mixed = !allEverywhere && !oneSet;
 
-  const save = async () => {
+  const save = async (confirmed = false) => {
     if (!dirty || saving) return;
     const problem = validateDraft(draft);
     if (problem) { setError(problem); return; }
     setSaving(true);
     setError(null);
     try {
+      // #2649: a save that would newly refuse cards waiting in the column before asks first. The count
+      // is fetched now when the debounced one is missing or stale; a failed count never blocks the save.
+      if (!confirmed && onPreview && previewKey) {
+        let result = previewFor(previewKey);
+        if (!result) {
+          result = await Promise.resolve().then(() => onPreview(selected.id, toWrite(draft))).catch(() => null);
+          if (result) setPreview({ key: previewKey, result });
+        }
+        if (result && result.newly_blocked > 0 && result.source_column) {
+          setConfirming({ key: previewKey, result });
+          return;
+        }
+      }
+      setConfirming(null);
       await onSave(selected.id, toWrite(draft));
       setAnnouncement(`Entry requirements saved for ${selected.name}.`);
+      // The confirm unmounted with its focused button: focus goes to this column's strip marker.
+      if (confirmed) setFocusMarker(selected.id);
     } catch (err) {
       setError({ index: null, message: saveErrorMessage(err) });
     } finally {
@@ -231,6 +292,7 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
   };
 
   const pendingName = columns.find((c) => c.id === pendingSwitch)?.name ?? "";
+  const showCount = !!currentPreview && currentPreview.cards > 0 && !!currentPreview.source_column;
   const btnQuiet = "text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-3 py-1.5 min-h-11 sm:min-h-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis disabled:opacity-40";
   const btnAdd = "text-sm text-fg-secondary hover:text-fg hover:bg-surface-hover px-2 py-1 min-h-11 sm:min-h-0 rounded transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis aria-disabled:opacity-40 aria-disabled:cursor-not-allowed";
   const selectCls = "bg-surface border border-line-strong rounded px-2 py-1 text-sm text-fg min-h-11 sm:min-h-0 focus:outline-none focus:ring-2 focus:ring-primary-emphasis";
@@ -462,18 +524,41 @@ export default function BoardSettingsEntryRequirementsSection({ columns, fields,
           </p>
         )}
 
+        {confirming?.result.source_column && (
+          <div className="mt-3">
+            <InlineConfirm
+              message={`Save and block entry? ${cardCount(confirming.result.cards)} in ${confirming.result.source_column.name} ${confirming.result.cards === 1 ? "doesn't" : "don't"} meet these requirements, so ${confirming.result.cards === 1 ? "it won't" : "they won't"} be able to move into ${selected.name}.`}
+              actionLabel="Save and block entry"
+              onCancel={() => { setConfirming(null); saveRef.current?.focus(); }}
+              onConfirm={() => { void save(true); }}
+            />
+          </div>
+        )}
+
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4 flex-1 min-w-0 basis-full sm:basis-0">
+          <div className="flex-1 min-w-0 basis-full sm:basis-0">
+          {/* Always mounted, so a count that arrives after an edit is announced; Save is described by it. */}
+          <p id={countId} role="status" aria-live="polite" aria-atomic="true" className="text-xs text-warning-on-tint">
+            {showCount && currentPreview?.source_column && (
+              <span data-testid="entry-affected-count">
+                <span aria-hidden="true">⚠ </span>
+                {cardCount(currentPreview.cards)} in {currentPreview.source_column.name} {currentPreview.cards === 1 ? "does" : "do"} not meet these requirements today.
+              </span>
+            )}
+          </p>
+          <p id={statusId} role="status" aria-live="polite" aria-atomic="true" className="text-xs min-h-4">
             <span className={error ? "text-danger" : "text-fg-tertiary"}>{error?.message ?? (onWithoutRows ? "Add at least one condition to turn requirements on." : dirty ? "Unsaved changes" : "")}</span>
           </p>
+          </div>
           <button type="button" className={btnQuiet} disabled={saving || !dirty} onClick={() => { if (seeded) setDraft(seeded); setError(null); }}>
             Cancel
           </button>
           <button
+            ref={saveRef}
             type="button"
             onClick={() => void save()} // save manages its own error state and never rejects
             disabled={!dirty || saving}
-            aria-describedby={error ? statusId : undefined}
+            aria-describedby={[error ? statusId : null, showCount ? countId : null].filter(Boolean).join(" ") || undefined}
             className="text-sm bg-button-primary text-on-primary px-4 py-1.5 min-h-11 sm:min-h-0 rounded hover:bg-button-primary-hover disabled:opacity-40 transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis font-medium"
           >
             {saving ? "Saving…" : "Save requirements"}

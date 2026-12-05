@@ -3101,8 +3101,11 @@ class CardActivitySerializer(serializers.ModelSerializer):
             # and due-date rows; null on other rows and on rows before 1.3.
             "item_text",
             "assigned_by",
+            # Additive (#2571): the column the override applied to, on an
+            # ``override_used`` row; null on every other row.
+            "column_name",
         ]
-        read_only_fields = ["imported_from_username", "item_text", "assigned_by"]
+        read_only_fields = ["imported_from_username", "item_text", "assigned_by", "column_name"]
 
 
 # Reason and resolution share CardBlock's column length (#1149). Read from the

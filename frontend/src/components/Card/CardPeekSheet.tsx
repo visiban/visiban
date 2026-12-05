@@ -13,7 +13,8 @@ import { isOverdue } from "../../utils/cardUrgency";
 import { failureReason, isLimitFailure } from "../../utils/moveFailure";
 import { canOverride, overrideEligibility, overrideHint, overrideLabel } from "../../utils/forceOverride";
 import OverrideReasonForm from "../Board/OverrideReasonForm";
-import { entryRefusal, isHardLimit, limitCounts, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
+import type { EntryFillTarget } from "../Board/entryResolve";
+import { entryNeedsLine, entryRefusal, isHardLimit, limitCounts, limitRefusal, type LimitRefusal } from "../Board/moveBlockedMessages";
 import type { MoveOutcome } from "../../hooks/useBoard";
 import {
   buildFieldRows,
@@ -47,6 +48,11 @@ interface Props {
   onClose: () => void;
   /** Hands the card to the full card detail sheet. */
   onOpenCard: (card: Card) => void;
+  /**
+   * "Fill in" on an entry refusal (#2571): opens the board's EntryResolveDialog for the refused target
+   * column, which lists every unmet item and sends the move again. Omitted, Fill in opens the card.
+   */
+  onEntryFillIn?: (target: EntryFillTarget) => void;
   onMoveCard: (
     cardId: number,
     columnId: number,
@@ -94,7 +100,7 @@ export const PEEK_WIDTH = 400;
  * detail sheet placement): focus goes to Open card on open (#2358), and on close returns to
  * the opener, else the card's face, else the board region.
  */
-export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
+export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCard, onEntryFillIn, onMoveCard, onForceMoveCard, cellOrder, movesPaused = false, currentUserId = null, userDateFormat = "MM/DD/YYYY" }: Props) {
   const dimensions = peekDimensions(card, board.custom_field_definitions, board.swimlanes.find((s) => s.id === card.swimlane)?.not_applicable_field_ids, todayInTimezone(instanceTimezone()));
   const panelRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -159,7 +165,16 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
   const [targetSwimlane, setTargetSwimlane] = useState(card.swimlane);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
-  const [moveRefusal, setMoveRefusal] = useState<LimitRefusal | null>(null);
+  const [moveRefusal, setMoveRefusalState] = useState<LimitRefusal | null>(null);
+  // #2571: an entry-requirements refusal, kept apart from the limit body (the
+  // Move popover's parity): the sheet lists what is unmet, offers Fill in (the
+  // card sheet marks the fields), and its override always needs a reason.
+  const [moveEntryRefusal, setMoveEntryRefusal] = useState<ReturnType<typeof entryRefusal>>(null);
+  // Every refusal is read through here, so the two never disagree.
+  const setMoveRefusalFrom = (err: unknown) => {
+    setMoveRefusalState(err === null ? null : limitRefusal(err));
+    setMoveEntryRefusal(err === null ? null : entryRefusal(err));
+  };
   // One move at a time. A ref, because pending buttons stay focusable (aria-disabled) and so stay clickable.
   const inFlightRef = useRef(false);
 
@@ -310,9 +325,17 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
     card,
   });
   // Only a soft limit can be forced, never wip_hard_blocked.
-  const softRefusal = onForceMoveCard !== undefined && moveRefusal !== null && !isHardLimit(moveRefusal.code);
+  const softRefusal = onForceMoveCard !== undefined && (
+    (moveRefusal !== null && !isHardLimit(moveRefusal.code))
+    // #2571: a Block column's entry refusal can be overridden; a Hard one never.
+    || (moveEntryRefusal !== null && moveEntryRefusal.mode !== "hard")
+  );
   const canForceMove = softRefusal && canOverride(eligibility);
-  const forceHint = softRefusal ? overrideHint(eligibility) : null;
+  const forceHint = softRefusal
+    ? overrideHint(eligibility)
+    : moveEntryRefusal?.mode === "hard" ? "No one can override this column's requirements." : null;
+  // An assignee override, and any override past entry requirements, asks for a reason first (#1923, #2571).
+  const overrideNeedsReason = eligibility.kind === "assignee" || moveEntryRefusal !== null;
   // The assignee override's inline reason box.
   const [reasonOpen, setReasonOpen] = useState(false);
   const overrideLinkRef = useRef<HTMLButtonElement>(null);
@@ -343,7 +366,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
     if (!movesPaused || !moveOpen) return;
     closeMoveForm();
     setMoveError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the pause edge only
   }, [movesPaused]);
 
@@ -383,20 +406,21 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
       if (result.ok === false) {
         const refusal = limitRefusal(result.error);
         setMoveError(moveFailureMessage(result.error));
-        setMoveRefusal(refusal);
+        setMoveRefusalFrom(result.error);
         // The typed reason survives any failure but a hard block (#1923).
-        const hard = refusal !== null && isHardLimit(refusal.code);
+        const entryAgain = entryRefusal(result.error);
+        const hard = (refusal !== null && isHardLimit(refusal.code)) || entryAgain?.mode === "hard";
         if (hard) setReasonOpen(false);
-        if (hard || (refusal === null && reason === undefined)) focusMoveSubmit();
+        if (hard || (refusal === null && entryAgain === null && reason === undefined)) focusMoveSubmit();
         return;
       }
       setMoveError(null);
-      setMoveRefusal(null);
+      setMoveRefusalFrom(null);
       closeMoveFormAfterWrite();
     } catch (err) {
       const refusal = limitRefusal(err);
       setMoveError(moveFailureMessage(err));
-      setMoveRefusal(refusal);
+      setMoveRefusalFrom(err);
       // The link stays only for another overridable limit; the reason box stays open on any failure.
       if (reason === undefined && (refusal === null || isHardLimit(refusal.code))) focusMoveSubmit();
     } finally {
@@ -415,19 +439,19 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
     inFlightRef.current = true;
     setMoving(true);
     setMoveError(null);
-    setMoveRefusal(null);
+    setMoveRefusalFrom(null);
     try {
       // 9999 appends to the end of the target cell, as the card sheet's Move does.
       const result = await onMoveCard(card.id, targetColumn, targetSwimlane, 9999, ...gateArg);
       if (result && result.ok === false) {
         setMoveError(moveFailureMessage(result.error));
-        setMoveRefusal(limitRefusal(result.error));
+        setMoveRefusalFrom(result.error);
         return;
       }
       closeMoveFormAfterWrite();
     } catch (err) {
       setMoveError(moveFailureMessage(err));
-      setMoveRefusal(limitRefusal(err));
+      setMoveRefusalFrom(err);
     } finally {
       inFlightRef.current = false;
       setMoving(false);
@@ -701,16 +725,18 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
 
       <div className="border-t border-line px-4 py-3">
         {moveOpen && (
-          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-peek-move-form">
+          // data-move-popover (#2571): this form reports a refusal inline, so MoveBlockedToast neither
+          // announces it again nor opens its phone summary sheet over it.
+          <div ref={moveFormRef} className="mb-3 space-y-2" data-testid="card-peek-move-form" data-move-popover="">
             <label className="block text-xs text-fg-secondary">
               Column
-              <select className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusal(null); setReasonOpen(false); }}>
+              <select className={selectClass} value={targetKey} onChange={(e) => { setTargetKey(e.target.value); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {stops.map((s) => <option key={stopKey(s)} value={stopKey(s)}>{s.label}</option>)}
               </select>
             </label>
             <label className="block text-xs text-fg-secondary">
               Swimlane
-              <select className={selectClass} value={targetSwimlane} onChange={(e) => { setTargetSwimlane(Number(e.target.value)); setMoveError(null); setMoveRefusal(null); setReasonOpen(false); }}>
+              <select className={selectClass} value={targetSwimlane} onChange={(e) => { setTargetSwimlane(Number(e.target.value)); setMoveError(null); setMoveRefusalFrom(null); setReasonOpen(false); }}>
                 {board.swimlanes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
@@ -718,20 +744,50 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               <div id={refusalId} role="alert" className="text-sm">
                 <p className="text-danger">{moveError}</p>
                 {moveRefusal && <p className="mt-0.5 text-xs text-fg-tertiary">{limitCounts(moveRefusal)}</p>}
+                {/* #2571: what the target column still needs, then any WIP "Also:" line. */}
+                {moveEntryRefusal && (
+                  <p className="mt-0.5 text-xs text-fg-tertiary" data-testid="peek-entry-needs">
+                    {entryNeedsLine(moveEntryRefusal.unmet, board.custom_field_definitions)}
+                    {(moveEntryRefusal.also?.length ?? 0) > 0 && <span className="block">Also: {moveEntryRefusal.also?.join(" ")}</span>}
+                  </p>
+                )}
               </div>
             )}
             {forceHint && <p id={`${refusalId}-hint`} className="text-xs text-fg-tertiary">{forceHint}</p>}
-            {canForceMove && !reasonOpen && (
+            {/* Stacked, each at its own width: Fill in above the override (#2571). */}
+            {!reasonOpen && (moveEntryRefusal || canForceMove) && <div className="flex flex-col items-start gap-1">
+            {moveEntryRefusal && (
+              // "Fill in" (#2571): the peek holds no field editors, so it opens the board's fill dialog for the
+              // refused target column, which lists every unmet item. The card sheet's own markers name the
+              // card's current column, so the card is only the fallback with no dialog host. The Move form
+              // only renders for an editor, so a viewer never reaches this.
+              <button
+                type="button"
+                onClick={() => {
+                  if (onEntryFillIn) {
+                    setMoveOpen(false);
+                    onEntryFillIn({
+                      cardId: card.id, columnId: targetColumn, swimlaneId: targetSwimlane, position: 9999, gatesPassed: targetGates,
+                      columnName: moveEntryRefusal.column_name, unmet: moveEntryRefusal.unmet,
+                    });
+                  } else onOpenCard(card);
+                }}
+                disabled={moving}
+                className="max-sm:min-h-11 text-xs font-medium text-link underline transition focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded disabled:opacity-40"
+              >Fill in</button>
+            )}
+            {canForceMove && (
               <button
                 ref={overrideLinkRef}
                 type="button"
                 aria-describedby={refusalId}
-                onClick={() => (eligibility.kind === "assignee" ? setReasonOpen(true) : void forceMove())}
+                onClick={() => (overrideNeedsReason ? setReasonOpen(true) : void forceMove())}
                 aria-disabled={moving}
                 className="max-sm:min-h-11 text-xs text-warning hover:text-warning underline focus:outline-none focus:ring-2 focus:ring-primary-emphasis rounded aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"
               >{moving ? "Moving anyway…" : overrideLabel(eligibility)}</button>
             )}
-            {reasonOpen && eligibility.kind === "assignee" && (
+            </div>}
+            {reasonOpen && overrideNeedsReason && (
               <OverrideReasonForm
                 busy={moving}
                 escapePriority={36.5}
@@ -757,7 +813,7 @@ export default function CardPeekSheet({ card, board, canEdit, onClose, onOpenCar
               // § Withheld actions: aria-disabled keeps it in the tab order, the reason is in text below.
               aria-disabled={movesPaused || undefined}
               aria-describedby={movesPaused ? "card-peek-moves-paused" : undefined}
-              onClick={movesPaused ? undefined : () => { setTargetKey(ownKey); setTargetSwimlane(card.swimlane); setMoveError(null); setMoveRefusal(null); setMoveOpen(true); }}
+              onClick={movesPaused ? undefined : () => { setTargetKey(ownKey); setTargetSwimlane(card.swimlane); setMoveError(null); setMoveRefusalFrom(null); setMoveOpen(true); }}
               className="focus:outline-none focus:ring-2 focus:ring-primary-emphasis border border-line-strong text-fg hover:bg-surface-hover aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent rounded-md px-4 py-2 text-sm min-h-[44px] sm:min-h-0"
             >
               Move

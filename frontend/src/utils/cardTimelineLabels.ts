@@ -161,8 +161,13 @@ export function activityLabel(
       const basis = d.from_value === "assignee" ? "assignee override" : "admin override";
       // #2571: an entry-requirements override reads as the move it was, never
       // as the raw kind ("Entry_requirements limit overridden").
+      // The column name (#2571 item 5) is on rows written since it existed;
+      // an older or imported row without it keeps the sentence that names none.
+      const column = d.column_name ? cappedName(d.column_name) : "";
       const head = raw.includes("entry_requirements")
-        ? `Moved this in anyway past its entry requirements${kinds ? ` and the ${kinds} ${noun}` : ""} (${basis})`
+        ? column
+          ? `Moved this to ${column} anyway${kinds ? `, past its entry requirements and the ${kinds} ${noun}` : ""} (${basis})`
+          : `Moved this in anyway past its entry requirements${kinds ? ` and the ${kinds} ${noun}` : ""} (${basis})`
         : `${kinds ? `${kinds.charAt(0).toUpperCase()}${kinds.slice(1)}` : "Card"} ${noun} overridden (${basis})`;
       const withReason = d.item_text ? `${head}. Reason: ${d.item_text}` : head;
       return `${withReason}${overrideAssignerSuffix(event_type, data)}`;

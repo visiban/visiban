@@ -224,6 +224,36 @@ export function cardEntryUnmetCount(
   return unmetRequirements(card, column, lane, ctx).length;
 }
 
+/**
+ * The field ids the card must still fill for its own column's requirements
+ * (#2571): a field rule's field, or a set-complete rule's empty fields. The
+ * card sheet marks each "Required to enter {column}". A rule whose field the
+ * board no longer defines marks nothing (the count line still counts it).
+ */
+export function cardEntryUnmetFieldIds(
+  card: CardInput & Pick<Card, "column" | "swimlane">, columns: Column[], swimlanes: LaneInput[], ctx: EntryContext,
+): Set<number> {
+  const ids = new Set<number>();
+  const column = columns.find((c) => c.id === card.column);
+  if (!column || entryMode(column) === null) return ids;
+  const lane = swimlanes.find((s) => s.id === card.swimlane);
+  const index = entryIndex(ctx);
+  const values = new Map<number, string>();
+  for (const v of card.custom_field_values ?? []) values.set(v.field_definition, v.value);
+  for (const req of unmetRequirements(card, column, lane, ctx)) {
+    if (req.operator === "set_complete") {
+      const set = req.field_set_uid ? index.setsByUid.get(req.field_set_uid) : undefined;
+      for (const d of set ? index.defsBySetId.get(set.id) ?? [] : []) {
+        if (!isFilled(d.field_type, values.get(d.id) ?? null)) ids.add(d.id);
+      }
+      continue;
+    }
+    const def = req.field_uid ? index.defsByUid.get(req.field_uid) : undefined;
+    if (def) ids.add(def.id);
+  }
+  return ids;
+}
+
 /** Whether a board has any column with a mode set: the filter facet is offered only then. */
 export function boardHasEntryRequirements(columns: Column[]): boolean {
   return columns.some((c) => entryMode(c) !== null);

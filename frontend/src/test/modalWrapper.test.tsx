@@ -395,3 +395,58 @@ describe('ModalWrapper phone touch targets (#2407)', () => {
     expect(screen.getByRole('dialog').className).toMatch(/min-h-11 max-h-\[90vh\]$/)
   })
 })
+
+describe('ModalWrapper bottom placement (#2571)', () => {
+  it('docks the panel to the bottom edge below sm and keeps the centered panel above it', () => {
+    render(<ModalWrapper open onClose={vi.fn()} title="Sheet" placement="bottom"><button type="button">Inside</button></ModalWrapper>)
+    const panel = screen.getByRole('dialog')
+    expect(panel).toHaveAttribute('data-placement', 'bottom')
+    expect(panel.className).toContain('max-sm:rounded-t-2xl')
+    expect(panel.className).toContain('max-sm:max-h-[90dvh]')
+    const backdrop = panel.parentElement!
+    expect(backdrop.className).toContain('max-sm:items-end')
+    expect(backdrop.className).toContain('items-center')
+  })
+
+  it('draws a decorative grab handle hidden from assistive tech', () => {
+    render(<ModalWrapper open onClose={vi.fn()} title="Sheet" placement="bottom"><p>Body</p></ModalWrapper>)
+    const handle = screen.getByRole('dialog').firstElementChild!
+    expect(handle).toHaveAttribute('aria-hidden', 'true')
+    expect(handle.className).toContain('sm:hidden')
+  })
+
+  it('traps focus inside the sheet and returns it to the opener on close', async () => {
+    const user = userEvent.setup()
+    function Host() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open sheet</button>
+          <ModalWrapper open={open} onClose={() => setOpen(false)} title="Sheet" placement="bottom">
+            <button type="button">First</button>
+            <button type="button">Last</button>
+          </ModalWrapper>
+        </>
+      )
+    }
+    render(<Host />)
+    const opener = screen.getByRole('button', { name: 'Open sheet' })
+    await user.click(opener)
+    const dialog = screen.getByRole('dialog')
+    for (let i = 0; i < 5; i += 1) {
+      await user.tab()
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    }
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('the centered default carries none of the sheet classes', () => {
+    render(<ModalWrapper open onClose={vi.fn()} title="Plain"><p>Body</p></ModalWrapper>)
+    const panel = screen.getByRole('dialog')
+    expect(panel).not.toHaveAttribute('data-placement')
+    expect(panel.className).not.toContain('rounded-t-2xl')
+    expect(panel.parentElement!.className).not.toContain('max-sm:items-end')
+  })
+})

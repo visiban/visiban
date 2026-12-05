@@ -10,8 +10,8 @@ import { trackToneClass } from "../../utils/dimensionChips";
 import { useEscapeStack } from "../../hooks/useEscapeStack";
 import {
   FOLD_AT, HISTORY_CAP, NEXT_ACTION_MAX, activityDate, attentionLine, buildDimensionBlocks, collapsedSummary, counterText,
-  counterAnnounceBand, defaultOpenIds, lastPlanEdit, readiness, sectionSummary, shortDate, sortDimensionBlocks, valueChangeText,
-  valueChanges, type DimensionBlock,
+  changedAgo, counterAnnounceBand, defaultOpenIds, lastPlanEdit, planEditFor, readiness, sectionSummary, shortDate, sortDimensionBlocks,
+  valueChangeText, valueChanges, type DimensionBlock,
 } from "../../utils/dimensionPanel";
 import { TrackIcon } from "./TrackChips";
 
@@ -41,6 +41,11 @@ function WarningIcon() {
   );
 }
 
+/** A plan field another person changed while this sheet was open. */
+type RemoteField = "owner" | "next" | "date";
+/** How long "Updated by {person} just now" stays under a field that was not being edited. */
+const REMOTE_NOTE_MS = 10_000;
+
 interface SaveError {
   kind: "text" | "owner" | "date";
   message: string;
@@ -49,6 +54,30 @@ interface SaveError {
 
 /** The text-input tier inside the card sheet (CustomFieldValueInput's 44); see useEscapeStack. */
 const NEXT_ACTION_ESCAPE_PRIORITY = 44;
+
+/** The concurrent-edit notice under a field whose draft someone else's save has overtaken. */
+function ConflictNotice({ testId, who, when, theirs, onKeepMine, onTakeTheirs }: {
+  testId: string;
+  who: string;
+  when: string;
+  theirs: string;
+  onKeepMine: () => void;
+  onTakeTheirs: () => void;
+}) {
+  return (
+    <div data-testid={testId} className="flex flex-col gap-1 rounded border border-info/40 bg-info/10 p-2 text-xs">
+      <p className="text-info-on-tint">
+        <span className="font-medium">{`${who} changed this ${when}.`}</span>
+        {" Your draft is kept."}
+      </p>
+      <p className="break-words text-fg-secondary">{`Theirs: ${theirs}`}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onKeepMine} className="rounded border border-line-strong bg-surface px-2 py-1 font-medium text-fg hover:bg-surface-hover max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Keep mine</button>
+        <button type="button" onClick={onTakeTheirs} className="rounded px-2 py-1 text-fg-secondary hover:bg-surface-hover hover:text-fg max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Use theirs</button>
+      </div>
+    </div>
+  );
+}
 
 function DimensionBlockView({
   block, board, card, canEdit, userDateFormat, activities, activitiesState, initiallyOpen, onCardUpdated, onChangeValue, onOpenHistory, laneName,
@@ -77,12 +106,47 @@ function DimensionBlockView({
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ownerBusy = useRef(false);
   const ownerQueued = useRef<{ id: number | null } | null>(null);
-  useEffect(() => () => { if (statusTimer.current) clearTimeout(statusTimer.current); }, []);
+  // The server's Next action / Target date when the current draft began. When the plan changes under a draft,
+  // the concurrent-edit notice asks Keep mine / Use theirs; the draft is never overwritten.
+  const [nextBase, setNextBase] = useState<string | null>(null);
+  const [dateBase, setDateBase] = useState<string | null>(null);
+  const [remoteNotes, setRemoteNotes] = useState<ReadonlySet<RemoteField>>(new Set());
+  const remoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Plan versions this sheet saved itself, so its own saves never read as someone else's change.
+  const ownStamps = useRef(new Set<string>());
+  useEffect(() => () => {
+    if (statusTimer.current) clearTimeout(statusTimer.current);
+    if (remoteTimer.current) clearTimeout(remoteTimer.current);
+  }, []);
 
   const ownerId = plan?.owner?.id ?? null;
   const nextAction = nextDraft ?? plan?.next_action ?? "";
   const targetDate = dateDraft ?? plan?.target_date ?? "";
   const nextActionRef = useRef<HTMLTextAreaElement>(null);
+  const serverNext = plan?.next_action ?? "";
+  const conflict = nextDraft !== null && nextBase !== null && serverNext !== nextBase && nextDraft !== serverNext;
+  const dateRef = useRef<HTMLInputElement>(null);
+  const serverDate = plan?.target_date ?? "";
+  const dateConflict = dateDraft !== null && dateBase !== null && serverDate !== dateBase && dateDraft !== serverDate;
+  const drafts = useRef({ next: nextDraft, date: dateDraft });
+  drafts.current = { next: nextDraft, date: dateDraft };
+
+  // Someone else's plan change: fields not being edited update in place (they read from the plan) and say
+  // who changed them for 10 seconds. Focus never moves. A field with a draft keeps it.
+  const prevPlan = useRef(plan);
+  useEffect(() => {
+    const before = prevPlan.current;
+    prevPlan.current = plan;
+    if (!plan || plan.updated_at === before?.updated_at || ownStamps.current.has(plan.updated_at)) return;
+    const changed = new Set<RemoteField>();
+    if ((before?.owner?.id ?? null) !== (plan.owner?.id ?? null)) changed.add("owner");
+    if ((before?.next_action ?? "") !== plan.next_action && drafts.current.next === null) changed.add("next");
+    if ((before?.target_date ?? null) !== plan.target_date && drafts.current.date === null) changed.add("date");
+    if (changed.size === 0) return;
+    setRemoteNotes(changed);
+    if (remoteTimer.current) clearTimeout(remoteTimer.current);
+    remoteTimer.current = setTimeout(() => setRemoteNotes(new Set()), REMOTE_NOTE_MS);
+  }, [plan]);
   // Escape in a field with an unsaved draft must not close the sheet: consumed, and the draft is kept.
   useEscapeStack(() => {
     if (!nextActionRef.current || document.activeElement !== nextActionRef.current) return false;
@@ -104,6 +168,8 @@ function DimensionBlockView({
   const send = async (next: { owner_id: number | null; next_action: string; target_date: string | null }, onOk: () => void, fail: SaveError) => {
     try {
       const updated = await putDimensionPlan(board.id, card.id, def.id, next);
+      const stamp = updated.dimension_plans?.find((p) => p.field_id === def.id)?.updated_at;
+      if (stamp) ownStamps.current.add(stamp);
       setError(null);
       onOk();
       onCardUpdated(updated);
@@ -113,20 +179,20 @@ function DimensionBlockView({
   };
 
   const saveText = (text: string) => {
-    if (text === (plan?.next_action ?? "")) { setNextDraft(null); return; }
+    if (text === (plan?.next_action ?? "")) { setNextDraft(null); setNextBase(null); return; }
     const attempt = () => void send(
       { owner_id: ownerId, next_action: text, target_date: plan?.target_date ?? null },
-      () => { setNextDraft(null); flash("Saved"); },
+      () => { setNextDraft(null); setNextBase(null); flash("Saved"); },
       { kind: "text", message: "Couldn't save. Your text is kept here.", retry: attempt },
     );
     attempt();
   };
 
   const saveDate = (value: string) => {
-    if (value === (plan?.target_date ?? "")) { setDateDraft(null); return; }
+    if (value === (plan?.target_date ?? "")) { setDateDraft(null); setDateBase(null); return; }
     const attempt = () => void send(
       { owner_id: ownerId, next_action: plan?.next_action ?? "", target_date: value || null },
-      () => { setDateDraft(null); flash("Target date saved"); },
+      () => { setDateDraft(null); setDateBase(null); flash("Target date saved"); },
       { kind: "date", message: "Couldn't save. Your date is kept here.", retry: attempt },
     );
     attempt();
@@ -158,10 +224,48 @@ function DimensionBlockView({
   const saveOwnerRef = useRef(saveOwner);
   saveOwnerRef.current = saveOwner;
 
+  // A failed save retries by itself when the connection comes back.
+  useEffect(() => {
+    if (!error) return;
+    const onOnline = () => error.retry();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [error]);
+
+  const keepMine = () => {
+    setNextBase(serverNext);
+    saveText(nextDraft ?? "");
+    nextActionRef.current?.focus();
+  };
+  const takeTheirs = () => {
+    setNextDraft(null);
+    setNextBase(null);
+    nextActionRef.current?.focus();
+  };
+
+  const keepMyDate = () => {
+    setDateBase(serverDate);
+    saveDate(dateDraft ?? "");
+    dateRef.current?.focus();
+  };
+  const takeTheirDate = () => {
+    setDateDraft(null);
+    setDateBase(null);
+    dateRef.current?.focus();
+  };
+
   const values = valueChanges(activities, def.name);
   const lastChange = values[0] ?? null;
   const stateRow = card.dimension_states?.find((s) => s.field_id === def.id);
   const planEdit = lastPlanEdit(activities, def.name);
+  const changer = planEditFor(activities, def.name, plan?.updated_at)?.actor;
+  const changerName = changer ? userDisplayName(changer) : null;
+  const remoteNote = (field: RemoteField) =>
+    remoteNotes.has(field) ? (
+      <p data-testid={`dimension-remote-${field}-${def.id}`} className="text-xs font-normal text-fg-secondary">
+        {changerName ? `Updated by ${changerName} just now` : "Updated just now"}
+      </p>
+    ) : null;
   const bodyId = `${uid}-body`;
   const countId = `${uid}-count`;
   const counter = counterText(nextAction.length);
@@ -228,6 +332,7 @@ function DimensionBlockView({
           {canEdit ? (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1">
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Owner
                   <select
@@ -239,16 +344,35 @@ function DimensionBlockView({
                     {members.map((u) => <option key={u.id} value={u.id}>{userDisplayName(u)}</option>)}
                   </select>
                 </label>
+                {remoteNote("owner")}
+                </div>
+                <div className="flex flex-col gap-1">
                 <label className="flex flex-col gap-1 text-xs font-medium text-fg-secondary">
                   Target date (optional)
                   <input
+                    ref={dateRef}
                     type="date"
                     className={FIELD}
                     value={targetDate}
-                    onChange={(e) => setDateDraft(e.target.value)}
-                    onBlur={(e) => saveDate(e.target.value)}
+                    onChange={(e) => {
+                      if (dateDraft === null) setDateBase(serverDate);
+                      setDateDraft(e.target.value);
+                    }}
+                    onBlur={(e) => { if (!dateConflict) saveDate(e.target.value); }}
                   />
                 </label>
+                {remoteNote("date")}
+                {dateConflict && (
+                  <ConflictNotice
+                    testId={`dimension-conflict-date-${def.id}`}
+                    who={changerName ?? "Someone"}
+                    when={changedAgo(plan?.updated_at ?? "")}
+                    theirs={serverDate ? shortDate(serverDate) : "No target date"}
+                    onKeepMine={keepMyDate}
+                    onTakeTheirs={takeTheirDate}
+                  />
+                )}
+                </div>
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${uid}-next`} className="text-xs font-medium text-fg-secondary">Next action</label>
@@ -260,9 +384,24 @@ function DimensionBlockView({
                   className={FIELD}
                   value={nextAction}
                   aria-describedby={counter ? countId : undefined}
-                  onChange={(e) => setNextDraft(e.target.value)}
-                  onBlur={(e) => saveText(e.target.value)}
+                  onChange={(e) => {
+                    if (nextDraft === null) setNextBase(serverNext);
+                    setNextDraft(e.target.value);
+                  }}
+                  // While the notice is up, leaving the field does not save: the choice is Keep mine or Use theirs.
+                  onBlur={(e) => { if (!conflict) saveText(e.target.value); }}
                 />
+                {remoteNote("next")}
+                {conflict && (
+                  <ConflictNotice
+                    testId={`dimension-conflict-${def.id}`}
+                    who={changerName ?? "Someone"}
+                    when={changedAgo(plan?.updated_at ?? "")}
+                    theirs={`"${serverNext || "No next action"}"`}
+                    onKeepMine={keepMine}
+                    onTakeTheirs={takeTheirs}
+                  />
+                )}
                 {counter && (
                   <p id={countId} data-testid={`dimension-counter-${def.id}`} className={`text-xs ${counter.atLimit ? "text-warning-on-tint" : "text-fg-secondary"}`}>
                     {counter.text}
@@ -282,12 +421,12 @@ function DimensionBlockView({
             </>
           ) : (
             <dl className="grid grid-cols-1 gap-1 text-sm text-fg-secondary sm:grid-cols-2">
-              <div><dt className="text-xs font-medium">Owner</dt><dd>{plan?.owner ? userDisplayName(plan.owner) : "Unassigned"}</dd></div>
+              <div><dt className="text-xs font-medium">Owner</dt><dd>{plan?.owner ? userDisplayName(plan.owner) : "Unassigned"}{remoteNote("owner")}</dd></div>
               <div>
                 <dt className="text-xs font-medium">Target date</dt>
-                <dd>{plan?.target_date ? `${shortDate(plan.target_date)}${block.needsAttention ? ", passed" : ""}` : "No target date"}</dd>
+                <dd>{plan?.target_date ? `${shortDate(plan.target_date)}${block.needsAttention ? ", passed" : ""}` : "No target date"}{remoteNote("date")}</dd>
               </div>
-              <div className="sm:col-span-2"><dt className="text-xs font-medium">Next action</dt><dd className="break-words">{plan?.next_action || "No next action"}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-xs font-medium">Next action</dt><dd className="break-words">{plan?.next_action || "No next action"}{remoteNote("next")}</dd></div>
             </dl>
           )}
 
@@ -298,7 +437,7 @@ function DimensionBlockView({
           )}
           <p className="text-xs text-fg-secondary">
             {lastChange
-              ? `Last value change ${valueChangeText(lastChange).replace(/^.* to /, "")}, ${activityDate(lastChange.created_at, userDateFormat)}`
+              ? `Last value change ${valueChangeText(lastChange)}, ${activityDate(lastChange.created_at, userDateFormat)}`
               : stateRow?.changed_at
                 ? `Last value change ${formatDateStr(stateRow.changed_at.slice(0, 10), userDateFormat)}`
                 : activitiesState === "loading" ? "Last value change: loading" : "Last value change: none yet"}
@@ -352,17 +491,25 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
   const [activities, setActivities] = useState<CardActivity[]>([]);
   const [activitiesState, setActivitiesState] = useState<"loading" | "ready" | "error">("loading");
   const [showFolded, setShowFolded] = useState(false);
+  // "Loading dimensions" is announced once, on the first read; a re-read after a save stays quiet.
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
   const load = useCallback(() => {
     setActivitiesState("loading");
     getCardActivities(board.id, card.id).then(
-      (rows) => { setActivities(rows); setActivitiesState("ready"); },
+      (rows) => { setActivities(rows); setActivitiesState("ready"); setLoadedOnce(true); },
       () => setActivitiesState("error"),
     );
   }, [board.id, card.id]);
   // A saved plan adds an activity row, so the card's plan version re-reads the history too.
   const planStamp = (card.dimension_plans ?? []).map((p) => p.updated_at).join("|");
   useEffect(() => { load(); }, [load, refreshSignal, planStamp]);
+  // A failed read retries by itself when the connection comes back, like a failed plan save.
+  useEffect(() => {
+    if (activitiesState !== "error") return;
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, [activitiesState, load]);
 
   const swimlane = board.swimlanes.find((s) => s.id === card.swimlane);
   const today = todayInTimezone(instanceTimezone());
@@ -383,11 +530,22 @@ export default function CardDimensionsSection({ board, card, canEdit, userDateFo
       <div>
         <h3 id="card-dimensions-heading" tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-fg-muted focus:outline-none">Dimensions</h3>
         <p data-testid="card-dimensions-summary" className="text-sm text-fg-secondary">{sectionSummary(r)}</p>
-        <p className="text-xs text-fg-muted">Plans save when you leave a field. Last value change and Value history list value changes only; plan edits are not recorded there.</p>
+        <p className="text-xs text-fg-muted">Plans save when you leave a field. Last value change and Value history list value changes only.</p>
+        {/* Its own line, so the History link's 44px phone target does not open a gap inside the sentence above. */}
+        <p className="text-xs text-fg-muted">
+          {"Plan edits are in "}
+          {onOpenHistory ? (
+            <button type="button" onClick={onOpenHistory} className="rounded text-info underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">History</button>
+          ) : "History"}
+          .
+        </p>
       </div>
-      {activitiesState === "loading" && <p className="sr-only" role="status">Loading dimensions</p>}
+      {activitiesState === "loading" && !loadedOnce && <p className="sr-only" role="status">Loading dimensions</p>}
       {activitiesState === "error" && (
         <p role="alert" className="flex items-center gap-2 text-xs text-danger-on-tint">
+          <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="currentColor" data-testid="dimension-history-error-icon">
+            <path d="M8 1a7 7 0 100 14A7 7 0 008 1zm-.75 3.5h1.5v5h-1.5v-5zm0 6.25h1.5v1.5h-1.5v-1.5z" />
+          </svg>
           <span>Dimension history didn't load.</span>
           <button type="button" onClick={load} className="rounded underline max-sm:min-h-11 focus:outline-none focus:ring-2 focus:ring-primary-emphasis">Retry</button>
         </p>

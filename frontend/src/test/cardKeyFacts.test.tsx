@@ -36,6 +36,8 @@ vi.mock('../api/cards', () => ({
   addCardRelation: vi.fn(),
   deleteCardRelation: vi.fn(),
   searchCards: vi.fn().mockResolvedValue([]),
+  // The Dimensions section (#2617) reads the card's activity rows for its history lines.
+  getCardActivities: vi.fn().mockResolvedValue([]),
 }))
 vi.mock('../api/boards', () => ({ createLabel: vi.fn() }))
 vi.mock('../components/Card/ActivityTabPanel', () => ({ default: () => <div>Activity</div> }))
@@ -532,5 +534,59 @@ describe('one "today" for needs-attention (#2617, #2313)', () => {
     expect(face).toEqual(['Security'])
     expect(readiness.tone).toBe('warning')
     expect(readiness.label).toContain('needs attention')
+  })
+})
+
+// #2571: the card's column still requires a field.
+describe('CardDetail entry requirements (#2571)', () => {
+  const requiring = (over: Partial<BoardFull> = {}) => makeBoard({
+    columns: [
+      { id: 10, uid: 'coluid000001', name: 'Review', position: 0, color: '#3B82F6', wip_limit: null, weight_limit: null, allow_card_creation: true, is_done: false, policy: null,
+        entry_enforcement: 'block', entry_requirements: [{ uid: 'r1', field_uid: dealField.uid, field_set_uid: null, operator: 'filled', operand: null, position: 0 }] },
+    ],
+    custom_field_definitions: [dealField], custom_field_sets: [],
+    ...over,
+  })
+
+  it('opens the flat Custom fields section and marks the unmet field, under the count line', () => {
+    render(<CardDetail {...baseProps()} board={requiring()} />)
+    expect(screen.getByTestId('card-entry-status')).toHaveTextContent('1 entry requirement for Review not met')
+    expect(screen.getByRole('button', { name: /Custom fields/, expanded: true })).toBeInTheDocument()
+    expect(screen.getByTestId('required-to-enter')).toHaveTextContent('Required to enter Review')
+  })
+
+  it('passes the unmet field to the field set blocks', () => {
+    localStorage.clear()
+    const fieldSet = { id: 1, uid: 'fsuid1', name: 'Deal', description: null, position: 0, default_size: 'collapsed' as const, scope: 'all' as const, swimlanes: [], field_ids: [dealField.id], created_at: '' }
+    render(<CardDetail {...baseProps()} board={requiring({ custom_field_sets: [fieldSet] })} />)
+    // A size an earlier test stored would override the set's default.
+    expect(screen.getByTestId('field-set-required')).toHaveTextContent(`Required to enter Review: ${dealField.name}`)
+  })
+
+  it('marks nothing once the field is filled', () => {
+    render(<CardDetail {...baseProps()} card={makeCard({ custom_field_values: [{ field_definition: dealField.id, value: 'x' }] })} board={requiring()} />)
+    expect(screen.queryByTestId('card-entry-status')).toBeNull()
+    expect(screen.queryByTestId('required-to-enter')).toBeNull()
+  })
+})
+
+// #2617: "Set value" / "Change value" lands on the field's control and tints its row for 2 seconds.
+describe('CardDetail Dimensions Change value (#2617)', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('focuses the field control and tints the row for 2 seconds', async () => {
+    const dimension = {
+      ...dealField, id: 57, uid: 'dimuid57', name: 'Security', field_type: 'dropdown', choices: ['Pending', 'Approved'],
+      is_dimension: true, position: 0, choice_resolutions: { Approved: 'satisfied' },
+    } as unknown as CustomFieldDefinition
+    render(<CardDetail {...baseProps()} board={makeBoard({ custom_field_definitions: [dimension], custom_field_sets: [] })} />)
+    await act(async () => {})
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: 'Set value of Security in Custom fields' }))
+    const row = document.querySelector<HTMLElement>('[data-fact-section="field:57"]')!
+    expect(row.dataset.jumpTint).toBe('true')
+    expect(row.contains(document.activeElement)).toBe(true)
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(row.dataset.jumpTint).toBeUndefined()
   })
 })

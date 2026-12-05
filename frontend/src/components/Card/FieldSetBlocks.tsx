@@ -15,6 +15,7 @@ import { useEscapeStack } from "../../hooks/useEscapeStack";
 import ActiveUnderline from "../Common/ActiveUnderline";
 import CustomFieldEditRow from "./CustomFieldEditRow";
 import { formatCustomFieldValue } from "../../utils/customFieldValue";
+import { JUMP_TINT_CLASS } from "../../utils/dimensionPanel";
 import {
   OTHER_FIELDS_KEY, blockProgress, buildCardBlocks, chipsThatFit, defaultSize, isValueFilled, summaryChips, valueOf,
   type CardFieldBlock,
@@ -48,6 +49,18 @@ interface Props {
   /** A `field:` deep link: open the owning block (and close Maximize), then call `onRevealed`. */
   reveal?: number | null;
   onRevealed?: () => void;
+  /**
+   * #2571: the fields the card must still fill to meet its column's entry
+   * requirements. Each is marked "Required to enter {columnName}", and a block
+   * holding one opens to at least Summary when the sheet opens, so a collapsed
+   * block never hides the reason. A later collapse by the viewer is kept.
+   */
+  requiredFor?: { columnName: string; fieldIds: Set<number> } | null;
+}
+
+/** The hint under a field the card's column requires (#2571). */
+export function RequiredToEnter({ columnName }: { columnName: string }) {
+  return <p className="mt-1 text-xs text-warning-on-tint" data-testid="required-to-enter">Required to enter {columnName}</p>;
 }
 
 /** The set's fill bar and count. `position` (Maximize, #2672) spells the
@@ -194,7 +207,7 @@ function FieldGrid({ block, values, props, gridClass, cellClass }: {
           key={definition.id}
           data-fact-section={`field:${definition.id}`}
           tabIndex={-1}
-          className={`focus:outline-none ${WIDE_TYPES.has(definition.field_type) ? "sm:col-span-2" : ""} ${cellClass ?? ""}`}
+          className={`focus:outline-none ${JUMP_TINT_CLASS} ${WIDE_TYPES.has(definition.field_type) ? "sm:col-span-2" : ""} ${cellClass ?? ""}`}
         >
           <CustomFieldEditRow
             definition={definition}
@@ -205,6 +218,7 @@ function FieldGrid({ block, values, props, gridClass, cellClass }: {
             onSave={(v) => props.onSave(definition.id, v)}
             fieldSetCell
           />
+          {props.requiredFor?.fieldIds.has(definition.id) && <RequiredToEnter columnName={props.requiredFor.columnName} />}
         </div>
       ))}
     </div>
@@ -276,7 +290,18 @@ export default function FieldSetBlocks(props: Props) {
 
   const blocks = useMemo(() => buildCardBlocks(definitions, sets, swimlaneId, values), [definitions, sets, swimlaneId, values]);
   const pref = useFieldSetSizePref(props.userId, boardId, [...props.sets.map((s) => s.uid), OTHER_FIELDS_KEY]);
-  const sizeOf = (b: CardFieldBlock): FieldSetSize => pref.get(cardId, b.key)?.s ?? defaultSize(b);
+  // #2571: blocks holding an unmet entry field, captured when the sheet opens
+  // for this card. They show at least Summary until the viewer sets a size.
+  const requiredIds = props.requiredFor?.fieldIds;
+  const [unmetOpened, setUnmetOpened] = useState<Set<string>>(() => new Set(
+    buildCardBlocks(definitions, props.sets, swimlaneId, values)
+      .filter((b) => b.definitions.some((d) => requiredIds?.has(d.id)))
+      .map((b) => b.key),
+  ));
+  const sizeOf = (b: CardFieldBlock): FieldSetSize => {
+    const s = pref.get(cardId, b.key)?.s ?? defaultSize(b);
+    return s === "collapsed" && unmetOpened.has(b.key) ? "summary" : s;
+  };
   const lastOpenOf = (b: CardFieldBlock): "summary" | "expanded" => {
     const o = pref.get(cardId, b.key)?.o;
     if (o) return o;
@@ -284,6 +309,7 @@ export default function FieldSetBlocks(props: Props) {
     return d === "collapsed" ? "summary" : d;
   };
   const setSize = (b: CardFieldBlock, s: FieldSetSize) => {
+    if (unmetOpened.has(b.key)) setUnmetOpened((cur) => { const next = new Set(cur); next.delete(b.key); return next; });
     pref.set(cardId, b.key, { s, o: s === "collapsed" ? lastOpenOf(b) : s });
   };
 
@@ -409,6 +435,15 @@ export default function FieldSetBlocks(props: Props) {
                 {size === "summary" && !empty && (
                   <SummaryRow block={block} values={values} userDateFormat={props.userDateFormat} onMore={() => openAndFocus(block)} />
                 )}
+                {size === "summary" && (() => {
+                  // Summary shows no editors, so it names the required fields in one line (#2571).
+                  const required = block.definitions.filter((d) => requiredIds?.has(d.id));
+                  return required.length > 0 && props.requiredFor ? (
+                    <p className="px-3 pb-2 text-xs text-warning-on-tint" data-testid="field-set-required">
+                      Required to enter {props.requiredFor.columnName}: {required.map((d) => d.name).join(", ")}
+                    </p>
+                  ) : null;
+                })()}
                 {size === "expanded" && (
                   <FieldGrid block={block} values={values} props={props} gridClass="grid grid-cols-1 sm:grid-cols-2 gap-4 px-3 pb-3" />
                 )}

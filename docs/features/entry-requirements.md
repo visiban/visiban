@@ -57,6 +57,13 @@ then moves the card:
 - If only a WIP or weight limit still stops the move, the form closes and the
   limit notice says your values were saved.
 
+On a phone a refused move shows no notice. A sheet opens from the bottom of
+the screen instead: "Can't move to {column}", what the card needs (and any
+WIP limit it also hits), then **Fill in and move**, **Move anyway** when you
+can override, and **Cancel**. **Fill in and move** opens the form as a sheet
+too, with **Save and move** above **Cancel**. **Move anyway** asks for the
+reason; canceling the reason takes you back to the first sheet.
+
 Viewers and collaborators can't edit a card's fields, so they get no actions.
 
 On a **Block** column, a board admin also sees **Move anyway (admin
@@ -68,12 +75,28 @@ visible to everyone on the board and saved to the card's history. One reason
 covers every limit the move trips, entry requirements and WIP together.
 **Hard** columns offer no override to anyone.
 
+The card's own **Move** control and the card preview's **Move** behave the same
+way: when the move is refused they list what is still needed, **Fill in** opens
+the same form for the column you were moving to, and **Move anyway** asks for a
+reason in place. **Save and move** in that form makes the move you tried, even if
+you already closed the notice.
+
 In a **Warn** column the move goes through, and the notice's **Fill in** opens
 the same form, with **Save** only.
 
+### On the card
+
+Under the column name, the card says "1 entry requirement for Proposal not
+met", or "Moved in anyway · 2 not met" after an override. Each field the
+column still needs is marked "Required to enter Proposal". A field set that
+holds one opens to at least its summary, which names the fields, so a
+collapsed set never hides the reason; you can still collapse it again. With no
+field sets, the Custom fields section opens for the same reason.
+
 **Bulk moves never override.** Cards a column's requirements refuse stay where
 they were, and one notice sums it up: "3 moved, 2 held at Proposal: entry
-requirements not met."
+requirements not met." Choose **Select held cards** beside it to narrow the
+selection to the held cards, so you can open each one and fill it in.
 
 ## When requirements are checked
 
@@ -143,6 +166,16 @@ for "entry requirements" to jump there.
    set's lanes. Change them in Field sets.", and **Field sets** opens that
    section of Board settings.
 
+While you edit, a line by **Save requirements** counts the cards in the
+column just before this one that don't meet the conditions as written, for
+example "12 cards in Discovery do not meet these requirements today." When a
+save would newly stop some of those cards from moving in (a Block or Hard
+save that is stricter than what is saved now), it asks first: "Save and block
+entry? 12 cards in Discovery don't meet these requirements, so they won't be
+able to move into Proposal." **Save and block entry** saves; Cancel or Escape
+goes back to the editor. Cards already in the column are not moved or
+changed by a save.
+
 Turning **Requirements on** off keeps the saved conditions but stops checking
 them. A column with **Requirements on** and no conditions saves as off, and
 the editor says "Add at least one condition to turn requirements on." If the
@@ -155,7 +188,7 @@ Everyone else on the board reads one sentence per column and the note
 When a move is refused, the notice reads "Can't move to {column}" and lists
 what the card needs. An override always asks for a reason, which everyone on
 the board can see. After a Warn move, a notice says how many requirements are
-not met, with **Fill in**, which opens the card. Screen readers hear the
+not met, with **Fill in**, which opens the form with **Save** only. Screen readers hear the
 refusal as a count (for example "2 entry requirements unmet"); the "Needs:"
 list is in the visible body only.
 
